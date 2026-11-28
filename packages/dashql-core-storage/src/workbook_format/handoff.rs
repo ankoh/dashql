@@ -9,6 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::workbook_format::data::STORAGE_VERSION;
+use crate::workbook_format::results::RESULTS_FOLDER;
 use crate::workbook_format::storage_migration::MANIFEST_FILE;
 
 /// The version of the marker that this module writes and reads
@@ -17,6 +18,9 @@ pub const HANDOFF_FORMAT: i64 = 1;
 /// The top-level folders of the root that stay behind: the databases of the windows (the next start makes its own),
 /// transient exports, the files of the browser tests and the logs of the Hyper processes of earlier versions
 const LEFT_BEHIND: [&str; 4] = ["instances", "exports", "tests", "logs"];
+/// The folder of the workbooks, the stored results below `workbooks/<id>/results/` stay behind: a script without its
+/// file runs again (docs/design/workbook_results.md), and copying them could make the handoff take long
+const WORKBOOKS_FOLDER: &str = "workbooks";
 /// The prefix of the instance folders of earlier versions in the root, `dashql-workbook-<uuid>/`
 const LEGACY_INSTANCE_PREFIX: &str = "dashql-workbook-";
 /// The suffix of the swap file that Chromium writes a file into before it moves it over the file
@@ -80,6 +84,9 @@ pub fn handoff_carries(path: &str) -> bool {
     let first = names.next().unwrap_or_default();
     let is_top_level_file = !path.contains('/');
     if !is_top_level_file && (LEFT_BEHIND.contains(&first) || first.starts_with(LEGACY_INSTANCE_PREFIX)) {
+        return false;
+    }
+    if first == WORKBOOKS_FOLDER && names.nth(1) == Some(RESULTS_FOLDER) && path.matches('/').count() > 2 {
         return false;
     }
     !path.ends_with(SWAP_FILE_SUFFIX)
@@ -156,12 +163,14 @@ mod tests {
     }
 
     #[test]
-    fn carries_the_stored_files_and_leaves_the_windows_behind() {
+    fn carries_the_stored_files_and_leaves_the_windows_and_the_results_behind() {
         for path in [
             "dashql-manifest.json",
             "workbooktree/dashql-folder.json",
             "workbooks/a/scripts/q.sql",
-            "workbooks/a/results/q.1.2.parquet",
+            "workbooks/a/data/attachment.csv",
+            // A file named like the folder of the results is a file of its own
+            "workbooks/a/results",
             "connections/c/dashql-catalog-relations.sql",
             "clouds/local.hyper",
             "shell/salesforce-login-history.json",
@@ -176,6 +185,8 @@ mod tests {
             "tests/x.json",
             "logs/1/hyperd.log",
             "dashql-workbook-0b7e/compute.hyper",
+            "workbooks/a/results/q.1.2.parquet",
+            "workbooks/a/results/0b7e.transient.parquet",
             "workbooks/a/scripts/q.sql.crswap",
             "",
             "/etc/passwd",
