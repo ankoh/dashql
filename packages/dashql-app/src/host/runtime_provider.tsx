@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import type * as core from '@akohn/dashql';
 
 import { createRuntime, type QueryCommands, type Runtime } from '@akohn/dashql/runtime';
@@ -12,7 +13,6 @@ import { flushRuntimeStorage, usePageRuntime } from '@akohn/dashql-react/platfor
 import { mockSalesforceHttp, mockSalesforceOAuthFlow } from '@akohn/dashql/platform/connections/salesforce/salesforce_api_client_mock';
 import { createChannelConnector, type ChannelClients } from '../connections/hyper/hyper_connection_setup.js';
 import { NativeHyperDatabaseClient } from '../connections/hyper/native_hyperdb_grpc_client.js';
-import { hasNativeProxy } from './electron_native_fetch.js';
 import { useEmbeddedDatabaseSetup } from './embedded_database_provider.js';
 import { usePlatformEventListener } from './events/event_listener_provider.js';
 import { useHttpClient } from './http/http_client_provider.js';
@@ -73,7 +73,7 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
 
     const runtime = usePageRuntime(() => {
         // A host with a native proxy speaks Hyper over gRPC through it, the runtime speaks Hyper over HTTP itself
-        const grpcClient = hasNativeProxy() ? new NativeHyperDatabaseClient(logger) : null;
+        const grpcClient = isDesktopHost() ? new NativeHyperDatabaseClient(logger) : null;
         const setupEmbeddedDatabase = async (context: string) => {
             const setup = ref.current.setupEmbeddedDatabase;
             if (setup == null) throw new Error('The app has no embedded database');
@@ -110,7 +110,7 @@ function AppRuntimeServices(props: { runtime: Runtime; children?: React.ReactNod
     const { runtime } = props;
 
     // Electron asks for the writes before it closes a window and waits for them
-    React.useEffect(() => globalThis.dashqlHost?.onFlush?.(() => flushRuntimeStorage(runtime, true)), [runtime]);
+    React.useEffect(() => globalThis.dashqlHost?.onFlush(() => flushRuntimeStorage(runtime, true)), [runtime]);
 
     // Another tab takes over the app, the pending writes finish first and nothing is written after
     useAppHandOver(async () => {

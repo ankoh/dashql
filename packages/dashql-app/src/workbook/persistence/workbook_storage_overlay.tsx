@@ -8,7 +8,6 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { OverlaySize } from '@akohn/dashql-react/components/overlay';
-import { PlatformType, usePlatformType } from '../../host/platform_type.js';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { useStorageReader } from '../../storage/storage_provider.js';
@@ -71,14 +70,12 @@ export const WorkbookStorageViewer: React.FC<WorkbookStorageViewerProps> = (prop
     const reader = useStorageReader();
     const writer = useRuntime().storage;
     const logger = useLogger();
-    const platform = usePlatformType();
 
     const [migrating, setMigrating] = React.useState(false);
 
     const location = props.workbookId ? reader.getWorkbookLocation(props.workbookId) : null;
     const isNative = location?.type === StorageBackendType.Native;
     const canRelocate =
-        platform === PlatformType.DESKTOP &&
         globalThis.dashqlHost?.openDirectory !== undefined &&
         !isNative &&
         props.workbookId != null &&

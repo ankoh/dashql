@@ -815,7 +815,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         const workbookFolders = storageReader.workbookFolders;
         if (workbookFolders == null) return;
         const openDirectory = globalThis.dashqlHost?.openDirectory;
-        if (platform === PlatformType.WEB || openDirectory === undefined) {
+        if (openDirectory === undefined) {
             folderInputRef.current?.click();
             return;
         }
@@ -832,7 +832,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         } catch (error) {
             logger.error('adding native workbook from folder failed', { error: String(error) }, 'workbook_workbench');
         }
-    }, [logger, workbookImport, platform, storageReader.workbookFolders]);
+    }, [logger, workbookImport, storageReader.workbookFolders]);
 
     const openBrowserWorkbookFolder = React.useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
         const input = event.currentTarget;

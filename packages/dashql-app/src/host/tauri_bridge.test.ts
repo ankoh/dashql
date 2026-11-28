@@ -69,7 +69,7 @@ describe('the bridge of the Tauri host', () => {
         const bridge = createTauriBridge(tauri.internals, fetchBytes);
         expect(await bridge.fs.readFile('/a')).toEqual(new Uint8Array([0, 1, 2, 255]));
         await bridge.fs.writeFile('/a', new Uint8Array([3, 4]));
-        const response = await bridge.nativeProxyRequest!({
+        const response = await bridge.nativeProxyRequest({
             method: 'POST',
             url: 'dashql-native://localhost/http/streams',
             headers: [['dashql-endpoint', 'http://localhost:9']],
@@ -158,7 +158,7 @@ describe('the bridge of the Tauri host', () => {
         let finish = () => {};
         const written = new Promise<void>(resolve => (finish = resolve));
         const events: string[] = [];
-        const stop = bridge.onFlush!(async () => {
+        const stop = bridge.onFlush(async () => {
             events.push('flush');
             await written;
             events.push('written');
@@ -178,7 +178,7 @@ describe('the bridge of the Tauri host', () => {
         stop();
         tauri.push('flush.attach', { index: 1, message: { type: 'flush', id: 4 } });
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-        bridge.onFlush!(async () => {
+        bridge.onFlush(async () => {
             throw new Error('the disk is full');
         });
         tauri.push('flush.attach', { index: 2, message: { type: 'flush', id: 5 } });
@@ -285,7 +285,7 @@ describe('the bridge of the Tauri host', () => {
         const bridge = createTauriBridge(tauri.internals);
         const seen: string[] = [];
         bridge.updates!.onStatus(status => seen.push(status.status));
-        bridge.onFlush!(async () => {
+        bridge.onFlush(async () => {
             seen.push('flush');
         });
         await bridge.getInitialDeepLinks();

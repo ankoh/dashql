@@ -14,7 +14,7 @@ import {
 /// Tells the native window of Electron too.
 export function applyColorSchemeToDocument(setting: ColorScheme | null, doc: Document = document) {
     applyThemeColorScheme(setting, doc);
-    globalThis.dashqlHost?.setColorScheme?.(setting ?? 'system').catch(() => { });
+    globalThis.dashqlHost?.setColorScheme(setting ?? 'system').catch(() => { });
 }
 
 /// Switch to the other color scheme and pin it in the app settings

@@ -9,14 +9,15 @@ interface DashQLStartupResult {
 type DashQLFileStamp = import('@akohn/dashql/platform/native_fs').FileStamp;
 
 /// The bridge that the host of the app (the Electron preload script, the Tauri host) installs as `globalThis.dashqlHost`.
-/// A host leaves out the members it lacks, the page hides the feature or takes the path of the web app.
+/// A host leaves out the members it lacks (iOS will lack `agent`, `oauthLoopback`, `openDirectory` and `updates`), the
+/// page hides the feature or takes the path of the web app.
 interface DashQLHostBridge {
     /// The agents of the app: harnesses of the machine that the host runs headless for a question, and the calls of
     /// their `dashql` commands, see docs/design/agent_integration.md
     agent?: DashQLAgentBridge;
     /// Claim the access to a workbook folder that the storage registered before the app granted folders.
     /// Accepted once, on the first start with folder grants, for a folder that holds a workbook file.
-    claimWorkbookFolder?(path: string): Promise<boolean>;
+    claimWorkbookFolder(path: string): Promise<boolean>;
     confirm(options: {message: string; title: string}): Promise<boolean>;
     /// The file system, see packages/dashql/src/platform/native_fs.ts
     fs: import('@akohn/dashql/platform/native_fs').NativeFsBridge;
@@ -28,11 +29,11 @@ interface DashQLHostBridge {
     handoffImport?: import('@akohn/dashql/platform/storage/storage_handoff').HandoffReader;
     /// The host that provides the bridge
     kind: 'electron' | 'tauri';
-    /// Send a request through the native proxy, without it the page has no gRPC and sends its requests itself
-    nativeProxyRequest?(request: unknown): Promise<unknown>;
+    /// Send a request through the native proxy, the page speaks gRPC through it
+    nativeProxyRequest(request: unknown): Promise<unknown>;
     onDeepLink(listener: (link: {type: "event" | "workbook" | "zip"; value: string}) => void): () => void;
     /// Write the pending changes before a window closes, the host waits until the handler resolves
-    onFlush?(handler: () => Promise<void>): () => void;
+    onFlush(handler: () => Promise<void>): () => void;
     openExternal(url: string): Promise<void>;
     /// Receive the redirect of an OAuth flow on a loopback address
     oauthLoopback?: {
@@ -42,7 +43,7 @@ interface DashQLHostBridge {
     };
     openDirectory?(title: string): Promise<string | null>;
     /// Follow the color scheme of the app in the native window: its background while loading and its controls
-    setColorScheme?(scheme: 'light' | 'dark' | 'system'): Promise<void>;
+    setColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>;
     updates?: {
         check(channel?: DashQLUpdateChannel): Promise<DashQLHostUpdateStatus>;
         download(channel: DashQLUpdateChannel): Promise<void>;
