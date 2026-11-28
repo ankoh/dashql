@@ -64,6 +64,12 @@ test("the PATH comes from the login shell between its markers, else from the pro
     expect(await resolveLoginShellPath({PATH: "/bin"})).toBe("/bin");
 });
 
+test("the PATH falls back to the process when a background command of the login shell holds its output", async () => {
+    const dir = tempDir();
+    const shell = script(dir, "shell", "#!/bin/sh\nsleep 20 &\nexit 0\n");
+    expect(await resolveLoginShellPath({SHELL: shell, PATH: "/usr/bin"})).toBe("/usr/bin");
+}, 15000);
+
 describe("a run of a harness", () => {
     test("reads the lines of the harness and ends with its outcome", async () => {
         const dir = tempDir();

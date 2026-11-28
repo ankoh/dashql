@@ -102,7 +102,12 @@ export async function resolveLoginShellPath(env: NodeJS.ProcessEnv = process.env
             resolve(fallback);
             return;
         }
-        const timer = setTimeout(() => child.kill("SIGKILL"), LOGIN_SHELL_TIMEOUT_MS);
+        // A command that the profile started in the background may hold stdout open, `close` would never come
+        const timer = setTimeout(() => {
+            child.kill("SIGKILL");
+            child.stdout?.destroy();
+            resolve(fallback);
+        }, LOGIN_SHELL_TIMEOUT_MS);
         child.stdout?.on("data", (chunk: Buffer) => { stdout += chunk.toString("utf8"); });
         child.on("error", () => { clearTimeout(timer); resolve(fallback); });
         child.on("close", (code) => {
