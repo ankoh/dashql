@@ -31,6 +31,9 @@ export interface InstallationState {
 }
 
 export interface InstallableUpdate {
+    /// The version that the host found on the feed of the channel, unknown for a channel that the host didn't check.
+    /// It decides over the release manifest, which the page may fail to fetch
+    version?: string;
     download(): Promise<void>
 }
 

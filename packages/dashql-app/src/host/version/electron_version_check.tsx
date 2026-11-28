@@ -56,9 +56,9 @@ export const ElectronVersionCheck: React.FC<Props> = ({children}) => {
             case 'available':
                 setStatus(VersionCheckStatusCode.UpdateAvailable);
                 if (next.channel === 'latest') {
-                    setLatestUpdate({type: RESULT_OK, value: updates.latest});
+                    setLatestUpdate({type: RESULT_OK, value: {...updates.latest, version: next.version}});
                 } else {
-                    setStableUpdate({type: RESULT_OK, value: updates.stable});
+                    setStableUpdate({type: RESULT_OK, value: {...updates.stable, version: next.version}});
                 }
                 break;
             case 'downloading':

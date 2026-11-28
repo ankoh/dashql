@@ -169,6 +169,30 @@ describe('VersionInfoOverlay', () => {
         expect(fetchManifest).toHaveBeenCalledTimes(3 * perCheck);
     });
 
+    it('offers the update that the host found when the release manifest fails to load', async () => {
+        const channel = detectReleaseChannel(DASHQL_VERSION);
+        const status: DashQLHostUpdateStatus = {status: 'available', channel, version: '999.0.0'};
+        // As for the Tauri app, whose origin get.dashql.app doesn't allow
+        fetchManifest.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
+        const download = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal('dashqlHost', {
+            updates: {
+                check: vi.fn().mockResolvedValue(status),
+                getStatus: () => Promise.resolve(status),
+                onStatus: () => () => {},
+                download,
+            },
+        });
+
+        await render(true, true);
+        await settleRefresh();
+        const install = () => Array.from(document.querySelectorAll('button')).find(candidate => candidate.textContent === 'Install');
+        await vi.waitFor(() => expect(install()).toBeDefined());
+        expect(container.ownerDocument.body.textContent).toContain('999.0.0');
+        act(() => install()!.click());
+        expect(download).toHaveBeenCalledWith(channel);
+    });
+
     it('logs an update that fails to download as an error', async () => {
         const channel = detectReleaseChannel(DASHQL_VERSION);
         const status: DashQLHostUpdateStatus = {status: 'available', channel, version: '999.0.0'};

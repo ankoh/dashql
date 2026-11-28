@@ -60,9 +60,14 @@ const UpdateChannel: React.FC<UpdateChannelProps> = (props: UpdateChannelProps) 
             // If the installation status refers to this channel, we render the installation status instead.
             // If it's not referring to this channel, we render nothing.
             if (props.installationStatus == null) {
+                // The version that the host found decides over the release manifest: the page fetches the manifest
+                // across origins and fails where get.dashql.app doesn't allow its origin
+                const hostVersion = props.updateManifest.value?.version ?? null;
+                versionName ??= hostVersion;
+                const targetVersion = hostVersion ?? versionName;
                 // Installs only move forward, also when switching channels. Moving from a latest build back
                 // to an older stable would run it on storage the latest build already migrated.
-                const isInstallable = versionName != null && canInstallReleaseVersion(versionName, DASHQL_VERSION);
+                const isInstallable = targetVersion != null && canInstallReleaseVersion(targetVersion, DASHQL_VERSION);
                 if (!isInstallable) {
                     status = props.isActive
                         ? <span className={styles.update_channel_action_status}>up to date</span>
