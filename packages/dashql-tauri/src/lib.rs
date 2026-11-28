@@ -18,6 +18,7 @@ pub mod fs;
 pub mod handoff;
 pub mod host;
 pub mod host_bytes;
+pub mod js_dialogs;
 pub mod native_proxy;
 #[cfg(desktop)]
 pub mod oauth_loopback;
@@ -572,6 +573,14 @@ impl Window {
                     }
                 }
                 Err(error) => fail_start(&format!("DashQL can't pin its certificate: {error}"), 1),
+            }
+            // `alert`, `confirm` and `prompt` of the page, src/js_dialogs.rs
+            #[cfg(target_vendor = "apple")]
+            // SAFETY: as above
+            match unsafe { js_dialogs::install(webview.inner()) } {
+                Ok(installed) if report_hook => println!("__DASHQL_DIALOGS__ {}", serde_json::json!(installed.added)),
+                Ok(_) => {}
+                Err(error) => eprintln!("[dashql] the page can't show dialogs: {error}"),
             }
             let _ = webview;
             match start_url.parse() {

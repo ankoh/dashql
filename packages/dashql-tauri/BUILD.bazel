@@ -241,6 +241,33 @@ rust_test(
     deps = ["@crates//:serde_json"],
 )
 
+# `alert`, `confirm` and `prompt` of the page reach the host (tests/dialogs_test.rs)
+rust_test(
+    name = "dialogs_test",
+    size = "large",
+    srcs = [
+        "tests/dialogs_test.rs",
+        "tests/support/app.rs",
+    ],
+    crate_root = "tests/dialogs_test.rs",
+    data = [
+        ":app_test",
+        "//packages/dashql-app:native_bundle",
+    ],
+    edition = "2021",
+    env = {
+        "DASHQL_TAURI_APP": "$(rootpath :app_test)",
+        "DASHQL_TAURI_RENDERER": "$(rootpath //packages/dashql-app:native_bundle)",
+    },
+    # The app binds port 47823, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = ["@crates//:serde_json"],
+)
+
 # The agents in the real app: a question through the bridge, the calls of the `dashql` command answered by the page,
 # the turns stop when the page loads again and when the app quits (tests/agent_app_test.rs)
 rust_test(

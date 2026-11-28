@@ -12,6 +12,8 @@
 //! - `traffic-lights`: where the close, minimize and zoom buttons are, `__DASHQL_CONTROL__ {"trafficLights": ...}`;
 //! - `eval <script>`: run the body of an async function in the page, print what it returns as
 //!   `__DASHQL_EVAL__ {json}`, or `{"error": ...}`. For looking into the page by hand;
+//! - `dialogs accept|dismiss|show`: answer `alert`, `confirm` and `prompt` of the page without showing them, OK or
+//!   Cancel, and print each as `__DASHQL_DIALOG__ {...}` (src/js_dialogs.rs); `show` shows them again;
 //! - `close`: close the main window as its close button does;
 //! - `reopen`: open the main window again, as a click on the Dock does;
 //! - `terminate`: quit the app as Cmd+Q does, `-[NSApplication terminate:]`;
@@ -135,6 +137,15 @@ pub fn start<R: Runtime>(app: AppHandle<R>, server: ServerHandle, stats: Arc<Ser
                             unsafe { crate::traffic_lights::frames(ns_window as *mut objc2::runtime::AnyObject) };
                         say(json!({ "trafficLights": frames }));
                     });
+                }
+                command if command.starts_with("dialogs ") => {
+                    let answer = match command.strip_prefix("dialogs ").unwrap_or_default() {
+                        "accept" => Some(crate::js_dialogs::TestAnswer::Accept),
+                        "dismiss" => Some(crate::js_dialogs::TestAnswer::Dismiss),
+                        _ => None,
+                    };
+                    crate::js_dialogs::answer_for_tests(answer);
+                    say(json!({ "dialogs": format!("{answer:?}") }));
                 }
                 command if command.starts_with("eval ") => {
                     let script = eval_script(command.strip_prefix("eval ").unwrap_or_default());
