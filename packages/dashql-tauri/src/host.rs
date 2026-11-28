@@ -1,9 +1,10 @@
 //! The one command of the app, `host(op, args, onEvent)` (docs/wip/tauri_migration.md).
 //!
 //! The page calls every member of `dashqlHost` through it (packages/dashql-app/src/host/tauri_bridge.ts): `op` names
-//! the member, `args` are its arguments, and `onEvent` is the Channel over which the host pushes its events. The ACL
-//! allows the command only to the main window on the origins of the app (src/lib.rs), and the command checks the
-//! origin of the calling page once more.
+//! the member, `args` are its arguments, and `onEvent` is a Channel. An op that attaches events (`*.attach`) keeps
+//! its Channel and pushes them over it; the bridge opens one Channel per attach, Tauri numbers the messages per
+//! Channel. The ACL allows the command only to the main window on the origins of the app (src/lib.rs), and the command
+//! checks the origin of the calling page once more.
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -31,6 +32,8 @@ pub struct HostState {
     pub deep_links: Mutex<DeepLinkQueue<DeepLinkReceiver>>,
     /// The page writes its changes before the window closes and the app quits
     pub flushes: Arc<Flushes>,
+    /// The token of the bytes route of the loopback server, src/host_bytes.rs
+    pub bytes_token: String,
 }
 
 impl HostState {
@@ -134,6 +137,80 @@ pub async fn host<R: Runtime>(
             }
             Ok(Value::Null)
         }
+        // The ops with bytes go over the loopback server, src/host_bytes.rs
+        "host.bytes" => Ok(
+            json!({ "url": format!("{}{}", crate::server::ORIGIN, crate::host_bytes::PATH), "token": state.bytes_token }),
+        ),
+        // Trino's OAuth returns on a loopback address, src/oauth_loopback.rs
+        #[cfg(desktop)]
+        "oauthLoopback.listen" => {
+            let callback_url = string_arg(&args, 0)?;
+            let loopbacks = app.state::<crate::oauth_loopback::Loopbacks>();
+            Ok(json!(loopbacks.listen(&callback_url, crate::oauth_loopback::TIMEOUT).await?))
+        }
+        #[cfg(desktop)]
+        "oauthLoopback.wait" => {
+            let id = args.get(0).and_then(Value::as_u64).ok_or("oauthLoopback.wait needs the id of the server")?;
+            Ok(app.state::<crate::oauth_loopback::Loopbacks>().wait(id).await?.to_json())
+        }
+        #[cfg(desktop)]
+        "oauthLoopback.close" => {
+            let id = args.get(0).and_then(Value::as_u64).ok_or("oauthLoopback.close needs the id of the server")?;
+            app.state::<crate::oauth_loopback::Loopbacks>().close(id);
+            Ok(Value::Null)
+        }
+        // The updates of the app, src/updates.rs
+        #[cfg(desktop)]
+        "updates.attach" => {
+            let updates = app.state::<crate::updates::Updates>();
+            updates.attach(Box::new(move |event| {
+                let _ = on_event.send(event);
+            }));
+            Ok(updates.status().to_json())
+        }
+        #[cfg(desktop)]
+        "updates.getStatus" => Ok(app.state::<crate::updates::Updates>().status().to_json()),
+        #[cfg(desktop)]
+        "updates.check" => {
+            let channel = match args.get(0) {
+                None | Some(Value::Null) => None,
+                Some(_) => Some(crate::updates::UpdateChannel::parse(&string_arg(&args, 0)?)?),
+            };
+            Ok(app.state::<crate::updates::Updates>().check(&app, channel).await.to_json())
+        }
+        #[cfg(desktop)]
+        "updates.download" => {
+            let channel = crate::updates::UpdateChannel::parse(&string_arg(&args, 0)?)?;
+            app.state::<crate::updates::Updates>().download(&app, channel).await?;
+            Ok(Value::Null)
+        }
+        // The page writes its changes, the bundle is swapped, the app starts again
+        #[cfg(desktop)]
+        "updates.install" => {
+            let updates = app.state::<crate::updates::Updates>();
+            if !updates.enabled() {
+                return Err("Updates are unavailable".into());
+            }
+            if !matches!(updates.status(), crate::updates::Status::Downloaded { .. }) {
+                return Err("No downloaded update is ready".into());
+            }
+            let (handle, flushes, print) = (app.clone(), state.flushes.clone(), state.smoke.is_some());
+            let installed = blocking(move || {
+                crate::flush::flush_for(&flushes, "update", print);
+                handle.state::<crate::updates::Updates>().install_downloaded()
+            })
+            .await?;
+            if !installed {
+                return Err("No downloaded update is ready".into());
+            }
+            if print {
+                println!("__DASHQL_UPDATE__ {}", json!({ "installed": true, "restarts": updates.restarts() }));
+            }
+            if updates.restarts() {
+                app.request_restart();
+            }
+            Ok(Value::Null)
+        }
         // The drag regions of the page, `data-electron-drag-region` (tauri_bridge.ts): WebKit has no
         // `-webkit-app-region`, the page asks on the mouse down
         #[cfg(desktop)]
@@ -162,6 +239,29 @@ pub async fn host<R: Runtime>(
         "test.print" if state.smoke.is_some() => {
             println!("__DASHQL_EVAL__ {args}");
             Ok(Value::Null)
+        }
+        _ => Err(format!("unknown op {op}")),
+    }
+}
+
+/// The ops of the bytes route of the loopback server (src/host_bytes.rs), in the runtime of the app. The route checked
+/// the token, which only the page of the main window gets
+pub async fn bytes<R: Runtime>(
+    app: AppHandle<R>,
+    op: String,
+    args: Value,
+    bytes: Vec<u8>,
+) -> crate::host_bytes::Answer {
+    let state = app.try_state::<HostState>().ok_or("the host isn't ready")?;
+    match op.as_str() {
+        "nativeProxyRequest" => {
+            crate::native_proxy::request(args.get(0).ok_or("nativeProxyRequest needs a request")?, bytes).await
+        }
+        "fs.readFile" | "fs.writeFile" => {
+            let grants = state.grants.clone();
+            let operation = op.trim_start_matches("fs.").to_string();
+            let bytes = blocking(move || crate::fs::call_with_bytes(&grants, &operation, &args, bytes)).await?;
+            Ok((Value::Null, bytes))
         }
         _ => Err(format!("unknown op {op}")),
     }

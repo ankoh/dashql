@@ -309,6 +309,8 @@ jobs:
                     //packages/dashql-tauri:startup_smoke_test \
                     //packages/dashql-tauri:trust_attack_test \
                     //packages/dashql-tauri:lifecycle_test \
+                    //packages/dashql-tauri:updates_test \
+                    //packages/dashql-tauri:update_signing_test \
                     --test_output=errors
 
             - name: Build Electron arm64 packages

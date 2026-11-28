@@ -107,7 +107,7 @@ impl SmokeTest {
         std::thread::spawn(move || {
             std::thread::sleep(TIMEOUT + Duration::from_secs(10));
             if !reported.swap(true, Ordering::SeqCst) {
-                print_result(&json!({ "status": "no report" }), &server, false);
+                print_result(&json!({ "status": "no report" }), &server, false, None);
                 std::process::exit(1);
             }
         });
@@ -121,7 +121,7 @@ impl SmokeTest {
             return;
         }
         let passed = passed(&report);
-        print_result(&report, &self.server, passed);
+        print_result(&report, &self.server, passed, Some(app.package_info().version.to_string()));
         if self.exit {
             app.exit(if passed { 0 } else { 1 });
         }
@@ -130,15 +130,17 @@ impl SmokeTest {
     /// The app exits, a window closed or the system quit it: without a report that's a failure
     pub fn exiting(&self) {
         if self.exit && !self.reported.swap(true, Ordering::SeqCst) {
-            print_result(&json!({ "status": "exited before a report" }), &self.server, false);
+            print_result(&json!({ "status": "exited before a report" }), &self.server, false, None);
             std::process::exit(1);
         }
     }
 }
 
-fn print_result(report: &Value, server: &ServerStats, passed: bool) {
+/// The report with the version of the app, the one of its bundle (src/system.rs)
+fn print_result(report: &Value, server: &ServerStats, passed: bool, version: Option<String>) {
     let output = json!({
         "passed": passed,
+        "version": version,
         "page": report,
         "trust": trust::STATS.to_json(),
         "server": server.to_json(),

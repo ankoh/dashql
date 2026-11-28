@@ -255,6 +255,40 @@ Limits of the hook:
 - Rust's std listener sets `SO_REUSEADDR`, so it isn't affected by the macOS TIME_WAIT gap that `NWListener` has
   (see Surprises).
 
+### How fast is the IPC for bytes? (phase 2, "Measure IPC")
+
+Measured on macOS in the app itself (`//packages/dashql-tauri:app_test`, a fastbuild, the page of
+`//packages/dashql-app:native_bundle`), from a script run in the page. The proxy fetched files of a local
+`python3 -m http.server` through `dashql-native://localhost/http/...`; curl on the same server reads 1.7 GiB/s.
+
+**Over invoke**, with the bytes in base64 in the JSON:
+
+| Path | Result |
+|---|---|
+| Round trip of a small op | 0.35 ms |
+| Proxy download | 18 MiB/s |
+| Proxy upload | ~115 MiB/s |
+| `fs.readFile` | 3 MiB/s: 8 MiB in 2.8 s, 32 MiB in 7.9 s (the base64 decode in the page took 20 ms) |
+| `fs.writeFile` | 16 MiB/s |
+
+The cause is in Tauri 2.12.7, `src/ipc/protocol.rs`: on macOS and iOS (postMessage, E7.3) every result of an invoke
+goes back as a script that the web view evaluates, `runCallback(id, JSON.parse('...'))`, never over a Channel or a
+fetch. Results grow slower the larger they get. Requests are fast, they go the other way as a postMessage.
+
+**Over the loopback server** (`POST /__dashql/host`, src/host_bytes.rs): the raw bytes in a frame, behind a token per
+launch that the page gets through `host`:
+
+| Path | Result |
+|---|---|
+| Round trip of a small op | 1.0 ms (WebKit's fetch of a static file of the same server: 0.9 ms; an invoke: 0.27 ms) |
+| Proxy download | 475 MiB/s in 1 MiB requests, 554 in 4 MiB, 642 in 16 MiB (32 MiB in 50–67 ms) |
+| Proxy upload | 307 MiB/s in 1 MiB requests, 569 in 16 MiB |
+| `fs.readFile` | 634 MiB/s at 8 MiB (13 ms), 854 MiB/s at 32 MiB (37 ms) |
+| `fs.writeFile` | 434 MiB/s at 32 MiB (74 ms, written atomically) |
+
+So the bytes go over the server (30–280× faster) and everything else stays on invoke, whose round trip is a quarter of
+a fetch. The streams of the HTTP proxy are many small requests; each pays the 1 ms of a fetch instead of 0.35 ms.
+
 ## 4. Surprises (against "What is known")
 
 1. **E2 and E7.1: custom-scheme pages are isolated, but the `SharedArrayBuffer` global is hidden.** This contradicts
@@ -272,17 +306,25 @@ Limits of the hook:
 5. **No ATS keys are needed in the simulator** for loopback HTTPS or HTTP. The 820730 breakage didn't reproduce.
 6. **Tauri IPC from an https loopback page always falls back to postMessage** (the ipc:// fetch fails). It works,
    but the faster custom-protocol path is lost unless the page is http.
+   On macOS and iOS the results then come back as evaluated scripts: 3 MiB/s for a file (phase 2, "How fast is the
+   IPC for bytes?"). The app carries bytes over the loopback server instead. Worth passing to Tauri: results over
+   postMessage could come back over a Channel or a fetch.
 7. **iOS 27 requires the UIScene lifecycle.** An app without it crashes at launch
    (`_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`, EXC_BREAKPOINT). The harness adopted it. The
    Tauri iOS app (tao) launched fine.
 8. **macOS: `NWListener` can't bind for about 30–35 s after a simulator app on the port exits,** even with
    `allowLocalEndpointReuse = true`. A plain `bind()` also fails, while `SO_REUSEADDR` succeeds. Neither `lsof` nor
    `netstat` shows a holder (TIME_WAIT-like, msl 15000). Back-to-back macOS relaunches bind fine.
-9. Minor:
-   - App Nap delayed the harness's timers on macOS (a 45 s quit took 317 s), so the harness uses `beginActivity`.
-   - The engine version differs between `main` (0.0.27368) and `dev` (0.0.27500).
-   - Tauri's iOS app writes no stdout to `simctl launch --console`. The probe logs to a host file there.
-   - `tauri ios init` needs CocoaPods.
+9. **Tauri numbers the messages of each `Channel` from 0, the JS side orders them per callback.** Two Rust Channels
+   on one JS callback (the bridge passed one `onEvent` to every invoke) mix their numbers: after ten update statuses
+   the receiver waited for message 10 and held back message 0 of the flush Channel, and the update's flush timed out.
+   The bridge now opens a Channel per op that attaches events. `@tauri-apps/api` gives each `Channel` its own
+   callback, so it doesn't hit this; it bites hand-written bridges.
+10. Minor:
+    - App Nap delayed the harness's timers on macOS (a 45 s quit took 317 s), so the harness uses `beginActivity`.
+    - The engine version differs between `main` (0.0.27368) and `dev` (0.0.27500).
+    - Tauri's iOS app writes no stdout to `simctl launch --console`. The probe logs to a host file there.
+    - `tauri ios init` needs CocoaPods.
 
 ## 5. Harness
 

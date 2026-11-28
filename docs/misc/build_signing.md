@@ -51,3 +51,34 @@ Make sure codesigning worked using:
 codesign -vvv --verify ./dist/electron/arm64/mac-arm64/DashQL.app
 codesign -vvv --verify ./dist/electron/x64/mac/DashQL.app
 ```
+
+## Create signed Tauri apps
+
+The Tauri host (`packages/dashql-tauri`, `docs/wip/tauri_migration.md`) signs and notarizes with the same
+`CSC_NAME` and `APPLE_API_*`. Without `CSC_NAME` it signs ad hoc and doesn't notarize.
+
+Its updates are signed with a minisign key of their own, in the format of `tauri signer`. The key is made once:
+```
+read -rs "MACOS_UPDATE_SIGNING_SECRET?Password of the key: " && echo && export MACOS_UPDATE_SIGNING_SECRET
+bazel run //packages/dashql-tauri:sign_update -- generate ~/dashql-update-signing
+```
+`generate` refuses to replace an existing key. It writes the secret key, only for its owner, and the public key:
+
+- `~/dashql-update-signing/macos_update_signing.key`: the secret key, encrypted with the password
+- `~/dashql-update-signing/macos_update_signing.pub`: the public key, also printed
+
+Provided through: (Vault "DashQL macOS Update Signing")
+- MACOS_UPDATE_SIGNING_KEY -> the content of `macos_update_signing.key`
+- MACOS_UPDATE_SIGNING_SECRET -> "password"
+
+The public key goes into `MACOS_UPDATE_SIGNING_PUBLIC_KEY` of `packages/dashql-tauri/src/updates.rs`, which enables
+the updates. A lost key can't be replaced for the installed apps: they accept only updates signed with it.
+
+With both variables, the package adds the `.app.tar.gz.sig` and the `latest.json` of the channel:
+```
+export MACOS_UPDATE_SIGNING_KEY="$(cat ~/dashql-update-signing/macos_update_signing.key)"
+bazel run --config=release //packages/dashql-tauri:mac_package    # universal, in dist/tauri
+codesign -vvv --verify ./dist/tauri/DashQL.app
+```
+
+CI doesn't build it yet. It would import `CSC_LINK` into a keychain first, the script only takes `CSC_NAME`.

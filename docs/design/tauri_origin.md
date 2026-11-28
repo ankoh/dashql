@@ -100,6 +100,20 @@ The rest follows the same rule of doing the least that is safe:
   comes after the hook. If the delegate already had the method (`respondedBefore`), the app refuses to start, because
   then wry's code and not ours would decide trust. No patch of wry is carried.
 
+## The bytes route
+
+Invoke is slow for large results on macOS and iOS: Tauri returns them as a script that the web view evaluates
+(3 MiB/s for a file, docs/reports/tauri_results.md). The ops with bytes, `nativeProxyRequest`, `fs.readFile` and
+`fs.writeFile`, therefore go to `POST /__dashql/host` of the same server (packages/dashql-tauri/src/host_bytes.rs):
+
+- The page gets the URL and a token of 32 random bytes, new at every launch, through the op `host.bytes` of invoke.
+  The token never leaves the page and the host.
+- The route answers only a request whose `Origin` is the app's or, in debug builds, Vite's (with CORS), and whose
+  `x-dashql-host-token` is the token (compared in constant time). Anything else gets a 403.
+- Both bodies are a frame: the length of the JSON as a little-endian u32, the JSON (`{op, args}`, then `{ok}` or
+  `{error}`), the raw bytes. The ops run in Tauri's runtime with the same checks as over invoke: the folder grants of
+  `fs`, the checks of the native proxy.
+
 ## What it protects and what it doesn't
 
 | Case | Result |
@@ -109,6 +123,7 @@ The rest follows the same rule of doing the least that is safe:
 | Another app on iOS on the same port | Its certificate doesn't match; nothing loads (E5.2) |
 | A program on `[::1]` | Irrelevant, the app never uses `localhost` |
 | Another program reads the app's files from the server | Possible and harmless; the server has only public files |
+| Another program calls `/__dashql/host` | 403 without the token of the launch, which only the page and the host hold; a program can fake the `Origin`, not the token |
 | Malware running as the user on macOS | Not covered. It can read DashQL's data on disk directly |
 
 ## Which WebKit behavior it rests on

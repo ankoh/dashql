@@ -33,7 +33,10 @@ platform_binary(
     platform = "//bazel/platforms:aarch64_macos",
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:macos"],
-    visibility = ["//packages/dashql-native:__pkg__"],
+    visibility = [
+        "//packages/dashql-native:__pkg__",
+        "//packages/dashql-tauri:__pkg__",
+    ],
 )
 
 platform_binary(
@@ -42,7 +45,10 @@ platform_binary(
     platform = "//bazel/platforms:x86_64_macos",
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:macos"],
-    visibility = ["//packages/dashql-native:__pkg__"],
+    visibility = [
+        "//packages/dashql-native:__pkg__",
+        "//packages/dashql-tauri:__pkg__",
+    ],
 )
 
 # The command line, the session file, the calls against a fake server of the app, the usage and the guide

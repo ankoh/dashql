@@ -15,6 +15,8 @@ rust_library(
     crate_name = "dashql_native_proxy",
     crate_root = "src/lib.rs",
     edition = "2021",
+    # The Electron addon below and the Tauri host, which calls the router directly
+    visibility = ["//packages/dashql-tauri:__pkg__"],
     deps = [
         "@crates//:base64",
         "@crates//:byteorder",

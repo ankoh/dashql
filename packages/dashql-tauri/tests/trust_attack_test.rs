@@ -84,7 +84,7 @@ fn a_server_swapped_in_the_middle_of_a_session_gets_no_request() {
     let certificate = server::Certificate::generate().expect("a certificate");
     let listener = server::bind(server::PORT).expect("the rogue takes the port");
     let (handle, thread) =
-        server::serve(listener, certificate.tls_config().expect("tls"), runfile("DASHQL_TAURI_RENDERER"))
+        server::serve(listener, certificate.tls_config().expect("tls"), runfile("DASHQL_TAURI_RENDERER"), None)
             .expect("the rogue serves");
     let rogue = Rogue(handle, Some(thread));
 

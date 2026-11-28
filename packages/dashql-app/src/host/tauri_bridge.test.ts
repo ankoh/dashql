@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ChannelReceiver, createTauriBridge, installDragRegions, installTauriBridge, isDragRegion, type TauriInternals } from './tauri_bridge.js';
+import {
+    ChannelReceiver,
+    createTauriBridge,
+    decodeFrame,
+    encodeFrame,
+    installDragRegions,
+    installTauriBridge,
+    isDragRegion,
+    type TauriInternals,
+} from './tauri_bridge.js';
 
 /// The internals of Tauri with a host that answers from a table
 function fakeTauri(answer: (op: string, args: unknown[]) => unknown) {
@@ -17,7 +26,12 @@ function fakeTauri(answer: (op: string, args: unknown[]) => unknown) {
             return id;
         },
     };
-    return { internals, calls, push: (data: unknown) => callbacks.get(7)!(data) };
+    /// A message over the Channel of the last call of `op`
+    const push = (op: string, data: unknown) => {
+        const call = [...calls].reverse().find(call => call.args.op === op)!;
+        callbacks.get(Number(String(call.args.onEvent).replace('__CHANNEL__:', '')))!(data);
+    };
+    return { internals, calls, push };
 }
 
 /// The promises that are due have run
@@ -38,16 +52,64 @@ describe('the bridge of the Tauri host', () => {
         ]);
     });
 
-    it('carries bytes as base64 both ways', async () => {
-        const written: unknown[] = [];
-        const tauri = fakeTauri((op, args) => {
-            if (op === 'fs.writeFile') written.push(args[1]);
-            return op === 'fs.readFile' ? { base64: 'AAEC/w==' } : null;
-        });
-        const bridge = createTauriBridge(tauri.internals);
+    it('carries bytes over the loopback route of the host, with its token', async () => {
+        const tauri = fakeTauri(op => (op === 'host.bytes' ? { url: 'https://127.0.0.1:47823/__dashql/host', token: 'the-token' } : null));
+        const requests: Array<{ url: string; token: string | null; json: unknown; bytes: number[] }> = [];
+        const fetchBytes = (async (url: string, init: RequestInit) => {
+            const { json, bytes } = decodeFrame(init.body as Uint8Array);
+            requests.push({ url, token: new Headers(init.headers).get('x-dashql-host-token'), json, bytes: [...bytes] });
+            const op = (json as { op: string }).op;
+            if (op === 'fs.readFile') return new Response(encodeFrame({ ok: null }, new Uint8Array([0, 1, 2, 255])));
+            if (op === 'nativeProxyRequest') {
+                return new Response(encodeFrame({ ok: { status: 200, statusText: 'OK', headers: [['a', 'b']] } }, new Uint8Array([7])));
+            }
+            if (op === 'fs.writeFile') return new Response(encodeFrame({ ok: null }));
+            return new Response(encodeFrame({ error: 'Rejected filesystem path' }));
+        }) as unknown as typeof fetch;
+        const bridge = createTauriBridge(tauri.internals, fetchBytes);
         expect(await bridge.fs.readFile('/a')).toEqual(new Uint8Array([0, 1, 2, 255]));
-        await bridge.fs.writeFile('/a', new Uint8Array([0, 1, 2, 255]));
-        expect(written).toEqual([{ base64: 'AAEC/w==' }]);
+        await bridge.fs.writeFile('/a', new Uint8Array([3, 4]));
+        const response = await bridge.nativeProxyRequest!({
+            method: 'POST',
+            url: 'dashql-native://localhost/http/streams',
+            headers: [['dashql-endpoint', 'http://localhost:9']],
+            body: new Uint8Array([1, 2, 3]),
+        });
+        expect(response).toEqual({ status: 200, statusText: 'OK', headers: [['a', 'b']], body: new Uint8Array([7]) });
+        expect(requests).toEqual([
+            { url: 'https://127.0.0.1:47823/__dashql/host', token: 'the-token', json: { op: 'fs.readFile', args: ['/a'] }, bytes: [] },
+            { url: 'https://127.0.0.1:47823/__dashql/host', token: 'the-token', json: { op: 'fs.writeFile', args: ['/a'] }, bytes: [3, 4] },
+            {
+                url: 'https://127.0.0.1:47823/__dashql/host',
+                token: 'the-token',
+                json: {
+                    op: 'nativeProxyRequest',
+                    args: [{ headers: [['dashql-endpoint', 'http://localhost:9']], method: 'POST', url: 'dashql-native://localhost/http/streams' }],
+                },
+                bytes: [1, 2, 3],
+            },
+        ]);
+        // The route comes from the host once
+        expect(tauri.calls.map(call => call.args.op)).toEqual(['host.bytes']);
+    });
+
+    it('turns the errors of the bytes route into errors', async () => {
+        const tauri = fakeTauri(() => ({ url: '/__dashql/host', token: 't' }));
+        let status = 200;
+        const fetchBytes = (async () =>
+            status === 200 ? new Response(encodeFrame({ error: 'Rejected filesystem path' })) : new Response('Forbidden', { status })) as unknown as typeof fetch;
+        const bridge = createTauriBridge(tauri.internals, fetchBytes);
+        await expect(bridge.fs.readFile('/etc/passwd')).rejects.toThrow('fs.readFile: Rejected filesystem path');
+        status = 403;
+        await expect(bridge.fs.readFile('/a')).rejects.toThrow('fs.readFile: 403 Forbidden');
+    });
+
+    it('frames JSON and bytes', () => {
+        const frame = encodeFrame({ op: 'x' }, new Uint8Array([9]));
+        expect([...frame.subarray(0, 4)]).toEqual([10, 0, 0, 0]);
+        expect(decodeFrame(frame)).toEqual({ json: { op: 'x' }, bytes: new Uint8Array([9]) });
+        expect(() => decodeFrame(new Uint8Array([9, 0, 0, 0]))).toThrow('broken frame');
+        expect(() => decodeFrame(new Uint8Array([1]))).toThrow('broken frame');
     });
 
     it('turns the refusals of the host into errors', async () => {
@@ -64,9 +126,9 @@ describe('the bridge of the Tauri host', () => {
         const links: unknown[] = [];
         const stop = bridge.onDeepLink(link => links.push(link));
         expect(await bridge.getInitialDeepLinks()).toEqual([{ type: 'event', value: 'first' }]);
-        tauri.push({ index: 0, message: { type: 'deepLink', link: { type: 'zip', value: 'UEsDBA' } } });
+        tauri.push('deepLinks.attach', { index: 0, message: { type: 'deepLink', link: { type: 'zip', value: 'UEsDBA' } } });
         stop();
-        tauri.push({ index: 1, message: { type: 'deepLink', link: { type: 'zip', value: 'later' } } });
+        tauri.push('deepLinks.attach', { index: 1, message: { type: 'deepLink', link: { type: 'zip', value: 'later' } } });
         expect(links).toEqual([{ type: 'zip', value: 'UEsDBA' }]);
     });
 
@@ -84,7 +146,7 @@ describe('the bridge of the Tauri host', () => {
         });
         expect(ops()).toEqual([['flush.attach', []]]);
 
-        tauri.push({ index: 0, message: { type: 'flush', id: 3 } });
+        tauri.push('flush.attach', { index: 0, message: { type: 'flush', id: 3 } });
         await Promise.resolve();
         expect(events).toEqual(['flush']);
         expect(ops()).toEqual([['flush.attach', []]]);
@@ -95,16 +157,84 @@ describe('the bridge of the Tauri host', () => {
 
         // Without a handler, and with one that fails, the host still gets its answer
         stop();
-        tauri.push({ index: 1, message: { type: 'flush', id: 4 } });
+        tauri.push('flush.attach', { index: 1, message: { type: 'flush', id: 4 } });
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         bridge.onFlush!(async () => {
             throw new Error('the disk is full');
         });
-        tauri.push({ index: 2, message: { type: 'flush', id: 5 } });
+        tauri.push('flush.attach', { index: 2, message: { type: 'flush', id: 5 } });
         await settle();
         expect(error).toHaveBeenCalledWith('Failed to flush before closing', new Error('the disk is full'));
         error.mockRestore();
         expect(ops()).toEqual([['flush.attach', []], ['flush.done', [3]], ['flush.done', [4]], ['flush.done', [5]]]);
+    });
+
+    it('runs the OAuth loopback through the host', async () => {
+        const tauri = fakeTauri((op, args) => {
+            if (op === 'oauthLoopback.listen') return args[0] === 'http://localhost:8123/cb' ? 4 : null;
+            if (op === 'oauthLoopback.wait') return { code: 'c', state: 's' };
+            return null;
+        });
+        const bridge = createTauriBridge(tauri.internals);
+        const loopback = bridge.oauthLoopback!;
+        const id = await loopback.listen('http://localhost:8123/cb');
+        expect(id).toBe(4);
+        expect(await loopback.wait(id)).toEqual({ code: 'c', state: 's' });
+        await loopback.close(id);
+        expect(tauri.calls.map(call => [call.args.op, call.args.args])).toEqual([
+            ['oauthLoopback.listen', ['http://localhost:8123/cb']],
+            ['oauthLoopback.wait', [4]],
+            ['oauthLoopback.close', [4]],
+        ]);
+    });
+
+    it('runs the updates through the host and reports their status', async () => {
+        const tauri = fakeTauri(op => {
+            if (op === 'updates.check') return { status: 'available', channel: 'latest', version: '2.0.0-dev.1' };
+            if (op === 'updates.attach') return { status: 'disabled' };
+            return null;
+        });
+        const bridge = createTauriBridge(tauri.internals);
+        const updates = bridge.updates!;
+        const seen: unknown[] = [];
+        const stop = updates.onStatus(status => seen.push(status));
+        updates.onStatus(() => {});
+        expect(await updates.check('latest')).toEqual({ status: 'available', channel: 'latest', version: '2.0.0-dev.1' });
+        await updates.check();
+        await updates.download('latest');
+        await updates.install();
+        tauri.push('updates.attach', { index: 0, message: { type: 'updateStatus', status: { status: 'checking', channel: 'stable' } } });
+        tauri.push('updates.attach', { index: 1, message: { type: 'deepLink', link: { type: 'event', value: 'x' } } });
+        stop();
+        tauri.push('updates.attach', { index: 2, message: { type: 'updateStatus', status: { status: 'checking', channel: 'latest' } } });
+        expect(seen).toEqual([{ status: 'checking', channel: 'stable' }]);
+        // The host hears once that the page listens
+        expect(tauri.calls.map(call => [call.args.op, call.args.args])).toEqual([
+            ['updates.attach', []],
+            ['updates.check', ['latest']],
+            ['updates.check', []],
+            ['updates.download', ['latest']],
+            ['updates.install', []],
+        ]);
+    });
+
+    it('gives each op that attaches events a Channel of its own', async () => {
+        const tauri = fakeTauri(op => (op === 'deepLinks.attach' ? [] : null));
+        const bridge = createTauriBridge(tauri.internals);
+        const seen: string[] = [];
+        bridge.updates!.onStatus(status => seen.push(status.status));
+        bridge.onFlush!(async () => {
+            seen.push('flush');
+        });
+        await bridge.getInitialDeepLinks();
+        await bridge.fs.exists('/a');
+        const channels = tauri.calls.map(call => call.args.onEvent);
+        expect(new Set(channels).size).toBe(4);
+        // Rust numbers the messages of each Channel from 0
+        tauri.push('updates.attach', { index: 0, message: { type: 'updateStatus', status: { status: 'disabled' } } });
+        tauri.push('flush.attach', { index: 0, message: { type: 'flush', id: 1 } });
+        await settle();
+        expect(seen).toEqual(['disabled', 'flush']);
     });
 
     it('installs itself only in the web view of Tauri and only once', () => {

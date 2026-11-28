@@ -50,7 +50,7 @@ fn eval_script(body: &str) -> String {
     format!(
         r#"(async () => {{
     let result;
-    try {{ result = await (async () => {{ {body} }})(); }} catch (e) {{ result = {{ error: String(e && e.stack ? e.stack : e) }}; }}
+    try {{ result = await (async () => {{ {body} }})(); }} catch (e) {{ result = {{ error: e && e.stack ? String(e) + "\n" + e.stack : String(e) }}; }}
     const internals = window.__TAURI_INTERNALS__;
     const channel = "__CHANNEL__:" + internals.transformCallback(() => {{}});
     internals.invoke("host", {{ op: "test.print", args: result === undefined ? null : result, onEvent: channel }});

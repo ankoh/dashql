@@ -116,11 +116,13 @@ impl ServerHandle {
     }
 }
 
-/// Serve the files under `root` on the listener, on a thread of its own with a runtime of its own
+/// Serve the files under `root` on the listener, on a thread of its own with a runtime of its own, and the ops with
+/// bytes of `route` (src/host_bytes.rs)
 pub fn serve(
     listener: TcpListener,
     tls: Arc<rustls::ServerConfig>,
     root: PathBuf,
+    route: Option<crate::host_bytes::Route>,
 ) -> std::io::Result<(ServerHandle, std::thread::JoinHandle<()>)> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -132,7 +134,7 @@ pub fn serve(
     let handle = ServerHandle { stop, stats: stats.clone() };
     let root = Arc::new(root);
     let thread = std::thread::Builder::new().name("dashql-loopback".into()).spawn(move || {
-        runtime.block_on(accept_loop(listener, tls, root, stats, stopped));
+        runtime.block_on(accept_loop(listener, tls, root, route, stats, stopped));
         // Ends the connection tasks, which hold the sockets
         runtime.shutdown_background();
     })?;
@@ -150,6 +152,7 @@ async fn accept_loop(
     listener: TcpListener,
     tls: Arc<rustls::ServerConfig>,
     root: Arc<PathBuf>,
+    route: Option<crate::host_bytes::Route>,
     stats: Arc<ServerStats>,
     stopped: tokio::sync::watch::Receiver<bool>,
 ) {
@@ -172,6 +175,7 @@ async fn accept_loop(
         stats.connections.fetch_add(1, Ordering::SeqCst);
         let acceptor = acceptor.clone();
         let root = root.clone();
+        let route = route.clone();
         let stats = stats.clone();
         let stopped = stopped.clone();
         tokio::spawn(async move {
@@ -180,10 +184,11 @@ async fn accept_loop(
                 stats.handshakes.fetch_add(1, Ordering::SeqCst);
                 let service = hyper::service::service_fn(move |request| {
                     let root = root.clone();
+                    let route = route.clone();
                     let stats = stats.clone();
                     async move {
                         stats.requests.fetch_add(1, Ordering::SeqCst);
-                        Ok::<_, Infallible>(respond(&root, request).await)
+                        Ok::<_, Infallible>(respond(&root, route.as_ref(), request).await)
                     }
                 });
                 let _ = hyper::server::conn::http1::Builder::new()
@@ -293,7 +298,17 @@ fn is_for_origin<B>(request: &Request<B>) -> bool {
     request.headers().get(HOST).is_some_and(|host| host.as_bytes() == AUTHORITY.as_bytes())
 }
 
-async fn respond(root: &Path, request: Request<Incoming>) -> Response<Full<Bytes>> {
+async fn respond(
+    root: &Path,
+    route: Option<&crate::host_bytes::Route>,
+    request: Request<Incoming>,
+) -> Response<Full<Bytes>> {
+    if let (Some(route), crate::host_bytes::PATH) = (route, request.uri().path()) {
+        if !is_for_origin(&request) {
+            return status(StatusCode::MISDIRECTED_REQUEST, "Misdirected request");
+        }
+        return with_headers(crate::host_bytes::respond(route, request).await);
+    }
     let head = match *request.method() {
         Method::GET => false,
         Method::HEAD => true,

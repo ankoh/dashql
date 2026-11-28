@@ -14,6 +14,10 @@ pub mod dialogs;
 pub mod flush;
 pub mod fs;
 pub mod host;
+pub mod host_bytes;
+pub mod native_proxy;
+#[cfg(desktop)]
+pub mod oauth_loopback;
 pub mod server;
 pub mod smoke;
 pub mod system;
@@ -22,6 +26,8 @@ pub mod test_control;
 #[cfg(target_os = "macos")]
 pub mod traffic_lights;
 pub mod trust;
+#[cfg(desktop)]
+pub mod updates;
 
 use std::path::PathBuf;
 
@@ -58,6 +64,11 @@ pub struct Options {
     pub test_pin: Option<[u8; 32]>,
     /// `--test-control`: read the commands of the tests of the pin from stdin, see src/test_control.rs
     pub test_control: bool,
+    /// `--test-update-feed=<url>`, `--test-update-pubkey=<base64>` and `--test-update-executable=<path>`: the updates
+    /// come from the feed of a test, signed with its key, and replace the bundle of that executable (tests/updates_test.rs)
+    pub test_update_feed: Option<String>,
+    pub test_update_pubkey: Option<String>,
+    pub test_update_executable: Option<PathBuf>,
 }
 
 impl Options {
@@ -79,6 +90,18 @@ impl Options {
                     return Err("--test-pin needs a test build".into());
                 }
                 options.test_pin = Some(parse_sha256(hex)?);
+            } else if let Some((name, value)) =
+                arg.split_once('=').filter(|(name, _)| name.starts_with("--test-update-"))
+            {
+                if !cfg!(feature = "test_switches") {
+                    return Err(format!("{name} needs a test build"));
+                }
+                match name {
+                    "--test-update-feed" => options.test_update_feed = Some(value.to_string()),
+                    "--test-update-pubkey" => options.test_update_pubkey = Some(value.to_string()),
+                    "--test-update-executable" => options.test_update_executable = Some(PathBuf::from(value)),
+                    _ => return Err(format!("unknown switch {name}")),
+                }
             } else if arg == "--test-control" {
                 if !cfg!(feature = "test_switches") {
                     return Err("--test-control needs a test build".into());
@@ -87,6 +110,20 @@ impl Options {
             }
         }
         Ok(options)
+    }
+}
+
+/// Where the updates come from: the feed of a test, or the releases
+#[cfg(desktop)]
+fn update_source(options: &Options) -> Result<Option<updates::Source>, String> {
+    match (&options.test_update_feed, &options.test_update_pubkey) {
+        (Some(feed), Some(pubkey)) => Ok(Some(updates::Source {
+            feed_base: feed.clone(),
+            pubkey: pubkey.clone(),
+            executable: options.test_update_executable.clone(),
+        })),
+        (None, None) => Ok(updates::Source::release()),
+        _ => Err("--test-update-feed and --test-update-pubkey go together".into()),
     }
 }
 
@@ -160,10 +197,22 @@ pub fn run() {
         Err(error) => fail_start(&format!("DashQL can't configure TLS: {error}"), 1),
     };
 
+    #[cfg(desktop)]
+    let update_source = match update_source(&options) {
+        Ok(source) => source,
+        Err(error) => fail_start(&error, 2),
+    };
+
     let origins = host_origins();
     let start_url = options.dev_server.clone().unwrap_or_else(|| format!("{}/", server::ORIGIN));
 
-    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![host::host]).setup(move |app| {
+    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![host::host]);
+    // Called from Rust only: no capability grants its commands to the page, src/updates.rs
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(desktop)]
+    let plugin_source = update_source.clone();
+    let builder = builder.setup(move |app| {
         let renderer = match &options.renderer {
             Some(renderer) => renderer.clone(),
             None => app.path().resource_dir()?.join("renderer"),
@@ -171,7 +220,17 @@ pub fn run() {
         if !renderer.join("index.html").is_file() {
             fail_start(&format!("DashQL has no bundle at {}", renderer.display()), 1);
         }
-        let (server, _thread) = server::serve(listener, tls, renderer)?;
+        // The ops with bytes, over the loopback server and not the IPC, src/host_bytes.rs
+        let bytes_token = host_bytes::new_token()?;
+        let handle = app.handle().clone();
+        let handler: host_bytes::Handler = std::sync::Arc::new(move |op, args, bytes| {
+            let app = handle.clone();
+            Box::pin(async move {
+                tauri::async_runtime::spawn(host::bytes(app, op, args, bytes)).await.map_err(|e| e.to_string())?
+            })
+        });
+        let route = host_bytes::Route { token: bytes_token.clone(), origins: origins.clone(), handler };
+        let (server, _thread) = server::serve(listener, tls, renderer, Some(route))?;
         let server_stats = server.stats.clone();
 
         // 3. `host` for the main window on the origins of the app, nothing else, see build.rs
@@ -206,17 +265,38 @@ pub fn run() {
             grants: std::sync::Arc::new(grants),
             deep_links: std::sync::Mutex::new(deep_links),
             flushes: flushes.clone(),
+            bytes_token,
         });
+        #[cfg(desktop)]
+        app.manage(oauth_loopback::Loopbacks::default());
+        #[cfg(desktop)]
+        {
+            let updates = updates::Updates::new(update_source, &app.package_info().version.to_string());
+            // A launch of the user looks once at its start, as Electron does
+            let check = updates.enabled() && !options.smoke_test && !options.test_control;
+            app.manage(updates);
+            if check {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    handle.state::<updates::Updates>().check(&handle, None).await;
+                });
+            }
+        }
         // Cmd+Q, Quit in the Dock and a logout wait until the page flushed, setup runs on the main thread after launch
         #[cfg(target_os = "macos")]
         {
+            let handle = app.handle().clone();
             let hold: flush::quit::Hold = Box::new(move || {
                 if !flushes.hold_quit() {
                     return false;
                 }
-                let flushes = flushes.clone();
+                let (flushes, handle) = (flushes.clone(), handle.clone());
                 std::thread::spawn(move || {
                     flush::flush_for(&flushes, "quit", print);
+                    // An update that was downloaded installs at the quit, `autoInstallOnAppQuit` of Electron
+                    if let Err(error) = handle.state::<updates::Updates>().install_downloaded() {
+                        eprintln!("[dashql] the update was not installed: {error}");
+                    }
                     flush::quit::reply();
                 });
                 true
@@ -265,7 +345,24 @@ pub fn run() {
         }
         Ok(())
     });
-    let app = match builder.build(tauri::generate_context!()) {
+    let mut context = tauri::generate_context!();
+    // The binary doesn't know its version, the bundle does: the package script writes it into the Info.plist, so a
+    // new version builds no new binary. The bare binary of Bazel stays 0.0.0
+    if let Some(version) = system::bundle_version() {
+        match version.parse() {
+            Ok(version) => context.package_info_mut().version = version,
+            Err(error) => fail_start(&format!("DashQL has an invalid version {version}: {error}"), 1),
+        }
+    }
+    // The key of the updates is a constant of the build and the feed comes per check, the feeds of the tests are
+    // plain HTTP
+    #[cfg(desktop)]
+    context
+        .config_mut()
+        .plugins
+        .0
+        .insert("updater".into(), updates::plugin_config(plugin_source.as_ref(), cfg!(feature = "test_switches")));
+    let app = match builder.build(context) {
         Ok(app) => app,
         Err(error) => fail_start(&format!("DashQL failed: {error}"), 1),
     };

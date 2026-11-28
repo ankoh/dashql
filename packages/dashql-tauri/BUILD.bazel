@@ -9,6 +9,7 @@ load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:platform_binary.bzl", "platform_binary")
 load("//bazel:rust_safety.bzl", "rust_safety_test")
 load("//bazel:rustfmt.bzl", "rustfmt_test")
 
@@ -42,10 +43,11 @@ cargo_build_script(
 
 _LIB_DEPS = [
     ":build_script",
-    "@crates//:base64",
+    "//packages/dashql-native/proxy",
     "@crates//:block2",
     "@crates//:bytes",
     "@crates//:chrono",
+    "@crates//:http",
     "@crates//:http-body-util",
     "@crates//:hyper",
     "@crates//:hyper-util",
@@ -56,8 +58,10 @@ _LIB_DEPS = [
     "@crates//:serde_json",
     "@crates//:sha2",
     "@crates//:tauri",
+    "@crates//:tauri-plugin-updater",
     "@crates//:tokio",
     "@crates//:tokio-rustls",
+    "@crates//:url",
 ] + select({
     # The dialogs, AppKit only
     "@platforms//os:macos": ["@crates//:rfd"],
@@ -232,6 +236,122 @@ rust_test(
     deps = ["@crates//:serde_json"],
 )
 
+# The keys and the signatures of the updates (signing/lib.rs): bazel run //packages/dashql-tauri:sign_update
+rust_library(
+    name = "update_signing",
+    srcs = ["signing/lib.rs"],
+    crate_root = "signing/lib.rs",
+    edition = "2021",
+    lint_config = "//bazel:rust_safety_lints",
+    deps = [
+        "@crates//:base64",
+        "@crates//:minisign",
+    ],
+)
+
+rust_test(
+    name = "update_signing_test",
+    size = "small",
+    crate = ":update_signing",
+)
+
+rust_binary(
+    name = "sign_update",
+    srcs = ["signing/main.rs"],
+    crate_root = "signing/main.rs",
+    edition = "2021",
+    lint_config = "//bazel:rust_safety_lints",
+    visibility = ["//visibility:public"],
+    deps = [":update_signing"],
+)
+
+# The updates from the feed of a channel to the swap of the bundle (tests/updates_test.rs)
+rust_test(
+    name = "updates_test",
+    size = "large",
+    srcs = [
+        "tests/support/app.rs",
+        "tests/updates_test.rs",
+    ],
+    crate_root = "tests/updates_test.rs",
+    data = [
+        ":app_test",
+        "//packages/dashql-app:native_bundle",
+    ],
+    edition = "2021",
+    env = {
+        "DASHQL_TAURI_APP": "$(rootpath :app_test)",
+        "DASHQL_TAURI_RENDERER": "$(rootpath //packages/dashql-app:native_bundle)",
+    },
+    # The app binds port 47823, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":update_signing",
+        "@crates//:serde_json",
+    ],
+)
+
+# The universal macOS package in dist/tauri, see scripts/package_macos.sh:
+# bazel run --config=release //packages/dashql-tauri:mac_package
+[
+    platform_binary(
+        name = "app_" + arch,
+        binary = ":app",
+        platform = "//bazel/platforms:%s_macos" % arch,
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//os:macos"],
+    )
+    for arch in [
+        "aarch64",
+        "x86_64",
+    ]
+]
+
+# The binaries of both architectures in one. Both slices have the same path in the runfiles, so lipo runs here
+[
+    genrule(
+        name = name + "_universal",
+        srcs = [
+            binary + "_aarch64",
+            binary + "_x86_64",
+        ],
+        outs = [name + "_universal.bin"],
+        cmd = "/usr/bin/lipo -create $(location %s_aarch64) $(location %s_x86_64) -output $@" % (binary, binary),
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//os:macos"],
+    )
+    for name, binary in [
+        ("app", ":app"),
+        ("dashql", "//packages/dashql-cli:dashql"),
+    ]
+]
+
+sh_binary(
+    name = "mac_package",
+    srcs = ["scripts/package_macos.sh"],
+    args = [
+        "$(location :app_universal)",
+        "$(rlocationpath @dashql_app_version//:version.env)",
+        "$(location :dashql_universal)",
+        "$(location :sign_update)",
+    ],
+    data = [
+        ":app_universal",
+        ":dashql_universal",
+        ":sign_update",
+        "@dashql_app_version//:version.env",
+        "//:NOTICE",
+        "//misc/logo-dashql-glyphs:icon_icns_source",
+        "//packages/dashql-app:native_bundle",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
 # Clippy with the safety lints, see //bazel:rust_safety.bzl
 rust_safety_test(
     name = "clippy_test",
@@ -240,6 +360,8 @@ rust_safety_test(
         ":app",
         ":lib",
         ":lib_test_switches",
+        ":sign_update",
+        ":update_signing",
     ],
 )
 

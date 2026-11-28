@@ -31,9 +31,27 @@ Rules of the work:
 - **Phase 2, done:** `fs.*` and the folder grants, `claimWorkbookFolder`, `openDirectory`, `confirm`, `openExternal`,
   deep links, `setColorScheme`, `onFlush` (src/flush.rs: the close of the window and the quit through
   `applicationShouldTerminate:`, `:lifecycle_test`). The traffic lights sit where Electron puts them. Like Electron,
-  the app outlives its window on macOS and a click on the Dock opens it again.
-- **Phase 2, open:** `nativeProxyRequest`, `oauthLoopback`, `updates`, `agent`, the IPC measurements, packaging,
-  `CFBundleURLTypes`.
+  the app outlives its window on macOS and a click on the Dock opens it again. `oauthLoopback`
+  (src/oauth_loopback.rs, desktop only; the bridge still offers it on iOS until phase 5 leaves it out).
+  `nativeProxyRequest` (src/native_proxy.rs calls `route_proxy_request` of packages/dashql-native/proxy directly).
+  IPC measured: invoke returns results as evaluated scripts, 3 MiB/s for a file, so `nativeProxyRequest`,
+  `fs.readFile` and `fs.writeFile` carry their bytes over `POST /__dashql/host` of the loopback server (src/host_bytes.rs,
+  a token per launch through `host.bytes`), 430–850 MiB/s. The numbers are in the results report.
+  `updates` (src/updates.rs, `tauri-plugin-updater` from Rust, desktop only): the feed of a channel, the minisign
+  check, never a downgrade, `install` flushes the page, swaps the bundle and restarts; a download that isn't installed
+  is installed at the quit. `:updates_test` serves its own feed, signs with its own key and swaps a bundle of its own
+  (`--test-update-feed`, `--test-update-pubkey`, `--test-update-executable`). Disabled until the key of the updates exists
+  (`MACOS_UPDATE_SIGNING_PUBLIC_KEY` is `None`).
+  Packaging: `:mac_package` (scripts/package_macos.sh) stages a universal `DashQL.app` (lipo of both architectures)
+  with the renderer, the icon, the `dashql` command and an Info.plist with `CFBundleURLTypes` `dashql` and the version as
+  `DashQLVersion`, which the app reads at start (src/system.rs; the bare Bazel binary stays `0.0.0`, the smoke report
+  prints the version). It is signed with `CSC_NAME` and notarized like Electron, else signed ad hoc, and gives a dmg,
+  a zip for Squirrel.Mac (phase 3) and the `.app.tar.gz` of the updater. With `MACOS_UPDATE_SIGNING_KEY` it adds the
+  `.sig` and the `latest.json` of the channel, one entry `darwin-universal`. `:sign_update` (signing/) makes the key
+  and signs, in the format of `tauri signer`.
+- **Phase 2, open:** `agent`. The key of the updates (`sign_update generate`, `MACOS_UPDATE_SIGNING_KEY` and `_SECRET`
+  to CI, the public key to `MACOS_UPDATE_SIGNING_PUBLIC_KEY`). CI imports no certificate for the Tauri package yet (`CSC_LINK` into a keychain, then
+  `CSC_NAME`), and `//tools/pack` doesn't publish it yet.
 
 ## Why, in short
 
@@ -55,8 +73,10 @@ Decided by the user:
    in `packages/dashql-app/types/electron.d.ts`). A host leaves out the members it lacks (`agent`, `updates`,
    `oauthLoopback`, `openDirectory`), and the app treats an absent member as the web does.
 2. **The page reaches exactly one Tauri command.** Every bridge method goes through `host(op, args)`. Pushed events
-   (deep links, update status, agent events and calls, flush) come over one `tauri::ipc::Channel`. The page invokes
-   no plugin or core command, and `withGlobalTauri` is false.
+   (deep links, update status, agent events and calls, flush) come over the `tauri::ipc::Channel` of the op that
+   attached them (`deepLinks.attach`, `flush.attach`, `updates.attach`), one Channel per attach: Rust numbers the
+   messages of each Channel from 0, two on one callback held each other's messages back. The page invokes no plugin
+   or core command, and `withGlobalTauri` is false.
    - The one capability is added at run time (`app.add_capability`) with `remote.urls` = the origin and the
      permission `allow-host` only, from `tauri_build::AppManifest::new().commands(&["host"])`.
    - A `Channel` needs no permission (E7.3). It has to be a required argument, not an `Option`.
@@ -158,7 +178,7 @@ Each member is ported from `packages/dashql-native/src/`, with its tests, into `
 | `oauthLoopback` | `oauth_loopback.ts` | a server on `127.0.0.1` (plain HTTP like today, it only receives a redirect) |
 | `onFlush` | `dashql:flush`, 5 s | `WindowEvent::CloseRequested` and `RunEvent::ExitRequested` are held until the page answers, at most 5 s |
 | `setColorScheme` | `nativeTheme` | `Window::set_theme` |
-| `updates` | `updater.ts`, `update_feed.ts` | `tauri-plugin-updater`, feed `get.dashql.app/channels/<ch>/macos/<arch>/latest.json` |
+| `updates` | `updater.ts`, `update_feed.ts` | `tauri-plugin-updater`, feed `get.dashql.app/channels/<ch>/macos/latest.json` |
 | `agent` | `agent/agent_host.ts`, `agent_server.ts`, `harness.ts`, `readers.ts` | a Rust port (below) |
 
 The agent port is the largest piece:
@@ -176,8 +196,8 @@ the numbers into the results report either way.
 
 **Packaging:**
 
-- `tauri build`, universal, signed and notarized with the same Developer ID (`docs/misc/build_signing.md`, the
-  `CSC_*` and `APPLE_API_*` secrets).
+- One universal package, signed and notarized with the same Developer ID (`docs/misc/build_signing.md`, the
+  `CSC_*` and `APPLE_API_*` secrets). Bazel builds the bundle itself, `tauri build` isn't needed.
 - `.app.tar.gz` with a minisign signature for the updater.
 - `//tools/pack` publishes it next to the Electron artifacts.
 
@@ -200,7 +220,12 @@ WKWebView can't read. Native folders, `folder-grants.json` and `agent/workbooks/
 
   The page shows progress. For that update `autoInstallOnAppQuit` is false, so quitting before the copy finishes
   doesn't install, and the next start repeats it.
-- **Feeds.** Versions before N update to N through `latest-mac.yml`, as today. N reads its own channel file,
+- **Feeds.** Electron reads only `channels/<ch>/macos/<arch>/latest-mac.yml`, the Tauri host only
+  `channels/<ch>/macos/latest.json`, and the Tauri archives are named `DashQL-<version>-universal.*`, so neither
+  overwrites the other in `releases/<version>/`. Until N ships, no `latest-mac.yml` may point at a Tauri zip: Squirrel
+  would swap the bundle without the copy below, and the workbooks would stay behind in Chromium's profile. The Tauri
+  dmg isn't offered for download before N either, for the same reason. Versions before N update to N through
+  `latest-mac.yml`, as today. N reads its own channel file,
   `handoff-mac.yml`, which points at the signed Tauri zip with `minimumSystemVersion` from phase 0. An older macOS
   stays on N.
 - **The swap.** Squirrel.Mac should accept the Tauri bundle because the bundle id `app.dashql` and the team match.
@@ -216,8 +241,12 @@ Tauri app. Test it on signed builds, from N and from N-2 (two hops).
 
 After N's handoff has been out for a while:
 
-- Remove `packages/dashql-native` (main, preload, N-API wrapper, utility worker, electron-builder) and the `electron`
-  Vite mode.
+- Remove the Electron host of `packages/dashql-native` (main, preload, N-API wrapper, utility worker,
+  electron-builder) and the `electron` Vite mode.
+- Decided by the user: `packages/dashql-tauri` then replaces it and is renamed to `packages/dashql-native`. The native
+  proxy (`packages/dashql-native/proxy`, which the Tauri host calls directly) stays and moves into the renamed
+  package, without its N-API wrapper. The Bazel labels `//packages/dashql-tauri:*` become `//packages/dashql-native:*`.
+- N, the handoff release, is built from the Electron code before it goes; its tag keeps it buildable.
 - Rename `electron.d.ts` to `host.d.ts`.
 - Rewrite `docs/design/electron.md` as `docs/design/tauri.md` (the bridge, the one command, the handoff), linking
   `tauri_origin.md`, and update the AGENTS.md index.
@@ -270,6 +299,7 @@ A weekly CI run on the newest macOS image repeats the smoke and attack tests.
 
 - A program holding port 47823 means the app can't start. It's a clear failure, never a takeover.
 - A wry update that brings its own challenge method stops the app at start (`respondedBefore`) and needs a review.
-- postMessage IPC may be too slow for proxy and file bytes (phase 2 measures it).
+- The bytes route is a second way into the host. It answers only the allowed origins with the token of the launch,
+  but another local process that learned the token could call it; the token lives only in the page and the host.
 - Memory on real iOS devices may be worse than the simulator's 3 engines per process.
 - The Rust port of the agent host is the largest piece of work.

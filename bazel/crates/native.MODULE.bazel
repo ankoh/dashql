@@ -28,6 +28,8 @@ crate_native.spec(package = "hyper-util", features = ["tokio"], version = "0.1.2
 crate_native.spec(package = "lazy_static", version = "1.5.1")
 crate_native.spec(package = "log", version = "0.4.35")
 crate_native.spec(package = "mime", version = "0.3.18")
+# The minisign keys and the signatures of the updates of the Tauri host, packages/dashql-tauri/signing/main.rs
+crate_native.spec(package = "minisign", default_features = False, version = "0.7.9")
 crate_native.spec(package = "napi", features = ["async", "napi8", "tokio_rt"], version = "3.16.1")
 crate_native.spec(package = "napi-derive", version = "3.7.0")
 crate_native.spec(package = "objc2", version = "0.6.5")
@@ -48,6 +50,8 @@ crate_native.spec(package = "serde_with", features = ["json"], version = "3.24.0
 crate_native.spec(package = "sha2", version = "0.11.1")
 crate_native.spec(package = "tauri", features = ["custom-protocol"], version = "2.12.7")
 crate_native.spec(package = "tauri-build", version = "2.7.6")
+# The updates of the Tauri host, on the TLS of reqwest above
+crate_native.spec(package = "tauri-plugin-updater", default_features = False, features = ["native-tls", "zip"], version = "2.14.1")
 crate_native.spec(package = "tokio", features = ["full"], version = "1.54.1")
 crate_native.spec(package = "tokio-rustls", default_features = False, features = ["logging", "ring", "tls12"], version = "0.26.4")
 crate_native.spec(package = "tokio-stream", features = ["net"], version = "0.1.19")

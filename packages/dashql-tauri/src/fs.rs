@@ -12,7 +12,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use base64::Engine;
 use serde_json::{json, Value};
 
 /// The name of the grants in the data folder of the app
@@ -230,15 +229,23 @@ fn recursive(options: Option<&Value>) -> bool {
     options.and_then(|options| options.get("recursive")).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// The bytes of a write: text, or `{ "base64": ... }` from the bridge
-fn data_of(value: Option<&Value>) -> Result<Vec<u8>, String> {
-    match value {
-        Some(Value::String(text)) => Ok(text.clone().into_bytes()),
-        Some(Value::Object(object)) => match object.get("base64").and_then(Value::as_str) {
-            Some(encoded) => base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|e| e.to_string()),
-            None => Err("Rejected filesystem data".into()),
-        },
-        _ => Err("Rejected filesystem data".into()),
+/// `readFile` and `writeFile`, whose bytes go over the bytes route of src/host_bytes.rs beside the JSON
+pub fn call_with_bytes(
+    grants: &FolderGrants,
+    operation: &str,
+    args: &Value,
+    bytes: Vec<u8>,
+) -> Result<Vec<u8>, String> {
+    let args = args.as_array().ok_or("Rejected filesystem request")?;
+    let target = grants.resolve(&require_path(args.first())?)?.ok_or_else(rejected_path)?;
+    let target = target.as_path();
+    match operation {
+        "readFile" => std::fs::read(target).map_err(io(target)),
+        "writeFile" => {
+            write_atomically(target, &bytes).map_err(io(target))?;
+            Ok(Vec::new())
+        }
+        _ => Err("Rejected filesystem operation".into()),
     }
 }
 
@@ -324,10 +331,6 @@ pub fn call(grants: &FolderGrants, operation: &str, args: &Value) -> Result<Valu
             }
             Ok(Value::Array(out))
         }
-        "readFile" => {
-            let bytes = std::fs::read(target).map_err(io(target))?;
-            Ok(json!({ "base64": base64::engine::general_purpose::STANDARD.encode(bytes) }))
-        }
         "readTextFile" => {
             let bytes = std::fs::read(target).map_err(io(target))?;
             Ok(Value::String(String::from_utf8_lossy(&bytes).into_owned()))
@@ -369,10 +372,6 @@ pub fn call(grants: &FolderGrants, operation: &str, args: &Value) -> Result<Valu
             }))
         }
         // Writes are atomic, a reader of the folder (git, an editor, a sync client) never sees a part of a file
-        "writeFile" => {
-            write_atomically(target, &data_of(args.get(1))?).map_err(io(target))?;
-            Ok(Value::Null)
-        }
         // The stamp of the write itself, a stamp taken after it could be the one of another program
         "writeTextFile" => match args.get(1) {
             Some(Value::String(text)) => Ok(write_atomically(target, text.as_bytes()).map_err(io(target))?.to_json()),
@@ -529,7 +528,7 @@ pub(crate) mod tests {
         // Not granted yet: missing to the probes, refused otherwise
         assert_eq!(call(&grants, "exists", &json!([path(&workbook)])), Ok(json!(false)));
         assert_eq!(call(&grants, "listFiles", &json!([path(&workbook)])), Ok(json!([])));
-        assert!(call(&grants, "readFile", &json!([path(&workbook)])).is_err());
+        assert!(call_with_bytes(&grants, "readFile", &json!([path(&workbook.join("a.bin"))]), Vec::new()).is_err());
         grants.grant(&workbook).unwrap();
 
         call(&grants, "mkdir", &json!([path(&workbook.join("scripts")), { "recursive": true }])).unwrap();
@@ -537,8 +536,11 @@ pub(crate) mod tests {
         assert_eq!(stamp["size"], json!(8));
         assert_eq!(call(&grants, "fileStamp", &json!([path(&file)])).unwrap(), stamp);
         assert_eq!(call(&grants, "readTextFile", &json!([path(&file)])), Ok(json!("select 1")));
-        call(&grants, "writeFile", &json!([path(&workbook.join("a.bin")), { "base64": "AQID" }])).unwrap();
-        assert_eq!(call(&grants, "readFile", &json!([path(&workbook.join("a.bin"))])), Ok(json!({ "base64": "AQID" })));
+        let bin = json!([path(&workbook.join("a.bin"))]);
+        assert_eq!(call_with_bytes(&grants, "writeFile", &bin, vec![1, 2, 3]), Ok(Vec::new()));
+        assert_eq!(call_with_bytes(&grants, "readFile", &bin, Vec::new()), Ok(vec![1, 2, 3]));
+        assert!(call(&grants, "readFile", &bin).is_err(), "bytes go over the bytes route");
+        assert!(call_with_bytes(&grants, "readTextFile", &bin, Vec::new()).is_err());
         let listed = call(&grants, "listFiles", &json!([path(&workbook)])).unwrap();
         assert_eq!(listed.as_array().unwrap().len(), 1, "{listed}");
         let stat = call(&grants, "stat", &json!([path(&file)])).unwrap();

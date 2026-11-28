@@ -1,6 +1,7 @@
 // The bridge of the Tauri host (docs/wip/tauri_migration.md). The page reaches one Tauri command, `host(op, args,
-// onEvent)`: every member of `dashqlHost` is an op of it, and the host pushes its events (deep links, ...) over one
-// Channel that every call passes. The page uses no plugin and no other command, `withGlobalTauri` is false: the bridge
+// onEvent)`: every member of `dashqlHost` is an op of it, and the host pushes its events (deep links, ...) over the
+// Channel of the op that attached them. Each attach has a Channel of its own: Rust numbers the messages per Channel,
+// two on one callback would mix their numbers. The page uses no plugin and no other command, `withGlobalTauri` is false: the bridge
 // talks to `__TAURI_INTERNALS__` directly, as `@tauri-apps/api` would.
 
 /// What the bridge needs of `window.__TAURI_INTERNALS__`
@@ -12,36 +13,30 @@ export interface TauriInternals {
 /// An event that the host pushes over the Channel
 export type TauriHostEvent =
     | { type: 'deepLink'; link: { type: 'event' | 'workbook' | 'zip'; value: string } }
+    | { type: 'updateStatus'; status: DashQLHostUpdateStatus }
     /// Write the pending changes, the window closes or the app quits, then answer with `flush.done`
     | { type: 'flush'; id: number };
 
 /// A message of a Tauri Channel: Rust numbers its messages, a large one is fetched and may overtake a smaller one
 type ChannelMessage = { message: unknown; index: number } | { end: true; index: number };
 
-/// Bytes as base64, the JSON of the IPC has no bytes
-interface Base64 {
-    base64: string;
+/// A body of the bytes route of the host (packages/dashql-tauri/src/host_bytes.rs): the length of the JSON as a
+/// little-endian u32, the JSON, the bytes
+export function encodeFrame(json: unknown, bytes: Uint8Array = new Uint8Array()): Uint8Array<ArrayBuffer> {
+    const text = new TextEncoder().encode(JSON.stringify(json));
+    const frame = new Uint8Array(4 + text.byteLength + bytes.byteLength);
+    new DataView(frame.buffer).setUint32(0, text.byteLength, true);
+    frame.set(text, 4);
+    frame.set(bytes, 4 + text.byteLength);
+    return frame;
 }
 
-function toBase64(bytes: Uint8Array): Base64 {
-    const native = (bytes as Uint8Array & { toBase64?(): string }).toBase64;
-    if (native !== undefined) return { base64: native.call(bytes) };
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return { base64: btoa(binary) };
-}
-
-function fromBase64(value: unknown): Uint8Array {
-    const encoded = (value as Base64 | null)?.base64;
-    if (typeof encoded !== 'string') throw new Error('The host sent no bytes');
-    const native = (Uint8Array as unknown as { fromBase64?(text: string): Uint8Array }).fromBase64;
-    if (native !== undefined) return native(encoded);
-    const binary = atob(encoded);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; ++i) bytes[i] = binary.charCodeAt(i);
-    return bytes;
+export function decodeFrame(frame: Uint8Array): { json: unknown; bytes: Uint8Array } {
+    const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+    const length = frame.byteLength >= 4 ? view.getUint32(0, true) : -1;
+    if (length < 0 || 4 + length > frame.byteLength) throw new Error('The host sent a broken frame');
+    const json: unknown = JSON.parse(new TextDecoder().decode(frame.subarray(4, 4 + length)));
+    return { json, bytes: frame.subarray(4 + length) };
 }
 
 /// The messages of a Channel in the order Rust sent them
@@ -95,13 +90,13 @@ export function installDragRegions(document: Document, call: (op: string) => Pro
 type HostCall = (op: string, args?: unknown[]) => Promise<unknown>;
 
 /// The bridge over the internals of Tauri
-export function createTauriBridge(internals: TauriInternals): DashQLHostBridge {
-    return createTauriHost(internals).bridge;
+export function createTauriBridge(internals: TauriInternals, fetchBytes: typeof fetch = (input, init) => fetch(input, init)): DashQLHostBridge {
+    return createTauriHost(internals, fetchBytes).bridge;
 }
 
-function createTauriHost(internals: TauriInternals): { bridge: DashQLHostBridge; call: HostCall } {
+function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): { bridge: DashQLHostBridge; call: HostCall } {
     const listeners = new Set<(event: TauriHostEvent) => void>();
-    const receiver = new ChannelReceiver(message => {
+    const deliver = (message: unknown) => {
         for (const listener of listeners) {
             try {
                 listener(message as TauriHostEvent);
@@ -109,11 +104,16 @@ function createTauriHost(internals: TauriInternals): { bridge: DashQLHostBridge;
                 console.error('A listener of the host failed', error);
             }
         }
-    });
-    const channel = `__CHANNEL__:${internals.transformCallback(data => receiver.receive(data))}`;
+    };
+    // A Channel of its own for each op that attaches events, one for all other ops, over which the host sends nothing
+    const openChannel = () => {
+        const receiver = new ChannelReceiver(deliver);
+        return `__CHANNEL__:${internals.transformCallback(data => receiver.receive(data))}`;
+    };
+    const quiet = openChannel();
     const call: HostCall = async (op, args = []) => {
         try {
-            return await internals.invoke('host', { op, args, onEvent: channel });
+            return await internals.invoke('host', { op, args, onEvent: op.endsWith('.attach') ? openChannel() : quiet });
         } catch (error) {
             throw error instanceof Error ? error : new Error(`${op}: ${String(error)}`);
         }
@@ -123,6 +123,29 @@ function createTauriHost(internals: TauriInternals): { bridge: DashQLHostBridge;
         return () => {
             listeners.delete(handler);
         };
+    };
+    // The ops with bytes go over the loopback server: on macOS and iOS Tauri returns the result of an invoke as a
+    // script that WebKit evaluates, 32 MiB took 8 s (docs/reports/tauri_results.md)
+    let bytesRoute: Promise<{ url: string; token: string }> | null = null;
+    const callBytes = async (op: string, args: unknown[], bytes?: Uint8Array): Promise<{ value: unknown; bytes: Uint8Array }> => {
+        bytesRoute ??= call('host.bytes') as Promise<{ url: string; token: string }>;
+        let route: { url: string; token: string };
+        try {
+            route = await bytesRoute;
+        } catch (error) {
+            bytesRoute = null;
+            throw error;
+        }
+        const response = await fetchBytes(route.url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/octet-stream', 'x-dashql-host-token': route.token },
+            body: encodeFrame({ op, args }, bytes),
+        });
+        if (!response.ok) throw new Error(`${op}: ${response.status} ${await response.text()}`);
+        const answer = decodeFrame(new Uint8Array(await response.arrayBuffer()));
+        const json = answer.json as { ok?: unknown; error?: string };
+        if (json.error !== undefined) throw new Error(`${op}: ${json.error}`);
+        return { value: json.ok, bytes: answer.bytes };
     };
     const fs = (op: string) => async (...args: unknown[]) => await call(`fs.${op}`, args);
     // The host asks before the window closes and before the app quits, and waits for the answer at most 5 s
@@ -150,6 +173,18 @@ function createTauriHost(internals: TauriInternals): { bridge: DashQLHostBridge;
             if (flushHandler === handler) flushHandler = null;
         };
     };
+    // The status of the updates comes over the Channel once the page listens
+    let updatesAttached = false;
+    const onUpdateStatus = (listener: (status: DashQLHostUpdateStatus) => void) => {
+        const stop = listen(event => {
+            if (event.type === 'updateStatus') listener(event.status);
+        });
+        if (!updatesAttached) {
+            updatesAttached = true;
+            call('updates.attach').catch((error: unknown) => console.error('The host will not report updates', error));
+        }
+        return stop;
+    };
     const bridge: DashQLHostBridge = {
         kind: 'tauri',
         claimWorkbookFolder: async path => (await call('claimWorkbookFolder', [path])) as boolean,
@@ -160,13 +195,13 @@ function createTauriHost(internals: TauriInternals): { bridge: DashQLHostBridge;
             listFiles: fs('listFiles') as DashQLHostBridge['fs']['listFiles'],
             mkdir: fs('mkdir') as DashQLHostBridge['fs']['mkdir'],
             readDir: fs('readDir') as DashQLHostBridge['fs']['readDir'],
-            readFile: async path => fromBase64(await call('fs.readFile', [path])),
+            readFile: async path => (await callBytes('fs.readFile', [path])).bytes,
             readTextFile: fs('readTextFile') as DashQLHostBridge['fs']['readTextFile'],
             remove: fs('remove') as DashQLHostBridge['fs']['remove'],
             rename: fs('rename') as DashQLHostBridge['fs']['rename'],
             stat: fs('stat') as DashQLHostBridge['fs']['stat'],
             writeFile: async (path, data) => {
-                await call('fs.writeFile', [path, toBase64(data)]);
+                await callBytes('fs.writeFile', [path], data);
             },
             writeTextFile: fs('writeTextFile') as DashQLHostBridge['fs']['writeTextFile'],
         },
@@ -175,12 +210,35 @@ function createTauriHost(internals: TauriInternals): { bridge: DashQLHostBridge;
             if (event.type === 'deepLink') listener(event.link);
         }),
         onFlush,
+        nativeProxyRequest: async request => {
+            const { body, headers, method, url } = request as { body: Uint8Array; headers: string[][]; method: string; url: string };
+            const answer = await callBytes('nativeProxyRequest', [{ headers, method, url }], body);
+            return { ...(answer.value as { headers: string[][]; status: number; statusText: string }), body: answer.bytes };
+        },
+        oauthLoopback: {
+            listen: async callbackUrl => (await call('oauthLoopback.listen', [callbackUrl])) as number,
+            wait: async loopbackId => (await call('oauthLoopback.wait', [loopbackId])) as DashQLOAuthLoopbackResult,
+            close: async loopbackId => {
+                await call('oauthLoopback.close', [loopbackId]);
+            },
+        },
         openDirectory: async title => (await call('openDirectory', [title])) as string | null,
         openExternal: async url => {
             await call('openExternal', [url]);
         },
         setColorScheme: async scheme => {
             await call('setColorScheme', [scheme]);
+        },
+        updates: {
+            check: async channel => (await call('updates.check', channel === undefined ? [] : [channel])) as DashQLHostUpdateStatus,
+            download: async channel => {
+                await call('updates.download', [channel]);
+            },
+            getStatus: async () => (await call('updates.getStatus')) as DashQLHostUpdateStatus,
+            install: async () => {
+                await call('updates.install');
+            },
+            onStatus: onUpdateStatus,
         },
     };
     return { bridge, call };
@@ -191,7 +249,7 @@ function createTauriHost(internals: TauriInternals): { bridge: DashQLHostBridge;
 export function installTauriBridge(scope: typeof globalThis = globalThis): void {
     const internals = (scope as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
     if (internals === undefined || scope.dashqlHost !== undefined) return;
-    const host = createTauriHost(internals);
+    const host = createTauriHost(internals, (input, init) => scope.fetch(input, init));
     scope.dashqlHost = host.bridge;
     if (scope.document !== undefined) installDragRegions(scope.document, op => host.call(op));
 }

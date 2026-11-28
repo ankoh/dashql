@@ -69,8 +69,9 @@ bazel build //...
 | `//packages/dashql-cli:dashql` | The `dashql` of the agents of the desktop app (Rust): the commands that an agent runs for a question, each a call of the page of the workbook through the server of the app, see `docs/design/agent_integration.md`; `:dashql_aarch64` and `:dashql_x86_64` for the macOS bundle |
 | `//tools/sql_format` | Pretty prints SQL files with the native dashql-core, `--write` and `--check`, see "Formatting SQL Scripts" |
 
-`mac_package_arm64`, `mac_package_x86_64` and `pack` produce their outputs when they run, not when they are
-built: use `bazel run`. The macOS packages land in `dist/electron/<arch>/`.
+`mac_package_arm64`, `mac_package_x86_64`, `//packages/dashql-tauri:mac_package` and `pack` produce their outputs
+when they run, not when they are built: use `bazel run`. The macOS packages of Electron land in
+`dist/electron/<arch>/`, the universal one of Tauri in `dist/tauri/`.
 
 ### Build Configs
 
