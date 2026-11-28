@@ -25,11 +25,11 @@ export const CATALOG_FUNCTIONS_TABLE = 'connection_catalog_functions';
 export const CATALOG_FUNCTION_PARAMS_TABLE = 'connection_catalog_function_params';
 /// The attachments of the workbook, each names the table that holds its data
 export const ATTACHMENTS_TABLE = 'workbook_attachments';
-/// The cached query results of the workbook, each names the table that holds its data
+/// The stored results of the scripts of the workbook, each names the table that holds its data
 export const RESULTS_TABLE = 'workbook_results';
 /// The prefix of a table that holds the data of an attachment
 export const ATTACHMENT_TABLE_PREFIX = 'workbook_attachment_';
-/// The prefix of a table that holds a cached query result
+/// The prefix of a table that holds a stored result
 export const RESULT_TABLE_PREFIX = 'workbook_result_';
 
 /// The workbook tables, the versions first

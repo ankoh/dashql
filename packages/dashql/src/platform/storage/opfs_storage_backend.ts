@@ -208,10 +208,10 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
         for await (const [name, handle] of scriptsDir.entries()) {
             if (handle.kind === 'directory') {
-                throw new Error(`Invalid V2 workbook layout: nested scripts directory ${name}`);
+                throw new Error(`Invalid workbook layout: nested scripts directory ${name}`);
             }
             if (name.toLowerCase() === 'dashql-draft.sql') {
-                throw new Error('Invalid V2 workbook layout: dashql-draft.sql is not supported');
+                throw new Error('Invalid workbook layout: dashql-draft.sql is not supported');
             }
             if (handle.kind === 'file' && name.toLowerCase().endsWith('.sql')) {
                 const file = await (handle as FileSystemFileHandle).getFile();
@@ -548,7 +548,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         });
     }
 
-    /// Delete a folder. Its sessions and the workbooks of its subfolders move to the parent folder, no
+    /// Delete a folder. Its workbooks and the workbooks of its subfolders move to the parent folder, no
     /// workbook is deleted.
     async deleteFolder(path: string[]): Promise<void> {
         await this.withLock(OPFS_WORKBOOK_TREE_LOCK, async () => {

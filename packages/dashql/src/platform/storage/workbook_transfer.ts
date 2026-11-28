@@ -46,8 +46,8 @@ export async function copyWorkbook(
 /// Clone a workbook into `target` under a new UUID (always used for OPFS duplicates).
 ///
 /// Rewrites `workbookId`, drops the display-only `workbookPath`, and suffixes a named workbook
-/// with " (copy)". The clone references the same connections. Query result cache is not copied. On any write failure the new workbook is
-/// deleted so a half-written clone cannot linger in the registry.
+/// with " (copy)". The clone references the same connections, the stored results of its scripts are not copied. On any
+/// write failure the new workbook is deleted so a half-written clone cannot linger in the registry.
 export async function cloneWorkbook(
     sourceWorkbookId: string,
     source: StorageBackend,

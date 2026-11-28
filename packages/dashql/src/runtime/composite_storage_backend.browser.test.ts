@@ -29,7 +29,7 @@ class Registry extends WorkbookTestRegistry {
     legacyDrafts = new Set<string>();
     override async loadScripts(id: string) {
         if (this.legacyDrafts.has(id)) {
-            throw new Error('Invalid V2 workbook layout: dashql-draft.sql is not supported');
+            throw new Error('Invalid workbook layout: dashql-draft.sql is not supported');
         }
         return await super.loadScripts(id);
     }

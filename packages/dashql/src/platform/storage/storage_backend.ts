@@ -64,7 +64,7 @@ export type ConnectionParams = WorkbookConnection['params'];
 export enum StorageBackendType {
     /// Origin Private File System (browser-only)
     OPFS = 'opfs',
-    /// Native filesystem (Electron only)
+    /// A folder of the file system of the desktop app or of Node
     Native = 'native',
 }
 
@@ -75,8 +75,7 @@ export enum StorageBackendType {
 ///   - OPFS writes `workbooks/<uuid>/…` under the OPFS root.
 ///   - The native backend is constructed for a single directory and writes that workbook's files
 ///     directly into it.
-/// There is no storage-prefix concept on this interface anymore; any prefix is purely for display
-/// and lives in `workbook_locator.ts`.
+/// A prefix of a workbook path is for display only, see `workbook_locator.ts`.
 export interface StorageBackend {
     /// Get the backend type
     getBackendType(): StorageBackendType;
