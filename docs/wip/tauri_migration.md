@@ -32,7 +32,7 @@ Rules of the work:
   deep links, `setColorScheme`, `onFlush` (src/flush.rs: the close of the window and the quit through
   `applicationShouldTerminate:`, `:lifecycle_test`). The traffic lights sit where Electron puts them. Like Electron,
   the app outlives its window on macOS and a click on the Dock opens it again. `oauthLoopback`
-  (src/oauth_loopback.rs, desktop only; the bridge still offers it on iOS until phase 5 leaves it out).
+  (src/oauth_loopback.rs, desktop only; the bridge leaves it out on iOS, phase 5).
   `nativeProxyRequest` (src/native_proxy.rs calls `route_proxy_request` of packages/dashql-native/proxy directly).
   IPC measured: invoke returns results as evaluated scripts, 3 MiB/s for a file, so `nativeProxyRequest`,
   `fs.readFile` and `fs.writeFile` carry their bytes over `POST /__dashql/host` of the loopback server (src/host_bytes.rs,
@@ -75,6 +75,27 @@ Rules of the work:
 - **Phase 3, enabled for latest:** the handoff, see below, tested from the real Electron app to the real Tauri app on
   unsigned builds. `on_push_main.yml` opts into `handoff_electron`; latest releases offer the universal Tauri dmg for
   download. Stable stays on Electron. Open: the Squirrel swap on signed builds and the stable rollout.
+- **Phase 5, in progress:** the same crate builds for the simulator and devices (`//bazel/platforms:aarch64_ios_sim`,
+  `:aarch64_ios`; `:app_ios_sim` in a configuration of its own). `agent`, `updates` and `rfd` are macOS only in
+  BUILD.bazel. The host injects `__DASHQL_TAURI_HOST__` with the members it offers (`BRIDGE_MEMBERS` of src/lib.rs),
+  and the bridge leaves out the others: iOS has no `agent`, `confirm`, `dragRegions`, `oauthLoopback`, `openDirectory`
+  or `updates`, but it has `reload`. `confirm` of the page falls back to `window.confirm`, which src/js_dialogs.rs
+  shows as a UIAlertController. `reloadPage()` (packages/dashql-app/src/host/reload_page.ts) replaces
+  `location.reload()` everywhere: with `reload` the host flushes the page, destroys the web view and opens a new one.
+  Data goes to `$HOME/Library/Application Support/DashQL` of the container, since Tauri's data dir is unknown on iOS.
+  `openExternal` opens through UIApplication. The flush runs on `Suspended` (`applicationWillResignActive`) in
+  background time. A start that fails doesn't exit: src/start_error.rs shows the reason in a window of its own, from
+  a data URL (tauri's `webview-data-url`). `:run_ios_sim` and `:ios_sim_smoke_test` (scripts/ios_sim.sh) assemble the
+  bundle with Bazel and no Xcode project. They launch with `simctl launch --console-pty`: main.rs calls `run()`, not
+  the `start_app()` of tauri's mobile entry point, which would redirect stdout, so the output of the app reaches the
+  console and the tests read it as on macOS. That replaces the result file in the container of the plan below.
+  `:ios_sim_reload_test` loads the page five times more in new web views (`--smoke-reloads=`). The deployment target
+  is iOS 27.0 (`--ios_minimum_os` of .bazelrc): the simulator runtime of iOS 27.1 runs only the iPhone Duo. On iOS
+  the resources are the folder of the binary, Tauri's resource dir is unknown there. The page fills the screen: the
+  scroll view of the web view gets no safe-area insets (`fill_screen` of src/system.rs), and the native bundle's
+  viewport has `viewport-fit=cover` and `maximum-scale=1.0` (`nativeViewport` of vite.config.tpl.ts), so the page
+  pads by `env(safe-area-inset-*)` itself and iOS doesn't zoom into a focused editor. Xcode 27 has no Simulator.app;
+  its simulators show in DeviceHub.app.
 
 ## Why, in short
 

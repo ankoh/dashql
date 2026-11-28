@@ -93,12 +93,29 @@ export function installDragRegions(document: Document, call: (op: string) => Pro
 /// One op of the host
 type HostCall = (op: string, args?: unknown[]) => Promise<unknown>;
 
-/// The bridge over the internals of Tauri
-export function createTauriBridge(internals: TauriInternals, fetchBytes: typeof fetch = (input, init) => fetch(input, init)): DashQLHostBridge {
-    return createTauriHost(internals, fetchBytes).bridge;
+/// The optional members of the bridge that a host may lack. The host names the ones it has in
+/// `__DASHQL_TAURI_HOST__`, an initialization script of packages/dashql-tauri/src/lib.rs: iOS has only `reload`
+export type TauriHostMember = 'agent' | 'confirm' | 'dragRegions' | 'oauthLoopback' | 'openDirectory' | 'reload' | 'updates';
+
+/// The members of the macOS host
+export const DESKTOP_MEMBERS: readonly TauriHostMember[] = ['agent', 'confirm', 'dragRegions', 'oauthLoopback', 'openDirectory', 'updates'];
+
+/// The members that the host of the scope names, those of the desktop if it names none
+export function hostMembers(scope: typeof globalThis = globalThis): ReadonlySet<TauriHostMember> {
+    const members = (scope as { __DASHQL_TAURI_HOST__?: { members?: unknown } }).__DASHQL_TAURI_HOST__?.members;
+    return new Set(Array.isArray(members) ? (members as TauriHostMember[]) : DESKTOP_MEMBERS);
 }
 
-function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): { bridge: DashQLHostBridge; call: HostCall } {
+/// The bridge over the internals of Tauri
+export function createTauriBridge(
+    internals: TauriInternals,
+    fetchBytes: typeof fetch = (input, init) => fetch(input, init),
+    members: ReadonlySet<TauriHostMember> = new Set(DESKTOP_MEMBERS),
+): DashQLHostBridge {
+    return createTauriHost(internals, fetchBytes, members).bridge;
+}
+
+function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch, members: ReadonlySet<TauriHostMember>): { bridge: DashQLHostBridge; call: HostCall } {
     const listeners = new Set<(event: TauriHostEvent) => void>();
     const deliver = (message: unknown) => {
         for (const listener of listeners) {
@@ -245,6 +262,9 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
         agent,
         claimWorkbookFolder: async path => (await call('claimWorkbookFolder', [path])) as boolean,
         confirm: async options => (await call('confirm', [options])) as boolean,
+        reload: async () => {
+            await call('window.reload');
+        },
         fs: {
             exists: fs('exists') as DashQLHostBridge['fs']['exists'],
             fileStamp: fs('fileStamp') as DashQLHostBridge['fs']['fileStamp'],
@@ -305,6 +325,10 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
             onStatus: onUpdateStatus,
         },
     };
+    // The host leaves out what it lacks, the page takes the path of the web app
+    for (const member of ['agent', 'confirm', 'oauthLoopback', 'openDirectory', 'reload', 'updates'] as const) {
+        if (!members.has(member)) delete bridge[member];
+    }
     return { bridge, call };
 }
 
@@ -313,9 +337,10 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
 export function installTauriBridge(scope: typeof globalThis = globalThis): void {
     const internals = (scope as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
     if (internals === undefined || scope.dashqlHost !== undefined) return;
-    const host = createTauriHost(internals, (input, init) => scope.fetch(input, init));
+    const members = hostMembers(scope);
+    const host = createTauriHost(internals, (input, init) => scope.fetch(input, init), members);
     scope.dashqlHost = host.bridge;
-    if (scope.document !== undefined) installDragRegions(scope.document, op => host.call(op));
+    if (scope.document !== undefined && members.has('dragRegions')) installDragRegions(scope.document, op => host.call(op));
 }
 
 installTauriBridge();

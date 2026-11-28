@@ -1,6 +1,7 @@
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import type { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
+import { reloadPage } from '../../host/reload_page.js';
 
 const LOG_CTX = 'workbook_relocation';
 
@@ -43,7 +44,7 @@ export async function relocateWorkbookToNative(
         logger.info('relocated workbook to native storage', { workbookId, target: folder }, LOG_CTX);
 
         // 4. Reload to re-run the StorageProvider init and the restore of the runtime against the new layout.
-        globalThis.location.reload();
+        reloadPage();
         return true;
     } catch (e) {
         // Re-arm the writer so the app keeps working on OPFS, then surface the failure via the toast.

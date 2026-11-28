@@ -17,7 +17,8 @@ interface DashQLHostBridge {
     /// Claim the access to a workbook folder that the storage registered before the app granted folders.
     /// Accepted once, on the first start with folder grants, for a folder that holds a workbook file.
     claimWorkbookFolder?(path: string): Promise<boolean>;
-    confirm(options: {message: string; title: string}): Promise<boolean>;
+    /// Ask with a dialog of the host, without it the page asks with `window.confirm`
+    confirm?(options: {message: string; title: string}): Promise<boolean>;
     /// The file system, see packages/dashql/src/platform/native_fs.ts
     fs: import('@akohn/dashql/platform/native_fs').NativeFsBridge;
     getInitialDeepLinks(): Promise<Array<{type: "event" | "workbook" | "zip"; value: string}>>;
@@ -41,6 +42,9 @@ interface DashQLHostBridge {
         close(loopbackId: number): Promise<void>;
     };
     openDirectory?(title: string): Promise<string | null>;
+    /// Load the page again in a new web view instead of `location.reload()`: the iOS host, whose web process keeps the
+    /// memory of the stopped engines across reloads (docs/wip/tauri_migration.md, phase 5). See host/reload_page.ts
+    reload?(): Promise<void>;
     /// Follow the color scheme of the app in the native window: its background while loading and its controls
     setColorScheme?(scheme: 'light' | 'dark' | 'system'): Promise<void>;
     updates?: {

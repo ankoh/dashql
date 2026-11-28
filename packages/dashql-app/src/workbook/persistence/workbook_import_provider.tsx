@@ -12,6 +12,7 @@ import { WorkbookImportConflictDialog } from './workbook_import_conflict_dialog.
 import { WorkbookConnectionImportDialog } from './workbook_connection_import_dialog.js';
 import { AppHost, getAppHost } from '@akohn/dashql-react/dom/app_host';
 import { useRuntime } from '@akohn/dashql-react/hooks';
+import { reloadPage } from '../../host/reload_page.js';
 
 // The imports of workbooks in the app. The runtime reads a source (a `.dashql` archive, a workbook folder or the
 // workbook tables of a cloud) into an import of its own, maps its connections to the connections of the app and writes
@@ -168,7 +169,7 @@ export interface WorkbookImportDependencies {
 }
 
 const DEFAULT_DEPENDENCIES: WorkbookImportDependencies = {
-    reload: () => globalThis.location.reload(),
+    reload: () => reloadPage(),
 };
 
 export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependencies?: WorkbookImportDependencies }>) {

@@ -15,6 +15,7 @@ import { useDropAllCloudDatabases } from '../connections/connection_deletion.js'
 import { AppFlavor, FLAVORS } from '../config/flavors.js';
 import { useAppFlavor, useRequestedAppFlavor } from '../config/flavor_provider.js';
 import { useAppRestart } from '../host/app_hand_over.js';
+import { reloadPage } from '../host/reload_page.js';
 import { useColorSchemeSetting } from '../config/color_scheme.js';
 import { ColorScheme } from '@akohn/dashql-react/theme/color_scheme';
 
@@ -149,7 +150,7 @@ export function AppSettings(props: { onClose: () => void; }) {
             await storageReader.backend.clearAllStorage();
             logger.info("Storage cleared successfully", {}, "app_settings");
             alert("Storage cleared successfully. The page will now reload.");
-            window.location.reload();
+            reloadPage();
         } catch (error) {
             logger.warn("Failed to clear storage", {
                 error: error instanceof Error ? error.message : String(error)

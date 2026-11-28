@@ -5,6 +5,7 @@ import { exportStorageHandoff, type HandoffProgress } from '@akohn/dashql/platfo
 
 import { DASHQL_VERSION } from '../globals.js';
 import { type AppRestart, reloadTab } from './app_hand_over.js';
+import { reloadPage } from './reload_page.js';
 
 const LOG_CTX = 'relaunch';
 
@@ -24,7 +25,7 @@ export async function relaunch({ logger, setupCore, restart, onHandoffProgress }
     logger.info("Relaunching", {}, LOG_CTX);
     const host = globalThis.dashqlHost;
     if (host?.updates === undefined) {
-        window.location.reload();
+        reloadPage();
         return;
     }
     const status = await host.updates.getStatus();

@@ -6,9 +6,14 @@
 //! reaches the host. The app prints `__DASHQL_STARTUP__ {json}`, with what the trust hook decided and what the server
 //! served, and exits. Without a report the test fails after `TIMEOUT`.
 //!
+//! With `--smoke-reloads=<n>` the app loads the page again after each report, n times, the way the page does
+//! (`reload` of src/lib.rs, a new web view), and prints every report. It exits after the last one or the first that
+//! failed. On iOS a web process keeps the memory of the engines that stopped in it (E6 of
+//! docs/reports/tauri_experiments.md), so this tests that every load gets a process of its own.
+//!
 //! The tests of the pin (`--test-control`) take the report as the sign that the page is ready, and the app goes on.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -94,18 +99,25 @@ pub fn passed(report: &Value) -> bool {
 /// The smoke test of a launch
 pub struct SmokeTest {
     server: Arc<ServerStats>,
+    /// The test has its result, later reports don't count
     reported: Arc<AtomicBool>,
+    /// The reports so far
+    loads: AtomicUsize,
+    /// The loads after the first one
+    reloads: usize,
     /// Exit after the report, false for the tests of the pin
     exit: bool,
 }
 
 impl SmokeTest {
-    /// Start the clock: without a report the app exits with 1 after `TIMEOUT`
-    pub fn start(server: Arc<ServerStats>, exit: bool) -> SmokeTest {
+    /// Start the clock: without the last report the app exits with 1 after `TIMEOUT` per load
+    pub fn start(server: Arc<ServerStats>, exit: bool, reloads: usize) -> SmokeTest {
         let reported = Arc::new(AtomicBool::new(false));
-        let test = SmokeTest { server: server.clone(), reported: reported.clone(), exit };
+        let test =
+            SmokeTest { server: server.clone(), reported: reported.clone(), loads: AtomicUsize::new(0), reloads, exit };
+        let loads = u32::try_from(reloads + 1).unwrap_or(u32::MAX);
         std::thread::spawn(move || {
-            std::thread::sleep(TIMEOUT + Duration::from_secs(10));
+            std::thread::sleep(TIMEOUT.saturating_mul(loads) + Duration::from_secs(10));
             if !reported.swap(true, Ordering::SeqCst) {
                 print_result(&json!({ "status": "no report" }), &server, false, None);
                 std::process::exit(1);
@@ -114,15 +126,32 @@ impl SmokeTest {
         test
     }
 
-    /// The page reported its startup, print it and exit. Only the first report counts, the page reports again after
-    /// a reload
+    /// The page reported its startup: print it, then load the page again or exit. Without reloads only the first
+    /// report counts, the page reports again after a reload
     pub fn report<R: Runtime>(&self, app: &AppHandle<R>, report: Value) {
-        if self.reported.swap(true, Ordering::SeqCst) {
+        if self.reported.load(Ordering::SeqCst) {
             return;
         }
+        let load = self.loads.fetch_add(1, Ordering::SeqCst);
         let passed = passed(&report);
-        print_result(&report, &self.server, passed, Some(app.package_info().version.to_string()));
-        if self.exit {
+        let last = !passed || load >= self.reloads;
+        if last && self.reported.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let mut page = report;
+        if let (true, Some(fields)) = (self.reloads > 0, page.as_object_mut()) {
+            fields.insert("load".into(), json!(load));
+        }
+        print_result(&page, &self.server, passed, Some(app.package_info().version.to_string()));
+        if !last {
+            if let Err(error) = crate::reload(app) {
+                eprintln!("[dashql] the smoke test can't load the page again: {error}");
+                self.reported.store(true, Ordering::SeqCst);
+                if self.exit {
+                    app.exit(1);
+                }
+            }
+        } else if self.exit {
             app.exit(if passed { 0 } else { 1 });
         }
     }

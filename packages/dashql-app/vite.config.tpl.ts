@@ -208,6 +208,25 @@ export default vite.defineConfig(({ mode, command }) => {
         },
     };
 
+    // The pages of the native hosts fill the screen of a phone (docs/wip/tauri_migration.md, phase 5): they draw under
+    // the status bar and the home indicator and keep their content in the safe area with env(safe-area-inset-*), and iOS
+    // doesn't zoom into a text field that takes the focus, which it does when its font is smaller than 16px.
+    const nativeViewport = {
+        name: 'dashql-native-viewport',
+        transformIndexHtml: {
+            order: 'pre' as const,
+            handler(html: string): string {
+                return html.replace(/(<meta name="viewport" content=")([^"]*)(")/, (_, before: string, content: string, after: string) => {
+                    const entries = content.split(',').map(entry => entry.trim()).filter(entry => entry !== '');
+                    for (const [key, value] of [['maximum-scale', '1.0'], ['viewport-fit', 'cover']]) {
+                        if (!entries.some(entry => entry.startsWith(`${key}=`))) entries.push(`${key}=${value}`);
+                    }
+                    return `${before}${entries.join(', ')}${after}`;
+                });
+            },
+        },
+    };
+
     // The browser resolves the ../src and ../static of a page against its URL, /oauth.html points to /src, which the dev
     // server would look up in the root. The dev server reads files outside of the root under /@fs instead. A build
     // resolves them against the file of the page. A deployment serves static/ at /static, like /static/config.json, the
@@ -235,6 +254,7 @@ export default vite.defineConfig(({ mode, command }) => {
             entrypointFiles,
             inlineScripts,
             wasmCompilation,
+            ...(isNativeBuild ? [nativeViewport] : []),
             ...(mode === 'pages' ? [precompressWasm] : []),
             reloadOnCoreWasm,
             // In the Bazel sandbox, HTML entry files are symlinks to the execroot. Rolldown
