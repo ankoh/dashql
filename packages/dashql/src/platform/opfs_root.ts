@@ -30,6 +30,17 @@ export async function getOPFSRoot(): Promise<FileSystemDirectoryHandle> {
     return appFolder == null ? root : await root.getDirectoryHandle(appFolder, { create: true });
 }
 
+/// The path of a directory below the root of the origin private file system, e.g. `exports/<id>`, null for the root
+/// itself, a directory elsewhere or another root (`setOPFSRootProvider`). The worker of the engine opens a directory by
+/// this path from the root, so it ignores the folder of the app.
+export async function opfsPathOf(handle: FileSystemDirectoryHandle): Promise<string | null> {
+    if (rootProvider != null || typeof FileSystemHandle === 'undefined' || !(handle instanceof FileSystemHandle)) return null;
+    const storage = typeof navigator === 'undefined' ? undefined : navigator.storage;
+    if (typeof storage?.getDirectory !== 'function') return null;
+    const segments = await (await storage.getDirectory()).resolve(handle);
+    return segments == null || segments.length === 0 ? null : segments.join('/');
+}
+
 /// The Hyper path of the OPFS directory with the files of the app, e.g. `/mnt/fs`.
 /// Application paths are relative to this root.
 export function hyperOPFSRoot(): string {

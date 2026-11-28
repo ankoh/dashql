@@ -23,10 +23,12 @@ import { prepareHyperArrowInsert } from './hyperdb_arrow_insert.js';
 import { quoteIdentifier, quoteLiteral } from '../utils/sql_quote.js';
 import type { Logger } from '../logger/logger.js';
 import { LogLevel } from '../logger/log_buffer.js';
+import { opfsPathOf } from '../opfs_root.js';
 
 export type { HyperDBSettings } from 'hyperdb-wasm';
-/// The engine of hyperdb-wasm. The browser build mounts files and directory handles, the build of Node folders of the
-/// host by their paths, both mount files in memory as a memory directory.
+/// The engine of hyperdb-wasm. The browser build mounts files, directory handles and directories of the origin private
+/// file system by their paths, the build of Node folders of the host by their paths, both mount files in memory as a
+/// memory directory.
 export type HyperDBEngine = Omit<BrowserHyperDBEngine, 'mount'> & {
     mount(source: File | FileSystemDirectoryHandle | string | MemoryDirectorySource, options: MountOptions): Promise<MountedResource>;
 };
@@ -36,11 +38,14 @@ type MemoryDirectorySource = Pick<MemoryDirectory, 'kind' | 'files'>;
 /// The client of the engine worker. Tests share one between test frames, every frame wraps it in its own HyperDBEngine.
 export type HyperDBClient = ConstructorParameters<typeof BrowserHyperDBEngine>[0];
 
-/// What the engine mounts for a directory: a directory of the host has a path (`node/node_directory_handle.ts`), the
-/// browser build mounts the handle
-function mountSource(handle: FileSystemDirectoryHandle): FileSystemDirectoryHandle | string {
+/// What the engine mounts for a directory: a directory of the host has a path (`node/node_directory_handle.ts`). A
+/// directory of the origin private file system is mounted by its path below the root, the worker of the engine opens it
+/// itself: a handle would have to cross to the worker, and WKWebView clones no handles. Any other directory, e.g. one
+/// that the user picked, is mounted by its handle.
+async function mountSource(handle: FileSystemDirectoryHandle): Promise<FileSystemDirectoryHandle | string> {
     const hostPath = (handle as { hostPath?: unknown }).hostPath;
-    return typeof hostPath === 'string' ? hostPath : handle;
+    if (typeof hostPath === 'string') return hostPath;
+    return (await opfsPathOf(handle)) ?? handle;
 }
 /// A response of the engine client
 export type HyperDBResult = Awaited<ReturnType<HyperDBClient['connect']>>;
@@ -345,7 +350,7 @@ export class HyperDB implements EmbeddedComputeDatabase {
         return await this.runDatabaseOperation(async () => {
             path ??= externalMountPath(handle.name);
             validateExternalMountPath(path);
-            const resource = await this.engine.mount(mountSource(handle), { path, mode });
+            const resource = await this.engine.mount(await mountSource(handle), { path, mode });
             this.externalDirectories.set(path, resource);
             return path;
         });
