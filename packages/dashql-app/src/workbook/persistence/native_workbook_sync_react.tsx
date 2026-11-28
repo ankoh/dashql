@@ -2,7 +2,6 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 
 import { useRuntime, useView, useWorkbooks } from '@akohn/dashql-react/hooks';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { useLogger } from '../../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useAppFlavor } from '../../config/flavor_provider.js';
@@ -17,10 +16,10 @@ async function confirmExternalReload(appName: string, hasPendingWrites: boolean)
     return await globalThis.dashqlHost!.confirm({ message, title: 'Workbook changed on disk' });
 }
 
-/// Native-only synchronization boundary. Workbook folders are not watched, the runtime checks them
-/// (`checkWorkbookFolders`) when the window gets the focus, when the storage writer holds a write because a script
-/// changed outside the app, and once for every workbook that enters the list. When the scripts on disk
-/// differ from the app, the `storage` view asks the question: the component shows it and answers it.
+/// The synchronization of the workbook folders of the desktop app, the app mounts it only there. Workbook folders are
+/// not watched, the runtime checks them (`checkWorkbookFolders`) when the window gets the focus, when the storage writer
+/// holds a write because a script changed outside the app, and once for every workbook that enters the list. When the
+/// scripts on disk differ from the app, the `storage` view asks the question: the component shows it and answers it.
 export const NativeWorkbookSync: React.FC = () => {
     const logger = useLogger();
     const appName = useAppFlavor().displayName;
@@ -62,9 +61,6 @@ export const NativeWorkbookSync: React.FC = () => {
 
     // Effect events must not be dependencies, they change with every render
     React.useEffect(() => {
-        if (!isDesktopHost()) {
-            return;
-        }
         const onFocus = () => check([...workbooksRef.current.keys()]);
         window.addEventListener('focus', onFocus);
         return () => {
@@ -74,17 +70,11 @@ export const NativeWorkbookSync: React.FC = () => {
 
     // The writer holds the writes of a workbook whose script changed outside the app, a check answers it
     React.useEffect(() => {
-        if (!isDesktopHost()) {
-            return;
-        }
         check(heldKey.length > 0 ? heldKey.split('\n') : []);
     }, [heldKey]);
 
     // The first check of a workbook compares the folder with what the restore read, e.g. a file edited in between
     React.useEffect(() => {
-        if (!isDesktopHost()) {
-            return;
-        }
         const first = [...workbooks.keys()].filter(workbookId => !firstCheckRequestedRef.current.has(workbookId));
         for (const workbookId of first) firstCheckRequestedRef.current.add(workbookId);
         check(first);
@@ -92,9 +82,6 @@ export const NativeWorkbookSync: React.FC = () => {
 
     // The questions of the runtime, each is shown once
     React.useEffect(() => {
-        if (!isDesktopHost()) {
-            return;
-        }
         for (const change of externalChanges ?? []) {
             if (askedRef.current.has(change.prompt)) continue;
             askedRef.current.add(change.prompt);

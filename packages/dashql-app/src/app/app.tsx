@@ -35,6 +35,7 @@ import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { perfMarks } from '@akohn/dashql';
 import { EmbeddedDatabaseProvider, type EmbeddedDatabaseOptions } from '../host/embedded_database_provider.js';
 import { NativeWorkbookSync } from '../workbook/persistence/native_workbook_sync_react.js';
+import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { WorkbookImportProvider } from '../workbook/persistence/workbook_import_provider.js';
 import { resizeContentForKeyboard } from './viewport_keyboard.js';
 
@@ -53,7 +54,7 @@ const LOG_CTX = 'app';
 // shows the cloud setup from it.
 const WorkbookProviders = (props: { children: React.ReactElement }) => (
     <RuntimeProvider loading={<AppLoadingPage pauseAfterSetup={false} progress={null} embeddedDatabaseStatus={IndicatorStatus.None} />}>
-        <NativeWorkbookSync />
+        {isDesktopHost() && <NativeWorkbookSync />}
         <AgentProvider>
             <WorkbookImportProvider>
                 <WorkbookViewModeProvider>

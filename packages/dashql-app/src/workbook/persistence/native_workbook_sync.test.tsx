@@ -488,33 +488,6 @@ describe('NativeWorkbookSync', () => {
     });
 
     describe('what it leaves alone', () => {
-        it('does nothing in a browser', async () => {
-            await seedFolder();
-            let restoring!: Promise<core.RestoreOutcome>;
-            // The app restores the folder, then runs in a browser
-            const restore = (runtime: Runtime) => (restoring = runtime.restore().then(restored => {
-                delete globalThis.dashqlHost;
-                return restored;
-            }));
-            const stamp = vi.spyOn(backend.nativeWorkbookFolder(WORKBOOK_ID)!, 'stampFolder');
-            await act(async () => {
-                root!.render(
-                    <LoggerProvider>
-                        <StorageProvider backend={backend}>
-                            <TestRuntime>
-                                <App restore={restore} capture={next => { api = next; }} />
-                            </TestRuntime>
-                        </StorageProvider>
-                    </LoggerProvider>,
-                );
-            });
-            await act(async () => { await restoring; });
-            // The restoration stamps the folder as well, only the checks of the sync count
-            stamp.mockClear();
-            await focusWindow();
-            expect(stamp).not.toHaveBeenCalled();
-        });
-
         it('does not hold the writes of a workbook in the app', async () => {
             await backend.saveWorkbookManifest(WORKBOOK_ID, workbookFile());
             await backend.saveScript(WORKBOOK_ID, 'query.sql', 'select app');
