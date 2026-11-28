@@ -288,7 +288,9 @@ After N's handoff has been out for a while:
 - Rename `electron.d.ts` to `host.d.ts`.
 - Rewrite `docs/design/electron.md` as `docs/design/tauri.md` (the bridge, the one command, the handoff), linking
   `tauri_origin.md`, and update the AGENTS.md index.
-- Keep `handoff-mac.yml` and N published for late updaters.
+- Keep `handoff-mac.yml` and N published for late updaters. publish stops rewriting `latest-mac.yml`, which stays at
+  the last Electron release; `pack vacuum` keeps every version that a channel file points to, so that release stays
+  downloadable however many Tauri releases follow.
 
 ## Phase 5: iOS
 

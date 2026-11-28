@@ -461,6 +461,7 @@ mod tests {
     use crate::git_info::GitVersion;
     use crate::release_version::{build_release_version, read_manifest_version, ReleaseChannel};
     use crate::test_s3::{FakeS3, TempDir};
+    use clap::Parser as _;
     use semver::Version;
 
     #[test]
@@ -558,6 +559,31 @@ mod tests {
             )
         );
         assert_eq!(read_manifest_version(&manifest).unwrap(), Version::new(1, 2, 3));
+    }
+
+    #[tokio::test]
+    async fn the_vacuum_keeps_the_release_that_the_published_channels_point_to() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 0);
+        let mut tauri = tauri_artifacts(&dir, "1.2.3");
+        tauri.handoff_zip_path = Some(dir.write(TAURI_ZIP, b"zip"));
+        args.tauri = Some(tauri);
+        let release = Release::build(args).await.unwrap();
+        let s3 = FakeS3::start().await;
+        release.publish(&s3.client()).await.unwrap();
+        let published: Vec<String> =
+            s3.object_keys().into_iter().filter(|key| key.starts_with("releases/1.2.3/")).collect();
+        assert!(published.iter().any(|key| key.ends_with(TAURI_ZIP)));
+        // Newer releases that no channel points to, as after a publish of another channel
+        s3.put_objects(vec!["releases/2.0.0/metadata.json".into(), "releases/3.0.0/metadata.json".into()]);
+
+        let args = crate::vacuum_command::VacuumArgs::try_parse_from(["vacuum", "--keep-stable", "1"]).unwrap();
+        crate::vacuum_command::vacuum_bucket(&s3.client(), &args).await.unwrap();
+
+        let keys = s3.object_keys();
+        assert!(published.iter().all(|key| keys.contains(key)));
+        assert!(keys.contains(&"releases/3.0.0/metadata.json".to_string()));
+        assert!(!keys.contains(&"releases/2.0.0/metadata.json".to_string()));
     }
 
     #[tokio::test]

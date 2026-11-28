@@ -33,6 +33,8 @@ struct State {
     denied_uploads: HashSet<String>,
     /// Keys that a delete reports an error for and keeps
     kept_objects: HashSet<String>,
+    /// Keys that a read is refused for
+    denied_reads: HashSet<String>,
     deny_listing: bool,
     deny_deletes: bool,
     page_size: Option<usize>,
@@ -76,6 +78,14 @@ impl FakeS3 {
         for key in keys {
             state.objects.insert(key, Vec::new());
         }
+    }
+
+    pub fn put_object(&self, key: &str, content: &[u8]) {
+        self.state.lock().unwrap().objects.insert(key.to_string(), content.to_vec());
+    }
+
+    pub fn deny_read(&self, key: &str) {
+        self.state.lock().unwrap().denied_reads.insert(key.to_string());
     }
 
     pub fn set_page_size(&self, size: usize) {
@@ -226,6 +236,19 @@ fn respond(state: &mut State, request: &Request) -> (&'static str, String) {
                     r#"<?xml version="1.0"?><ListBucketResult><Name>dashql-get</Name>{next}{contents}</ListBucketResult>"#
                 ),
             )
+        }
+        ("GET", key) => {
+            if state.denied_reads.contains(key) {
+                return (ACCESS_DENIED.0, ACCESS_DENIED.1.to_string());
+            }
+            match state.objects.get(key) {
+                Some(content) => (OK, String::from_utf8_lossy(content).to_string()),
+                None => (
+                    "404 Not Found",
+                    r#"<?xml version="1.0"?><Error><Code>NoSuchKey</Code><Message>missing</Message></Error>"#
+                        .to_string(),
+                ),
+            }
         }
         ("POST", "") => {
             if state.deny_deletes {

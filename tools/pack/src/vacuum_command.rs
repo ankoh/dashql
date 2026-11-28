@@ -1,7 +1,7 @@
 use anyhow::Result;
 use clap::Parser;
 use semver::Version;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::remote_access::RemoteAccess;
 
@@ -40,15 +40,34 @@ pub async fn vacuum(args: VacuumArgs) -> Result<()> {
     vacuum_bucket(&remote_access.r2_client(), &args).await
 }
 
+/// The versions that a file of a channel points to, every `releases/<version>/` in its text. The pointers are YAML
+/// (`latest-mac.yml`, `handoff-mac.yml`) and JSON (`latest.json`, the metadata), so they are read as text: a match
+/// too many only keeps a version longer.
+fn referenced_versions(content: &str) -> BTreeSet<Version> {
+    content
+        .match_indices("releases/")
+        .filter_map(|(start, prefix)| {
+            let rest = &content[start + prefix.len()..];
+            let end = rest.find('/')?;
+            Version::parse(&rest[..end]).ok()
+        })
+        .collect()
+}
+
 /// The objects of the versions that are not among the newest ones.
-/// Stable and prerelease versions are retained separately, keys without a version are never expired.
-fn expired_objects(keys: &[String], keep_latest: usize, keep_stable: usize) -> Vec<String> {
+/// Stable and prerelease versions are retained separately, keys without a version are never expired. The versions
+/// that a channel points to are kept beside the newest ones: when Electron is no longer built, `latest-mac.yml` keeps
+/// pointing at the last Electron release, which the apps before the handoff still update to.
+fn expired_objects(keys: &[String], keep_latest: usize, keep_stable: usize, pinned: &BTreeSet<Version>) -> Vec<String> {
     let mut stable_objects: HashMap<Version, Vec<String>> = HashMap::new();
     let mut latest_objects: HashMap<Version, Vec<String>> = HashMap::new();
     for key in keys {
         let relative = key.strip_prefix("releases/").unwrap_or(key);
         let version_text = &relative[..relative.find('/').unwrap_or(relative.len())];
         let Ok(version) = semver::Version::parse(version_text) else { continue };
+        if pinned.contains(&version) {
+            continue;
+        }
         let objects = if version.pre.is_empty() {
             stable_objects.entry(version).or_default()
         } else {
@@ -70,15 +89,15 @@ fn expired_objects(keys: &[String], keep_latest: usize, keep_stable: usize) -> V
     latest.chain(stable).cloned().collect()
 }
 
-/// List every object of the versioned release directories
-async fn list_release_objects(client: &aws_sdk_s3::Client) -> Result<Vec<String>> {
+/// List every object below a prefix
+async fn list_objects(client: &aws_sdk_s3::Client, prefix: &str) -> Result<Vec<String>> {
     let mut keys = Vec::new();
     let mut continuation_token: Option<String> = None;
     loop {
         let results = client
             .list_objects_v2()
             .bucket("dashql-get")
-            .prefix("releases/")
+            .prefix(prefix)
             .set_continuation_token(continuation_token)
             .send()
             .await?;
@@ -91,9 +110,23 @@ async fn list_release_objects(client: &aws_sdk_s3::Client) -> Result<Vec<String>
     Ok(keys)
 }
 
-async fn vacuum_bucket(client: &aws_sdk_s3::Client, args: &VacuumArgs) -> Result<()> {
-    let keys = list_release_objects(client).await?;
-    let expired = expired_objects(&keys, args.keep_latest, args.keep_stable);
+/// The versions that the files of the channels point to. A file that can't be read fails the vacuum, before anything
+/// is deleted.
+async fn pinned_versions(client: &aws_sdk_s3::Client) -> Result<BTreeSet<Version>> {
+    let mut pinned = BTreeSet::new();
+    for key in list_objects(client, "channels/").await? {
+        let object = client.get_object().bucket("dashql-get").key(&key).send().await?;
+        let bytes = object.body.collect().await?.into_bytes();
+        pinned.extend(referenced_versions(&String::from_utf8_lossy(&bytes)));
+    }
+    Ok(pinned)
+}
+
+pub(crate) async fn vacuum_bucket(client: &aws_sdk_s3::Client, args: &VacuumArgs) -> Result<()> {
+    let pinned = pinned_versions(client).await?;
+    log::info!("versions the channels point to: {:?}", pinned);
+    let keys = list_objects(client, "releases/").await?;
+    let expired = expired_objects(&keys, args.keep_latest, args.keep_stable, &pinned);
     log::info!("delete objects: {:?}", expired);
 
     if !args.dry_run {
@@ -163,7 +196,8 @@ mod tests {
         assert_eq!(keep, vec![Version::parse("1.10.0").unwrap()]);
         assert_eq!(delete.len(), 2);
 
-        let expired = expired_objects(&keys(&["releases/1.0.0-dev.9/a", "releases/1.0.0-dev.10/a"]), 1, 1);
+        let expired =
+            expired_objects(&keys(&["releases/1.0.0-dev.9/a", "releases/1.0.0-dev.10/a"]), 1, 1, &BTreeSet::new());
         assert_eq!(expired, keys(&["releases/1.0.0-dev.9/a"]));
     }
 
@@ -176,7 +210,7 @@ mod tests {
 
     #[test]
     fn expires_every_object_of_a_version() {
-        let expired = expired_objects(&objects_of(&["1.0.0", "2.0.0"]), 10, 1);
+        let expired = expired_objects(&objects_of(&["1.0.0", "2.0.0"]), 10, 1, &BTreeSet::new());
         assert_eq!(sorted(expired), sorted(objects_of(&["1.0.0"])));
     }
 
@@ -184,15 +218,15 @@ mod tests {
     fn retains_stable_and_prerelease_versions_separately() {
         // The canaries are newer than every stable version, they must not push the stable versions out
         let objects = objects_of(&["1.0.0", "1.1.0", "1.1.1-dev.1", "1.1.1-dev.2", "1.1.1-dev.3"]);
-        assert_eq!(sorted(expired_objects(&objects, 2, 2)), sorted(objects_of(&["1.1.1-dev.1"])));
-        assert_eq!(sorted(expired_objects(&objects, 3, 1)), sorted(objects_of(&["1.0.0"])));
+        assert_eq!(sorted(expired_objects(&objects, 2, 2, &BTreeSet::new())), sorted(objects_of(&["1.1.1-dev.1"])));
+        assert_eq!(sorted(expired_objects(&objects, 3, 1, &BTreeSet::new())), sorted(objects_of(&["1.0.0"])));
     }
 
     #[test]
     fn never_expires_keys_without_a_version() {
         let objects =
             keys(&["releases/notes.txt", "releases/latest/metadata.json", "releases/1.0/metadata.json", "stable.json"]);
-        assert_eq!(expired_objects(&objects, 0, 0), Vec::<String>::new());
+        assert_eq!(expired_objects(&objects, 0, 0, &BTreeSet::new()), Vec::<String>::new());
     }
 
     #[test]
@@ -234,12 +268,62 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_lists_the_release_directories() {
+    async fn only_reads_the_releases_and_the_channels() {
         let s3 = FakeS3::start().await;
+        s3.put_object("channels/latest/macos/latest.json", b"{}");
+        s3.put_objects(keys(&["stable.json", "releases/1.0.0/metadata.json"]));
         vacuum_bucket(&s3.client(), &args(1, 1, false)).await.unwrap();
         let requests = s3.requests();
-        assert!(!requests.is_empty());
-        assert!(requests.iter().all(|request| request.query.get("prefix").map(String::as_str) == Some("releases/")));
+        let prefixes: Vec<&str> =
+            requests.iter().filter_map(|request| request.query.get("prefix")).map(String::as_str).collect();
+        assert_eq!(prefixes, ["channels/", "releases/"]);
+        let reads: Vec<&str> =
+            requests.iter().filter(|request| !request.key.is_empty()).map(|r| r.key.as_str()).collect();
+        assert_eq!(reads, ["channels/latest/macos/latest.json"]);
+    }
+
+    #[test]
+    fn finds_the_versions_in_the_pointers() {
+        let yaml = "version: 1.0.0-dev.7\nfiles:\n  - url: https://get.dashql.app/releases/1.0.0-dev.7/macos/arm64/DashQL.zip\n\
+                    path: https://get.dashql.app/releases/1.0.0-dev.7/macos/arm64/DashQL.zip\n";
+        assert_eq!(referenced_versions(yaml), BTreeSet::from([Version::parse("1.0.0-dev.7").unwrap()]));
+        let json = r#"{"url": "https://get.dashql.app/releases/2.0.0/DashQL-2.0.0-universal.app.tar.gz",
+                       "update_manifest_url": "https://get.dashql.app/releases/1.9.0/update.json"}"#;
+        assert_eq!(referenced_versions(json), BTreeSet::from([Version::new(1, 9, 0), Version::new(2, 0, 0)]));
+        assert!(referenced_versions("releases/latest/x releases/1.0/x releases/2.0.0 releases/").is_empty());
+    }
+
+    #[tokio::test]
+    async fn keeps_the_last_electron_release_that_a_channel_points_to() {
+        // After Electron: latest-mac.yml stays at dev.1, the Tauri releases go on. The apps before the handoff still
+        // update to dev.1, its folder must stay however many releases follow.
+        let s3 = FakeS3::start().await;
+        let versions: Vec<String> = (1..=12).map(|n| format!("1.0.0-dev.{n}")).collect();
+        let versions: Vec<&str> = versions.iter().map(String::as_str).collect();
+        s3.put_objects(objects_of(&versions));
+        let electron =
+            "version: 1.0.0-dev.1\npath: https://get.dashql.app/releases/1.0.0-dev.1/macos/arm64/DashQL.zip\n";
+        s3.put_object("channels/latest/macos/arm64/latest-mac.yml", electron.as_bytes());
+        let tauri =
+            r#"{"platforms": {"darwin-universal": {"url": "https://get.dashql.app/releases/1.0.0-dev.12/a.tar.gz"}}}"#;
+        s3.put_object("channels/latest/macos/latest.json", tauri.as_bytes());
+
+        vacuum_bucket(&s3.client(), &args(2, 2, false)).await.unwrap();
+
+        // The pinned versions come on top of the two newest ones that no channel points to
+        let mut expected = objects_of(&["1.0.0-dev.1", "1.0.0-dev.10", "1.0.0-dev.11", "1.0.0-dev.12"]);
+        expected.extend(keys(&["channels/latest/macos/arm64/latest-mac.yml", "channels/latest/macos/latest.json"]));
+        assert_eq!(s3.object_keys(), sorted(expected));
+    }
+
+    #[tokio::test]
+    async fn deletes_nothing_when_a_channel_cannot_be_read() {
+        let s3 = FakeS3::start().await;
+        s3.put_objects(objects_of(&["1.0.0", "2.0.0"]));
+        s3.put_object("channels/stable/macos/arm64/latest-mac.yml", b"releases/1.0.0/");
+        s3.deny_read("channels/stable/macos/arm64/latest-mac.yml");
+        assert!(vacuum_bucket(&s3.client(), &args(0, 0, false)).await.is_err());
+        assert_eq!(s3.object_keys().len(), 5);
     }
 
     #[tokio::test]
