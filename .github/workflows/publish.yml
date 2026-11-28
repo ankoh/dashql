@@ -23,7 +23,7 @@ on:
                 type: boolean
                 default: false
             publish_desktop_release:
-                description: Publish the Electron release of the channel, off for dev.dashql.app
+                description: Publish the desktop release of the channel, off for dev.dashql.app
                 required: false
                 type: boolean
                 default: true
@@ -126,7 +126,7 @@ jobs:
                   done
 
     desktop_release:
-        name: Electron Release
+        name: Desktop Release
         needs: [tip]
         if: needs.tip.outputs.publish == 'true' && inputs.publish_desktop_release
         runs-on: ubuntu-26.04
@@ -181,9 +181,9 @@ jobs:
                       printf 'expected one x64 update manifest, found: %s\n' "${X64_MANIFESTS[*]}" >&2
                       exit 1
                   fi
-                  # The Tauri host beside Electron, its feed channels/<channel>/macos/latest.json. Electron reads only
-                  # its latest-mac.yml, the download links of the website stay with Electron. An unsigned build has no
-                  # feed and is not published
+                  # Tauri reads channels/<channel>/macos/latest.json. With the handoff enabled, Electron also reads
+                  # handoff-mac.yml and the download links offer Tauri; latest-mac.yml stays with Electron for older
+                  # apps that cannot copy their storage yet. An unsigned Tauri build has no feed and is not published
                   TAURI="${{ runner.temp }}/artifacts/tauri"
                   TAURI_ARGS=()
                   if [[ -f "$TAURI/latest.json" ]]; then
@@ -210,7 +210,7 @@ jobs:
                       --macos-x64-update-manifest-path "${X64_MANIFESTS[0]}" \
                       "${TAURI_ARGS[@]}"
 
-            - name: Remove expired Electron releases from R2
+            - name: Remove expired desktop releases from R2
               shell: bash
               env:
                   DASHQL_GET_R2_ENDPOINT: ${{ secrets.R2_DASHQL_GET_ENDPOINT }}

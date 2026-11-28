@@ -186,6 +186,12 @@ Relaunch of the version overlay installs it, after the page copied the storage. 
 downloaded, a check returns its status and configures no other feed, and a second download fails. Integrity relies on
 electron-updater's SHA-512 manifest and Apple code signing.
 
+The latest channel enables the [handoff to Tauri](../wip/tauri_migration.md#phase-3-the-handoff-from-electron-with-the-users-data)
+through `handoff_electron` in `on_push_main.yml`; stable stays on Electron. Handoff-aware Electron apps read
+`handoff-mac.yml`, copy their storage before installing and never install the handoff on quit. `latest-mac.yml`
+continues to point at Electron for older apps, so they first update to a handoff-aware Electron release. The download
+metadata of a handoff release offers the universal Tauri dmg instead of the architecture-specific Electron dmgs.
+
 The latest channel used to be called `canary`, and installed apps from that time have its feed URL compiled in. They
 update through it to a build that reads `channels/latest`. URL Rewrite rules of the `dashql.app` zone keep the old URLs
 working on `get.dashql.app`. They live only in Cloudflare, no test covers them:

@@ -69,11 +69,13 @@ Rules of the work:
   `releases/<version>/` beside the folders of Electron, the feed, checked for the version and the signature and pointed
   at the archive, to `channels/<channel>/macos/latest.json` after every immutable file. Electron reads only its
   `latest-mac.yml`, and the metadata of the release, which the download links of the website read, stays Electron's
-  until phase 3. An unsigned build has no feed, publish.yml leaves it out.
+  unless the channel enables the phase 3 handoff. An unsigned build has no feed, publish.yml leaves it out unless the
+  handoff is enabled, in which case publishing fails.
 - **Phase 2, open:** the first signed run of CI (the keychain import is untested outside of it), then an update from
   one published Tauri build to the next.
-- **Phase 3, done in code:** the handoff, see below, tested from the real Electron app to the real Tauri app on
-  unsigned builds. Open: the Squirrel swap on signed builds and the switch of `handoff_electron`.
+- **Phase 3, enabled for latest:** the handoff, see below, tested from the real Electron app to the real Tauri app on
+  unsigned builds. `on_push_main.yml` opts into `handoff_electron`; latest releases offer the universal Tauri dmg for
+  download. Stable stays on Electron. Open: the Squirrel swap on signed builds and the stable rollout.
 
 ## Why, in short
 
@@ -259,11 +261,13 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
   `handoff-mac.yml` for both architectures (the arm64 filter of electron-updater keeps a file without `arm64` in its
   name) after the immutable files, with `minimumSystemVersion: 25.0.0`. electron-updater compares it with
   `os.release()`, the Darwin version, and macOS 26 is Darwin 25. An older macOS stays on N. The input
-  `handoff_electron` of publish.yml, off by default, passes the flag. It is one-way per channel: pack never removes
-  `handoff-mac.yml`, so once a publish wrote it, a later publish without the flag leaves it at an older Tauri release
-  that Electron N and later don't take (no downgrades) and the Electron apps of the channel get no update.
-  `latest-mac.yml` keeps pointing at Electron, so versions before N update to N, then hand off: from N-2 that's two
-  hops. No `latest-mac.yml` may ever point at a
+  `handoff_electron` of publish.yml, off by default and enabled by `on_push_main.yml` for latest, passes the flag.
+  It is one-way per channel: pack never removes `handoff-mac.yml`, so once a publish wrote it, a later publish
+  without the flag leaves it at an older Tauri release that Electron N and later don't take (no downgrades) and the
+  Electron apps of the channel get no update. With the handoff enabled the download metadata lists the universal
+  Tauri dmg for both architectures; otherwise it keeps the Electron dmgs. `latest-mac.yml` keeps pointing at
+  Electron, so versions before N update to N, then hand off: from N-2 that's two hops. No `latest-mac.yml` may ever
+  point at a
   Tauri zip, since Squirrel would swap the bundle without the copy. The Tauri dmg isn't offered for download before
   `handoff_electron` is on, for the same reason.
 - **The swap.** Squirrel.Mac should accept the Tauri bundle because the bundle id `app.dashql` and the team match (its
@@ -281,8 +285,8 @@ Done in code: the core, both hosts, the page, pack and publish.yml, with unit te
 (`--handoff-export-test`, unpackaged only, an updater that reports a downloaded handoff) fills its storage with a
 file of several chunks and a stored result, relaunches through the version overlay and copies the storage; the Tauri
 app then has every file with the same bytes but the result, the grant of a native folder and the files of the agents.
-Open: the Squirrel swap, which needs signed builds, from N and from N-2 (two hops), then turn on `handoff_electron`
-for `latest`, later for `stable`.
+`handoff_electron` is enabled for `latest` by `on_push_main.yml`; `stable` stays on Electron.
+Open: the Squirrel swap, which needs signed builds, from N and from N-2 (two hops), then the stable rollout.
 
 ## Phase 4: delete Electron
 
