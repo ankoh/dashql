@@ -83,6 +83,9 @@ rust_shared_library(
             "link-arg=-undefined",
             "-C",
             "link-arg=dynamic_lookup",
+            # Node loads the addon with dlopen, which macOS 27 refuses if rust-objcopy stripped it (see build:release
+            # of .bazelrc)
+            "-Cstrip=none",
         ],
         "//conditions:default": [],
     }),

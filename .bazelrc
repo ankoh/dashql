@@ -46,6 +46,10 @@ build:release --cxxopt=-O3
 build:release --@rules_rust//rust/settings:extra_rustc_flag=-Copt-level=3
 build:release --features=optimized_for_size
 build:release --define=dashql_release=1
+# rustc strips with its own rust-objcopy on macOS, which leaves the string table of a Mach-O only 4-byte aligned.
+# The dyld of macOS 27 refuses to dlopen such a dylib ("mis-aligned LINKEDIT string pool"), the proc-macros of the
+# exec config among them. The tools of the build keep their symbols, rustc takes the last -Cstrip
+build:release --@rules_rust//rust/settings:extra_exec_rustc_flag=-Cstrip=none
 
 # Debug mode
 build:debug -c dbg
