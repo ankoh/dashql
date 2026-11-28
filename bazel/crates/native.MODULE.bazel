@@ -1,6 +1,6 @@
 # Native crate universe @crates: the Electron addon (//packages/dashql-native/proxy), the Tauri host
 # (//packages/dashql-tauri) and the release tooling (//tools/pack, //tools/datasets). Built for the macOS universal binary
-# slices and Linux, never for wasm.
+# slices, Linux and the iOS app of the Tauri host (simulator and device), never for wasm.
 #
 # The specs below are the only place that declares crate versions and features. BUILD files pick crates
 # with @crates//:<name>. After editing a spec, `bazel build` re-resolves bazel/crates/native/Cargo.lock;
@@ -72,6 +72,8 @@ crate_native.from_specs(
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",
         "x86_64-unknown-linux-gnu",
+        "aarch64-apple-ios-sim",
+        "aarch64-apple-ios",
     ],
 )
 use_repo(crate_native, "crates")

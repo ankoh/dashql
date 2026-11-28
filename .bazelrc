@@ -27,6 +27,11 @@ build --action_env=MACOSX_DEPLOYMENT_TARGET=13.3
 build --host_action_env=MACOSX_DEPLOYMENT_TARGET=13.3
 build --macos_minimum_os=13.3
 
+# The build script of tauri builds its Swift package for iOS with SwiftPM, which runs its own sandbox-exec for the
+# manifest, and macOS doesn't nest sandboxes. It runs outside of Bazel's sandbox (the iOS app of
+# //packages/dashql-tauri)
+build:macos "--strategy_regexp=^Running Cargo build script tauri$=local"
+
 # Suppress deprecation warnings in all external sources.  Protobuf's generated
 # headers (virtual_includes) mark weak() [[deprecated]] but still call it
 # internally; the warning fires in any TU (protobuf or abseil) that includes

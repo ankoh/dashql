@@ -28,6 +28,10 @@ single_version_override(
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
+
+# The iOS platforms and their simulator and device constraints, for the iOS build of the Tauri host
+# (bazel/platforms:aarch64_ios_sim, :aarch64_ios). rules_rust and its C toolchain already bring it in.
+bazel_dep(name = "apple_support", version = "2.9.1")
 bazel_dep(name = "googletest", version = "1.18.0.bcr.1")
 
 # JS/TS (aspect rules) used by the app and core npm package.
@@ -162,10 +166,13 @@ rust.toolchain(
     # x86_64-apple-darwin registered as a target toolchain.
     # wasm32-unknown-unknown is the target for the core and shell wasm modules,
     # compiled to a cdylib and run through rust_wasm_bindgen.
+    # aarch64-apple-ios-sim and aarch64-apple-ios are the targets of the iOS app of the Tauri host.
     extra_target_triples = [
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",
         "wasm32-unknown-unknown",
+        "aarch64-apple-ios-sim",
+        "aarch64-apple-ios",
     ],
     versions = ["1.93.1"],
 )
