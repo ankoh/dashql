@@ -26,6 +26,9 @@ build:linux --linkopt=-fuse-ld=lld
 build --action_env=MACOSX_DEPLOYMENT_TARGET=13.3
 build --host_action_env=MACOSX_DEPLOYMENT_TARGET=13.3
 build --macos_minimum_os=13.3
+# iOS deployment target of the Tauri host (//packages/dashql-tauri:app_ios_sim). 27.0, not the 27.1 of the SDK: the
+# simulator runtime of iOS 27.1 runs only the iPhone Duo, the other iPhones are on 27.0
+build --ios_minimum_os=27.0
 
 # The build script of tauri builds its Swift package for iOS with SwiftPM, which runs its own sandbox-exec for the
 # manifest, and macOS doesn't nest sandboxes. It runs outside of Bazel's sandbox (the iOS app of

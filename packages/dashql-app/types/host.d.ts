@@ -6,8 +6,8 @@ interface DashQLStartupResult {
 }
 
 /// The bridge that the host of the app (the Electron preload script, the Tauri host) installs as `globalThis.dashqlHost`.
-/// A host leaves out the members it lacks (iOS will lack `agent`, `oauthLoopback`, `openDirectory` and `updates`), the
-/// page hides the feature or takes the path of the web app.
+/// A host leaves out the members it lacks (iOS lacks `agent`, `confirm`, `oauthLoopback`, `openDirectory` and
+/// `updates`), the page hides the feature or takes the path of the web app.
 interface DashQLHostBridge {
     /// The agents of the app: harnesses of the machine that the host runs headless for a question, and the calls of
     /// their `dashql` commands, see docs/design/agent_integration.md
@@ -15,7 +15,8 @@ interface DashQLHostBridge {
     /// Claim the access to a workbook folder that the storage registered before the app granted folders.
     /// Accepted once, on the first start with folder grants, for a folder that holds a workbook file.
     claimWorkbookFolder(path: string): Promise<boolean>;
-    confirm(options: {message: string; title: string}): Promise<boolean>;
+    /// Ask with a dialog of the host, without it the page asks with `window.confirm`
+    confirm?(options: {message: string; title: string}): Promise<boolean>;
     /// The file system, see packages/dashql/src/platform/native_fs.ts
     fs: import('@akohn/dashql/platform/file_system').FileSystem;
     getInitialDeepLinks(): Promise<Array<{type: "event" | "workbook" | "zip"; value: string}>>;
@@ -39,6 +40,9 @@ interface DashQLHostBridge {
         close(loopbackId: number): Promise<void>;
     };
     openDirectory?(title: string): Promise<string | null>;
+    /// Load the page again in a new web view instead of `location.reload()`: the iOS host, whose web process keeps the
+    /// memory of the stopped engines across reloads (docs/wip/tauri_migration.md, phase 5). See host/reload_page.ts
+    reload?(): Promise<void>;
     /// Follow the color scheme of the app in the native window: its background while loading and its controls
     setColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>;
     updates?: {

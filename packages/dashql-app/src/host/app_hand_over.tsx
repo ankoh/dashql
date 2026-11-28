@@ -1,5 +1,7 @@
 import * as React from 'react';
 
+import { reloadPage } from './reload_page.js';
+
 /// Stops a writer of the app storage before the app is handed over to another tab
 export type AppHandOverHook = () => Promise<void>;
 
@@ -26,7 +28,7 @@ export const APP_RESTART_CTX = React.createContext<AppRestart | null>(null);
 /// Leave the app. The reload stops everything the tab still runs, and the browser releases the lock of the app
 /// when the page unloads. After a hand over the tab boots into the "open elsewhere" page.
 export function reloadTab(): Promise<void> {
-    window.location.reload();
+    reloadPage();
     return new Promise(() => { });
 }
 

@@ -42,7 +42,6 @@ cargo_build_script(
 )
 
 _LIB_DEPS = [
-    ":agent_host",
     ":build_script",
     "//packages/dashql-native/proxy",
     "@crates//:block2",
@@ -59,13 +58,16 @@ _LIB_DEPS = [
     "@crates//:serde_json",
     "@crates//:sha2",
     "@crates//:tauri",
-    "@crates//:tauri-plugin-updater",
     "@crates//:tokio",
     "@crates//:tokio-rustls",
     "@crates//:url",
 ] + select({
-    # The dialogs, AppKit only
-    "@platforms//os:macos": ["@crates//:rfd"],
+    # The agents, the updates and the dialogs of the desktop, iOS has none of them
+    "@platforms//os:macos": [
+        ":agent_host",
+        "@crates//:rfd",
+        "@crates//:tauri-plugin-updater",
+    ],
     "//conditions:default": [],
 })
 
@@ -143,6 +145,81 @@ sh_binary(
         ":app_dev",
         "//packages/dashql-app:native_bundle",
         "//packages/dashql-cli:dashql",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# The app for the iOS simulator on Apple Silicon, built in a configuration of its own so that it doesn't evict the
+# macOS outputs (docs/wip/tauri_migration.md, phase 5)
+platform_binary(
+    name = "app_ios_sim",
+    binary = ":app",
+    platform = "//bazel/platforms:aarch64_ios_sim",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# The app in the iOS simulator, its output in the terminal: bazel run //packages/dashql-tauri:run_ios_sim
+# DASHQL_IOS_SIMULATOR=<udid or name> picks the simulator, see scripts/ios_sim.sh
+sh_binary(
+    name = "run_ios_sim",
+    srcs = ["scripts/ios_sim.sh"],
+    args = [
+        "$(rootpath :app_ios_sim)",
+        "$(rootpath //packages/dashql-app:native_bundle)",
+    ],
+    data = [
+        ":app_ios_sim",
+        "//packages/dashql-app:native_bundle",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# The page reports ready in the iOS simulator, as startup_smoke_test on macOS. Manual: it needs Xcode with a simulator
+# runtime of iOS 27.0 or newer
+sh_test(
+    name = "ios_sim_smoke_test",
+    size = "large",
+    srcs = ["scripts/ios_sim.sh"],
+    args = [
+        "$(rootpath :app_ios_sim)",
+        "$(rootpath //packages/dashql-app:native_bundle)",
+        "--smoke-test",
+    ],
+    data = [
+        ":app_ios_sim",
+        "//packages/dashql-app:native_bundle",
+    ],
+    # The app binds port 47823 on the loopback that the simulator shares with the Mac
+    tags = [
+        "exclusive",
+        "manual",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# The page loads five times more in the simulator, each time in a new web view, and every load starts the engine: an
+# iOS web process keeps the memory of its stopped engines (E6 of docs/reports/tauri_experiments.md). Manual, as above
+sh_test(
+    name = "ios_sim_reload_test",
+    size = "large",
+    srcs = ["scripts/ios_sim.sh"],
+    args = [
+        "$(rootpath :app_ios_sim)",
+        "$(rootpath //packages/dashql-app:native_bundle)",
+        "--smoke-test",
+        "--smoke-reloads=5",
+    ],
+    data = [
+        ":app_ios_sim",
+        "//packages/dashql-app:native_bundle",
+    ],
+    tags = [
+        "exclusive",
+        "manual",
+        "no-sandbox",
     ],
     target_compatible_with = ["@platforms//os:macos"],
 )

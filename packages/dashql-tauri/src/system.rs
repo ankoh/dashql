@@ -1,6 +1,6 @@
 //! What the host asks of the system: opening a URL in the browser of the user, the version of the bundle.
 
-/// Open an https URL in the default browser. The caller checked the scheme
+/// Open an https URL in the default browser. The caller checked the scheme; on iOS it calls on the main thread
 pub fn open_url(url: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
@@ -28,9 +28,104 @@ pub fn open_url(url: &str) -> Result<(), String> {
             }
         })
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "ios")]
+    {
+        use objc2::runtime::AnyObject;
+        use objc2::{class, msg_send};
+        let text = std::ffi::CString::new(url).map_err(|_| "the URL has a NUL")?;
+        objc2::rc::autoreleasepool(|_| {
+            // SAFETY: NSString, NSURL and UIApplication are used as documented on the main thread (the caller's), the
+            // objects live in the pool; a nil completion handler is allowed. The system answers later
+            unsafe {
+                let string: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: text.as_ptr()];
+                if string.is_null() {
+                    return Err("the URL is no UTF-8".to_string());
+                }
+                let ns_url: *mut AnyObject = msg_send![class!(NSURL), URLWithString: string];
+                if ns_url.is_null() {
+                    return Err(format!("the system doesn't take {url}"));
+                }
+                let application: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
+                let options: *mut AnyObject = msg_send![class!(NSDictionary), dictionary];
+                let () = msg_send![
+                    application,
+                    openURL: ns_url,
+                    options: options,
+                    completionHandler: std::ptr::null_mut::<AnyObject>()
+                ];
+                Ok(())
+            }
+        })
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     {
         Err(format!("this host can't open {url} yet"))
+    }
+}
+
+/// Ask iOS for time in the background while `work` runs, e.g. the flush when the app leaves the foreground: iOS
+/// suspends an app soon after, unless it holds a background task. Other systems just run it
+pub fn with_background_time<T>(name: &str, work: impl FnOnce() -> T) -> T {
+    #[cfg(target_os = "ios")]
+    {
+        use objc2::runtime::AnyObject;
+        use objc2::{class, msg_send};
+        /// UIBackgroundTaskInvalid
+        const INVALID: usize = 0;
+        let name = std::ffi::CString::new(name).unwrap_or_default();
+        // SAFETY: UIApplication's background tasks may begin and end on any thread; a nil expiration handler is
+        // allowed, iOS then ends the task itself when the time is up
+        let task: usize = objc2::rc::autoreleasepool(|_| unsafe {
+            let application: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
+            let name: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
+            msg_send![application, beginBackgroundTaskWithName: name, expirationHandler: std::ptr::null_mut::<AnyObject>()]
+        });
+        let result = work();
+        if task != INVALID {
+            // SAFETY: as above, the task of this call
+            unsafe {
+                let application: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
+                let () = msg_send![application, endBackgroundTask: task];
+            }
+        }
+        result
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = name;
+        work()
+    }
+}
+
+/// Let the page fill the screen of a phone. The scroll view of a WKWebView insets its content by the safe area, the
+/// bands of the status bar and of the home indicator stay empty and the page scrolls by their height. Without the insets
+/// the page draws under them and keeps its content in the safe area itself (`viewport-fit=cover`, env(safe-area-inset-*)
+/// of the app). Does nothing on macOS
+///
+/// # Safety
+/// `webview` is a WKWebView, and this runs on the main thread
+pub unsafe fn fill_screen(webview: *mut std::ffi::c_void) {
+    #[cfg(target_os = "ios")]
+    {
+        use objc2::msg_send;
+        use objc2::runtime::AnyObject;
+        /// UIScrollViewContentInsetAdjustmentNever
+        const NEVER: isize = 2;
+        let webview = webview.cast::<AnyObject>();
+        if webview.is_null() {
+            return;
+        }
+        // SAFETY: the caller's; scrollView of a WKWebView is a UIScrollView
+        unsafe {
+            let scroll: *mut AnyObject = msg_send![webview, scrollView];
+            if !scroll.is_null() {
+                let () = msg_send![scroll, setContentInsetAdjustmentBehavior: NEVER];
+            }
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = webview;
     }
 }
 

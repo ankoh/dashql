@@ -4,6 +4,7 @@ import {
     ChannelReceiver,
     decodeFrame,
     encodeFrame,
+    hostMembers,
     installDragRegions,
     installTauriBridge,
     isDragRegion,
@@ -314,6 +315,33 @@ describe('the bridge of the Tauri host', () => {
         const web = {} as typeof globalThis;
         installTauriBridge(web);
         expect(web.dashqlHost).toBeUndefined();
+    });
+
+    it('leaves out what the host lacks, the iOS host has only reload', async () => {
+        const tauri = fakeTauri(() => null);
+        const scope = {
+            __TAURI_INTERNALS__: tauri.internals,
+            __DASHQL_TAURI_HOST__: { members: ['reload'] },
+        } as unknown as typeof globalThis;
+        installTauriBridge(scope);
+        const bridge = scope.dashqlHost!;
+        for (const member of ['agent', 'confirm', 'oauthLoopback', 'openDirectory', 'updates'] as const) {
+            expect(bridge[member], member).toBeUndefined();
+        }
+        expect(bridge.fs).toBeDefined();
+        expect(bridge.onFlush).toBeDefined();
+        await bridge.reload!();
+        expect(tauri.calls.map(call => call.args.op)).toEqual(['window.reload']);
+    });
+
+    it('has the members of the desktop when the host names none', () => {
+        expect([...hostMembers({} as typeof globalThis)].sort()).toEqual(
+            ['agent', 'confirm', 'dragRegions', 'oauthLoopback', 'openDirectory', 'updates'],
+        );
+        const desktop = createTauriBridge(fakeTauri(() => null).internals);
+        expect(desktop.reload).toBeUndefined();
+        expect(desktop.agent).toBeDefined();
+        expect(desktop.openDirectory).toBeDefined();
     });
 });
 

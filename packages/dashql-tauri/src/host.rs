@@ -112,6 +112,7 @@ pub async fn host<R: Runtime>(
             state.flushes.done(id);
             Ok(Value::Null)
         }
+        #[cfg(desktop)]
         "openDirectory" => {
             let title = string_arg(&args, 0)?;
             let Some(folder) = crate::dialogs::pick_folder(&title).await else { return Ok(Value::Null) };
@@ -120,6 +121,7 @@ pub async fn host<R: Runtime>(
             blocking(move || grants.grant(&granted)).await?;
             Ok(json!(folder.to_string_lossy()))
         }
+        #[cfg(desktop)]
         "confirm" => {
             let options = args.get(0).ok_or("confirm needs its options")?;
             let message = options.get("message").and_then(Value::as_str).ok_or("confirm needs a message")?;
@@ -132,7 +134,16 @@ pub async fn host<R: Runtime>(
             if parsed.scheme() != "https" {
                 return Err("Rejected external URL request".into());
             }
+            #[cfg(not(target_os = "ios"))]
             crate::system::open_url(parsed.as_str())?;
+            // UIApplication answers on the main thread only
+            #[cfg(target_os = "ios")]
+            app.run_on_main_thread(move || {
+                if let Err(error) = crate::system::open_url(parsed.as_str()) {
+                    eprintln!("[dashql] {error}");
+                }
+            })
+            .map_err(|e| e.to_string())?;
             Ok(Value::Null)
         }
         "setColorScheme" => {
@@ -235,6 +246,15 @@ pub async fn host<R: Runtime>(
             let window = app.get_webview_window(crate::MAIN_WINDOW).ok_or("the app has no window")?;
             let maximized = window.is_maximized().map_err(|e| e.to_string())?;
             if maximized { window.unmaximize() } else { window.maximize() }.map_err(|e| e.to_string())?;
+            Ok(Value::Null)
+        }
+        // The page again, in a new web view: on iOS a reload keeps the memory of the stopped engines in the web
+        // process (docs/wip/tauri_migration.md, phase 5). A web view that goes sends no `pagehide`, so the page writes
+        // its changes first
+        "window.reload" => {
+            let (flushes, print) = (state.flushes.clone(), state.smoke.is_some());
+            blocking(move || Ok(crate::flush::flush_for(&flushes, "reload", print))).await?;
+            crate::reload(&app)?;
             Ok(Value::Null)
         }
         "startup.report" => match &state.smoke {

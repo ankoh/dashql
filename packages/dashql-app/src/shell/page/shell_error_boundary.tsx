@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useLogger } from '../../host/logger_provider.js';
+import { reloadPage } from '../../host/reload_page.js';
 import { GitHubTheme } from '../../styles/github_theme.js';
 import { Button } from '@akohn/dashql-react/components/button';
 import { ErrorBoundary } from '@akohn/dashql-react/components/error_boundary';
@@ -16,7 +17,7 @@ interface Props {
 
 /// Catch what fails to render in the shell page. The terminal and the database connection are gone by then, only a
 /// reload brings them back. The fallback can't rely on the providers below the boundary.
-export function ShellErrorBoundary({ reload = () => window.location.reload(), children }: Props): React.ReactElement {
+export function ShellErrorBoundary({ reload = () => reloadPage(), children }: Props): React.ReactElement {
     const logger = useLogger();
     const onError = (error: unknown, info: React.ErrorInfo) => {
         logger.error('The shell failed to render', { error: stringifyError(error), stack: info.componentStack ?? '' }, LOG_CTX);

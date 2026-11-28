@@ -73,6 +73,11 @@ bazel build //...
 when they run, not when they are built: use `bazel run`. The macOS packages of Electron land in
 `dist/electron/<arch>/`, the universal one of Tauri in `dist/tauri/`.
 
+`bazel run //packages/dashql-tauri:run_ios_sim` runs the Tauri app in the iOS simulator, with its output in the
+terminal. `:app_ios_sim` builds the app for the simulator in a configuration of its own, so it keeps the macOS
+outputs: building with `--platforms=//bazel/platforms:aarch64_ios_sim` writes to the same output folder as macOS and
+discards the analysis cache.
+
 ### Build Configs
 
 ```bash
@@ -134,6 +139,8 @@ bazel test //...
 | `//packages/dashql-tauri:updates_test` | The updates from the feed of a channel to the swap of the bundle: a feed, a key and a bundle of the test, a wrong signature refused (macOS, port 47823) |
 | `//packages/dashql-tauri:agent_app_test` | The agents in the real app: a question through the bridge, the calls of the real `dashql` answered by the page, the turns stop when the page loads again and when the app quits (macOS, port 47823) |
 | `//packages/dashql-tauri:handoff_test` | The handoff from the Electron app: a second start imports the handoff folder, and the Tauri app has the storage that the real Electron app exported (macOS, port 47823, not in CI) |
+| `//packages/dashql-tauri:ios_sim_smoke_test` | The Tauri app in the iOS simulator: `scripts/ios_sim.sh` assembles `DashQL.app` around `:app_ios_sim`, installs it and launches it with its console attached, and the page reports ready (manual: Xcode with a simulator runtime of iOS 27.0 or newer; the simulator shares port 47823 with the Mac, so quit the macOS app first). `DASHQL_IOS_SIMULATOR=<udid or name>` picks the simulator, else the booted iPhone; the script asks when several are booted |
+| `//packages/dashql-tauri:ios_sim_reload_test` | As `ios_sim_smoke_test`, and the page loads five times more, each time in a new web view, and every load starts the engine (manual) |
 | `//packages/dashql-cli:all` | `dashql`: the command line, the session file, the calls against a fake server of the app with their streamed answers and exit codes, the usage and the guide; Clippy with the safety lints and rustfmt |
 | `//tools/sql_format:all` | `sql_format`: the arguments, the inputs, the dialects, `--write` and `--check`; `example_snippets_formatted_test`: the example snippets of the app are what it prints, in the dialect of their engine |
 | `//packages/dashql-react:all` | Type check of `@akohn/dashql-react` against the sources of `@akohn/dashql`, and the boundary test of its imports (React, apache-arrow, `@akohn/dashql`, the libraries of the components, vitest in tests and `src/testing/`; components reach neither the hooks nor the runtime), and the package on npm as a host installs it (`:tarball_consumer_test`: its exports are those of `package.json`, an internal module doesn't resolve). Its unit tests run in the browser tests of the app |

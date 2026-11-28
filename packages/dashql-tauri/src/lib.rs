@@ -12,6 +12,7 @@
 #[cfg(desktop)]
 pub mod agent;
 pub mod deep_link;
+#[cfg(desktop)]
 pub mod dialogs;
 pub mod flush;
 pub mod fs;
@@ -24,6 +25,7 @@ pub mod native_proxy;
 pub mod oauth_loopback;
 pub mod server;
 pub mod smoke;
+pub mod start_error;
 pub mod system;
 #[cfg(feature = "test_switches")]
 pub mod test_control;
@@ -34,6 +36,8 @@ pub mod trust;
 pub mod updates;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 
@@ -62,6 +66,9 @@ pub struct Options {
     pub renderer: Option<PathBuf>,
     /// `--smoke-test`: report the startup of the page and exit, see src/smoke.rs
     pub smoke_test: bool,
+    /// `--smoke-reloads=<n>`: the smoke test loads the page again n times, each in a new web view (`reload`), and
+    /// every load has to start the engine (docs/wip/tauri_migration.md, phase 5)
+    pub smoke_reloads: usize,
     /// `--dev-server=<url>`: load the page from Vite instead of the bundle (development builds)
     pub dev_server: Option<String>,
     /// `--test-pin=<hex>`: pin another certificate than the one of the server (tests of the pin)
@@ -91,6 +98,8 @@ impl Options {
                 options.dashql_cli = Some(PathBuf::from(path));
             } else if arg == "--smoke-test" {
                 options.smoke_test = true;
+            } else if let Some(count) = arg.strip_prefix("--smoke-reloads=") {
+                options.smoke_reloads = count.parse().map_err(|_| format!("--smoke-reloads takes a count: {count}"))?;
             } else if let Some(url) = arg.strip_prefix("--dev-server=") {
                 if !cfg!(feature = "dev_origin") {
                     return Err("--dev-server needs a development build".into());
@@ -175,10 +184,97 @@ fn may_navigate(url: &tauri::Url, origins: &[String]) -> bool {
     url.as_str() == "about:blank" || origins.iter().any(|origin| *origin == host::origin_of(url))
 }
 
-/// End a start that can't go on. macOS shows why, iOS gets an error view in phase 5
+/// End a start that can't go on before the app runs. macOS prints why and exits; an iOS app must not quit, it shows
+/// why in a window (src/start_error.rs)
 fn fail_start(message: &str, code: i32) -> ! {
     eprintln!("[dashql] {message}");
+    #[cfg(target_os = "ios")]
+    {
+        let _ = code;
+        start_error::run(message)
+    }
+    #[cfg(not(target_os = "ios"))]
     std::process::exit(code)
+}
+
+/// End a start that can't go on while the app runs: as `fail_start`, iOS replaces the page with the reason
+fn fail_running<R: Runtime>(app: &AppHandle<R>, message: &str, code: i32) {
+    #[cfg(target_os = "ios")]
+    {
+        eprintln!("[dashql] {message}");
+        let _ = code;
+        start_error::show(app, message);
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = app;
+        fail_start(message, code)
+    }
+}
+
+/// The context of the app, from tauri.conf.json
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// The resources of the app. On iOS the bundle is flat, the resources lie beside the binary, and Tauri doesn't know
+/// the folder
+fn resource_dir<R: Runtime>(app: &tauri::App<R>) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = app;
+        let binary = std::env::current_exe()?;
+        Ok(binary.parent().ok_or("the app has no bundle")?.to_path_buf())
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        Ok(app.path().resource_dir()?)
+    }
+}
+
+/// The data folder of the user, `userData` of the Electron app: Application Support. On iOS the one of the container
+/// of the app, which Tauri doesn't know
+fn user_data_dir<R: Runtime>(app: &tauri::App<R>) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = app;
+        let home = std::env::var_os("HOME").ok_or("the app has no home folder")?;
+        Ok(PathBuf::from(home).join("Library/Application Support").join(DATA_FOLDER))
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        Ok(app.path().data_dir()?.join(DATA_FOLDER))
+    }
+}
+
+/// The optional members of `dashqlHost` that this host has, the bridge leaves out the others (tauri_bridge.ts). iOS
+/// has no harnesses, updates, loopback redirects, folder dialogs or window to drag, and loads the page again in a new
+/// web view: a reload keeps the memory of the stopped engines in the web process (docs/wip/tauri_migration.md)
+pub const BRIDGE_MEMBERS: &[&str] = if cfg!(desktop) {
+    &["agent", "confirm", "dragRegions", "oauthLoopback", "openDirectory", "updates"]
+} else {
+    &["reload"]
+};
+
+/// The script that tells the bridge the members of the host, before the scripts of the page
+fn bridge_script() -> String {
+    format!(
+        "Object.defineProperty(globalThis, '__DASHQL_TAURI_HOST__', {{ value: Object.freeze({{ members: Object.freeze({}) }}) }});",
+        serde_json::json!(BRIDGE_MEMBERS)
+    )
+}
+
+/// Load the page again in a new web view: the main window goes, and opens again once it is gone (`Destroyed` in
+/// `run`). The page asked, it stopped its writers
+pub fn reload<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    let window = app.try_state::<Window>().ok_or("the app has no window")?;
+    let main = app.get_webview_window(MAIN_WINDOW).ok_or("the app has no window")?;
+    window.reloading.store(true, Ordering::SeqCst);
+    if let Err(error) = main.destroy() {
+        window.reloading.store(false, Ordering::SeqCst);
+        return Err(error.to_string());
+    }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -232,149 +328,158 @@ pub fn run() {
     #[cfg(desktop)]
     let plugin_source = update_source.clone();
     let builder = builder.setup(move |app| {
-        let renderer = match &options.renderer {
-            Some(renderer) => renderer.clone(),
-            None => app.path().resource_dir()?.join("renderer"),
-        };
-        if !renderer.join("index.html").is_file() {
-            fail_start(&format!("DashQL has no bundle at {}", renderer.display()), 1);
-        }
-        // The ops with bytes, over the loopback server and not the IPC, src/host_bytes.rs
-        let bytes_token = host_bytes::new_token()?;
-        let handle = app.handle().clone();
-        let handler: host_bytes::Handler = std::sync::Arc::new(move |op, args, bytes| {
-            let app = handle.clone();
-            Box::pin(async move {
-                tauri::async_runtime::spawn(host::bytes(app, op, args, bytes)).await.map_err(|e| e.to_string())?
-            })
-        });
-        let route = host_bytes::Route { token: bytes_token.clone(), origins: origins.clone(), handler };
-        let (server, _thread) = server::serve(listener, tls, renderer, Some(route))?;
-        let server_stats = server.stats.clone();
+        // A failure of the start ends it on macOS, iOS shows it in place of the page
+        let started = (|| -> Result<(), Box<dyn std::error::Error>> {
+            let renderer = match &options.renderer {
+                Some(renderer) => renderer.clone(),
+                None => resource_dir(app)?.join("renderer"),
+            };
+            if !renderer.join("index.html").is_file() {
+                return Err(format!("DashQL has no bundle at {}", renderer.display()).into());
+            }
+            // The ops with bytes, over the loopback server and not the IPC, src/host_bytes.rs
+            let bytes_token = host_bytes::new_token()?;
+            let handle = app.handle().clone();
+            let handler: host_bytes::Handler = std::sync::Arc::new(move |op, args, bytes| {
+                let app = handle.clone();
+                Box::pin(async move {
+                    tauri::async_runtime::spawn(host::bytes(app, op, args, bytes)).await.map_err(|e| e.to_string())?
+                })
+            });
+            let route = host_bytes::Route { token: bytes_token.clone(), origins: origins.clone(), handler };
+            let (server, _thread) = server::serve(listener, tls, renderer, Some(route))?;
+            let server_stats = server.stats.clone();
 
-        // 3. `host` for the main window on the origins of the app, nothing else, see build.rs
-        let capability = serde_json::json!({
-            "identifier": "loopback",
-            "windows": [MAIN_WINDOW],
-            "remote": { "urls": origins },
-            "permissions": ["allow-host"],
-        });
-        app.add_capability(capability.to_string())?;
+            // 3. `host` for the main window on the origins of the app, nothing else, see build.rs
+            let capability = serde_json::json!({
+                "identifier": "loopback",
+                "windows": [MAIN_WINDOW],
+                "remote": { "urls": origins },
+                "permissions": ["allow-host"],
+            });
+            app.add_capability(capability.to_string())?;
 
-        let smoke = (options.smoke_test || options.test_control)
-            .then(|| smoke::SmokeTest::start(server_stats.clone(), options.smoke_test));
-        // The grants of the Electron app, `userData` of Electron. The tests keep theirs apart and empty
-        let data_dir = if let Some(dir) = &options.test_data_dir {
-            dir.clone()
-        } else if options.smoke_test || options.test_control {
-            std::env::temp_dir().join(format!("dashql-tauri-test-{}", std::process::id()))
-        } else {
-            app.path().data_dir()?.join(DATA_FOLDER)
-        };
-        let grants = fs::FolderGrants::load(data_dir.join(fs::FOLDER_GRANTS_FILE))?;
-        let mut deep_links = deep_link::DeepLinkQueue::default();
-        for link in deep_link::parse_deep_links_from_command_line(
-            std::env::args().skip(1).collect::<Vec<_>>().iter().map(String::as_str),
-        ) {
-            deep_links.push(link);
-        }
-        let flushes = std::sync::Arc::new(flush::Flushes::default());
-        let print = smoke.is_some();
-        app.manage(host::HostState {
-            origins: origins.clone(),
-            smoke,
-            grants: std::sync::Arc::new(grants),
-            deep_links: std::sync::Mutex::new(deep_links),
-            flushes: flushes.clone(),
-            bytes_token,
-            handoff: std::sync::Arc::new(handoff::Handoff::new(data_dir.clone())),
-        });
-        #[cfg(desktop)]
-        app.manage(oauth_loopback::Loopbacks::default());
-        // The agents, docs/design/agent_integration.md. Without a `dashql` command no harness is available
-        #[cfg(desktop)]
-        {
-            let resources = app.path().resource_dir().ok();
-            let binary = agent::dashql_binary(options.dashql_cli.as_deref(), resources.as_deref());
-            app.manage(agent::Agents::new(data_dir.join("agent"), binary));
-        }
-        #[cfg(desktop)]
-        {
-            let updates = updates::Updates::new(update_source, &app.package_info().version.to_string());
-            // A launch of the user looks once at its start, as Electron does
-            let check = updates.enabled() && !options.smoke_test && !options.test_control;
-            app.manage(updates);
-            if check {
+            let smoke = (options.smoke_test || options.test_control)
+                .then(|| smoke::SmokeTest::start(server_stats.clone(), options.smoke_test, options.smoke_reloads));
+            // The grants of the Electron app, `userData` of Electron. The tests keep theirs apart and empty
+            let data_dir = if let Some(dir) = &options.test_data_dir {
+                dir.clone()
+            } else if options.smoke_test || options.test_control {
+                std::env::temp_dir().join(format!("dashql-tauri-test-{}", std::process::id()))
+            } else {
+                user_data_dir(app)?
+            };
+            let grants = fs::FolderGrants::load(data_dir.join(fs::FOLDER_GRANTS_FILE))?;
+            let mut deep_links = deep_link::DeepLinkQueue::default();
+            for link in deep_link::parse_deep_links_from_command_line(
+                std::env::args().skip(1).collect::<Vec<_>>().iter().map(String::as_str),
+            ) {
+                deep_links.push(link);
+            }
+            let flushes = std::sync::Arc::new(flush::Flushes::default());
+            let print = smoke.is_some();
+            app.manage(host::HostState {
+                origins: origins.clone(),
+                smoke,
+                grants: std::sync::Arc::new(grants),
+                deep_links: std::sync::Mutex::new(deep_links),
+                flushes: flushes.clone(),
+                bytes_token,
+                handoff: std::sync::Arc::new(handoff::Handoff::new(data_dir.clone())),
+            });
+            #[cfg(desktop)]
+            app.manage(oauth_loopback::Loopbacks::default());
+            // The agents, docs/design/agent_integration.md. Without a `dashql` command no harness is available
+            #[cfg(desktop)]
+            {
+                let resources = app.path().resource_dir().ok();
+                let binary = agent::dashql_binary(options.dashql_cli.as_deref(), resources.as_deref());
+                app.manage(agent::Agents::new(data_dir.join("agent"), binary));
+            }
+            #[cfg(desktop)]
+            {
+                let updates = updates::Updates::new(update_source, &app.package_info().version.to_string());
+                // A launch of the user looks once at its start, as Electron does
+                let check = updates.enabled() && !options.smoke_test && !options.test_control;
+                app.manage(updates);
+                if check {
+                    let handle = app.handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        handle.state::<updates::Updates>().check(&handle, None).await;
+                    });
+                }
+            }
+            // Cmd+Q, Quit in the Dock and a logout wait until the page flushed, setup runs on the main thread after launch
+            #[cfg(target_os = "macos")]
+            {
+                let handle = app.handle().clone();
+                let hold: flush::quit::Hold = Box::new(move || {
+                    if !flushes.hold_quit() {
+                        return false;
+                    }
+                    let (flushes, handle) = (flushes.clone(), handle.clone());
+                    std::thread::spawn(move || {
+                        flush::flush_for(&flushes, "quit", print);
+                        // An update that was downloaded installs at the quit, `autoInstallOnAppQuit` of Electron
+                        if let Err(error) = handle.state::<updates::Updates>().install_downloaded() {
+                            eprintln!("[dashql] the update was not installed: {error}");
+                        }
+                        flush::quit::reply();
+                    });
+                    true
+                });
+                // SAFETY: setup runs on the main thread, AppKit launched the app
+                if let Err(error) = unsafe { flush::quit::install(hold) } {
+                    eprintln!("[dashql] a quit won't wait for the page to write its changes: {error}");
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (flushes, print);
+
+            #[cfg(feature = "test_switches")]
+            if options.test_control {
+                test_control::start(app.handle().clone(), server, server_stats.clone());
+            }
+            #[cfg(not(feature = "test_switches"))]
+            let _ = server;
+
+            // 4. The window, empty until the trust of its web view is hooked. The tests run on a store of their own,
+            // emptied first, never on the one of the user
+            let window = Window {
+                origins: origins.clone(),
+                start_url: start_url.clone(),
+                smoke_test: options.smoke_test,
+                test_control: options.test_control,
+                reloading: Arc::new(AtomicBool::new(false)),
+            };
+            app.manage(window.clone());
+            if window.on_test_store() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    handle.state::<updates::Updates>().check(&handle, None).await;
-                });
-            }
-        }
-        // Cmd+Q, Quit in the Dock and a logout wait until the page flushed, setup runs on the main thread after launch
-        #[cfg(target_os = "macos")]
-        {
-            let handle = app.handle().clone();
-            let hold: flush::quit::Hold = Box::new(move || {
-                if !flushes.hold_quit() {
-                    return false;
-                }
-                let (flushes, handle) = (flushes.clone(), handle.clone());
-                std::thread::spawn(move || {
-                    flush::flush_for(&flushes, "quit", print);
-                    // An update that was downloaded installs at the quit, `autoInstallOnAppQuit` of Electron
-                    if let Err(error) = handle.state::<updates::Updates>().install_downloaded() {
-                        eprintln!("[dashql] the update was not installed: {error}");
+                    // Runs before the removal, the main thread runs its tasks in order
+                    if let Err(error) = handle.run_on_main_thread(initialize_webkit) {
+                        fail_running(&handle, &format!("DashQL can't initialize WebKit: {error}"), 1);
+                        return;
                     }
-                    flush::quit::reply();
+                    if let Err(error) = handle.remove_data_store(TEST_STORE).await {
+                        // A store that was never made can't be removed either
+                        eprintln!("[dashql] the store of the tests was not removed: {error}");
+                    }
+                    if let Err(error) = window.open(&handle) {
+                        fail_running(&handle, &format!("DashQL can't open its window: {error}"), 1);
+                    }
                 });
-                true
-            });
-            // SAFETY: setup runs on the main thread, AppKit launched the app
-            if let Err(error) = unsafe { flush::quit::install(hold) } {
-                eprintln!("[dashql] a quit won't wait for the page to write its changes: {error}");
+            } else {
+                window.open(app.handle())?;
             }
-        }
-        #[cfg(not(target_os = "macos"))]
-        let _ = (flushes, print);
-
-        #[cfg(feature = "test_switches")]
-        if options.test_control {
-            test_control::start(app.handle().clone(), server, server_stats.clone());
-        }
-        #[cfg(not(feature = "test_switches"))]
-        let _ = server;
-
-        // 4. The window, empty until the trust of its web view is hooked. The tests run on a store of their own,
-        // emptied first, never on the one of the user
-        let window = Window {
-            origins: origins.clone(),
-            start_url: start_url.clone(),
-            smoke_test: options.smoke_test,
-            test_control: options.test_control,
-        };
-        app.manage(window.clone());
-        if window.on_test_store() {
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                // Runs before the removal, the main thread runs its tasks in order
-                if let Err(error) = handle.run_on_main_thread(initialize_webkit) {
-                    fail_start(&format!("DashQL can't initialize WebKit: {error}"), 1);
-                }
-                if let Err(error) = handle.remove_data_store(TEST_STORE).await {
-                    // A store that was never made can't be removed either
-                    eprintln!("[dashql] the store of the tests was not removed: {error}");
-                }
-                if let Err(error) = window.open(&handle) {
-                    fail_start(&format!("DashQL can't open its window: {error}"), 1);
-                }
-            });
-        } else {
-            window.open(app.handle())?;
+            Ok(())
+        })();
+        if let Err(error) = started {
+            fail_running(app.handle(), &format!("DashQL can't start: {error}"), 1);
         }
         Ok(())
     });
-    let mut context = tauri::generate_context!();
+    let mut context = context();
     // The binary doesn't know its version, the bundle does: the package script writes it into the Info.plist, so a
     // new version builds no new binary. The bare binary of Bazel stays 0.0.0
     if let Some(version) = system::bundle_version() {
@@ -418,23 +523,48 @@ pub fn run() {
             }
         }
         // On macOS the app outlives its window, like Electron and other apps of the Mac: a click on the Dock opens it
-        // again. An exit with a code, app.exit(), still ends it
-        #[cfg(target_os = "macos")]
+        // again. An iOS app never quits itself, its window goes only for a reload. An exit with a code, app.exit(),
+        // still ends it
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
         tauri::RunEvent::ExitRequested { code: None, api, .. } => {
-            if app.state::<host::HostState>().smoke.is_some() {
+            if app.try_state::<host::HostState>().is_some_and(|state| state.smoke.is_some()) {
                 println!("__DASHQL_EXIT__ {}", serde_json::json!({ "exitRequested": null, "prevented": true }));
             }
             api.prevent_exit();
         }
         // The tests say why the app ends
-        tauri::RunEvent::ExitRequested { code, .. } if app.state::<host::HostState>().smoke.is_some() => {
+        tauri::RunEvent::ExitRequested { code, .. }
+            if app.try_state::<host::HostState>().is_some_and(|state| state.smoke.is_some()) =>
+        {
             println!("__DASHQL_EXIT__ {}", serde_json::json!({ "exitRequested": code }));
+        }
+        // The page loads again in a new web view, `reload`
+        tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::Destroyed, label, .. }
+            if label == MAIN_WINDOW
+                && app.try_state::<Window>().is_some_and(|window| window.reloading.swap(false, Ordering::SeqCst)) =>
+        {
+            if app.state::<host::HostState>().smoke.is_some() {
+                println!(
+                    "__DASHQL_EXIT__ {}",
+                    serde_json::json!({ "window": label, "event": "Destroyed", "reload": true })
+                );
+            }
+            reopen(app);
+        }
+        // iOS takes the app to the background soon after: the page writes its changes first
+        #[cfg(target_os = "ios")]
+        tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::Suspended, label, .. } if label == MAIN_WINDOW => {
+            let state = app.state::<host::HostState>();
+            let (flushes, print) = (state.flushes.clone(), state.smoke.is_some());
+            std::thread::spawn(move || {
+                system::with_background_time("flush", || flush::flush_for(&flushes, "suspend", print));
+            });
         }
         tauri::RunEvent::WindowEvent {
             event: event @ (tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed),
             label,
             ..
-        } if app.state::<host::HostState>().smoke.is_some() => {
+        } if app.try_state::<host::HostState>().is_some_and(|state| state.smoke.is_some()) => {
             println!("__DASHQL_EXIT__ {}", serde_json::json!({ "window": label, "event": format!("{event:?}") }));
         }
         #[cfg(target_os = "macos")]
@@ -442,18 +572,18 @@ pub fn run() {
         tauri::RunEvent::Exit => {
             // The harnesses and the commands of their agents end with the app
             #[cfg(desktop)]
-            app.state::<agent::Agents>().close();
-            if app.state::<host::HostState>().smoke.is_some() {
-                println!("__DASHQL_EXIT__ {{\"exit\":true}}");
+            if let Some(agents) = app.try_state::<agent::Agents>() {
+                agents.close();
             }
-            if let Some(test) = &app.state::<host::HostState>().smoke {
+            if let Some(test) = app.try_state::<host::HostState>().as_ref().and_then(|state| state.smoke.as_ref()) {
+                println!("__DASHQL_EXIT__ {{\"exit\":true}}");
                 test.exiting();
             }
         }
         // The links that the system hands to the app, `dashql://` and the links of the hosted app
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         tauri::RunEvent::Opened { urls } => {
-            let state = app.state::<host::HostState>();
+            let Some(state) = app.try_state::<host::HostState>() else { return };
             let mut queue = state.deep_links();
             for url in urls {
                 if let Some(link) = deep_link::parse_deep_link(url.as_str()) {
@@ -511,6 +641,8 @@ struct Window {
     start_url: String,
     smoke_test: bool,
     test_control: bool,
+    /// The main window goes for a reload and opens again, `reload`
+    reloading: Arc<AtomicBool>,
 }
 
 impl Window {
@@ -523,7 +655,8 @@ impl Window {
         let navigation_origins = self.origins.clone();
         let mut window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External("about:blank".parse()?))
             .on_navigation(move |url| may_navigate(url, &navigation_origins))
-            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            .initialization_script(bridge_script());
         #[cfg(desktop)]
         {
             window = window.title("DashQL").inner_size(1500.0, 900.0).background_color(WINDOW_BACKGROUND_LIGHT);
@@ -572,7 +705,10 @@ impl Window {
                         println!("__DASHQL_TRUST__ {{\"hooked\":{:?}}}", installed.delegate_class);
                     }
                 }
-                Err(error) => fail_start(&format!("DashQL can't pin its certificate: {error}"), 1),
+                Err(error) => {
+                    fail_running(navigate.app_handle(), &format!("DashQL can't pin its certificate: {error}"), 1);
+                    return;
+                }
             }
             // `alert`, `confirm` and `prompt` of the page, src/js_dialogs.rs
             #[cfg(target_vendor = "apple")]
@@ -582,14 +718,19 @@ impl Window {
                 Ok(_) => {}
                 Err(error) => eprintln!("[dashql] the page can't show dialogs: {error}"),
             }
+            // The page under the status bar and the home indicator of a phone, src/system.rs
+            #[cfg(target_vendor = "apple")]
+            // SAFETY: as above
+            unsafe {
+                system::fill_screen(webview.inner())
+            };
             let _ = webview;
-            match start_url.parse() {
-                Ok(url) => {
-                    if let Err(error) = navigate.navigate(url) {
-                        fail_start(&format!("DashQL can't load {start_url}: {error}"), 1);
-                    }
-                }
-                Err(error) => fail_start(&format!("DashQL can't load {start_url}: {error}"), 1),
+            let loaded = start_url
+                .parse()
+                .map_err(|error| format!("{error}"))
+                .and_then(|url| navigate.navigate(url).map_err(|error| error.to_string()));
+            if let Err(error) = loaded {
+                fail_running(navigate.app_handle(), &format!("DashQL can't load {start_url}: {error}"), 1);
             }
         })?;
         Ok(())

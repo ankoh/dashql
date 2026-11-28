@@ -13,7 +13,8 @@ async function confirmExternalReload(appName: string, hasPendingWrites: boolean)
     const message = hasPendingWrites
         ? `This workbook changed on disk while ${appName} still has local changes waiting to be saved. Reload from disk and discard those pending local changes?`
         : `This workbook changed outside ${appName}. Reload it from disk?`;
-    return await globalThis.dashqlHost!.confirm({ message, title: 'Workbook changed on disk' });
+    const confirm = globalThis.dashqlHost?.confirm;
+    return confirm !== undefined ? await confirm({ message, title: 'Workbook changed on disk' }) : globalThis.confirm(message);
 }
 
 /// The synchronization of the workbook folders of the desktop app, the app mounts it only there. Workbook folders are
