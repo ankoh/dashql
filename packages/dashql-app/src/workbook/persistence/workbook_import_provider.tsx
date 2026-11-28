@@ -385,7 +385,7 @@ function renderConflictDialog(
         folderCount: 0,
         scriptCount: dialog.preview.scriptCount,
         existingDisplayLocation: dialog.existingDisplayLocation,
-        existingIsNative: getAppHost() === AppHost.ELECTRON && dialog.existingDisplayLocation.startsWith('fs://'),
+        existingIsNative: getAppHost() === AppHost.NATIVE && dialog.existingDisplayLocation.startsWith('fs://'),
         busy: dialog.busy,
         onReplace: () => void handleChoice('replace'),
         onCreateNew: () => void handleChoice('create-new'),

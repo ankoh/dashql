@@ -77,7 +77,7 @@ breaks a rule:
 - In `runtime/` and `platform/`, no module uses a seam that only a browser or a bundler provides (a bundler asset
   `?url`, `?raw` or `.css`, `import.meta.glob`, `navigator.storage`, `new Worker`, the Electron bridge) unless it is
   listed in `KNOWN_SEAMS`: `platform/opfs_root.ts` (the origin private file system; Node hands a folder of
-  the host through `setOPFSRootProvider`) and `platform/electron_fs.ts` (the file system of the desktop app).
+  the host through `setOPFSRootProvider`) and `platform/native_fs.ts` (the file system of the desktop app).
 - The checks of the assets and the seams skip all of `core/` and every `*.test.ts`. The bindings load their Wasm in
   Node and in the browsers on their own, e.g. `core/batch_worker_client.ts` uses `new Worker(`, and a test may stand
   in for a platform.

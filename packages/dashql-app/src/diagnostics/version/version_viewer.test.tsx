@@ -142,9 +142,9 @@ describe('VersionInfoOverlay', () => {
     });
 
     it('rechecks the Electron updater on first open and after the check interval', async () => {
-        const status: DashQLElectronUpdateStatus = {status: 'up-to-date', channel: 'stable', version: '0.0.8'};
+        const status: DashQLHostUpdateStatus = {status: 'up-to-date', channel: 'stable', version: '0.0.8'};
         const check = vi.fn().mockResolvedValue(status);
-        vi.stubGlobal('dashqlElectron', {
+        vi.stubGlobal('dashqlHost', {
             updates: {
                 check,
                 getStatus: () => Promise.resolve(status),
@@ -171,10 +171,10 @@ describe('VersionInfoOverlay', () => {
 
     it('logs an update that fails to download as an error', async () => {
         const channel = detectReleaseChannel(DASHQL_VERSION);
-        const status: DashQLElectronUpdateStatus = {status: 'available', channel, version: '999.0.0'};
+        const status: DashQLHostUpdateStatus = {status: 'available', channel, version: '999.0.0'};
         fetchManifest.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({...manifest, version: '999.0.0'}))));
         const download = vi.fn().mockRejectedValue(new Error('disk full'));
-        vi.stubGlobal('dashqlElectron', {
+        vi.stubGlobal('dashqlHost', {
             updates: {
                 check: vi.fn().mockResolvedValue(status),
                 getStatus: () => Promise.resolve(status),

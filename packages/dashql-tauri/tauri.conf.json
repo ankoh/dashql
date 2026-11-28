@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DashQL",
+  "identifier": "app.dashql",
+  "build": {
+    "frontendDist": "frontend_stub"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "../../misc/logo-dashql-glyphs/app_icons_mac.iconset/icon_512x512.png",
+      "../../misc/logo-dashql-glyphs/app_icons_mac.icns"
+    ]
+  }
+}

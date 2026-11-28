@@ -1,43 +1,49 @@
 interface DashQLStartupResult {
     embeddedDatabase: 'hyperdb-wasm' | null;
     error?: string;
-    host: 'electron' | 'web';
+    host: 'electron' | 'tauri' | 'web';
     status: 'failed' | 'ready';
 }
 
 /// The size and modification time of a file, they change whenever the file is written
-type DashQLFileStamp = import('@akohn/dashql/platform/electron_fs').FileStamp;
+type DashQLFileStamp = import('@akohn/dashql/platform/native_fs').FileStamp;
 
-interface DashQLElectronBridge {
-    /// The agents of the app: harnesses of the machine that the main process runs headless for a question, and the
-    /// calls of their `dashql` commands, see docs/design/agent_integration.md
+/// The bridge that the host of the app (the Electron preload script, the Tauri host) installs as `globalThis.dashqlHost`.
+/// A host leaves out the members it lacks, the page hides the feature or takes the path of the web app.
+interface DashQLHostBridge {
+    /// The agents of the app: harnesses of the machine that the host runs headless for a question, and the calls of
+    /// their `dashql` commands, see docs/design/agent_integration.md
     agent?: DashQLAgentBridge;
     /// Claim the access to a workbook folder that the storage registered before the app granted folders.
     /// Accepted once, on the first start with folder grants, for a folder that holds a workbook file.
-    claimWorkbookFolder(path: string): Promise<boolean>;
+    claimWorkbookFolder?(path: string): Promise<boolean>;
     confirm(options: {message: string; title: string}): Promise<boolean>;
-    /// The file system, see packages/dashql/src/platform/electron_fs.ts
-    fs: import('@akohn/dashql/platform/electron_fs').ElectronFsBridge;
+    /// The file system, see packages/dashql/src/platform/native_fs.ts
+    fs: import('@akohn/dashql/platform/native_fs').NativeFsBridge;
     getInitialDeepLinks(): Promise<Array<{type: "event" | "workbook" | "zip"; value: string}>>;
-    nativeProxyRequest(request: unknown): Promise<unknown>;
+    /// The host that provides the bridge
+    kind: 'electron' | 'tauri';
+    /// Send a request through the native proxy, without it the page has no gRPC and sends its requests itself
+    nativeProxyRequest?(request: unknown): Promise<unknown>;
     onDeepLink(listener: (link: {type: "event" | "workbook" | "zip"; value: string}) => void): () => void;
-    /// Write the pending changes before a window closes, the main process waits until the handler resolves
-    onFlush(handler: () => Promise<void>): () => void;
+    /// Write the pending changes before a window closes, the host waits until the handler resolves
+    onFlush?(handler: () => Promise<void>): () => void;
     openExternal(url: string): Promise<void>;
-    oauthLoopback: {
+    /// Receive the redirect of an OAuth flow on a loopback address
+    oauthLoopback?: {
         listen(callbackUrl: string): Promise<number>;
         wait(loopbackId: number): Promise<DashQLOAuthLoopbackResult>;
         close(loopbackId: number): Promise<void>;
     };
-    openDirectory(title: string): Promise<string | null>;
+    openDirectory?(title: string): Promise<string | null>;
     /// Follow the color scheme of the app in the native window: its background while loading and its controls
     setColorScheme?(scheme: 'light' | 'dark' | 'system'): Promise<void>;
-    updates: {
-        check(channel?: DashQLUpdateChannel): Promise<DashQLElectronUpdateStatus>;
+    updates?: {
+        check(channel?: DashQLUpdateChannel): Promise<DashQLHostUpdateStatus>;
         download(channel: DashQLUpdateChannel): Promise<void>;
-        getStatus(): Promise<DashQLElectronUpdateStatus>;
+        getStatus(): Promise<DashQLHostUpdateStatus>;
         install(): Promise<void>;
-        onStatus(listener: (status: DashQLElectronUpdateStatus) => void): () => void;
+        onStatus(listener: (status: DashQLHostUpdateStatus) => void): () => void;
     };
 }
 
@@ -98,7 +104,7 @@ interface DashQLOAuthLoopbackResult {
 
 type DashQLUpdateChannel = 'latest' | 'stable';
 
-type DashQLElectronUpdateStatus =
+type DashQLHostUpdateStatus =
     | {status: 'disabled'}
     | {status: 'checking'; channel: DashQLUpdateChannel}
     | {status: 'up-to-date'; channel: DashQLUpdateChannel; version: string}
@@ -108,4 +114,4 @@ type DashQLElectronUpdateStatus =
     | {status: 'error'; channel: DashQLUpdateChannel; message: string};
 
 declare var __DASHQL_STARTUP__: DashQLStartupResult | undefined;
-declare var dashqlElectron: DashQLElectronBridge | undefined;
+declare var dashqlHost: DashQLHostBridge | undefined;

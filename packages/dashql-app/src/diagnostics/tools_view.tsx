@@ -11,7 +11,7 @@ import * as styles from './tools_view.module.css';
 function ToolLink(props: { tool: ToolEntry }) {
     const path = toolPath(props.tool.id);
     const openOnDesktop = (event: React.MouseEvent) => {
-        const bridge = globalThis.dashqlElectron;
+        const bridge = globalThis.dashqlHost;
         if (bridge == null) return;
         event.preventDefault();
         void bridge.openExternal(new URL(path, process.env.DASHQL_APP_URL!).href);

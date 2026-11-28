@@ -15,7 +15,7 @@ import { StorageProvider } from '../../storage/storage_provider.js';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import { fsStore, makeFsMock, resetFsStore } from '@akohn/dashql/platform/testing/test_fs_mock';
 import { NativeWorkbookSync } from './native_workbook_sync_react.js';
-import { ELECTRON_FILE_SYSTEM } from '@akohn/dashql/platform/electron_fs';
+import { NATIVE_FILE_SYSTEM } from '@akohn/dashql/platform/native_fs';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useConnections, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
@@ -72,7 +72,7 @@ describe('NativeWorkbookSync', () => {
     beforeEach(async () => {
         resetFsStore();
         confirm = vi.fn(async () => true);
-        globalThis.dashqlElectron = { fs: makeFsMock(), confirm, onFlush: () => () => { } } as unknown as DashQLElectronBridge;
+        globalThis.dashqlHost = { fs: makeFsMock(), confirm, onFlush: () => () => { } } as unknown as DashQLHostBridge;
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -83,7 +83,7 @@ describe('NativeWorkbookSync', () => {
     afterEach(() => {
         if (root != null) act(() => root!.unmount());
         container.remove();
-        delete globalThis.dashqlElectron;
+        delete globalThis.dashqlHost;
         dql.resetUnsafe();
     });
 
@@ -96,7 +96,7 @@ describe('NativeWorkbookSync', () => {
         ...overrides,
     });
     async function seedFolder(): Promise<void> {
-        const native = new NativeStorageBackend(DIR, ELECTRON_FILE_SYSTEM);
+        const native = new NativeStorageBackend(DIR, NATIVE_FILE_SYSTEM);
         await native.saveWorkbookManifest(WORKBOOK_ID, workbookFile());
         await native.saveScript(WORKBOOK_ID, 'query.sql', 'select app');
         await backend.upsertWorkbookEntry({ path: WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: DIR });
@@ -307,7 +307,7 @@ describe('NativeWorkbookSync', () => {
 
         it('drops a script file that disappeared', async () => {
             await seedFolder();
-            await new NativeStorageBackend(DIR, ELECTRON_FILE_SYSTEM).saveScript(WORKBOOK_ID, 'second.sql', 'select second');
+            await new NativeStorageBackend(DIR, NATIVE_FILE_SYSTEM).saveScript(WORKBOOK_ID, 'second.sql', 'select second');
             await renderApp();
             fsStore.files.delete(`${DIR}/${STORAGE_SCRIPTS_FOLDER}/second.sql`);
             fsStore.mtimes.delete(`${DIR}/${STORAGE_SCRIPTS_FOLDER}/second.sql`);
@@ -493,7 +493,7 @@ describe('NativeWorkbookSync', () => {
             let restoring!: Promise<core.RestoreOutcome>;
             // The app restores the folder, then runs in a browser
             const restore = (runtime: Runtime) => (restoring = runtime.restore().then(restored => {
-                delete globalThis.dashqlElectron;
+                delete globalThis.dashqlHost;
                 return restored;
             }));
             const stamp = vi.spyOn(backend.nativeWorkbookFolder(WORKBOOK_ID)!, 'stampFolder');

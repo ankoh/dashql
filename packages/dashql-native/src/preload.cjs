@@ -19,7 +19,8 @@ function listen(channel, listener) {
     return () => ipcRenderer.removeListener(channel, handler);
 }
 
-contextBridge.exposeInMainWorld("dashqlElectron", {
+contextBridge.exposeInMainWorld("dashqlHost", {
+    kind: "electron",
     // The agents, see docs/design/agent_integration.md: the page passes a harness of a fixed set and the prompt
     agent: {
         info: async () => await ipcRenderer.invoke("dashql:agent-info"),

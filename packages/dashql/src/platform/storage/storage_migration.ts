@@ -1,6 +1,6 @@
 import type * as core from '../../core/index.js';
 import type { Logger } from '../logger/logger.js';
-import { claimElectronWorkbookFolder, ELECTRON_FILE_SYSTEM } from '../electron_fs.js';
+import { claimElectronWorkbookFolder, NATIVE_FILE_SYSTEM } from '../native_fs.js';
 import { getOPFSRoot } from '../opfs_root.js';
 import { createStorageRoot } from './storage_root.js';
 import { NativeStorageBackend } from './native_storage_backend.js';
@@ -23,7 +23,7 @@ async function withManifestLock<T>(fn: () => Promise<T>): Promise<T> {
 /// missing folder.
 async function nativeWorkbookFolder(nativePath: string): Promise<core.RuntimeFolder | null> {
     if (!(await claimElectronWorkbookFolder(nativePath))) return null;
-    return new NativeStorageBackend(nativePath, ELECTRON_FILE_SYSTEM);
+    return new NativeStorageBackend(nativePath, NATIVE_FILE_SYSTEM);
 }
 
 /// Bring the storage of a page to the current version.

@@ -42,7 +42,7 @@ export class AppOAuthFlow implements OAuthFlow {
         let popup: Window | null = this.reservedPopup;
         try {
             if (this.platformType !== PlatformType.WEB) {
-                const bridge = globalThis.dashqlElectron;
+                const bridge = globalThis.dashqlHost;
                 if (!bridge) throw new Error('desktop OAuth bridge is unavailable');
                 await bridge.openExternal(authorizationUrl.toString());
                 onEvent('EXTERNAL_BROWSER_OPENED');
@@ -73,10 +73,11 @@ export class AppOAuthFlow implements OAuthFlow {
         signal: AbortSignal,
         onEvent: (event: OAuthFlowEvent) => void,
     ): Promise<OAuthLoopbackCallback> {
-        const bridge = globalThis.dashqlElectron;
-        if (!bridge) throw new Error('the OAuth redirect to a loopback address requires the DashQL desktop app');
-        const loopbackId = await bridge.oauthLoopback.listen(callbackUrl);
-        const onAbort = () => void bridge.oauthLoopback.close(loopbackId);
+        const bridge = globalThis.dashqlHost;
+        const loopback = bridge?.oauthLoopback;
+        if (!bridge || !loopback) throw new Error('the OAuth redirect to a loopback address requires the DashQL desktop app');
+        const loopbackId = await loopback.listen(callbackUrl);
+        const onAbort = () => void loopback.close(loopbackId);
         signal.addEventListener('abort', onAbort, { once: true });
         try {
             signal.throwIfAborted();
@@ -84,14 +85,14 @@ export class AppOAuthFlow implements OAuthFlow {
             onEvent('EXTERNAL_BROWSER_OPENED');
             signal.throwIfAborted();
             try {
-                return await bridge.oauthLoopback.wait(loopbackId);
+                return await loopback.wait(loopbackId);
             } catch (e) {
                 signal.throwIfAborted();
                 throw e;
             }
         } finally {
             signal.removeEventListener('abort', onAbort);
-            void bridge.oauthLoopback.close(loopbackId).catch(() => { });
+            void loopback.close(loopbackId).catch(() => { });
         }
     }
 }

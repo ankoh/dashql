@@ -286,7 +286,7 @@ describe('Workbook connections', () => {
 
         beforeEach(async () => {
             resetFsStore();
-            globalThis.dashqlElectron = { fs: makeFsMock() } as unknown as DashQLElectronBridge;
+            globalThis.dashqlHost = { fs: makeFsMock() } as unknown as DashQLHostBridge;
             registry = new Registry(dql);
             backend = new CompositeStorageBackend(dql, registry, new TestLogger());
             await backend.initialize();
@@ -298,7 +298,7 @@ describe('Workbook connections', () => {
         });
 
         afterEach(() => {
-            delete globalThis.dashqlElectron;
+            delete globalThis.dashqlHost;
         });
 
         /// Export the seeded workbook the way the share dialog does and read it back like an import

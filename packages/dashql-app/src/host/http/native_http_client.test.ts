@@ -9,7 +9,7 @@ describe('NativeHttpClient', () => {
     const logger = new TestLogger();
     const client = new NativeHttpClient(logger);
 
-    afterEach(() => { delete (globalThis as { dashqlElectron?: unknown }).dashqlElectron; });
+    afterEach(() => { delete (globalThis as { dashqlHost?: unknown }).dashqlHost; });
 
     const setProxyResponses = (...responses: Response[]) => installNativeProxy(responses);
 

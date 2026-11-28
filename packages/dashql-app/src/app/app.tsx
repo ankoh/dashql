@@ -1,3 +1,5 @@
+// The bridge of the Tauri host comes first, the modules below read `dashqlHost` when they load
+import '../host/tauri_bridge.js';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Route, Routes, Navigate, BrowserRouter, HashRouter, useLocation } from 'react-router-dom';

@@ -1,5 +1,15 @@
 filegroup(
     name = "icon_icns_source",
     srcs = ["app_icons_mac.icns"],
-    visibility = ["//packages/dashql-native:__pkg__"],
+    visibility = [
+        "//packages/dashql-native:__pkg__",
+        "//packages/dashql-tauri:__pkg__",
+    ],
+)
+
+# The window icon of the Tauri host, `bundle.icon` of packages/dashql-tauri/tauri.conf.json
+filegroup(
+    name = "icon_png_source",
+    srcs = ["app_icons_mac.iconset/icon_512x512.png"],
+    visibility = ["//packages/dashql-tauri:__pkg__"],
 )

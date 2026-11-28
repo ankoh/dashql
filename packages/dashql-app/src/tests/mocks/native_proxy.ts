@@ -7,11 +7,11 @@ export interface NativeProxyRequest {
 }
 
 /// Let the native proxy of the Electron bridge answer requests with the handler, or with the responses in order.
-/// Records the requests as `METHOD /path`. Reset globalThis.dashqlElectron after the test.
+/// Records the requests as `METHOD /path`. Reset globalThis.dashqlHost after the test.
 export function installNativeProxy(answer: ((request: NativeProxyRequest) => Response | Promise<Response>) | Response[]) {
     const requests: string[] = [];
     const handler = Array.isArray(answer) ? () => answer.shift()! : answer;
-    globalThis.dashqlElectron = {
+    globalThis.dashqlHost = {
         nativeProxyRequest: async (request: { method: string; url: string; headers: Array<[string, string]>; body: Uint8Array }) => {
             const path = new URL(request.url).pathname;
             requests.push(`${request.method} ${path}`);
@@ -23,7 +23,7 @@ export function installNativeProxy(answer: ((request: NativeProxyRequest) => Res
                 body: new Uint8Array(await response.arrayBuffer()),
             };
         },
-    } as unknown as DashQLElectronBridge;
+    } as unknown as DashQLHostBridge;
     return { requests };
 }
 

@@ -1,0 +1,247 @@
+# The Tauri host of DashQL, macOS first and iOS after it (docs/wip/tauri_migration.md). It serves the bundle of the app
+# from https://127.0.0.1:47823 with a certificate made at every launch and pinned in the web view
+# (docs/design/tauri_origin.md), and answers the page through one command, `host`.
+#
+# bazel run //packages/dashql-tauri:run          # the app with //packages/dashql-app:native_bundle
+# bazel test //packages/dashql-tauri:all         # unit tests, the startup smoke test, the tests of the pin
+
+load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:rust_safety.bzl", "rust_safety_test")
+load("//bazel:rustfmt.bzl", "rustfmt_test")
+
+package(default_visibility = ["//visibility:private"])
+
+_APPLE_ONLY = select({
+    "@platforms//os:ios": [],
+    "@platforms//os:macos": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+# The configuration that tauri's macros read, the window icon included
+_TAURI_CONFIG = [
+    "tauri.conf.json",
+    "//misc/logo-dashql-glyphs:icon_icns_source",
+    "//misc/logo-dashql-glyphs:icon_png_source",
+] + glob(["frontend_stub/**"])
+
+# The ACL of the command `host`, see build.rs
+cargo_build_script(
+    name = "build_script",
+    srcs = ["build.rs"],
+    data = ["tauri.conf.json"] + glob(["frontend_stub/**"]),
+    pkg_name = "dashql-tauri",
+    target_compatible_with = _APPLE_ONLY,
+    deps = [
+        "@crates//:serde_json",
+        "@crates//:tauri-build",
+    ],
+)
+
+_LIB_DEPS = [
+    ":build_script",
+    "@crates//:base64",
+    "@crates//:block2",
+    "@crates//:bytes",
+    "@crates//:chrono",
+    "@crates//:http-body-util",
+    "@crates//:hyper",
+    "@crates//:hyper-util",
+    "@crates//:objc2",
+    "@crates//:percent-encoding",
+    "@crates//:rcgen",
+    "@crates//:rustls",
+    "@crates//:serde_json",
+    "@crates//:sha2",
+    "@crates//:tauri",
+    "@crates//:tokio",
+    "@crates//:tokio-rustls",
+] + select({
+    # The dialogs, AppKit only
+    "@platforms//os:macos": ["@crates//:rfd"],
+    "//conditions:default": [],
+})
+
+# The library in three builds that differ only by features: the app, the app of `pnpm dev` that also answers the
+# Vite origin (`dev_origin`), and the app of the tests of the pin (`test_switches`)
+[
+    rust_library(
+        name = name,
+        srcs = glob(
+            ["src/**/*.rs"],
+            exclude = ["src/main.rs"],
+        ),
+        compile_data = _TAURI_CONFIG,
+        crate_features = features,
+        crate_name = "dashql_tauri",
+        crate_root = "src/lib.rs",
+        edition = "2021",
+        lint_config = "//bazel:rust_safety_lints",
+        target_compatible_with = _APPLE_ONLY,
+        deps = _LIB_DEPS,
+    )
+    for name, features in [
+        ("lib", []),
+        ("lib_dev", ["dev_origin"]),
+        ("lib_test_switches", ["test_switches"]),
+    ]
+]
+
+[
+    rust_binary(
+        name = name,
+        srcs = ["src/main.rs"],
+        crate_name = "dashql_tauri_app",
+        edition = "2021",
+        lint_config = "//bazel:rust_safety_lints",
+        target_compatible_with = _APPLE_ONLY,
+        visibility = visibility,
+        deps = [lib],
+    )
+    for name, lib, visibility in [
+        ("app", ":lib", ["//visibility:public"]),
+        ("app_dev", ":lib_dev", ["//visibility:private"]),
+        ("app_test", ":lib_test_switches", ["//visibility:private"]),
+    ]
+]
+
+# The app with the bundle of the renderer: bazel run //packages/dashql-tauri:run
+sh_binary(
+    name = "run",
+    srcs = ["scripts/run_tauri.sh"],
+    args = [
+        "$(rootpath :app)",
+        "$(rootpath //packages/dashql-app:native_bundle)",
+    ],
+    data = [
+        ":app",
+        "//packages/dashql-app:native_bundle",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# The app on the Vite server of `pnpm dev`: bazel run //packages/dashql-tauri:run_dev
+sh_binary(
+    name = "run_dev",
+    srcs = ["scripts/run_tauri.sh"],
+    args = [
+        "$(rootpath :app_dev)",
+        "$(rootpath //packages/dashql-app:native_bundle)",
+        "--dev-server=http://localhost:9002",
+    ],
+    data = [
+        ":app_dev",
+        "//packages/dashql-app:native_bundle",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# The unit tests: the paths, types and headers of the server, the decisions of the pin, the arguments
+rust_test(
+    name = "test",
+    size = "small",
+    crate = ":lib",
+)
+
+rust_test(
+    name = "test_switches_test",
+    size = "small",
+    crate = ":lib_test_switches",
+)
+
+# The app starts with the bundle and the page reports ready: the Tauri host, the embedded HyperDB, cross-origin
+# isolation, the bridge, see src/smoke.rs
+sh_test(
+    name = "startup_smoke_test",
+    size = "large",
+    srcs = ["scripts/run_tauri.sh"],
+    args = [
+        "$(rootpath :app)",
+        "$(rootpath //packages/dashql-app:native_bundle)",
+        "--smoke-test",
+    ],
+    data = [
+        ":app",
+        "//packages/dashql-app:native_bundle",
+    ],
+    # The app binds port 47823, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# The pin against a rogue server on the port: with a wrong pin at start, and after the app released the port in the
+# middle of a session, nothing loads from the rogue (tests/trust_attack_test.rs)
+rust_test(
+    name = "trust_attack_test",
+    size = "large",
+    srcs = [
+        "tests/support/app.rs",
+        "tests/trust_attack_test.rs",
+    ],
+    crate_root = "tests/trust_attack_test.rs",
+    data = [
+        ":app_test",
+        "//packages/dashql-app:native_bundle",
+    ],
+    edition = "2021",
+    env = {
+        "DASHQL_TAURI_APP": "$(rootpath :app_test)",
+        "DASHQL_TAURI_RENDERER": "$(rootpath //packages/dashql-app:native_bundle)",
+    },
+    # The app binds port 47823, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":lib_test_switches",
+        "@crates//:serde_json",
+    ],
+)
+
+# The page writes its changes before its window closes and before the app quits (tests/lifecycle_test.rs)
+rust_test(
+    name = "lifecycle_test",
+    size = "large",
+    srcs = [
+        "tests/lifecycle_test.rs",
+        "tests/support/app.rs",
+    ],
+    crate_root = "tests/lifecycle_test.rs",
+    data = [
+        ":app_test",
+        "//packages/dashql-app:native_bundle",
+    ],
+    edition = "2021",
+    env = {
+        "DASHQL_TAURI_APP": "$(rootpath :app_test)",
+        "DASHQL_TAURI_RENDERER": "$(rootpath //packages/dashql-app:native_bundle)",
+    },
+    # The app binds port 47823, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = ["@crates//:serde_json"],
+)
+
+# Clippy with the safety lints, see //bazel:rust_safety.bzl
+rust_safety_test(
+    name = "clippy_test",
+    target_compatible_with = _APPLE_ONLY,
+    deps = [
+        ":app",
+        ":lib",
+        ":lib_test_switches",
+    ],
+)
+
+# rustfmt of the Rust files of the package, see //bazel:rustfmt.bzl
+rustfmt_test()

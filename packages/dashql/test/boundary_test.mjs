@@ -39,11 +39,11 @@ const SEAMS = [
     { name: 'import.meta.glob', test: text => /\bimport\.meta\.glob\b/.test(text) },
     { name: 'the origin private file system', test: text => /\bnavigator\.storage\b/.test(text) },
     { name: 'a Web Worker', test: text => /core\/browser_worker|\bnew Worker\(/.test(text) },
-    { name: 'the Electron bridge', test: text => /\bdashqlElectron\b/.test(text) },
+    { name: 'the Electron bridge', test: text => /\bdashqlHost\b/.test(text) },
 ];
 /// The modules that still use a seam, each needs another way to what it does before Node can use it
 const KNOWN_SEAMS = new Map([
-    ['platform/electron_fs.ts', ['the Electron bridge']],
+    ['platform/native_fs.ts', ['the Electron bridge']],
     ['platform/opfs_root.ts', ['the origin private file system']],
 ]);
 

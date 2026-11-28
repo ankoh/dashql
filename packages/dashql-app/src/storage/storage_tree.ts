@@ -1,6 +1,6 @@
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
 import { type WorkbookLocation, displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
-import { ELECTRON_FILE_SYSTEM } from '@akohn/dashql/platform/electron_fs';
+import { NATIVE_FILE_SYSTEM } from '@akohn/dashql/platform/native_fs';
 import { joinPath } from '@akohn/dashql/platform/file_system';
 import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { getOPFSRoot } from '@akohn/dashql/platform/opfs_root';
@@ -97,14 +97,14 @@ export function nativeTreeRoot(dir: string, label: string, shownPath: string): S
         label,
         displayPath: shownPath,
         async list(path) {
-            const entries = await ELECTRON_FILE_SYSTEM.readDir(joinPath(dir, ...path));
+            const entries = await NATIVE_FILE_SYSTEM.readDir(joinPath(dir, ...path));
             return sortStorageTreeEntries(entries.map(entry => ({
                 name: entry.name,
                 kind: entry.isDirectory && !entry.isSymlink ? StorageTreeEntryKind.Directory : StorageTreeEntryKind.File,
             })));
         },
         async stat(path) {
-            const value = await ELECTRON_FILE_SYSTEM.stat(joinPath(dir, ...path));
+            const value = await NATIVE_FILE_SYSTEM.stat(joinPath(dir, ...path));
             return { sizeBytes: value.size, modifiedMs: value.mtime == null ? null : Date.parse(value.mtime), note: null };
         },
     };

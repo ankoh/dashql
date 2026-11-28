@@ -22,7 +22,7 @@ async function readAll(iterator: AsyncIterator<Uint8Array>): Promise<string[]> {
 
 describe('NativeGrpcClient', () => {
     afterEach(() => {
-        delete globalThis.dashqlElectron;
+        delete globalThis.dashqlHost;
     });
 
     it('opens a channel with the endpoint, the TLS files and the request metadata', async () => {

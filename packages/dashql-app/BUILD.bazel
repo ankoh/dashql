@@ -220,24 +220,24 @@ vite_bin.vite(
 )
 
 vite_bin.vite(
-    name = "electron",
+    name = "native",
     srcs = _vite_web_deps,
-    args = ["build", "--config", "vite.config.generated.mts", "--mode", "electron", "--outDir", "../electron"],
+    args = ["build", "--config", "vite.config.generated.mts", "--mode", "native", "--outDir", "../native"],
     chdir = "packages/dashql-app",
-    out_dirs = ["electron"],
+    out_dirs = ["native"],
     visibility = ["//visibility:public"],
 )
 
 copy_to_directory(
-    name = "electron_bundle",
+    name = "native_bundle",
     srcs = [
-        ":electron",
+        ":native",
         "static/config.json",
         "//:NOTICE",
     ],
-    out = "electron_deploy",
+    out = "native_deploy",
     replace_prefixes = {
-        "electron": "",
+        "native": "",
         "NOTICE": "NOTICE",
         "packages/dashql-app/static/config.json": "static/config.json",
     },

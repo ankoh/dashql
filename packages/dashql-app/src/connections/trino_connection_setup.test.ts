@@ -60,7 +60,7 @@ function installBridge(callback: (authUrl: URL) => DashQLOAuthLoopbackResult) {
             close: vi.fn(async () => { }),
         },
     };
-    globalThis.dashqlElectron = bridge as unknown as DashQLElectronBridge;
+    globalThis.dashqlHost = bridge as unknown as DashQLHostBridge;
     return bridge;
 }
 
@@ -83,7 +83,7 @@ async function setup(http: HttpClient, params = OAUTH_PARAMS, cancelled = false)
 
 describe('Trino OAuth setup', () => {
     afterEach(() => {
-        delete globalThis.dashqlElectron;
+        delete globalThis.dashqlHost;
     });
 
     it('authorizes through the loopback server with the configured scopes', async () => {

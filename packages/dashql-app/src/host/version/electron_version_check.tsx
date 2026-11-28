@@ -19,7 +19,7 @@ type Props = {children: React.ReactElement};
 
 export const ElectronVersionCheck: React.FC<Props> = ({children}) => {
     const logger = useLogger();
-    const bridge = globalThis.dashqlElectron!.updates;
+    const bridge = globalThis.dashqlHost!.updates!;
     const activeChannel = detectReleaseChannel(DASHQL_VERSION);
     const [status, setStatus] = React.useState<VersionCheckStatusCode>(VersionCheckStatusCode.Unknown);
     const [installation, setInstallation] = React.useState<InstallationState | null>(null);
@@ -32,7 +32,7 @@ export const ElectronVersionCheck: React.FC<Props> = ({children}) => {
     const [stableUpdate, setStableUpdate] = React.useState<Result<InstallableUpdate | null> | null>(null);
     const [latestUpdate, setLatestUpdate] = React.useState<Result<InstallableUpdate | null> | null>(null);
 
-    const applyStatus = React.useEffectEvent((next: DashQLElectronUpdateStatus) => {
+    const applyStatus = React.useEffectEvent((next: DashQLHostUpdateStatus) => {
         switch (next.status) {
             case 'disabled':
                 setStatus(VersionCheckStatusCode.Disabled);

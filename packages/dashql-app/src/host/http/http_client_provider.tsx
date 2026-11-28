@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { useLogger } from '../logger_provider.js';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { hasNativeProxy } from '../electron_native_fetch.js';
 import { NativeHttpClient } from './native_http_client.js';
 import { WebHttpClient } from '@akohn/dashql/platform/web_http_client';
 import { HttpClient } from '@akohn/dashql/platform/http_client';
@@ -22,7 +22,7 @@ export const useHttpRequestLog = () => React.useContext(REQUEST_LOG_CTX);
 export const HttpClientProvider: React.FC<Props> = (props: Props) => {
     const logger = useLogger();
     const [requestLog] = React.useState(() => new HttpRequestLog());
-    const client = React.useMemo<HttpClient>(() => new RecordingHttpClient(isDesktopHost()
+    const client = React.useMemo<HttpClient>(() => new RecordingHttpClient(hasNativeProxy()
         ? new NativeHttpClient(logger)
         : new WebHttpClient(), requestLog), [logger, requestLog]);
     return (

@@ -10,13 +10,13 @@ import { relocateWorkbookToNative } from './workbook_relocation.js';
 
 /// Let the folder picker of the native app return the folder
 function pickFolder(folder: string | null) {
-    globalThis.dashqlElectron = { openDirectory: vi.fn(async () => folder) } as unknown as DashQLElectronBridge;
+    globalThis.dashqlHost = { openDirectory: vi.fn(async () => folder) } as unknown as DashQLHostBridge;
 }
 
 const fakeWriter = (flushed = true) => ({ pause: vi.fn(), resume: vi.fn(), flushWorkbook: vi.fn(async () => flushed) });
 
 afterEach(() => {
-    delete globalThis.dashqlElectron;
+    delete globalThis.dashqlHost;
 });
 
 describe('relocateWorkbookToNative', () => {

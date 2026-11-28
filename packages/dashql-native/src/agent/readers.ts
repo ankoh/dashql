@@ -5,7 +5,7 @@
 /// A harness that the app can run
 export type AgentHarness = "claude" | "codex" | "opencode";
 
-/// What a turn of a harness did, the shape of DashQLAgentEvent of packages/dashql-app/types/electron.d.ts
+/// What a turn of a harness did, the shape of DashQLAgentEvent of packages/dashql-app/types/host.d.ts
 export type AgentEvent =
     | {event: "PreToolUse"; status: string; toolUseId: string | null}
     | {event: "PostToolUse"; status: string; toolUseId: string | null; error?: string | null}

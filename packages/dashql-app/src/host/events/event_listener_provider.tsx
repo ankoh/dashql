@@ -22,7 +22,7 @@ export const PlatformEventListenerProvider: React.FC<Props> = (props: Props) => 
     const documentSearch = globalThis.location.search;
 
     // Construct the event listener, the desktop app hands it its deep links
-    const listener = React.useMemo(() => new PlatformEventListener(logger, globalThis.dashqlElectron ?? null), [logger]);
+    const listener = React.useMemo(() => new PlatformEventListener(logger, globalThis.dashqlHost ?? null), [logger]);
 
     React.useEffect(() => {
         void listener.setup();

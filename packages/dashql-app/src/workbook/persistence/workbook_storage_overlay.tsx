@@ -79,6 +79,7 @@ export const WorkbookStorageViewer: React.FC<WorkbookStorageViewerProps> = (prop
     const isNative = location?.type === StorageBackendType.Native;
     const canRelocate =
         platform === PlatformType.DESKTOP &&
+        globalThis.dashqlHost?.openDirectory !== undefined &&
         !isNative &&
         props.workbookId != null &&
         reader.workbookFolders != null;

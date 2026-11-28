@@ -21,6 +21,20 @@ Rules of the work:
   for outside goes into a report for the user.
 - Don't lower the engine's 4 GiB memory maximum to make something pass. A refusal is a result.
 
+## Progress
+
+- **Phase 0:** done. `packages/dashql-tauri`: the loopback server, the certificate and pin per launch, the trust
+  hook, `:startup_smoke_test`, `:trust_attack_test`. The renderer is `//packages/dashql-app:native_bundle` (Vite
+  mode `native`), shared with Electron.
+- **Phase 1:** done. `dashqlHost`, `packages/dashql-app/src/host/tauri_bridge.ts`, with the drag regions of the
+  window (WebKit has no `-webkit-app-region`).
+- **Phase 2, done:** `fs.*` and the folder grants, `claimWorkbookFolder`, `openDirectory`, `confirm`, `openExternal`,
+  deep links, `setColorScheme`, `onFlush` (src/flush.rs: the close of the window and the quit through
+  `applicationShouldTerminate:`, `:lifecycle_test`). The traffic lights sit where Electron puts them. Like Electron,
+  the app outlives its window on macOS and a click on the Dock opens it again.
+- **Phase 2, open:** `nativeProxyRequest`, `oauthLoopback`, `updates`, `agent`, the IPC measurements, packaging,
+  `CFBundleURLTypes`.
+
 ## Why, in short
 
 Tauri was the desktop host from 2024-02 to 2026-08 (`git show 8a86a0350^`). It was dropped because WKWebView had no
@@ -77,7 +91,7 @@ Decided by the user:
 - **Port taken:** on macOS, a message that names port 47823, then exit. On iOS an app must not quit, so it shows a
   native error view instead of the webview.
 - The `host` command with `startup.report`, and the one capability.
-- The renderer: the bundle of `//packages/dashql-app:electron_bundle`, whose Vite mode becomes `native`, shared by
+- The renderer: the bundle of `//packages/dashql-app:native_bundle` (Vite mode `native`, once `electron`), shared by
   both hosts while Electron lives.
 - An explicit `--smoke-test` argument prints the startup result `__DASHQL_STARTUP__` to stdout:
   `embeddedDatabase === 'hyperdb-wasm'`, `crossOriginIsolated`, and the hook state. Then the app exits. Don't use an

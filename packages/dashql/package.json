@@ -132,10 +132,10 @@
       "types": "./dist/platform/connections/trino_catalogs.d.ts",
       "import": "./dist/platform/connections/trino_catalogs.js"
     },
-    "./platform/electron_fs": {
-      "@akohn/source": "./src/platform/electron_fs.ts",
-      "types": "./dist/platform/electron_fs.d.ts",
-      "import": "./dist/platform/electron_fs.js"
+    "./platform/native_fs": {
+      "@akohn/source": "./src/platform/native_fs.ts",
+      "types": "./dist/platform/native_fs.d.ts",
+      "import": "./dist/platform/native_fs.js"
     },
     "./platform/embedded_database": {
       "@akohn/source": "./src/platform/embedded_database.ts",

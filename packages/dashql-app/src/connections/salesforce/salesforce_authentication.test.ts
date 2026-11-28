@@ -182,7 +182,7 @@ describe('authenticateSalesforce', () => {
 
     it('opens native OAuth in the system browser and waits for a deep-link callback', async () => {
         const openExternal = vi.fn();
-        vi.stubGlobal('dashqlElectron', { openExternal });
+        vi.stubGlobal('dashqlHost', { openExternal });
         const open = vi.spyOn(window, 'open');
         const stages: string[] = [];
 

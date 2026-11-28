@@ -7,7 +7,7 @@ import { fsStore, makeFsMock, resetFsStore } from '../testing/test_fs_mock.js';
 import { migrateStorage as migrateStorageWithCore } from './storage_migration.js';
 
 /// The bridge of the desktop app as far as the migration reaches it
-const electronGlobal = globalThis as { dashqlElectron?: unknown };
+const electronGlobal = globalThis as { dashqlHost?: unknown };
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -59,14 +59,14 @@ describe('storage migration', () => {
         root = new OPFSDirectoryMock('', files, dirs) as unknown as FileSystemDirectoryHandle;
         resetFsStore();
         claims = [];
-        electronGlobal.dashqlElectron = {
+        electronGlobal.dashqlHost = {
             fs: makeFsMock(),
             claimWorkbookFolder: async (path: string) => { claims.push(path); return true; },
         };
     });
 
     afterEach(() => {
-        delete electronGlobal.dashqlElectron;
+        delete electronGlobal.dashqlHost;
     });
 
     it('migrates to the versions of the app', async () => {

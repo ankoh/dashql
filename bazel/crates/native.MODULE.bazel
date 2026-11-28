@@ -1,5 +1,5 @@
-# Native crate universe @crates: the Electron addon (//packages/dashql-native/proxy) and the release
-# tooling (//tools/pack, //tools/datasets). Built for the macOS universal binary
+# Native crate universe @crates: the Electron addon (//packages/dashql-native/proxy), the Tauri host
+# (//packages/dashql-tauri) and the release tooling (//tools/pack, //tools/datasets). Built for the macOS universal binary
 # slices and Linux, never for wasm.
 #
 # The specs below are the only place that declares crate versions and features. BUILD files pick crates
@@ -13,6 +13,7 @@ crate_native.spec(package = "aws-config", default_features = False, features = [
 crate_native.spec(package = "aws-credential-types", version = "1.3.1")
 crate_native.spec(package = "aws-sdk-s3", default_features = False, features = ["sigv4a", "http-1x", "default-https-client", "rt-tokio"], version = "1.159.0")
 crate_native.spec(package = "base64", version = "0.23.1")
+crate_native.spec(package = "block2", version = "0.6.2")
 crate_native.spec(package = "byteorder", version = "1.5.0")
 crate_native.spec(package = "bytes", version = "1.12.1")
 crate_native.spec(package = "chrono", version = "0.4.45")
@@ -21,22 +22,34 @@ crate_native.spec(package = "env_logger", version = "0.11.11")
 crate_native.spec(package = "futures", version = "0.3.34")
 crate_native.spec(package = "git2", version = "0.21.0")
 crate_native.spec(package = "http", version = "1.5.0")
+crate_native.spec(package = "http-body-util", version = "0.1.5")
+crate_native.spec(package = "hyper", features = ["http1", "server"], version = "1.10.1")
+crate_native.spec(package = "hyper-util", features = ["tokio"], version = "0.1.20")
 crate_native.spec(package = "lazy_static", version = "1.5.1")
 crate_native.spec(package = "log", version = "0.4.35")
 crate_native.spec(package = "mime", version = "0.3.18")
 crate_native.spec(package = "napi", features = ["async", "napi8", "tokio_rt"], version = "3.16.1")
 crate_native.spec(package = "napi-derive", version = "3.7.0")
+crate_native.spec(package = "objc2", version = "0.6.5")
 crate_native.spec(package = "once_cell", version = "1.21.4")
+crate_native.spec(package = "percent-encoding", version = "2.3.2")
 crate_native.spec(package = "prost", version = "0.14.6")
+crate_native.spec(package = "rcgen", version = "0.14.10")
+# The dialogs of the Tauri host, AppKit only: no portal or GTK backend for Linux
+crate_native.spec(package = "rfd", default_features = False, version = "0.18.0")
 crate_native.spec(package = "regex", version = "1.13.1")
 crate_native.spec(package = "regex-automata", version = "0.4.18")
 crate_native.spec(package = "reqwest", default_features = False, features = ["charset", "http2", "json", "native-tls", "stream", "system-proxy"], version = "0.13.5")
+crate_native.spec(package = "rustls", default_features = False, features = ["logging", "ring", "std", "tls12"], version = "0.23.46")
 crate_native.spec(package = "semver", version = "1.0.28")
 crate_native.spec(package = "serde", features = ["derive"], version = "1.0.229")
 crate_native.spec(package = "serde_json", features = ["preserve_order"], version = "1.0.154")
 crate_native.spec(package = "serde_with", features = ["json"], version = "3.24.0")
 crate_native.spec(package = "sha2", version = "0.11.1")
+crate_native.spec(package = "tauri", features = ["custom-protocol"], version = "2.12.7")
+crate_native.spec(package = "tauri-build", version = "2.7.6")
 crate_native.spec(package = "tokio", features = ["full"], version = "1.54.1")
+crate_native.spec(package = "tokio-rustls", default_features = False, features = ["logging", "ring", "tls12"], version = "0.26.4")
 crate_native.spec(package = "tokio-stream", features = ["net"], version = "0.1.19")
 crate_native.spec(package = "tonic", features = ["tls-native-roots", "tls-ring"], version = "0.14.9")
 crate_native.spec(package = "tonic-prost", version = "0.14.9")

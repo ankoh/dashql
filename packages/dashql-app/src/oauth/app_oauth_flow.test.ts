@@ -5,15 +5,15 @@ import { PlatformType } from '../host/platform_type.js';
 import { AppOAuthFlow } from './app_oauth_flow.js';
 
 afterEach(() => {
-    delete globalThis.dashqlElectron;
+    delete globalThis.dashqlHost;
 });
 
 describe('AppOAuthFlow', () => {
     it('does not wait for the redirect when a cancel aborts while the browser of the system opens', async () => {
         const abort = new AbortController();
-        globalThis.dashqlElectron = {
+        globalThis.dashqlHost = {
             openExternal: vi.fn(async () => abort.abort()),
-        } as unknown as DashQLElectronBridge;
+        } as unknown as DashQLHostBridge;
         const waitForOAuthRedirect = vi.fn();
         const flow = new AppOAuthFlow({ waitForOAuthRedirect } as unknown as PlatformEventListener, PlatformType.DESKTOP);
 

@@ -161,7 +161,7 @@ describe('HyperConnectorSettings', () => {
     }
     /// Run as the desktop app, it speaks gRPC. The storage registers its flush with the bridge.
     function asDesktop() {
-        (globalThis as { dashqlElectron?: unknown }).dashqlElectron = { onFlush: () => () => { } };
+        (globalThis as { dashqlHost?: unknown }).dashqlHost = { onFlush: () => () => { } };
     }
 
     beforeEach(() => {
@@ -179,7 +179,7 @@ describe('HyperConnectorSettings', () => {
     afterEach(() => {
         act(() => root.unmount());
         container.remove();
-        delete (globalThis as { dashqlElectron?: unknown }).dashqlElectron;
+        delete (globalThis as { dashqlHost?: unknown }).dashqlHost;
     });
 
     describe('embedded engine', () => {

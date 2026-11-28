@@ -24,13 +24,13 @@ describe('createDefaultConnectionParamsForConnector', () => {
     });
 
     it('uses WASM for Electron Hyper', () => {
-        const host = globalThis as { dashqlElectron?: object };
-        host.dashqlElectron = {};
+        const host = globalThis as { dashqlHost?: object };
+        host.dashqlHost = {};
         try {
             const params = createDefaultConnectionParamsForConnector(dql, CONNECTOR_INFOS[ConnectorType.HYPER]);
             expect(params).toMatchObject({ hyper: { protocol: 'WASM' } });
         } finally {
-            delete host.dashqlElectron;
+            delete host.dashqlHost;
         }
     });
 

@@ -18,7 +18,7 @@ import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import { fsStore, makeFsMock, resetFsStore } from '@akohn/dashql/platform/testing/test_fs_mock';
 import { WorkbookImportProvider, importConflictOf, useWorkbookImport, type ConflictChoice, type WorkbookImportOptions } from './workbook_import_provider.js';
 import { memoryImportFolder } from './import_test_sources.js';
-import { ELECTRON_FILE_SYSTEM } from '@akohn/dashql/platform/electron_fs';
+import { NATIVE_FILE_SYSTEM } from '@akohn/dashql/platform/native_fs';
 import type { Runtime, ImportSource } from '@akohn/dashql/runtime';
 import { QueryType } from '@akohn/dashql/platform/query/query_execution_state';
 import { useConnections, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
@@ -144,7 +144,7 @@ describe('WorkbookImportProvider', () => {
         act(() => root.unmount());
         container.remove();
         document.body.innerHTML = '';
-        delete globalThis.dashqlElectron;
+        delete globalThis.dashqlHost;
     });
 
     async function renderProvider(backend: StorageBackend = composite) {
@@ -622,8 +622,8 @@ describe('WorkbookImportProvider', () => {
 
     describe('a native folder', () => {
         beforeEach(async () => {
-            globalThis.dashqlElectron = { fs: makeFsMock(), onFlush: () => () => { } } as unknown as DashQLElectronBridge;
-            const native = new NativeStorageBackend(NATIVE_DIR, ELECTRON_FILE_SYSTEM);
+            globalThis.dashqlHost = { fs: makeFsMock(), onFlush: () => () => { } } as unknown as DashQLHostBridge;
+            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
             await native.saveWorkbookManifest(WORKBOOK_ID, bundleOf({ name: 'From folder' }).workbook);
             await native.saveScript(WORKBOOK_ID, 'query.sql', 'select folder');
         });
@@ -649,7 +649,7 @@ describe('WorkbookImportProvider', () => {
 
         it('writes the consolidated connections into the folder', async () => {
             knowTrinoConnection();
-            const native = new NativeStorageBackend(NATIVE_DIR, ELECTRON_FILE_SYSTEM);
+            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
             await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
             await renderProvider();
             let result!: Promise<string | null>;
@@ -665,7 +665,7 @@ describe('WorkbookImportProvider', () => {
 
         it('imports nothing when the connections are cancelled', async () => {
             knowTrinoConnection();
-            const native = new NativeStorageBackend(NATIVE_DIR, ELECTRON_FILE_SYSTEM);
+            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
             await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
             await renderProvider();
             let result!: Promise<string | null>;
@@ -701,7 +701,7 @@ describe('WorkbookImportProvider', () => {
 
             it('writes the consolidated connections when it replaces the workbook', async () => {
                 knowTrinoConnection();
-                const native = new NativeStorageBackend(NATIVE_DIR, ELECTRON_FILE_SYSTEM);
+                const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
                 await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
                 await renderProvider();
                 const { result } = await askConflict(() => importNative(NATIVE_DIR));

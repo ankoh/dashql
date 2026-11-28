@@ -21,12 +21,12 @@ import {
     flattenWorkbookTree,
     folderAt,
 } from './workbook_tree.js';
-import { type FileStamp } from '../electron_fs.js';
+import { type FileStamp } from '../native_fs.js';
 import { NativeStorageBackend } from './native_storage_backend.js';
 import { type WorkbookLocation, locationFromEntry } from './workbook_locator.js';
 import { copyWorkbook, verifyWorkbook } from './workbook_transfer.js';
 import type { Logger } from '../logger/logger.js';
-import { ELECTRON_FILE_SYSTEM } from '../electron_fs.js';
+import { NATIVE_FILE_SYSTEM } from '../native_fs.js';
 
 const LOG_CTX = 'composite_storage_backend';
 
@@ -165,7 +165,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
         }
         let native = this.nativeCache.get(workbookId);
         if (!native) {
-            native = new NativeStorageBackend(loc.nativePath, ELECTRON_FILE_SYSTEM);
+            native = new NativeStorageBackend(loc.nativePath, NATIVE_FILE_SYSTEM);
             this.nativeCache.set(workbookId, native);
         }
         return native;
@@ -419,7 +419,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     /// scripts stay: the results of a native workbook live in the origin private file system (`workbook_results.md`).
     async registerNativeWorkbook(dir: string, workbookId: string): Promise<void> {
         const replaced = this.locations.get(workbookId);
-        const native = new NativeStorageBackend(dir, ELECTRON_FILE_SYSTEM);
+        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM);
         await this.upsertWorkbookEntry({
             path: workbookId,
             storageType: StorageBackendType.Native,
@@ -435,7 +435,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     /// version is migrated in memory and a missing folder is not created.
     importFolder(dir: string): core.RuntimeImportFolder {
         // Native reads do not require initialize(), which would create a missing folder
-        const native = new NativeStorageBackend(dir, ELECTRON_FILE_SYSTEM);
+        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM);
         const failed = (error: unknown) => new Error(`Failed to read workbook in ${dir}: ${(error as Error)?.message ?? String(error)}`);
         return {
             errorPrefix: `Invalid workbook folder ${dir}`,
@@ -476,7 +476,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
             throw new Error(`Workbook ${uuid} is not an OPFS workbook`);
         }
 
-        const native = new NativeStorageBackend(dir, ELECTRON_FILE_SYSTEM);
+        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM);
         await native.initialize();
 
         // 2. Copy. Stamp the workbook manifest with its new physical location as we write it.

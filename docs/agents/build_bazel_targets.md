@@ -126,6 +126,10 @@ bazel test //...
 | `//packages/dashql/test/browser:all` | The tests of the bindings in Chromium, Firefox and WebKit, and the bindings of the package on npm with a browser worker |
 | `//tests/hyper:smoke_test` | Native Tableau Hyper API integration test |
 | `//packages/dashql-native:test` | Electron host unit tests |
+| `//packages/dashql-tauri:test` | Tauri host unit tests: the pin decision, the paths and headers of the loopback server, the file system, deep links, the flushes; `:test_switches_test` with the switches of the tests; `:clippy_test`, `:rustfmt_test` |
+| `//packages/dashql-tauri:startup_smoke_test` | The Tauri app (macOS) loads the native bundle from `https://127.0.0.1:47823` and the page reports ready |
+| `//packages/dashql-tauri:trust_attack_test` | The pin: a wrong pin loads nothing, a rogue server swapped onto the port mid-session gets no request (macOS, uses port 47823, don't run it beside another app on it) |
+| `//packages/dashql-tauri:lifecycle_test` | The page writes its changes before the window closes and before Cmd+Q quits, the app outlives its window and opens it again (macOS, port 47823) |
 | `//packages/dashql-cli:all` | `dashql`: the command line, the session file, the calls against a fake server of the app with their streamed answers and exit codes, the usage and the guide; Clippy with the safety lints and rustfmt |
 | `//tools/sql_format:all` | `sql_format`: the arguments, the inputs, the dialects, `--write` and `--check`; `example_snippets_formatted_test`: the example snippets of the app are what it prints, in the dialect of their engine |
 | `//packages/dashql-react:all` | Type check of `@akohn/dashql-react` against the sources of `@akohn/dashql`, and the boundary test of its imports (React, apache-arrow, `@akohn/dashql`, the libraries of the components, vitest in tests and `src/testing/`; components reach neither the hooks nor the runtime), and the package on npm as a host installs it (`:tarball_consumer_test`: its exports are those of `package.json`, an internal module doesn't resolve). Its unit tests run in the browser tests of the app |
@@ -439,10 +443,10 @@ For local development with hot module reloading:
 # Start browser dev server with HMR
 pnpm dev
 
-# Start the Vite server in Electron mode with renderer HMR
-pnpm dev --mode electron
+# Start the Vite server in the mode of the desktop hosts with renderer HMR
+pnpm dev --mode native
 
-# Start the native app (connects to the Electron-mode Vite server)
+# Start the native app (connects to the native-mode Vite server)
 bazel run //packages/dashql-native:dev
 ```
 

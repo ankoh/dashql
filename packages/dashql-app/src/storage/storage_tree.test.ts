@@ -65,11 +65,11 @@ describe('nativeTreeRoot', () => {
 
     beforeEach(() => {
         resetFsStore();
-        globalThis.dashqlElectron = { fs: makeFsMock() } as unknown as DashQLElectronBridge;
+        globalThis.dashqlHost = { fs: makeFsMock() } as unknown as DashQLHostBridge;
     });
 
     afterEach(() => {
-        delete globalThis.dashqlElectron;
+        delete globalThis.dashqlHost;
     });
 
     it('lists with a single readDir and no stats', async () => {
@@ -77,7 +77,7 @@ describe('nativeTreeRoot', () => {
         fsStore.files.set(`${DIR}/scripts/1.sql`, 'SELECT 1');
         fsStore.dirs.add(DIR);
         fsStore.dirs.add(`${DIR}/scripts`);
-        const fs = globalThis.dashqlElectron!.fs;
+        const fs = globalThis.dashqlHost!.fs;
         const readDir = vi.spyOn(fs, 'readDir');
         const stat = vi.spyOn(fs, 'stat');
 
@@ -95,7 +95,7 @@ describe('nativeTreeRoot', () => {
     });
 
     it('rejects listing a missing folder', async () => {
-        const fs = globalThis.dashqlElectron!.fs;
+        const fs = globalThis.dashqlHost!.fs;
         vi.spyOn(fs, 'readDir').mockRejectedValue(new Error('ENOENT'));
         await expect(nativeTreeRoot(DIR, 'workbook', `fs://${DIR}`).list([])).rejects.toThrow('ENOENT');
     });

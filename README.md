@@ -21,7 +21,7 @@ Every build and test is a Bazel target, see [docs/agents/build_bazel_targets.md]
 pnpm dev
 
 # For Electron renderer HMR, run these in separate terminals.
-pnpm dev --mode electron
+pnpm dev --mode native
 bazel run //packages/dashql-native:dev
 # Override DASHQL_ELECTRON_RENDERER_URL if Vite uses another loopback HTTP origin.
 

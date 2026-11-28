@@ -298,6 +298,19 @@ jobs:
                     //packages/dashql-native/proxy:test \
                     --test_output=errors
 
+            - name: Test Tauri
+              shell: bash
+              run: |
+                bazel test --config=release \
+                    //packages/dashql-tauri:test \
+                    //packages/dashql-tauri:test_switches_test \
+                    //packages/dashql-tauri:clippy_test \
+                    //packages/dashql-tauri:rustfmt_test \
+                    //packages/dashql-tauri:startup_smoke_test \
+                    //packages/dashql-tauri:trust_attack_test \
+                    //packages/dashql-tauri:lifecycle_test \
+                    --test_output=errors
+
             - name: Build Electron arm64 packages
               shell: bash
               env:

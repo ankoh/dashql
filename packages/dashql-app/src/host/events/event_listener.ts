@@ -72,7 +72,7 @@ interface OAuthSubscriber {
 }
 
 /// The deep links of the desktop app, from the bridge of its preload script
-export type DeepLinkBridge = Pick<DashQLElectronBridge, 'getInitialDeepLinks' | 'onDeepLink'>;
+export type DeepLinkBridge = Pick<DashQLHostBridge, 'getInitialDeepLinks' | 'onDeepLink'>;
 
 /// The events that reach the app from outside: app events posted by its windows or sent over the OAuth broadcast channel,
 /// pasted links, and the deep links of the desktop app

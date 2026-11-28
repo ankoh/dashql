@@ -27,8 +27,9 @@ function loadsWasm(entry: vite.Rollup.OutputChunk, bundle: vite.Rollup.OutputBun
 }
 
 export default vite.defineConfig(({ mode, command }) => {
-    const isElectronBuild = mode === 'electron';
-    const isReloc = mode === 'reloc' || isElectronBuild;
+    // The renderer of the desktop hosts, Electron and Tauri
+    const isNativeBuild = mode === 'native';
+    const isReloc = mode === 'reloc' || isNativeBuild;
     // The coverage build bundles the browser tests like pages, unminified and with source maps, so that the browser
     // test driver can map the V8 coverage back to the TypeScript sources.
     const isCoverageBuild = mode === 'coverage';

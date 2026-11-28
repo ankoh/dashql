@@ -12,7 +12,7 @@ capabilities only through a narrow preload bridge.
 
 ```text
 app://bundle/index.html  (renderer: the web app, HyperDB WASM in Chromium)
-        │ window.dashqlElectron (contextBridge methods and events)
+        │ window.dashqlHost (contextBridge methods and events)
         ▼
 preload.cjs  (sandboxed)
         │ IPC, every handler checks the sender frame
@@ -50,7 +50,7 @@ update with `--enable-logging`. `app_drag_regions` in `packages/dashql-app/test/
 bars in Chromium with an approximation of it from the DOM, which sees fewer boxes than Electron on a complex page.
 
 The windows follow the color scheme of the app (`docs/design/app_theme.md`). The app calls
-`dashqlElectron.setColorScheme` with `light`, `dark` or `system` whenever the scheme of its settings changes,
+`dashqlHost.setColorScheme` with `light`, `dark` or `system` whenever the scheme of its settings changes,
 including on every start. The main process sets `nativeTheme.themeSource`, which Electron does not keep across
 restarts, and gives the windows the page background of the scheme, so that a window does not flash the other
 scheme while the app loads.
@@ -100,16 +100,16 @@ build on it; there are no operation-specific typed APIs.
 
 ## Platform APIs
 
-The app detects the host at runtime: `'dashqlElectron' in globalThis` selects `AppHost.ELECTRON`
+The app detects the host at runtime: `'dashqlHost' in globalThis` selects `AppHost.NATIVE`
 (`getAppHost` of `packages/dashql-react/src/dom/app_host.ts`), and providers pick the HTTP, gRPC and event-listener
-adapters accordingly. The bridge type is declared in `packages/dashql-app/types/electron.d.ts`.
+adapters accordingly. The bridge type is declared in `packages/dashql-app/types/host.d.ts`.
 
 | Capability | Implementation |
 |---|---|
 | Single instance | `app.requestSingleInstanceLock()` |
 | Deep links | `dashql://` registered as protocol client and in `CFBundleURLTypes`; `open-url`, `second-instance` and cold-start argv go through `src/deep_link.ts`. It accepts `dashql://localhost`, `https://dashql.app`, `https://stable.dashql.app`, `https://dev.dashql.app` and `http://localhost:9002` links with exactly one `data`, `zip` or `workbook` parameter (legacy `session` and `notebook`), up to 64 KiB. `DeepLinkQueue` buffers links until the renderer asks for them. |
 | Dialogs | `dashql:open-directory` and a two-button `dashql:confirm` |
-| Filesystem | `dashql:fs` (exists, fileStamp, listFiles, mkdir, readDir, readFile, readTextFile, remove, rename, stat, writeFile, writeTextFile) for absolute paths without NUL; `fileStamp`, `listFiles` and `writeTextFile` return sizes and modification times; app wrapper `platform/electron_fs.ts` |
+| Filesystem | `dashql:fs` (exists, fileStamp, listFiles, mkdir, readDir, readFile, readTextFile, remove, rename, stat, writeFile, writeTextFile) for absolute paths without NUL; `fileStamp`, `listFiles` and `writeTextFile` return sizes and modification times; app wrapper `platform/native_fs.ts` |
 | Folder grants | `dashql:fs` reaches only folders the user picked in `dashql:open-directory` (`src/folder_grants.ts`), stored as a JSON list of real paths in `userData/folder-grants.json`. Paths resolve through symbolic links and must stay inside a granted folder; the probes `exists`, `fileStamp` and `listFiles` report other paths as missing, the other operations reject them. A granted folder itself is never removed or renamed. On the first start with grants, `dashql:claim-workbook-folder` grants the workbook folders that the manifest already registers, if they hold `dashql-workbook.json`, `dashql-session.json` or `dashql-notebook.json`. |
 | Workbook folder changes | No file watching; the renderer checks workbook folders on window focus and before script writes, see `native_file_sync.md` |
 | Open external | `shell.openExternal` for `https:` URLs only |
@@ -139,9 +139,9 @@ delete.
 
 - Main and the utility worker compile with `ts_project` (`//packages/dashql-native:compile`); the preload is
   hand-written CommonJS (`src/preload.cjs`). The bridge type the app uses is
-  `packages/dashql-app/types/electron.d.ts`.
-- The renderer is the Vite `electron` mode build of the app (`//packages/dashql-app:electron`,
-  `:electron_bundle`), with a relative base and without wasm precompression.
+  `packages/dashql-app/types/host.d.ts`.
+- The renderer is the Vite `native` mode build of the app (`//packages/dashql-app:native`,
+  `:native_bundle`), with a relative base and without wasm precompression. The Tauri host loads the same bundle.
 - `electron-builder` packages one app per architecture: `//packages/dashql-native:mac_package_arm64` and
   `:mac_package_x86_64` (`scripts/package_macos.sh`, `electron-builder.yml`). Each produces
   `DashQL-<version>-<arch>.{dmg,zip}`, blockmaps and `latest-mac.yml`. The renderer and the addon ship as

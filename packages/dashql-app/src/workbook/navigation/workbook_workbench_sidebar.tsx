@@ -814,11 +814,12 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const openWorkbookFolder = React.useCallback(async () => {
         const workbookFolders = storageReader.workbookFolders;
         if (workbookFolders == null) return;
-        if (platform === PlatformType.WEB) {
+        const openDirectory = globalThis.dashqlHost?.openDirectory;
+        if (platform === PlatformType.WEB || openDirectory === undefined) {
             folderInputRef.current?.click();
             return;
         }
-        const folder = await globalThis.dashqlElectron?.openDirectory('Open an existing workbook folder');
+        const folder = await openDirectory('Open an existing workbook folder');
         if (folder == null) return;
         try {
             await workbookImport.importWorkbook({ folder: workbookFolders.importFolder(folder) }, {

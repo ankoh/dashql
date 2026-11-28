@@ -118,7 +118,7 @@ const AGENT_CTX = React.createContext<AgentContext | null>(null);
 
 /// The bridge of the desktop app to its agents, null in the web app
 function agentBridge(): DashQLAgentBridge | null {
-    return globalThis.dashqlElectron?.agent ?? null;
+    return globalThis.dashqlHost?.agent ?? null;
 }
 
 /// Runs the agents of the desktop app: a question goes to a harness of the machine that the main process runs, its

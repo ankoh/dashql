@@ -1,0 +1,192 @@
+//! The startup smoke test, `--smoke-test`: the app starts as it always does, waits until the page has started, and
+//! exits with 0 when it is ready (`//packages/dashql-tauri:startup_smoke_test`).
+//!
+//! An initialization script waits for `__DASHQL_STARTUP__` of the page (packages/dashql-app/src/app/loading/
+//! app_setup.ts) and reports it with the op `startup.report` of the host, the same way that every call of the page
+//! reaches the host. The app prints `__DASHQL_STARTUP__ {json}`, with what the trust hook decided and what the server
+//! served, and exits. Without a report the test fails after `TIMEOUT`.
+//!
+//! The tests of the pin (`--test-control`) take the report as the sign that the page is ready, and the app goes on.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{json, Value};
+use tauri::{AppHandle, Runtime};
+
+use crate::server::{ServerStats, ORIGIN};
+use crate::trust;
+
+/// The longest the page may take to start, the Electron smoke test waits as long
+pub const TIMEOUT: Duration = Duration::from_secs(120);
+
+/// The script that reports the startup of the page. It runs at the start of every document and does nothing in
+/// frames, on `about:blank` and on other origins
+pub fn script(origin: &str) -> String {
+    format!(
+        r#"(() => {{
+    if (window !== window.top || location.origin !== {origin:?}) return;
+    const deadline = Date.now() + {timeout};
+    // The errors of the page go into the report, the app has no other way to show them
+    const errors = [];
+    const record = (kind, value) => {{
+        if (errors.length < 50) errors.push(kind + ": " + String(value && value.stack ? value.stack : value).slice(0, 2000));
+    }};
+    for (const level of ["error", "warn"]) {{
+        const original = console[level].bind(console);
+        console[level] = (...args) => {{ record(level, args.map(String).join(" ")); original(...args); }};
+    }}
+    // The last lines of the log, where the start stopped
+    const logs = [];
+    for (const level of ["info", "log", "debug"]) {{
+        const original = console[level].bind(console);
+        console[level] = (...args) => {{
+            logs.push(level + ": " + args.map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a))).join(" ").slice(0, 500));
+            if (logs.length > 40) logs.shift();
+            original(...args);
+        }};
+    }}
+    addEventListener("error", (event) => record("error event", event.error ?? event.message));
+    addEventListener("unhandledrejection", (event) => record("unhandled rejection", event.reason));
+    const report = (args) => {{
+        const internals = window.__TAURI_INTERNALS__;
+        const channel = "__CHANNEL__:" + internals.transformCallback(() => {{}});
+        internals.invoke("host", {{ op: "startup.report", args, onEvent: channel }}).catch((error) => {{
+            console.error("startup.report failed", error);
+        }});
+    }};
+    const poll = () => {{
+        const startup = globalThis.__DASHQL_STARTUP__;
+        if (startup !== undefined) {{
+            report({{
+                ...startup,
+                crossOriginIsolated: globalThis.crossOriginIsolated === true,
+                bridge: typeof globalThis.dashqlHost === "object" && globalThis.dashqlHost !== null,
+                origin: location.origin,
+                errors,
+            }});
+        }} else if (Date.now() >= deadline) {{
+            report({{ status: "timeout", errors, logs, text: (document.body?.innerText ?? "").slice(0, 3000) }});
+        }} else {{
+            setTimeout(poll, 100);
+        }}
+    }};
+    poll();
+}})();"#,
+        timeout = TIMEOUT.as_millis(),
+    )
+}
+
+/// The host the page has to report, `getAppHost()` of the app
+pub const EXPECTED_HOST: &str = "tauri";
+
+/// Did the page start as it must? Ready, as the host of the app, with the embedded HyperDB, isolated, with the bridge
+pub fn passed(report: &Value) -> bool {
+    report.get("status").and_then(Value::as_str) == Some("ready")
+        && report.get("host").and_then(Value::as_str) == Some(EXPECTED_HOST)
+        && report.get("embeddedDatabase").and_then(Value::as_str) == Some("hyperdb-wasm")
+        && report.get("crossOriginIsolated").and_then(Value::as_bool) == Some(true)
+        && report.get("bridge").and_then(Value::as_bool) == Some(true)
+        && report.get("origin").and_then(Value::as_str) == Some(ORIGIN)
+}
+
+/// The smoke test of a launch
+pub struct SmokeTest {
+    server: Arc<ServerStats>,
+    reported: Arc<AtomicBool>,
+    /// Exit after the report, false for the tests of the pin
+    exit: bool,
+}
+
+impl SmokeTest {
+    /// Start the clock: without a report the app exits with 1 after `TIMEOUT`
+    pub fn start(server: Arc<ServerStats>, exit: bool) -> SmokeTest {
+        let reported = Arc::new(AtomicBool::new(false));
+        let test = SmokeTest { server: server.clone(), reported: reported.clone(), exit };
+        std::thread::spawn(move || {
+            std::thread::sleep(TIMEOUT + Duration::from_secs(10));
+            if !reported.swap(true, Ordering::SeqCst) {
+                print_result(&json!({ "status": "no report" }), &server, false);
+                std::process::exit(1);
+            }
+        });
+        test
+    }
+
+    /// The page reported its startup, print it and exit. Only the first report counts, the page reports again after
+    /// a reload
+    pub fn report<R: Runtime>(&self, app: &AppHandle<R>, report: Value) {
+        if self.reported.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let passed = passed(&report);
+        print_result(&report, &self.server, passed);
+        if self.exit {
+            app.exit(if passed { 0 } else { 1 });
+        }
+    }
+
+    /// The app exits, a window closed or the system quit it: without a report that's a failure
+    pub fn exiting(&self) {
+        if self.exit && !self.reported.swap(true, Ordering::SeqCst) {
+            print_result(&json!({ "status": "exited before a report" }), &self.server, false);
+            std::process::exit(1);
+        }
+    }
+}
+
+fn print_result(report: &Value, server: &ServerStats, passed: bool) {
+    let output = json!({
+        "passed": passed,
+        "page": report,
+        "trust": trust::STATS.to_json(),
+        "server": server.to_json(),
+    });
+    println!("__DASHQL_STARTUP__ {output}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ready() -> Value {
+        json!({
+            "status": "ready",
+            "host": EXPECTED_HOST,
+            "embeddedDatabase": "hyperdb-wasm",
+            "crossOriginIsolated": true,
+            "bridge": true,
+            "origin": ORIGIN,
+        })
+    }
+
+    #[test]
+    fn passes_a_ready_page() {
+        assert!(passed(&ready()));
+    }
+
+    #[test]
+    fn fails_everything_else() {
+        for (key, value) in [
+            ("status", json!("error")),
+            ("host", json!("web")),
+            ("embeddedDatabase", Value::Null),
+            ("crossOriginIsolated", json!(false)),
+            ("bridge", json!(false)),
+            ("origin", json!("http://localhost:9002")),
+        ] {
+            let mut report = ready();
+            report[key] = value;
+            assert!(!passed(&report), "{key}");
+        }
+        assert!(!passed(&json!({ "status": "timeout" })));
+    }
+
+    #[test]
+    fn the_script_names_the_origin() {
+        let script = script(ORIGIN);
+        assert!(script.contains("\"https://127.0.0.1:47823\""));
+        assert!(script.contains("startup.report"));
+    }
+}

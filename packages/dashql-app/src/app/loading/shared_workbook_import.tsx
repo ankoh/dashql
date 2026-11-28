@@ -223,7 +223,7 @@ export function useSharedWorkbookImport(
             phase="ready"
             result={loaded.result}
             conflictLocation={loaded.conflict?.displayLocation ?? null}
-            conflictIsNative={getAppHost() === AppHost.ELECTRON && (loaded.conflict?.isNative ?? false)}
+            conflictIsNative={getAppHost() === AppHost.NATIVE && (loaded.conflict?.isNative ?? false)}
             busy={importBusy}
             onImport={() => importLoaded()}
             onReplace={() => importLoaded('replace')}

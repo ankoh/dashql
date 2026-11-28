@@ -208,7 +208,7 @@ async function runStartupSmokeTest(window: BrowserWindow): Promise<void> {
     }>(window, "globalThis.__DASHQL_STARTUP__");
     const runtime = await window.webContents.executeJavaScript(`({
         crossOriginIsolated: globalThis.crossOriginIsolated,
-        electronBridge: typeof globalThis.dashqlElectron === "object",
+        electronBridge: typeof globalThis.dashqlHost === "object",
     })`) as {crossOriginIsolated: boolean; electronBridge: boolean};
     const output = {...result, ...runtime};
     console.log(JSON.stringify(output));

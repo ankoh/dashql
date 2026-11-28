@@ -25,7 +25,7 @@ function resultMessages(table: arrow.Table): Uint8Array[] {
 
 describe('NativeHyperDatabaseClient', () => {
     afterEach(() => {
-        delete globalThis.dashqlElectron;
+        delete globalThis.dashqlHost;
     });
 
     it('executes a query with the attached databases and parameters and reads the Arrow batches', async () => {
