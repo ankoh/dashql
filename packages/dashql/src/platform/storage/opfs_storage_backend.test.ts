@@ -36,6 +36,11 @@ describe('OPFSStorageBackend V2 flat storage', () => {
         expect(await backend.listWorkbooks()).toEqual([{ path: TEST_WORKBOOK_ID, storageType: 'opfs' }]);
     });
 
+    it('loads no scripts of a workbook without a folder', async () => {
+        expect(await backend.loadScripts('ffffffff-0000-4000-8000-000000000000')).toEqual([]);
+        await expect(backend.loadWorkbook('ffffffff-0000-4000-8000-000000000000')).rejects.toMatchObject({ name: 'NotFoundError' });
+    });
+
     it('loads the manifest of a workbook', async () => {
         await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         expect(await backend.loadWorkbook(TEST_WORKBOOK_ID)).toEqual(testWorkbook());

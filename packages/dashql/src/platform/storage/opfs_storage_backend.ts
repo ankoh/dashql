@@ -3,7 +3,7 @@ import { type DataFile, type DataFileContent, type DeleteWorkbookFilesOptions, S
 import type * as core from '../../core/index.js';
 import { RESULTS_FOLDER } from '../workbook/workbook_result_files.js';
 import { getOPFSRoot } from '../opfs_root.js';
-import { copyDirectory, moveFile } from './directory_files.js';
+import { copyDirectory, isNotFound, moveFile } from './directory_files.js';
 import { HYPER_CLOUDS_DIRECTORY } from '../hyperdb/hyperdb_opfs_instance.js';
 import {
     INITIAL_WORKBOOK_FOLDER,
@@ -24,16 +24,6 @@ import {
 export const OPFS_MANIFEST_LOCK = 'dashql-manifest';
 /// The name of the web lock that guards the workbook tree
 export const OPFS_WORKBOOK_TREE_LOCK = 'dashql-workbook-tree';
-
-/// The name of an error of the file system API, a DOMException
-function domErrorName(error: unknown): string | null {
-    return error instanceof DOMException ? error.name : null;
-}
-
-/// Is an error a missing directory of `getWorkbookDir`, or a missing entry of the file system API?
-function isMissingDirectory(error: unknown): boolean {
-    return domErrorName(error) === 'NotFoundError' || (error instanceof Error && error.message.startsWith('Directory not found'));
-}
 
 /// Origin Private File System storage backend.
 ///
@@ -71,7 +61,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             try {
                 await root.getDirectoryHandle(STORAGE_WORKBOOK_TREE_FOLDER, { create: false });
             } catch (error) {
-                if ((error as DOMException).name !== 'NotFoundError') throw error;
+                if (!isNotFound(error)) throw error;
                 await this.writeFolderFile([], []);
                 await this.writeFolderFile(INITIAL_WORKBOOK_FOLDER, []);
             }
@@ -178,7 +168,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
         if (options.keepResults) {
             const workbookDir = await this.getWorkbookDir(relativePath, false).catch((error) => {
-                if (isMissingDirectory(error)) return null;
+                if (isNotFound(error)) return null;
                 throw error;
             });
             if (workbookDir == null) return;
@@ -188,7 +178,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             }
             for (const name of names) {
                 await workbookDir.removeEntry(name, { recursive: true }).catch((error) => {
-                    if (domErrorName(error) !== 'NotFoundError') throw error;
+                    if (!isNotFound(error)) throw error;
                 });
             }
             return;
@@ -205,7 +195,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             }
         } catch (error) {
             // If workbooks folder or workbook doesn't exist, that's fine - it's already deleted
-            if (domErrorName(error) !== 'NotFoundError') {
+            if (!isNotFound(error)) {
                 throw error;
             }
         }
@@ -213,7 +203,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     async loadScripts(workbookId: string): Promise<ScriptData[]> {
         const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), false).catch((error) => {
-            if (domErrorName(error) === 'NotFoundError') return null;
+            if (isNotFound(error)) return null;
             throw error;
         });
         if (!workbookDir) {
@@ -223,7 +213,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         try {
             scriptsDir = await workbookDir.getDirectoryHandle(STORAGE_SCRIPTS_FOLDER, { create: false });
         } catch (error) {
-            if (domErrorName(error) === 'NotFoundError') {
+            if (isNotFound(error)) {
                 return [];
             }
             throw error;
@@ -266,7 +256,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             const scriptsDir = await workbookDir.getDirectoryHandle(STORAGE_SCRIPTS_FOLDER, { create: false });
             await scriptsDir.removeEntry(scriptName);
         } catch (error) {
-            if (isMissingDirectory(error)) {
+            if (isNotFound(error)) {
                 return;
             }
             throw error;
@@ -277,17 +267,15 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         if (oldScriptName === newScriptName) {
             return;
         }
-        // Navigate without creating anything: if the workbook, page, or source file isn't flushed yet,
-        // the pending write under the new name creates them, so there is nothing to move. The
-        // scripts/folder/file handles surface a raw OPFS NotFoundError, but getWorkbookDir re-wraps that
-        // into a generic "Directory not found" Error, so the no-op guard has to recognise both forms.
+        // Navigate without creating anything: if the workbook or the script isn't written yet, the pending write
+        // under the new name creates them, so there is nothing to move
         let scriptsDir: FileSystemDirectoryHandle;
         try {
             const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), false);
             scriptsDir = await workbookDir.getDirectoryHandle(STORAGE_SCRIPTS_FOLDER, { create: false });
             await scriptsDir.getFileHandle(oldScriptName, { create: false });
         } catch (error) {
-            if (isMissingDirectory(error)) {
+            if (isNotFound(error)) {
                 return;
             }
             throw error;
@@ -302,7 +290,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             const workbook = await workbooks.getDirectoryHandle(workbookId, { create });
             return await workbook.getDirectoryHandle(STORAGE_ATTACHMENTS_FOLDER, { create });
         } catch (error) {
-            if (!create && (error as Error).name === 'NotFoundError') return null;
+            if (!create && isNotFound(error)) return null;
             throw error;
         }
     }
@@ -354,7 +342,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         try {
             await dir.removeEntry(name);
         } catch (error) {
-            if ((error as Error).name === 'NotFoundError') return;
+            if (isNotFound(error)) return;
             throw error;
         }
     }
@@ -376,7 +364,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         try {
             await this.withTreeLock(() => root.removeEntry(STORAGE_WORKBOOK_TREE_FOLDER, { recursive: true }));
         } catch (error) {
-            if ((error as DOMException).name !== 'NotFoundError') {
+            if (!isNotFound(error)) {
                 console.warn('Failed to clear the workbook tree:', error);
             }
         }
@@ -395,7 +383,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             try {
                 await root.removeEntry(folder, { recursive: true });
             } catch (error) {
-                if ((error as DOMException).name !== 'NotFoundError') {
+                if (!isNotFound(error)) {
                     console.warn(`Failed to delete ${folder} folder:`, error);
                 }
             }
@@ -411,7 +399,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             const manifest: StorageManifest = JSON.parse(text);
             return manifest.appSettings ?? null;
         } catch (error) {
-            if (domErrorName(error) === 'NotFoundError') {
+            if (isNotFound(error)) {
                 return null;
             }
             throw error;
@@ -450,8 +438,9 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             const dir = await this.getWorkbookDir(this.connectionRelPath(connectionId), false);
             const handle = await dir.getFileHandle(fileName, { create: false });
             return await (await handle.getFile()).text();
-        } catch {
-            return null;
+        } catch (error) {
+            if (isNotFound(error)) return null;
+            throw error;
         }
     }
 
@@ -469,7 +458,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             const connections = await root.getDirectoryHandle(STORAGE_CONNECTIONS_FOLDER, { create: false });
             await connections.removeEntry(connectionId, { recursive: true });
         } catch (error) {
-            if (domErrorName(error) !== 'NotFoundError') throw error;
+            if (!isNotFound(error)) throw error;
         }
     }
 
@@ -484,7 +473,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             }
             return manifest as StorageManifest;
         } catch (error) {
-            if (domErrorName(error) === 'NotFoundError') {
+            if (isNotFound(error)) {
                 return {};
             }
             throw error;
@@ -602,7 +591,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         try {
             dir = await root.getDirectoryHandle(STORAGE_WORKBOOK_TREE_FOLDER, { create: false });
         } catch (error) {
-            if ((error as DOMException).name === 'NotFoundError') return emptyWorkbookTree();
+            if (isNotFound(error)) return emptyWorkbookTree();
             throw error;
         }
         return this.core.readWorkbookTree<WorkbookTreeFolder>(await listWorkbookTreeDirectory(dir), stored);
@@ -653,27 +642,12 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         await sourceParent.removeEntry(path[path.length - 1], { recursive: true });
     }
 
-    private async getWorkbookDir(
-        relativePath: string,
-        create: boolean
-    ): Promise<FileSystemDirectoryHandle> {
-        const root = this.ensureInitialized();
-        const parts = relativePath.split('/');
-        let currentDir = root;
-        let accumulated = '';
-        for (const part of parts) {
-            if (part) {
-                accumulated = accumulated ? `${accumulated}/${part}` : part;
-                try {
-                    currentDir = await currentDir.getDirectoryHandle(part, { create });
-                } catch (error) {
-                    if (domErrorName(error) === 'NotFoundError') {
-                        throw new Error(`Directory not found: opfs://${accumulated}`, { cause: error });
-                    }
-                    throw error;
-                }
-            }
+    /// The directory at a path relative to the root, a missing one fails with the NotFoundError of the file system API
+    private async getWorkbookDir(relativePath: string, create: boolean): Promise<FileSystemDirectoryHandle> {
+        let dir = this.ensureInitialized();
+        for (const part of relativePath.split('/')) {
+            dir = await dir.getDirectoryHandle(part, { create });
         }
-        return currentDir;
+        return dir;
     }
 }
