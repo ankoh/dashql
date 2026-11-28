@@ -9,6 +9,8 @@
 //! 3. allow `host` to the origin, as a capability added at run time;
 //! 4. open the window on `about:blank`, hook the trust of the web view, then load the origin.
 
+#[cfg(desktop)]
+pub mod agent;
 pub mod deep_link;
 pub mod dialogs;
 pub mod flush;
@@ -69,6 +71,8 @@ pub struct Options {
     pub test_update_feed: Option<String>,
     pub test_update_pubkey: Option<String>,
     pub test_update_executable: Option<PathBuf>,
+    /// `--dashql-cli=<path>`: the `dashql` command of the agents, the bundle has it in its resources (src/agent.rs)
+    pub dashql_cli: Option<PathBuf>,
 }
 
 impl Options {
@@ -78,6 +82,8 @@ impl Options {
         for arg in args {
             if let Some(dir) = arg.strip_prefix("--renderer=") {
                 options.renderer = Some(PathBuf::from(dir));
+            } else if let Some(path) = arg.strip_prefix("--dashql-cli=") {
+                options.dashql_cli = Some(PathBuf::from(path));
             } else if arg == "--smoke-test" {
                 options.smoke_test = true;
             } else if let Some(url) = arg.strip_prefix("--dev-server=") {
@@ -269,6 +275,13 @@ pub fn run() {
         });
         #[cfg(desktop)]
         app.manage(oauth_loopback::Loopbacks::default());
+        // The agents, docs/design/agent_integration.md. Without a `dashql` command no harness is available
+        #[cfg(desktop)]
+        {
+            let resources = app.path().resource_dir().ok();
+            let binary = agent::dashql_binary(options.dashql_cli.as_deref(), resources.as_deref());
+            app.manage(agent::Agents::new(data_dir.join("agent"), binary));
+        }
         #[cfg(desktop)]
         {
             let updates = updates::Updates::new(update_source, &app.package_info().version.to_string());
@@ -411,6 +424,9 @@ pub fn run() {
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => reopen(app),
         tauri::RunEvent::Exit => {
+            // The harnesses and the commands of their agents end with the app
+            #[cfg(desktop)]
+            app.state::<agent::Agents>().close();
             if app.state::<host::HostState>().smoke.is_some() {
                 println!("__DASHQL_EXIT__ {{\"exit\":true}}");
             }
@@ -516,6 +532,8 @@ impl Window {
                 tauri::webview::PageLoadEvent::Started => {
                     // A new page listens again, the old one is gone
                     window.state::<host::HostState>().deep_links().detach();
+                    #[cfg(desktop)]
+                    window.state::<agent::Agents>().detach();
                     "started"
                 }
                 tauri::webview::PageLoadEvent::Finished => "finished",

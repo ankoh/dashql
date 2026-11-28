@@ -26,6 +26,8 @@ crate_native.spec(package = "http-body-util", version = "0.1.5")
 crate_native.spec(package = "hyper", features = ["http1", "server"], version = "1.10.1")
 crate_native.spec(package = "hyper-util", features = ["tokio"], version = "0.1.20")
 crate_native.spec(package = "lazy_static", version = "1.5.1")
+# The process groups of the harnesses of the agents, packages/dashql-tauri/agent/harness.rs
+crate_native.spec(package = "libc", version = "0.2.183")
 crate_native.spec(package = "log", version = "0.4.35")
 crate_native.spec(package = "mime", version = "0.3.18")
 # The minisign keys and the signatures of the updates of the Tauri host, packages/dashql-tauri/signing/main.rs

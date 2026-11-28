@@ -13,7 +13,7 @@ This document says what runs where, what crosses between the parts, and why. The
 | Part | What it is | Does |
 |---|---|---|
 | **The page** | The renderer of the desktop app with its runtime ([dashql_runtime.md](dashql_runtime.md)) | The prompt and the log of the agent, the conversation of every workbook, the answers to the commands of the agent on the live workbook: the scripts, the runs, the catalogs, the charts |
-| **The main process** | `AgentHost` of `packages/dashql-native/src/agent/` | Runs a harness for a question, reads its output into the events of the turn, holds the folder of every workbook, and serves the commands of the agent on `127.0.0.1` |
+| **The main process** | `AgentHost` of `packages/dashql-native/src/agent/`, in the Tauri app its Rust port `packages/dashql-tauri/agent/` | Runs a harness for a question, reads its output into the events of the turn, holds the folder of every workbook, and serves the commands of the agent on `127.0.0.1` |
 | **The harness** | Claude Code, Codex or opencode, headless, in the folder of the workbook | The agent: its model, its tools, its sandbox |
 | **`dashql`** | The Rust binary of `packages/dashql-cli`, in the bundle of the app | Parses a command of the agent and sends it to the main process, prints the answer |
 

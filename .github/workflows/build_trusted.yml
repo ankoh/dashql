@@ -311,6 +311,10 @@ jobs:
                     //packages/dashql-tauri:lifecycle_test \
                     //packages/dashql-tauri:updates_test \
                     //packages/dashql-tauri:update_signing_test \
+                    //packages/dashql-tauri:agent_readers_test \
+                    //packages/dashql-tauri:agent_host_unit_test \
+                    //packages/dashql-tauri:agent_host_test \
+                    //packages/dashql-tauri:agent_app_test \
                     --test_output=errors
 
             - name: Build Electron arm64 packages

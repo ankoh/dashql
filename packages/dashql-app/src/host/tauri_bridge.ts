@@ -15,7 +15,11 @@ export type TauriHostEvent =
     | { type: 'deepLink'; link: { type: 'event' | 'workbook' | 'zip'; value: string } }
     | { type: 'updateStatus'; status: DashQLHostUpdateStatus }
     /// Write the pending changes, the window closes or the app quits, then answer with `flush.done`
-    | { type: 'flush'; id: number };
+    | { type: 'flush'; id: number }
+    /// The agents, after `agent.attach` (packages/dashql-tauri/src/agent.rs)
+    | { type: 'agentEvent'; workbookId: string; event: DashQLAgentEvent }
+    | { type: 'agentCall'; call: DashQLAgentCall }
+    | { type: 'agentCallCancel'; callId: number };
 
 /// A message of a Tauri Channel: Rust numbers its messages, a large one is fetched and may overtake a smaller one
 type ChannelMessage = { message: unknown; index: number } | { end: true; index: number };
@@ -185,8 +189,60 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
         }
         return stop;
     };
+    // The page attaches to the agents once, before it asks or listens: the host sends the events of the turns and the
+    // calls of their agents over the Channel of the attach, and stops the turns of a page that loads again
+    let agentAttached: Promise<unknown> | null = null;
+    const attachAgent = async () => {
+        agentAttached ??= call('agent.attach').catch((error: unknown) => {
+            agentAttached = null;
+            throw error;
+        });
+        await agentAttached;
+    };
+    const listenAgent = (handler: (event: TauriHostEvent) => void) => {
+        const stop = listen(handler);
+        attachAgent().catch((error: unknown) => console.error('The host will not report the agents', error));
+        return stop;
+    };
+    const agent: DashQLAgentBridge = {
+        info: async () => (await call('agent.info')) as Awaited<ReturnType<DashQLAgentBridge['info']>>,
+        ask: async request => {
+            await attachAgent();
+            await call('agent.ask', [{ workbookId: request.workbookId, harness: request.harness, prompt: request.prompt }]);
+        },
+        stop: async workbookId => {
+            await call('agent.stop', [workbookId]);
+        },
+        forget: async workbookId => {
+            await call('agent.forget', [workbookId]);
+        },
+        readConversation: async workbookId => await call('agent.readConversation', [workbookId]),
+        writeConversation: async (workbookId, conversation) => {
+            await call('agent.writeConversation', [workbookId, conversation]);
+        },
+        onEvent: listener => listenAgent(event => {
+            if (event.type === 'agentEvent') listener({ workbookId: event.workbookId, event: event.event });
+        }),
+        onCall: listener => listenAgent(event => {
+            if (event.type === 'agentCall') listener(event.call);
+        }),
+        onCallCancel: listener => listenAgent(event => {
+            if (event.type === 'agentCallCancel') listener(event.callId);
+        }),
+        reply: reply => {
+            call('agent.reply', [{ callId: reply.callId, out: reply.out, err: reply.err, exit: reply.exit }]).catch((error: unknown) => {
+                console.error('The host missed the answer of a call', error);
+            });
+        },
+        writeFile: async file => {
+            await attachAgent();
+            const answer = await callBytes('agent.writeFile', [{ workbookId: file.workbookId, kind: file.kind, name: file.name }], file.data);
+            return answer.value as string;
+        },
+    };
     const bridge: DashQLHostBridge = {
         kind: 'tauri',
+        agent,
         claimWorkbookFolder: async path => (await call('claimWorkbookFolder', [path])) as boolean,
         confirm: async options => (await call('confirm', [options])) as boolean,
         fs: {

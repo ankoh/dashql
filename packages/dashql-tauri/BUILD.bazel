@@ -42,6 +42,7 @@ cargo_build_script(
 )
 
 _LIB_DEPS = [
+    ":agent_host",
     ":build_script",
     "//packages/dashql-native/proxy",
     "@crates//:block2",
@@ -118,10 +119,12 @@ sh_binary(
     args = [
         "$(rootpath :app)",
         "$(rootpath //packages/dashql-app:native_bundle)",
+        "--dashql-cli=$(rootpath //packages/dashql-cli:dashql)",
     ],
     data = [
         ":app",
         "//packages/dashql-app:native_bundle",
+        "//packages/dashql-cli:dashql",
     ],
     target_compatible_with = ["@platforms//os:macos"],
 )
@@ -133,11 +136,13 @@ sh_binary(
     args = [
         "$(rootpath :app_dev)",
         "$(rootpath //packages/dashql-app:native_bundle)",
+        "--dashql-cli=$(rootpath //packages/dashql-cli:dashql)",
         "--dev-server=http://localhost:9002",
     ],
     data = [
         ":app_dev",
         "//packages/dashql-app:native_bundle",
+        "//packages/dashql-cli:dashql",
     ],
     target_compatible_with = ["@platforms//os:macos"],
 )
@@ -236,6 +241,36 @@ rust_test(
     deps = ["@crates//:serde_json"],
 )
 
+# The agents in the real app: a question through the bridge, the calls of the `dashql` command answered by the page,
+# the turns stop when the page loads again and when the app quits (tests/agent_app_test.rs)
+rust_test(
+    name = "agent_app_test",
+    size = "large",
+    srcs = [
+        "tests/agent_app_test.rs",
+        "tests/support/app.rs",
+    ],
+    crate_root = "tests/agent_app_test.rs",
+    data = [
+        ":app_test",
+        "//packages/dashql-app:native_bundle",
+        "//packages/dashql-cli:dashql",
+    ],
+    edition = "2021",
+    env = {
+        "DASHQL_CLI": "$(rootpath //packages/dashql-cli:dashql)",
+        "DASHQL_TAURI_APP": "$(rootpath :app_test)",
+        "DASHQL_TAURI_RENDERER": "$(rootpath //packages/dashql-app:native_bundle)",
+    },
+    # The app binds port 47823, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = ["@crates//:serde_json"],
+)
+
 # The keys and the signatures of the updates (signing/lib.rs): bazel run //packages/dashql-tauri:sign_update
 rust_library(
     name = "update_signing",
@@ -263,6 +298,85 @@ rust_binary(
     lint_config = "//bazel:rust_safety_lints",
     visibility = ["//visibility:public"],
     deps = [":update_signing"],
+)
+
+# The readers of the output of the harnesses of the agents (agent/readers.rs), without the processes
+rust_library(
+    name = "agent_readers",
+    srcs = ["agent/readers.rs"],
+    crate_root = "agent/readers.rs",
+    edition = "2021",
+    lint_config = "//bazel:rust_safety_lints",
+    deps = ["@crates//:serde_json"],
+)
+
+rust_test(
+    name = "agent_readers_test",
+    size = "small",
+    crate = ":agent_readers",
+)
+
+# The agents of the app without Tauri (agent/lib.rs): the server of the calls of the `dashql` commands, the runs of
+# the harnesses, the turns and the folders of the workbooks
+rust_library(
+    name = "agent_host",
+    srcs = [
+        "agent/harness.rs",
+        "agent/host.rs",
+        "agent/lib.rs",
+        "agent/server.rs",
+    ],
+    crate_root = "agent/lib.rs",
+    edition = "2021",
+    lint_config = "//bazel:rust_safety_lints",
+    deps = [
+        ":agent_readers",
+        "@crates//:bytes",
+        "@crates//:http-body-util",
+        "@crates//:hyper",
+        "@crates//:hyper-util",
+        "@crates//:libc",
+        "@crates//:serde",
+        "@crates//:serde_json",
+        "@crates//:tokio",
+    ],
+)
+
+# The agent host without the app, for //tests/agents: the test is the page, in JSON lines over stdio
+rust_binary(
+    name = "agent_driver",
+    srcs = ["agent/driver.rs"],
+    edition = "2021",
+    lint_config = "//bazel:rust_safety_lints",
+    visibility = ["//tests/agents:__pkg__"],
+    deps = [
+        ":agent_host",
+        "@crates//:serde_json",
+        "@crates//:tokio",
+    ],
+)
+
+rust_test(
+    name = "agent_host_unit_test",
+    size = "small",
+    crate = ":agent_host",
+)
+
+# The server, the harnesses and the host with a fake Claude Code and the real `dashql` (tests/agent_host_test.rs)
+rust_test(
+    name = "agent_host_test",
+    size = "medium",
+    srcs = ["tests/agent_host_test.rs"],
+    crate_root = "tests/agent_host_test.rs",
+    data = ["//packages/dashql-cli:dashql"],
+    edition = "2021",
+    env = {"DASHQL_CLI": "$(rootpath //packages/dashql-cli:dashql)"},
+    deps = [
+        ":agent_host",
+        ":agent_readers",
+        "@crates//:serde_json",
+        "@crates//:tokio",
+    ],
 )
 
 # The updates from the feed of a channel to the swap of the bundle (tests/updates_test.rs)
@@ -357,6 +471,9 @@ rust_safety_test(
     name = "clippy_test",
     target_compatible_with = _APPLE_ONLY,
     deps = [
+        ":agent_driver",
+        ":agent_host",
+        ":agent_readers",
         ":app",
         ":lib",
         ":lib_test_switches",

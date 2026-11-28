@@ -121,7 +121,7 @@ test('the app runs Codex for a question: the agent calls the workbook with dashq
         turn: (_request, index) => index < calls.length ? [calls[index]] : [message(index === calls.length ? 'There are 42 orders.' : 'Per day too.')],
     });
     writeCodexConfig(codexHome, model);
-    const app = startDashQLApp({
+    const app = await startDashQLApp({
         root,
         env: { PATH: '/usr/bin:/bin', HOME: join(dir, 'home'), CODEX_HOME: codexHome, FAKE_API_KEY: 'fake' },
         searchPath: [dirname(CODEX), '/usr/bin', '/bin'].join(':'),

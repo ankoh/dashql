@@ -218,6 +218,49 @@ describe('the bridge of the Tauri host', () => {
         ]);
     });
 
+    it('attaches to the agents once before it asks or listens, and delivers their events and calls', async () => {
+        const tauri = fakeTauri(op => (op === 'agent.info' ? { harnesses: [{ id: 'claude', available: true }] } : op === 'host.bytes' ? { url: '/r', token: 't' } : null));
+        const files: unknown[] = [];
+        const fetchBytes = (async (_url: string, init: RequestInit) => {
+            const { json, bytes } = decodeFrame(init.body as Uint8Array);
+            files.push({ json, bytes: [...bytes] });
+            return new Response(encodeFrame({ ok: 'charts/a.svg' }));
+        }) as unknown as typeof fetch;
+        const agent = createTauriBridge(tauri.internals, fetchBytes).agent!;
+        const ops = () => tauri.calls.map(call => [call.args.op, call.args.args]);
+        expect(await agent.info()).toEqual({ harnesses: [{ id: 'claude', available: true }] });
+        const seen: unknown[] = [];
+        const stopEvents = agent.onEvent(event => seen.push(['event', event]));
+        agent.onCall(call => seen.push(['call', call.callId]));
+        agent.onCallCancel(callId => seen.push(['cancel', callId]));
+        await agent.ask({ workbookId: 'w1', harness: 'claude', prompt: 'hi' });
+        await agent.stop('w1');
+        await settle();
+        expect(ops()).toEqual([
+            ['agent.info', []],
+            ['agent.attach', []],
+            ['agent.ask', [{ workbookId: 'w1', harness: 'claude', prompt: 'hi' }]],
+            ['agent.stop', ['w1']],
+        ]);
+        tauri.push('agent.attach', { index: 0, message: { type: 'agentEvent', workbookId: 'w1', event: { event: 'Say', text: 'x' } } });
+        tauri.push('agent.attach', { index: 1, message: { type: 'agentCall', call: { callId: 3, workbookId: 'w1', command: 'scripts', args: {}, input: null } } });
+        tauri.push('agent.attach', { index: 2, message: { type: 'agentCallCancel', callId: 3 } });
+        stopEvents();
+        tauri.push('agent.attach', { index: 3, message: { type: 'agentEvent', workbookId: 'w1', event: { event: 'Say', text: 'later' } } });
+        expect(seen).toEqual([
+            ['event', { workbookId: 'w1', event: { event: 'Say', text: 'x' } }],
+            ['call', 3],
+            ['cancel', 3],
+        ]);
+        agent.reply({ callId: 3, out: 'o', exit: 0 });
+        expect(await agent.writeFile({ workbookId: 'w1', kind: 'chart', name: 'a.svg', data: new Uint8Array([1, 2]) })).toBe('charts/a.svg');
+        expect(files).toEqual([{ json: { op: 'agent.writeFile', args: [{ workbookId: 'w1', kind: 'chart', name: 'a.svg' }] }, bytes: [1, 2] }]);
+        expect(ops().slice(4)).toEqual([
+            ['agent.reply', [{ callId: 3, out: 'o', err: undefined, exit: 0 }]],
+            ['host.bytes', []],
+        ]);
+    });
+
     it('gives each op that attaches events a Channel of its own', async () => {
         const tauri = fakeTauri(op => (op === 'deepLinks.attach' ? [] : null));
         const bridge = createTauriBridge(tauri.internals);

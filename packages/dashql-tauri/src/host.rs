@@ -71,6 +71,10 @@ pub async fn host<R: Runtime>(
     if webview.label() != crate::MAIN_WINDOW || !state.origins.contains(&origin) {
         return Err(format!("the host doesn't answer {origin}"));
     }
+    #[cfg(desktop)]
+    if let Some(operation) = op.strip_prefix("agent.") {
+        return app.state::<crate::agent::Agents>().call(operation, &args, on_event).await;
+    }
     if let Some(operation) = op.strip_prefix("fs.") {
         let (grants, operation) = (state.grants.clone(), operation.to_string());
         return blocking(move || crate::fs::call(&grants, &operation, &args)).await;
@@ -262,6 +266,12 @@ pub async fn bytes<R: Runtime>(
             let operation = op.trim_start_matches("fs.").to_string();
             let bytes = blocking(move || crate::fs::call_with_bytes(&grants, &operation, &args, bytes)).await?;
             Ok((Value::Null, bytes))
+        }
+        #[cfg(desktop)]
+        "agent.writeFile" => {
+            let handle = app.clone();
+            let path = blocking(move || handle.state::<crate::agent::Agents>().write_file(&args, &bytes)).await?;
+            Ok((path, Vec::new()))
         }
         _ => Err(format!("unknown op {op}")),
     }

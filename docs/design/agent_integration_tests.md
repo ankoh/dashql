@@ -15,6 +15,8 @@ CI: the sandbox, the ways out of the sandbox, and a question as the desktop app 
 | `//tests/agents:hyperdb_edge_claude_code_test` and `hyperdb_edge_codex_test`: hyperdb-edge in both sandboxes, see [hyperdb_edge.md](../wip/hyperdb_edge.md#harness-tests) | Done |
 | `//tests/agents:hyperdb_edge_tool_runner_test` and `hyperdb_edge_agent_sdk_test`: the tools of hyperdb-edge in the Tool Runner and the Claude Agent SDK, see [hyperdb_edge.md](../wip/hyperdb_edge.md#in-process-tools). The fake Messages API follows the message threads of the Tool Runner | Done |
 | A question through `AgentHost` of `packages/dashql-native` (compiled, without Electron) with a fake page (`tests/agents/dashql_app.mjs`) that answers the calls of the Rust `dashql` | Done |
+| The same questions through the Rust host of the Tauri app, `//packages/dashql-tauri:agent_driver` over stdio (`DASHQL_AGENT_DRIVER`): `claude_code_sandbox_test_tauri`, `codex_sandbox_test_tauri`. The Electron ones go with Electron, see [tauri_migration.md](../wip/tauri_migration.md) | Done |
+| A question in the Tauri app through the bridge of the page, with a fake harness: `//packages/dashql-tauri:agent_app_test` | Done |
 | A question in Electron through the IPC of the page | Planned |
 | opencode | Planned |
 | The job `agent_integration` of `build_trusted.yml` and `build_untrusted.yml`, see [Findings](#findings) for AppArmor | Done |

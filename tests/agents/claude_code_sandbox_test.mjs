@@ -125,7 +125,7 @@ test('the app runs Claude Code for a question: the agent calls the workbook with
     const model = await startFakeAnthropic({
         turn: (_request, index) => index < calls.length ? [calls[index]] : [text(index === calls.length ? 'There are 42 orders.' : 'Per day too.')],
     });
-    const app = startDashQLApp({
+    const app = await startDashQLApp({
         root,
         env: {
             PATH: '/usr/bin:/bin',

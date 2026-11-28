@@ -27,7 +27,14 @@ pub struct App {
 
 impl App {
     pub fn start(extra: &[String]) -> App {
-        let mut child = Command::new(runfile("DASHQL_TAURI_APP"))
+        App::start_with(extra, |_| {})
+    }
+
+    /// Start with the environment that `configure` sets
+    pub fn start_with(extra: &[String], configure: impl FnOnce(&mut Command)) -> App {
+        let mut command = Command::new(runfile("DASHQL_TAURI_APP"));
+        configure(&mut command);
+        let mut child = command
             .arg(format!("--renderer={}", runfile("DASHQL_TAURI_RENDERER").display()))
             .arg("--test-control")
             .args(extra)
@@ -48,6 +55,10 @@ impl App {
             }
         });
         App { child, stdin, lines }
+    }
+
+    pub fn pid(&self) -> u32 {
+        self.child.id()
     }
 
     pub fn send(&mut self, command: &str) {

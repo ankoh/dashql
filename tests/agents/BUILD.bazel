@@ -35,57 +35,74 @@ alias(
     visibility = ["//packages/hyperdb-edge:__pkg__"],
 )
 
-# The agents of the app: the agent host of the main process of the desktop app and the dashql command that it ships,
-# see docs/design/agent_integration.md
-_DASHQL_APP = [
-    "//packages/dashql-cli:dashql",
-    "//packages/dashql-native:compile",
-    "//packages/dashql-native:package_json",
+# The agents of the app and the dashql command that it ships, see docs/design/agent_integration.md: the agent host of
+# the main process of Electron, and the one of the Tauri app (`_tauri`, the Rust host over stdio). The Electron tests
+# go with Electron in phase 4 of docs/wip/tauri_migration.md
+_DASHQL_APPS = {
+    "": {
+        "data": [
+            "//packages/dashql-native:compile",
+            "//packages/dashql-native:package_json",
+        ],
+        "env": {},
+    },
+    "_tauri": {
+        "data": ["//packages/dashql-tauri:agent_driver"],
+        "env": {"DASHQL_AGENT_DRIVER": "$(rootpath //packages/dashql-tauri:agent_driver)"},
+    },
+}
+
+[
+    js_test(
+        name = "claude_code_sandbox_test" + suffix,
+        size = "medium",
+        data = [
+            "dashql_app.mjs",
+            "fake_anthropic.mjs",
+            "probes.mjs",
+            ":claude",
+            "//packages/dashql-cli:dashql",
+        ] + app["data"],
+        entry_point = "claude_code_sandbox_test.mjs",
+        env = {
+            "DASHQL_BINARY": "$(rootpath //packages/dashql-cli:dashql)",
+            "CLAUDE_BINARY": "$(rootpath :claude)",
+        } | app["env"],
+        # The binary of the harness stays in its repository, js_test copies only sources of this package
+        no_copy_to_bin = [
+            ":claude",
+        ],
+        tags = ["no-sandbox"],
+    )
+    for suffix, app in _DASHQL_APPS.items()
 ]
 
-js_test(
-    name = "claude_code_sandbox_test",
-    size = "medium",
-    data = [
-        "dashql_app.mjs",
-        "fake_anthropic.mjs",
-        "probes.mjs",
-        ":claude",
-    ] + _DASHQL_APP,
-    entry_point = "claude_code_sandbox_test.mjs",
-    env = {
-        "DASHQL_BINARY": "$(rootpath //packages/dashql-cli:dashql)",
-        "CLAUDE_BINARY": "$(rootpath :claude)",
-    },
-    # The binary of the harness stays in its repository, js_test copies only sources of this package
-    no_copy_to_bin = [
-        ":claude",
-    ],
-    tags = ["no-sandbox"],
-)
-
-js_test(
-    name = "codex_sandbox_test",
-    size = "medium",
-    data = [
-        "dashql_app.mjs",
-        "fake_openai.mjs",
-        "probes.mjs",
-        ":codex",
-        ":codex_files",
-    ] + _DASHQL_APP,
-    entry_point = "codex_sandbox_test.mjs",
-    env = {
-        "DASHQL_BINARY": "$(rootpath //packages/dashql-cli:dashql)",
-        "CODEX_BINARY": "$(rootpath :codex)",
-    },
-    # The binary and the resources of the harness stay in its repository, js_test copies only sources of this package
-    no_copy_to_bin = [
-        ":codex",
-        ":codex_files",
-    ],
-    tags = ["no-sandbox"],
-)
+[
+    js_test(
+        name = "codex_sandbox_test" + suffix,
+        size = "medium",
+        data = [
+            "dashql_app.mjs",
+            "fake_openai.mjs",
+            "probes.mjs",
+            ":codex",
+            ":codex_files",
+            "//packages/dashql-cli:dashql",
+        ] + app["data"],
+        entry_point = "codex_sandbox_test.mjs",
+        env = {
+            "DASHQL_BINARY": "$(rootpath //packages/dashql-cli:dashql)",
+            "CODEX_BINARY": "$(rootpath :codex)",
+        } | app["env"],
+        # The binary and the resources of the harness stay in its repository, js_test copies only sources of this package
+        no_copy_to_bin = [
+            ":codex",
+            ":codex_files",
+        ],
+        tags = ["no-sandbox"],
+    )
+    for suffix, app in _DASHQL_APPS.items()
+]
 
 # hyperdb-edge in the harnesses, see docs/wip/hyperdb_edge.md: the compiled command, its describe texts and its skill
 _HYPERDB_EDGE = [
