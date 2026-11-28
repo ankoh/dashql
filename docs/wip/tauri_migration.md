@@ -137,7 +137,8 @@ Decided by the user:
 - An explicit `--smoke-test` argument prints the startup result `__DASHQL_STARTUP__` to stdout:
   `embeddedDatabase === 'hyperdb-wasm'`, `crossOriginIsolated`, and the hook state. Then the app exits. Don't use an
   environment variable for this.
-- `pnpm dev` keeps the Vite dev server (`http://localhost:9002`). Debug builds grant `host` to that origin too.
+- `pnpm dev` keeps the Vite dev server (`http://localhost:9002`). The development build (the cargo feature
+  `dev_origin`, `:app_dev` and `:run_dev`) grants `host` to that origin too.
 
 Tests (Bazel, `target_compatible_with` macOS):
 

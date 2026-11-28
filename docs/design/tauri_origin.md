@@ -92,8 +92,8 @@ The rest follows the same rule of doing the least that is safe:
   update. Everything else goes through the one Tauri command `host`, so the server has nothing worth taking.
   Another program that connects gets the public files of the app and no token is needed.
 - **The port is taken: no window.** The server binds in `setup`, before the webview exists. When the bind fails,
-  the app says that port 47823 is in use and exits. There is no second port, which would mean a new origin. On macOS,
-  the single-instance lock keeps a second DashQL away.
+  the app says that port 47823 is in use and exits. There is no second port, which would mean a new origin, and no
+  lock of its own: a second DashQL fails on the bind the same way.
 - **The hook is added at run time.** wry 0.57.4's navigation delegate has no challenge method. The app adds one to
   the delegate's class with `class_addMethod` (public Objective-C runtime) and sets the delegate again, because WebKit
   records a delegate's methods when the delegate is set. The window starts on `about:blank`, and the first HTTPS load
@@ -108,8 +108,8 @@ Invoke is slow for large results on macOS and iOS: Tauri returns them as a scrip
 
 - The page gets the URL and a token of 32 random bytes, new at every launch, through the op `host.bytes` of invoke.
   The token never leaves the page and the host.
-- The route answers only a request whose `Origin` is the app's or, in debug builds, Vite's (with CORS), and whose
-  `x-dashql-host-token` is the token (compared in constant time). Anything else gets a 403.
+- The route answers only a request whose `Origin` is the app's or, in the development build, Vite's (with CORS), and
+  whose `x-dashql-host-token` is the token (compared in constant time). Anything else gets a 403.
 - Both bodies are a frame: the length of the JSON as a little-endian u32, the JSON (`{op, args}`, then `{ok}` or
   `{error}`), the raw bytes. The ops run in Tauri's runtime with the same checks as over invoke: the folder grants of
   `fs`, the checks of the native proxy.
@@ -147,11 +147,11 @@ All but one of these fail closed. The tests below watch the one that doesn't.
 - Attack test: a wrong pin at start loads nothing. A server swapped mid-session, with another certificate, gets no
   request, while the page starts imports, workers and an engine. The test-only switches (release the port on request)
   exist only under a cargo feature for tests.
-- The smoke and attack tests also run in the iOS simulator (main and nightly). A weekly run on the newest macOS image
-  catches WebKit updates. A real iPhone is checked by hand before each TestFlight build.
+- Runs in the iOS simulator, a weekly run on the newest macOS image and checks on a real iPhone are planned, see
+  phase 5 and "Per WebKit release" of [../wip/tauri_migration.md](../wip/tauri_migration.md).
 
 ## Development
 
 `pnpm dev` keeps the Vite dev server (`http://localhost:9002`), which sends COOP and COEP and is isolated over
-loopback HTTP (E3). Debug builds grant the `host` command to that origin as well; release builds only to
-`https://127.0.0.1:47823`.
+loopback HTTP (E3). The development build (the cargo feature `dev_origin` of `:app_dev`, run by `:run_dev`) grants
+the `host` command to that origin as well; the other builds only to `https://127.0.0.1:47823`.
