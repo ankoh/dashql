@@ -142,7 +142,7 @@ export const TEST_CONNECTION_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 export function testWorkbook(overrides: Partial<WorkbookData> = {}): WorkbookData {
     return {
-        // The current version of the schema of the workbook file, the core writes the same (`storageVersions`)
+        // The current version of the schema of the workbook file, a test of the OPFS backend checks it against the core
         formatVersion: 11,
         workbookId: TEST_WORKBOOK_ID,
         name: 'V2 Workbook',

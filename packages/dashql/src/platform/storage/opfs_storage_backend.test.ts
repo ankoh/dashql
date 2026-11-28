@@ -41,6 +41,11 @@ describe('OPFSStorageBackend V2 flat storage', () => {
         await expect(backend.loadWorkbook('ffffffff-0000-4000-8000-000000000000')).rejects.toMatchObject({ name: 'NotFoundError' });
     });
 
+    it('writes the workbook format of the core', () => {
+        // The schema of the workbook file pins the type of the version, the tests write the version of the core
+        expect(testWorkbook().formatVersion).toBe(dql.storageVersions().formatVersion);
+    });
+
     it('loads the manifest of a workbook', async () => {
         await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         expect(await backend.loadWorkbook(TEST_WORKBOOK_ID)).toEqual(testWorkbook());
