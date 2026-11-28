@@ -12,11 +12,10 @@ import {
     type WorkbookTreeChange,
     type WorkbookTreeFolder,
     changeWorkbookTree,
-    emptyWorkbookTree,
     flattenWorkbookTree,
     folderAt,
     isFolderPathWithin,
-    listWorkbookTreeDirectory,
+    readWorkbookTree,
     sameFolderPath,
 } from './workbook_tree.js';
 
@@ -585,16 +584,8 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     /// Read the workbook tree, as it is stored with the workbooks that it registers twice (`stored`) or with each one where
     /// it comes first
-    private async readTree(stored: boolean = true): Promise<WorkbookTreeFolder> {
-        const root = this.ensureInitialized();
-        let dir: FileSystemDirectoryHandle;
-        try {
-            dir = await root.getDirectoryHandle(STORAGE_WORKBOOK_TREE_FOLDER, { create: false });
-        } catch (error) {
-            if (isNotFound(error)) return emptyWorkbookTree();
-            throw error;
-        }
-        return this.core.readWorkbookTree<WorkbookTreeFolder>(await listWorkbookTreeDirectory(dir), stored);
+    private readTree(stored: boolean = true): Promise<WorkbookTreeFolder> {
+        return readWorkbookTree(this.core, this.ensureInitialized(), stored);
     }
 
     /// Change the workbooks of the tree exclusively. The core returns the folder files that change in the order to write

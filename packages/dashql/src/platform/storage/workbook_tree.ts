@@ -1,5 +1,6 @@
 import type * as app_folder from '@akohn/dashql-jsonschema/app_folder.js';
 import type * as core from '../../core/index.js';
+import { isNotFound } from './directory_files.js';
 
 // The workbook tree: the folders of the sidebar in `workbooktree/`, every directory a folder with a `dashql-folder.json`
 // that lists its workbooks. The core builds the tree of the folder files and decides how a change of its workbooks
@@ -129,15 +130,15 @@ export async function listWorkbookTreeDirectory(dir: FileSystemDirectoryHandle, 
     return listed;
 }
 
-/// Read the workbook tree of a storage root, the empty tree if it has none. A workbook that the tree registers twice is
-/// listed where it comes first.
-export async function readWorkbookTree(instance: core.DashQL, root: FileSystemDirectoryHandle): Promise<WorkbookTreeFolder> {
+/// Read the workbook tree of a storage root, the empty tree if it has none: as it is stored with the workbooks that it
+/// registers twice (`stored`), or with each one where it comes first
+export async function readWorkbookTree(instance: core.DashQL, root: FileSystemDirectoryHandle, stored: boolean = false): Promise<WorkbookTreeFolder> {
     let dir: FileSystemDirectoryHandle;
     try {
         dir = await root.getDirectoryHandle(STORAGE_WORKBOOK_TREE_FOLDER, { create: false });
     } catch (error) {
-        if ((error as DOMException).name === 'NotFoundError') return emptyWorkbookTree();
+        if (isNotFound(error)) return emptyWorkbookTree();
         throw error;
     }
-    return instance.readWorkbookTree<WorkbookTreeFolder>(await listWorkbookTreeDirectory(dir));
+    return instance.readWorkbookTree<WorkbookTreeFolder>(await listWorkbookTreeDirectory(dir), stored);
 }
