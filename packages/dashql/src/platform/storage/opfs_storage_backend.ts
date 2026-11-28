@@ -34,10 +34,8 @@ export const OPFS_WORKBOOK_TREE_LOCK = 'dashql-workbook-tree';
 /// Every per-workbook method is keyed by the bare workbook UUID.
 export class OPFSStorageBackend implements WorkbookRegistryBackend {
     private rootHandle: FileSystemDirectoryHandle | null = null;
-    /// The latest manifest mutation, every read-modify-write of the manifest chains onto it
-    private manifestChain: Promise<void> = Promise.resolve();
-    /// The latest change of the workbook tree, every change of the tree chains onto it
-    private treeChain: Promise<void> = Promise.resolve();
+    /// The latest operation under each web lock, the next operation under the lock chains onto it
+    private readonly lockChains = new Map<string, Promise<void>>();
 
     /// The core decides the names of attachments and folders and how a change of the workbook tree changes its folder
     /// files
@@ -56,7 +54,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     /// The tree is only created once, a deleted folder stays deleted.
     private async createWorkbookTree(): Promise<void> {
         const root = this.ensureInitialized();
-        await this.withTreeLock(async () => {
+        await this.withLock(OPFS_WORKBOOK_TREE_LOCK, async () => {
             try {
                 await root.getDirectoryHandle(STORAGE_WORKBOOK_TREE_FOLDER, { create: false });
             } catch (error) {
@@ -67,33 +65,22 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         });
     }
 
-    /// Run a manifest operation exclusively.
+    /// Run an operation exclusively under a web lock, within this backend and across the tabs that share the OPFS root.
     ///
-    /// Every write of the manifest is a read-modify-write, so concurrent writers (workbook registry
-    /// updates, app settings, connections) would otherwise lose each other's updates. The chain
-    /// serializes the writers of this backend, the web lock serializes them across tabs that share
-    /// the same OPFS root.
-    private withManifestLock<T>(fn: () => Promise<T>): Promise<T> {
+    /// Every write of the manifest is a read-modify-write, so concurrent writers (workbook registry updates, app
+    /// settings, connections) would otherwise lose each other's updates, and a change of the workbook tree reads and
+    /// writes several folder files. The chain serializes the operations of this backend, the web lock those of all tabs.
+    private withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
         const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-        const run = locks != null ? () => locks.request(OPFS_MANIFEST_LOCK, fn) : fn;
-        const result = this.manifestChain.then(run, run);
-        this.manifestChain = result.then(() => { }, () => { });
-        return result;
-    }
-
-    /// Run an operation on the workbook tree exclusively, within this backend and across tabs.
-    /// Changes of the workbook tree read and write several folder files, the lock keeps them consistent.
-    private withTreeLock<T>(fn: () => Promise<T>): Promise<T> {
-        const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-        const run = locks != null ? () => locks.request(OPFS_WORKBOOK_TREE_LOCK, fn) : fn;
-        const result = this.treeChain.then(run, run);
-        this.treeChain = result.then(() => { }, () => { });
+        const run = locks != null ? () => locks.request(name, fn) : fn;
+        const result = (this.lockChains.get(name) ?? Promise.resolve()).then(run, run);
+        this.lockChains.set(name, result.then(() => { }, () => { }));
         return result;
     }
 
     /// Mutate the manifest exclusively. The mutation returns false when nothing changed.
     private mutateManifest(fn: (manifest: StorageManifest) => boolean | void): Promise<void> {
-        return this.withManifestLock(async () => {
+        return this.withLock(OPFS_MANIFEST_LOCK, async () => {
             const root = this.ensureInitialized();
             const manifest = await this.readManifest(root);
             if (fn(manifest) === false) {
@@ -361,7 +348,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         // Step 1: Remove the workbook tree FIRST.
         // This ensures the app won't try to restore workbooks even if the other cleanup fails.
         try {
-            await this.withTreeLock(() => root.removeEntry(STORAGE_WORKBOOK_TREE_FOLDER, { recursive: true }));
+            await this.withLock(OPFS_WORKBOOK_TREE_LOCK, () => root.removeEntry(STORAGE_WORKBOOK_TREE_FOLDER, { recursive: true }));
         } catch (error) {
             if (!isNotFound(error)) {
                 console.warn('Failed to clear the workbook tree:', error);
@@ -369,7 +356,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         }
         try {
             // The cleared storage stays at its storage version
-            await this.withManifestLock(async () => {
+            await this.withLock(OPFS_MANIFEST_LOCK, async () => {
                 const storageVersion = await this.readManifest(root).then(manifest => manifest.storageVersion, () => undefined);
                 await this.writeManifest(root, storageVersion == null ? {} : { storageVersion });
             });
@@ -413,7 +400,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     async loadManifest(): Promise<StorageManifest> {
         const root = this.ensureInitialized();
-        return await this.withManifestLock(() => this.readManifest(root));
+        return await this.withLock(OPFS_MANIFEST_LOCK, () => this.readManifest(root));
     }
 
     async updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
@@ -490,7 +477,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     /// Load the workbook tree. A workbook that the tree registers twice is listed where it comes first.
     async loadWorkbookTree(): Promise<WorkbookTreeFolder> {
-        return await this.withTreeLock(async () => await this.readTree(false));
+        return await this.withLock(OPFS_WORKBOOK_TREE_LOCK, async () => await this.readTree(false));
     }
 
     /// Insert or replace a workbook's registry entry (matched by UUID), without touching files.
@@ -515,7 +502,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     /// Create a folder, its parent must exist
     async createFolder(path: string[]): Promise<void> {
-        await this.withTreeLock(async () => {
+        await this.withLock(OPFS_WORKBOOK_TREE_LOCK, async () => {
             const tree = await this.readTree();
             const name = path[path.length - 1];
             const parent = folderAt(tree, path.slice(0, -1));
@@ -531,7 +518,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     /// Move a folder into another folder under a name, its workbooks and subfolders move with it.
     /// Renaming a folder moves it within its parent.
     async moveFolder(path: string[], parentPath: string[], name: string = path[path.length - 1] ?? ''): Promise<void> {
-        await this.withTreeLock(async () => {
+        await this.withLock(OPFS_WORKBOOK_TREE_LOCK, async () => {
             const tree = await this.readTree();
             const parent = folderAt(tree, parentPath);
             if (path.length === 0 || folderAt(tree, path) == null) {
@@ -564,7 +551,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     /// Delete a folder. Its sessions and the workbooks of its subfolders move to the parent folder, no
     /// workbook is deleted.
     async deleteFolder(path: string[]): Promise<void> {
-        await this.withTreeLock(async () => {
+        await this.withLock(OPFS_WORKBOOK_TREE_LOCK, async () => {
             const tree = await this.readTree(false);
             const folder = folderAt(tree, path);
             if (path.length === 0 || folder == null) {
@@ -592,7 +579,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     /// them: the folders that gain workbooks first, an interruption duplicates a workbook instead of losing it, and the
     /// next change drops the duplicates.
     private async mutateTree(change: WorkbookTreeChange): Promise<void> {
-        await this.withTreeLock(async () => {
+        await this.withLock(OPFS_WORKBOOK_TREE_LOCK, async () => {
             const { writes } = changeWorkbookTree(this.core, await this.readTree(), change);
             for (const write of writes) {
                 await this.writeFolderText(write.path, write.text);
