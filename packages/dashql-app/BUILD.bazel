@@ -211,15 +211,6 @@ _vite_web_deps = [
 ]
 
 vite_bin.vite(
-    name = "reloc",
-    srcs = _vite_web_deps,
-    args = ["build", "--config", "vite.config.generated.mts", "--mode", "reloc", "--outDir", "../reloc"],
-    chdir = "packages/dashql-app",
-    out_dirs = ["reloc"],
-    visibility = ["//visibility:public"],
-)
-
-vite_bin.vite(
     name = "native",
     srcs = _vite_web_deps,
     args = ["build", "--config", "vite.config.generated.mts", "--mode", "native", "--outDir", "../native"],

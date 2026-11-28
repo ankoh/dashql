@@ -45,7 +45,7 @@ bazel build //...
 | Target | Purpose |
 |--------|---------|
 | `//packages/dashql-app:pages` | Web app bundle for Cloudflare Pages |
-| `//packages/dashql-app:reloc` | Web app bundle for native apps |
+| `//packages/dashql-app:native_bundle` | Web app bundle of the desktop apps, Electron and Tauri |
 | `//packages/dashql-org:pages_deploy` | Website and blog (dashql.org, Astro) for Cloudflare Pages |
 | `//packages/dashql:source_package` | `@akohn/dashql`, linked as `//:node_modules/@akohn/dashql`: the bindings of the core module (`src/core`), the `Runtime` facade over the runtime of the core module with its store and the adapters of its platform (`src/runtime`), and the platforms, storage, connector clients and channels and OAuth (`src/platform`), shared by the app and the package on npm, a source package with nothing compiled and the generated Wasm, see `docs/design/dashql_runtime.md` |
 | `//packages/dashql:dep_wasm`, `:dep_flatbuffers` | The generated packages of the core module that the bindings import by path, `@akohn/dashql-wasm` (the wasm-bindgen glue and the Wasm of the core and of the dataflow layout) and `@akohn/dashql-flatbuffers`, in `bazel-bin/packages/dashql/dependencies/` |

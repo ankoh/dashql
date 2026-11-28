@@ -30,9 +30,9 @@ pnpm dev:debug
 
 # We bundle the web app with two routers
 # - '/'-paths for Cloudflare Pages -> :pages
-# - '#/'-paths for native apps -> :reloc
+# - '#/'-paths for the desktop apps -> :native_bundle
 bazel build //packages/dashql-app:pages
-bazel build //packages/dashql-app:reloc
+bazel build //packages/dashql-app:native_bundle
 
 # Astro dev server for the website and blog (dashql.org) on http://localhost:9003.
 # It runs from the node_modules of the workspace, run `pnpm install` once first.

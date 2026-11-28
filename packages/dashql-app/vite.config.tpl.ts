@@ -29,12 +29,11 @@ function loadsWasm(entry: vite.Rollup.OutputChunk, bundle: vite.Rollup.OutputBun
 export default vite.defineConfig(({ mode, command }) => {
     // The renderer of the desktop hosts, Electron and Tauri
     const isNativeBuild = mode === 'native';
-    const isReloc = mode === 'reloc' || isNativeBuild;
     // The coverage build bundles the browser tests like pages, unminified and with source maps, so that the browser
     // test driver can map the V8 coverage back to the TypeScript sources.
     const isCoverageBuild = mode === 'coverage';
     const includesBrowserTests = mode === 'pages' || mode === 'development' || isCoverageBuild;
-    const base = isReloc ? './' : '/';
+    const base = isNativeBuild ? './' : '/';
     const rootDir = process.cwd();
     // The html entry pages live in entrypoints/, the root of Vite, so that they are served and built at the top level:
     // entrypoints/oauth.html is /oauth.html. They reach the sources and the favicons with ../src and ../static. The
@@ -348,7 +347,7 @@ export default vite.defineConfig(({ mode, command }) => {
             'process.env.DASHQL_GIT_COMMIT': JSON.stringify(DASHQL_COMMIT),
             'process.env.HYPERDB_WASM_VERSION': JSON.stringify(HYPERDB_WASM_VERSION),
             'process.env.DASHQL_APP_URL': JSON.stringify(process.env.DASHQL_APP_URL || 'https://dashql.app'),
-            'process.env.DASHQL_RELATIVE_IMPORTS': JSON.stringify(isReloc),
+            'process.env.DASHQL_RELATIVE_IMPORTS': JSON.stringify(isNativeBuild),
         },
         resolve: {
             // The exports of @akohn/dashql and @akohn/dashql-react resolve to their sources, e.g. the Wasm of the core
