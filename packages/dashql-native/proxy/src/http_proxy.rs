@@ -8,8 +8,8 @@ use url::Url;
 use crate::{
     http_stream_manager::HttpStreamManager,
     proxy_headers::{
-        HEADER_NAME_BATCH_BYTES, HEADER_NAME_BATCH_TIMEOUT, HEADER_NAME_ENDPOINT, HEADER_NAME_METHOD, HEADER_NAME_PATH,
-        HEADER_NAME_READ_TIMEOUT, HEADER_PREFIX,
+        require_string_header, require_usize_header, HEADER_NAME_BATCH_BYTES, HEADER_NAME_BATCH_TIMEOUT,
+        HEADER_NAME_ENDPOINT, HEADER_NAME_METHOD, HEADER_NAME_PATH, HEADER_NAME_READ_TIMEOUT, HEADER_PREFIX,
     },
     status::Status,
 };
@@ -25,35 +25,6 @@ struct HttpRequestParams {
     read_timeout: usize,
     /// The headers to forward, i.e. all request headers without the proxy prefix
     headers: HeaderMap<HeaderValue>,
-}
-
-/// Helper to read a string from request headers
-fn require_string_header(headers: &HeaderMap, header_name: &'static str) -> Result<String, Status> {
-    if let Some(header) = headers.get(header_name) {
-        let header = header
-            .to_str()
-            .map_err(|e| Status::HeaderHasInvalidEncoding { header: header_name, message: e.to_string() })?
-            .to_string();
-        Ok(header)
-    } else {
-        Err(Status::HeaderRequiredButMissing { header: header_name })
-    }
-}
-
-/// Helper to read a string from request headers
-fn require_usize_header(headers: &HeaderMap, header_name: &'static str) -> Result<usize, Status> {
-    if let Some(header) = headers.get(header_name) {
-        let header = header
-            .to_str()
-            .map_err(|e| Status::HeaderHasInvalidEncoding { header: header_name, message: e.to_string() })?
-            .to_string();
-        let header: usize = header
-            .parse::<usize>()
-            .map_err(|e| Status::HeaderIsNotAnUsize { header: header_name, message: e.to_string() })?;
-        Ok(header)
-    } else {
-        Err(Status::HeaderRequiredButMissing { header: header_name })
-    }
 }
 
 /// Helper to unpack request parameters

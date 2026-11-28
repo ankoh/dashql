@@ -24,9 +24,7 @@ pub async fn route_proxy_request(mut request: Request<Vec<u8>>) -> Response<Vec<
             (Method::GET, HttpProxyRoute::Stream { stream_id }) => {
                 read_http_server_stream(stream_id, std::mem::take(&mut request)).await
             }
-            (Method::DELETE, HttpProxyRoute::Stream { stream_id }) => {
-                delete_http_server_stream(stream_id, std::mem::take(&mut request)).await
-            }
+            (Method::DELETE, HttpProxyRoute::Stream { stream_id }) => delete_http_server_stream(stream_id).await,
             _ => not_found(format!(
                 "cannot find handler for http proxy route={:?}, method={:?}",
                 request.uri().path(),
@@ -49,7 +47,7 @@ pub async fn route_proxy_request(mut request: Request<Vec<u8>>) -> Response<Vec<
                 read_grpc_server_stream(channel_id, stream_id, std::mem::take(&mut request)).await
             }
             (Method::DELETE, GrpcProxyRoute::ChannelStream { channel_id, stream_id }) => {
-                delete_grpc_server_stream(channel_id, stream_id, std::mem::take(&mut request)).await
+                delete_grpc_server_stream(channel_id, stream_id).await
             }
             _ => not_found(format!(
                 "cannot find handler for grpc proxy route={:?}, method={:?}",

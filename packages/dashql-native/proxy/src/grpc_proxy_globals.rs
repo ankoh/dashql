@@ -29,12 +29,9 @@ lazy_static! {
 #[instrument(skip(req))]
 pub async fn create_grpc_channel(mut req: Request<Vec<u8>>) -> Response<Vec<u8>> {
     match GRPC_PROXY.create_channel(req.headers_mut()).await {
-        Ok(channel_id) => Response::builder()
-            .status(200)
-            .header("X-Custom-Foo", "bar")
-            .header(HEADER_NAME_CHANNEL_ID, channel_id)
-            .body(Vec::new())
-            .unwrap(),
+        Ok(channel_id) => {
+            Response::builder().status(200).header(HEADER_NAME_CHANNEL_ID, channel_id).body(Vec::new()).unwrap()
+        }
         Err(e) => Response::from(&e),
     }
 }
@@ -144,12 +141,8 @@ pub async fn read_grpc_server_stream(
     }
 }
 
-pub async fn delete_grpc_server_stream(
-    channel_id: usize,
-    stream_id: usize,
-    _req: Request<Vec<u8>>,
-) -> Response<Vec<u8>> {
-    match GRPC_PROXY.destroy_server_stream(channel_id, stream_id).await {
+pub async fn delete_grpc_server_stream(channel_id: usize, stream_id: usize) -> Response<Vec<u8>> {
+    match GRPC_PROXY.destroy_server_stream(stream_id).await {
         Ok(()) => Response::builder().status(200).header(HEADER_NAME_CHANNEL_ID, channel_id).body(Vec::new()).unwrap(),
         Err(e) => Response::from(&e),
     }

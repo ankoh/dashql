@@ -1,7 +1,7 @@
 use base64::Engine;
 use http::{header::CONTENT_TYPE, Response, StatusCode};
 use serde::Serialize;
-use std::{collections::HashMap, fmt::Error};
+use std::collections::HashMap;
 
 use crate::proxy_headers::{
     HEADER_NAME_ERROR, HEADER_NAME_GRPC_MESSAGE, HEADER_NAME_GRPC_STATUS, HEADER_NAME_GRPC_STATUS_DETAILS,
@@ -49,68 +49,66 @@ pub struct StatusMessage {
     details: HashMap<&'static str, String>,
 }
 
-impl TryFrom<&Status> for StatusMessage {
-    type Error = std::fmt::Error;
-
-    fn try_from(s: &Status) -> Result<StatusMessage, Error> {
+impl From<&Status> for StatusMessage {
+    fn from(s: &Status) -> StatusMessage {
         match s {
-            Status::HeaderHasInvalidEncoding { header, message } => Ok(StatusMessage {
+            Status::HeaderHasInvalidEncoding { header, message } => StatusMessage {
                 message: "header has an invalid encoding".to_string(),
                 details: HashMap::from_iter([("header", header.to_string()), ("error", message.to_string())]),
-            }),
-            Status::HeaderIsNotAValidEndpoint { header, message } => Ok(StatusMessage {
+            },
+            Status::HeaderIsNotAValidEndpoint { header, message } => StatusMessage {
                 message: "header is not a valid endpoint".to_string(),
                 details: HashMap::from_iter([("header", header.to_string()), ("error", message.to_string())]),
-            }),
-            Status::HeaderRequiredButMissing { header } => Ok(StatusMessage {
+            },
+            Status::HeaderRequiredButMissing { header } => StatusMessage {
                 message: "header is missing".to_string(),
                 details: HashMap::from_iter([("header", header.to_string())]),
-            }),
-            Status::HeaderIsNotAnUsize { header, message } => Ok(StatusMessage {
+            },
+            Status::HeaderIsNotAnUsize { header, message } => StatusMessage {
                 message: "header is not an unsigned integer".to_string(),
                 details: HashMap::from_iter([("header", header.to_string()), ("error", message.to_string())]),
-            }),
-            Status::HeaderPathIsInvalid { header, path, message } => Ok(StatusMessage {
+            },
+            Status::HeaderPathIsInvalid { header, path, message } => StatusMessage {
                 message: "header stores invalid path".to_string(),
                 details: HashMap::from_iter([
                     ("header", header.to_string()),
                     ("path", path.to_string()),
                     ("error", message.to_string()),
                 ]),
-            }),
-            Status::HttpEndpointIsInvalid { header, endpoint, message } => Ok(StatusMessage {
+            },
+            Status::HttpEndpointIsInvalid { header, endpoint, message } => StatusMessage {
                 message: "header stores invalid endpoint".to_string(),
                 details: HashMap::from_iter([
                     ("header", header.to_string()),
                     ("endpoint", endpoint.to_string()),
                     ("error", message.to_string()),
                 ]),
-            }),
-            Status::HttpMethodIsInvalid { header, method, message } => Ok(StatusMessage {
+            },
+            Status::HttpMethodIsInvalid { header, method, message } => StatusMessage {
                 message: "header stores invalid method".to_string(),
                 details: HashMap::from_iter([
                     ("header", header.to_string()),
                     ("method", method.to_string()),
                     ("error", message.to_string()),
                 ]),
-            }),
-            Status::GrpcChannelIdIsUnknown { channel_id } => Ok(StatusMessage {
+            },
+            Status::GrpcChannelIdIsUnknown { channel_id } => StatusMessage {
                 message: "gRPC channel id is unknown".to_string(),
                 details: HashMap::from_iter([("channel", channel_id.to_string())]),
-            }),
-            Status::GrpcEndpointConnectFailed { message } => Ok(StatusMessage {
+            },
+            Status::GrpcEndpointConnectFailed { message } => StatusMessage {
                 message: format!("connecting to gRPC endpoint failed"),
                 details: HashMap::from_iter([("error", message.to_string())]),
-            }),
-            Status::GrpcTlsConfigInvalid { message } => Ok(StatusMessage {
+            },
+            Status::GrpcTlsConfigInvalid { message } => StatusMessage {
                 message: "gRPC tls config is invalid".to_string(),
                 details: HashMap::from_iter([("error", message.to_string())]),
-            }),
-            Status::GrpcCallFailed { status } => Ok(StatusMessage {
+            },
+            Status::GrpcCallFailed { status } => StatusMessage {
                 message: "gRPC call failed".to_string(),
                 details: HashMap::from_iter([("code", status.code().to_string()), ("error", status.to_string())]),
-            }),
-            Status::GrpcStreamReadFailed { channel_id, stream_id, element, status } => Ok(StatusMessage {
+            },
+            Status::GrpcStreamReadFailed { channel_id, stream_id, element, status } => StatusMessage {
                 message: "reading from gRPC stream failed".to_string(),
                 details: HashMap::from_iter([
                     (
@@ -126,51 +124,51 @@ impl TryFrom<&Status> for StatusMessage {
                     ("code", status.code().to_string()),
                     ("error", status.to_string()),
                 ]),
-            }),
-            Status::GrpcStreamReadTimedOut { channel_id, stream_id } => Ok(StatusMessage {
+            },
+            Status::GrpcStreamReadTimedOut { channel_id, stream_id } => StatusMessage {
                 message: "reading from gRPC stream timed out".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string()), ("channel", channel_id.to_string())]),
-            }),
-            Status::GrpcStreamIsUnknown { channel_id, stream_id } => Ok(StatusMessage {
+            },
+            Status::GrpcStreamIsUnknown { channel_id, stream_id } => StatusMessage {
                 message: "gRPC stream is unknown".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string()), ("channel", channel_id.to_string())]),
-            }),
-            Status::GrpcStreamClosed { channel_id, stream_id } => Ok(StatusMessage {
+            },
+            Status::GrpcStreamClosed { channel_id, stream_id } => StatusMessage {
                 message: "gRPC stream is closed".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string()), ("channel", channel_id.to_string())]),
-            }),
-            Status::HttpRequestFailed { stream_id, error } => Ok(StatusMessage {
+            },
+            Status::HttpRequestFailed { stream_id, error } => StatusMessage {
                 message: "http request failed".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string()), ("error", error.to_string())]),
-            }),
-            Status::HttpStreamReadFailed { stream_id, error } => Ok(StatusMessage {
+            },
+            Status::HttpStreamReadFailed { stream_id, error } => StatusMessage {
                 message: "reading chunk from http stream failed".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string()), ("error", error.to_string())]),
-            }),
-            Status::HttpStreamReadTimedOut { stream_id } => Ok(StatusMessage {
+            },
+            Status::HttpStreamReadTimedOut { stream_id } => StatusMessage {
                 message: "reading from http stream timed out".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string())]),
-            }),
-            Status::HttpStreamIsUnknown { stream_id } => Ok(StatusMessage {
+            },
+            Status::HttpStreamIsUnknown { stream_id } => StatusMessage {
                 message: "http stream is unknown".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string())]),
-            }),
-            Status::HttpStreamClosed { stream_id } => Ok(StatusMessage {
+            },
+            Status::HttpStreamClosed { stream_id } => StatusMessage {
                 message: "http stream is closed".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string())]),
-            }),
-            Status::HttpStreamFailed { stream_id, error } => Ok(StatusMessage {
+            },
+            Status::HttpStreamFailed { stream_id, error } => StatusMessage {
                 message: "http stream failed".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string()), ("error", error.to_string())]),
-            }),
-            Status::HttpClientConfigInvalid { message } => Ok(StatusMessage {
+            },
+            Status::HttpClientConfigInvalid { message } => StatusMessage {
                 message: format!("http client config is invalid"),
                 details: HashMap::from_iter([("error", message.to_string())]),
-            }),
-            Status::HttpUrlIsInvalid { message } => Ok(StatusMessage {
+            },
+            Status::HttpUrlIsInvalid { message } => StatusMessage {
                 message: format!("http url is invalid"),
                 details: HashMap::from_iter([("error", message.to_string())]),
-            }),
+            },
         }
     }
 }
@@ -178,31 +176,29 @@ impl TryFrom<&Status> for StatusMessage {
 impl From<&Status> for StatusCode {
     fn from(status: &Status) -> StatusCode {
         match status {
-            Status::GrpcCallFailed { status: _ } => StatusCode::BAD_REQUEST,
-            Status::GrpcChannelIdIsUnknown { channel_id: _ } => StatusCode::NOT_FOUND,
-            Status::GrpcEndpointConnectFailed { message: _ } => StatusCode::BAD_REQUEST,
-            Status::GrpcTlsConfigInvalid { message: _ } => StatusCode::BAD_REQUEST,
-            Status::GrpcStreamClosed { channel_id: _, stream_id: _ } => StatusCode::BAD_REQUEST,
-            Status::GrpcStreamIsUnknown { channel_id: _, stream_id: _ } => StatusCode::NOT_FOUND,
-            Status::GrpcStreamReadFailed { channel_id: _, stream_id: _, element: _, status: _ } => {
-                StatusCode::BAD_REQUEST
-            }
-            Status::GrpcStreamReadTimedOut { channel_id: _, stream_id: _ } => StatusCode::BAD_REQUEST,
-            Status::HeaderHasInvalidEncoding { header: _, message: _ } => StatusCode::BAD_REQUEST,
-            Status::HeaderIsNotAValidEndpoint { header: _, message: _ } => StatusCode::BAD_REQUEST,
-            Status::HeaderIsNotAnUsize { header: _, message: _ } => StatusCode::BAD_REQUEST,
-            Status::HeaderPathIsInvalid { header: _, path: _, message: _ } => StatusCode::BAD_REQUEST,
-            Status::HeaderRequiredButMissing { header: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpClientConfigInvalid { message: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpEndpointIsInvalid { header: _, endpoint: _, message: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpMethodIsInvalid { header: _, method: _, message: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpRequestFailed { stream_id: _, error: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpStreamClosed { stream_id: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpStreamFailed { stream_id: _, error: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpStreamIsUnknown { stream_id: _ } => StatusCode::NOT_FOUND,
-            Status::HttpStreamReadFailed { stream_id: _, error: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpStreamReadTimedOut { stream_id: _ } => StatusCode::BAD_REQUEST,
-            Status::HttpUrlIsInvalid { message: _ } => StatusCode::BAD_REQUEST,
+            Status::GrpcCallFailed { .. } => StatusCode::BAD_REQUEST,
+            Status::GrpcChannelIdIsUnknown { .. } => StatusCode::NOT_FOUND,
+            Status::GrpcEndpointConnectFailed { .. } => StatusCode::BAD_REQUEST,
+            Status::GrpcTlsConfigInvalid { .. } => StatusCode::BAD_REQUEST,
+            Status::GrpcStreamClosed { .. } => StatusCode::BAD_REQUEST,
+            Status::GrpcStreamIsUnknown { .. } => StatusCode::NOT_FOUND,
+            Status::GrpcStreamReadFailed { .. } => StatusCode::BAD_REQUEST,
+            Status::GrpcStreamReadTimedOut { .. } => StatusCode::BAD_REQUEST,
+            Status::HeaderHasInvalidEncoding { .. } => StatusCode::BAD_REQUEST,
+            Status::HeaderIsNotAValidEndpoint { .. } => StatusCode::BAD_REQUEST,
+            Status::HeaderIsNotAnUsize { .. } => StatusCode::BAD_REQUEST,
+            Status::HeaderPathIsInvalid { .. } => StatusCode::BAD_REQUEST,
+            Status::HeaderRequiredButMissing { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpClientConfigInvalid { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpEndpointIsInvalid { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpMethodIsInvalid { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpRequestFailed { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpStreamClosed { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpStreamFailed { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpStreamIsUnknown { .. } => StatusCode::NOT_FOUND,
+            Status::HttpStreamReadFailed { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpStreamReadTimedOut { .. } => StatusCode::BAD_REQUEST,
+            Status::HttpUrlIsInvalid { .. } => StatusCode::BAD_REQUEST,
         }
     }
 }
@@ -248,13 +244,9 @@ fn grpc_error_response(s: &Status, status: &tonic::Status, body: Vec<u8>) -> Res
 
 impl From<&Status> for Response<Vec<u8>> {
     fn from(s: &Status) -> Response<Vec<u8>> {
-        let mut body: Vec<u8> = Vec::new();
-        if let Ok(status_msg) = StatusMessage::try_from(s) {
-            body = serde_json::to_vec(&status_msg).unwrap_or_default();
-        }
+        let body = serde_json::to_vec(&StatusMessage::from(s)).unwrap_or_default();
         match &s {
-            Status::GrpcCallFailed { ref status }
-            | Status::GrpcStreamReadFailed { channel_id: _, stream_id: _, element: _, ref status } => {
+            Status::GrpcCallFailed { ref status } | Status::GrpcStreamReadFailed { ref status, .. } => {
                 grpc_error_response(s, status, body)
             }
             _ => Response::builder()

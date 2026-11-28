@@ -33,6 +33,7 @@ use crate::proxy_headers::HEADER_NAME_TLS_CACERTS;
 use crate::proxy_headers::HEADER_NAME_TLS_CLIENT_CERT;
 use crate::proxy_headers::HEADER_NAME_TLS_CLIENT_KEY;
 use crate::proxy_headers::HEADER_PREFIX;
+use crate::proxy_headers::{require_string_header, require_usize_header};
 use crate::status::Status;
 
 /// The TLS settings of a gRPC channel, read from the proxy request headers
@@ -213,35 +214,6 @@ fn read_channel_params(headers: &mut HeaderMap) -> Result<GrpcChannelParams, Sta
     Ok(GrpcChannelParams { endpoint, tls: tls_config })
 }
 
-/// Helper to read a string from request headers
-fn require_string_header(headers: &HeaderMap, header_name: &'static str) -> Result<String, Status> {
-    if let Some(header) = headers.get(header_name) {
-        let header = header
-            .to_str()
-            .map_err(|e| Status::HeaderHasInvalidEncoding { header: header_name, message: e.to_string() })?
-            .to_string();
-        Ok(header)
-    } else {
-        Err(Status::HeaderRequiredButMissing { header: header_name })
-    }
-}
-
-/// Helper to read a string from request headers
-fn require_usize_header(headers: &HeaderMap, header_name: &'static str) -> Result<usize, Status> {
-    if let Some(header) = headers.get(header_name) {
-        let header = header
-            .to_str()
-            .map_err(|e| Status::HeaderHasInvalidEncoding { header: header_name, message: e.to_string() })?
-            .to_string();
-        let header: usize = header
-            .parse::<usize>()
-            .map_err(|e| Status::HeaderIsNotAnUsize { header: header_name, message: e.to_string() })?;
-        Ok(header)
-    } else {
-        Err(Status::HeaderRequiredButMissing { header: header_name })
-    }
-}
-
 impl GrpcProxy {
     /// Create a channel
     pub async fn create_channel(&self, headers: &mut HeaderMap) -> Result<usize, Status> {
@@ -348,8 +320,7 @@ impl GrpcProxy {
         stream_id: usize,
         headers: &mut HeaderMap,
     ) -> Result<GrpcServerStreamBatch, Status> {
-        // We don't need the channel id to resolve the stream today since the stream id is unique across all channels.
-        // We still check if the channel id exists so that we can still maintain streams per channel later.
+        // The stream id is unique across all channels, a stream of an unknown channel is still refused
         if self.channels.read().unwrap().get(&channel_id).is_none() {
             return Err(Status::GrpcChannelIdIsUnknown { channel_id });
         }
@@ -368,8 +339,8 @@ impl GrpcProxy {
         Ok(read_result)
     }
 
-    /// Destroy a result steram
-    pub async fn destroy_server_stream(&self, _channel_id: usize, stream_id: usize) -> Result<(), Status> {
+    /// Destroy a result stream
+    pub async fn destroy_server_stream(&self, stream_id: usize) -> Result<(), Status> {
         self.streams.destroy_server_stream(stream_id).await;
         Ok(())
     }

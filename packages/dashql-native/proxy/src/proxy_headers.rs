@@ -1,3 +1,7 @@
+use http::HeaderMap;
+
+use crate::status::Status;
+
 pub const HEADER_PREFIX: &'static str = "dashql-";
 pub const HEADER_NAME_METHOD: &'static str = "dashql-method";
 pub const HEADER_NAME_ENDPOINT: &'static str = "dashql-endpoint";
@@ -22,3 +26,16 @@ pub const HEADER_NAME_GRPC_MESSAGE: &'static str = "dashql-grpc-message";
 /// trailer (the gRPC richer error model). Carries Hyper's `ErrorInfo`.
 pub const HEADER_NAME_GRPC_STATUS_DETAILS: &'static str = "dashql-grpc-status-details-bin";
 pub const HEADER_NAME_ERROR: &'static str = "dashql-error";
+
+/// A header that the request must have, as text
+pub fn require_string_header(headers: &HeaderMap, header: &'static str) -> Result<String, Status> {
+    let value = headers.get(header).ok_or(Status::HeaderRequiredButMissing { header })?;
+    let value = value.to_str().map_err(|e| Status::HeaderHasInvalidEncoding { header, message: e.to_string() })?;
+    Ok(value.to_string())
+}
+
+/// A header that the request must have, as a number
+pub fn require_usize_header(headers: &HeaderMap, header: &'static str) -> Result<usize, Status> {
+    let value = require_string_header(headers, header)?;
+    value.parse().map_err(|e: std::num::ParseIntError| Status::HeaderIsNotAnUsize { header, message: e.to_string() })
+}

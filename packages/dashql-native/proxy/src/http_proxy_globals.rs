@@ -60,7 +60,7 @@ pub async fn read_http_server_stream(stream_id: usize, req: Request<Vec<u8>>) ->
     }
 }
 
-pub async fn delete_http_server_stream(stream_id: usize, _req: Request<Vec<u8>>) -> Response<Vec<u8>> {
+pub async fn delete_http_server_stream(stream_id: usize) -> Response<Vec<u8>> {
     match HTTP_PROXY.destroy_server_stream(stream_id).await {
         Ok(()) => Response::builder().status(200).body(Vec::new()).unwrap(),
         Err(e) => Response::from(&e),
