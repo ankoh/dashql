@@ -793,15 +793,11 @@ fn prepares_the_write_of_a_bundle() {
         vec![DataFileData { name: "d.parquet".into(), bytes: vec![1] }],
     );
     let target = "99999999-8888-4777-8666-555555555555";
-    let options = WorkbookBundleWriteOptions {
-        target_workbook_id: Some(target.into()),
-        suffix_name_with_copy: true,
-        target_is_fresh: true,
-    };
+    let options = WorkbookBundleWriteOptions { target_workbook_id: Some(target.into()), target_is_fresh: true };
     let write = prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &options).unwrap();
     assert_eq!(write.workbook_id, target);
     assert_eq!(write.workbook.workbook_id, target);
-    assert_eq!(write.workbook.name.as_deref(), Some("Sales (copy)"));
+    assert_eq!(write.workbook.name.as_deref(), Some(" Sales "));
     assert_eq!(write.workbook.workbook_path, None);
     assert!(write.rollback_on_failure);
     assert_eq!(write.workbook.scripts, vec![script("01_query.sql", TEST_CONNECTION_ID)]);

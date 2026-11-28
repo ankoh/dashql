@@ -1184,11 +1184,8 @@ impl Writer<'_> {
         fresh: bool,
         report: bool,
     ) -> Result<(), HostError> {
-        let options = WorkbookBundleWriteOptions {
-            target_workbook_id: Some(target.to_string()),
-            suffix_name_with_copy: false,
-            target_is_fresh: fresh,
-        };
+        let options =
+            WorkbookBundleWriteOptions { target_workbook_id: Some(target.to_string()), target_is_fresh: fresh };
         let write = prepare_workbook_bundle_write(bundle, StorageType::Opfs, &options).map_err(format_error)?;
         let written = async {
             let workbook = JsonValue(write.workbook.to_json()).to_js().map_err(|e| HostError::new(e.to_string()))?;

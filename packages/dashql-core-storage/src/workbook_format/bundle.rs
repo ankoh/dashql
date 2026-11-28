@@ -379,8 +379,6 @@ pub fn filter_invalid_workbook_catalogs(
 pub struct WorkbookBundleWriteOptions {
     /// The id of the written workbook, the id of the bundle without one
     pub target_workbook_id: Option<String>,
-    /// Add " (copy)" to a nonblank name, for an explicit Create-new
-    pub suffix_name_with_copy: bool,
     /// The target didn't exist before the write, a failed write may remove it
     pub target_is_fresh: bool,
 }
@@ -428,11 +426,6 @@ pub fn prepare_workbook_bundle_write<B>(
         workbook.workbook_path = None;
         workbook.storage_type = None;
         workbook.native_path = None;
-    }
-    if options.suffix_name_with_copy {
-        if let Some(name) = workbook.name.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
-            workbook.name = Some(format!("{name} (copy)"));
-        }
     }
     Ok(WorkbookBundleWrite { workbook_id, workbook, rollback_on_failure: options.target_is_fresh })
 }
