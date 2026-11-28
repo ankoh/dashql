@@ -21,7 +21,7 @@ export interface ElectronUpdater {
 }
 
 /// Does a feed offer the handoff to the Tauri app? The file is there once a release of the Tauri app takes over the
-/// channel (tools/pack, `--tauri-handoff`).
+/// channel (tools/pack, `--tauri-handoff-zip-path`).
 async function feedHasHandoff(feedUrl: string): Promise<boolean> {
     try {
         const response = await net.fetch(`${feedUrl}/${HANDOFF_MANIFEST}`, {method: "HEAD", cache: "no-store"});
