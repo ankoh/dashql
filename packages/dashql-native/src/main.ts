@@ -18,7 +18,7 @@ import {HANDOFF_FOLDER, HandoffFolder} from "./handoff.js";
 import {GrpcTestServer, GRPC_TEST_REQUEST, GRPC_TEST_STREAM_BODY, GRPC_TEST_UNARY_RESPONSE} from "./grpc_test_server.js";
 import {NativeProxyService, type NativeProxyRequest} from "./native_proxy.js";
 import {OAuthLoopbackServer} from "./oauth_loopback.js";
-import {createElectronUpdater, type ElectronUpdater} from "./updater.js";
+import {createElectronUpdater, createHandoffTestUpdater, type ElectronUpdater} from "./updater.js";
 
 protocol.registerSchemesAsPrivileged([
     {
@@ -106,10 +106,12 @@ async function handleAppRequest(request: Request): Promise<Response> {
     }
 }
 
-type RendererTestMode = "startup" | null;
+type RendererTestMode = "startup" | "handoff" | null;
 
 function rendererTestMode(): RendererTestMode {
     if (process.argv.includes("--startup-smoke-test")) return "startup";
+    // A packaged app never fakes its updates
+    if (process.argv.includes("--handoff-export-test") && !app.isPackaged) return "handoff";
     return null;
 }
 
@@ -220,6 +222,34 @@ async function runStartupSmokeTest(window: BrowserWindow): Promise<void> {
         result.embeddedDatabase === "hyperdb-wasm" && runtime.crossOriginIsolated &&
         runtime.electronBridge;
     app.exit(passed ? 0 : 1);
+}
+
+/// The export of the handoff test (packages/dashql-tauri/tests/handoff_test.rs): the page runs the script of
+/// `DASHQL_HANDOFF_TEST_SCRIPT`, which fills and lists its storage, then relaunches through the version overlay as a
+/// user does. The updater of the test reports a downloaded update to the Tauri app, so the page copies its storage into
+/// the handoff folder before the install, which quits with 0. A refused install leaves the app running into the timeout.
+async function runHandoffExportTest(window: BrowserWindow): Promise<void> {
+    setTimeout(() => {
+        console.error("The handoff test timed out");
+        app.exit(1);
+    }, 240000).unref();
+    await waitForRendererResult(window, `globalThis.__DASHQL_STARTUP__?.status === "ready" ? true : undefined`);
+    const script = process.env.DASHQL_HANDOFF_TEST_SCRIPT ?? "return null;";
+    const result: unknown = await window.webContents.executeJavaScript(`(async () => { ${script} })()`);
+    console.log(`__DASHQL_HANDOFF_SCRIPT__ ${JSON.stringify(result)}`);
+    await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+        const deadline = Date.now() + 60000;
+        const button = (text) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(text));
+        const poll = () => {
+            const relaunch = button("Relaunch");
+            if (relaunch !== undefined) { relaunch.click(); resolve(true); return; }
+            const version = button("Version ");
+            if (version !== undefined && !version.dataset.handoffTestClicked) { version.dataset.handoffTestClicked = "1"; version.click(); }
+            if (Date.now() >= deadline) reject(new Error("The version overlay offers no relaunch"));
+            else setTimeout(poll, 200);
+        };
+        poll();
+    })`);
 }
 
 async function runNativeAddonTest(): Promise<void> {
@@ -754,7 +784,12 @@ if (!hasSingleInstanceLock) {
             return;
         }
         const testMode = rendererTestMode();
-        if (app.isPackaged || process.env.DASHQL_ENABLE_DEV_UPDATES) {
+        if (testMode === "handoff") {
+            updater = createHandoffTestUpdater(app.getVersion(), () => {
+                console.log("__DASHQL_HANDOFF_INSTALL__");
+                app.exit(0);
+            });
+        } else if (app.isPackaged || process.env.DASHQL_ENABLE_DEV_UPDATES) {
             updater = createElectronUpdater(app.getVersion(), () => mainWindow);
         }
         nativeProxy = startNativeProxy();
@@ -763,6 +798,8 @@ if (!hasSingleInstanceLock) {
         if (testMode === null) void updater?.check().catch((error) => console.error("Update check failed", error));
         if (testMode === "startup") {
             await runStartupSmokeTest(window);
+        } else if (testMode === "handoff") {
+            await runHandoffExportTest(window);
         }
     }).catch((error) => {
         console.error(error);

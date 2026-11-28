@@ -272,7 +272,7 @@ rust_test(
 )
 
 # The handoff from the Electron app in the real app: the second start imports the files of the first from the handoff
-# folder (tests/handoff_test.rs)
+# folder, and the Tauri app imports what the real Electron app exported (tests/handoff_test.rs)
 rust_test(
     name = "handoff_test",
     size = "large",
@@ -284,9 +284,11 @@ rust_test(
     data = [
         ":app_test",
         "//packages/dashql-app:native_bundle",
+        "//packages/dashql-native:handoff_export_test",
     ],
     edition = "2021",
     env = {
+        "DASHQL_ELECTRON_HANDOFF": "$(rootpath //packages/dashql-native:handoff_export_test)",
         "DASHQL_TAURI_APP": "$(rootpath :app_test)",
         "DASHQL_TAURI_RENDERER": "$(rootpath //packages/dashql-app:native_bundle)",
     },

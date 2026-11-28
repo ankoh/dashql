@@ -159,6 +159,25 @@ sh_binary(
     visibility = ["//visibility:public"],
 )
 
+# The export of the handoff to the Tauri app, run by //packages/dashql-tauri:handoff_test
+sh_binary(
+    name = "handoff_export_test",
+    srcs = ["scripts/run_electron.sh"],
+    args = ["--handoff-export-test"],
+    data = [
+        ":compile",
+        ":package.json",
+        ":preload",
+        "//:node_modules/electron",
+        "//packages/dashql-app:native_bundle",
+        "//packages/dashql-cli:dashql",
+        "//packages/dashql-native/proxy:addon",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = ["//packages/dashql-tauri:__pkg__"],
+)
+
 sh_test(
     name = "native_addon_utility_test",
     size = "medium",

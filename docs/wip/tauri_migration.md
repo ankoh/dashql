@@ -71,8 +71,8 @@ Rules of the work:
   until phase 3. An unsigned build has no feed, publish.yml leaves it out.
 - **Phase 2, open:** the first signed run of CI (the keychain import is untested outside of it), then an update from
   one published Tauri build to the next.
-- **Phase 3, done in code:** the handoff, see below. Open: the end-to-end test on signed builds and the switch of
-  `handoff_electron`.
+- **Phase 3, done in code:** the handoff, see below, tested from the real Electron app to the real Tauri app on
+  unsigned builds. Open: the Squirrel swap on signed builds and the switch of `handoff_electron`.
 
 ## Why, in short
 
@@ -235,9 +235,10 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
 
 - **The decision in the core.** `workbook_format/handoff.rs` of `dashql-core-storage` (bindings `planHandoffExport`,
   `planHandoffImport`) decides which files go and whether to import. The tree of `storage_root.ts` goes, without
-  `instances/`, `exports/`, `tests/`, `logs/`, the instance folders `dashql-workbook-<uuid>/` of earlier versions and
-  the `.crswap` files of Chromium. The marker `complete.json` (`format`, `appVersion`, `storageVersion`, the files with their sizes) is written
-  last. An import needs a marker and no manifest in the OPFS. It refuses a newer `format`, a newer `storageVersion` and
+  `instances/`, `exports/`, `tests/`, `logs/`, the instance folders `dashql-workbook-<uuid>/` of earlier versions,
+  the `.crswap` files of Chromium and the stored results `workbooks/<id>/results/`: they can be large, and a script
+  without its result runs again. The marker `complete.json` (`format`, `appVersion`, `storageVersion`, the files with
+  their sizes) is written last. An import needs a marker and no manifest in the OPFS. It refuses a newer `format`, a newer `storageVersion` and
   a path it wouldn't export, and it writes `dashql-manifest.json` last, so a broken import starts over.
 - **Electron N**, the handoff release, ships normally first. Before each check its updater asks for
   `channels/<ch>/macos/<arch>/handoff-mac.yml` with a HEAD request. If the file is there, the updater reads it (channel
@@ -270,10 +271,13 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
 
 Done in code: the core, both hosts, the page, pack and publish.yml, with unit tests (`dashql-core-storage`,
 `//packages/dashql:test_platform_node` with `node_storage_handoff.node.test.ts`, `dashql-native` `handoff.test.ts`,
-`dashql-tauri` `handoff.rs`, `tauri_bridge.test.ts`, `app_ownership_gate.test.tsx`, `//tools/pack:test`). Open: done
-when an Electron profile with workbooks, a native folder and an agent conversation comes out the same in the Tauri app.
-Test it on signed builds, from N and from N-2 (two hops), then turn on `handoff_electron` for `latest`, later for
-`stable`.
+`dashql-tauri` `handoff.rs`, `tauri_bridge.test.ts`, `app_ownership_gate.test.tsx`, `//tools/pack:test`).
+`//packages/dashql-tauri:handoff_test` runs both real apps on one data folder: the Electron app
+(`--handoff-export-test`, unpackaged only, an updater that reports a downloaded handoff) fills its storage with a
+file of several chunks and a stored result, relaunches through the version overlay and copies the storage; the Tauri
+app then has every file with the same bytes but the result, the grant of a native folder and the files of the agents.
+Open: the Squirrel swap, which needs signed builds, from N and from N-2 (two hops), then turn on `handoff_electron`
+for `latest`, later for `stable`.
 
 ## Phase 4: delete Electron
 

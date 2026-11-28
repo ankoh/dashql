@@ -31,6 +31,18 @@ async function feedHasHandoff(feedUrl: string): Promise<boolean> {
     }
 }
 
+/// The updater of the handoff test (--handoff-export-test): an update to the Tauri app is downloaded, the install only
+/// calls `onInstall`. The page takes the path of a user, the Relaunch of the version overlay copies its storage.
+export function createHandoffTestUpdater(currentVersion: string, onInstall: () => void): ElectronUpdater {
+    const status: UpdateStatus = {status: "downloaded", channel: channelOf(currentVersion), version: "0.0.0-handoff-test", handoff: true};
+    return {
+        check: async () => status,
+        download: async () => {},
+        getStatus: () => status,
+        install: onInstall,
+    };
+}
+
 export function createElectronUpdater(
     currentVersion: string,
     window: () => BrowserWindow | null,
