@@ -5,7 +5,7 @@ onlyBuiltDependencies:
   - electron
   - electron-winstaller
 minimumReleaseAgeExclude:
-  - hyperdb-wasm@0.0.27499-dev.wasm.g2c696bfb || 0.0.27500-dev.wasm.g04a478aa
+  - hyperdb-wasm@0.0.27499-dev.wasm.g2c696bfb || 0.0.27500-dev.wasm.g04a478aa || 0.0.27502-dev.wasm.g45eb2f3d
 allowBuilds:
   '@parcel/watcher': true
   electron: true
