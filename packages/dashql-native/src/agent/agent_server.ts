@@ -30,6 +30,9 @@ export interface AgentCallHandler {
 /// The largest request, the text of a script that `edit` passes included
 export const MAX_CALL_BYTES = 16 * 1024 * 1024;
 
+/// A call that is too large is still read up to this size, so that its command gets the answer and not a reset
+const MAX_DRAINED_BYTES = 4 * MAX_CALL_BYTES;
+
 /// The server, see AgentServer.start
 export class AgentServer {
     readonly url: string;
@@ -74,27 +77,39 @@ export class AgentServer {
     }
 
     #handle(handler: AgentCallHandler, request: IncomingMessage, response: ServerResponse): void {
-        const fail = (status: number, message: string) => {
+        const answer = (status: number, message: string) => {
             if (response.headersSent) return;
             response.writeHead(status, {"content-type": "text/plain; charset=utf-8", "connection": "close"});
             response.end(message);
+        };
+        // Answer once the body was read: closing the connection while the command still sends it, e.g. a call that is
+        // too large, resets it, and the command sees the reset instead of the answer
+        const fail = (status: number, message: string) => {
+            if (response.headersSent) return;
+            if (request.complete) return answer(status, message);
+            let drained = 0;
+            request.on("data", (chunk: Buffer) => {
+                drained += chunk.length;
+                if (drained > MAX_DRAINED_BYTES) answer(status, message);
+            });
+            request.once("end", () => answer(status, message));
             request.resume();
         };
         const pathname = (request.url ?? "").split("?")[0];
         if (request.method !== "POST" || pathname !== "/v1/call") return fail(404, "Not found");
         if (!this.#authorized(request)) return fail(401, "The token of the session is wrong, the app was restarted: ask the question again");
         const length = Number(request.headers["content-length"] ?? "0");
+        if (length > MAX_DRAINED_BYTES) return answer(413, "The call is too large");
         if (length > MAX_CALL_BYTES) return fail(413, "The call is too large");
         const chunks: Buffer[] = [];
         let size = 0;
-        let tooLarge = false;
         request.on("data", (chunk: Buffer) => {
             size += chunk.length;
-            if (size > MAX_CALL_BYTES) tooLarge = true;
-            else chunks.push(chunk);
+            if (size > MAX_DRAINED_BYTES) answer(413, "The call is too large");
+            else if (size <= MAX_CALL_BYTES) chunks.push(chunk);
         });
         request.on("end", () => {
-            if (tooLarge) return fail(413, "The call is too large");
+            if (size > MAX_CALL_BYTES) return fail(413, "The call is too large");
             const call = parseCall(Buffer.concat(chunks).toString("utf8"));
             if (typeof call === "string") return fail(400, call);
             if (!handler.accepts(call.workbookId)) return fail(409, "DashQL runs no question on this workbook");
