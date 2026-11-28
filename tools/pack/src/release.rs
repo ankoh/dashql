@@ -304,6 +304,18 @@ impl Release {
                     &pub_date,
                     &mut release.file_uploads,
                 )?;
+                // Offer Tauri for new installs only once the channel can migrate existing Electron installs.
+                let dmg_name = file_name(&tauri.dmg_path)?;
+                release.release_metadata.bundles = vec![Bundle {
+                    url: format!("{}/{}/{}", args.remote_base_url, remote_paths.release_directory, dmg_name),
+                    signature: None,
+                    name: dmg_name,
+                    bundle_type: BundleType::Dmg,
+                    targets: vec![
+                        BundleTarget { platform: Platform::Darwin, arch: Architecture::Aarch64 },
+                        BundleTarget { platform: Platform::Darwin, arch: Architecture::X86_64 },
+                    ],
+                }];
             }
         }
 
@@ -533,6 +545,8 @@ mod tests {
         let release = Release::build(args).await.unwrap();
         assert!(release.electron_handoff_manifests.is_empty());
         assert!(!release.file_uploads.keys().any(|key| key.ends_with(".zip") && key.contains("universal")));
+        assert_eq!(release.release_metadata.bundles.len(), 2);
+        assert!(release.release_metadata.bundles.iter().all(|bundle| !bundle.name.contains("universal")));
     }
 
     #[tokio::test]
@@ -559,6 +573,24 @@ mod tests {
             )
         );
         assert_eq!(read_manifest_version(&manifest).unwrap(), Version::new(1, 2, 3));
+        assert_eq!(release.release_metadata.bundles.len(), 1);
+        let bundle = &release.release_metadata.bundles[0];
+        assert_eq!(bundle.name, "DashQL-1.2.3-universal.dmg");
+        assert_eq!(bundle.url, "https://get.example/releases/1.2.3/DashQL-1.2.3-universal.dmg");
+        assert_eq!(bundle.bundle_type, BundleType::Dmg);
+        assert_eq!(
+            bundle.targets,
+            vec![
+                BundleTarget { platform: Platform::Darwin, arch: Architecture::Aarch64 },
+                BundleTarget { platform: Platform::Darwin, arch: Architecture::X86_64 },
+            ]
+        );
+        // Older Electron apps must first update to the Electron release that can copy their storage.
+        for (_, manifest) in &release.electron_channel_manifests {
+            let manifest = std::str::from_utf8(manifest).unwrap();
+            assert!(manifest.contains("/macos/"));
+            assert!(!manifest.contains("universal"));
+        }
     }
 
     #[tokio::test]
@@ -608,6 +640,10 @@ mod tests {
         // Electron keeps its own feed beside it, until the apps of the channel updated
         assert!(s3.object("channels/latest/macos/arm64/latest-mac.yml").is_some());
         assert_eq!(s3.object("channels/stable/macos/arm64/handoff-mac.yml"), None);
+        let metadata: ReleaseMetadata = serde_json::from_slice(&s3.object("latest.json").unwrap()).unwrap();
+        assert_eq!(metadata.bundles.len(), 1);
+        assert_eq!(metadata.bundles[0].name, "DashQL-1.2.3-universal.dmg");
+        assert_eq!(s3.object("stable.json"), None);
     }
 
     #[tokio::test]

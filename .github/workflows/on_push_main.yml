@@ -31,6 +31,7 @@ jobs:
             commit: ${{ github.sha }}
             channel: latest
             require_tip: true
+            handoff_electron: true
         needs:
             - build
             - coverage
