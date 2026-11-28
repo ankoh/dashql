@@ -23,6 +23,8 @@ import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { ProgressBar } from '@akohn/dashql-react/components/progress_bar';
 import { relaunch } from '../../host/process.js';
+import { useAppRestart } from '../../host/app_hand_over.js';
+import { useDashQLCoreSetup } from '../../host/core_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 
@@ -132,6 +134,10 @@ export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerPr
     const { status, installation, stable, latest } = useVersionCheck();
     const logger = useLogger();
     const [relaunching, setRelaunching] = React.useState(false);
+    // The share of the storage that the handoff to the Tauri app copied, null without a handoff
+    const [handoffShare, setHandoffShare] = React.useState<number | null>(null);
+    const setupCore = useDashQLCoreSetup();
+    const restart = useAppRestart();
 
     // The channel the app currently tracks. It is fully dictated by the installed version scheme.
     const activeChannel: ReleaseChannel = detectReleaseChannel(DASHQL_VERSION);
@@ -157,11 +163,13 @@ export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerPr
             return;
         }
         setRelaunching(true);
-        relaunch(logger).catch((error: unknown) => {
+        const onHandoffProgress = (copied: number, total: number) => setHandoffShare(total > 0 ? copied / total : 1);
+        relaunch({ logger, setupCore, restart, onHandoffProgress }).catch((error: unknown) => {
             setRelaunching(false);
+            setHandoffShare(null);
             logger.error('Failed to relaunch the app', { error: stringifyError(error) }, LOG_CTX);
         });
-    }, [logger, relaunching]);
+    }, [logger, relaunching, restart, setupCore]);
 
     if (status == VersionCheckStatusCode.RestartPending) {
         return (
@@ -191,7 +199,9 @@ export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerPr
                         disabled={relaunching}
                         onClick={onRelaunch}
                     >
-                        {relaunching ? 'Relaunching...' : 'Relaunch'}
+                        {handoffShare !== null
+                            ? `Copying the storage... ${Math.floor(handoffShare * 100)}%`
+                            : relaunching ? 'Relaunching...' : 'Relaunch'}
                     </Button>
                 </div>
             </div>

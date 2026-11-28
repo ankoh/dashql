@@ -12,12 +12,13 @@
 use dashql_core_runtime::host::{HostError, LogLevel};
 use dashql_core_storage::storage::{FileStamp, FolderStamps};
 use dashql_core_storage::workbook_format::data::{STORAGE_VERSION, WORKBOOK_FORMAT_VERSION};
+use dashql_core_storage::workbook_format::handoff;
 use dashql_core_storage::workbook_format::migration::{migrate_stamped_folder, FolderHost, WorkbookMigrationResult};
 use dashql_core_storage::workbook_format::storage_migration::{
     migrate_storage, DirEntry, StorageMigrationSummary, StorageRootHost,
 };
 use js_sys::{Array, Function, Reflect};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -65,6 +66,67 @@ impl StorageVersions {
     pub fn current() -> Self {
         StorageVersions { storage_version: STORAGE_VERSION, format_version: WORKBOOK_FORMAT_VERSION }
     }
+}
+
+/// A file of the storage root that goes with the handoff from the Electron app to the Tauri app
+#[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
+pub struct HandoffFile {
+    /// The path below the root, `/` separated
+    pub path: String,
+    /// The size in bytes
+    pub size: f64,
+}
+
+impl From<handoff::HandoffFile> for HandoffFile {
+    fn from(file: handoff::HandoffFile) -> Self {
+        HandoffFile { path: file.path, size: file.size as f64 }
+    }
+}
+
+/// What the Electron app copies into the handoff folder of its host
+#[derive(Clone, Debug, Serialize, Tsify)]
+pub struct HandoffExportPlan {
+    /// The files to copy
+    pub files: Vec<HandoffFile>,
+    /// The marker to write after them, `complete.json`
+    pub marker: String,
+}
+
+/// What the Tauri app copies from the handoff folder into its root, in this order: the manifest last
+#[derive(Clone, Debug, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct HandoffImportPlan {
+    /// The files to copy
+    pub files: Vec<HandoffFile>,
+    /// The version of the app that wrote the handoff
+    pub app_version: String,
+}
+
+/// The files of a storage root that the Electron app hands off and its marker, see `workbook_format::handoff`
+pub(crate) fn plan_handoff_export(
+    files: JsValue,
+    manifest: Option<String>,
+    app_version: &str,
+) -> Result<HandoffExportPlan, String> {
+    let files: Vec<HandoffFile> = serde_wasm_bindgen::from_value(files)
+        .map_err(|error| format!("the files of the root are malformed: {error}"))?;
+    let files = files
+        .into_iter()
+        .map(|file| handoff::HandoffFile { path: file.path, size: file.size.max(0.0) as u64 })
+        .collect();
+    let export = handoff::plan_handoff_export(files, manifest.as_deref(), app_version)?;
+    Ok(HandoffExportPlan { files: export.files.into_iter().map(HandoffFile::from).collect(), marker: export.marker })
+}
+
+/// Whether the Tauri app imports a handoff and which files, see `workbook_format::handoff`
+pub(crate) fn plan_handoff_import(
+    marker: Option<String>,
+    has_manifest: bool,
+) -> Result<Option<HandoffImportPlan>, String> {
+    Ok(handoff::plan_handoff_import(marker.as_deref(), has_manifest)?.map(|import| HandoffImportPlan {
+        files: import.files.into_iter().map(HandoffFile::from).collect(),
+        app_version: import.app_version,
+    }))
 }
 
 /// A workbook folder of the platform

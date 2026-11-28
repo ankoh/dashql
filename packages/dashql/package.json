@@ -287,6 +287,11 @@
       "types": "./dist/platform/storage/storage_migration.d.ts",
       "import": "./dist/platform/storage/storage_migration.js"
     },
+    "./platform/storage/storage_handoff": {
+      "@akohn/source": "./src/platform/storage/storage_handoff.ts",
+      "types": "./dist/platform/storage/storage_handoff.d.ts",
+      "import": "./dist/platform/storage/storage_handoff.js"
+    },
     "./platform/storage/workbook_locator": {
       "@akohn/source": "./src/platform/storage/workbook_locator.ts",
       "types": "./dist/platform/storage/workbook_locator.d.ts",

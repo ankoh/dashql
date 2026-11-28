@@ -539,6 +539,18 @@ export class DashQL {
         return this.bindings.Runtime.storageVersions();
     }
 
+    /// The files of a storage root that the Electron app hands to the Tauri app and the marker it writes after them,
+    /// given the files of the root and the text of its manifest (docs/wip/tauri_migration.md, phase 3)
+    public planHandoffExport(files: glue.HandoffFile[], manifest: string | null, appVersion: string): glue.HandoffExportPlan {
+        return this.bindings.Runtime.planHandoffExport(files, manifest ?? undefined, appVersion);
+    }
+
+    /// Whether the Tauri app imports a handoff and the files in the order of the copy, the manifest last. Null to import
+    /// nothing: no complete handoff, or a root that has a manifest. A marker that can't be read is refused.
+    public planHandoffImport(marker: string | null, hasManifest: boolean): glue.HandoffImportPlan | null {
+        return this.bindings.Runtime.planHandoffImport(marker ?? undefined, hasManifest);
+    }
+
     /// Bring a storage root to the current storage version and its workbook folders to the current workbook format,
     /// without a runtime. A fresh storage gets a manifest with the current version, a storage of a newer version of the
     /// app is refused. The caller holds the lock of the manifest.

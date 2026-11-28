@@ -3,6 +3,8 @@ import { type StorageBackend, StorageBackendType } from '@akohn/dashql/platform/
 import { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
 import { openPageStorage } from '@akohn/dashql/platform/storage/page_storage';
 import { migrateStorage } from '@akohn/dashql/platform/storage/storage_migration';
+import { importStorageHandoff } from '@akohn/dashql/platform/storage/storage_handoff';
+import { getOPFSRoot } from '@akohn/dashql/platform/opfs_root';
 import { type WorkbookLocation } from '@akohn/dashql/platform/storage/workbook_locator';
 import { type WorkbookTreeFolder, emptyWorkbookTree } from '@akohn/dashql/platform/storage/workbook_tree';
 import { useLogger } from '../host/logger_provider.js';
@@ -56,6 +58,15 @@ export const StorageProvider: React.FC<StorageProviderProps> = ({ backend: provi
             // The storage is brought to the current version before anything reads it, the runtime of the core migrates it
             setMigrationStatus(IndicatorStatus.Running);
             try {
+                // The first start of the Tauri app takes the storage that the Electron app handed off, the migration
+                // brings it to the current version (docs/wip/tauri_migration.md, phase 3)
+                const handoff = globalThis.dashqlHost?.handoffImport;
+                if (handoff !== undefined) {
+                    const imported = await importStorageHandoff(await setupCore('storage_handoff'), await getOPFSRoot(), handoff);
+                    if (imported !== null) {
+                        logger.info("Imported the storage of the Electron app", { files: imported.files.length.toString(), version: imported.appVersion }, "storage_provider");
+                    }
+                }
                 const migrated = await migrateStorage(logger, setupCore);
                 setMigrationStatus(migrated.steps + migrated.workbooks > 0 ? IndicatorStatus.Succeeded : IndicatorStatus.Skip);
             } catch (error) {

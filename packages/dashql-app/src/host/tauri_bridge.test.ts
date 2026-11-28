@@ -93,6 +93,25 @@ describe('the bridge of the Tauri host', () => {
         expect(tauri.calls.map(call => call.args.op)).toEqual(['host.bytes']);
     });
 
+    it('reads the handoff of the Electron app, its files over the bytes route', async () => {
+        const tauri = fakeTauri(op => {
+            if (op === 'host.bytes') return { url: '/__dashql/host', token: 't' };
+            if (op === 'handoff.readMarker') return '{"format": 1}';
+            return null;
+        });
+        const reads: unknown[] = [];
+        const fetchBytes = (async (_url: string, init: RequestInit) => {
+            reads.push(decodeFrame(init.body as Uint8Array).json);
+            return new Response(encodeFrame({ ok: null }, new Uint8Array([5, 6])));
+        }) as unknown as typeof fetch;
+        const handoff = createTauriBridge(tauri.internals, fetchBytes).handoffImport!;
+        expect(await handoff.readMarker()).toBe('{"format": 1}');
+        expect(await handoff.readFile('workbooks/a/q.sql', 16, 2)).toEqual(new Uint8Array([5, 6]));
+        await handoff.finish();
+        expect(reads).toEqual([{ op: 'handoff.readFile', args: ['workbooks/a/q.sql', 16, 2] }]);
+        expect(tauri.calls.map(call => call.args.op)).toEqual(['handoff.readMarker', 'host.bytes', 'handoff.finish']);
+    });
+
     it('turns the errors of the bytes route into errors', async () => {
         const tauri = fakeTauri(() => ({ url: '/__dashql/host', token: 't' }));
         let status = 200;

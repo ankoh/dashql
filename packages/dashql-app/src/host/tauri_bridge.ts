@@ -261,6 +261,14 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
             },
             writeTextFile: fs('writeTextFile') as DashQLHostBridge['fs']['writeTextFile'],
         },
+        // The storage that the Electron app handed off, src/handoff.rs of the host
+        handoffImport: {
+            readMarker: async () => (await call('handoff.readMarker')) as string | null,
+            readFile: async (path, offset, length) => (await callBytes('handoff.readFile', [path, offset, length])).bytes,
+            finish: async () => {
+                await call('handoff.finish');
+            },
+        },
         getInitialDeepLinks: async () => (await call('deepLinks.attach')) as Awaited<ReturnType<DashQLHostBridge['getInitialDeepLinks']>>,
         onDeepLink: listener => listen(event => {
             if (event.type === 'deepLink') listener(event.link);

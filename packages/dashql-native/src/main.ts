@@ -14,6 +14,7 @@ import {DeepLinkQueue, parseDeepLink, parseDeepLinksFromCommandLine} from "./dee
 import {writeFileAtomically} from "./atomic_write.js";
 import {FolderGrants} from "./folder_grants.js";
 import {adoptLegacyUserData, USER_DATA_FOLDER} from "./legacy_user_data.js";
+import {HANDOFF_FOLDER, HandoffFolder} from "./handoff.js";
 import {GrpcTestServer, GRPC_TEST_REQUEST, GRPC_TEST_STREAM_BODY, GRPC_TEST_UNARY_RESPONSE} from "./grpc_test_server.js";
 import {NativeProxyService, type NativeProxyRequest} from "./native_proxy.js";
 import {OAuthLoopbackServer} from "./oauth_loopback.js";
@@ -52,6 +53,9 @@ let deepLinkSender: WebContents | null = null;
 let nativeProxy: NativeProxyService | null = null;
 let mainWindow: BrowserWindow | null = null;
 let updater: ElectronUpdater | null = null;
+/// The handoff of the storage to the Tauri app, see handoff.ts
+let handoffFolder: HandoffFolder | null = null;
+const handoff = () => handoffFolder ??= new HandoffFolder(path.join(app.getPath("userData"), HANDOFF_FOLDER));
 const oauthLoopbacks = new Map<number, OAuthLoopbackServer>();
 let nextOAuthLoopbackId = 1;
 /// The agents of the app, null without a `dashql` command for them
@@ -487,7 +491,10 @@ async function quitDashQL(install: boolean): Promise<void> {
 
 async function installUpdate(): Promise<void> {
     if (updater === null) throw new Error("Updates are unavailable");
-    if (updater.getStatus().status !== "downloaded") throw new Error("No downloaded update is ready");
+    const status = updater.getStatus();
+    if (status.status !== "downloaded") throw new Error("No downloaded update is ready");
+    // The Tauri app starts with the storage of the handoff, the page writes it before it installs
+    if (status.handoff && !handoff().completed) throw new Error("The update needs the handoff of the storage first");
     await quitDashQL(true);
 }
 
@@ -678,6 +685,20 @@ if (!hasSingleInstanceLock) {
     ipcMain.handle("dashql:install-update", async (event) => {
         if (!isTrustedRenderer(event.senderFrame?.url)) throw new Error("Rejected update request from an untrusted frame");
         await installUpdate();
+    });
+
+    // The handoff of the storage to the Tauri app, see handoff.ts: the page writes it before it installs that update
+    ipcMain.handle("dashql:handoff-begin", async (event) => {
+        if (!isTrustedRenderer(event.senderFrame?.url)) throw new Error("Rejected handoff request from an untrusted frame");
+        await handoff().begin();
+    });
+    ipcMain.handle("dashql:handoff-write-file", async (event, file: unknown, offset: unknown, data: unknown) => {
+        if (!isTrustedRenderer(event.senderFrame?.url)) throw new Error("Rejected handoff request from an untrusted frame");
+        await handoff().writeFile(file, offset, data);
+    });
+    ipcMain.handle("dashql:handoff-complete", async (event, marker: unknown) => {
+        if (!isTrustedRenderer(event.senderFrame?.url)) throw new Error("Rejected handoff request from an untrusted frame");
+        await handoff().complete(marker);
     });
 
     // The agents, see docs/design/agent_integration.md. The page names a harness of a fixed set and passes the

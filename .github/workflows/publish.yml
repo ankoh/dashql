@@ -31,6 +31,13 @@ on:
                 required: false
                 type: boolean
                 default: false
+            handoff_electron:
+                description: >-
+                    Hand off the Electron apps of the channel to the Tauri host: they copy their storage and update to
+                    it through handoff-mac.yml (docs/wip/tauri_migration.md, phase 3). Off, Electron updates to Electron
+                required: false
+                type: boolean
+                default: false
 
 # Overlapping publishes wait for each other: a cancelled publish would mark the run of a good commit as cancelled
 concurrency:
@@ -157,6 +164,7 @@ jobs:
                   DASHQL_GET_R2_ACCESS_KEY_ID: ${{ secrets.R2_DASHQL_GET_ACCESS_KEY_ID }}
                   DASHQL_GET_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_DASHQL_GET_SECRET_ACCESS_KEY }}
                   CHANNEL: ${{ inputs.channel }}
+                  HANDOFF_ELECTRON: ${{ inputs.handoff_electron }}
               run: |
                   ARM64="${{ runner.temp }}/artifacts/electron/arm64"
                   X64="${{ runner.temp }}/artifacts/electron/x64"
@@ -182,6 +190,12 @@ jobs:
                           --tauri-update-signature-path "$TAURI"/DashQL-*-universal.app.tar.gz.sig
                           --tauri-update-feed-path "$TAURI/latest.json"
                       )
+                      if [[ "${HANDOFF_ELECTRON}" == "true" ]]; then
+                          TAURI_ARGS+=(--tauri-handoff-zip-path "$TAURI"/DashQL-*-universal.zip)
+                      fi
+                  elif [[ "${HANDOFF_ELECTRON}" == "true" ]]; then
+                      echo "::error::the handoff needs the signed Tauri package, it has no feed"
+                      exit 1
                   else
                       echo "::warning::the Tauri package has no feed, it was not signed: publishing Electron only"
                   fi

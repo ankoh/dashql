@@ -71,6 +71,8 @@ Rules of the work:
   until phase 3. An unsigned build has no feed, publish.yml leaves it out.
 - **Phase 2, open:** the first signed run of CI (the keychain import is untested outside of it), then an update from
   one published Tauri build to the next.
+- **Phase 3, done in code:** the handoff, see below. Open: the end-to-end test on signed builds and the switch of
+  `handoff_electron`.
 
 ## Why, in short
 
@@ -228,33 +230,50 @@ must pass.
 
 The workbooks, connections, results and manifest live in the OPFS of `app://bundle`, in Chromium's profile, which
 WKWebView can't read. Native folders, `folder-grants.json` and `agent/workbooks/*` are plain files under
-`<appData>/DashQL` and carry over as they are.
+`<appData>/DashQL` and carry over as they are: the `userData` of Electron is the `data_dir()/DashQL` of the Tauri host.
+Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionStorage` of a tab, gone at a restart).
 
-- **Electron N**, the handoff release, ships normally first. When an update to a Tauri version is downloaded, and
-  before it installs:
-  1. The page flushes.
-  2. It copies the OPFS root without `instances/`, file by file, into `<appData>/DashQL/handoff/`. These are plain
-     files, the tree of `storage_root.ts`, plus `key-value.json` of `KeyValueStorage`.
-  3. It writes `handoff/complete.json` (`storageVersion`, app version) last.
+- **The decision in the core.** `workbook_format/handoff.rs` of `dashql-core-storage` (bindings `planHandoffExport`,
+  `planHandoffImport`) decides which files go and whether to import. The tree of `storage_root.ts` goes, without
+  `instances/`, `exports/`, `tests/`, `logs/`, the instance folders `dashql-workbook-<uuid>/` of earlier versions and
+  the `.crswap` files of Chromium. The marker `complete.json` (`format`, `appVersion`, `storageVersion`, the files with their sizes) is written
+  last. An import needs a marker and no manifest in the OPFS. It refuses a newer `format`, a newer `storageVersion` and
+  a path it wouldn't export, and it writes `dashql-manifest.json` last, so a broken import starts over.
+- **Electron N**, the handoff release, ships normally first. Before each check its updater asks for
+  `channels/<ch>/macos/<arch>/handoff-mac.yml` with a HEAD request. If the file is there, the updater reads it (channel
+  `handoff`) instead of `latest-mac.yml`, its statuses carry `handoff: true`, and `autoInstallOnAppQuit` is false: a
+  quit doesn't install and the next start downloads again. With the update downloaded, "Restart" (`relaunch` of
+  `host/process.ts`):
+  1. stops the writers of the window, the AppOwnershipGate as for a hand-over;
+  2. copies the files through `exportStorageHandoff` (`platform/storage/storage_handoff.ts`), in chunks of 16 MiB,
+     over the IPC of Electron (`handoffExport`, `src/handoff.ts`: below `<userData>/handoff/` only, the chunks in
+     order, each synced), then the marker. The button shows the share copied;
+  3. installs. `installUpdate` refuses a handoff update until a copy completed in this launch. If the copy fails, the
+     page logs it and loads again, and Electron stays.
+- **Feeds.** Electron reads `latest-mac.yml`, N also `handoff-mac.yml`, the Tauri host `channels/<ch>/macos/latest.json`.
+  The Tauri files are named `DashQL-<version>-universal.*`, so none overwrites another in `releases/<version>/`.
+  `//tools/pack publish --tauri-handoff-zip-path` uploads the universal zip of `:mac_package` and writes
+  `handoff-mac.yml` for both architectures (the arm64 filter of electron-updater keeps a file without `arm64` in its
+  name) after the immutable files, with `minimumSystemVersion: 25.0.0`. electron-updater compares it with
+  `os.release()`, the Darwin version, and macOS 26 is Darwin 25. An older macOS stays on N. The input
+  `handoff_electron` of publish.yml, off by default, passes the flag. `latest-mac.yml` keeps pointing at Electron, so
+  versions before N update to N, then hand off: from N-2 that's two hops. No `latest-mac.yml` may ever point at a
+  Tauri zip, since Squirrel would swap the bundle without the copy. The Tauri dmg isn't offered for download before
+  `handoff_electron` is on, for the same reason.
+- **The swap.** Squirrel.Mac should accept the Tauri bundle because the bundle id `app.dashql` and the team match (its
+  designated requirement). That can only be verified with two signed builds.
+- **The Tauri app's first start.** The StorageProvider runs `importStorageHandoff` before `migrateStorage`, under the
+  lock of the manifest. The host reads the folder (`handoff.readMarker`, `handoff.readFile` over the bytes route,
+  `src/handoff.rs`: below `handoff/` only, no links). After the import the host renames the folder to
+  `handoff-imported/` (or `handoff-imported-<n>`), not deleted. Then `migrateStorage` runs as usual. Migration steps and
+  old-format fallbacks stay. An error goes to the page of a failed migration.
 
-  The page shows progress. For that update `autoInstallOnAppQuit` is false, so quitting before the copy finishes
-  doesn't install, and the next start repeats it.
-- **Feeds.** Electron reads only `channels/<ch>/macos/<arch>/latest-mac.yml`, the Tauri host only
-  `channels/<ch>/macos/latest.json`, and the Tauri archives are named `DashQL-<version>-universal.*`, so neither
-  overwrites the other in `releases/<version>/`. Until N ships, no `latest-mac.yml` may point at a Tauri zip: Squirrel
-  would swap the bundle without the copy below, and the workbooks would stay behind in Chromium's profile. The Tauri
-  dmg isn't offered for download before N either, for the same reason. Versions before N update to N through
-  `latest-mac.yml`, as today. N reads its own channel file,
-  `handoff-mac.yml`, which points at the signed Tauri zip with `minimumSystemVersion` from phase 0. An older macOS
-  stays on N.
-- **The swap.** Squirrel.Mac should accept the Tauri bundle because the bundle id `app.dashql` and the team match.
-  Verify that on a real install.
-- **The Tauri app's first start.** If the OPFS has no manifest and `handoff/complete.json` exists, the page copies the
-  tree into OPFS, and `migrateStorage` runs as usual. The folder is renamed to `handoff-imported/`, not deleted.
-  Migration steps and old-format fallbacks stay.
-
-Done when an Electron profile with workbooks, a native folder and an agent conversation comes out the same in the
-Tauri app. Test it on signed builds, from N and from N-2 (two hops).
+Done in code: the core, both hosts, the page, pack and publish.yml, with unit tests (`dashql-core-storage`,
+`//packages/dashql:test_platform_node` with `node_storage_handoff.node.test.ts`, `dashql-native` `handoff.test.ts`,
+`dashql-tauri` `handoff.rs`, `tauri_bridge.test.ts`, `app_ownership_gate.test.tsx`, `//tools/pack:test`). Open: done
+when an Electron profile with workbooks, a native folder and an agent conversation comes out the same in the Tauri app.
+Test it on signed builds, from N and from N-2 (two hops), then turn on `handoff_electron` for `latest`, later for
+`stable`.
 
 ## Phase 4: delete Electron
 

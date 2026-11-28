@@ -21,6 +21,11 @@ interface DashQLHostBridge {
     /// The file system, see packages/dashql/src/platform/native_fs.ts
     fs: import('@akohn/dashql/platform/native_fs').NativeFsBridge;
     getInitialDeepLinks(): Promise<Array<{type: "event" | "workbook" | "zip"; value: string}>>;
+    /// The handoff folder of the Electron host, the page writes its storage into it before it installs the Tauri app
+    /// (docs/wip/tauri_migration.md, phase 3)
+    handoffExport?: import('@akohn/dashql/platform/storage/storage_handoff').HandoffWriter;
+    /// The handoff folder as the Tauri host reads it, the page imports it at the first start
+    handoffImport?: import('@akohn/dashql/platform/storage/storage_handoff').HandoffReader;
     /// The host that provides the bridge
     kind: 'electron' | 'tauri';
     /// Send a request through the native proxy, without it the page has no gRPC and sends its requests itself
@@ -104,13 +109,15 @@ interface DashQLOAuthLoopbackResult {
 
 type DashQLUpdateChannel = 'latest' | 'stable';
 
+/// The status of the updates. `handoff` is an update of the Electron app to the Tauri app, which needs the handoff of
+/// the storage before it installs.
 type DashQLHostUpdateStatus =
     | {status: 'disabled'}
     | {status: 'checking'; channel: DashQLUpdateChannel}
     | {status: 'up-to-date'; channel: DashQLUpdateChannel; version: string}
-    | {status: 'available'; channel: DashQLUpdateChannel; version: string}
-    | {status: 'downloading'; channel: DashQLUpdateChannel; version: string; transferred: number; total: number}
-    | {status: 'downloaded'; channel: DashQLUpdateChannel; version: string}
+    | {status: 'available'; channel: DashQLUpdateChannel; version: string; handoff?: boolean}
+    | {status: 'downloading'; channel: DashQLUpdateChannel; version: string; transferred: number; total: number; handoff?: boolean}
+    | {status: 'downloaded'; channel: DashQLUpdateChannel; version: string; handoff?: boolean}
     | {status: 'error'; channel: DashQLUpdateChannel; message: string};
 
 declare var __DASHQL_STARTUP__: DashQLStartupResult | undefined;

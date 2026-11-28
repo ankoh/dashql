@@ -59,6 +59,10 @@ pub struct PublishArgs {
     /// The feed of the channel of the Tauri host, latest.json of package_macos.sh
     #[arg(long, requires = "tauri_dmg_path")]
     tauri_update_feed_path: Option<PathBuf>,
+    /// The `.zip` of the Tauri app for Squirrel.Mac. With it the Electron apps of the channel hand off their storage
+    /// and update to the Tauri app through `handoff-mac.yml`, without it they stay on Electron.
+    #[arg(long, requires = "tauri_dmg_path")]
+    tauri_handoff_zip_path: Option<PathBuf>,
 }
 
 pub async fn publish(args: PublishArgs) -> Result<()> {
@@ -104,7 +108,13 @@ pub async fn publish(args: PublishArgs) -> Result<()> {
         args.tauri_update_feed_path,
     ) {
         (Some(dmg_path), Some(update_archive_path), Some(update_signature_path), Some(update_feed_path)) => {
-            Some(TauriArtifacts { dmg_path, update_archive_path, update_signature_path, update_feed_path })
+            Some(TauriArtifacts {
+                dmg_path,
+                update_archive_path,
+                update_signature_path,
+                update_feed_path,
+                handoff_zip_path: args.tauri_handoff_zip_path,
+            })
         }
         _ => None,
     };
@@ -315,6 +325,9 @@ mod tests {
         assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri)).is_ok());
         assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri[..2])).is_err());
         assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri[2..4])).is_err());
+        let handoff = ["--tauri-handoff-zip-path".to_string(), "DashQL-1.2.3-universal.zip".to_string()];
+        assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri).chain(&handoff)).is_ok());
+        assert!(PublishArgs::try_parse_from(argv.iter().chain(&handoff)).is_err());
     }
 
     #[tokio::test]

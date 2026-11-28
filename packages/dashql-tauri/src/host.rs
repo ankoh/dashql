@@ -34,6 +34,8 @@ pub struct HostState {
     pub flushes: Arc<Flushes>,
     /// The token of the bytes route of the loopback server, src/host_bytes.rs
     pub bytes_token: String,
+    /// The storage that the Electron app handed off, src/handoff.rs
+    pub handoff: Arc<crate::handoff::Handoff>,
 }
 
 impl HostState {
@@ -78,6 +80,10 @@ pub async fn host<R: Runtime>(
     if let Some(operation) = op.strip_prefix("fs.") {
         let (grants, operation) = (state.grants.clone(), operation.to_string());
         return blocking(move || crate::fs::call(&grants, &operation, &args)).await;
+    }
+    if let Some(operation) = op.strip_prefix("handoff.") {
+        let (handoff, operation) = (state.handoff.clone(), operation.to_string());
+        return blocking(move || handoff.call(&operation)).await;
     }
     match op.as_str() {
         "host.info" => Ok(json!({
@@ -266,6 +272,10 @@ pub async fn bytes<R: Runtime>(
             let operation = op.trim_start_matches("fs.").to_string();
             let bytes = blocking(move || crate::fs::call_with_bytes(&grants, &operation, &args, bytes)).await?;
             Ok((Value::Null, bytes))
+        }
+        "handoff.readFile" => {
+            let handoff = state.handoff.clone();
+            Ok((Value::Null, blocking(move || handoff.call_read_file(&args)).await?))
         }
         #[cfg(desktop)]
         "agent.writeFile" => {

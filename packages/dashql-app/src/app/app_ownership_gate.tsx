@@ -78,10 +78,10 @@ export const AppOwnershipGate: React.FC<Props> = (props: Props) => {
         await leaveRef.current();
         setStatus(GateStatus.ELSEWHERE);
     }, [logger, stopWriters]);
-    const restart = React.useCallback(async () => {
+    const restart = React.useCallback(async (leave?: () => Promise<void>) => {
         logger.info("Restarting the app", {}, LOG_CTX);
         await stopWriters();
-        await leaveRef.current();
+        await (leave ?? leaveRef.current)();
     }, [logger, stopWriters]);
 
     React.useEffect(() => {

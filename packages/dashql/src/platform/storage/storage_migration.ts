@@ -14,7 +14,7 @@ import { OPFS_MANIFEST_LOCK } from './opfs_storage_backend.js';
 export type StorageMigrationSummary = core.StorageMigrationOutcome;
 
 /// Run an operation while holding the manifest lock, which the tabs of an origin share
-async function withManifestLock<T>(fn: () => Promise<T>): Promise<T> {
+export async function withManifestLock<T>(fn: () => Promise<T>): Promise<T> {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     return locks != null ? await locks.request(OPFS_MANIFEST_LOCK, fn) : await fn();
 }

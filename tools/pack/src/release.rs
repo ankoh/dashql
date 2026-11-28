@@ -12,9 +12,12 @@ use crate::{
     },
     release_version::ReleaseVersion,
     remote_paths::{
-        derive_remote_paths, electron_channel_manifest, tauri_channel_feed, RemotePaths, TAURI_FEED_TARGET,
+        derive_remote_paths, electron_channel_manifest, electron_handoff_manifest, tauri_channel_feed, RemotePaths,
+        HANDOFF_MINIMUM_SYSTEM_VERSION, TAURI_FEED_TARGET,
     },
 };
+use base64::Engine as _;
+use sha2::Digest as _;
 
 const LATEST_BADGE_PATH: &str = "channels/latest/badge.svg";
 
@@ -48,6 +51,8 @@ pub struct Release {
     pub electron_channel_manifests: Vec<(String, Vec<u8>)>,
     /// The feed of the updater of the Tauri host as `(object key, content)`, for a release with its artifacts
     pub tauri_channel_feed: Option<(String, Vec<u8>)>,
+    /// The manifests of the handoff from Electron to the Tauri host as `(object key, content)`, `handoff-mac.yml`
+    pub electron_handoff_manifests: Vec<(String, Vec<u8>)>,
     /// The SVG version badge, only a release of the latest channel has one
     pub latest_badge: Option<Vec<u8>>,
 }
@@ -91,6 +96,36 @@ pub struct TauriArtifacts {
     pub update_signature_path: PathBuf,
     /// The feed of the channel, `latest.json`, with the signature of the archive
     pub update_feed_path: PathBuf,
+    /// The `.zip` of the app for Squirrel.Mac. With it the release hands off from Electron: the Electron apps of the
+    /// channel update to the Tauri app (docs/wip/tauri_migration.md, phase 3). Without it they stay on Electron.
+    pub handoff_zip_path: Option<PathBuf>,
+}
+
+/// The SHA-512 of a file in base64, as electron-builder writes it into `latest-mac.yml`, and its size
+fn sha512_of(path: &PathBuf) -> anyhow::Result<(String, u64)> {
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = sha2::Sha512::new();
+    let mut buffer = vec![0; 1 << 20];
+    let mut size = 0;
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+        size += read as u64;
+    }
+    Ok((base64::engine::general_purpose::STANDARD.encode(hasher.finalize()), size))
+}
+
+/// The manifest of the handoff for electron-updater: the `.zip` of the Tauri app as the update of the Electron app of
+/// either architecture, the app is universal
+fn handoff_manifest(version: &semver::Version, url: &str, sha512: &str, size: u64, date: &DateTime<Utc>) -> String {
+    format!(
+        "version: {version}\nfiles:\n  - url: {url}\n    sha512: {sha512}\n    size: {size}\npath: {url}\nsha512: {sha512}\n\
+         releaseDate: '{}'\nminimumSystemVersion: {HANDOFF_MINIMUM_SYSTEM_VERSION}\n",
+        date.to_rfc3339_opts(SecondsFormat::Millis, true)
+    )
 }
 
 /// Add the uploads of the Tauri artifacts to `uploads` and return the feed of the channel. The feed must be of the
@@ -128,6 +163,29 @@ fn add_tauri_artifacts(
     let archive = file_name(&tauri.update_archive_path)?;
     entry["url"] = serde_json::Value::String(format!("{}/{}/{}", remote_base_url, directory, archive));
     Ok((tauri_channel_feed(remote_paths.channel), serde_json::to_vec_pretty(&feed)?))
+}
+
+/// Add the upload of the `.zip` of the handoff to `uploads` and return the manifests of the handoff of the channel
+fn add_handoff(
+    zip: &PathBuf,
+    remote_base_url: &str,
+    remote_paths: &RemotePaths,
+    version: &semver::Version,
+    date: &DateTime<Utc>,
+    uploads: &mut HashMap<String, FileUpload>,
+) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
+    if !zip.is_file() {
+        return Err(anyhow::anyhow!("missing Tauri artifact: {:?}", zip));
+    }
+    let remote_path = format!("{}/{}", remote_paths.release_directory, file_name(zip)?);
+    let url = format!("{}/{}", remote_base_url, remote_path);
+    uploads.insert(remote_path.clone(), FileUpload { source_path: zip.clone(), remote_path });
+    let (sha512, size) = sha512_of(zip)?;
+    let manifest = handoff_manifest(version, &url, &sha512, size, date);
+    Ok(["arm64", "x64"]
+        .into_iter()
+        .map(|arch| (electron_handoff_manifest(remote_paths.channel, arch), manifest.clone().into_bytes()))
+        .collect())
 }
 
 fn file_name(path: &PathBuf) -> anyhow::Result<String> {
@@ -237,6 +295,16 @@ impl Release {
                 &args.release_version.version,
                 &mut release.file_uploads,
             )?);
+            if let Some(zip) = &tauri.handoff_zip_path {
+                release.electron_handoff_manifests = add_handoff(
+                    zip,
+                    &args.remote_base_url,
+                    &remote_paths,
+                    &args.release_version.version,
+                    &pub_date,
+                    &mut release.file_uploads,
+                )?;
+            }
         }
 
         log::info!("{:?}", &release);
@@ -322,7 +390,7 @@ impl Release {
         // Update mutable channel pointers only after every immutable artifact is available.
         pending_uploads.push((self.channel_metadata_path.to_string(), &release_metadata));
         pending_uploads.push((self.channel_update_manifest_path.to_string(), &update_manifest));
-        for (path, manifest) in &self.electron_channel_manifests {
+        for (path, manifest) in self.electron_channel_manifests.iter().chain(&self.electron_handoff_manifests) {
             pending_uploads.push((path.clone(), manifest));
         }
         if let Some((path, feed)) = &self.tauri_channel_feed {
@@ -391,7 +459,7 @@ fn content_type(path: &str) -> &'static str {
 mod tests {
     use super::*;
     use crate::git_info::GitVersion;
-    use crate::release_version::{build_release_version, ReleaseChannel};
+    use crate::release_version::{build_release_version, read_manifest_version, ReleaseChannel};
     use crate::test_s3::{FakeS3, TempDir};
     use semver::Version;
 
@@ -450,7 +518,70 @@ mod tests {
             update_archive_path: dir.write(TAURI_ARCHIVE, b"archive"),
             update_signature_path: dir.write(&format!("{TAURI_ARCHIVE}.sig"), b"c2lnbmF0dXJl\n"),
             update_feed_path: dir.write("latest.json", feed.to_string().as_bytes()),
+            handoff_zip_path: None,
         }
+    }
+
+    const TAURI_ZIP: &str = "DashQL-1.2.3-universal.zip";
+
+    #[tokio::test]
+    async fn a_release_without_the_zip_keeps_electron_on_electron() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 0);
+        args.tauri = Some(tauri_artifacts(&dir, "1.2.3"));
+        let release = Release::build(args).await.unwrap();
+        assert!(release.electron_handoff_manifests.is_empty());
+        assert!(!release.file_uploads.keys().any(|key| key.ends_with(".zip") && key.contains("universal")));
+    }
+
+    #[tokio::test]
+    async fn the_handoff_points_electron_to_the_zip_of_the_tauri_app() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 0);
+        let mut tauri = tauri_artifacts(&dir, "1.2.3");
+        tauri.handoff_zip_path = Some(dir.write(TAURI_ZIP, b"zip"));
+        args.tauri = Some(tauri);
+        let release = Release::build(args).await.unwrap();
+        assert!(release.file_uploads.contains_key(&format!("releases/1.2.3/{TAURI_ZIP}")));
+        let paths: Vec<&str> = release.electron_handoff_manifests.iter().map(|(path, _)| path.as_str()).collect();
+        assert_eq!(paths, ["channels/stable/macos/arm64/handoff-mac.yml", "channels/stable/macos/x64/handoff-mac.yml"]);
+        let manifest = String::from_utf8(release.electron_handoff_manifests[0].1.clone()).unwrap();
+        // The SHA-512 of "zip" in base64, as `shasum -a 512 | xxd -r -p | base64` prints it
+        let sha512 = "A5JY2soDJJhmgGhmPv6GEdDq+HBY/XClPIYl3ihyBDSzsovWx0Zygh1Ia3qqCnnyhsAwSsPI8qr1BFKbpXR0tA==";
+        let url = format!("https://get.example/releases/1.2.3/{TAURI_ZIP}");
+        let date = release.release_metadata.pub_date.to_rfc3339_opts(SecondsFormat::Millis, true);
+        assert_eq!(
+            manifest,
+            format!(
+                "version: 1.2.3\nfiles:\n  - url: {url}\n    sha512: {sha512}\n    size: 3\npath: {url}\nsha512: {sha512}\n\
+                 releaseDate: '{date}'\nminimumSystemVersion: 25.0.0\n"
+            )
+        );
+        assert_eq!(read_manifest_version(&manifest).unwrap(), Version::new(1, 2, 3));
+    }
+
+    #[tokio::test]
+    async fn the_handoff_moves_with_the_channel_after_its_zip() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 4);
+        let mut tauri = tauri_artifacts(&dir, "1.2.4-dev.4");
+        tauri.handoff_zip_path = Some(dir.write(TAURI_ZIP, b"zip"));
+        args.tauri = Some(tauri);
+        let release = Release::build(args).await.unwrap();
+        let s3 = FakeS3::start().await;
+        release.publish(&s3.client()).await.unwrap();
+        let requests = s3.requests();
+        let zip = requests.iter().rposition(|request| request.key == format!("releases/1.2.4-dev.4/{TAURI_ZIP}"));
+        for arch in ["arm64", "x64"] {
+            let key = format!("channels/latest/macos/{arch}/handoff-mac.yml");
+            let put = requests.iter().position(|request| request.key == key).unwrap();
+            assert!(zip.unwrap() < put);
+            assert_eq!(requests[put].headers.get("cache-control").map(String::as_str), Some("no-cache"));
+            assert_eq!(requests[put].headers.get("content-type").map(String::as_str), Some("application/yaml"));
+        }
+        // Electron keeps its own feed beside it, until the apps of the channel updated
+        assert!(s3.object("channels/latest/macos/arm64/latest-mac.yml").is_some());
+        assert_eq!(s3.object("channels/stable/macos/arm64/handoff-mac.yml"), None);
     }
 
     #[tokio::test]

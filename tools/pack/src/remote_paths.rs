@@ -31,6 +31,16 @@ pub fn electron_channel_manifest(channel: &str, arch: &str) -> String {
     format!("channels/{}/macos/{}/latest-mac.yml", channel, arch)
 }
 
+/// The manifest of the handoff from Electron to the Tauri host beside `latest-mac.yml`: the Electron app updates to the
+/// Tauri app through it, after it handed off its storage (docs/wip/tauri_migration.md, phase 3)
+pub fn electron_handoff_manifest(channel: &str, arch: &str) -> String {
+    format!("channels/{}/macos/{}/handoff-mac.yml", channel, arch)
+}
+
+/// The oldest system of the Tauri host, macOS 26 (LSMinimumSystemVersion of tauri.conf.json), as electron-updater
+/// compares it: with the version of the Darwin kernel, `os.release()`, macOS 26 is Darwin 25
+pub const HANDOFF_MINIMUM_SYSTEM_VERSION: &str = "25.0.0";
+
 /// The feed of the updater of the Tauri host, `feed_url` of packages/dashql-tauri/src/updates.rs
 pub fn tauri_channel_feed(channel: &str) -> String {
     format!("channels/{}/macos/latest.json", channel)

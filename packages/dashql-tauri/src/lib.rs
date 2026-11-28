@@ -15,6 +15,7 @@ pub mod deep_link;
 pub mod dialogs;
 pub mod flush;
 pub mod fs;
+pub mod handoff;
 pub mod host;
 pub mod host_bytes;
 pub mod native_proxy;
@@ -275,6 +276,7 @@ pub fn run() {
             deep_links: std::sync::Mutex::new(deep_links),
             flushes: flushes.clone(),
             bytes_token,
+            handoff: std::sync::Arc::new(handoff::Handoff::new(data_dir.clone())),
         });
         #[cfg(desktop)]
         app.manage(oauth_loopback::Loopbacks::default());

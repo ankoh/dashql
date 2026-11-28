@@ -17,8 +17,9 @@ export function useAppHandOver(hook: AppHandOverHook): void {
     React.useEffect(() => register?.(() => latest.current()), [register]);
 }
 
-/// Restarts the app in this tab, e.g. to start the embedded database with other options
-export type AppRestart = () => Promise<void>;
+/// Restarts the app in this tab, e.g. to start the embedded database with other options. `leave` leaves the app after
+/// the writers stopped instead of the reload, e.g. to install an update.
+export type AppRestart = (leave?: () => Promise<void>) => Promise<void>;
 
 export const APP_RESTART_CTX = React.createContext<AppRestart | null>(null);
 
@@ -29,8 +30,11 @@ export function reloadTab(): Promise<void> {
     return new Promise(() => { });
 }
 
+/// Leave the app without a gate, there are no writers to stop
+const restartTab: AppRestart = async leave => await (leave ?? reloadTab)();
+
 /// Restart the app: stop the writers of the app storage like before a hand over, then reload the tab.
 /// Outside of an `AppOwnershipGate` it only reloads the tab.
 export function useAppRestart(): AppRestart {
-    return React.useContext(APP_RESTART_CTX) ?? reloadTab;
+    return React.useContext(APP_RESTART_CTX) ?? restartTab;
 }

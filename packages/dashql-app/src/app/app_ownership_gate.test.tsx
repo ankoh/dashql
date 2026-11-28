@@ -133,5 +133,8 @@ describe('AppOwnershipGate', () => {
 
         await act(async () => { await restart!(); });
         expect(events).toEqual(['stopped', 'left']);
+        // A restart that installs an update leaves the app its own way
+        await act(async () => { await restart!(async () => { events.push('installed'); }); });
+        expect(events).toEqual(['stopped', 'left', 'stopped', 'installed']);
     });
 });

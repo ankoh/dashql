@@ -1688,6 +1688,30 @@ impl Runtime {
         Ok(to_js(&migrations::StorageVersions::current())?.into())
     }
 
+    /// The files of a storage root that the Electron app hands to the Tauri app, and the marker `complete.json` that it
+    /// writes after them (docs/wip/tauri_migration.md, phase 3). `manifest` is the text of the manifest of the root.
+    #[wasm_bindgen(js_name = planHandoffExport, unchecked_return_type = "HandoffExportPlan")]
+    pub fn plan_handoff_export(
+        #[wasm_bindgen(unchecked_param_type = "HandoffFile[]")] files: JsValue,
+        manifest: Option<String>,
+        app_version: String,
+    ) -> Result<JsValue, JsError> {
+        let plan =
+            migrations::plan_handoff_export(files, manifest, &app_version).map_err(|error| JsError::new(&error))?;
+        Ok(to_js(&plan)?.into())
+    }
+
+    /// Whether the Tauri app imports the handoff of the Electron app, given the text of its marker and whether its own
+    /// root has a manifest, and the files in the order of the copy. Null to import nothing; a marker that can't be read
+    /// or of a newer storage is refused.
+    #[wasm_bindgen(js_name = planHandoffImport, unchecked_return_type = "HandoffImportPlan | null")]
+    pub fn plan_handoff_import(marker: Option<String>, has_manifest: bool) -> Result<JsValue, JsError> {
+        match migrations::plan_handoff_import(marker, has_manifest).map_err(|error| JsError::new(&error))? {
+            Some(plan) => Ok(to_js(&plan)?.into()),
+            None => Ok(JsValue::NULL),
+        }
+    }
+
     /// The workbook tables of the format with their columns, e.g. the schema of a cloud
     #[wasm_bindgen(js_name = workbookTables, unchecked_return_type = "WorkbookTableSchema[]")]
     pub fn workbook_tables() -> Result<JsValue, JsError> {

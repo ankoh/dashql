@@ -3,6 +3,7 @@ load("//bazel:rustfmt.bzl", "rustfmt_test")
 
 _DEPS = [
     "@crates//:anyhow",
+    "@crates//:base64",
     "@crates//:aws-config",
     "@crates//:aws-credential-types",
     "@crates//:aws-sdk-s3",
@@ -18,6 +19,7 @@ _DEPS = [
     "@crates//:serde",
     "@crates//:serde_json",
     "@crates//:serde_with",
+    "@crates//:sha2",
     "@crates//:tokio",
     "@crates//:uuid",
 ]

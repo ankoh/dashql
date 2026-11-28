@@ -60,6 +60,12 @@ contextBridge.exposeInMainWorld("dashqlHost", {
         writeFile: async (path, data) => await ipcRenderer.invoke("dashql:fs", "writeFile", path, new Uint8Array(data)),
         writeTextFile: async (path, data) => await ipcRenderer.invoke("dashql:fs", "writeTextFile", path, data),
     },
+    // The handoff of the storage to the Tauri app (src/handoff.ts), before the page installs that update
+    handoffExport: {
+        begin: async () => await ipcRenderer.invoke("dashql:handoff-begin"),
+        writeFile: async (path, offset, data) => await ipcRenderer.invoke("dashql:handoff-write-file", path, offset, new Uint8Array(data)),
+        complete: async (marker) => await ipcRenderer.invoke("dashql:handoff-complete", marker),
+    },
     getInitialDeepLinks: async () => await ipcRenderer.invoke("dashql:get-initial-deep-links"),
     nativeProxyRequest: async (request) => await ipcRenderer.invoke("dashql:native-proxy-request", {
         body: new Uint8Array(request.body),
