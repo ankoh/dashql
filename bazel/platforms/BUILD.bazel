@@ -34,6 +34,17 @@ platform(
     ],
 )
 
+# The iOS platforms of the Tauri host, the simulator on Apple Silicon and the devices
+platform(
+    name = "aarch64_ios_sim",
+    parents = ["@apple_support//platforms:ios_sim_arm64"],
+)
+
+platform(
+    name = "aarch64_ios",
+    parents = ["@apple_support//platforms:ios_arm64"],
+)
+
 # The host platforms that the prebuilt binaries of tools and tests (Hyper, Trino with its Java runtime, the agent
 # harnesses) come for, the keys of their selects.
 config_setting(
