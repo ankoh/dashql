@@ -153,7 +153,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     }
 
     /// Resolve the backend that physically holds a workbook's files.
-    private async backendFor(workbookId: string): Promise<StorageBackend> {
+    private backendFor(workbookId: string): StorageBackend {
         return this.nativeWorkbookFolder(workbookId) ?? this.opfs;
     }
 
@@ -251,20 +251,16 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
         }
         return order;
     }
+    /// Delete the files of a workbook in the origin private file system, of a native workbook the mirror of its
+    /// attachments: the folder of the user is never changed
     deleteWorkbookFiles(workbookId: string): Promise<void> {
-        return this.backendFor(workbookId).then(b => {
-            if (b === this.opfs) {
-                return this.opfs.deleteWorkbookFiles(workbookId);
-            }
-            // For native workbooks, the directory *is* the workbook.
-            return b.deleteWorkbook(workbookId);
-        });
+        return this.opfs.deleteWorkbookFiles(workbookId);
     }
 
     // ---- Per-workbook operations (routed by uuid) ----------------------------------------------
 
     async loadWorkbook(workbookId: string): Promise<WorkbookData> {
-        const backend = await this.backendFor(workbookId);
+        const backend = this.backendFor(workbookId);
         const workbook = await backend.loadWorkbook(workbookId);
         await this.syncNativeAttachments(workbookId);
         return workbook;
@@ -306,19 +302,19 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     }
 
     async saveWorkbookManifest(workbookId: string, data: WorkbookData, expected?: ExpectedStamp): Promise<FileStamp | null> {
-        const backend = await this.backendFor(workbookId);
+        const backend = this.backendFor(workbookId);
         const stamp = await backend.saveWorkbookManifest(workbookId, data, expected) ?? null;
         await this.registerSavedWorkbook(workbookId);
         return stamp;
     }
 
     async loadGitignore(workbookId: string): Promise<string | null> {
-        const backend = await this.backendFor(workbookId);
+        const backend = this.backendFor(workbookId);
         return await backend.loadGitignore?.(workbookId) ?? null;
     }
 
     async saveGitignore(workbookId: string, text: string): Promise<void> {
-        await (await this.backendFor(workbookId)).saveGitignore?.(workbookId, text);
+        await this.backendFor(workbookId).saveGitignore?.(workbookId, text);
     }
 
     /// Keep the registry entry of a workbook whose workbook file was written in sync
@@ -363,35 +359,35 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     }
 
     async loadScripts(workbookId: string): Promise<ScriptData[]> {
-        return (await this.backendFor(workbookId)).loadScripts(workbookId);
+        return this.backendFor(workbookId).loadScripts(workbookId);
     }
     async saveScript(workbookId: string, scriptName: string, sql: string, expected?: ExpectedStamp): Promise<FileStamp | null> {
-        return await (await this.backendFor(workbookId)).saveScript(workbookId, scriptName, sql, expected) ?? null;
+        return await this.backendFor(workbookId).saveScript(workbookId, scriptName, sql, expected) ?? null;
     }
     async deleteScript(workbookId: string, scriptName: string, expected?: ExpectedStamp): Promise<void> {
-        return (await this.backendFor(workbookId)).deleteScript(workbookId, scriptName, expected);
+        return this.backendFor(workbookId).deleteScript(workbookId, scriptName, expected);
     }
     async renameScript(workbookId: string, oldScriptName: string, newScriptName: string, expectedFrom?: ExpectedStamp, expectedTo?: ExpectedStamp): Promise<void> {
-        return (await this.backendFor(workbookId)).renameScript(workbookId, oldScriptName, newScriptName, expectedFrom, expectedTo);
+        return this.backendFor(workbookId).renameScript(workbookId, oldScriptName, newScriptName, expectedFrom, expectedTo);
     }
     async listDataFiles(workbookId: string): Promise<DataFile[]> {
-        return (await this.backendFor(workbookId)).listDataFiles(workbookId);
+        return this.backendFor(workbookId).listDataFiles(workbookId);
     }
     async loadDataFile(workbookId: string, name: string): Promise<Uint8Array> {
-        return (await this.backendFor(workbookId)).loadDataFile(workbookId, name);
+        return this.backendFor(workbookId).loadDataFile(workbookId, name);
     }
     async saveDataFile(workbookId: string, name: string, content: DataFileContent): Promise<void> {
-        const backend = await this.backendFor(workbookId);
+        const backend = this.backendFor(workbookId);
         await backend.saveDataFile(workbookId, name, content);
         await this.syncNativeAttachments(workbookId);
     }
     async deleteDataFile(workbookId: string, name: string): Promise<void> {
-        const backend = await this.backendFor(workbookId);
+        const backend = this.backendFor(workbookId);
         await backend.deleteDataFile(workbookId, name);
         await this.syncNativeAttachments(workbookId);
     }
     async renameDataFile(workbookId: string, oldName: string, newName: string): Promise<void> {
-        const backend = await this.backendFor(workbookId);
+        const backend = this.backendFor(workbookId);
         await backend.renameDataFile(workbookId, oldName, newName);
         await this.syncNativeAttachments(workbookId);
     }
