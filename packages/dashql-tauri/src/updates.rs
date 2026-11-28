@@ -22,9 +22,11 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 pub const FEED_BASE: &str = "https://get.dashql.app";
 
 /// The public minisign key of the updates, `macos_update_signing.pub` of `sign_update generate` (signing/main.rs),
-/// beside the secrets `MACOS_UPDATE_SIGNING_KEY` and `MACOS_UPDATE_SIGNING_SECRET` of CI. None until the releases are
-/// signed: then updates are disabled
-pub const MACOS_UPDATE_SIGNING_PUBLIC_KEY: Option<&str> = None;
+/// beside the secrets `MACOS_UPDATE_SIGNING_KEY` and `MACOS_UPDATE_SIGNING_SECRET` of CI (key id 5BC595B3E0B8F031). None
+/// disables the updates
+pub const MACOS_UPDATE_SIGNING_PUBLIC_KEY: Option<&str> = Some(
+    "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVCQzU5NUIzRTBCOEYwMzEKUldReDhMamdzNVhGVzVlVkhhOUY1VzkwdUV2cXU2UnJYd0k3ZnpJallXWjJyRVp6T2JKN0lUeDYK",
+);
 
 /// How often the page hears of a download in progress
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
@@ -381,9 +383,12 @@ mod tests {
     }
 
     #[test]
-    fn without_the_key_updates_are_disabled() {
-        let updates = Updates::new(Source::release(), "1.0.0");
-        assert_eq!(updates.enabled(), MACOS_UPDATE_SIGNING_PUBLIC_KEY.is_some());
+    fn the_releases_have_their_key_without_a_source_updates_are_disabled() {
+        let release = Source::release().expect("the releases have a key");
+        assert_eq!(release.feed_base, FEED_BASE);
+        assert!(Updates::new(Some(release), "1.0.0").enabled());
+        let updates = Updates::new(None, "1.0.0");
+        assert!(!updates.enabled());
         assert_eq!(updates.status(), Status::Disabled);
         assert_eq!(updates.install_downloaded(), Ok(false));
         assert_eq!(plugin_config(None, false)["pubkey"], "");

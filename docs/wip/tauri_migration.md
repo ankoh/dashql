@@ -40,8 +40,9 @@ Rules of the work:
   `updates` (src/updates.rs, `tauri-plugin-updater` from Rust, desktop only): the feed of a channel, the minisign
   check, never a downgrade, `install` flushes the page, swaps the bundle and restarts; a download that isn't installed
   is installed at the quit. `:updates_test` serves its own feed, signs with its own key and swaps a bundle of its own
-  (`--test-update-feed`, `--test-update-pubkey`, `--test-update-executable`). Disabled until the key of the updates exists
-  (`MACOS_UPDATE_SIGNING_PUBLIC_KEY` is `None`).
+  (`--test-update-feed`, `--test-update-pubkey`, `--test-update-executable`). The releases are checked with
+  `MACOS_UPDATE_SIGNING_PUBLIC_KEY` (key id 5BC595B3E0B8F031), only by a packaged app: the bare binary of Bazel looks
+  for no updates, as in Electron, unless `DASHQL_ENABLE_DEV_UPDATES` is set.
   Packaging: `:mac_package` (scripts/package_macos.sh) stages a universal `DashQL.app` (lipo of both architectures)
   with the renderer, the icon, the `dashql` command and an Info.plist with `CFBundleURLTypes` `dashql` and the version as
   `DashQLVersion`, which the app reads at start (src/system.rs; the bare Bazel binary stays `0.0.0`, the smoke report
@@ -60,9 +61,16 @@ Rules of the work:
   `//tests/agents` runs against both hosts: `:agent_driver` is the Rust host over stdio, `*_tauri` the tests on it.
   `codex_sandbox_test_tauri` passes like the Electron one; both `claude_code_sandbox_test`s time out on this Mac, whose
   managed settings of Claude Code force Bedrock over the `ANTHROPIC_BASE_URL` of the fake model.
-- **Phase 2, open:** a question with Claude Code by hand in the app. The key of the updates (`sign_update generate`, `MACOS_UPDATE_SIGNING_KEY` and `_SECRET`
-  to CI, the public key to `MACOS_UPDATE_SIGNING_PUBLIC_KEY`). CI imports no certificate for the Tauri package yet (`CSC_LINK` into a keychain, then
-  `CSC_NAME`), and `//tools/pack` doesn't publish it yet.
+- **Phase 2, done:** releases beside Electron. `macos_tauri` of build_trusted.yml imports the p12 of `CSC_LINK` into a
+  keychain of the run, takes its Developer ID identity as `CSC_NAME`, and builds `:mac_package` signed, notarized and
+  with the feed (`MACOS_UPDATE_SIGNING_KEY` and `_SECRET`). `//tools/pack publish` takes the four Tauri artifacts
+  (`--tauri-dmg-path`, `--tauri-update-archive-path`, `--tauri-update-signature-path`, `--tauri-update-feed-path`):
+  they go to `releases/<version>/` beside the folders of Electron, the feed, checked for the version and the signature and pointed
+  at the archive, to `channels/<channel>/macos/latest.json` after every immutable file. Electron reads only its
+  `latest-mac.yml`, and the metadata of the release, which the download links of the website read, stays Electron's
+  until phase 3. An unsigned build has no feed, publish.yml leaves it out.
+- **Phase 2, open:** the first signed run of CI (the keychain import is untested outside of it), then an update from
+  one published Tauri build to the next.
 
 ## Why, in short
 

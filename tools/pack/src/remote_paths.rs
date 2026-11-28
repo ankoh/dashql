@@ -31,9 +31,23 @@ pub fn electron_channel_manifest(channel: &str, arch: &str) -> String {
     format!("channels/{}/macos/{}/latest-mac.yml", channel, arch)
 }
 
+/// The feed of the updater of the Tauri host, `feed_url` of packages/dashql-tauri/src/updates.rs
+pub fn tauri_channel_feed(channel: &str) -> String {
+    format!("channels/{}/macos/latest.json", channel)
+}
+
+/// The entry of the feed of the Tauri host, `FEED_TARGET` of packages/dashql-tauri/src/updates.rs
+pub const TAURI_FEED_TARGET: &str = "darwin-universal";
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tauri_feed_is_one_per_channel_beside_the_electron_feeds() {
+        assert_eq!(tauri_channel_feed("stable"), "channels/stable/macos/latest.json");
+        assert_eq!(tauri_channel_feed("latest"), "channels/latest/macos/latest.json");
+    }
 
     #[test]
     fn architecture_specific_electron_feed() {

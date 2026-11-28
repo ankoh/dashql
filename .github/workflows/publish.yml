@@ -7,7 +7,7 @@ on:
                 required: true
                 type: string
             channel:
-                description: The release channel of the Electron release, stable or latest
+                description: The release channel of the desktop release (Electron and Tauri), stable or latest
                 required: true
                 type: string
             publish_latest_pages:
@@ -138,6 +138,11 @@ jobs:
                   name: dashql_macos_electron_x86_64
                   path: ${{ runner.temp }}/artifacts/electron/x64
 
+            - uses: actions/download-artifact@v8
+              with:
+                  name: dashql_macos_tauri
+                  path: ${{ runner.temp }}/artifacts/tauri
+
             - name: Setup Bazel
               uses: ./.github/actions/setup-bazel
               with:
@@ -145,7 +150,7 @@ jobs:
                   bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
                   bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
 
-            - name: Publish Electron release to R2
+            - name: Publish the desktop release to R2
               shell: bash
               env:
                   DASHQL_GET_R2_ENDPOINT: ${{ secrets.R2_DASHQL_GET_ENDPOINT }}
@@ -165,6 +170,21 @@ jobs:
                       printf 'expected one x64 update manifest, found: %s\n' "${X64_MANIFESTS[*]}" >&2
                       exit 1
                   fi
+                  # The Tauri host beside Electron, its feed channels/<channel>/macos/latest.json. Electron reads only
+                  # its latest-mac.yml, the download links of the website stay with Electron. An unsigned build has no
+                  # feed and is not published
+                  TAURI="${{ runner.temp }}/artifacts/tauri"
+                  TAURI_ARGS=()
+                  if [[ -f "$TAURI/latest.json" ]]; then
+                      TAURI_ARGS=(
+                          --tauri-dmg-path "$TAURI"/DashQL-*-universal.dmg
+                          --tauri-update-archive-path "$TAURI"/DashQL-*-universal.app.tar.gz
+                          --tauri-update-signature-path "$TAURI"/DashQL-*-universal.app.tar.gz.sig
+                          --tauri-update-feed-path "$TAURI/latest.json"
+                      )
+                  else
+                      echo "::warning::the Tauri package has no feed, it was not signed: publishing Electron only"
+                  fi
                   bazel run --config=release //tools/pack:pack -- publish \
                       --channel "${CHANNEL}" \
                       --source-dir "${{ github.workspace }}" \
@@ -175,7 +195,8 @@ jobs:
                       --macos-x64-dmg-path "$X64"/DashQL-*-x64.dmg \
                       --macos-x64-zip-path "$X64"/DashQL-*-x64.zip \
                       --macos-x64-zip-blockmap-path "$X64"/DashQL-*-x64.zip.blockmap \
-                      --macos-x64-update-manifest-path "${X64_MANIFESTS[0]}"
+                      --macos-x64-update-manifest-path "${X64_MANIFESTS[0]}" \
+                      "${TAURI_ARGS[@]}"
 
             - name: Remove expired Electron releases from R2
               shell: bash

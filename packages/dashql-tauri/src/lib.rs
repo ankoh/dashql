@@ -119,16 +119,17 @@ impl Options {
     }
 }
 
-/// Where the updates come from: the feed of a test, or the releases
+/// Where the updates come from: the feed of a test, or the releases for a packaged app. The bare binary of Bazel looks
+/// for none, as in Electron, unless DASHQL_ENABLE_DEV_UPDATES is set
 #[cfg(desktop)]
-fn update_source(options: &Options) -> Result<Option<updates::Source>, String> {
+fn update_source(options: &Options, packaged: bool) -> Result<Option<updates::Source>, String> {
     match (&options.test_update_feed, &options.test_update_pubkey) {
         (Some(feed), Some(pubkey)) => Ok(Some(updates::Source {
             feed_base: feed.clone(),
             pubkey: pubkey.clone(),
             executable: options.test_update_executable.clone(),
         })),
-        (None, None) => Ok(updates::Source::release()),
+        (None, None) => Ok(updates::Source::release().filter(|_| packaged)),
         _ => Err("--test-update-feed and --test-update-pubkey go together".into()),
     }
 }
@@ -204,7 +205,9 @@ pub fn run() {
     };
 
     #[cfg(desktop)]
-    let update_source = match update_source(&options) {
+    let packaged = system::bundle_version().is_some() || std::env::var_os("DASHQL_ENABLE_DEV_UPDATES").is_some();
+    #[cfg(desktop)]
+    let update_source = match update_source(&options, packaged) {
         Ok(source) => source,
         Err(error) => fail_start(&error, 2),
     };

@@ -71,8 +71,8 @@ Provided through: (Vault "DashQL macOS Update Signing")
 - MACOS_UPDATE_SIGNING_KEY -> the content of `macos_update_signing.key`
 - MACOS_UPDATE_SIGNING_SECRET -> "password"
 
-The public key goes into `MACOS_UPDATE_SIGNING_PUBLIC_KEY` of `packages/dashql-tauri/src/updates.rs`, which enables
-the updates. A lost key can't be replaced for the installed apps: they accept only updates signed with it.
+The public key is in `MACOS_UPDATE_SIGNING_PUBLIC_KEY` of `packages/dashql-tauri/src/updates.rs` (key id
+5BC595B3E0B8F031); a packaged app checks its updates with it. A lost key can't be replaced for the installed apps: they accept only updates signed with it.
 
 With both variables, the package adds the `.app.tar.gz.sig` and the `latest.json` of the channel:
 ```
@@ -81,4 +81,6 @@ bazel run --config=release //packages/dashql-tauri:mac_package    # universal, i
 codesign -vvv --verify ./dist/tauri/DashQL.app
 ```
 
-CI doesn't build it yet. It would import `CSC_LINK` into a keychain first, the script only takes `CSC_NAME`.
+CI builds it in `macos_tauri` of `.github/workflows/build_trusted.yml`. The script signs with `CSC_NAME`, an identity of
+a keychain, so CI first imports the p12 of `MACOS_DEVELOPER_ID_APPLICATION_BASE64` into a keychain of the run and takes
+its Developer ID Application identity. `publish.yml` passes the artifacts to `//tools/pack publish` beside Electron.

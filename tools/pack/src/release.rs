@@ -11,7 +11,9 @@ use crate::{
         Architecture, Bundle, BundleTarget, BundleType, Platform, ReleaseMetadata, UpdateArtifact, UpdateManifest,
     },
     release_version::ReleaseVersion,
-    remote_paths::{derive_remote_paths, electron_channel_manifest},
+    remote_paths::{
+        derive_remote_paths, electron_channel_manifest, tauri_channel_feed, RemotePaths, TAURI_FEED_TARGET,
+    },
 };
 
 const LATEST_BADGE_PATH: &str = "channels/latest/badge.svg";
@@ -44,6 +46,8 @@ pub struct Release {
     pub channel_update_manifest_path: &'static str,
     /// The electron-builder channel manifests as `(object key, content)` pairs
     pub electron_channel_manifests: Vec<(String, Vec<u8>)>,
+    /// The feed of the updater of the Tauri host as `(object key, content)`, for a release with its artifacts
+    pub tauri_channel_feed: Option<(String, Vec<u8>)>,
     /// The SVG version badge, only a release of the latest channel has one
     pub latest_badge: Option<Vec<u8>>,
 }
@@ -72,6 +76,58 @@ pub struct ReleaseArgs {
     pub macos_x64_zip_blockmap_path: PathBuf,
     /// The path of the electron-builder update manifest for x64
     pub macos_x64_update_manifest_path: PathBuf,
+    /// The artifacts of the Tauri host, published beside Electron until it replaces it (docs/wip/tauri_migration.md)
+    pub tauri: Option<TauriArtifacts>,
+}
+
+/// The artifacts of the Tauri host of a release, packages/dashql-tauri/scripts/package_macos.sh
+#[derive(Debug, Clone)]
+pub struct TauriArtifacts {
+    /// The universal DMG
+    pub dmg_path: PathBuf,
+    /// The `.app.tar.gz` that its updater installs
+    pub update_archive_path: PathBuf,
+    /// The minisign signature of the archive, `.app.tar.gz.sig`
+    pub update_signature_path: PathBuf,
+    /// The feed of the channel, `latest.json`, with the signature of the archive
+    pub update_feed_path: PathBuf,
+}
+
+/// Add the uploads of the Tauri artifacts to `uploads` and return the feed of the channel. The feed must be of the
+/// version of the release and carry the signature of the archive, its URL points to the archive in the release
+fn add_tauri_artifacts(
+    tauri: &TauriArtifacts,
+    remote_base_url: &str,
+    remote_paths: &RemotePaths,
+    version: &semver::Version,
+    uploads: &mut HashMap<String, FileUpload>,
+) -> anyhow::Result<(String, Vec<u8>)> {
+    // Beside the folders of Electron, the names tell the architecture
+    let directory = &remote_paths.release_directory;
+    for artifact in [&tauri.dmg_path, &tauri.update_archive_path, &tauri.update_signature_path] {
+        if !artifact.is_file() {
+            return Err(anyhow::anyhow!("missing Tauri artifact: {:?}", artifact));
+        }
+        let remote_path = format!("{}/{}", directory, file_name(artifact)?);
+        uploads.insert(remote_path.clone(), FileUpload { source_path: artifact.clone(), remote_path });
+    }
+
+    let mut feed: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&tauri.update_feed_path)?)?;
+    let feed_version = feed.get("version").and_then(|v| v.as_str()).unwrap_or_default();
+    if semver::Version::parse(feed_version).ok().as_ref() != Some(version) {
+        return Err(anyhow::anyhow!("the Tauri feed is of version {:?}, the release of {}", feed_version, version));
+    }
+    let signature = std::fs::read_to_string(&tauri.update_signature_path)?;
+    let entry = feed
+        .get_mut("platforms")
+        .and_then(|platforms| platforms.get_mut(TAURI_FEED_TARGET))
+        .ok_or_else(|| anyhow::anyhow!("the Tauri feed has no entry {}", TAURI_FEED_TARGET))?;
+    if entry.get("signature").and_then(|s| s.as_str()).map(str::trim) != Some(signature.trim()) {
+        return Err(anyhow::anyhow!("the Tauri feed doesn't carry the signature of its archive"));
+    }
+    let archive = file_name(&tauri.update_archive_path)?;
+    entry["url"] = serde_json::Value::String(format!("{}/{}/{}", remote_base_url, directory, archive));
+    Ok((tauri_channel_feed(remote_paths.channel), serde_json::to_vec_pretty(&feed)?))
 }
 
 fn file_name(path: &PathBuf) -> anyhow::Result<String> {
@@ -173,6 +229,16 @@ impl Release {
                 .push((electron_channel_manifest(remote_paths.channel, arch), manifest_text.into_bytes()));
         }
 
+        if let Some(tauri) = &args.tauri {
+            release.tauri_channel_feed = Some(add_tauri_artifacts(
+                tauri,
+                &args.remote_base_url,
+                &remote_paths,
+                &args.release_version.version,
+                &mut release.file_uploads,
+            )?);
+        }
+
         log::info!("{:?}", &release);
         Ok(release)
     }
@@ -258,6 +324,9 @@ impl Release {
         pending_uploads.push((self.channel_update_manifest_path.to_string(), &update_manifest));
         for (path, manifest) in &self.electron_channel_manifests {
             pending_uploads.push((path.clone(), manifest));
+        }
+        if let Some((path, feed)) = &self.tauri_channel_feed {
+            pending_uploads.push((path.clone(), feed));
         }
         if let Some(badge) = &self.latest_badge {
             pending_uploads.push((LATEST_BADGE_PATH.to_string(), badge));
@@ -360,7 +429,104 @@ mod tests {
             macos_x64_zip_path: dir.write("DashQL-x64.zip", b"x64 zip"),
             macos_x64_zip_blockmap_path: dir.write("DashQL-x64.zip.blockmap", b"x64 blockmap"),
             macos_x64_update_manifest_path: dir.write("x64.yml", manifest("DashQL-x64.zip").as_bytes()),
+            tauri: None,
         }
+    }
+
+    const TAURI_ARCHIVE: &str = "DashQL-1.2.3-universal.app.tar.gz";
+
+    /// The artifacts of the Tauri host as package_macos.sh writes them, for the release of `release_args`
+    fn tauri_artifacts(dir: &TempDir, version: &str) -> TauriArtifacts {
+        let feed = serde_json::json!({
+            "version": version,
+            "pub_date": "2026-11-28T00:00:00Z",
+            "platforms": { "darwin-universal": {
+                "url": format!("https://get.dashql.app/releases/{version}/{TAURI_ARCHIVE}"),
+                "signature": "c2lnbmF0dXJl",
+            } },
+        });
+        TauriArtifacts {
+            dmg_path: dir.write("DashQL-1.2.3-universal.dmg", b"universal dmg"),
+            update_archive_path: dir.write(TAURI_ARCHIVE, b"archive"),
+            update_signature_path: dir.write(&format!("{TAURI_ARCHIVE}.sig"), b"c2lnbmF0dXJl\n"),
+            update_feed_path: dir.write("latest.json", feed.to_string().as_bytes()),
+        }
+    }
+
+    #[tokio::test]
+    async fn the_tauri_feed_points_to_its_archive_in_the_release() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 0);
+        args.tauri = Some(tauri_artifacts(&dir, "1.2.3"));
+        let release = Release::build(args).await.unwrap();
+        for name in ["DashQL-1.2.3-universal.dmg", TAURI_ARCHIVE, &format!("{TAURI_ARCHIVE}.sig")] {
+            let key = format!("releases/1.2.3/{name}");
+            assert!(release.file_uploads.contains_key(&key), "{key}");
+        }
+        let (path, feed) = release.tauri_channel_feed.clone().unwrap();
+        assert_eq!(path, "channels/stable/macos/latest.json");
+        let feed: serde_json::Value = serde_json::from_slice(&feed).unwrap();
+        let entry = &feed["platforms"]["darwin-universal"];
+        assert_eq!(entry["url"], format!("https://get.example/releases/1.2.3/{TAURI_ARCHIVE}"));
+        assert_eq!(entry["signature"], "c2lnbmF0dXJl");
+        assert_eq!(feed["version"], "1.2.3");
+        // The download links of the website stay with Electron until the handoff
+        assert_eq!(release.release_metadata.bundles.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_tauri_feed_of_another_version_or_signature() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 0);
+        args.tauri = Some(tauri_artifacts(&dir, "1.2.2"));
+        let error = Release::build(args).await.unwrap_err();
+        assert!(error.to_string().contains("the Tauri feed is of version"), "{error}");
+
+        let mut args = release_args(&dir, 0);
+        let tauri = tauri_artifacts(&dir, "1.2.3");
+        dir.write(&format!("{TAURI_ARCHIVE}.sig"), b"b3RoZXI=");
+        args.tauri = Some(tauri);
+        let error = Release::build(args).await.unwrap_err();
+        assert!(error.to_string().contains("signature of its archive"), "{error}");
+
+        let mut args = release_args(&dir, 0);
+        let mut tauri = tauri_artifacts(&dir, "1.2.3");
+        tauri.dmg_path = dir.path().join("missing.dmg");
+        args.tauri = Some(tauri);
+        let error = Release::build(args).await.unwrap_err();
+        assert!(error.to_string().contains("missing Tauri artifact"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn the_tauri_feed_moves_with_the_channel_after_its_archive() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 4);
+        args.tauri = Some(tauri_artifacts(&dir, "1.2.4-dev.4"));
+        let release = Release::build(args).await.unwrap();
+        let s3 = FakeS3::start().await;
+        release.publish(&s3.client()).await.unwrap();
+
+        let feed = "channels/latest/macos/latest.json";
+        assert!(s3.object(feed).is_some());
+        assert_eq!(s3.object("channels/stable/macos/latest.json"), None);
+        let requests = s3.requests();
+        let feed_put = requests.iter().position(|request| request.key == feed).unwrap();
+        let archive = format!("releases/1.2.4-dev.4/{TAURI_ARCHIVE}");
+        assert!(requests.iter().rposition(|request| request.key == archive).unwrap() < feed_put);
+        assert_eq!(requests[feed_put].headers.get("cache-control").map(String::as_str), Some("no-cache"));
+        assert_eq!(requests[feed_put].headers.get("content-type").map(String::as_str), Some("application/json"));
+    }
+
+    #[tokio::test]
+    async fn a_failed_tauri_upload_leaves_the_channels_alone() {
+        let dir = TempDir::new();
+        let mut args = release_args(&dir, 0);
+        args.tauri = Some(tauri_artifacts(&dir, "1.2.3"));
+        let release = Release::build(args).await.unwrap();
+        let s3 = FakeS3::start().await;
+        s3.deny_upload(&format!("releases/1.2.3/{TAURI_ARCHIVE}"));
+        assert!(release.publish(&s3.client()).await.is_err());
+        assert!(s3.object_keys().iter().all(|key| !is_channel_pointer(key)), "{:?}", s3.object_keys());
     }
 
     /// The mutable pointers that clients read to find a release

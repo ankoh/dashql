@@ -138,8 +138,8 @@ cp -R "${APP}" "${OUTPUT}/DashQL.app"
 
 if [[ -n "${MACOS_UPDATE_SIGNING_KEY:-}" ]]; then
     "${SIGN_UPDATE}" sign "${OUTPUT}/${NAME}.app.tar.gz"
-    # The archives of a release sit in releases/<version>/ of get.dashql.app (tools/pack/src/remote_paths.rs), the
-    # feed in channels/<channel>/macos/latest.json (src/updates.rs)
+    # The archives of a release sit in releases/<version>/ of get.dashql.app, the feed in
+    # channels/<channel>/macos/latest.json (src/updates.rs). //tools/pack publishes both and sets the URL again
     cat > "${OUTPUT}/latest.json" <<JSON
 {
   "version": "${VERSION}",
