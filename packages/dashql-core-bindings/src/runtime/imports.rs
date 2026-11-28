@@ -43,7 +43,7 @@ use dashql_core_storage::workbook_format::layout::{
     connection_file_path, StorageType, STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS, STORAGE_WORKBOOK_FILE,
 };
 use dashql_core_storage::workbook_format::migration::{MigrationFolder, MIGRATION_FILES};
-use dashql_core_storage::workbook_format::query_results::ImportedWorkbookQueryResults;
+use dashql_core_storage::workbook_format::results::ResultsImport;
 use dashql_core_storage::workbook_format::tables::{
     workbook_tables_to_bundle, DataTableFile, WorkbookTableName, WorkbookTables,
 };
@@ -219,8 +219,8 @@ pub struct ImportedResults {
     pub error: Option<String>,
 }
 
-impl From<&ImportedWorkbookQueryResults> for ImportedResults {
-    fn from(outcome: &ImportedWorkbookQueryResults) -> Self {
+impl From<&ResultsImport> for ImportedResults {
+    fn from(outcome: &ResultsImport) -> Self {
         let count = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
         ImportedResults {
             total: count(outcome.total),
@@ -794,7 +794,7 @@ impl Imports {
             }
             outcome.workbook_id = bundle.workbook.workbook_id.clone();
             if !results.results.is_empty() {
-                let failed = ImportedWorkbookQueryResults::failed_all(
+                let failed = ResultsImport::failed_all(
                     results.results.len() as u64,
                     "a runtime without storage keeps no results",
                 );
@@ -965,12 +965,12 @@ impl Imports {
                 "Ignored the query results of an imported workbook, results are not stored",
                 &fields,
             );
-            let outcome = ImportedWorkbookQueryResults::failed_all(total, "the platform stores no results");
+            let outcome = ResultsImport::failed_all(total, "the platform stores no results");
             steps.report("results", Some(&ImportedResults::from(&outcome)));
             return Some(ImportedResults::from(&outcome));
         }
         self.log(LogLevel::Info, "Importing the query results of a workbook", &fields);
-        let mut outcome = ImportedWorkbookQueryResults { total, ..ImportedWorkbookQueryResults::default() };
+        let mut outcome = ResultsImport { total, ..ResultsImport::default() };
         let scripts: Vec<String> = results.scripts.iter().map(|name| file_name_key(name)).collect();
         let mut legacy: Vec<&WorkbookBundleResult<HostFile>> = Vec::new();
         for result in &results.results {
@@ -1029,7 +1029,7 @@ impl Imports {
         workbook_id: &str,
         script: &str,
         result: &WorkbookBundleResult<HostFile>,
-        outcome: &mut ImportedWorkbookQueryResults,
+        outcome: &mut ResultsImport,
     ) {
         let added = async {
             let name: String = results::new_file_name(&self.platform, script, UNMATCHED_RESULT_KEY)?

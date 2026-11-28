@@ -17,7 +17,6 @@ pub mod import;
 pub mod json;
 pub mod layout;
 pub mod migration;
-pub mod query_results;
 pub mod restore;
 pub mod results;
 pub mod script_connections;
