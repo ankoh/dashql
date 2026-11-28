@@ -143,6 +143,8 @@ async fn the_server_refuses_what_is_no_call_of_a_question() {
     );
     let large = json!({ "workbookId": "w1", "command": "edit", "input": "x".repeat(MAX_CALL_BYTES + 1) }).to_string();
     assert_eq!(post(&server.url, &server.token, "/v1/call", &large).await.0, 413);
+    // A refused call gets its answer once its body was read, not a reset
+    assert_eq!(post(&server.url, "wrong", "/v1/call", &large).await.0, 401);
 }
 
 #[tokio::test]

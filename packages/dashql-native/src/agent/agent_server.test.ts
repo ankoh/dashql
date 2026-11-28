@@ -61,7 +61,10 @@ describe("the agent server", () => {
         expect((await post({workbookId: "w1", command: "edit", input: 3})).status).toBe(400);
         const other = await post({workbookId: "w2", command: "scripts"});
         expect(other).toEqual({status: 409, text: "DashQL runs no question on this workbook"});
-        expect((await post({workbookId: "w1", command: "edit", input: "x".repeat(MAX_CALL_BYTES + 1)})).status).toBe(413);
+        const large = {workbookId: "w1", command: "edit", input: "x".repeat(MAX_CALL_BYTES + 1)};
+        expect((await post(large)).status).toBe(413);
+        // A refused call gets its answer once its body was read, not a reset
+        expect((await post(large, "wrong")).status).toBe(401);
     });
 
     test("runs one call at a time per workbook and aborts a call whose command went away", async () => {

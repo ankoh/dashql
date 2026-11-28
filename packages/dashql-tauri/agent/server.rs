@@ -159,7 +159,8 @@ fn fail(status: StatusCode, message: &str) -> Answer {
     response
 }
 
-/// The body of a request, None if it is larger than a call or ended early
+/// The body of a request, None if it is larger than a call. It is read to its end up to MAX_DRAINED_BYTES, so that the
+/// command gets the answer and not a reset. A body that broke off is None as well, no answer reaches its command.
 async fn read_body(mut body: Incoming) -> Option<Vec<u8>> {
     let (mut data, mut size) = (Vec::new(), 0usize);
     while let Some(frame) = body.frame().await {
@@ -225,23 +226,25 @@ struct Shared {
 }
 
 async fn respond(shared: Arc<Shared>, request: Request<Incoming>) -> Answer {
-    if request.method() != Method::POST || request.uri().path() != "/v1/call" {
+    // Every answer comes after the body was read: one before resets the connection while the command still sends
+    let (head, body) = request.into_parts();
+    let length = head.headers.get(CONTENT_LENGTH).and_then(|value| value.to_str().ok()?.parse::<u64>().ok());
+    if length.is_some_and(|length| length > MAX_DRAINED_BYTES as u64) {
+        return fail(StatusCode::PAYLOAD_TOO_LARGE, "The call is too large");
+    }
+    let body = read_body(body).await;
+    if head.method != Method::POST || head.uri.path() != "/v1/call" {
         return fail(StatusCode::NOT_FOUND, "Not found");
     }
     let expected = format!("Bearer {}", shared.token);
-    let authorized =
-        request.headers().get(AUTHORIZATION).is_some_and(|value| same(value.as_bytes(), expected.as_bytes()));
+    let authorized = head.headers.get(AUTHORIZATION).is_some_and(|value| same(value.as_bytes(), expected.as_bytes()));
     if !authorized {
         return fail(
             StatusCode::UNAUTHORIZED,
             "The token of the session is wrong, the app was restarted: ask the question again",
         );
     }
-    let length = request.headers().get(CONTENT_LENGTH).and_then(|value| value.to_str().ok()?.parse::<u64>().ok());
-    if length.is_some_and(|length| length > MAX_DRAINED_BYTES as u64) {
-        return fail(StatusCode::PAYLOAD_TOO_LARGE, "The call is too large");
-    }
-    let Some(body) = read_body(request.into_body()).await else {
+    let Some(body) = body else {
         return fail(StatusCode::PAYLOAD_TOO_LARGE, "The call is too large");
     };
     let call = match parse_call(&body) {

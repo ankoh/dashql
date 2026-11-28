@@ -82,25 +82,9 @@ export class AgentServer {
             response.writeHead(status, {"content-type": "text/plain; charset=utf-8", "connection": "close"});
             response.end(message);
         };
-        // Answer once the body was read: closing the connection while the command still sends it, e.g. a call that is
-        // too large, resets it, and the command sees the reset instead of the answer
-        const fail = (status: number, message: string) => {
-            if (response.headersSent) return;
-            if (request.complete) return answer(status, message);
-            let drained = 0;
-            request.on("data", (chunk: Buffer) => {
-                drained += chunk.length;
-                if (drained > MAX_DRAINED_BYTES) answer(status, message);
-            });
-            request.once("end", () => answer(status, message));
-            request.resume();
-        };
-        const pathname = (request.url ?? "").split("?")[0];
-        if (request.method !== "POST" || pathname !== "/v1/call") return fail(404, "Not found");
-        if (!this.#authorized(request)) return fail(401, "The token of the session is wrong, the app was restarted: ask the question again");
-        const length = Number(request.headers["content-length"] ?? "0");
-        if (length > MAX_DRAINED_BYTES) return answer(413, "The call is too large");
-        if (length > MAX_CALL_BYTES) return fail(413, "The call is too large");
+        // Every answer comes after the body was read: one before resets the connection while the command still sends
+        // it, e.g. a call that is too large, and the command sees the reset instead of the answer
+        if (Number(request.headers["content-length"] ?? "0") > MAX_DRAINED_BYTES) return answer(413, "The call is too large");
         const chunks: Buffer[] = [];
         let size = 0;
         request.on("data", (chunk: Buffer) => {
@@ -109,11 +93,15 @@ export class AgentServer {
             else if (size <= MAX_CALL_BYTES) chunks.push(chunk);
         });
         request.on("end", () => {
-            if (size > MAX_CALL_BYTES) return fail(413, "The call is too large");
+            if (response.headersSent) return;
+            const pathname = (request.url ?? "").split("?")[0];
+            if (request.method !== "POST" || pathname !== "/v1/call") return answer(404, "Not found");
+            if (!this.#authorized(request)) return answer(401, "The token of the session is wrong, the app was restarted: ask the question again");
+            if (size > MAX_CALL_BYTES) return answer(413, "The call is too large");
             const call = parseCall(Buffer.concat(chunks).toString("utf8"));
-            if (typeof call === "string") return fail(400, call);
-            if (!handler.accepts(call.workbookId)) return fail(409, "DashQL runs no question on this workbook");
-            if (this.#busy.has(call.workbookId)) return fail(409, "Another dashql command of this workbook still runs, run one at a time");
+            if (typeof call === "string") return answer(400, call);
+            if (!handler.accepts(call.workbookId)) return answer(409, "DashQL runs no question on this workbook");
+            if (this.#busy.has(call.workbookId)) return answer(409, "Another dashql command of this workbook still runs, run one at a time");
             this.#busy.add(call.workbookId);
             response.writeHead(200, {"content-type": "application/x-ndjson", "cache-control": "no-cache"});
             response.flushHeaders();
