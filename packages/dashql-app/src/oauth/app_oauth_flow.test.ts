@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlatformEventListener } from '../host/events/event_listener.js';
-import { PlatformType } from '../host/platform_type.js';
 import { AppOAuthFlow } from './app_oauth_flow.js';
 
 afterEach(() => {
@@ -15,7 +14,7 @@ describe('AppOAuthFlow', () => {
             openExternal: vi.fn(async () => abort.abort()),
         } as unknown as DashQLHostBridge;
         const waitForOAuthRedirect = vi.fn();
-        const flow = new AppOAuthFlow({ waitForOAuthRedirect } as unknown as PlatformEventListener, PlatformType.DESKTOP);
+        const flow = new AppOAuthFlow({ waitForOAuthRedirect } as unknown as PlatformEventListener, true);
 
         await expect(flow.authorizeWithRedirectPage(new URL('https://example.com/authorize'), () => true, abort.signal, () => { }))
             .rejects.toMatchObject({ name: 'AbortError' });

@@ -4,7 +4,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { OAuthState } from '@akohn/dashql/platform/oauth_types';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
-import { PlatformType } from '../../host/platform_type.js';
 import { AppOAuthFlow } from '../../oauth/app_oauth_flow.js';
 import type { PlatformEventListener } from '../../host/events/event_listener.js';
 import { BASE64URL_CODEC } from '@akohn/dashql/platform/utils/base64';
@@ -104,7 +103,7 @@ describe('authenticateSalesforce', () => {
                 logger: new TestLogger(),
                 params,
                 authConfig,
-                oauthFlow: new AppOAuthFlow(redirectWith(open), PlatformType.WEB),
+                oauthFlow: new AppOAuthFlow(redirectWith(open), false),
                 http: fakeSalesforceHttp(),
                 forceReLogin: false,
                 abortSignal: new AbortController().signal,
@@ -119,7 +118,7 @@ describe('authenticateSalesforce', () => {
         const popup = { closed: false, close: vi.fn(), focus: vi.fn() } as unknown as Window;
         const open = vi.spyOn(window, 'open').mockReturnValue(popup);
         await authenticateSalesforce({
-            logger: new TestLogger(), params, authConfig, oauthFlow: new AppOAuthFlow(redirectWith(open), PlatformType.WEB),
+            logger: new TestLogger(), params, authConfig, oauthFlow: new AppOAuthFlow(redirectWith(open), false),
             http: fakeSalesforceHttp(), forceReLogin: true, abortSignal: new AbortController().signal,
         });
         const url = new URL(open.mock.calls[0][0]!.toString());
@@ -144,7 +143,7 @@ describe('authenticateSalesforce', () => {
             logger,
             params,
             authConfig,
-            oauthFlow: new AppOAuthFlow(redirectWith(open), PlatformType.WEB),
+            oauthFlow: new AppOAuthFlow(redirectWith(open), false),
             http,
             forceReLogin: false,
             abortSignal: new AbortController().signal,
@@ -190,7 +189,7 @@ describe('authenticateSalesforce', () => {
             logger: new TestLogger(),
             params,
             authConfig,
-            oauthFlow: new AppOAuthFlow(redirectWith(openExternal), PlatformType.DESKTOP),
+            oauthFlow: new AppOAuthFlow(redirectWith(openExternal), true),
             http: fakeSalesforceHttp({ userInfo: null }),
             forceReLogin: false,
             abortSignal: new AbortController().signal,
@@ -215,7 +214,7 @@ describe('authenticateSalesforce', () => {
             logger: new TestLogger(),
             params,
             authConfig,
-            oauthFlow: new AppOAuthFlow(appEvents, PlatformType.WEB),
+            oauthFlow: new AppOAuthFlow(appEvents, false),
             http: null,
             forceReLogin: false,
             abortSignal: new AbortController().signal,
@@ -228,7 +227,7 @@ describe('authenticateSalesforce', () => {
         const open = vi.spyOn(window, 'open').mockReturnValue(popup);
         const appEvents = redirectWith(open, state => ({ state: { ...state, flowVariant: 'NATIVE_LINK_FLOW' }, code: 'authorization-code' }));
         await expect(authenticateSalesforce({
-            logger: new TestLogger(), params, authConfig, oauthFlow: new AppOAuthFlow(appEvents, PlatformType.WEB),
+            logger: new TestLogger(), params, authConfig, oauthFlow: new AppOAuthFlow(appEvents, false),
             http: null, forceReLogin: false, abortSignal: new AbortController().signal,
         })).rejects.toThrow('flow variant');
     });
@@ -245,7 +244,7 @@ describe('authenticateSalesforce', () => {
             },
         });
         await expect(authenticateSalesforce({
-            logger: new TestLogger(), params, authConfig, oauthFlow: new AppOAuthFlow(redirectWith(open), PlatformType.WEB),
+            logger: new TestLogger(), params, authConfig, oauthFlow: new AppOAuthFlow(redirectWith(open), false),
             http, forceReLogin: false,
             abortSignal: abort.signal, onProgress: progress => stages.push(progress.stage),
         })).rejects.toThrow();
@@ -269,7 +268,7 @@ describe('authenticateSalesforce', () => {
             logger: new TestLogger(),
             params,
             authConfig,
-            oauthFlow: new AppOAuthFlow(appEvents, PlatformType.WEB),
+            oauthFlow: new AppOAuthFlow(appEvents, false),
             http: null,
             forceReLogin: false,
             abortSignal: abort.signal,

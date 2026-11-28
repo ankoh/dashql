@@ -24,7 +24,7 @@ import { useSalesforceLoginDialog } from './salesforce_login_dialog.js';
 import { AppOAuthFlow } from '../../oauth/app_oauth_flow.js';
 import { useHttpClient } from '../../host/http/http_client_provider.js';
 import { usePlatformEventListener } from '../../host/events/event_listener_provider.js';
-import { PlatformType, usePlatformType } from '../../host/platform_type.js';
+import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { useAppConfig } from '../../config/app_config.js';
 import { getKeywordCase } from '../../workbook/scripts/script_format.js';
 import { useShellQueryResult } from './use_shell_query_result.js';
@@ -66,17 +66,17 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
     const runtime = useRuntime();
     const httpClient = useHttpClient();
     const appEvents = usePlatformEventListener();
-    const platformType = usePlatformType();
+    const desktop = isDesktopHost();
     const appConfig = useAppConfig();
     const keywordCase = getKeywordCase(appConfig?.settings);
-    const hyperDBSupportError = platformType === PlatformType.WEB ? getHyperDBWebSupportError() : null;
+    const hyperDBSupportError = desktop ? null : getHyperDBWebSupportError();
     // The login reads the config when it runs, a config that arrives later must not tear down the shell
     const appConfigRef = React.useRef(appConfig);
     appConfigRef.current = appConfig;
     const loginHistoryRef = React.useRef(new SalesforceLoginHistoryStore());
     const { onEngineVersion } = props;
     const { controller: loginDialog, dialog } = useSalesforceLoginDialog({
-        nativeOAuth: platformType !== PlatformType.WEB,
+        nativeOAuth: desktop,
         loadHistory: () => loginHistoryRef.current.load(),
         deleteHistoryEntry: organizationId => loginHistoryRef.current.delete(organizationId),
     });
@@ -167,7 +167,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                             oauthRedirect,
                             forceRelogin: appConfigRef.current?.settings?.forceReLogin ?? false,
                         }, {
-                            oauthFlow: new AppOAuthFlow(appEvents, platformType, form.oauthPopup ?? null),
+                            oauthFlow: new AppOAuthFlow(appEvents, desktop, form.oauthPopup ?? null),
                             // The steps are names, the tokens come with the outcome
                             onStep: step => {
                                 const message = messages[step];
@@ -307,7 +307,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
             // The connection stops after the shell, its channel closes the session
             void (fileRegistry?.dispose() ?? Promise.resolve()).finally(() => session?.close());
         };
-    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, httpClient, hyperDBSupportError, logger, loginDialog, planDialog, platformType, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
+    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, httpClient, hyperDBSupportError, logger, loginDialog, planDialog, desktop, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
 
     if (hyperDBSupportError != null) {
         return (

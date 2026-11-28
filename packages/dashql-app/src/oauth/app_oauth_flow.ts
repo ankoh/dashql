@@ -2,7 +2,6 @@ import type { OAuthFlow, OAuthFlowEvent, OAuthLoopbackCallback } from '@akohn/da
 import type { OAuthRedirectData } from '@akohn/dashql/platform/oauth_types';
 import { isDebugBuild } from '../globals.js';
 import type { PlatformEventListener } from '../host/events/event_listener.js';
-import { PlatformType } from '../host/platform_type.js';
 
 const OAUTH_POPUP_NAME = 'DashQL OAuth';
 const OAUTH_POPUP_SETTINGS = 'toolbar=no, menubar=no, width=600, height=700, top=100, left=100';
@@ -13,16 +12,17 @@ const OAUTH_POPUP_SETTINGS = 'toolbar=no, menubar=no, width=600, height=700, top
 export class AppOAuthFlow implements OAuthFlow {
     constructor(
         protected readonly appEvents: PlatformEventListener,
-        protected readonly platformType: PlatformType,
+        /// The desktop app, it opens the authorization page in the browser of the system
+        protected readonly desktop: boolean,
         /// A window that a dialog opened during the click, a browser opens one only during a user gesture
         protected readonly reservedPopup: Window | null = null,
     ) {}
 
     get redirectVariant(): OAuthFlow['redirectVariant'] {
-        return this.platformType === PlatformType.WEB ? 'WEB_OPENER_FLOW' : 'NATIVE_LINK_FLOW';
+        return this.desktop ? 'NATIVE_LINK_FLOW' : 'WEB_OPENER_FLOW';
     }
     get redirectCallbackUrl(): string | null {
-        return this.platformType === PlatformType.WEB ? new URL('/oauth.html', window.location.origin).toString() : null;
+        return this.desktop ? null : new URL('/oauth.html', window.location.origin).toString();
     }
     get debugMode(): boolean {
         return isDebugBuild();
@@ -41,7 +41,7 @@ export class AppOAuthFlow implements OAuthFlow {
     ): Promise<OAuthRedirectData> {
         let popup: Window | null = this.reservedPopup;
         try {
-            if (this.platformType !== PlatformType.WEB) {
+            if (this.desktop) {
                 const bridge = globalThis.dashqlHost;
                 if (!bridge) throw new Error('desktop OAuth bridge is unavailable');
                 await bridge.openExternal(authorizationUrl.toString());

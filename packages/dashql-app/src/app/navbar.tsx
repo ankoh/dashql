@@ -5,7 +5,8 @@ import symbols from '@akohn/dashql-svg-symbols';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { HoverMode, NavBarButtonWithRef } from './navbar_button.js';
 import { InternalsViewerOverlay } from '../diagnostics/internals_overlay.js';
-import { PlatformType, isMacDesktopHost, usePlatformType } from '../host/platform_type.js';
+import { isMacDesktopHost } from '../host/platform_type.js';
+import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { DASHQL_VERSION } from '../globals.js';
 import { VersionCheckIndicator } from '../diagnostics/version/version_viewer.js';
 import { VersionInfoOverlay } from '../diagnostics/version/version_viewer.js';
@@ -161,8 +162,7 @@ const TopBarBrand = (props: { mac: boolean, showName: boolean }) => {
 
 export const CompactNavBar = (props: { showInternals?: boolean }): React.ReactElement => {
     const route = useRouteContext();
-    const platform = usePlatformType();
-    const navbarClass = platform === PlatformType.DESKTOP ? styles.navbar_mac : styles.navbar_default;
+    const navbarClass = isDesktopHost() ? styles.navbar_mac : styles.navbar_default;
 
     return (
         <header className={`${navbarClass} ${styles.navbar_overlay}`} data-electron-drag-region>

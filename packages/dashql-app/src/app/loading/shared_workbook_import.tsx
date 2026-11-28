@@ -7,7 +7,7 @@ import { createTrace } from '@akohn/dashql/platform/logger/trace_context';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { usePlatformEventListener } from '../../host/events/event_listener_provider.js';
 import { SETUP_WORKBOOK, SETUP_WORKBOOK_URL, SetupEventVariant } from '../../host/events/event.js';
-import { AppHost, getAppHost } from '@akohn/dashql-react/dom/app_host';
+import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { useHttpClient } from '../../host/http/http_client_provider.js';
 import { importConflictOf, importedWorkbook, useWorkbookImport } from '../../workbook/persistence/workbook_import_provider.js';
 import {
@@ -223,7 +223,7 @@ export function useSharedWorkbookImport(
             phase="ready"
             result={loaded.result}
             conflictLocation={loaded.conflict?.displayLocation ?? null}
-            conflictIsNative={getAppHost() === AppHost.NATIVE && (loaded.conflict?.isNative ?? false)}
+            conflictIsNative={isDesktopHost() && (loaded.conflict?.isNative ?? false)}
             busy={importBusy}
             onImport={() => importLoaded()}
             onReplace={() => importLoaded('replace')}

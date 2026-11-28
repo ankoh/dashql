@@ -2,7 +2,6 @@ import * as React from 'react';
 
 import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ToolsIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { TOOLS, toolPath, type ToolEntry } from '../tools/tool_registry.js';
 import * as styles from './tools_view.module.css';
 
@@ -10,9 +9,8 @@ import * as styles from './tools_view.module.css';
 /// dashql.app, its window shows only the app.
 function ToolLink(props: { tool: ToolEntry }) {
     const path = toolPath(props.tool.id);
-    const openOnDesktop = (event: React.MouseEvent) => {
-        const bridge = globalThis.dashqlHost;
-        if (bridge == null) return;
+    const bridge = globalThis.dashqlHost;
+    const openOnDesktop = bridge === undefined ? undefined : (event: React.MouseEvent) => {
         event.preventDefault();
         void bridge.openExternal(new URL(path, process.env.DASHQL_APP_URL!).href);
     };
@@ -22,7 +20,7 @@ function ToolLink(props: { tool: ToolEntry }) {
             href={path}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={isDesktopHost() ? openOnDesktop : undefined}
+            onClick={openOnDesktop}
         >
             <span className={styles.tool_title}>{props.tool.title}</span>
             <span className={styles.tool_description}>{props.tool.description}</span>

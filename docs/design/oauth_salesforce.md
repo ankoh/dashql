@@ -22,9 +22,9 @@ platform of `@akohn/dashql`, `oauth/app_oauth_flow.ts` in the app) opens the aut
 redirect page, the platform generates the PKCE challenge and the flow id.
 
 1. Generate a PKCE challenge (`code_verifier` + `code_challenge` via S256).
-2. Take `flowVariant` from the `OAuthFlow`, by platform type:
-   - `WEB_OPENER_FLOW` — `PlatformType.WEB`, i.e. the web app, including the localhost dev server
-   - `NATIVE_LINK_FLOW` — otherwise, i.e. the Electron desktop app
+2. Take `flowVariant` from the `OAuthFlow`, by host:
+   - `WEB_OPENER_FLOW` — the web app, including the localhost dev server
+   - `NATIVE_LINK_FLOW` — the desktop app (`isDesktopHost`)
 3. Serialise the `OAuthState` (`oauth_types.ts` of the platform) → JSON → base64url → `state` query param:
    ```
    OAuthState {
@@ -132,7 +132,7 @@ dashql.app                Salesforce               dashql.app/oauth.html
 
 ## Path B: `localhost` (dev server) → `oauth.html` → `localhost`
 
-`flowVariant = WEB_OPENER_FLOW`, as in Path A; the platform is still `PlatformType.WEB`.
+`flowVariant = WEB_OPENER_FLOW`, as in Path A; the dev server is still the web app.
 
 The popup is opened from `localhost` with `callbackUrl = http://localhost:<port>/oauth.html`, and
 Salesforce redirects it to `dashql.app/oauth.html`. Since the callback is on another origin, the redirect

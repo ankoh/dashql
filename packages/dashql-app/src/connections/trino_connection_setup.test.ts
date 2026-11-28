@@ -4,7 +4,6 @@ import * as core from '@akohn/dashql';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { HttpClient, HttpFetchResult } from '@akohn/dashql/platform/http_client';
-import { PlatformType } from '../host/platform_type.js';
 import { AppOAuthFlow } from '../oauth/app_oauth_flow.js';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import { createRuntime } from '@akohn/dashql/runtime';
@@ -71,7 +70,7 @@ async function setup(http: HttpClient, params = OAUTH_PARAMS, cancelled = false)
         scheduler: TASK_UPDATE_SCHEDULER,
         core: dql,
         http,
-        oauthFlow: new AppOAuthFlow({} as never, PlatformType.DESKTOP),
+        oauthFlow: new AppOAuthFlow({} as never, true),
     });
     runtime.module.runCatalogLoader(false);
     runtime.createConnection({ connectorType: ConnectorType.TRINO, setupParams: params, params: { trino: params } }, 'trino');

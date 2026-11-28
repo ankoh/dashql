@@ -10,7 +10,7 @@ import { useLogger } from '../../host/logger_provider.js';
 import type { WorkbookImportCardDependencies } from './workbook_import_card.js';
 import { WorkbookImportConflictDialog } from './workbook_import_conflict_dialog.js';
 import { WorkbookConnectionImportDialog } from './workbook_connection_import_dialog.js';
-import { AppHost, getAppHost } from '@akohn/dashql-react/dom/app_host';
+import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 
 // The imports of workbooks in the app. The runtime reads a source (a `.dashql` archive, a workbook folder or the
@@ -385,7 +385,7 @@ function renderConflictDialog(
         folderCount: 0,
         scriptCount: dialog.preview.scriptCount,
         existingDisplayLocation: dialog.existingDisplayLocation,
-        existingIsNative: getAppHost() === AppHost.NATIVE && dialog.existingDisplayLocation.startsWith('fs://'),
+        existingIsNative: isDesktopHost() && dialog.existingDisplayLocation.startsWith('fs://'),
         busy: dialog.busy,
         onReplace: () => void handleChoice('replace'),
         onCreateNew: () => void handleChoice('create-new'),

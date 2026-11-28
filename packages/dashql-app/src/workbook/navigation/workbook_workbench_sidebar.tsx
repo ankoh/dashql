@@ -52,6 +52,7 @@ import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_s
 import { VerticalSplit } from '@akohn/dashql-react/components/vertical_split';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
+import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.js';
 import { useStorageReader, useWorkbookTree } from '../../storage/storage_provider.js';
 import { browserWorkbookFolder } from '../persistence/browser_workbook_folder.js';
@@ -88,7 +89,6 @@ import { WorkbookConnectionsSection } from './workbook_connections_section.js';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
 import { useDashQLCoreSetup } from '../../host/core_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
-import { PlatformType, usePlatformType } from '../../host/platform_type.js';
 
 interface WorkbookItem {
     workbookId: string;
@@ -574,7 +574,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const { onOpenOverview, closeAfterSelection, onOpenScript } = props;
     const setupCore = useDashQLCoreSetup();
     const workbookImport = useWorkbookImport();
-    const platform = usePlatformType();
     const logger = useLogger();
     const { invalidWorkbooks, deleteInvalidWorkbook } = useInvalidWorkbooks();
     const createButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -929,7 +928,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                         >
                                             <UploadIcon size={14} />
                                         </IconButton>
-                                        {platform === PlatformType.WEB && (
+                                        {!isDesktopHost() && (
                                             <input
                                                 ref={folderInputRef}
                                                 className={styles.folder_input}

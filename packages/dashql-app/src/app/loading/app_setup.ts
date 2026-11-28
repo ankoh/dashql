@@ -14,7 +14,6 @@ import { deleteSurplusEphemeralWorkbooks, selectStartupWorkbook, shouldFinishIni
 import { useAppConfig } from '../../config/app_config.js';
 import { useDeleteWorkbook } from '../../workbook/workbook_lifecycle.js';
 import { useEmbeddedDatabaseSetup } from '../../host/embedded_database_provider.js';
-import { getStartupHost } from '@akohn/dashql-react/dom/app_host';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
@@ -195,7 +194,7 @@ export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | nu
             setPhase('opened');
             globalThis.__DASHQL_STARTUP__ = {
                 embeddedDatabase: 'hyperdb-wasm',
-                host: getStartupHost(),
+                host: globalThis.dashqlHost?.kind ?? 'web',
                 status: 'ready',
             };
         };
@@ -203,7 +202,7 @@ export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | nu
             globalThis.__DASHQL_STARTUP__ = {
                 embeddedDatabase: null,
                 error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-                host: getStartupHost(),
+                host: globalThis.dashqlHost?.kind ?? 'web',
                 status: 'failed',
             };
             const component = failedComponent ?? "Unknown";

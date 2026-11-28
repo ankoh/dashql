@@ -30,7 +30,7 @@ dashql_native_napi.node  (Rust addon, packages/dashql-native/proxy)
 
 The `BrowserWindow` uses `contextIsolation`, `sandbox` and `webSecurity`, without `nodeIntegration`
 (`src/main.ts`). New windows are denied and navigation away from the app is blocked. The window uses
-`titleBarStyle: "hiddenInset"`; the app styles its navbar for `PlatformType.DESKTOP`.
+`titleBarStyle: "hiddenInset"`; the app styles its navbar for the desktop app (`isDesktopHost`).
 
 ### Drag regions
 
@@ -100,9 +100,8 @@ build on it; there are no operation-specific typed APIs.
 
 ## Platform APIs
 
-The app detects the host at runtime: `'dashqlHost' in globalThis` selects `AppHost.NATIVE`
-(`getAppHost` of `packages/dashql-react/src/dom/app_host.ts`), and providers pick the HTTP, gRPC and event-listener
-adapters accordingly. The bridge type is declared in `packages/dashql-app/types/host.d.ts`.
+The app detects the host at runtime: `isDesktopHost` of `packages/dashql-react/src/dom/app_host.ts` checks
+`'dashqlHost' in globalThis`, and providers pick the HTTP, gRPC and event-listener adapters accordingly. The bridge type is declared in `packages/dashql-app/types/host.d.ts`.
 
 | Capability | Implementation |
 |---|---|

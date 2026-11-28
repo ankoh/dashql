@@ -17,7 +17,6 @@ import { useEmbeddedDatabaseSetup } from './embedded_database_provider.js';
 import { usePlatformEventListener } from './events/event_listener_provider.js';
 import { useHttpClient } from './http/http_client_provider.js';
 import { useLogger } from './logger_provider.js';
-import { usePlatformType } from './platform_type.js';
 import { useWorkbookResults } from '../storage/workbook_results_provider.js';
 import { useStorageReader } from '../storage/storage_provider.js';
 import { useAppHandOver } from './app_hand_over.js';
@@ -57,7 +56,6 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
     const http = useHttpClient();
     const results = useWorkbookResults();
     const appEvents = usePlatformEventListener();
-    const platformType = usePlatformType();
     // The platform owns what it passes to the runtime for the lifetime of the runtime. The parts that the providers
     // above set up later or change with the settings are read when the runtime asks: the mock of Salesforce that the
     // config may choose and the embedded database.
@@ -86,7 +84,7 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
             storage: storage.backend,
             http: mockSalesforceHttp(() => ref.current.salesforceMock, http ?? NO_HTTP),
             scheduler: FRAME_UPDATE_SCHEDULER,
-            oauthFlow: mockSalesforceOAuthFlow(() => ref.current.salesforceMock, new AppOAuthFlow(appEvents, platformType)),
+            oauthFlow: mockSalesforceOAuthFlow(() => ref.current.salesforceMock, new AppOAuthFlow(appEvents, isDesktopHost())),
             channels: createChannelConnector(clients),
             // The embedded database starts once the settings loaded, the runtime waits for it
             computeDatabase: ref.current.setupEmbeddedDatabase == null ? null : () => setupEmbeddedDatabase('compute'),

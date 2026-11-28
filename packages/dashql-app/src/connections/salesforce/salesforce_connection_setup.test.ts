@@ -10,7 +10,6 @@ import { CONNECTOR_INFOS } from '@akohn/dashql/platform/connections/connector_in
 import { connectionParamsOf } from '@akohn/dashql/platform/connections/connection_params';
 import { TASK_UPDATE_SCHEDULER } from '@akohn/dashql/runtime/store/update_scheduler';
 import type { HttpClient } from '@akohn/dashql/platform/http_client';
-import { PlatformType } from '../../host/platform_type.js';
 import { AppOAuthFlow } from '../../oauth/app_oauth_flow.js';
 import type { PlatformEventListener } from '../../host/events/event_listener.js';
 import { BASE64URL_CODEC } from '@akohn/dashql/platform/utils/base64';
@@ -60,7 +59,7 @@ for (const connector of [ConnectorType.SALESFORCE_DATA_CLOUD, ConnectorType.DBCO
                 return callback;
             }),
         };
-        const runtime = runtimeOf(http, new AppOAuthFlow(events as unknown as PlatformEventListener, PlatformType.WEB));
+        const runtime = runtimeOf(http, new AppOAuthFlow(events as unknown as PlatformEventListener, false));
         const connectionParams = connectionParamsOf(CONNECTOR_INFOS[connector], params);
         runtime.createConnection({ connectorType: connector, setupParams: params, params: connectionParams }, 'salesforce');
         const outcome = await runtime.setupConnection('salesforce', { oauthRedirect: 'https://example.com/callback' });
@@ -95,7 +94,7 @@ for (const connector of [ConnectorType.SALESFORCE_DATA_CLOUD, ConnectorType.DBCO
 describe('the setup of Salesforce', () => {
     const params = { instanceUrl: 'https://example.my.salesforce.com', appConsumerKey: 'key' } as connection.SalesforceConnectionParams;
     const create = (connector: ConnectorType) => {
-        const runtime = runtimeOf({ fetch: () => Promise.reject(new Error('no network')) }, new AppOAuthFlow({} as never, PlatformType.WEB));
+        const runtime = runtimeOf({ fetch: () => Promise.reject(new Error('no network')) }, new AppOAuthFlow({} as never, false));
         runtime.createConnection({ connectorType: connector, setupParams: params, params: connectionParamsOf(CONNECTOR_INFOS[connector], params) }, 'salesforce');
         return runtime;
     };
