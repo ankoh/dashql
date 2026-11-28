@@ -74,6 +74,9 @@ pub struct Options {
     pub test_update_executable: Option<PathBuf>,
     /// `--dashql-cli=<path>`: the `dashql` command of the agents, the bundle has it in its resources (src/agent.rs)
     pub dashql_cli: Option<PathBuf>,
+    /// `--test-data-dir=<path>`: the data folder of a test instead of a new one in the temp folder, e.g. with the
+    /// handoff of the Electron app (tests/handoff_test.rs)
+    pub test_data_dir: Option<PathBuf>,
 }
 
 impl Options {
@@ -109,6 +112,11 @@ impl Options {
                     "--test-update-executable" => options.test_update_executable = Some(PathBuf::from(value)),
                     _ => return Err(format!("unknown switch {name}")),
                 }
+            } else if let Some(path) = arg.strip_prefix("--test-data-dir=") {
+                if !cfg!(feature = "test_switches") {
+                    return Err("--test-data-dir needs a test build".into());
+                }
+                options.test_data_dir = Some(PathBuf::from(path));
             } else if arg == "--test-control" {
                 if !cfg!(feature = "test_switches") {
                     return Err("--test-control needs a test build".into());
@@ -255,7 +263,9 @@ pub fn run() {
         let smoke = (options.smoke_test || options.test_control)
             .then(|| smoke::SmokeTest::start(server_stats.clone(), options.smoke_test));
         // The grants of the Electron app, `userData` of Electron. The tests keep theirs apart and empty
-        let data_dir = if options.smoke_test || options.test_control {
+        let data_dir = if let Some(dir) = &options.test_data_dir {
+            dir.clone()
+        } else if options.smoke_test || options.test_control {
             std::env::temp_dir().join(format!("dashql-tauri-test-{}", std::process::id()))
         } else {
             app.path().data_dir()?.join(DATA_FOLDER)
@@ -604,6 +614,12 @@ mod tests {
             assert!(result.is_err());
         }
         assert_eq!(parse(&["--test-control"]).is_ok(), cfg!(feature = "test_switches"));
+        let data_dir = parse(&["--test-data-dir=/tmp/d"]);
+        if cfg!(feature = "test_switches") {
+            assert_eq!(data_dir.unwrap().test_data_dir, Some(PathBuf::from("/tmp/d")));
+        } else {
+            assert!(data_dir.is_err());
+        }
         assert_eq!(parse(&["--dev-server=http://localhost:9002"]).is_ok(), cfg!(feature = "dev_origin"));
     }
 

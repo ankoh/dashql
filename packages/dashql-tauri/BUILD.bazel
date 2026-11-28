@@ -271,6 +271,38 @@ rust_test(
     deps = ["@crates//:serde_json"],
 )
 
+# The handoff from the Electron app in the real app: the second start imports the files of the first from the handoff
+# folder (tests/handoff_test.rs)
+rust_test(
+    name = "handoff_test",
+    size = "large",
+    srcs = [
+        "tests/handoff_test.rs",
+        "tests/support/app.rs",
+    ],
+    crate_root = "tests/handoff_test.rs",
+    data = [
+        ":app_test",
+        "//packages/dashql-app:native_bundle",
+    ],
+    edition = "2021",
+    env = {
+        "DASHQL_TAURI_APP": "$(rootpath :app_test)",
+        "DASHQL_TAURI_RENDERER": "$(rootpath //packages/dashql-app:native_bundle)",
+    },
+    # The app binds port 47823, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        "@crates//:base64",
+        "@crates//:serde_json",
+        "@crates//:sha2",
+    ],
+)
+
 # The keys and the signatures of the updates (signing/lib.rs): bazel run //packages/dashql-tauri:sign_update
 rust_library(
     name = "update_signing",

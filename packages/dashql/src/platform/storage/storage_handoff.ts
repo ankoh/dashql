@@ -153,7 +153,9 @@ async function importLocked(
             for (const [offset, length] of chunksOf(file.size, chunkBytes)) {
                 const bytes = await reader.readFile(file.path, offset, length);
                 if (bytes.byteLength !== length) throw new Error(`The handoff has ${file.path} of another size`);
-                await writable.write(bytes as Uint8Array<ArrayBuffer>);
+                // WebKit writes the whole buffer of a view, the bytes of the Tauri host are a view into the frame of
+                // the answer: a copy holds only the bytes of the chunk
+                await writable.write(bytes.slice() as Uint8Array<ArrayBuffer>);
                 copied += length;
                 onProgress(copied, total);
             }
