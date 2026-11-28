@@ -37,6 +37,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
 use crate::host::{call_method, field, message_of, string_field, text, JsPlatform};
+use crate::runtime::archives::items;
 use crate::runtime::changes::Read;
 use crate::runtime::migrations::migrate_workbook_folder;
 use crate::runtime::workbooks::view::WorkbookDataFile;
@@ -404,11 +405,6 @@ impl StorageHost for JsStorage {
         self.state.revision.set(next_revision());
         self.platform.changed(crate::runtime::changes::Slice::Storage, true);
     }
-}
-
-/// The views of a list that the storage handed over
-fn items<T: serde::de::DeserializeOwned>(value: JsValue, what: &str) -> Result<Vec<T>, HostError> {
-    serde_wasm_bindgen::from_value(value).map_err(|e| HostError::new(format!("{what} can't be read: {e}")))
 }
 
 /// The entries of the workbook tree of the storage in the order of the sidebar
