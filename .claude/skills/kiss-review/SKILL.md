@@ -43,7 +43,7 @@ Other sessions edit the main checkout concurrently: never stash, reset or stage 
 ### Choosing the areas
 
 The codebase splits along its seams into areas of a size one reviewer can read in a night, roughly 5–15k lines of
-code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The areas, as of 2026-11-28:
+code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The areas, as of 2026-11-29:
 - core: formatter, `tools/sql_format`;
 - core: analyzer, catalog, name resolution (`dashql-core/src` without the formatter, completion and vis files);
 - core: completion, vis tags, visualize, script diff;
@@ -53,7 +53,11 @@ code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The are
 - Rust runtime: connections, connection setup, catalog loader, HTTP, Hyper, Salesforce, Trino, host;
 - Rust runtime: compute, `dashql-core-profile`, `dashql-dataflow`, `dashql-core-shell`;
 - Rust storage `dashql-core-storage`, `hyperdb-edge`;
-- the `dashql` command, `dashql-native` (desktop app, agent harness), `dashql-mcp`, `dashql-slack`;
+- the `dashql` command, `dashql-native` (Electron desktop app, agent harness, proxy), `dashql-mcp`, `dashql-slack`;
+- the Tauri host `packages/dashql-tauri` (`src/` builds on macOS/iOS only: its fixes go out as patches for the Mac;
+  `agent/` and `signing/` build on Linux);
+- the handoff from Electron to Tauri end to end and its releases (`workbook_format/handoff.rs`, `storage_handoff.ts`,
+  the updaters, `tools/pack`);
 - TS runtime `packages/dashql` (runtime, platform, storage);
 - app: workbook feed, dashboard, editor, prompt (`dashql-app/src/workbook`);
 - app: navigation, connections, shell, settings, tools, config, storage, results;
@@ -134,6 +138,9 @@ Spawn it with `isolation: "worktree"`, `subagent_type: "general-purpose"`, in th
   (`git update-ref refs/heads/main <new> <old>`), and bring the main checkout and its index along for those files
   only. If main moved and the diff doesn't apply: `git rebase refs/heads/main` in the worktree, re-test, land again.
   If the main checkout has staged or conflicting edits of another session in a file, stop and report; never force.
+  If the worktree guard blocks git commands on the main checkout (it did on 2026-11-29), the fix agent leaves its
+  tested commits on a branch `kiss-<area>-fixes` based on main and the orchestrator lands it the same way. List the
+  files with `git diff --no-renames --name-only`: with rename detection the old path of a moved file stays behind.
 - End with a short report: each finding fixed, partly fixed, skipped or deferred (with the reason), the commits
   landed, the tests run with their results, and what's still open.
 
