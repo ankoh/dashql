@@ -44,13 +44,14 @@ export const StorageProvider: React.FC<StorageProviderProps> = ({ backend: provi
     const initialization = React.useRef<Promise<void> | null>(null);
 
     // Initialize the configured backend if no backend was provided, with the logger and the core of the render that
-    // starts it: the storage is set up once per backend
+    // starts it. The storage is set up once: an effect that runs again (StrictMode, Fast Refresh) keeps the first setup.
     const setUpBackend = React.useEffectEvent((providedBackend: StorageBackend | undefined) => {
         if (providedBackend) {
             logger.info("Using provided storage backend", {}, "storage_provider");
             setBackend(providedBackend);
             return;
         }
+        if (initialization.current != null) return;
 
         const initBackend = async () => {
             const initStartTime = performance.now();
