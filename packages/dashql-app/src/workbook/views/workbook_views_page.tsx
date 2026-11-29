@@ -401,7 +401,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                     pages of the rail and the overlays of the stripe */}
                 {compact && (
                     <div className={styles.compact_chrome} data-workbook-chrome>
-                        <IconButton className={styles.chrome_menu_button} ref={navigationDrawerTriggerRef} variant={ButtonVariant.Default} aria-label="Open workbook workbench" data-testid="open-workbench" onClick={() => setNavigationDrawerOpen(true)}>
+                        <IconButton className={styles.chrome_menu_button} ref={navigationDrawerTriggerRef} variant={ButtonVariant.Invisible} aria-label="Open workbook workbench" data-testid="open-workbench" onClick={() => setNavigationDrawerOpen(true)}>
                             <ThreeBarsIcon />
                         </IconButton>
                         <nav className={styles.rail_pages} aria-label="Areas">

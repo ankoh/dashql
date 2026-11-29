@@ -345,6 +345,18 @@
         gap: 8px;
         margin-left: auto;
     }
+    /* The drawer button is borderless like the pages of the rail and the overlays next to it, with their light tint
+       on hover, a darkening would vanish on the dark chrome (nav_rail.module.css) */
+    .compact_chrome .chrome_menu_button {
+        width: 28px;
+        min-width: 28px;
+        height: 28px;
+        color: var(--color_fg);
+    }
+    .compact_chrome .chrome_menu_button:hover:not(:disabled) {
+        background-color: var(--color_bg_hover);
+        border-color: var(--color_bg_hover);
+    }
     .compact_chrome .rail_pages {
         display: flex;
         align-items: center;
