@@ -73,6 +73,7 @@ describe('NativeStorageBackend V2 flat storage', () => {
         await backend.saveScript(TEST_WORKBOOK_ID, 'a.sql', 'SELECT 1');
         seed();
         expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: 'a.sql', sql: 'SELECT 1' }]);
+        expect((await backend.stampFolder()).scripts.map(file => file.name)).toEqual(['a.sql']);
     });
 
     it('leaves the user-owned directory intact on delete', async () => {

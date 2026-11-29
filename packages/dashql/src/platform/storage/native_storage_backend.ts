@@ -5,7 +5,6 @@ import type * as core from '../../core/index.js';
 import { joinPath, type FileStamp, type FileSystem } from '../file_system.js';
 
 /// The draft script of an older layout, no script of the workbook
-const DRAFT_SCRIPT_FILE = 'dashql-draft.sql';
 
 /// A file of a workbook folder with its stamp
 export type NamedFileStamp = FileStamp & { name: string };
@@ -168,8 +167,7 @@ export class NativeStorageBackend implements StorageBackend {
         const entries = await this.fs.readDir(scriptsDir);
         const scripts: ScriptData[] = [];
         for (const entry of entries) {
-            const name = entry.name.toLowerCase();
-            if (!entry.isFile || name === DRAFT_SCRIPT_FILE || !name.endsWith('.sql')) {
+            if (!entry.isFile || !this.core.isScriptFileName(entry.name)) {
                 continue;
             }
             const sql = await this.fs.readTextFile(await this.abs(`${STORAGE_SCRIPTS_FOLDER}/${entry.name}`));
@@ -222,8 +220,7 @@ export class NativeStorageBackend implements StorageBackend {
     }
 
     /// The stamps of the files of the scripts folder, of the attachments and of the workbook file, read from two
-    /// directory listings and one stamp without reading a file. The core keeps the files of the scripts folder that
-    /// are scripts.
+    /// directory listings and one stamp without reading a file
     async stampFolder(): Promise<WorkbookFolderStamps> {
         const [scripts, attachments, workbook] = await Promise.all([
             this.fs.listFiles(await this.abs(STORAGE_SCRIPTS_FOLDER)),
@@ -231,7 +228,7 @@ export class NativeStorageBackend implements StorageBackend {
             this.fs.fileStamp(await this.abs(STORAGE_WORKBOOK_FILE)),
         ]);
         return {
-            scripts,
+            scripts: scripts.filter(file => this.core.isScriptFileName(file.name)),
             attachments: attachments.filter(file => this.core.isAttachmentFileName(file.name)),
             workbook,
         };

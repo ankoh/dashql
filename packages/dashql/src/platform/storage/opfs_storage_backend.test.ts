@@ -57,7 +57,7 @@ describe('OPFSStorageBackend V2 flat storage', () => {
         await expect(backend.loadWorkbook(TEST_WORKBOOK_ID)).rejects.toThrow(`Workbook ${TEST_WORKBOOK_ID} is missing required workbookId field`);
     });
 
-    it('rejects nested and draft entries instead of importing V1 data', async () => {
+    it('rejects nested entries and skips the draft script of V1 data', async () => {
         dirs.add('workbooks');
         dirs.add(`workbooks/${TEST_WORKBOOK_ID}`);
         dirs.add(`workbooks/${TEST_WORKBOOK_ID}/scripts`);
@@ -65,7 +65,8 @@ describe('OPFSStorageBackend V2 flat storage', () => {
         await expect(backend.loadScripts(TEST_WORKBOOK_ID)).rejects.toThrow('nested scripts directory');
         dirs.delete(`workbooks/${TEST_WORKBOOK_ID}/scripts/page`);
         files.set(`workbooks/${TEST_WORKBOOK_ID}/scripts/dashql-draft.sql`, 'SELECT 1');
-        await expect(backend.loadScripts(TEST_WORKBOOK_ID)).rejects.toThrow('dashql-draft.sql is not supported');
+        files.set(`workbooks/${TEST_WORKBOOK_ID}/scripts/a.sql`, 'SELECT 2');
+        expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: 'a.sql', sql: 'SELECT 2' }]);
     });
     it('deletes the files of a workbook and keeps its results on request', async () => {
         await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());

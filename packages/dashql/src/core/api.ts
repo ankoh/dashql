@@ -509,6 +509,11 @@ export class DashQL {
         this.bindings.Runtime.validateDataFileName(name);
     }
 
+    /// Is a file name the name of a script, a `.sql` file that is not the draft script of an older layout?
+    public isScriptFileName(name: string): boolean {
+        return this.bindings.Runtime.isScriptFileName(name);
+    }
+
     /// Is a file name the name of an attachment, a Parquet file?
     public isAttachmentFileName(name: string): boolean {
         return this.bindings.Runtime.isAttachmentFileName(name);

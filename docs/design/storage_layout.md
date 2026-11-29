@@ -105,7 +105,9 @@ the files it lists. Format 8 and older kept `settings.cacheQueryResults`, format
 
 - `scripts/` holds one file per script, named by the script. Names compare in NFC and without case: two names that
   differ only there denote the same file. A name holds no `/`, `\`, NUL or `:` (an alternate data stream on NTFS).
-  `<name> (recovered).sql` is a recovery copy, see below.
+  `<name> (recovered).sql` is a recovery copy, see below. A listing of the folder takes the `.sql` files with such
+  names as scripts (`isScriptFileName` of the core), in the origin private file system and in a native folder alike:
+  other files and the draft script `dashql-draft.sql` of an older layout are left alone.
 - `attachments/` holds the attachments, Parquet files that queries read in place: `a.parquet` is the table parameter
   `:a`. A workbook attaches Parquet files only (`validateDataFileName`): adding or importing another file fails, a
   listing of the folder leaves other files out, and a workbook file that lists one is sanitized.

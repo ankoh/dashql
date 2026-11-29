@@ -212,10 +212,8 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             if (handle.kind === 'directory') {
                 throw new Error(`Invalid workbook layout: nested scripts directory ${name}`);
             }
-            if (name.toLowerCase() === 'dashql-draft.sql') {
-                throw new Error('Invalid workbook layout: dashql-draft.sql is not supported');
-            }
-            if (handle.kind === 'file' && name.toLowerCase().endsWith('.sql')) {
+            // Other files in the folder, e.g. the draft script of an older layout, are no scripts
+            if (this.core.isScriptFileName(name)) {
                 const file = await (handle as FileSystemFileHandle).getFile();
                 scripts.push({ name, sql: await file.text() });
             }

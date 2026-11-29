@@ -35,28 +35,14 @@ async function withRuntime(storage: CompositeStorageBackend, run: (runtime: Retu
     }
 }
 
-class Registry extends WorkbookTestRegistry {
-    legacyDrafts = new Set<string>();
-    override async loadScripts(id: string) {
-        if (this.legacyDrafts.has(id)) {
-            throw new Error('Invalid workbook layout: dashql-draft.sql is not supported');
-        }
-        return await super.loadScripts(id);
-    }
-    override async deleteWorkbookFiles(id: string): Promise<void> {
-        this.legacyDrafts.delete(id);
-        await super.deleteWorkbookFiles(id);
-    }
-}
-
 describe('CompositeStorageBackend V2 flat routing', () => {
-    let registry: Registry;
+    let registry: WorkbookTestRegistry;
     let backend: CompositeStorageBackend;
 
     beforeEach(async () => {
         resetFsStore();
         electron.dashqlHost = { fs: makeFsMock() };
-        registry = new Registry(dql);
+        registry = new WorkbookTestRegistry(dql);
         backend = new CompositeStorageBackend(dql, registry, new TestLogger());
         await backend.initialize();
     });

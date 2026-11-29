@@ -1903,6 +1903,13 @@ impl Runtime {
         dashql_core_storage::workbook_format::layout::validate_data_file_name(name).map_err(js_error)
     }
 
+    /// Is a file name the name of a script, a `.sql` file that is not the draft script of an older layout? Listings
+    /// leave other files out.
+    #[wasm_bindgen(js_name = isScriptFileName)]
+    pub fn is_script_file_name(name: &str) -> bool {
+        dashql_core_storage::workbook_format::files::is_script_file_name(name)
+    }
+
     /// Is a file name the name of an attachment, a Parquet file? Listings leave other files out.
     #[wasm_bindgen(js_name = isAttachmentFileName)]
     pub fn is_attachment_file_name(name: &str) -> bool {
