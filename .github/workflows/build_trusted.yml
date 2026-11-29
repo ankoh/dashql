@@ -438,6 +438,9 @@ jobs:
     ios:
         name: iOS
         if: inputs.signed && (inputs.npm_tag == 'latest' || inputs.npm_tag == 'dev')
+        # Until the iOS build is green: a failure doesn't fail the build and hold back the publish of the pages, npm
+        # and the desktop release. testflight of publish.yml fails without the .ipa, so it stays visible
+        continue-on-error: true
         runs-on: macos-26
         needs: [version, core_wasm_release]
         env:
