@@ -4,7 +4,7 @@
 #   bazel run //packages/dashql-tauri:run_ios_sim                 # the app in the simulator, its output here
 #   bazel test //packages/dashql-tauri:ios_sim_smoke_test         # the page reports ready in the simulator
 #
-# ios_sim.sh <binary> <renderer> [--smoke-test] [arguments of the app]
+# ios_sim.sh <binary> <renderer> <icons> [--smoke-test] [arguments of the app]
 #
 # The script assembles DashQL.app (the binary, the renderer, an Info.plist), signs it ad hoc, installs it and launches
 # it with the console of the app attached: the app prints to stdout as on macOS (main.rs calls `run`, not tauri's
@@ -13,10 +13,11 @@
 # loopback of the Mac: the macOS app and the tests that run it hold port 47823 as well.
 set -euo pipefail
 
-USAGE="usage: ios_sim.sh <binary> <renderer> [--smoke-test] [arguments of the app]"
+USAGE="usage: ios_sim.sh <binary> <renderer> <icons> [--smoke-test] [arguments of the app]"
 BINARY="${1:?${USAGE}}"
 RENDERER="${2:?${USAGE}}"
-shift 2
+ICONS="${3:?${USAGE}}"
+shift 3
 SMOKE=0
 if [[ "${1:-}" == "--smoke-test" ]]; then SMOKE=1; fi
 # --smoke-reloads=<n>: the app loads the page n times more, a report each (src/smoke.rs)
@@ -145,6 +146,9 @@ cat >"${APP}/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+/usr/bin/tar -xf "${ICONS}" -C "${APP}"
+/usr/libexec/PlistBuddy -c "Merge ${APP}/icons.plist" "${APP}/Info.plist"
+rm "${APP}/icons.plist"
 codesign --force --sign - --timestamp=none "${APP}" >/dev/null
 xcrun simctl install "${UDID}" "${APP}"
 

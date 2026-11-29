@@ -1,0 +1,34 @@
+# App icons
+
+`app_icons_mac_512.svg` and `app_icons_mac_dev_512.svg` are the macOS artwork: an inset, rounded background and a
+shadow. The iOS variants, `app_icons_ios_1024.svg` and `app_icons_ios_dev_1024.svg`, retain their white glyph paths and
+colors but use an opaque, full-bleed 1024px square. iOS applies its own mask and shadow.
+
+Both iOS variants keep the glyph centered at (512, 512), scaled to about 716px wide and 540px high. The DEV badge
+preserves the source's relative size, vertical alignment, rounded path and text alignment. Only the badge shifts
+left, aligning its right edge with the l and overlapping the q. It ends at about (870, 854), inside the system's
+corner mask. Its Roboto Mono Bold lettering is outlined, not dependent on an installed font.
+
+Build both iOS asset catalogs:
+
+```sh
+bazel build //misc/logo-dashql-glyphs:icon_ios_catalog //misc/logo-dashql-glyphs:icon_ios_catalog_dev
+```
+
+The outputs are `bazel-bin/misc/logo-dashql-glyphs/{ios,ios_dev}.xcassets`, each with
+`AppIcon.appiconset/icon-1024.png` and a `Contents.json` for a universal iOS icon. The pinned Chromium of the browser
+tests rasterizes the SVGs into RGB PNGs with no alpha channel; Xcode's `actool` produces the sizes and plist entries
+for iPhone and iPad in `:app_icon_ios_sim`. The simulator launcher copies these resources into the app and merges the
+icon entries into its Info.plist before signing.
+
+`:app_icon_ios` and the desktop `:app_icon_icns` select DEV artwork only with `--define=dashql_channel=dev`.
+Unspecified, latest and stable channels use regular artwork. For example:
+
+```sh
+bazel run //packages/dashql-tauri:run_ios_sim --define=dashql_channel=dev
+bazel test //misc/logo-dashql-glyphs:app_icon_ios_test //misc/logo-dashql-glyphs:app_icon_ios_sim_test
+```
+
+The tests check the supplied glyph geometry, full-bleed colors, RGB PNG format, badge placement, selected channel,
+compiled simulator resources and plist merge. Device packaging uses the separate `:icon_ios_main` and `:icon_ios_dev`
+PNG targets in `:ios_package`; its signing and TestFlight delivery are documented in `docs/misc/ios_signing.md`.

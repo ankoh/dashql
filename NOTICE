@@ -77,6 +77,13 @@ Project Authors), both under the SIL Open Font License, Version 1.1. The full
 license text ships next to the fonts in `InstrumentSans-OFL.txt` and
 `JetBrainsMono-OFL.txt`.
 
+The DEV lettering outlined in `misc/logo-dashql-glyphs/app_icons_ios_dev_1024.svg`
+was generated from Roboto Mono Bold (https://github.com/googlefonts/RobotoMono),
+Copyright 2015 The Roboto Mono Project Authors, under the SIL Open Font License,
+Version 1.1 (https://openfontlicense.org/open-font-license-official-text/).
+The font itself is not distributed; the OFL does not apply to artwork created
+using the font.
+
 --------------------------------------------------------------------------------
 4. Google protocol buffers
 --------------------------------------------------------------------------------

@@ -1,4 +1,6 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_run_binary", "js_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:eslint.bzl", "eslint_test")
 
 filegroup(
     name = "icon_icns_source",
@@ -69,3 +71,100 @@ filegroup(
         "dev",
     ]
 ]
+
+# Use the pinned browser already used by the app tests, not a designer's installed SVG renderer or fonts.
+js_binary(
+    name = "generate_ios_icons",
+    entry_point = "generate_ios_icons.mjs",
+    data = [
+        "//:node_modules/playwright-core",
+        "@playwright_chromium//:chromium",
+        "@playwright_chromium//:runtime",
+    ],
+    env = {"DASHQL_BROWSER_EXECUTABLE": "$(rootpath @playwright_chromium//:chromium)"},
+    no_copy_to_bin = [
+        "@playwright_chromium//:chromium",
+        "@playwright_chromium//:runtime",
+    ],
+)
+
+[
+    js_run_binary(
+        name = "icon_ios_catalog" + suffix,
+        srcs = ["app_icons_ios" + suffix + "_1024.svg"],
+        args = [
+            "$(location app_icons_ios" + suffix + "_1024.svg)",
+            "misc/logo-dashql-glyphs/ios" + suffix + ".xcassets",
+        ],
+        out_dirs = ["ios" + suffix + ".xcassets"],
+        tool = ":generate_ios_icons",
+    )
+    for suffix in ["", "_dev"]
+]
+
+alias(
+    name = "app_icon_ios",
+    actual = select({
+        ":dev_channel": ":icon_ios_catalog_dev",
+        "//conditions:default": ":icon_ios_catalog",
+    }),
+)
+
+# Compile on the Mac for the simulator; actool emits the icon resources and the plist entries that name them.
+genrule(
+    name = "app_icon_ios_sim",
+    srcs = [
+        ":app_icon_ios",
+        "compile_ios_icons.sh",
+    ],
+    outs = ["app_icon_ios_sim.tar"],
+    cmd = '/bin/bash "$(location compile_ios_icons.sh)" "$(location :app_icon_ios)" "$@"',
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = ["//packages/dashql-tauri:__pkg__"],
+)
+
+js_test(
+    name = "app_icon_ios_test",
+    size = "small",
+    entry_point = "app_icon_ios_test.mjs",
+    args = [
+        "$(rootpath :icon_ios_catalog)",
+        "$(rootpath :icon_ios_catalog_dev)",
+        "$(rootpath :app_icon_ios)",
+        "$(rootpath app_icons_mac_512.svg)",
+        "$(rootpath app_icons_mac_dev_512.svg)",
+        "$(rootpath app_icons_ios_1024.svg)",
+        "$(rootpath app_icons_ios_dev_1024.svg)",
+    ] + select({
+        ":dev_channel": ["dev"],
+        "//conditions:default": ["regular"],
+    }),
+    data = [
+        ":icon_ios_catalog",
+        ":icon_ios_catalog_dev",
+        ":app_icon_ios",
+        "app_icons_mac_512.svg",
+        "app_icons_mac_dev_512.svg",
+        "app_icons_ios_1024.svg",
+        "app_icons_ios_dev_1024.svg",
+        "//:node_modules/playwright-core",
+        "@playwright_chromium//:chromium",
+        "@playwright_chromium//:runtime",
+    ],
+    env = {"DASHQL_BROWSER_EXECUTABLE": "$(rootpath @playwright_chromium//:chromium)"},
+    no_copy_to_bin = [
+        "@playwright_chromium//:chromium",
+        "@playwright_chromium//:runtime",
+    ],
+)
+
+sh_test(
+    name = "app_icon_ios_sim_test",
+    size = "small",
+    srcs = ["app_icon_ios_sim_test.sh"],
+    args = ["$(rootpath :app_icon_ios_sim)"],
+    data = [":app_icon_ios_sim"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+eslint_test()

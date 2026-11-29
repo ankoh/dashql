@@ -103,6 +103,9 @@ Rules of the work:
   index.html has `viewport-fit=cover` and `maximum-scale=1.0`, so the page pads by `env(safe-area-inset-*)` itself
   and iOS doesn't zoom into a focused editor. Xcode 27 has no Simulator.app;
   its simulators show in DeviceHub.app.
+  The simulator bundle includes `AppIcon`: full-bleed iOS artwork derived from the macOS SVGs in
+  `misc/logo-dashql-glyphs`, rasterized with the pinned browser and compiled with `actool` for iPhone and iPad. Only
+  `--define=dashql_channel=dev` selects the DEV badge; latest, stable and the default use regular artwork.
 
 ## Why, in short
 

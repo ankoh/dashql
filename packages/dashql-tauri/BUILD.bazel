@@ -199,10 +199,12 @@ sh_binary(
     args = [
         "$(rootpath :app_ios_sim)",
         "$(rootpath //packages/dashql-app:native_bundle)",
+        "$(rootpath //misc/logo-dashql-glyphs:app_icon_ios_sim)",
     ],
     data = [
         ":app_ios_sim",
         "//packages/dashql-app:native_bundle",
+        "//misc/logo-dashql-glyphs:app_icon_ios_sim",
     ],
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:macos"],
@@ -217,11 +219,13 @@ sh_test(
     args = [
         "$(rootpath :app_ios_sim)",
         "$(rootpath //packages/dashql-app:native_bundle)",
+        "$(rootpath //misc/logo-dashql-glyphs:app_icon_ios_sim)",
         "--smoke-test",
     ],
     data = [
         ":app_ios_sim",
         "//packages/dashql-app:native_bundle",
+        "//misc/logo-dashql-glyphs:app_icon_ios_sim",
     ],
     # The app binds port 47823 on the loopback that the simulator shares with the Mac
     tags = [
@@ -241,12 +245,14 @@ sh_test(
     args = [
         "$(rootpath :app_ios_sim)",
         "$(rootpath //packages/dashql-app:native_bundle)",
+        "$(rootpath //misc/logo-dashql-glyphs:app_icon_ios_sim)",
         "--smoke-test",
         "--smoke-reloads=5",
     ],
     data = [
         ":app_ios_sim",
         "//packages/dashql-app:native_bundle",
+        "//misc/logo-dashql-glyphs:app_icon_ios_sim",
     ],
     tags = [
         "exclusive",
