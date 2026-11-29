@@ -209,5 +209,6 @@ a command line from the page, a secret on disk besides the token of the session.
 |---|---|
 | `dashql` | `//packages/dashql-cli:test`: the command line, the session file, the calls against a fake server with streamed answers and exit codes, the guide |
 | Main process | `//packages/dashql-native:test`: the readers of the three harnesses, the arguments, the server (token, 409, 413, cancel), the process group, the folder |
+| Tauri host | `//packages/dashql-tauri:agent_host_unit_test` (the readers, the server, the host) and `:agent_host_test` (the server, the harnesses and the host with a fake Claude Code and the real `dashql`), both on Linux too; `:agent_app_test` (macOS) asks in the real app through the bridge |
 | Harnesses | `//tests/agents`: real Claude Code and Codex with a fake model through the compiled host, a fake page that answers the calls, resume |
 | Page | `agent/agent_commands.test.ts` on a test runtime, `agent_session_state.test.ts` (the conversation of a workbook), `agent_session.test.ts`, `agent_prompt_panel.test.tsx`, the composer and prompt tests; the page test `app_agent_web` (the notice of the web app) |

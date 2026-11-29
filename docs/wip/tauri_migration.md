@@ -91,8 +91,8 @@ Decided by the user:
 
 ## Principles
 
-1. **One bridge, by capability, not by host.** The page sees `globalThis.dashqlHost` (today `dashqlElectron`, typed
-   in `packages/dashql-app/types/electron.d.ts`). A host leaves out the members it lacks (`agent`, `updates`,
+1. **One bridge, by capability, not by host.** The page sees `globalThis.dashqlHost`, typed in
+   `packages/dashql-app/types/host.d.ts`. A host leaves out the members it lacks (`agent`, `updates`,
    `oauthLoopback`, `openDirectory`), and the app treats an absent member as the web does.
 2. **The page reaches exactly one Tauri command.** Every bridge method goes through `host(op, args)`. Pushed events
    (deep links, update status, agent events and calls, flush) come over the `tauri::ipc::Channel` of the op that
@@ -291,7 +291,6 @@ After N's handoff has been out for a while:
   proxy (`packages/dashql-native/proxy`, which the Tauri host calls directly) stays and moves into the renamed
   package, without its N-API wrapper. The Bazel labels `//packages/dashql-tauri:*` become `//packages/dashql-native:*`.
 - N, the handoff release, is built from the Electron code before it goes; its tag keeps it buildable.
-- Rename `electron.d.ts` to `host.d.ts`.
 - Rewrite `docs/design/electron.md` as `docs/design/tauri.md` (the bridge, the one command, the handoff), linking
   `tauri_origin.md`, and update the AGENTS.md index.
 - Keep `handoff-mac.yml` and N published for late updaters. publish stops rewriting `latest-mac.yml`, which stays at
