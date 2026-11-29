@@ -149,21 +149,23 @@ const root = createRoot(element!, {
     onRecoverableError: logRecoverableReactError
 });
 root.render(
-    <FlavorProvider requested={getRequestedFlavor()}>
-        <Router>
-            <RouterReset />
-            <FlavorUrlKeeper />
-            <AppProviders>
-                <FileDropzone>
-                    <NavBarContainer>
-                        <Routes>
-                            <Route index Component={WorkbookPage} />
-                            <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
-                            <Route path="*" element={<NavigateWithState to="/" />} />
-                        </Routes>
-                    </NavBarContainer>
-                </FileDropzone>
-            </AppProviders>
-        </Router>
-    </FlavorProvider>
+    <React.StrictMode>
+        <FlavorProvider requested={getRequestedFlavor()}>
+            <Router>
+                <RouterReset />
+                <FlavorUrlKeeper />
+                <AppProviders>
+                    <FileDropzone>
+                        <NavBarContainer>
+                            <Routes>
+                                <Route index Component={WorkbookPage} />
+                                <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
+                                <Route path="*" element={<NavigateWithState to="/" />} />
+                            </Routes>
+                        </NavBarContainer>
+                    </FileDropzone>
+                </AppProviders>
+            </Router>
+        </FlavorProvider>
+    </React.StrictMode>
 );

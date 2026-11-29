@@ -92,8 +92,10 @@ const requested = getRequestedDemoFlavor();
 const flavor = requested?.id === DASHQL_FLAVOR.id ? null : requested;
 
 const element = document.getElementById('root');
-createRoot(element!).render(flavor == null ? <Demos /> : (
-    <FlavorProvider requested={flavor}>
-        <Demos />
-    </FlavorProvider>
-));
+createRoot(element!).render(<React.StrictMode>
+    {flavor == null ? <Demos /> : (
+        <FlavorProvider requested={flavor}>
+            <Demos />
+        </FlavorProvider>
+    )}
+</React.StrictMode>);

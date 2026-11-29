@@ -64,4 +64,4 @@ export const Tools: React.FC = () => (
 );
 
 const element = document.getElementById('root');
-createRoot(element!).render(<Tools />);
+createRoot(element!).render(<React.StrictMode><Tools /></React.StrictMode>);
