@@ -120,21 +120,7 @@
 }
 
 /* The compact navbar overlays the dark backdrop of the setup pages, dark chrome in both color schemes */
-.navbar_mac {
-    color-scheme: dark;
-    color: var(--color_fg);
-    line-height: 24px;
-    text-align: center;
-    align-items: center;
-
-    display: grid;
-    grid-template-columns: max-content auto max-content;
-    grid-template-rows: var(--nav_bar_height);
-
-    padding-left: 64px;
-}
-
-.navbar_default {
+.navbar {
     color-scheme: dark;
     color: var(--color_fg);
     line-height: 24px;
@@ -145,6 +131,11 @@
     grid-template-columns: max-content auto max-content;
     grid-template-rows: var(--nav_bar_height);
     padding-left: var(--safe_area_left, 0px);
+}
+
+/* The brand follows the traffic lights of the macOS window */
+.navbar_mac {
+    padding-left: 64px;
 }
 
 .brand_identity {
@@ -195,19 +186,6 @@
     margin-right: 8px;
 }
 
-.tabs {
-    grid-row: 1;
-    grid-column: 2;
-    color: var(--color_fg);
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    column-gap: 4px;
-    margin-left: 16px;
-    min-width: 0;
-    overflow: hidden;
-}
-
 .tab {
     position: relative;
     color: var(--color_fg);
@@ -219,15 +197,6 @@
     background-color: var(--color_bg_hover);
     border: 1px solid var(--color_border) !important;
 }
-.tab.active {
-    background-color: var(--chrome_bg_active);
-    border: 1px solid var(--color_border) !important;
-}
-
-.tab_navbar {
-    display: block;
-}
-
 .tab_button {
     -webkit-appearance: none;
     background: none;
@@ -252,15 +221,6 @@
     font-weight: 300 !important;
     font-size: var(--font_size_body);
     margin-top: 1px;
-}
-
-/* Dead, but useful should we ever add an unread log counter */
-.tab_button_count {
-    font-weight: 400 !important;
-    font-size: var(--font_size_small);
-    background: var(--color_bg_selected);
-    padding: 2px 6px;
-    border-radius: var(--border_radius);
 }
 
 .page_container {

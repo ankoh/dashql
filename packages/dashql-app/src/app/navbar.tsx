@@ -162,7 +162,7 @@ const TopBarBrand = (props: { mac: boolean, showName: boolean }) => {
 
 export const CompactNavBar = (props: { showInternals?: boolean }): React.ReactElement => {
     const route = useRouteContext();
-    const navbarClass = isMacDesktopHost() ? styles.navbar_mac : styles.navbar_default;
+    const navbarClass = isMacDesktopHost() ? `${styles.navbar} ${styles.navbar_mac}` : styles.navbar;
 
     return (
         <header className={`${navbarClass} ${styles.navbar_overlay}`} data-electron-drag-region>
