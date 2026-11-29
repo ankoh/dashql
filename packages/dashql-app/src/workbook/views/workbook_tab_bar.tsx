@@ -25,7 +25,7 @@ interface Props {
 /// views in the bar at the top and show Wobble in its bar.
 export function WorkbookTabBar(props: Props): React.ReactElement {
     const { activeView, onShowView, onTogglePrompt, promptExpanded } = props;
-    const tab = ([view, label, Icon]: (typeof WORKBOOK_VIEWS)[number]) => (
+    const tab = ([view, , Icon, shortLabel]: (typeof WORKBOOK_VIEWS)[number]) => (
         <button
             key={view}
             type="button"
@@ -37,7 +37,7 @@ export function WorkbookTabBar(props: Props): React.ReactElement {
             onClick={() => onShowView(view)}
         >
             <Icon size={16} />
-            <span className={styles.label}>{label === 'Dashboard' ? 'Board' : label === 'Dataflow' ? 'Flow' : label}</span>
+            <span className={styles.label}>{shortLabel}</span>
         </button>
     );
     return (

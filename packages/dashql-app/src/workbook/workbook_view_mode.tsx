@@ -14,40 +14,37 @@ export enum WorkbookViewMode {
     Console = 4,
 }
 
-/// The views that a workbook opens in besides the feed, by the name that the workbook file stores (`defaultView`). The
-/// name is the app's, the core keeps it without reading it.
-const DEFAULT_VIEW_NAMES: [WorkbookViewMode, string][] = [
-    [WorkbookViewMode.Dashboard, 'dashboard'],
-    [WorkbookViewMode.Dataflow, 'dataflow'],
+/// The views besides the feed by their name: the value of the `view` query parameter, and for a view that a workbook
+/// opens in the name that the workbook file stores (`defaultView`). The name is the app's, the core keeps it without
+/// reading it.
+const VIEW_NAMES: { mode: WorkbookViewMode; name: string; opensIn: boolean }[] = [
+    { mode: WorkbookViewMode.Console, name: 'console', opensIn: false },
+    { mode: WorkbookViewMode.Dashboard, name: 'dashboard', opensIn: true },
+    { mode: WorkbookViewMode.Dataflow, name: 'dataflow', opensIn: true },
 ];
+/// The views that a workbook opens in besides the feed
+const DEFAULT_VIEW_NAMES = VIEW_NAMES.filter(view => view.opensIn);
 
 /// The view mode that a workbook opens in, the feed unless it names the dashboard or the dataflow. A
 /// name that the app doesn't know reads as the feed, e.g. one of a newer app.
 export function viewModeOfDefaultView(view: string | null | undefined): WorkbookViewMode {
-    return DEFAULT_VIEW_NAMES.find(([, name]) => name === view)?.[0] ?? WorkbookViewMode.Feed;
+    return DEFAULT_VIEW_NAMES.find(({ name }) => name === view)?.mode ?? WorkbookViewMode.Feed;
 }
 
 /// Does a workbook open in a view mode? The feed and the views of `DEFAULT_VIEW_NAMES`, not the shell.
 export function isDefaultViewMode(mode: WorkbookViewMode): boolean {
-    return mode === WorkbookViewMode.Feed || DEFAULT_VIEW_NAMES.some(([m]) => m === mode);
+    return mode === WorkbookViewMode.Feed || DEFAULT_VIEW_NAMES.some(view => view.mode === mode);
 }
 
 /// The name of the default view of a view mode, null for the feed. The shell is no view a workbook opens in.
 export function defaultViewOfViewMode(mode: WorkbookViewMode): string | null {
-    return DEFAULT_VIEW_NAMES.find(([m]) => m === mode)?.[1] ?? null;
+    return DEFAULT_VIEW_NAMES.find(view => view.mode === mode)?.name ?? null;
 }
 
 /// Does the URL name a view? A link that names one opens in it, not in the default view of the workbook.
 export function searchNamesView(search: string): boolean {
     return new URLSearchParams(search).has('view');
 }
-
-/// The views that are part of the URL, as the value of the `view` query parameter
-const VIEW_PARAMETERS: [WorkbookViewMode, string][] = [
-    [WorkbookViewMode.Console, 'console'],
-    [WorkbookViewMode.Dashboard, 'dashboard'],
-    [WorkbookViewMode.Dataflow, 'dataflow'],
-];
 
 export interface WorkbookViewModeContextValue {
     mode: WorkbookViewMode;
@@ -59,14 +56,13 @@ export const useWorkbookViewMode = () => React.useContext(WORKBOOK_VIEW_MODE_CTX
 /// The view of the `view` query parameter, the feed if the view is unknown
 export function workbookViewModeFromSearch(search: string): WorkbookViewMode {
     const value = new URLSearchParams(search).get('view');
-    const view = VIEW_PARAMETERS.find(([, parameter]) => parameter === value);
-    return view != null ? view[0] : WorkbookViewMode.Feed;
+    return VIEW_NAMES.find(({ name }) => name === value)?.mode ?? WorkbookViewMode.Feed;
 }
 
 export function workbookViewSearch(search: string, mode: WorkbookViewMode): string {
     const params = new URLSearchParams(search);
-    const view = VIEW_PARAMETERS.find(([m]) => m === mode);
-    if (view != null) params.set('view', view[1]);
+    const view = VIEW_NAMES.find(entry => entry.mode === mode);
+    if (view != null) params.set('view', view.name);
     else params.delete('view');
     const next = params.toString();
     return next ? `?${next}` : '';
@@ -88,7 +84,7 @@ export function workbookViewNavigation(
 
 /// Is a view mode part of the URL?
 function inSearch(mode: WorkbookViewMode): boolean {
-    return VIEW_PARAMETERS.some(([m]) => m === mode);
+    return VIEW_NAMES.some(view => view.mode === mode);
 }
 
 /// The view mode of the workbook. The console, the dashboard and the dataflow are part of the URL, the shell is a state

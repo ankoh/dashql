@@ -18,12 +18,12 @@ const ConsoleViewIcon = SymbolIcon('code_16');
 const DashboardViewIcon = SymbolIcon('dashboard_16');
 const DataflowViewIcon = SymbolIcon('workflow_16');
 
-/// The views of the switch in its order, the feed first
-export const WORKBOOK_VIEWS: [WorkbookViewMode, string, typeof FeedViewIcon][] = [
-    [WorkbookViewMode.Feed, 'Feed', FeedViewIcon],
-    [WorkbookViewMode.Console, 'Console', ConsoleViewIcon],
-    [WorkbookViewMode.Dashboard, 'Dashboard', DashboardViewIcon],
-    [WorkbookViewMode.Dataflow, 'Dataflow', DataflowViewIcon],
+/// The views of the switch in its order, the feed first, with the short label of the tab bar of a compact window
+export const WORKBOOK_VIEWS: [WorkbookViewMode, string, typeof FeedViewIcon, string][] = [
+    [WorkbookViewMode.Feed, 'Feed', FeedViewIcon, 'Feed'],
+    [WorkbookViewMode.Console, 'Console', ConsoleViewIcon, 'Console'],
+    [WorkbookViewMode.Dashboard, 'Dashboard', DashboardViewIcon, 'Board'],
+    [WorkbookViewMode.Dataflow, 'Dataflow', DataflowViewIcon, 'Flow'],
 ];
 
 /// The elements that move with the arrow keys themselves: text, editors, composite widgets, dialogs and the handle of a
