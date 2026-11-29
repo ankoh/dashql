@@ -49,14 +49,17 @@ export function createElectronUpdater(
     hasHandoff: (feedUrl: string) => Promise<boolean> = feedHasHandoff,
 ): ElectronUpdater {
     let status: UpdateStatus = {status: "disabled"};
+    // The update of the configured feed
     let available: UpdateInfo | null = null;
-    let availableChannel: UpdateChannel | null = null;
     const installedChannel = channelOf(currentVersion);
     let configuredChannel = installedChannel;
     // Does the configured feed hand off to the Tauri app (docs/wip/tauri_migration.md, phase 3)? Its update is the
     // Tauri app, which starts without the storage of this app: the page copies the storage into the handoff folder
     // before it installs, and the app installs it only then, never when it quits.
     let configuredHandoff = false;
+    // Is an update downloading or downloaded? Squirrel stages it, so from then on the feed stays as it is: a check would
+    // configure another feed and could turn a handoff update into one that installs when the app quits.
+    let downloading = false;
 
     const publish = (next: UpdateStatus): UpdateStatus => {
         status = next;
@@ -65,20 +68,25 @@ export function createElectronUpdater(
         return next;
     };
 
-    const configure = async (channel: UpdateChannel) => {
+    // Configure the feed of a channel and check it, unless an update is downloading or downloaded
+    const checkFeed = async (channel: UpdateChannel) => {
+        if (downloading) return;
         const feedUrl = updateFeedUrlForChannel(channel, process.arch);
         const handoff = await hasHandoff(feedUrl);
+        // A download started meanwhile
+        if (downloading) return;
+        available = null;
         configuredChannel = channel;
         configuredHandoff = handoff;
         // Selects the manifest of the feed, handoff-mac.yml or latest-mac.yml, this is not our release channel. Setting
         // it allows downgrades, hence before allowDowngrade.
         autoUpdater.channel = handoff ? "handoff" : "latest";
-        autoUpdater.autoInstallOnAppQuit = !handoff;
         autoUpdater.allowPrerelease = channel === "latest";
         // Never downgrade, also not when switching channels. A newer latest build may have migrated the
         // local storage to a schema an older stable cannot read.
         autoUpdater.allowDowngrade = false;
         autoUpdater.setFeedURL({provider: "generic", url: feedUrl});
+        await autoUpdater.checkForUpdates();
     };
 
     autoUpdater.autoDownload = false;
@@ -88,12 +96,10 @@ export function createElectronUpdater(
     autoUpdater.on("checking-for-update", () => publish({status: "checking", channel: configuredChannel}));
     autoUpdater.on("update-available", (info) => {
         available = info;
-        availableChannel = configuredChannel;
         publish({status: "available", channel: configuredChannel, version: info.version, handoff: configuredHandoff});
     });
     autoUpdater.on("update-not-available", (info) => {
         available = null;
-        availableChannel = null;
         publish({status: "up-to-date", channel: configuredChannel, version: info.version});
     });
     autoUpdater.on("download-progress", (progress: ProgressInfo) => publish({
@@ -112,17 +118,24 @@ export function createElectronUpdater(
             if (!process.env.DASHQL_ENABLE_DEV_UPDATES && !autoUpdater.isUpdaterActive()) {
                 return publish({status: "disabled"});
             }
-            await configure(channel);
-            await autoUpdater.checkForUpdates();
+            await checkFeed(channel);
             return status;
         },
         async download(channel) {
-            if (available === null || availableChannel !== channel) {
-                await configure(channel);
-                await autoUpdater.checkForUpdates();
+            if (downloading) throw new Error("An update is downloading or downloaded already");
+            if (available === null || configuredChannel !== channel) await checkFeed(channel);
+            if (downloading) throw new Error("An update is downloading or downloaded already");
+            if (available === null || configuredChannel !== channel) throw new Error(`No ${channel} update is available`);
+            downloading = true;
+            // MacUpdater reads it when the download ends: Squirrel stages only an update without a handoff, which then
+            // installs when the app quits
+            autoUpdater.autoInstallOnAppQuit = !configuredHandoff;
+            try {
+                await autoUpdater.downloadUpdate();
+            } catch (error) {
+                downloading = false;
+                throw error;
             }
-            if (available === null || availableChannel !== channel) throw new Error(`No ${channel} update is available`);
-            await autoUpdater.downloadUpdate();
         },
         getStatus: () => status,
         install() {

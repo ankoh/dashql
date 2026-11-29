@@ -244,8 +244,9 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
   a path it wouldn't export, and it writes `dashql-manifest.json` last, so a broken import starts over.
 - **Electron N**, the handoff release, ships normally first. Before each check its updater asks for
   `channels/<ch>/macos/<arch>/handoff-mac.yml` with a HEAD request. If the file is there, the updater reads it (channel
-  `handoff`) instead of `latest-mac.yml`, its statuses carry `handoff: true`, and `autoInstallOnAppQuit` is false: a
-  quit doesn't install and the next start downloads again. With the update downloaded, "Restart" (`relaunch` of
+  `handoff`) instead of `latest-mac.yml` and its statuses carry `handoff: true`. A download sets
+  `autoInstallOnAppQuit` to false for a handoff update, and from its start no check configures the feed again: a quit
+  doesn't install and the next start downloads again. With the update downloaded, "Restart" (`relaunch` of
   `host/process.ts`):
   1. stops the writers of the window, the AppOwnershipGate as for a hand-over;
   2. copies the files through `exportStorageHandoff` (`platform/storage/storage_handoff.ts`), in chunks of 16 MiB,
