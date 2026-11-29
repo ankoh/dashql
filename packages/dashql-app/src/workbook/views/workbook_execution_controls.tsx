@@ -71,8 +71,11 @@ export interface WorkbookExecutionTarget {
 /// Execute All of a workbook and the status of its run, the details of the run open from the status
 export function WorkbookExecutionControls({ workbookId, execution, startable, showScript, target }: Props): React.ReactElement {
     const run = execution.state;
-    const [detailsOpen, setDetailsOpen] = React.useState(false);
-    React.useEffect(() => setDetailsOpen(false), [workbookId]);
+    // The details are open for one workbook, another one closes them while rendering
+    const [detailsWorkbookId, setDetailsWorkbookId] = React.useState<string | null>(null);
+    if (detailsWorkbookId != null && detailsWorkbookId !== workbookId) setDetailsWorkbookId(null);
+    const detailsOpen = detailsWorkbookId === workbookId;
+    const setDetailsOpen = (open: boolean) => setDetailsWorkbookId(open ? workbookId : null);
     const progress = run ? `${run.completedScripts}/${run.totalScripts}` : '';
     const skipped = run != null && run.skippedScripts > 0 ? ` · ${run.skippedScripts} need a connection` : '';
     // The scripts that failed, the others ran on

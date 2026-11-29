@@ -112,18 +112,22 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const [navigationDrawerOpen, setNavigationDrawerOpen] = React.useState(false);
     const closeNavigationDrawer = React.useCallback(() => setNavigationDrawerOpen(false), []);
     const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT_WIDTH);
-    // The overview of a connection or of a cloud that takes the place of the workbook
-    const [overview, setOverview] = React.useState<{ kind: 'connection' | 'cloud'; connectionId: string } | null>(null);
+    // The overview of a connection or of a cloud that takes the place of the workbook, another workbook closes it while
+    // rendering
+    const workbookId = props.workbookScripts.workbookId;
+    const [overviewOf, setOverview] = React.useState<{ workbookId: string; kind: 'connection' | 'cloud'; connectionId: string } | null>(null);
+    if (overviewOf != null && overviewOf.workbookId !== workbookId) setOverview(null);
+    const overview = overviewOf?.workbookId === workbookId ? overviewOf : null;
     const overviewConnectionId = overview?.kind === 'connection' ? overview.connectionId : null;
     const cloudOverviewId = overview?.kind === 'cloud' ? overview.connectionId : null;
     /// Open the overview of a connection, null closes any overview
     const setOverviewConnectionId = React.useCallback((connectionId: string | null) => {
-        setOverview(connectionId == null ? null : { kind: 'connection', connectionId });
-    }, []);
+        setOverview(connectionId == null ? null : { workbookId, kind: 'connection', connectionId });
+    }, [workbookId]);
     /// Open the overview of a cloud, null closes any overview
     const setCloudOverviewId = React.useCallback((connectionId: string | null) => {
-        setOverview(connectionId == null ? null : { kind: 'cloud', connectionId });
-    }, []);
+        setOverview(connectionId == null ? null : { workbookId, kind: 'cloud', connectionId });
+    }, [workbookId]);
     const closeOverview = React.useCallback(() => setOverview(null), []);
     // The toggle of the bar hides the workbench. It stays mounted while hidden and keeps its folders, sections and
     // scroll positions. A workbook just imported, e.g. from a dropped file, hides it.
@@ -146,7 +150,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // The workbook shows the stored results of its scripts once it is shown (docs/design/workbook_results.md)
     useWorkbookShown(props.workbookScripts.workbookId);
     useSkippedRunAttention(props.workbookScripts.workbookId, execution);
-    React.useEffect(() => setOverview(null), [props.workbookScripts.workbookId]);
     const { mode, setMode } = useWorkbookViewMode();
     // The greeter has nothing to run or share until a script promotes its workbook, it switches the views like any other
     const ephemeral = props.workbookScripts.ephemeral;
