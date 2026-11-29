@@ -18,8 +18,8 @@ import { useAppRestart } from '../host/app_hand_over.js';
 import { reloadPage } from '../host/reload_page.js';
 import { useColorSchemeSetting } from '../config/color_scheme.js';
 import { ColorScheme } from '@akohn/dashql-react/theme/color_scheme';
-import type { WindowLayout } from '../config/app_settings.js';
-import { windowLayoutOfSettings } from '../app/window_layout.js';
+import type { Device } from '../config/app_settings.js';
+import { deviceOfEnvironment, deviceOfSettings } from '../app/window_layout.js';
 
 /// The boolean settings that the panel toggles directly
 type ToggleSettingKey =
@@ -29,12 +29,15 @@ type ToggleSettingKey =
     | 'cloudEnabled'
     | 'experimental_file_attachments';
 
-/// The windows that the browser lays the app out for, the plain browser window first
-const WINDOW_LAYOUTS: { layout: WindowLayout | null; label: string }[] = [
-    { layout: null, label: 'Browser' },
-    { layout: 'mac', label: 'macOS' },
-    { layout: 'iphone', label: 'iPhone' },
+/// The devices that the app is laid out for, the one that it runs on first
+const DEVICES: { device: Device | null; label: string }[] = [
+    { device: null, label: 'Auto' },
+    { device: 'desktop', label: 'Desktop' },
+    { device: 'mac', label: 'macOS' },
+    { device: 'phone', label: 'Phone' },
 ];
+
+const DEVICE_LABELS: Record<Device, string> = { desktop: 'Desktop', mac: 'macOS', phone: 'Phone' };
 
 const LOG_LEVELS = [
     { level: LogLevel.Trace, label: 'Trace' },
@@ -118,12 +121,12 @@ export function AppSettings(props: { onClose: () => void; }) {
             settings: { ...config.settings, keywordCase: value },
         });
     };
-    const windowLayout = windowLayoutOfSettings(config?.settings);
-    // The window layout replaces the former switch of the macOS layout
-    const setWindowLayout = (layout: WindowLayout | null) => {
+    const device = deviceOfSettings(config?.settings);
+    // The device replaces the former window layout and the former switch of the macOS layout
+    const setDevice = (next: Device | null) => {
         reconfigure(config => config == null ? null : {
             ...config,
-            settings: { ...config.settings, windowLayout: layout ?? undefined, macWindowLayout: undefined },
+            settings: { ...config.settings, device: next ?? undefined, windowLayout: undefined, macWindowLayout: undefined },
         });
     };
     const flavor = useAppFlavor();
@@ -280,16 +283,20 @@ export function AppSettings(props: { onClose: () => void; }) {
                     </div>
                 </SettingsSection>
                 <SettingsSection title="Layout">
-                    <div id="app-setting-window-layout" className={styles.setting_name}>
-                        Window Layout
+                    <div
+                        id="app-setting-device"
+                        className={styles.setting_name}
+                        title={`The device that the app is laid out for, Auto for the one it runs on: ${DEVICE_LABELS[deviceOfEnvironment()]}`}
+                    >
+                        Device
                     </div>
                     <div className={styles.setting_switch}>
                         <SegmentedControl
-                            aria-labelledby="app-setting-window-layout"
-                            onChange={index => setWindowLayout(WINDOW_LAYOUTS[index].layout)}
+                            aria-labelledby="app-setting-device"
+                            onChange={index => setDevice(DEVICES[index].device)}
                         >
-                            {WINDOW_LAYOUTS.map(({ layout, label }) => (
-                                <SegmentedControl.Button key={label} selected={windowLayout === layout} disabled={config == null}>
+                            {DEVICES.map(({ device: value, label }) => (
+                                <SegmentedControl.Button key={label} selected={device === value} disabled={config == null}>
                                     {label}
                                 </SegmentedControl.Button>
                             ))}

@@ -112,22 +112,27 @@ describe('AppSettings', () => {
         expect(config!.settings).toMatchObject(initial);
     });
 
-    it('switches the window layout, the former switch of the macOS layout reads as macOS', async () => {
+    it('switches the device, the former window layouts read as their devices', async () => {
         await render();
-        expect(segments('app-setting-window-layout').map(b => b.textContent)).toEqual(['Browser', 'macOS', 'iPhone']);
-        expect(selectedSegment('app-setting-window-layout')).toBe('Browser');
-        act(() => segment('app-setting-window-layout', 'iPhone').click());
-        expect(config!.settings?.windowLayout).toBe('iphone');
-        expect(selectedSegment('app-setting-window-layout')).toBe('iPhone');
-        act(() => segment('app-setting-window-layout', 'Browser').click());
-        expect(config!.settings?.windowLayout).toBeUndefined();
+        expect(segments('app-setting-device').map(b => b.textContent)).toEqual(['Auto', 'Desktop', 'macOS', 'Phone']);
+        expect(selectedSegment('app-setting-device')).toBe('Auto');
+        act(() => segment('app-setting-device', 'Phone').click());
+        expect(config!.settings?.device).toBe('phone');
+        expect(selectedSegment('app-setting-device')).toBe('Phone');
+        act(() => segment('app-setting-device', 'Desktop').click());
+        expect(config!.settings?.device).toBe('desktop');
+        act(() => segment('app-setting-device', 'Auto').click());
+        expect(config!.settings?.device).toBeUndefined();
 
-        act(() => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, macWindowLayout: true } }));
-        expect(selectedSegment('app-setting-window-layout')).toBe('macOS');
-        act(() => segment('app-setting-window-layout', 'iPhone').click());
-        expect(config!.settings?.windowLayout).toBe('iphone');
+        act(() => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, windowLayout: 'iphone' } }));
+        expect(selectedSegment('app-setting-device')).toBe('Phone');
+        act(() => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, windowLayout: undefined, macWindowLayout: true } }));
+        expect(selectedSegment('app-setting-device')).toBe('macOS');
+        act(() => segment('app-setting-device', 'Phone').click());
+        expect(config!.settings?.device).toBe('phone');
+        expect(config!.settings?.windowLayout).toBeUndefined();
         expect(config!.settings?.macWindowLayout).toBeUndefined();
-        act(() => segment('app-setting-window-layout', 'Browser').click());
+        act(() => segment('app-setting-device', 'Auto').click());
     });
 
     it('switches the keyword case and the minimum log level', async () => {

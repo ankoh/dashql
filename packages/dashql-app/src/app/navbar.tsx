@@ -5,7 +5,7 @@ import symbols from '@akohn/dashql-svg-symbols';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { HoverMode, NavBarButtonWithRef } from './navbar_button.js';
 import { InternalsViewerOverlay } from '../diagnostics/internals_overlay.js';
-import { isMacDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { isMacDesktopHost, isPhone } from '@akohn/dashql-react/dom/app_host';
 import { DASHQL_VERSION } from '../globals.js';
 import { VersionCheckIndicator } from '../diagnostics/version/version_viewer.js';
 import { VersionInfoOverlay } from '../diagnostics/version/version_viewer.js';
@@ -15,7 +15,7 @@ import { useVersionCheck } from '../host/version/version_check.js';
 import { useLocation } from 'react-router-dom';
 import { FlavorLogo, useAppFlavor } from '../config/flavor_provider.js';
 import { NavRail, useNavRailWide } from './nav_rail.js';
-import { IPhoneStandIns, useWindowLayout } from './window_layout.js';
+import { IPhoneStandIns, useDevice, useDeviceSymbol } from './window_layout.js';
 import { useColorSchemeToggle } from '../config/color_scheme.js';
 import { useOpenGreeter } from '../workbook/workbook_creation.js';
 
@@ -44,6 +44,7 @@ const OVERLAY_POSITION = { side: AnchorSide.OutsideBottom, align: AnchorAlignmen
 
 const InternalsButton = (props: { workbookId: string | null }) => {
     const [showInternalsViewerOverlay, setInternalsViewerOverlay] = React.useState<boolean>(false);
+    const deviceSymbol = useDeviceSymbol();
 
     return (
         <div className={styles.tab}>
@@ -57,7 +58,7 @@ const InternalsButton = (props: { workbookId: string | null }) => {
                         label="Client"
                         icon={(
                             <svg width="14px" height="14px" aria-hidden="true">
-                                <use xlinkHref={`${symbols}#device_desktop_24`} />
+                                <use xlinkHref={`${symbols}#${deviceSymbol}`} />
                             </svg>
                         )}
                         onClick={() => setInternalsViewerOverlay(true)}
@@ -199,15 +200,16 @@ const TrafficLightPlaceholders = () => (
 
 /// The navbar is a rail of pages left of the page card below a dark stripe that holds the brand on the left and the overlays on the right.
 /// On the desktop app on macOS, the brand follows the traffic lights.
-/// The Window Layout setting shows them in the browser, or the status bar and the home indicator of an iPhone.
+/// The Device setting shows them in the browser, or the status bar and the home indicator of an iPhone.
 /// The stripe comes after the page in the DOM, so that no-drag content scrolled behind it does not cut holes into its drag region, see docs/design/electron.md.
 export function NavBarContainer(props: { children: React.ReactElement }) {
     const logger = useLogger();
     const location = useLocation();
     const route = useRouteContext();
     const macHost = isMacDesktopHost();
-    const windowLayout = useWindowLayout();
-    const isMac = windowLayout === 'mac';
+    const device = useDevice();
+    // The window of the desktop app on macOS keeps its traffic lights whatever the device of the settings
+    const isMac = device === 'mac' || macHost;
     const [railWide] = useNavRailWide();
 
     React.useEffect(() => {
@@ -224,8 +226,8 @@ export function NavBarContainer(props: { children: React.ReactElement }) {
                 <TopBarBrand mac={isMac} showName={railWide} />
                 <NavBarActions workbookId={route.workbookId} />
             </header>
-            {isMac && !macHost && <TrafficLightPlaceholders />}
-            {windowLayout === 'iphone' && <IPhoneStandIns />}
+            {device === 'mac' && !macHost && <TrafficLightPlaceholders />}
+            {device === 'phone' && !isPhone() && <IPhoneStandIns />}
         </div>
     );
 }

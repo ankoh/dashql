@@ -1,6 +1,7 @@
-/// A window that the browser lays out the app for, to check the layout without the host: the desktop app on macOS
-/// with the traffic lights, or an iPhone with its status bar and home indicator (app/window_layout.tsx)
-export type WindowLayout = 'mac' | 'iphone';
+/// The device that the app is laid out for (app/window_layout.tsx): a desktop, the desktop app on macOS with the
+/// traffic lights, or a smartphone with the status bar and the home indicator of an iPhone. The browser shows the chrome
+/// of a device that it is not, to check the layout without the device.
+export type Device = 'desktop' | 'mac' | 'phone';
 
 /// The settings of the app, saved with the app (storage/storage_backend.ts) and read by app_config.tsx
 export interface AppSettings {
@@ -10,9 +11,11 @@ export interface AppSettings {
     /// Run the embedded HyperDB on its experimental wasm backend, applied by a restart of the app.
     /// A hyperdb-wasm without the backend starts on the default backend.
     experimental_wasm_backend?: boolean;
-    /// Lay out the app for the window of a host in the browser, the browser window if unset
-    windowLayout?: WindowLayout;
-    /// The former switch of the macOS window layout, read as `windowLayout: 'mac'` until the window layout is set
+    /// Lay out the app for a device, the one that it runs on if unset
+    device?: Device;
+    /// The former window layout, read as the device until the device is set: `mac` as `mac`, `iphone` as `phone`
+    windowLayout?: 'mac' | 'iphone';
+    /// The former switch of the macOS window layout, read as the device `mac` until the device is set
     macWindowLayout?: boolean;
     /// Show the labels of the buttons in a wide rail on the left
     navRailWide?: boolean;

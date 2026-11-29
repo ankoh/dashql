@@ -2,16 +2,19 @@ import * as React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 
-import { IPhoneStandIns, windowLayoutOfSettings } from './window_layout.js';
+import { IPhoneStandIns, deviceOfSettings } from './window_layout.js';
 
-describe('windowLayoutOfSettings', () => {
-    it('reads the window layout, and the former switch of the macOS layout as macOS', () => {
-        expect(windowLayoutOfSettings(undefined)).toBeNull();
-        expect(windowLayoutOfSettings({})).toBeNull();
-        expect(windowLayoutOfSettings({ macWindowLayout: true })).toBe('mac');
-        expect(windowLayoutOfSettings({ macWindowLayout: false })).toBeNull();
-        expect(windowLayoutOfSettings({ windowLayout: 'iphone' })).toBe('iphone');
-        expect(windowLayoutOfSettings({ windowLayout: 'iphone', macWindowLayout: true })).toBe('iphone');
+describe('deviceOfSettings', () => {
+    it('reads the device, the former window layouts and the former switch of the macOS layout', () => {
+        expect(deviceOfSettings(undefined)).toBeNull();
+        expect(deviceOfSettings({})).toBeNull();
+        expect(deviceOfSettings({ device: 'desktop' })).toBe('desktop');
+        expect(deviceOfSettings({ device: 'desktop', windowLayout: 'iphone' })).toBe('desktop');
+        expect(deviceOfSettings({ macWindowLayout: true })).toBe('mac');
+        expect(deviceOfSettings({ macWindowLayout: false })).toBeNull();
+        expect(deviceOfSettings({ windowLayout: 'mac' })).toBe('mac');
+        expect(deviceOfSettings({ windowLayout: 'iphone' })).toBe('phone');
+        expect(deviceOfSettings({ windowLayout: 'iphone', macWindowLayout: true })).toBe('phone');
     });
 });
 

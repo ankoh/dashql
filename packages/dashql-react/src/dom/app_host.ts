@@ -8,3 +8,12 @@ export function isDesktopHost(): boolean {
 export function isMacDesktopHost(): boolean {
     return (globalThis as { dashqlHost?: { updates?: unknown } }).dashqlHost?.updates !== undefined;
 }
+
+/// Does the app run on a smartphone? Chromium tells it by `userAgentData.mobile`, the other browsers by the user agent:
+/// an iPhone, or Android with `Mobile`, which the tablets leave out.
+export function isPhone(): boolean {
+    const nav = globalThis.navigator as (Navigator & { userAgentData?: { mobile?: boolean } }) | undefined;
+    if (nav == null) return false;
+    if (nav.userAgentData?.mobile !== undefined) return nav.userAgentData.mobile;
+    return /iPhone|iPod|Android.+Mobile/.test(nav.userAgent);
+}

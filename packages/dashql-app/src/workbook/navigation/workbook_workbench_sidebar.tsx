@@ -44,6 +44,7 @@ import {
 } from '@akohn/dashql-react/components/symbol_icon';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { OPEN_WORKBOOK, SELECT_WORKBOOK, useRouterNavigate } from '../../app/router.js';
+import { useDeviceSymbol } from '../../app/window_layout.js';
 import { useNewWorkbookConnection } from '../../connections/embedded_connection_hooks.js';
 import { CloudsFolder } from '../../cloud/cloud_sidebar.js';
 import { useClouds } from '../../cloud/cloud_state.js';
@@ -535,6 +536,7 @@ const InvalidWorkbookRow: React.FC<{ item: InvalidWorkbookItem; depth: number; o
 /// folders and workbooks inside are the top level of the workbook tree.
 const LocalWorkbookFolderRow: React.FC<{ expanded: boolean; count: number; onToggle: () => void }> = ({ expanded, count, onToggle }) => {
     const Caret = expanded ? ChevronDownIcon : ChevronRightIcon;
+    const deviceSymbol = useDeviceSymbol();
     return (
         <li
             className={classNames(styles.entry_surface, styles.entry_interactive, styles.workbook_row)}
@@ -549,7 +551,7 @@ const LocalWorkbookFolderRow: React.FC<{ expanded: boolean; count: number; onTog
                 onClick={onToggle}
             >
                 <span className={styles.tree_caret} aria-hidden="true"><Caret size={12} /></span>
-                <svg width="14" height="14" aria-hidden="true"><use xlinkHref={`${symbols}#device_desktop_24`} /></svg>
+                <svg width="14" height="14" aria-hidden="true"><use xlinkHref={`${symbols}#${deviceSymbol}`} /></svg>
                 <span className={styles.workbook_name}>Local</span>
                 <span className={styles.root_count} data-testid="local-workbook-count" aria-label={`${count} local ${count === 1 ? 'workbook' : 'workbooks'}`}>{count}</span>
             </button>
