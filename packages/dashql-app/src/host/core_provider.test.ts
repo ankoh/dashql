@@ -77,6 +77,37 @@ describe('DashQLCoreProvider setup', () => {
         expect(DashQL.create).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the core when its effects run again, the effects of a child before its own', async () => {
+        // An Activity that hides and shows the provider runs the cleanups and the effects once more like StrictMode,
+        // which does nothing in the production build of the tests
+        const results: Promise<DashQL>[] = [];
+        function SetupInEffect() {
+            const setupCore = useDashQLCoreSetup();
+            React.useEffect(() => {
+                const result = setupCore('effect');
+                void result.catch(() => {});
+                results.push(result);
+            }, [setupCore]);
+            return null;
+        }
+        const renderIn = (mode: 'visible' | 'hidden') => root!.render(React.createElement(LoggerProvider, null,
+            React.createElement(React.Activity, {
+                mode,
+                children: React.createElement(DashQLCoreProvider, {
+                    children: React.createElement(SetupInEffect),
+                }),
+            }),
+        ));
+        act(() => renderIn('visible'));
+        act(() => renderIn('hidden'));
+        act(() => renderIn('visible'));
+        await act(async () => {
+            expect(results).toHaveLength(2);
+            for (const result of results) expect(await result).toBe(core);
+        });
+        expect(DashQL.create).toHaveBeenCalledTimes(1);
+    });
+
     it('rejects a setup after unmount', async () => {
         await render();
         await unmount();

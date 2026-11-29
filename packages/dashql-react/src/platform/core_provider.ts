@@ -18,6 +18,21 @@ export interface InstantiationProgress {
 const PROGRESS_CONTEXT = React.createContext<InstantiationProgress | null>(null);
 const CORE_CONTEXT = React.createContext<dashql.DashQL | null>(null);
 
+/// The lifecycle of a provider. Its cleanup releases it in a task unless the effect runs again before: StrictMode,
+/// which runs the cleanup and the effects once more (the effects of the children before the one of the provider), and
+/// Fast Refresh keep the provider and its instantiation.
+interface Lifecycle {
+    disposed: boolean;
+    /// The release after a cleanup, settled when the effect runs again or when the provider is disposed
+    release: { timer: ReturnType<typeof setTimeout>; settled: Promise<void>; settle: () => void } | null;
+}
+
+/// Throw if the provider was disposed, after a pending release decided
+async function assertAlive(owner: Lifecycle): Promise<void> {
+    if (owner.release != null) await owner.release.settled;
+    if (owner.disposed) throw new DOMException('Core provider was disposed', 'AbortError');
+}
+
 interface Props {
     /// The URL of the WebAssembly of the core, `@akohn/dashql/wasm` as an asset of the bundler of the host
     wasmUrl: string | URL;
@@ -34,14 +49,15 @@ export function DashQLCoreProvider(props: Props) {
     const instantiation = React.useRef<Promise<dashql.DashQL> | null>(null);
     // A new instance owns no native objects and shares the memory of the module, an instance that finishes after the
     // provider was disposed is dropped without a cleanup
-    const lifecycle = React.useRef<{ disposed: boolean }>({ disposed: false });
+    const lifecycle = React.useRef<Lifecycle>({ disposed: false, release: null });
     const [progress, setProgress] = React.useState<InstantiationProgress | null>(null);
     // The core once it is instantiated
     const [core, setCore] = React.useState<dashql.DashQL | null>(null);
 
     const instantiator = React.useCallback(async (context: string): Promise<dashql.DashQL> => {
         const owner = lifecycle.current;
-        if (owner.disposed) throw new DOMException('Core provider was disposed', 'AbortError');
+        // Await the release only when one is pending, concurrent callers then share one instantiation
+        if (owner.release != null || owner.disposed) await assertAlive(owner);
         // Already instantiated?
         if (instantiation.current != null) {
             return await instantiation.current;
@@ -92,7 +108,7 @@ export function DashQLCoreProvider(props: Props) {
                 const response = await fetchWithProgress(wasmUrl, traced);
                 const wasmBinary = new Uint8Array(await response.arrayBuffer());
                 const instance = await dashql.DashQL.create({ wasmBinary });
-                if (owner.disposed) throw new DOMException('Core provider was disposed', 'AbortError');
+                await assertAlive(owner);
 
                 traced.info("Instantiated core", {
                     "context": context,
@@ -114,11 +130,23 @@ export function DashQLCoreProvider(props: Props) {
     }, [logger, wasmUrl]);
 
     React.useEffect(() => {
-        if (lifecycle.current.disposed) lifecycle.current = { disposed: false };
         const owner = lifecycle.current;
+        const release = owner.release;
+        if (release != null) {
+            clearTimeout(release.timer);
+            owner.release = null;
+            release.settle();
+        }
         return () => {
-            owner.disposed = true;
-            instantiation.current = null;
+            let settle!: () => void;
+            const settled = new Promise<void>(resolve => { settle = resolve; });
+            const timer = setTimeout(() => {
+                owner.release = null;
+                owner.disposed = true;
+                instantiation.current = null;
+                settle();
+            }, 0);
+            owner.release = { timer, settled, settle };
         };
     }, []);
 
