@@ -443,7 +443,9 @@ jobs:
         # Until the iOS build is green: a failure doesn't fail the build and hold back the publish of the pages, npm
         # and the desktop release. testflight of publish.yml fails without the .ipa, so it stays visible
         continue-on-error: true
-        runs-on: macos-26
+        # Xcode 27 is an image of its own, not on macos-26: App Store Connect wants the iOS 27 SDK from April 2027
+        # (ITMS-90725), the binary and the DT* keys of the Info.plist take the SDK of the selected Xcode
+        runs-on: xcode-27
         needs: [version, core_wasm_release]
         env:
             DASHQL_GIT_DESCRIBE: ${{ needs.version.outputs.describe }}
