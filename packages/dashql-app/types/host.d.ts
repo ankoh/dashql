@@ -15,8 +15,6 @@ interface DashQLHostBridge {
     /// Claim the access to a workbook folder that the storage registered before the app granted folders.
     /// Accepted once, on the first start with folder grants, for a folder that holds a workbook file.
     claimWorkbookFolder(path: string): Promise<boolean>;
-    /// Ask with a dialog of the host, without it the page asks with `window.confirm`
-    confirm?(options: {message: string; title: string}): Promise<boolean>;
     /// The file system, see packages/dashql/src/platform/native_fs.ts
     fs: import('@akohn/dashql/platform/file_system').FileSystem;
     getInitialDeepLinks(): Promise<Array<{type: "event" | "workbook" | "zip"; value: string}>>;

@@ -137,8 +137,8 @@ in the desktop app. It asks the runtime to check
 - every workbook when the window gets the focus,
 - a workbook whose script write the writer holds (the `externalChange` holds of the `storage` view),
 
-and shows every question of the view once as a native dialog. A dialog that fails answers nothing, the version of the
-app stays and the next check asks again.
+and asks every question of the view once with `window.confirm`, which both hosts show as a native dialog: OK reloads,
+Cancel keeps the version of the app.
 
 ### Domain Reconciliation
 
@@ -204,16 +204,15 @@ A check of the runtime follows these steps for one workbook at a time:
 6. Ask the user whether to reload: the `storage` view holds the question until the app answers. When
    relevant local writes are pending, the dialog explicitly says that reloading discards them. A local
    edit that arrives while a question without pending writes is open asks again with that warning.
-7. **Keep current** acknowledges the stamps and writes the app version of every script that differs.
+7. **Cancel** (keep current) acknowledges the stamps and writes the app version of every script that differs.
    Scripts that exist only on disk are left alone.
-8. **Reload** rechecks the relevant write generation after the dialog. The editor remains
-   interactive while a native dialog is open; if another local edit was scheduled, the old decision
-   is stale and the workbook is requeued for a fresh snapshot and decision.
+8. **OK** (reload) rechecks the relevant write generation after the dialog. If another local edit was
+   scheduled meanwhile, the old decision is stale and the workbook is requeued for a fresh snapshot and decision.
 9. Cancel only conflicting pending workbook writes when the user accepted that consequence,
    acknowledge the stamps, and reconcile the workbook, its name included.
 10. Release the hold of the check at the end of every check, also a failed one. A check that settled the disk also
-    releases the hold of a write that found a changed file. A held write runs now: after Keep current it overwrites
-    the acknowledged disk version, after Reload it was cancelled.
+    releases the hold of a write that found a changed file. A held write runs now: after Cancel it overwrites
+    the acknowledged disk version, after OK it was cancelled.
 
 The question may stay open while the window closes. The flush then keeps every held edit of a script as a recovery
 copy next to it (`<name> (recovered).sql`, see [storage_layout.md](storage_layout.md)), it never overwrites the disk
@@ -261,7 +260,7 @@ The policies are:
   those conflicting pending writes.
 - If local writes change while the dialog is open, discard the decision, reread disk, and decide from
   a fresh state.
-- Choosing **Keep current** makes the application version win: the differing scripts are written
+- Choosing **Cancel** makes the application version win: the differing scripts are written
   again and pending writes run.
 
 ## Failure Handling

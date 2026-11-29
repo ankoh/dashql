@@ -2,19 +2,14 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 
 import { useRuntime, useView, useWorkbooks } from '@akohn/dashql-react/hooks';
-import { useLogger } from '../../host/logger_provider.js';
-import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useAppFlavor } from '../../config/flavor_provider.js';
 
-const LOG_CTX = 'native_workbook_sync';
-
 /// Ask the user whether to reload a workbook that changed on disk
-async function confirmExternalReload(appName: string, hasPendingWrites: boolean): Promise<boolean> {
+function confirmExternalReload(appName: string, hasPendingWrites: boolean): boolean {
     const message = hasPendingWrites
         ? `This workbook changed on disk while ${appName} still has local changes waiting to be saved. Reload from disk and discard those pending local changes?`
         : `This workbook changed outside ${appName}. Reload it from disk?`;
-    const confirm = globalThis.dashqlHost?.confirm;
-    return confirm !== undefined ? await confirm({ message, title: 'Workbook changed on disk' }) : globalThis.confirm(message);
+    return window.confirm(message);
 }
 
 /// The synchronization of the workbook folders of the desktop app, the app mounts it only there. Workbook folders are
@@ -22,7 +17,6 @@ async function confirmExternalReload(appName: string, hasPendingWrites: boolean)
 /// holds a write because a script changed outside the app, and once for every workbook that enters the list. When the
 /// scripts on disk differ from the app, the `storage` view asks the question: the component shows it and answers it.
 export const NativeWorkbookSync: React.FC = () => {
-    const logger = useLogger();
     const appName = useAppFlavor().displayName;
     const runtime = useRuntime();
     const workbooks = useWorkbooks();
@@ -46,18 +40,8 @@ export const NativeWorkbookSync: React.FC = () => {
         if (workbookIds.length > 0) runtime.checkWorkbookFolders(workbookIds);
     });
 
-    const ask = React.useEffectEvent(async (change: core.ExternalChangeView) => {
-        let reload: boolean | null = null;
-        try {
-            reload = await confirmExternalReload(appName, change.pendingWrites);
-        } catch (error) {
-            // Without an answer the version of the app stays, the next check asks again
-            logger.warn('failed to ask about a workbook that changed on disk', {
-                workbookId: change.workbookId,
-                error: stringifyError(error),
-            }, LOG_CTX);
-        }
-        runtime.answerExternalChange(change.workbookId, change.prompt, reload);
+    const ask = React.useEffectEvent((change: core.ExternalChangeView) => {
+        runtime.answerExternalChange(change.workbookId, change.prompt, confirmExternalReload(appName, change.pendingWrites));
     });
 
     // Effect events must not be dependencies, they change with every render
@@ -86,7 +70,7 @@ export const NativeWorkbookSync: React.FC = () => {
         for (const change of externalChanges ?? []) {
             if (askedRef.current.has(change.prompt)) continue;
             askedRef.current.add(change.prompt);
-            void ask(change);
+            ask(change);
         }
     }, [externalChanges]);
 

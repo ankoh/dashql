@@ -34,7 +34,7 @@ function fakeTauri(answer: (op: string, args: unknown[]) => unknown) {
 }
 
 /// The members that the macOS host names, `BRIDGE_MEMBERS` of packages/dashql-tauri/src/lib.rs
-const MACOS_HOST = { members: ['agent', 'confirm', 'dragRegions', 'oauthLoopback', 'openDirectory', 'updates'] };
+const MACOS_HOST = { members: ['agent', 'dragRegions', 'oauthLoopback', 'openDirectory', 'updates'] };
 
 /// The bridge that the Tauri internals install in a scope of the page of the macOS host
 function createTauriBridge(internals: TauriInternals, fetchBytes: typeof fetch = (input, init) => fetch(input, init)): DashQLHostBridge {
@@ -327,7 +327,7 @@ describe('the bridge of the Tauri host', () => {
         } as unknown as typeof globalThis;
         installTauriBridge(scope);
         const bridge = scope.dashqlHost!;
-        for (const member of ['agent', 'confirm', 'oauthLoopback', 'openDirectory', 'updates'] as const) {
+        for (const member of ['agent', 'oauthLoopback', 'openDirectory', 'updates'] as const) {
             expect(bridge[member], member).toBeUndefined();
         }
         expect(bridge.fs).toBeDefined();

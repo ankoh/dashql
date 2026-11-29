@@ -584,14 +584,6 @@ if (!hasSingleInstanceLock) {
         for (const window of BrowserWindow.getAllWindows()) window.setBackgroundColor(windowBackground());
     });
 
-    ipcMain.handle("dashql:confirm", async (event, options: unknown) => {
-        if (!isTrustedRenderer(event.senderFrame?.url) || options === null || typeof options !== "object") throw new Error("Rejected confirmation request");
-        const {message, title} = options as {message?: unknown; title?: unknown};
-        if (typeof message !== "string" || typeof title !== "string") throw new Error("Rejected confirmation request");
-        const result = await dialog.showMessageBox({buttons: ["Keep current", "Reload"], cancelId: 0, defaultId: 1, message, title, type: "warning"});
-        return result.response === 1;
-    });
-
     ipcMain.handle("dashql:fs", async (event, operation: unknown, ...args: unknown[]) => {
         if (!isTrustedRenderer(event.senderFrame?.url) || typeof operation !== "string") throw new Error("Rejected filesystem request");
         const requirePath = (value: unknown): string => {

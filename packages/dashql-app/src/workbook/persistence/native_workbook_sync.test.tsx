@@ -2,7 +2,7 @@ import * as core from '@akohn/dashql';
 import * as React from 'react';
 import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
@@ -65,14 +65,14 @@ describe('NativeWorkbookSync', () => {
     let api: Api;
     let registry: WorkbookTestRegistry;
     let backend: CompositeStorageBackend;
-    let confirm: ReturnType<typeof vi.fn<(options: { message: string; title: string }) => Promise<boolean>>>;
+    let confirm: MockInstance<(message?: string) => boolean>;
 
     beforeAll(async () => { dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
 
     beforeEach(async () => {
         resetFsStore();
-        confirm = vi.fn(async () => true);
-        globalThis.dashqlHost = { fs: makeFsMock(), confirm, onFlush: () => () => { } } as unknown as DashQLHostBridge;
+        confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        globalThis.dashqlHost = { fs: makeFsMock(), onFlush: () => () => { } } as unknown as DashQLHostBridge;
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -84,6 +84,7 @@ describe('NativeWorkbookSync', () => {
         if (root != null) act(() => root!.unmount());
         container.remove();
         delete globalThis.dashqlHost;
+        confirm.mockRestore();
         dql.resetUnsafe();
     });
 
@@ -236,7 +237,7 @@ describe('NativeWorkbookSync', () => {
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
             expect(confirm).toHaveBeenCalledOnce();
-            expect(confirm.mock.calls[0][0].message).toContain('changed outside');
+            expect(confirm.mock.calls[0][0]).toContain('changed outside');
             await vi.waitFor(() => expect(scriptText()).toBe('select external'));
             // The disk is what the app shows now, the next write of the script is no conflict
             await flush();
@@ -246,7 +247,7 @@ describe('NativeWorkbookSync', () => {
         it('keeps the app version and writes it over the disk when the user declines', async () => {
             await seedFolder();
             await renderApp();
-            confirm.mockResolvedValue(false);
+            confirm.mockReturnValue(false);
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
             expect(scriptText()).toBe('select app');
@@ -261,7 +262,7 @@ describe('NativeWorkbookSync', () => {
         it('asks again for a later change of the file', async () => {
             await seedFolder();
             await renderApp();
-            confirm.mockResolvedValue(false);
+            confirm.mockReturnValue(false);
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
             await flush();
@@ -277,7 +278,7 @@ describe('NativeWorkbookSync', () => {
             localEdit('select local');
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
-            expect(confirm.mock.calls[0][0].message).toContain('local changes waiting to be saved');
+            expect(confirm.mock.calls[0][0]).toContain('local changes waiting to be saved');
             await vi.waitFor(() => expect(scriptText()).toBe('select external'));
             await flush();
             expect(fsStore.files.get(SCRIPT_PATH)).toBe('select external');
@@ -286,7 +287,7 @@ describe('NativeWorkbookSync', () => {
         it('keeps pending local changes when the user declines', async () => {
             await seedFolder();
             await renderApp();
-            confirm.mockResolvedValue(false);
+            confirm.mockReturnValue(false);
             localEdit('select local');
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
@@ -321,7 +322,7 @@ describe('NativeWorkbookSync', () => {
         it('keeps a file that only exists on disk when the user declines', async () => {
             await seedFolder();
             await renderApp();
-            confirm.mockResolvedValue(false);
+            confirm.mockReturnValue(false);
             const added = `${DIR}/${STORAGE_SCRIPTS_FOLDER}/added.sql`;
             changeOnDisk(added, 'select added');
             await checkFolder();
@@ -335,14 +336,14 @@ describe('NativeWorkbookSync', () => {
         it('asks again before discarding the edit, and keeps it when the user declines', async () => {
             await seedFolder();
             await renderApp();
-            confirm.mockImplementationOnce(async () => { localEdit('select typed'); return true; });
-            confirm.mockResolvedValueOnce(false);
+            confirm.mockImplementationOnce(() => { localEdit('select typed'); return true; });
+            confirm.mockReturnValueOnce(false);
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
             await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
             await settled();
-            expect(confirm.mock.calls[0][0].message).toContain('changed outside');
-            expect(confirm.mock.calls[1][0].message).toContain('local changes waiting to be saved');
+            expect(confirm.mock.calls[0][0]).toContain('changed outside');
+            expect(confirm.mock.calls[1][0]).toContain('local changes waiting to be saved');
             await flush();
             expect(fsStore.files.get(SCRIPT_PATH)).toBe('select typed');
             expect(scriptText()).toBe('select typed');
@@ -352,8 +353,8 @@ describe('NativeWorkbookSync', () => {
             await seedFolder();
             await renderApp();
             // The edit arrives during the first question, the disk changes again during the second
-            confirm.mockImplementationOnce(async () => { localEdit('select typed'); return true; });
-            confirm.mockImplementationOnce(async () => { changeOnDisk(SCRIPT_PATH, 'select newer'); return true; });
+            confirm.mockImplementationOnce(() => { localEdit('select typed'); return true; });
+            confirm.mockImplementationOnce(() => { changeOnDisk(SCRIPT_PATH, 'select newer'); return true; });
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
             await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
@@ -368,7 +369,7 @@ describe('NativeWorkbookSync', () => {
         it('checks the folder and keeps the app version when the user declines', async () => {
             await seedFolder();
             await renderApp();
-            confirm.mockResolvedValue(false);
+            confirm.mockReturnValue(false);
             localEdit('select local');
             changeOnDisk(SCRIPT_PATH, 'select external');
             // The write finds the external change and holds, the writer calls the sync
@@ -403,7 +404,7 @@ describe('NativeWorkbookSync', () => {
         it('stays out of the app when the user declines', async () => {
             await seedFolder();
             await renderApp();
-            confirm.mockResolvedValue(false);
+            confirm.mockReturnValue(false);
             pullTrinoScript();
             await checkFolder();
             expect(api.connections.has(TRINO_ID)).toBe(false);
@@ -473,17 +474,6 @@ describe('NativeWorkbookSync', () => {
                 'native_workbook_sync',
             ));
             await settled();
-        });
-
-        it('keeps the app version when the question fails', async () => {
-            await seedFolder();
-            await renderApp();
-            const warn = vi.spyOn(api.logger, 'warn');
-            confirm.mockRejectedValueOnce(new Error('window closed'));
-            changeOnDisk(SCRIPT_PATH, 'select external');
-            await checkFolder();
-            await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-            expect(scriptText()).toBe('select app');
         });
     });
 

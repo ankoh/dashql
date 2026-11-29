@@ -45,7 +45,6 @@ contextBridge.exposeInMainWorld("dashqlHost", {
         }),
     },
     claimWorkbookFolder: async (path) => await ipcRenderer.invoke("dashql:claim-workbook-folder", path),
-    confirm: async (options) => await ipcRenderer.invoke("dashql:confirm", options),
     fs: {
         exists: async (path) => await ipcRenderer.invoke("dashql:fs", "exists", path),
         fileStamp: async (path) => await ipcRenderer.invoke("dashql:fs", "fileStamp", path),

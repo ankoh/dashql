@@ -94,7 +94,7 @@ export function installDragRegions(document: Document, call: (op: string) => Pro
 type HostCall = (op: string, args?: unknown[]) => Promise<unknown>;
 
 /// The optional members of the bridge that a host may lack
-const OPTIONAL_MEMBERS = ['agent', 'confirm', 'oauthLoopback', 'openDirectory', 'reload', 'updates'] as const;
+const OPTIONAL_MEMBERS = ['agent', 'oauthLoopback', 'openDirectory', 'reload', 'updates'] as const;
 
 /// The members that a host may offer: the optional members of the bridge and the drag regions of its window
 type TauriHostMember = (typeof OPTIONAL_MEMBERS)[number] | 'dragRegions';
@@ -256,7 +256,6 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch, me
         kind: 'tauri',
         agent,
         claimWorkbookFolder: async path => (await call('claimWorkbookFolder', [path])) as boolean,
-        confirm: async options => (await call('confirm', [options])) as boolean,
         reload: async () => {
             await call('window.reload');
         },
