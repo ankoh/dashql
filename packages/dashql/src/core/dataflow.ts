@@ -5,44 +5,27 @@ import { loadWasmNextToGlue } from './wasm_file.js';
 /// The wasm-bindgen module of the layout of the dataflow canvas (`packages/dashql-dataflow/bindings`)
 export type DashQLDataflowBindings = Pick<typeof glue, 'DataflowLayout' | 'routeDataflowEdges' | 'denseColumnsForWidth' | 'dataflowConfig' | 'installPanicHook'>;
 
-/// The sizes of the dataflow canvas, in canvas pixels. They are set in the Rust layout (`DataflowLayoutConfig` of
-/// `dashql-dataflow`), the module tells them (`DashQLDataflow.config`).
+/// The sizes of the dataflow canvas that the canvas reads, in canvas pixels. They are set in the Rust layout
+/// (`DataflowLayoutConfig` of `dashql-dataflow`), the module tells them (`DashQLDataflow.config`); the layout places
+/// and sizes the boxes itself.
 export interface DataflowLayoutConfig {
-    boxWidth: number;
-    /// The width of a box with a chart, a chart or a table is wider than high
-    chartBoxWidth: number;
-    /// The width of the box of an input or an attachment
-    inputBoxWidth: number;
     /// The height of the header of a box
     headerHeight: number;
     rowHeight: number;
     /// The space between the header, the rows and the bottom of a box
     rowPadding: number;
-    /// The height of the chart below a visualized statement
-    chartHeight: number;
     /// The bounds of the width of a resized box and of the height of a resized chart
     minBoxWidth: number;
     maxBoxWidth: number;
     minChartHeight: number;
     maxChartHeight: number;
-    /// The least horizontal space between the columns
-    layerGap: number;
-    /// The least vertical space between the boxes of a column
-    boxGap: number;
-    /// The space between two parallel edges
-    edgeGap: number;
-    /// The space between an edge and a box
-    edgeBoxGap: number;
     /// The grid that drags and resizes on the canvas snap to, the layout does not snap
     grid: number;
-    /// The size of a tile of the dense layout of a narrow canvas
-    tileWidth: number;
-    tileHeight: number;
 }
 
 /// The options of a layout
 export interface DataflowLayoutOptions {
-    /// Lay out every box as a tile of the size of the config, from top to bottom, for a narrow canvas. The hints are
+    /// Lay out every box as a tile of one size, from top to bottom, for a narrow canvas. The hints are
     /// ignored, the routes run from the bottom of a tile to the top of the next.
     dense?: boolean;
     /// The width of the canvas that the dense layout fits its rows of tiles into
@@ -54,11 +37,11 @@ export interface DataflowLayoutBox {
     statements: number;
     /// The statement whose chart follows its row
     chartStatement?: number | null;
-    /// The width of the box, the width of the config if absent, the chart box width with a chart
+    /// The width of the box, the default width of the layout if absent, wider with a chart
     width?: number | null;
-    /// The height of the chart of the box, the chart height of the config if absent
+    /// The height of the chart of the box, the default height of the layout if absent
     chartHeight?: number | null;
-    /// Is the box an input or an attachment? Its consumers are grouped as if it were absent, it is `inputBoxWidth` wide.
+    /// Is the box an input or an attachment? Its consumers are grouped as if it were absent, it is narrower by default.
     input?: boolean;
     /// Where the box was, e.g. saved in its `@flow` tag. With hints the boxes keep their columns, their order in a
     /// column and their y.
@@ -129,24 +112,14 @@ export class DashQLDataflow {
         const c = bindings.dataflowConfig();
         try {
             this.config = Object.freeze({
-                boxWidth: c.boxWidth,
-                chartBoxWidth: c.chartBoxWidth,
-                inputBoxWidth: c.inputBoxWidth,
                 headerHeight: c.headerHeight,
                 rowHeight: c.rowHeight,
                 rowPadding: c.rowPadding,
-                chartHeight: c.chartHeight,
                 minBoxWidth: c.minBoxWidth,
                 maxBoxWidth: c.maxBoxWidth,
                 minChartHeight: c.minChartHeight,
                 maxChartHeight: c.maxChartHeight,
-                layerGap: c.layerGap,
-                boxGap: c.boxGap,
-                edgeGap: c.edgeGap,
-                edgeBoxGap: c.edgeBoxGap,
                 grid: c.grid,
-                tileWidth: c.tileWidth,
-                tileHeight: c.tileHeight,
             });
         } finally {
             c.free();
@@ -170,13 +143,7 @@ export class DashQLDataflow {
     }
 
     /// Lay out the boxes of the dataflow canvas, see docs/design/dataflow.md: from scratch without hints, from where
-    /// the boxes were with hints
-    public computeDataflowLayout(boxes: DataflowLayoutBox[], edges: DataflowLayoutEdge[], options?: DataflowLayoutOptions): DataflowBoxGeometry[] {
-        return this.computeDataflowLayoutWithRoutes(boxes, edges, options).boxes;
-    }
-
-    /// Lay out the boxes of the dataflow canvas like `computeDataflowLayout`, with the routes of the edges between
-    /// boxes
+    /// the boxes were with hints. Returns the geometry of the boxes and the routes of the edges between them.
     public computeDataflowLayoutWithRoutes(
         boxes: DataflowLayoutBox[],
         edges: DataflowLayoutEdge[],

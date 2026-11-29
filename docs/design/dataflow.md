@@ -60,7 +60,8 @@ then (`dataflow_module.ts`).
 
 The sizes of the canvas are set in one place, `DataflowLayoutConfig` in `dashql-dataflow/src/layout.rs`: the boxes,
 the bounds of a resize, the gaps between columns, boxes and edges, and the grid that drags and resizes snap to. The
-dataflow snapshots use them, the app reads them from the module (`DashQLDataflow.config`). The layout has two levels:
+dataflow snapshots use them, the app reads those that the canvas draws with from the module (`DashQLDataflow.config`:
+the header and the rows of a box, the bounds of a resize and the grid). The layout has two levels:
 
 - **Inside a box** the statements are stacked in script order below a header. The box of an input is one row below
   its header, 200px wide, a box with a chart (a Vega-Lite chart, a table or markdown) is 480px wide, so that the

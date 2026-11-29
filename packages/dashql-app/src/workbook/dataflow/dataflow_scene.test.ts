@@ -29,6 +29,8 @@ beforeAll(async () => {
 });
 
 const SELECT = core.buffers.parser.StatementType.SELECT;
+/// The size of a tile of the dense layout, of a chart and of the box of an input, as the layout makes them
+const [TILE_WIDTH, TILE_HEIGHT, CHART_HEIGHT, INPUT_BOX_WIDTH] = [160, 56, 200, 200];
 
 function script(scriptKey: number, statements: number): DataflowScript {
     return {
@@ -167,13 +169,13 @@ describe('dataflow scene', () => {
 
     it('places the chart below the visualized statement', () => {
         // The layout makes room for the chart of the default height below the row
-        const withChart = [POSITIONS[0], { ...POSITIONS[1], height: 40 + config.rowHeight + config.rowPadding + config.chartHeight + config.rowPadding }];
+        const withChart = [POSITIONS[0], { ...POSITIONS[1], height: 40 + config.rowHeight + config.rowPadding + CHART_HEIGHT + config.rowPadding }];
         const scene = buildDataflowScene(GRAPH, withChart, s => (s.scriptKey === 2 ? 0 : null), config, routing);
         expect(scene.boxes[1].chart).toEqual({
             x: inX(POSITIONS[1]),
             y: POSITIONS[1].y + 40 + config.rowHeight + config.rowPadding,
             width: POSITIONS[1].width - 2 * config.rowPadding,
-            height: config.chartHeight,
+            height: CHART_HEIGHT,
         });
         expect(scene.boxes[0].chart).toBeNull();
     });
@@ -218,18 +220,18 @@ describe('dataflow scene', () => {
     });
 
     it('draws the tiles of the dense layout with edges from the bottom of a tile to the top of the next', () => {
-        const tile = (x: number, y: number) => ({ x, y, width: config.tileWidth, height: config.tileHeight, rows: [0, 0] });
+        const tile = (x: number, y: number) => ({ x, y, width: TILE_WIDTH, height: TILE_HEIGHT, rows: [0, 0] });
         const positions = [tile(0, 0), tile(0, 104)];
         const key = dataflowRouteKey(nodeKeyOfScript(1), 1, nodeKeyOfScript(2), 0);
-        const middle = config.tileWidth / 2;
-        const laidOut = new Map([[key, { from: { x: 0, y: 0, width: config.tileWidth, height: config.tileHeight }, to: { x: 0, y: 104, width: config.tileWidth, height: config.tileHeight }, points: [[middle, config.tileHeight], [middle, 104]] as core.DataflowPoint[] }]]);
+        const middle = TILE_WIDTH / 2;
+        const laidOut = new Map([[key, { from: { x: 0, y: 0, width: TILE_WIDTH, height: TILE_HEIGHT }, to: { x: 0, y: 104, width: TILE_WIDTH, height: TILE_HEIGHT }, points: [[middle, TILE_HEIGHT], [middle, 104]] as core.DataflowPoint[] }]]);
         const route = () => { throw new Error('the dense layout routes no edges'); };
         const scene = buildDataflowScene(GRAPH, positions, () => 0, config, { laidOut, route }, true);
         // No charts, no badges, the edge inside a box has no path
         expect(scene.boxes.map(b => b.chart)).toEqual([null, null]);
         expect(scene.edges.map(e => [e.key, e.internal, e.path, e.badge])).toEqual([
             ['a', true, '', null],
-            ['b', false, `M ${middle} ${config.tileHeight} L ${middle} 104`, null],
+            ['b', false, `M ${middle} ${TILE_HEIGHT} L ${middle} 104`, null],
         ]);
     });
 
@@ -243,7 +245,7 @@ describe('dataflow scene', () => {
                 { key: 'c', from: { scriptKey: 3, statementId: 0 }, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 'raw', input: null },
             ],
         };
-        const tile = (y: number) => ({ x: 0, y, width: config.tileWidth, height: config.tileHeight, rows: [0, 0] });
+        const tile = (y: number) => ({ x: 0, y, width: TILE_WIDTH, height: TILE_HEIGHT, rows: [0, 0] });
         const scene = buildDataflowScene(graph, [tile(104), tile(208), tile(0)], () => null, config, routing, true);
         const lineage = dataflowLineage(scene, { node: { scriptKey: 3 }, statementId: null });
         expect([...lineage!.scripts].sort()).toEqual([1, 2, 3]);
@@ -263,7 +265,7 @@ describe('dataflow scene', () => {
         const input = dataflowLayoutInput(graph, () => null, () => null, () => ({ x: 8, y: 16 }));
         expect(input.boxes[2]).toEqual({ statements: 1, input: true, hint: { x: 8, y: 16 } });
         expect(input.edges).toContainEqual({ fromBox: 2, fromStatement: 0, toBox: 1, toStatement: 0 });
-        const positions = [{ ...POSITIONS[0], x: 296 }, { ...POSITIONS[1], x: 672 }, { x: 0, y: 200, width: config.inputBoxWidth, height: 80, rows: [40] }];
+        const positions = [{ ...POSITIONS[0], x: 296 }, { ...POSITIONS[1], x: 672 }, { x: 0, y: 200, width: INPUT_BOX_WIDTH, height: 80, rows: [40] }];
         const scene = buildDataflowScene(graph, positions, () => null, config, routing);
         expect(scene.inputs.map(i => [i.input.name, i.rowY, i.output])).toEqual([['min', 240, true]]);
         const edge = scene.edges.find(e => e.key === 'i')!;

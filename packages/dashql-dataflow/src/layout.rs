@@ -249,15 +249,6 @@ fn place_in_rows(
     top
 }
 
-/// Lay out the boxes
-pub fn compute_dataflow_layout(
-    boxes: &[DataflowLayoutBox],
-    edges: &[DataflowLayoutEdge],
-    config: &DataflowLayoutConfig,
-) -> Vec<DataflowBoxGeometry> {
-    compute_dataflow_layout_with_routes(boxes, edges, config).0
-}
-
 /// Lay out the boxes, with the routes of the edges between boxes
 pub fn compute_dataflow_layout_with_routes(
     boxes: &[DataflowLayoutBox],
@@ -924,7 +915,7 @@ mod tests {
         let config = DataflowLayoutConfig::default();
         let boxes = [data(2), data(1), data(1)];
         let edges = [edge(0, 1, 1, 0), edge(1, 0, 2, 0)];
-        let g = compute_dataflow_layout(&boxes, &edges, &config);
+        let g = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         assert!(g[0].x + g[0].width < g[1].x && g[1].x + g[1].width < g[2].x);
         // The row a box reads is level with the row it reads it from
         assert_eq!(g[0].y + g[0].port(1, &config), g[1].y + g[1].port(0, &config));
@@ -945,7 +936,7 @@ mod tests {
         let config = DataflowLayoutConfig::default();
         let boxes = [data(1), chart(), chart(), chart(), chart(), chart()];
         let edges: Vec<_> = (1..6).map(|i| edge(0, 0, i, 0)).collect();
-        let g = compute_dataflow_layout(&boxes, &edges, &config);
+        let g = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         assert_eq!(g[1..].iter().map(|g| g.x as i64).collect::<BTreeSet<_>>().len(), 1);
         // In the order of the session, from top to bottom
         assert!(g[1..].windows(2).all(|w| w[0].y < w[1].y));
@@ -958,7 +949,7 @@ mod tests {
         // Two connected boxes, then one full row of boxes without edges and one more box
         let per_row = config.isolated_per_row;
         let boxes: Vec<_> = (0..2 + per_row + 1).map(|_| data(1)).collect();
-        let g = compute_dataflow_layout(&boxes, &[edge(0, 0, 1, 0)], &config);
+        let g = compute_dataflow_layout_with_routes(&boxes, &[edge(0, 0, 1, 0)], &config).0;
         let bottom = (g[0].y + g[0].height).max(g[1].y + g[1].height);
         assert!(g[2..].iter().all(|b| b.y > bottom));
         let (first, last, next) = (&g[2], &g[2 + per_row - 1], &g[2 + per_row]);
@@ -989,32 +980,32 @@ mod tests {
     fn a_drop_keeps_the_y_and_the_column_and_leaves_the_others() {
         let config = DataflowLayoutConfig::default();
         let (boxes, edges) = two_parts();
-        let first = compute_dataflow_layout(&boxes, &edges, &config);
+        let first = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         // The second consumer goes far down in its column
         let mut dropped = hinted(&boxes, &first);
         dropped[2].hint = Some((first[2].x + 20.0, first[2].y + 400.0));
         dropped[2].dropped = true;
-        let after = compute_dataflow_layout(&dropped, &edges, &config);
+        let after = compute_dataflow_layout_with_routes(&dropped, &edges, &config).0;
         assert_eq!((after[2].x, after[2].y), (first[2].x, first[2].y + 400.0));
         for i in [0, 1, 3, 4, 5] {
             assert_eq!((after[i].x, after[i].y), (first[i].x, first[i].y), "box {i} moved");
         }
         assert_no_overlaps(&after);
         // The layout after the drop reloads as it is
-        assert_eq!(compute_dataflow_layout(&hinted(&boxes, &after), &edges, &config), after);
+        assert_eq!(compute_dataflow_layout_with_routes(&hinted(&boxes, &after), &edges, &config).0, after);
     }
 
     #[test]
     fn a_drop_into_a_gap_makes_a_column() {
         let config = DataflowLayoutConfig::default();
         let (boxes, edges) = two_parts();
-        let first = compute_dataflow_layout(&boxes, &edges, &config);
+        let first = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         // The chart of the first consumer is dropped with its center in the gap between the source and the consumers
         let mut dropped = hinted(&boxes, &first);
         let gap = (first[0].x + first[0].width + first[1].x) / 2.0;
         dropped[3].hint = Some((gap - first[3].width / 2.0, first[3].y));
         dropped[3].dropped = true;
-        let after = compute_dataflow_layout(&dropped, &edges, &config);
+        let after = compute_dataflow_layout_with_routes(&dropped, &edges, &config).0;
         // The chart reads the first consumer, so its new column right of the source pushes the consumer right of it
         assert!(after[3].x > after[0].x + after[0].width);
         assert!(after[1].x > after[3].x + after[3].width);
@@ -1026,10 +1017,10 @@ mod tests {
     fn a_box_without_a_hint_goes_next_to_its_producer() {
         let config = DataflowLayoutConfig::default();
         let (boxes, edges) = two_parts();
-        let first = compute_dataflow_layout(&boxes, &edges, &config);
+        let first = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         let mut hints = hinted(&boxes, &first);
         hints[3].hint = None;
-        let after = compute_dataflow_layout(&hints, &edges, &config);
+        let after = compute_dataflow_layout_with_routes(&hints, &edges, &config).0;
         assert!(after[3].x > after[1].x + after[1].width);
         // Level with the row it reads
         assert_eq!(after[3].y + after[3].port(0, &config), after[1].y + after[1].port(0, &config));
@@ -1044,7 +1035,7 @@ mod tests {
         // Two consumers of two rows, the lower one dropped further down: its edge needs a rail
         let boxes = [data(2), data(1), data(1)];
         let edges = [edge(0, 0, 1, 0), edge(0, 1, 2, 0)];
-        let first = compute_dataflow_layout(&boxes, &edges, &config);
+        let first = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         let mut dropped = hinted(&boxes, &first);
         dropped[2].hint = Some((first[2].x, first[2].y + 200.0));
         dropped[2].dropped = true;
@@ -1058,7 +1049,7 @@ mod tests {
     fn a_drop_close_to_a_straight_edge_lines_up_the_rows() {
         let config = DataflowLayoutConfig::default();
         let (boxes, edges) = two_parts();
-        let first = compute_dataflow_layout(&boxes, &edges, &config);
+        let first = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         let row = |g: &[DataflowBoxGeometry], b: usize, s: u32| g[b].y + g[b].port(s, &config);
         // The chart goes 400 down and an offset further, then its producer is dropped 400 down: the row of the
         // producer is the offset away from the row of the chart and lines up with it within `align_snap`
@@ -1066,11 +1057,11 @@ mod tests {
             let mut dropped = hinted(&boxes, &first);
             dropped[3].hint = Some((first[3].x, first[3].y + 400.0 + offset));
             dropped[3].dropped = true;
-            let moved = compute_dataflow_layout(&dropped, &edges, &config);
+            let moved = compute_dataflow_layout_with_routes(&dropped, &edges, &config).0;
             let mut again = hinted(&boxes, &moved);
             again[1].hint = Some((moved[1].x, moved[1].y + 400.0));
             again[1].dropped = true;
-            let after = compute_dataflow_layout(&again, &edges, &config);
+            let after = compute_dataflow_layout_with_routes(&again, &edges, &config).0;
             assert_eq!(row(&after, 1, 0) == row(&after, 3, 0), snaps, "offset {offset}");
         }
     }
@@ -1099,7 +1090,7 @@ mod tests {
     fn boxes_without_edges_keep_their_hints() {
         let config = DataflowLayoutConfig::default();
         let boxes = [DataflowLayoutBox { hint: Some((120.0, 40.0)), ..data(1) }, data(1)];
-        let g = compute_dataflow_layout(&boxes, &[], &config);
+        let g = compute_dataflow_layout_with_routes(&boxes, &[], &config).0;
         assert_eq!((g[0].x, g[0].y), (120.0, 40.0));
         // A box without a hint goes below, at their left edge
         assert_eq!(g[1].x, 120.0);
@@ -1143,7 +1134,7 @@ mod tests {
         let config = DataflowLayoutConfig::default();
         let (boxes, edges) = two_parts();
         let fresh = compute_dense_dataflow_layout_with_routes(&boxes, &edges, &config);
-        let full = compute_dataflow_layout(&boxes, &edges, &config);
+        let full = compute_dataflow_layout_with_routes(&boxes, &edges, &config).0;
         let mut hinted = hinted(&boxes, &full);
         hinted[2].hint = Some((4000.0, -900.0));
         hinted[2].dropped = true;

@@ -20,23 +20,17 @@ pub fn install_panic_hook() {
     });
 }
 
-/// The sizes of the dataflow canvas (`layout::DataflowLayoutConfig`), the one place where they are set
+/// The sizes of the dataflow canvas that the canvas reads, of `layout::DataflowLayoutConfig`, the one place where they
+/// are set: the rows of a box, the bounds of a resize and the grid that drags and resizes snap to. The layout places
+/// and sizes the boxes itself.
 #[wasm_bindgen]
 pub struct DataflowConfig {
-    #[wasm_bindgen(js_name = boxWidth)]
-    pub box_width: f64,
-    #[wasm_bindgen(js_name = chartBoxWidth)]
-    pub chart_box_width: f64,
-    #[wasm_bindgen(js_name = inputBoxWidth)]
-    pub input_box_width: f64,
     #[wasm_bindgen(js_name = headerHeight)]
     pub header_height: f64,
     #[wasm_bindgen(js_name = rowHeight)]
     pub row_height: f64,
     #[wasm_bindgen(js_name = rowPadding)]
     pub row_padding: f64,
-    #[wasm_bindgen(js_name = chartHeight)]
-    pub chart_height: f64,
     #[wasm_bindgen(js_name = minBoxWidth)]
     pub min_box_width: f64,
     #[wasm_bindgen(js_name = maxBoxWidth)]
@@ -45,19 +39,7 @@ pub struct DataflowConfig {
     pub min_chart_height: f64,
     #[wasm_bindgen(js_name = maxChartHeight)]
     pub max_chart_height: f64,
-    #[wasm_bindgen(js_name = layerGap)]
-    pub layer_gap: f64,
-    #[wasm_bindgen(js_name = boxGap)]
-    pub box_gap: f64,
-    #[wasm_bindgen(js_name = edgeGap)]
-    pub edge_gap: f64,
-    #[wasm_bindgen(js_name = edgeBoxGap)]
-    pub edge_box_gap: f64,
     pub grid: f64,
-    #[wasm_bindgen(js_name = tileWidth)]
-    pub tile_width: f64,
-    #[wasm_bindgen(js_name = tileHeight)]
-    pub tile_height: f64,
 }
 
 /// The sizes of the dataflow canvas
@@ -65,24 +47,14 @@ pub struct DataflowConfig {
 pub fn dataflow_config() -> DataflowConfig {
     let c = dashql_dataflow::layout::DataflowLayoutConfig::default();
     DataflowConfig {
-        box_width: c.box_width,
-        chart_box_width: c.chart_box_width,
-        input_box_width: c.input_box_width,
         header_height: c.header_height,
         row_height: c.row_height,
         row_padding: c.row_padding,
-        chart_height: c.chart_height,
         min_box_width: c.min_box_width,
         max_box_width: c.max_box_width,
         min_chart_height: c.min_chart_height,
         max_chart_height: c.max_chart_height,
-        layer_gap: c.layer_gap,
-        box_gap: c.box_gap,
-        edge_gap: c.edge_gap,
-        edge_box_gap: c.edge_box_gap,
         grid: c.grid,
-        tile_width: c.tile_width,
-        tile_height: c.tile_height,
     }
 }
 

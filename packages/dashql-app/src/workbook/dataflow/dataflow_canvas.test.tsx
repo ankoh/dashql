@@ -249,8 +249,11 @@ describe('DataflowCanvas', () => {
         const tile = (fileName: string) => container.querySelector<SVGGElement>(`[data-dataflow-tile="script:${key(fileName)}"]`)!;
         const frame = (fileName: string) => tile(fileName).querySelector('rect:not(clipPath rect)')!;
         const top = (fileName: string) => Number(frame(fileName).getAttribute('y'));
-        expect(Number(frame('schema.sql').getAttribute('width'))).toBe(layout.config.tileWidth);
-        expect(top('report.sql')).toBeGreaterThan(top('schema.sql') + layout.config.tileHeight);
+        // Tiles of one size
+        const tileHeight = Number(frame('schema.sql').getAttribute('height'));
+        expect(frame('report.sql').getAttribute('width')).toBe(frame('schema.sql').getAttribute('width'));
+        expect(frame('report.sql').getAttribute('height')).toBe(`${tileHeight}`);
+        expect(top('report.sql')).toBeGreaterThan(top('schema.sql') + tileHeight);
         // One edge between the tiles, the edge inside the box is left out
         expect(container.querySelectorAll('[data-dataflow-edge]').length).toBe(1);
         act(() => tile('report.sql').dispatchEvent(new MouseEvent('click', { bubbles: true })));
@@ -452,8 +455,8 @@ describe('DataflowCanvas', () => {
         const card = () => container.querySelectorAll('rect[data-dataflow-card]')[workbook.scriptOrder.indexOf('report.sql')];
         const handle = box('report.sql').querySelector<SVGGElement>('[data-dataflow-resize]')!;
         const pointer = (type: string, x: number, y: number) => new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y });
-        const { boxWidth, grid } = layout.config;
-        expect(card().getAttribute('width')).toBe(`${boxWidth}`);
+        const { grid } = layout.config;
+        const boxWidth = Number(card().getAttribute('width'));
         // A move a bit beyond five grid steps
         const wider = boxWidth + 5 * grid;
         const x = 500 + wider - boxWidth + 1;
@@ -476,8 +479,9 @@ describe('DataflowCanvas', () => {
         scripts[key('report.sql')] = report;
         render();
         const handle = box('report.sql').querySelector<SVGGElement>('[data-dataflow-resize]')!;
+        const before = Number(container.querySelectorAll('rect[data-dataflow-card]')[workbook.scriptOrder.indexOf('report.sql')].getAttribute('width'));
         act(() => { handle.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' })); });
-        const width = layout.config.boxWidth + RESIZE_KEY_STEP;
+        const width = before + RESIZE_KEY_STEP;
         expect(written().get('report.sql')).toMatch(new RegExp(`^/\\*\\* @flow x=-?\\d+ y=400 width=${width} \\*/\nselect a from t$`));
         // Narrower than the smallest box, the width stays at its bound
         resetModify();
