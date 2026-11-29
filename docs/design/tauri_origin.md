@@ -80,7 +80,8 @@ certificate changes. The app therefore keeps nothing:
   of the Spotify and Blizzard loopback certificates, which their CAs revoked);
 - two installs, or two apps, never share a certificate, so neither can answer for the other.
 
-A server that has to bind again in the same process (iOS after suspension) keeps the certificate of the process.
+On iOS the server keeps its listener across a suspension: the simulator needed no new bind (E5.1 of
+docs/reports/tauri_results.md).
 
 The rest follows the same rule of doing the least that is safe:
 
@@ -91,9 +92,10 @@ The rest follows the same rule of doing the least that is safe:
   `Cache-Control: no-store` headers. `no-store` keeps a webview from using files of an earlier version after an
   update. Everything else goes through the one Tauri command `host`, so the server has nothing worth taking.
   Another program that connects gets the public files of the app and no token is needed.
-- **The port is taken: no window.** The server binds in `setup`, before the webview exists. When the bind fails,
-  the app says that port 47823 is in use and exits. There is no second port, which would mean a new origin, and no
-  lock of its own: a second DashQL fails on the bind the same way.
+- **The port is taken: no page.** The server binds before the app builds its windows. When the bind fails, the app
+  says that port 47823 is in use: macOS prints it and exits, iOS, whose apps must not quit, shows it in a window of
+  its own (src/start_error.rs). There is no second port, which would mean a new origin, and no lock of its own: a
+  second DashQL fails on the bind the same way.
 - **The hook is added at run time.** wry 0.57.4's navigation delegate has no challenge method. The app adds one to
   the delegate's class with `class_addMethod` (public Objective-C runtime) and sets the delegate again, because WebKit
   records a delegate's methods when the delegate is set. The window starts on `about:blank`, and the first HTTPS load
@@ -118,7 +120,7 @@ Invoke is slow for large results on macOS and iOS: Tauri returns them as a scrip
 
 | Case | Result |
 |---|---|
-| Another program holds the port at launch | The app exits with a message; it never shows that program's page |
+| Another program holds the port at launch | The app says so, on macOS it exits; it never shows that program's page |
 | A rogue server takes the port mid-session | Every new connection fails the pin; nothing of it runs (E4.3, E4.4) |
 | Another app on iOS on the same port | Its certificate doesn't match; nothing loads (E5.2) |
 | A program on `[::1]` | Irrelevant, the app never uses `localhost` |
@@ -147,8 +149,9 @@ All but one of these fail closed. The tests below watch the one that doesn't.
 - Attack test: a wrong pin at start loads nothing. A server swapped mid-session, with another certificate, gets no
   request, while the page starts imports, workers and an engine. The test-only switches (release the port on request)
   exist only under a cargo feature for tests.
-- Runs in the iOS simulator, a weekly run on the newest macOS image and checks on a real iPhone are planned, see
-  phase 5 and "Per WebKit release" of [../wip/tauri_migration.md](../wip/tauri_migration.md).
+- The startup smoke test and the reload test in the iOS simulator, `:ios_sim_smoke_test` and `:ios_sim_reload_test`
+  (manual, on a Mac). Their runs in CI, a weekly run on the newest macOS image and checks on a real iPhone are
+  planned, see phase 5 and "Per WebKit release" of [../wip/tauri_migration.md](../wip/tauri_migration.md).
 
 ## Development
 
