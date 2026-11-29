@@ -56,9 +56,6 @@
     .page {
         grid-template-columns: var(--workbook_navigation_sidebar_width) 6px minmax(0, 1fr);
     }
-    .mobile_menu_button {
-        display: none;
-    }
     /* The hidden workbench leaves the page to the workbook, it stays mounted and keeps its state */
     .page.page_sidebar_hidden {
         grid-template-columns: 0 0 minmax(0, 1fr);

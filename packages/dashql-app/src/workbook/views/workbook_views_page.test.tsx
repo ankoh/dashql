@@ -320,7 +320,6 @@ describe('WorkbookViewsPage', () => {
 
         const header = container.querySelector('header')!;
         expect(container.querySelectorAll('header')).toHaveLength(1);
-        expect(header.querySelector('[data-testid="open-workbench"]')).not.toBeNull();
         expect(header.querySelector('[data-testid="workbook-view-switch"]')).not.toBeNull();
         // The DashQL flavor shows Export .dashql next to the menu of the workbook actions
         const menuButton = header.querySelector<HTMLButtonElement>('[data-testid="workbook-actions"]')!;
@@ -380,7 +379,7 @@ describe('WorkbookViewsPage', () => {
         const render = (workbookScripts: WorkbookScripts, main: ConnectionState | null) => show(<Page workbookScripts={workbookScripts} connection={main} />);
         await render(scripts(), connection('main'));
         const header = container.querySelector('header')!;
-        const buttons = Array.from(header.querySelectorAll('button')).filter(button => button.dataset.testid !== 'open-workbench');
+        const buttons = Array.from(header.querySelectorAll('button'));
         expect(buttons[0]?.dataset.testid).toBe('workbench-toggle');
         // The groups at the start, separated: the workbench, then Execute All with its status
         const start = () => Array.from(header.children).slice(0, 3).map(child => child.getAttribute('data-testid'));
@@ -418,7 +417,6 @@ describe('WorkbookViewsPage', () => {
         act(() => slots.workbench!.onOpenOverview!('lake'));
         expect(container.querySelector('[data-testid="connection-metrics-unavailable"]')).not.toBeNull();
         for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).toBeNull();
-        expect(header.querySelector('[data-testid="open-workbench"]')).not.toBeNull();
 
         act(() => slots.workbench!.onOpenOverview!(null));
         expect(container.querySelector('[data-testid="connection-metrics-unavailable"]')).toBeNull();
@@ -458,7 +456,6 @@ describe('WorkbookViewsPage', () => {
         for (const control of ['execute-all', 'workbook-actions', 'export-workbook', 'workbook-view-default']) {
             expect(header.querySelector(`[data-testid="${control}"]`)).toBeNull();
         }
-        expect(header.querySelector('[data-testid="open-workbench"]')).not.toBeNull();
         expect(barConnections()).toEqual(['ONLINE']);
         await settle();
         expect(mode()).toBe(WorkbookViewMode.Feed);
