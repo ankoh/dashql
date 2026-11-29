@@ -29,6 +29,10 @@ build --macos_minimum_os=13.3
 # iOS deployment target of the Tauri host (//packages/dashql-tauri:app_ios_sim). 27.0, not the 27.1 of the SDK: the
 # simulator runtime of iOS 27.1 runs only the iPhone Duo, the other iPhones are on 27.0
 build --ios_minimum_os=27.0
+# The same for the cc crate of the build scripts, which takes the version of the SDK without it and passes
+# -miphoneos-version-min=27.1 beside the -target arm64-apple-ios27.0 of the toolchain. rustc reads it too for the iOS
+# targets. Only on macOS, the action keys of Linux stay as they are
+build:macos --action_env=IPHONEOS_DEPLOYMENT_TARGET=27.0
 
 # The build script of tauri builds its Swift package for iOS with SwiftPM, which runs its own sandbox-exec for the
 # manifest, and macOS doesn't nest sandboxes. It runs outside of Bazel's sandbox (the iOS app of
