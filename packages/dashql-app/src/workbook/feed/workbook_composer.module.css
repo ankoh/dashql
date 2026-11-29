@@ -92,6 +92,9 @@
 
 .composer[data-collapsed] .composer_collapse {
     grid-template-rows: 0fr;
+    /* The hidden prompt leaves the width to the bar, e.g. when the bar shrinks to Wobble */
+    width: 0;
+    min-width: 100%;
 }
 
 .composer_collapse_body {

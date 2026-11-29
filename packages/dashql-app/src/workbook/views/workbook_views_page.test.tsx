@@ -27,6 +27,7 @@ import { StorageProvider } from '../../storage/storage_provider.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import { addTestConnection, pendingTestChannel } from '../../tests/test_connections.js';
 import { WorkbookPromptPlacement } from '../feed/workbook_prompt.js';
+import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -546,18 +547,20 @@ describe('WorkbookViewsPage', () => {
 
     it('shows the composer in the feed and shrinks it over the other views until a click on the bar', async () => {
         await show(<Page workbookScripts={scripts()} connection={null} />);
-        expect(slots.prompt?.expanded).toBe(true);
-        act(() => slots.prompt!.onExpandedChange!(false));
-        expect(slots.prompt?.expanded).toBe(false);
+        expect(slots.prompt?.size).toBe(WorkbookPromptSize.Expanded);
+        act(() => slots.prompt!.onSizeChange!(WorkbookPromptSize.Bar));
+        expect(slots.prompt?.size).toBe(WorkbookPromptSize.Bar);
         // A switch of the view returns the composer to the default of the view
         await setMode(WorkbookViewMode.Dashboard);
-        expect(slots.prompt).toMatchObject({ placement: WorkbookPromptPlacement.Overlay, expanded: false });
-        act(() => slots.prompt!.onExpandedChange!(true));
-        expect(slots.prompt?.expanded).toBe(true);
+        expect(slots.prompt).toMatchObject({ placement: WorkbookPromptPlacement.Overlay, size: WorkbookPromptSize.Bar });
+        act(() => slots.prompt!.onSizeChange!(WorkbookPromptSize.Wobble));
+        expect(slots.prompt?.size).toBe(WorkbookPromptSize.Wobble);
+        act(() => slots.prompt!.onSizeChange!(WorkbookPromptSize.Expanded));
+        expect(slots.prompt?.size).toBe(WorkbookPromptSize.Expanded);
         await setMode(WorkbookViewMode.Dataflow);
-        expect(slots.prompt?.expanded).toBe(false);
+        expect(slots.prompt?.size).toBe(WorkbookPromptSize.Bar);
         await setMode(WorkbookViewMode.Feed);
-        expect(slots.prompt?.expanded).toBe(true);
+        expect(slots.prompt?.size).toBe(WorkbookPromptSize.Expanded);
     });
 
     it('shows a script that the prompt appended in the dashboard and the dataflow', async () => {
@@ -694,7 +697,7 @@ describe('WorkbookViewsPage', () => {
         expect(container.querySelector('[data-testid="console"]')).not.toBeNull();
         expect(slots.console).toMatchObject({ workbookScripts, connection: connection('main'), revealRequest: null });
         expect(slots.feed?.active).toBe(false);
-        expect(slots.prompt).toMatchObject({ placement: WorkbookPromptPlacement.Overlay, expanded: false });
+        expect(slots.prompt).toMatchObject({ placement: WorkbookPromptPlacement.Overlay, size: WorkbookPromptSize.Bar });
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(buttons[1]?.getAttribute('aria-current')).toBe('true');
         // The bookmark is disabled, the console is no default view

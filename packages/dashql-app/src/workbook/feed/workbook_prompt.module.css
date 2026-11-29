@@ -125,6 +125,14 @@
     max-width: 720px;
 }
 
+/* Shrunk to Wobble, the prompt is as wide as Wobble and its caret and stands at the end of the view, clear of what
+   the view shows in its middle, e.g. the results of the console */
+.prompt_layer[data-size='wobble'] .prompt_body > * {
+    width: fit-content;
+    max-width: none;
+    margin-inline: auto 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .prompt_body,
     .prompt_body > * {

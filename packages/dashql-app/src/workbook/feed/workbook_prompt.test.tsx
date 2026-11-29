@@ -11,6 +11,7 @@ import { WorkbookConnectionAttentionContext } from '../connections/workbook_conn
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { WorkbookComposerVariant, type WorkbookComposerProps } from './workbook_composer.js';
 import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptDependencies, type WorkbookPromptFeed, type WorkbookPromptHandle } from './workbook_prompt.js';
+import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 import type { AgentSession, AgentSessionArgs, AgentTurn } from '../../agent/agent_session.js';
 import { ComposerMode, type AgentControls } from '../../agent/agent_provider.js';
 
@@ -132,11 +133,12 @@ describe('Workbook prompt', () => {
 
     function render(workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }, modifyWorkbookScripts: ModifyWorkbookScripts = vi.fn(),
         conn: ConnectionState | null = onlineConn, placement = WorkbookPromptPlacement.Feed,
-        expanded = placement === WorkbookPromptPlacement.Feed, onExpandedChange?: (expanded: boolean) => void) {
+        size = placement === WorkbookPromptPlacement.Feed ? WorkbookPromptSize.Expanded : WorkbookPromptSize.Bar,
+        onSizeChange?: (size: WorkbookPromptSize) => void) {
         act(() => root.render(<LoggerProvider>
             <WorkbookConnectionAttentionContext.Provider value={attention}>
                 <WorkbookPrompt workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts} conn={conn}
-                    scriptConnections={new Map(conn == null ? [] : [[conn.connectionId, conn]])} placement={placement} expanded={expanded} onExpandedChange={onExpandedChange} feed={feed} handleRef={handle}
+                    scriptConnections={new Map(conn == null ? [] : [[conn.connectionId, conn]])} placement={placement} size={size} onSizeChange={onSizeChange} feed={feed} handleRef={handle}
                     dependencies={promptDependencies} />
             </WorkbookConnectionAttentionContext.Provider>
         </LoggerProvider>));
@@ -175,15 +177,15 @@ describe('Workbook prompt', () => {
     });
 
     it('shows and hides the composer on a click on the bar of Wobble, in every view', async () => {
-        const onExpandedChange = vi.fn();
+        const onSizeChange = vi.fn();
         // Over another view the composer grows out of the bar and takes the focus
         promptState.view = fakeView('', false);
-        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, false, onExpandedChange);
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, WorkbookPromptSize.Bar, onSizeChange);
         expect(promptState.composerProps?.collapsed).toBe(true);
-        expect(promptState.barProps?.prompt?.expanded).toBe(false);
-        act(() => promptState.barProps!.prompt!.onToggle());
-        expect(onExpandedChange).toHaveBeenCalledExactlyOnceWith(true);
-        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, true, onExpandedChange);
+        expect(promptState.barProps?.prompt?.size).toBe(WorkbookPromptSize.Bar);
+        act(() => promptState.barProps!.prompt!.onSize(WorkbookPromptSize.Expanded));
+        expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(WorkbookPromptSize.Expanded);
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, WorkbookPromptSize.Expanded, onSizeChange);
         expect(promptState.composerProps).toMatchObject({ variant: WorkbookComposerVariant.Docked, collapsed: false });
         expect(promptState.view.focus).toHaveBeenCalledOnce();
 
@@ -194,11 +196,11 @@ describe('Workbook prompt', () => {
         expect(promptState.submit).toHaveBeenCalledOnce();
 
         // Over the feed it shrinks into the bar, it keeps no focus to give
-        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, true, onExpandedChange);
-        expect(promptState.barProps?.prompt?.expanded).toBe(true);
-        act(() => promptState.barProps!.prompt!.onToggle());
-        expect(onExpandedChange).toHaveBeenLastCalledWith(false);
-        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, false, onExpandedChange);
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Expanded, onSizeChange);
+        expect(promptState.barProps?.prompt?.size).toBe(WorkbookPromptSize.Expanded);
+        act(() => promptState.barProps!.prompt!.onSize(WorkbookPromptSize.Bar));
+        expect(onSizeChange).toHaveBeenLastCalledWith(WorkbookPromptSize.Bar);
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Bar, onSizeChange);
         expect(promptState.composerProps?.collapsed).toBe(true);
         expect(promptState.view.focus).toHaveBeenCalledOnce();
         // A shrunk composer sends nothing on Ctrl+E, the key runs the selected script
@@ -206,8 +208,16 @@ describe('Workbook prompt', () => {
         await act(async () => shrunkHandler.callback({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as KeyboardEvent));
         expect(promptState.submit).toHaveBeenCalledOnce();
 
+        // Shrunk to Wobble, the composer is shrunk too and grows out with the focus
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Wobble, onSizeChange);
+        expect(layer().dataset.size).toBe('wobble');
+        expect(promptState.composerProps?.collapsed).toBe(true);
+        act(() => promptState.barProps!.prompt!.onSize(WorkbookPromptSize.Expanded));
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Expanded, onSizeChange);
+        expect(promptState.view.focus).toHaveBeenCalledTimes(2);
+
         // The greeting of an empty workbook always shows the composer, its bar takes no click
-        render(workbook(), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, false, onExpandedChange);
+        render(workbook(), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Bar, onSizeChange);
         expect(promptState.composerProps).toMatchObject({ variant: WorkbookComposerVariant.Hero, collapsed: false });
         expect(promptState.barProps?.prompt).toBeUndefined();
     });
@@ -329,9 +339,9 @@ describe('Workbook prompt', () => {
     it('shows the conversation above the editor until the user hides it, a new question shows it again', async () => {
         const setMode = vi.fn();
         promptState.agent = { mode: ComposerMode.Ai, setMode } as unknown as AgentControls;
-        const onExpandedChange = vi.fn();
+        const onSizeChange = vi.fn();
         promptState.session = agentSession([question(1, null)]);
-        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, true, onExpandedChange);
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Expanded, onSizeChange);
         const conversation = () => promptState.composerProps?.conversation as React.ReactElement<{ session: AgentSession; onHide: () => void }> | undefined;
         expect(conversation()?.props.session).toBe(promptState.session);
         act(() => conversation()!.props.onHide());
@@ -340,11 +350,11 @@ describe('Workbook prompt', () => {
         act(() => promptState.barProps!.onShowAgent!());
         expect(setMode).toHaveBeenCalledWith(ComposerMode.Ai);
         expect(conversation()).toBeDefined();
-        expect(onExpandedChange).not.toHaveBeenCalled();
+        expect(onSizeChange).not.toHaveBeenCalled();
         act(() => conversation()!.props.onHide());
         promptState.session = agentSession([question(1, null), question(2)]);
         expect(conversation()).toBeUndefined();
-        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, true, onExpandedChange);
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Expanded, onSizeChange);
         // The effect of the new question shows it, its update renders after the scope of act
         await waitForRender(() => expect(conversation()?.props.session).toBe(promptState.session));
     });
@@ -352,10 +362,10 @@ describe('Workbook prompt', () => {
     it('grows the prompt out of the bar to show the conversation', () => {
         promptState.agent = { mode: ComposerMode.Sql, setMode: vi.fn() } as unknown as AgentControls;
         promptState.session = agentSession([question(1, null)]);
-        const onExpandedChange = vi.fn();
-        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, false, onExpandedChange);
+        const onSizeChange = vi.fn();
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Bar, onSizeChange);
         act(() => promptState.barProps!.onShowAgent!());
-        expect(onExpandedChange).toHaveBeenCalledExactlyOnceWith(true);
+        expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(WorkbookPromptSize.Expanded);
     });
 
         it('asks the agent with the dialect of the next script and the names of the scripts', () => {

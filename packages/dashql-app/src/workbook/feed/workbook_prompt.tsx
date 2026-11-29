@@ -31,7 +31,7 @@ import { ComposerMode, useAgentControls, useAgentSession } from '../../agent/age
 import { AgentConnectionsPicker } from '../../agent/agent_connections_picker.js';
 import { describeSqlDialect } from '../../agent/agent_prompt.js';
 import { agentLiveStatuses, diffAgentQuestions } from '../../agent/agent_workbook_status.js';
-import { WorkbookStatusBar, WorkbookStatusBarVariant, type WorkbookStatusBarPrompt } from '../status/workbook_status_bar.js';
+import { WorkbookPromptSize, WorkbookStatusBar, WorkbookStatusBarVariant, type WorkbookStatusBarPrompt } from '../status/workbook_status_bar.js';
 import { useLiveWorkbookStatuses, useWorkbookOutcomeTransitions } from '../status/workbook_status_store.js';
 import { WorkbookStatusSources } from '../status/use_workbook_status_sources.js';
 
@@ -74,11 +74,11 @@ export interface WorkbookPromptProps {
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// Where the prompt shows
     placement: WorkbookPromptPlacement;
-    /// Is the composer shown below the bar of Wobble? Else it shrinks into the bar, with its draft. The greeting of an
-    /// empty workbook always shows it.
-    expanded: boolean;
-    /// A click on the bar of Wobble shows or hides the composer
-    onExpandedChange?: (expanded: boolean) => void;
+    /// Is the composer shown below the bar of Wobble? Else it shrinks into the bar, with its draft, or the bar shrinks
+    /// further to Wobble. The greeting of an empty workbook always shows it.
+    size: WorkbookPromptSize;
+    /// A click on the bar of Wobble or its caret shows the prompt in another size
+    onSizeChange?: (size: WorkbookPromptSize) => void;
     /// The feed of the workbook that follows the agent and shows the appended scripts
     feed: WorkbookPromptFeed;
     /// Receives what the feed asks of the prompt
@@ -272,28 +272,30 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     // keeps focus when the view docks it. The composer over another view is docked.
     const agentTurns = agentControls?.mode === ComposerMode.Sql ? 0 : session?.turns.length ?? 0;
     const landing = overFeed && props.workbookScripts.scriptOrder.length === 0 && agentTurns === 0;
-    // The composer shrinks into the bar of Wobble and grows out of it on a click on the bar, the greeting shows it
-    const collapsed = !landing && !props.expanded;
+    // The composer shrinks into the bar of Wobble and the bar to Wobble, a click on the bar or its caret grows them out
+    // again. The greeting shows the composer.
+    const size = landing ? WorkbookPromptSize.Expanded : props.size;
+    const collapsed = size !== WorkbookPromptSize.Expanded;
     const composerShown = props.placement !== WorkbookPromptPlacement.Hidden && !collapsed;
-    const { onExpandedChange } = props;
+    const { onSizeChange } = props;
     const focusOnExpand = React.useRef(false);
-    const togglePrompt = React.useMemo(() => {
-        if (landing || onExpandedChange == null) return undefined;
+    const togglePrompt = React.useMemo<WorkbookStatusBarPrompt | undefined>(() => {
+        if (landing || onSizeChange == null) return undefined;
         return {
-            expanded: !collapsed,
-            onToggle: () => {
+            size,
+            onSize: next => {
                 // The composer that grows out of the bar takes the focus, the user writes right away
-                focusOnExpand.current = collapsed;
-                onExpandedChange(collapsed);
+                focusOnExpand.current = collapsed && next === WorkbookPromptSize.Expanded;
+                onSizeChange(next);
             },
         };
-    }, [landing, collapsed, onExpandedChange]);
+    }, [landing, size, collapsed, onSizeChange]);
     // The agent at the right end of the bar shows the conversation: the prompt in AI, grown out of the bar
     const showAgent = React.useCallback(() => {
         agentControls?.setMode(ComposerMode.Ai);
         setConversationHidden(false);
-        if (collapsed) onExpandedChange?.(true);
-    }, [agentControls, collapsed, onExpandedChange]);
+        if (collapsed) onSizeChange?.(WorkbookPromptSize.Expanded);
+    }, [agentControls, collapsed, onSizeChange]);
     React.useEffect(() => {
         if (collapsed || !focusOnExpand.current) return;
         focusOnExpand.current = false;
@@ -377,6 +379,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
             data-placement={placement}
             data-landing={landing ? '' : undefined}
             data-collapsed={collapsed ? '' : undefined}
+            data-size={size}
             style={{
                 '--prompt_feed_head': `${insets.head}px`,
                 '--prompt_scrollbar_inset': `${insets.scrollbarInset}px`,

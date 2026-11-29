@@ -16,6 +16,7 @@ import { WorkbookWorkbenchSidebar } from '../navigation/workbook_workbench_sideb
 import { useWorkbenchHidden } from '../navigation/workbench_hidden.js';
 import { WorkbookFeed, type WorkbookFeedInsets, type WorkbookFeedRevealRequest } from '../feed/workbook_feed.js';
 import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptFeed, type WorkbookPromptHandle } from '../feed/workbook_prompt.js';
+import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 import type { AgentFollowTarget } from '../../agent/agent_session.js';
 import { Dashboard } from '../dashboard/dashboard.js';
 import { DataflowView } from '../dataflow/dataflow_view.js';
@@ -198,14 +199,18 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // scripts of the feed and floats over the other views.
     const promptPlacement = !viewShown ? WorkbookPromptPlacement.Hidden
         : feedActive ? WorkbookPromptPlacement.Feed : WorkbookPromptPlacement.Overlay;
-    // A click on the bar of Wobble shows or hides the composer. A switch of the view returns it to the default of the
-    // view: shown in the feed, shrunk into the bar over the other views and on a compact window, where it would cover
-    // the cards (docs/design/narrow_layouts.md). An overview keeps it.
+    // A click on the bar of Wobble shows or hides the composer, its caret shrinks it to the bar and to Wobble. A switch
+    // of the view returns it to the default of the view: shown in the feed, shrunk into the bar over the other views
+    // and on a compact window, where it would cover the cards (docs/design/narrow_layouts.md). An overview keeps it.
     const compact = useMediaQuery(COMPACT_WIDTH_QUERY);
-    const [promptToggle, setPromptToggle] = React.useState<{ view: WorkbookViewMode; expanded: boolean } | null>(null);
+    const [promptToggle, setPromptToggle] = React.useState<{ view: WorkbookViewMode; size: WorkbookPromptSize } | null>(null);
     if (promptToggle != null && promptToggle.view !== activeView) setPromptToggle(null);
-    const promptExpanded = promptToggle?.view === activeView ? promptToggle.expanded : activeView === WorkbookViewMode.Feed && !compact;
-    const togglePrompt = React.useCallback((expanded: boolean) => setPromptToggle({ view: activeView, expanded }), [activeView]);
+    const promptSize = promptToggle?.view === activeView ? promptToggle.size
+        : activeView === WorkbookViewMode.Feed && !compact ? WorkbookPromptSize.Expanded : WorkbookPromptSize.Bar;
+    const promptExpanded = promptSize === WorkbookPromptSize.Expanded;
+    const resizePrompt = React.useCallback((size: WorkbookPromptSize) => setPromptToggle({ view: activeView, size }), [activeView]);
+    // Wobble in the tab bar of a compact window shows the composer or shrinks it into the bar, which doesn't show there
+    const togglePrompt = React.useCallback((expanded: boolean) => resizePrompt(expanded ? WorkbookPromptSize.Expanded : WorkbookPromptSize.Bar), [resizePrompt]);
     useFileDropHandler(pageShown ? files => {
         const attach = attachRef.current;
         if (attach == null || !files.some(file => file.name.toLowerCase().endsWith(ATTACHMENT_EXTENSION))) return false;
@@ -386,8 +391,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             conn: props.connection,
                             scriptConnections,
                             placement: promptPlacement,
-                            expanded: promptExpanded,
-                            onExpandedChange: togglePrompt,
+                            size: promptSize,
+                            onSizeChange: resizePrompt,
                             feed: promptFeed,
                             handleRef: promptRef,
                             draftRenameRef,

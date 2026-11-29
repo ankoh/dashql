@@ -122,6 +122,12 @@
     color: var(--color_fg_muted);
 }
 
+/* Shrunk to Wobble, the bar is Wobble and the caret, the status shows again with the bar */
+.bar[data-prompt="wobble"] .status,
+.bar[data-prompt="wobble"] .agent_controls {
+    display: none;
+}
+
 /* The agent at the right end */
 .agent_controls {
     flex: none;

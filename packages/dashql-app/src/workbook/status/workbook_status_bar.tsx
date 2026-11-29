@@ -37,16 +37,42 @@ export interface WorkbookStatusBarProps {
     lastInput?: () => number | null;
     /// Stops the animation of Wobble, e.g. while the view is hidden
     paused?: boolean;
-    /// The prompt below the bar: a click on the bar or its chevron shows or hides it. Without, the bar takes no click.
+    /// The prompt below the bar: a click on the bar shows or hides it, its caret steps through the sizes. Without,
+    /// the bar takes no click.
     prompt?: WorkbookStatusBarPrompt;
 }
 
+/// How much of the prompt shows
+export enum WorkbookPromptSize {
+    /// The bar of Wobble with the composer below it
+    Expanded = 'expanded',
+    /// The bar of Wobble, the composer shrunk into it
+    Bar = 'bar',
+    /// Wobble and the caret alone, the prompt covers next to nothing of the view below
+    Wobble = 'wobble',
+}
+
+/// The size that the caret of the bar steps to: the prompt shrinks to the bar, then to Wobble, then grows out again
+export function nextPromptSize(size: WorkbookPromptSize): WorkbookPromptSize {
+    switch (size) {
+        case WorkbookPromptSize.Expanded: return WorkbookPromptSize.Bar;
+        case WorkbookPromptSize.Bar: return WorkbookPromptSize.Wobble;
+        case WorkbookPromptSize.Wobble: return WorkbookPromptSize.Expanded;
+    }
+}
+
+const PROMPT_CARET_LABELS: Record<WorkbookPromptSize, string> = {
+    [WorkbookPromptSize.Expanded]: 'Shrink the prompt to its bar',
+    [WorkbookPromptSize.Bar]: 'Shrink the prompt to Wobble',
+    [WorkbookPromptSize.Wobble]: 'Show the prompt',
+};
+
 /// The prompt that the bar shows and hides
 export interface WorkbookStatusBarPrompt {
-    /// Is the prompt shown below the bar?
-    expanded: boolean;
-    /// Show or hide the prompt
-    onToggle: () => void;
+    /// How much of the prompt shows
+    size: WorkbookPromptSize;
+    /// Show the prompt in another size
+    onSize: (size: WorkbookPromptSize) => void;
 }
 
 /// The parts of the bar that handle a click themselves
@@ -158,7 +184,8 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
         const list = logRef.current;
         if (list != null) list.scrollTop = list.scrollHeight;
     }, [newest, open]);
-    // A click on the background of the bar shows or hides the prompt, Wobble, the log and the controls keep theirs
+    // A click on the background of the bar shows the prompt or shrinks it into the bar, Wobble, the log and the
+    // controls keep theirs
     const prompt = props.prompt ?? null;
     const handleBarClick = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
         const target = event.target;
@@ -166,11 +193,11 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
         // The overlays of the log are portals, their events still bubble through here
         if (!event.currentTarget.contains(target) || bubbleRef.current?.contains(target)) return;
         if (target.closest(BAR_CONTROLS) != null) return;
-        prompt.onToggle();
+        prompt.onSize(prompt.size === WorkbookPromptSize.Expanded ? WorkbookPromptSize.Bar : WorkbookPromptSize.Expanded);
     }, [prompt]);
     return (
         <div className={styles.bar} data-variant={props.variant} data-testid="workbook-status-bar"
-            data-prompt={prompt == null ? undefined : prompt.expanded ? 'expanded' : 'collapsed'}
+            data-prompt={prompt?.size}
             onClick={prompt == null ? undefined : handleBarClick}>
             {wobble && (
                 <button
@@ -205,13 +232,13 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
                     className={styles.prompt_toggle}
                     variant={ButtonVariant.Invisible}
                     size={ButtonSize.Small}
-                    aria-label={prompt.expanded ? 'Hide the prompt' : 'Show the prompt'}
-                    aria-expanded={prompt.expanded}
+                    aria-label={PROMPT_CARET_LABELS[prompt.size]}
+                    aria-expanded={prompt.size === WorkbookPromptSize.Expanded}
                     tooltipDirection="n"
                     data-testid="workbook-prompt-toggle"
-                    onClick={prompt.onToggle}
+                    onClick={() => prompt.onSize(nextPromptSize(prompt.size))}
                 >
-                    {prompt.expanded ? <ChevronDownIcon size={16} /> : <ChevronUpIcon size={16} />}
+                    {prompt.size === WorkbookPromptSize.Wobble ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}
                 </IconButton>
             )}
             {wobble && open && (

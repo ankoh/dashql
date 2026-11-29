@@ -3,7 +3,7 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WorkbookStatusBar, WorkbookStatusBarVariant } from './workbook_status_bar.js';
+import { WorkbookPromptSize, WorkbookStatusBar, WorkbookStatusBarVariant } from './workbook_status_bar.js';
 import { WorkbookStatusContext, WorkbookStatusStore } from './workbook_status_store.js';
 import { WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from './workbook_status.js';
 import type { AgentSession, AgentTurn } from '../../agent/agent_session.js';
@@ -148,8 +148,8 @@ describe('Workbook status bar', () => {
         expect(bubble()).toBeNull();
     });
 
-    it('shows and hides the prompt below it on a click on the bar or its chevron', () => {
-        const onToggle = vi.fn();
+    it('shows and hides the prompt below it on a click on the bar, its caret steps through the sizes', () => {
+        const onSize = vi.fn();
         render();
         const bar = () => container.querySelector<HTMLElement>('[data-testid="workbook-status-bar"]')!;
         const toggle = () => container.querySelector<HTMLButtonElement>('[data-testid="workbook-prompt-toggle"]');
@@ -157,22 +157,34 @@ describe('Workbook status bar', () => {
         expect(toggle()).toBeNull();
         expect(bar().dataset.prompt).toBeUndefined();
 
-        render({ prompt: { expanded: false, onToggle } });
-        expect(bar().dataset.prompt).toBe('collapsed');
+        // The bar shows the prompt, the caret shrinks it to Wobble
+        render({ prompt: { size: WorkbookPromptSize.Bar, onSize } });
+        expect(bar().dataset.prompt).toBe('bar');
         expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
+        expect(toggle()!.getAttribute('aria-label')).toBe('Shrink the prompt to Wobble');
         act(() => statusLine().click());
-        expect(onToggle).toHaveBeenCalledOnce();
+        expect(onSize).toHaveBeenLastCalledWith(WorkbookPromptSize.Expanded);
         act(() => toggle()!.click());
-        expect(onToggle).toHaveBeenCalledTimes(2);
+        expect(onSize).toHaveBeenLastCalledWith(WorkbookPromptSize.Wobble);
         // Wobble and its log keep their clicks
         act(() => wobble().click());
         expect(bubble()).not.toBeNull();
         act(() => (bubble() as HTMLElement).click());
-        expect(onToggle).toHaveBeenCalledTimes(2);
+        expect(onSize).toHaveBeenCalledTimes(2);
 
-        render({ prompt: { expanded: true, onToggle } });
+        // The expanded prompt shrinks into the bar on a click on the bar and on its caret
+        render({ prompt: { size: WorkbookPromptSize.Expanded, onSize } });
         expect(bar().dataset.prompt).toBe('expanded');
-        expect(toggle()!.getAttribute('aria-label')).toBe('Hide the prompt');
+        expect(toggle()!.getAttribute('aria-label')).toBe('Shrink the prompt to its bar');
+        act(() => toggle()!.click());
+        expect(onSize).toHaveBeenLastCalledWith(WorkbookPromptSize.Bar);
+
+        // Shrunk to Wobble, the caret shows the prompt again
+        render({ prompt: { size: WorkbookPromptSize.Wobble, onSize } });
+        expect(bar().dataset.prompt).toBe('wobble');
+        expect(toggle()!.getAttribute('aria-label')).toBe('Show the prompt');
+        act(() => toggle()!.click());
+        expect(onSize).toHaveBeenLastCalledWith(WorkbookPromptSize.Expanded);
     });
 
     it('leaves Wobble out on the landing view', () => {
