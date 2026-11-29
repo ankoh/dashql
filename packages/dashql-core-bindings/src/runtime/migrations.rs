@@ -26,7 +26,7 @@ use wasm_bindgen::JsCast;
 use crate::host::{call_method, details_value, field, message_of, text, JsPlatform};
 use crate::runtime::storage::stamp_of;
 
-/// What a migration of the storage changed, with the versions it migrated to
+/// What a migration of the storage changed, the versions it migrated to are `storageVersions()`
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageMigrationOutcome {
@@ -34,20 +34,11 @@ pub struct StorageMigrationOutcome {
     pub steps: u32,
     /// The workbook folders that were brought to the current workbook format
     pub workbooks: u32,
-    /// The storage version of the app
-    pub storage_version: i64,
-    /// The workbook format version of the app
-    pub format_version: i64,
 }
 
 impl From<StorageMigrationSummary> for StorageMigrationOutcome {
     fn from(summary: StorageMigrationSummary) -> Self {
-        StorageMigrationOutcome {
-            steps: summary.steps,
-            workbooks: summary.workbooks,
-            storage_version: STORAGE_VERSION,
-            format_version: WORKBOOK_FORMAT_VERSION,
-        }
+        StorageMigrationOutcome { steps: summary.steps, workbooks: summary.workbooks }
     }
 }
 

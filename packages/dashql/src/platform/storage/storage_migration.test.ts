@@ -40,8 +40,7 @@ describe('storage migration', () => {
         dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED });
         ({ storageVersion: STORAGE_VERSION, formatVersion: WORKBOOK_FORMAT_VERSION } = dql.storageVersions());
     });
-    const migrateStorage = (logger: TestLogger, root: FileSystemDirectoryHandle) => migrateStorageWithCore(logger, async () => dql, root)
-        .then(({ steps, workbooks }) => ({ steps, workbooks }));
+    const migrateStorage = (logger: TestLogger, root: FileSystemDirectoryHandle) => migrateStorageWithCore(logger, async () => dql, root);
 
     let files: Map<string, string | ArrayBuffer>;
     let dirs: Set<string>;
@@ -67,11 +66,6 @@ describe('storage migration', () => {
 
     afterEach(() => {
         delete electronGlobal.dashqlHost;
-    });
-
-    it('migrates to the versions of the app', async () => {
-        const outcome = await migrateStorageWithCore(new TestLogger(), async () => dql, root);
-        expect(outcome).toEqual({ steps: 0, workbooks: 0, storageVersion: STORAGE_VERSION, formatVersion: WORKBOOK_FORMAT_VERSION });
     });
 
     it('stamps a fresh storage with the current version', async () => {

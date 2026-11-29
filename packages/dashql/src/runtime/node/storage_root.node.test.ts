@@ -50,7 +50,7 @@ describe('the migrations of the runtime', () => {
     }
 
     it('stamps a fresh storage with the versions of the app', async () => {
-        expect(await migrate()).toEqual({ steps: 0, workbooks: 0, storageVersion: STORAGE_VERSION, formatVersion: WORKBOOK_FORMAT_VERSION });
+        expect(await migrate()).toEqual({ steps: 0, workbooks: 0 });
         expect(await fs.readdir(path.join(dir, 'root'))).toEqual(['dashql-manifest.json']);
         expect(JSON.parse(await read('root/dashql-manifest.json'))).toEqual({ storageVersion: STORAGE_VERSION });
     });
