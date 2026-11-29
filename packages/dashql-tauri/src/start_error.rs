@@ -1,6 +1,6 @@
 //! Why the app can't start, on iOS. An iOS app must not quit itself, so it shows the reason in a window of its own
 //! instead of the page (docs/wip/tauri_migration.md, phase 0 and 5). macOS prints it and exits, `fail_start` of
-//! src/lib.rs.
+//! src/lib.rs. A port bind failure also shows a native alert on macOS before exiting.
 //!
 //! The window loads a data URL, so nothing of the app loads: it needs neither the server nor the trust hook, and it
 //! navigates nowhere else.
@@ -10,6 +10,20 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 
 /// The label of the window with the reason
 pub const ERROR_WINDOW: &str = "start-error";
+
+/// Why the fixed port could not be bound, with recovery advice only for a collision
+pub fn port_bind_message(edition: crate::edition::Edition, error: &std::io::Error) -> String {
+    let (name, port) = (edition.name(), edition.port());
+    if error.kind() == std::io::ErrorKind::AddrInUse {
+        format!(
+            "{name} can't start: another app is using 127.0.0.1:{port} ({error}). \
+             Quit the other app, including {name} in the iOS Simulator if it is running, then start {name} again. \
+             The port cannot change because it identifies your stored data."
+        )
+    } else {
+        format!("{name} can't start: couldn't bind 127.0.0.1:{port}: {error}")
+    }
+}
 
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
@@ -77,6 +91,28 @@ pub fn run(message: &str) -> ! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_collision_names_the_edition_and_simulator() {
+        let error = std::io::Error::from(std::io::ErrorKind::AddrInUse);
+        for edition in [crate::edition::Edition::Regular, crate::edition::Edition::Dev] {
+            let message = port_bind_message(edition, &error);
+            assert!(message.starts_with(&format!("{} can't start:", edition.name())));
+            assert!(message.contains(&format!("127.0.0.1:{}", edition.port())));
+            assert!(message.contains("another app"));
+            assert!(message.contains("iOS Simulator"));
+            assert!(message.contains("stored data"));
+        }
+    }
+
+    #[test]
+    fn other_bind_errors_are_not_reported_as_collisions() {
+        let error = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "permission denied");
+        let message = port_bind_message(crate::edition::Edition::Regular, &error);
+        assert!(message.contains("couldn't bind 127.0.0.1:47823: permission denied"));
+        assert!(!message.contains("another app"));
+        assert!(!message.contains("Quit"));
+    }
 
     #[test]
     fn the_page_escapes_the_message() {

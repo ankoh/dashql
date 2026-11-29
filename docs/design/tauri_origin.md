@@ -94,8 +94,10 @@ The rest follows the same rule of doing the least that is safe:
   update. Everything else goes through the one Tauri command `host`, so the server has nothing worth taking.
   Another program that connects gets the public files of the app and no token is needed.
 - **The port is taken: no page.** The server binds before the app builds its windows. When the bind fails, the app
-  says that port 47823 is in use: macOS prints it and exits, iOS, whose apps must not quit, shows it in a window of
-  its own (src/start_error.rs). There is no second port, which would mean a new origin, and no lock of its own: a
+  says that the edition's port is in use: macOS shows a native alert and exits, iOS, whose apps must not quit, shows it
+  in a window of its own (src/start_error.rs). The message mentions the iOS Simulator, which shares the Mac's loopback
+  ports. Smoke and test-control runs on macOS print the error and exit without a dialog. Other bind failures report
+  the actual error, not a collision. There is no second port, which would mean a new origin, and no lock of its own: a
   second DashQL fails on the bind the same way.
 - **The hook is added at run time.** wry 0.57.4's navigation delegate has no challenge method. The app adds one to
   the delegate's class with `class_addMethod` (public Objective-C runtime) and sets the delegate again, because WebKit

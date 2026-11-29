@@ -371,6 +371,14 @@ mod tests {
     }
 
     #[test]
+    fn detects_a_port_collision() {
+        let listener = bind(0).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let error = bind(port).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
+    }
+
+    #[test]
     fn resolves_files_of_the_bundle() {
         assert_eq!(resolve_path(&root(), "/"), Some(PathBuf::from("/bundle/index.html")));
         assert_eq!(resolve_path(&root(), "/index.html"), Some(PathBuf::from("/bundle/index.html")));

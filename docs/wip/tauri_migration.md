@@ -162,7 +162,8 @@ Decided by the user:
   - the headers COOP, COEP, CORP, nosniff, the CSP of `app_protocol.ts`, and `Cache-Control: no-store`.
 - The trust hook (`class_addMethod` on the delegate's class, set the delegate again, pin check). The app refuses to
   start when `respondedBefore` is true.
-- **Port taken:** on macOS, a message that names port 47823, then exit. On iOS an app must not quit, so it shows a
+- **Port taken:** on macOS, a native alert that names the edition's port and mentions the iOS Simulator, then exit.
+  Smoke and test-control runs print the error and exit without a dialog. On iOS an app must not quit, so it shows a
   native error view instead of the webview.
 - The `host` command with `startup.report`, and the one capability.
 - The renderer: the bundle of `//packages/dashql-app:native_bundle` (Vite mode `native`, once `electron`), shared by

@@ -50,6 +50,40 @@ fn wait_until_ready(app: &mut App) {
 }
 
 #[test]
+fn a_port_collision_exits_without_loading_the_other_server_or_waiting_for_a_dialog() {
+    let _port = PORT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let listener = std::net::TcpListener::bind("127.0.0.1:47823").expect("the other app takes the port");
+    listener.set_nonblocking(true).unwrap();
+    for args in ["--test-control", "--smoke-test"] {
+        let mut child = std::process::Command::new(app::runfile("DASHQL_TAURI_APP"))
+            .arg(args)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("the app starts");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                break status;
+            }
+            if Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("the app waited for a dialog with {args}");
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        assert_eq!(status.code(), Some(3));
+        let output = child.wait_with_output().unwrap();
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert!(message.contains("another app is using 127.0.0.1:47823"), "{message}");
+        assert!(message.contains("iOS Simulator"), "{message}");
+        assert!(output.stdout.is_empty(), "the page started despite the collision");
+        assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+    }
+}
+
+#[test]
 fn closing_the_window_waits_for_the_page_and_keeps_the_app() {
     let _port = PORT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut app = ready();

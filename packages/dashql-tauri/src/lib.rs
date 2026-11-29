@@ -286,15 +286,21 @@ pub fn run() {
     // 1. The port of the edition, before anything else
     let listener = match server::bind(server::port()) {
         Ok(listener) => listener,
-        Err(error) => fail_start(
-            &format!(
-                "{name} can't start: the port {} of 127.0.0.1 is taken ({error}). {name} keeps its data under that port. \
-                 Quit the program that uses it, then start {name} again.",
-                server::port(),
-                name = edition::Edition::current().name(),
-            ),
-            3,
-        ),
+        Err(error) => {
+            let edition = edition::Edition::current();
+            let message = start_error::port_bind_message(edition, &error);
+            #[cfg(target_os = "macos")]
+            if !options.smoke_test && !options.test_control {
+                // Finder launches have no terminal in which to see fail_start's stderr.
+                rfd::MessageDialog::new()
+                    .set_level(rfd::MessageLevel::Error)
+                    .set_title(format!("{} can't start", edition.name()))
+                    .set_description(&message)
+                    .set_buttons(rfd::MessageButtons::Ok)
+                    .show();
+            }
+            fail_start(&message, 3)
+        }
     };
     // 2. The certificate of this launch and its pin
     let certificate = match server::Certificate::generate() {
