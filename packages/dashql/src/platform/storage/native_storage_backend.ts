@@ -221,8 +221,9 @@ export class NativeStorageBackend implements StorageBackend {
         await this.ensureDir(STORAGE_SCRIPTS_FOLDER);
     }
 
-    /// The stamps of the scripts, the attachments and the workbook file, read from two directory listings and one
-    /// stamp without reading a file
+    /// The stamps of the files of the scripts folder, of the attachments and of the workbook file, read from two
+    /// directory listings and one stamp without reading a file. The core keeps the files of the scripts folder that
+    /// are scripts.
     async stampFolder(): Promise<WorkbookFolderStamps> {
         const [scripts, attachments, workbook] = await Promise.all([
             this.fs.listFiles(await this.abs(STORAGE_SCRIPTS_FOLDER)),
@@ -230,7 +231,7 @@ export class NativeStorageBackend implements StorageBackend {
             this.fs.fileStamp(await this.abs(STORAGE_WORKBOOK_FILE)),
         ]);
         return {
-            scripts: scripts.filter(file => file.name.toLowerCase().endsWith('.sql')),
+            scripts,
             attachments: attachments.filter(file => this.core.isAttachmentFileName(file.name)),
             workbook,
         };
