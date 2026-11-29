@@ -251,7 +251,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     if (viewReveal != null && (viewReveal.view !== activeView || !viewShown)) setViewReveal(null);
     const dashboardReveal = viewReveal?.view === WorkbookViewMode.Dashboard ? viewReveal : null;
     const dataflowReveal = viewReveal?.view === WorkbookViewMode.Dataflow ? viewReveal : null;
-    const consoleReveal = viewReveal?.view === WorkbookViewMode.Console ? viewReveal : null;
     const feedRef = React.useRef<WorkbookPromptFeed | null>(null);
     const modeRef = React.useRef(mode);
     modeRef.current = mode;
@@ -364,7 +363,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                                 scriptConnections,
                                 connection: props.connection,
                                 draftRenameRef,
-                                revealRequest: consoleReveal,
                             })
                         )}
                         {viewShown && activeView === WorkbookViewMode.Dashboard && (

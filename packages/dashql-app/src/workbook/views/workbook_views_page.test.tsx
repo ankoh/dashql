@@ -695,7 +695,7 @@ describe('WorkbookViewsPage', () => {
         const modify = vi.fn();
         await show(<Page workbookScripts={workbookScripts} modifyWorkbookScripts={modify} connection={connection('main')} />);
         expect(container.querySelector('[data-testid="console"]')).not.toBeNull();
-        expect(slots.console).toMatchObject({ workbookScripts, connection: connection('main'), revealRequest: null });
+        expect(slots.console).toMatchObject({ workbookScripts, connection: connection('main') });
         expect(slots.feed?.active).toBe(false);
         expect(slots.prompt).toMatchObject({ placement: WorkbookPromptPlacement.Overlay, size: WorkbookPromptSize.Bar });
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
@@ -704,9 +704,6 @@ describe('WorkbookViewsPage', () => {
         const bookmark = container.querySelector<HTMLButtonElement>('[data-testid="workbook-view-default"]')!;
         expect(bookmark.disabled).toBe(true);
         expect(modify).not.toHaveBeenCalled();
-        // A script that the prompt appends shows in the console
-        act(() => slots.prompt!.feed.appended(7));
-        expect(slots.console?.revealRequest).toMatchObject({ scriptKey: 7 });
     });
 
     it('renders the Dataflow beneath the view bar without activating the feed', async () => {

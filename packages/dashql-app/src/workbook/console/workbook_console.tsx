@@ -32,11 +32,6 @@ const NO_ATTACHMENTS: readonly dashql.WorkbookAttachmentView[] = [];
 const NO_FILE_NAMES: readonly string[] = [];
 const selectCollidingAttachments = (derived: WorkbookDerived | null) => derived?.collidingAttachments ?? NO_FILE_NAMES;
 
-/// A script that the console shows, a new request shows it again
-export interface ConsoleRevealRequest {
-    scriptKey: number;
-}
-
 export interface WorkbookConsoleProps {
     workbookScripts: WorkbookScripts;
     modifyWorkbookScripts: ModifyWorkbookScripts;
@@ -46,8 +41,6 @@ export interface WorkbookConsoleProps {
     connection: ConnectionState | null;
     /// Renames the references in the draft of the composer, for renamed attachments
     draftRenameRef?: React.RefObject<RenameDraftReferences | null>;
-    /// A script to show, e.g. one that the prompt created: its tab becomes the active one
-    revealRequest?: ConsoleRevealRequest | null;
 }
 
 /// The console of a workbook: a tab per script, the active tab is the selected script of the workbook. The editor of
@@ -64,11 +57,6 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
         return scriptKey == null ? [] : [{ scriptKey, label: scriptDisplayName(fileName) }];
     }), [scriptOrder, scriptKeys]);
     const selectTab = React.useCallback((scriptKey: number) => selection.select(workbookId, scriptKey), [selection, workbookId]);
-    // A script that the prompt appended becomes the active tab
-    const revealRequest = props.revealRequest;
-    React.useEffect(() => {
-        if (revealRequest != null) selection.select(workbookId, revealRequest.scriptKey);
-    }, [revealRequest, selection, workbookId]);
 
     // A read-only workbook adds no scripts and runs none
     const readOnly = useWorkbookReadOnly();
