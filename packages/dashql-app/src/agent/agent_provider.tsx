@@ -325,15 +325,19 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
             .catch(error => logger.warn('Cannot forget the conversation of the agent', { workbookId, error: stringifyError(error) }, LOG_CTX));
     }, [bridge, conversations, logger]);
 
-    // A workbook that the user deleted takes its conversations along
+    // A workbook that the user deleted takes its conversations along: one that was in the list and left it. A
+    // conversation of a workbook that the list never had stays, its turn as well
     React.useEffect(() => {
         if (bridge == null || runtime == null) return;
+        let listed = new Set(runtime.store.get('workbookList', 'root')?.workbooks.map(workbook => workbook.workbookId));
         return runtime.store.subscribe('workbookList', 'root', () => {
             const list = runtime.store.get('workbookList', 'root');
             if (list == null) return;
             const ids = new Set(list.workbooks.map(workbook => workbook.workbookId));
-            for (const workbookId of conversations.current.keys()) {
-                if (ids.has(workbookId)) continue;
+            const deleted = [...listed].filter(workbookId => !ids.has(workbookId));
+            listed = ids;
+            for (const workbookId of deleted) {
+                if (!conversations.current.has(workbookId)) continue;
                 loads.current.delete(workbookId);
                 kept.current.delete(workbookId);
                 void bridge.forget(workbookId).catch(() => { });

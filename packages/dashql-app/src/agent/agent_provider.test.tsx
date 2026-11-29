@@ -125,6 +125,24 @@ describe('the agents of the desktop app', () => {
         expect((file as { turns: unknown[] }).turns).toHaveLength(2);
     });
 
+    it('forgets the conversation of a deleted workbook and not of one that the list never had', async () => {
+        await render();
+        ask('q');
+        // A call of an agent on a workbook that the list never had, then the list changes
+        act(() => bridge.call({ callId: 1, workbookId: 'not-listed', command: 'scripts', args: {}, input: null }));
+        act(() => {
+            runtime.createWorkbook('embedded', 'Other', false);
+            runtime.flush();
+        });
+        expect(bridge.forget).not.toHaveBeenCalled();
+        // The workbook of the prompt goes
+        act(() => {
+            runtime.deleteWorkbook(workbookId);
+            runtime.flush();
+        });
+        expect(bridge.forget).toHaveBeenCalledExactlyOnceWith(workbookId);
+    });
+
     it('starts a new conversation and forgets the kept one with the sessions of the harnesses', async () => {
         await render();
         ask('q');
