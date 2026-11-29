@@ -332,6 +332,7 @@ jobs:
                       export APPLE_API_KEY
                   fi
                   bazel run --config=release \
+                      --define=dashql_channel="${DASHQL_NPM_TAG}" \
                       --run_env=CSC_LINK \
                       --run_env=CSC_KEY_PASSWORD \
                       --run_env=APPLE_API_ISSUER \
@@ -396,6 +397,7 @@ jobs:
                   fi
                   bazel run --config=release \
                       --run_env=CSC_NAME \
+                      --define=dashql_channel="${DASHQL_NPM_TAG}" \
                       --run_env=APPLE_API_ISSUER \
                       --run_env=APPLE_API_KEY_ID \
                       --run_env=APPLE_API_KEY \
@@ -546,6 +548,7 @@ jobs:
                   fi
                   bazel run --config=release \
                       --run_env=CSC_LINK \
+                      --define=dashql_channel="${DASHQL_NPM_TAG}" \
                       --run_env=CSC_KEY_PASSWORD \
                       --run_env=APPLE_API_ISSUER \
                       --run_env=APPLE_API_KEY_ID \

@@ -605,6 +605,7 @@ sh_binary(
         "$(rlocationpath @dashql_app_version//:version.env)",
         "$(location :dashql_universal)",
         "$(location :sign_update)",
+        "$(location //misc/logo-dashql-glyphs:app_icon_icns)",
     ],
     data = [
         ":app_universal",
@@ -612,7 +613,7 @@ sh_binary(
         ":sign_update",
         "@dashql_app_version//:version.env",
         "//:NOTICE",
-        "//misc/logo-dashql-glyphs:icon_icns_source",
+        "//misc/logo-dashql-glyphs:app_icon_icns",
         "//packages/dashql-app:native_bundle",
     ],
     tags = ["manual"],

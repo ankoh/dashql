@@ -1,3 +1,5 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
 filegroup(
     name = "icon_icns_source",
     srcs = ["app_icons_mac.icns"],
@@ -5,6 +7,46 @@ filegroup(
         "//packages/dashql-native:__pkg__",
         "//packages/dashql-tauri:__pkg__",
     ],
+)
+
+# Only the dev channel carries the badge; latest is a regular DashQL release.
+config_setting(
+    name = "dev_channel",
+    define_values = {"dashql_channel": "dev"},
+)
+
+genrule(
+    name = "icon_icns_dev",
+    srcs = ["generate_icns.sh"] + glob(["app_icons_mac_dev.iconset/*.png"]),
+    outs = ["app_icons_mac_dev.icns"],
+    cmd = '/bin/bash "$(location generate_icns.sh)" "$$(dirname "$(location app_icons_mac_dev.iconset/icon_16x16.png)")" "$@"',
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+alias(
+    name = "app_icon_icns",
+    actual = select({
+        ":dev_channel": ":icon_icns_dev",
+        "//conditions:default": ":icon_icns_source",
+    }),
+    visibility = [
+        "//packages/dashql-native:__pkg__",
+        "//packages/dashql-tauri:__pkg__",
+    ],
+)
+
+sh_test(
+    name = "app_icon_test",
+    size = "small",
+    srcs = ["app_icon_test.sh"],
+    args = [
+        "$(location :app_icon_icns)",
+    ] + select({
+        ":dev_channel": ["app_icons_mac_dev.icns"],
+        "//conditions:default": ["app_icons_mac.icns"],
+    }),
+    data = [":app_icon_icns"],
+    target_compatible_with = ["@platforms//os:macos"],
 )
 
 # The window icon of the Tauri host, `bundle.icon` of packages/dashql-tauri/tauri.conf.json

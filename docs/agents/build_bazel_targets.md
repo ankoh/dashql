@@ -73,6 +73,10 @@ bazel build //...
 when they run, not when they are built: use `bazel run`. The macOS packages of Electron land in
 `dist/electron/<arch>/`, the universal one of Tauri in `dist/tauri/`.
 
+Desktop packages use the regular application icon by default, including latest and stable. For the dev-channel
+DEV-badged icon, pass `--define=dashql_channel=dev` to the packaging target. The badge is generated from
+`misc/logo-dashql-glyphs/app_icons_mac_dev.iconset`; `//misc/logo-dashql-glyphs:app_icon_test` checks the selected icon.
+
 `bazel run //packages/dashql-tauri:run_ios_sim` runs the Tauri app in the iOS simulator, with its output in the
 terminal. `:app_ios_sim` builds the app for the simulator in a configuration of its own, so it keeps the macOS
 outputs: building with `--platforms=//bazel/platforms:aarch64_ios_sim` writes to the same output folder as macOS and

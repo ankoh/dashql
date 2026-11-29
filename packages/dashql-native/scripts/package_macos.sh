@@ -3,12 +3,13 @@ set -euo pipefail
 
 RUNFILES_ROOT="${RUNFILES_DIR:-$0.runfiles}"
 WORKSPACE_ROOT="${RUNFILES_ROOT}/_main"
-USAGE="usage: package_macos.sh <arm64|x64> <addon-path> <rlocation of version.env> <dashql-path>"
+USAGE="usage: package_macos.sh <arm64|x64> <addon-path> <rlocation of version.env> <dashql-path> <icon-path>"
 ARCH="${1:?${USAGE}}"
 ADDON_PATH="${2:?${USAGE}}"
 VERSION_ENV="${RUNFILES_ROOT}/${3:?${USAGE}}"
 # The dashql command of the agents, Contents/Resources/bin/dashql, signed like the other binaries of the bundle
 DASHQL_CLI_PATH="${4:?${USAGE}}"
+ICON_PATH="${5:?${USAGE}}"
 case "${ARCH}" in
     arm64|x64) ;;
     *) echo "unsupported macOS architecture: ${ARCH}" >&2; exit 1 ;;
@@ -25,7 +26,7 @@ sed -e "s|\"version\": \"[^\"]*\"|\"version\": \"${VERSION}\"|" \
     "${WORKSPACE_ROOT}/packages/dashql-native/package.json" > "${STAGE}/package.json"
 cp "${WORKSPACE_ROOT}/packages/dashql-native/electron-builder.yml" "${STAGE}/electron-builder.yml"
 cp "${WORKSPACE_ROOT}/packages/dashql-native/Entitlements.plist" "${STAGE}/Entitlements.plist"
-cp "${WORKSPACE_ROOT}/misc/logo-dashql-glyphs/app_icons_mac.icns" "${STAGE}/icon.icns"
+cp "${ICON_PATH}" "${STAGE}/icon.icns"
 cp -R "${WORKSPACE_ROOT}/packages/dashql-app/native_deploy/." "${STAGE}/renderer/"
 cp "${ADDON_PATH}" "${STAGE}/dashql_native_napi.node"
 cp "${DASHQL_CLI_PATH}" "${STAGE}/bin/dashql"

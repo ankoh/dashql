@@ -17,11 +17,12 @@ set -euo pipefail
 
 RUNFILES_ROOT="${RUNFILES_DIR:-$0.runfiles}"
 WORKSPACE_ROOT="${RUNFILES_ROOT}/_main"
-USAGE="usage: package_macos.sh <universal app> <rlocation of version.env> <universal dashql> <sign_update>"
+USAGE="usage: package_macos.sh <universal app> <rlocation of version.env> <universal dashql> <sign_update> <icon>"
 APP_BINARY="${1:?${USAGE}}"
 VERSION_ENV="${RUNFILES_ROOT}/${2:?${USAGE}}"
 DASHQL_CLI="${3:?${USAGE}}"
 SIGN_UPDATE="${4:?${USAGE}}"
+ICON="${5:?${USAGE}}"
 # The entry of the feed, FEED_TARGET of src/updates.rs
 FEED_TARGET="darwin-universal"
 
@@ -58,7 +59,7 @@ mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources/bin"
 cp "${APP_BINARY}" "${APP}/Contents/MacOS/DashQL"
 # The runfiles are symlinks, the bundle holds the files
 cp -RL "${WORKSPACE_ROOT}/packages/dashql-app/native_deploy" "${APP}/Contents/Resources/renderer"
-cp "${WORKSPACE_ROOT}/misc/logo-dashql-glyphs/app_icons_mac.icns" "${APP}/Contents/Resources/icon.icns"
+cp "${ICON}" "${APP}/Contents/Resources/icon.icns"
 cp "${WORKSPACE_ROOT}/NOTICE" "${APP}/Contents/Resources/NOTICE"
 cp "${DASHQL_CLI}" "${APP}/Contents/Resources/bin/dashql"
 chmod -R u+w "${APP}"
