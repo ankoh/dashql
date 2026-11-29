@@ -140,10 +140,6 @@ export class NativeGrpcServerStream implements AsyncIterator<NativeGrpcServerStr
             case NativeStreamBatchEvent.FlushAfterClose:
                 this.reachedEndOfStream = true;
                 return { value: batch, done: false };
-
-            case NativeStreamBatchEvent.StreamFailed:
-                this.reachedEndOfStream = true;
-                throw new ChannelError({ message: "stream failed" }, 400, new Headers(batch.metadata));
         }
     }
 

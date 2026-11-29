@@ -8,6 +8,7 @@ use tokio::sync::Mutex;
 use tokio::time::timeout;
 use tonic::metadata::MetadataMap;
 
+use crate::proxy_headers::BatchEvent;
 use crate::status::GrpcStreamElement;
 use crate::status::Status;
 
@@ -18,49 +19,17 @@ pub enum GrpcServerStreamEvent {
     ReadFailed(tonic::Status, GrpcStreamElement),
 }
 
-#[derive(Debug, PartialEq)]
-pub enum GrpcServerStreamBatchEvent {
-    StreamFailed,
-    StreamFinished,
-    FlushAfterClose,
-    FlushAfterTimeout,
-    FlushAfterBytes,
-}
-
-impl GrpcServerStreamBatchEvent {
-    pub fn to_str(&self) -> &'static str {
-        match self {
-            GrpcServerStreamBatchEvent::StreamFailed => "StreamFailed",
-            GrpcServerStreamBatchEvent::StreamFinished => "StreamFinished",
-            GrpcServerStreamBatchEvent::FlushAfterClose => "FlushAfterClose",
-            GrpcServerStreamBatchEvent::FlushAfterTimeout => "FlushAfterTimeout",
-            GrpcServerStreamBatchEvent::FlushAfterBytes => "FlushAfterBytes",
-        }
-    }
-}
-
 /// A batch of messages read from a gRPC server stream in one read call
 #[derive(Debug)]
 pub struct GrpcServerStreamBatch {
     /// The event that emitted the batch
-    pub event: GrpcServerStreamBatchEvent,
+    pub event: BatchEvent,
     /// The messages in the batch
     pub messages: Vec<Vec<u8>>,
     /// The total message bytes in the batch
     pub total_message_bytes: usize,
     /// The trailing headers (if any)
     pub trailers: Option<MetadataMap>,
-}
-
-impl Default for GrpcServerStreamBatch {
-    fn default() -> Self {
-        Self {
-            event: GrpcServerStreamBatchEvent::StreamFailed,
-            messages: Vec::default(),
-            total_message_bytes: 0,
-            trailers: None,
-        }
-    }
 }
 
 /// A gRPC server stream whose messages are buffered by a background reader task
@@ -169,11 +138,13 @@ impl GrpcStreamManager {
         let mut receiver = stream.response_receiver.lock().await;
 
         // Receive messages and return them in batches
-        let mut batch = GrpcServerStreamBatch::default();
-        loop {
+        let mut messages = Vec::new();
+        let mut total_message_bytes = 0;
+        let mut trailers = None;
+        let event = loop {
             // Receive the next message from the reader
             let elapsed_since_start = started_at.elapsed();
-            let response = if batch.messages.len() == 0 {
+            let response = if messages.is_empty() {
                 // Initially, we check the `timeout_read_after` timeout.
                 let receive_timeout = timeout_read_after.checked_sub(elapsed_since_start).unwrap_or_default();
                 match timeout(receive_timeout, receiver.recv()).await {
@@ -190,19 +161,16 @@ impl GrpcStreamManager {
                 let receive_timeout = match flush_batch_after.checked_sub(elapsed_since_start) {
                     Some(timeout) => timeout,
                     None => {
-                        batch.event = GrpcServerStreamBatchEvent::FlushAfterTimeout;
-                        return Ok(batch);
+                        break BatchEvent::FlushAfterTimeout;
                     }
                 };
                 match timeout(receive_timeout, receiver.recv()).await {
                     Ok(Some(response)) => response,
                     Ok(None) => {
-                        batch.event = GrpcServerStreamBatchEvent::FlushAfterClose;
-                        return Ok(batch);
+                        break BatchEvent::FlushAfterClose;
                     }
                     Err(_) => {
-                        batch.event = GrpcServerStreamBatchEvent::FlushAfterTimeout;
-                        return Ok(batch);
+                        break BatchEvent::FlushAfterTimeout;
                     }
                 }
             };
@@ -210,13 +178,12 @@ impl GrpcStreamManager {
             match response {
                 // We reached the end of the stream.
                 // Flush the current batch with trailers and an EOS marker.
-                GrpcServerStreamEvent::End(trailers) => {
+                GrpcServerStreamEvent::End(end) => {
                     if let Ok(mut streams) = self.server_streams.write() {
                         streams.remove(&stream_id);
                     }
-                    batch.trailers = Some(trailers);
-                    batch.event = GrpcServerStreamBatchEvent::StreamFinished;
-                    return Ok(batch);
+                    trailers = Some(end);
+                    break BatchEvent::StreamFinished;
                 }
                 // An error occurred,.
                 // Throw away any intermediate messages that we held back.
@@ -229,17 +196,17 @@ impl GrpcStreamManager {
                 // Return the message
                 GrpcServerStreamEvent::Message(m) => {
                     // Add the message to the current batch and check if we should flush
-                    batch.total_message_bytes += m.len();
-                    batch.messages.push(m);
+                    total_message_bytes += m.len();
+                    messages.push(m);
 
                     // Flush if we hit the message size
-                    if batch.total_message_bytes > flush_batch_bytes {
-                        batch.event = GrpcServerStreamBatchEvent::FlushAfterBytes;
-                        return Ok(batch);
+                    if total_message_bytes > flush_batch_bytes {
+                        break BatchEvent::FlushAfterBytes;
                     }
                 }
             }
-        }
+        };
+        Ok(GrpcServerStreamBatch { event, messages, total_message_bytes, trailers })
     }
 
     /// Cancellation is done by just dropping everything, see `start_server_stream`
@@ -319,7 +286,7 @@ mod test {
         assert_eq!(batch.messages.len(), 2);
         assert_eq!(batch.messages[0], messages[0].as_ref().unwrap().encode_to_vec());
         assert_eq!(batch.messages[1], messages[1].as_ref().unwrap().encode_to_vec());
-        assert_eq!(batch.event, GrpcServerStreamBatchEvent::StreamFinished);
+        assert_eq!(batch.event, BatchEvent::StreamFinished);
         // A finished stream is gone, reading it again fails
         assert!(reg
             .read_server_stream(0, stream_id, Duration::from_secs(10), Duration::from_secs(10), 1000000)

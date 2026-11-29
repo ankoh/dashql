@@ -65,16 +65,11 @@ describe('NativeGrpcClient', () => {
         expect(requests[requests.length - 1]).toBe(`DELETE ${STREAM}`);
     });
 
-    it('fails on failed streams and on proxy errors', async () => {
+    it('fails on proxy errors', async () => {
         installNativeGrpcProxy([
-            batch(NativeStreamBatchEvent.StreamFailed, []),
             new Response(JSON.stringify({ message: 'unavailable' }), { status: 400, headers: { 'dashql-error': 'true', 'dashql-grpc-status': '14' } }),
         ]);
         const channel = await new NativeGrpcClient(new TestLogger()).connect({ endpoint: 'https://hyper' }, METADATA);
-        const failed = await channel.startServerStream({ path: '/p', body: new Uint8Array() });
-        await expect(failed.next()).rejects.toThrow('stream failed');
-        expect(await failed.next()).toEqual({ value: undefined, done: true });
-
         const broken = await channel.startServerStream({ path: '/p', body: new Uint8Array() });
         const error = await broken.read().catch(error => error);
         expect(error).toBeInstanceOf(ChannelError);

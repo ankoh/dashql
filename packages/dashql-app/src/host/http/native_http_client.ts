@@ -66,7 +66,6 @@ export class NativeHttpServerStream implements HttpFetchResult {
 
     private updateFetchState(batchEvent: string | null): void {
         switch (batchEvent) {
-            case NativeStreamBatchEvent.StreamFailed:
             case NativeStreamBatchEvent.StreamFinished:
             case NativeStreamBatchEvent.FlushAfterClose:
                 this.fetchNext = false;

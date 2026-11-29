@@ -20,7 +20,6 @@ export const HEADER_NAME_TLS_CACERTS = 'dashql-tls-cacerts';
 
 /// Why the native proxy ended a batch of a stream, in the header HEADER_NAME_BATCH_EVENT
 export enum NativeStreamBatchEvent {
-    StreamFailed = "StreamFailed",
     StreamFinished = "StreamFinished",
     FlushAfterClose = "FlushAfterClose",
     FlushAfterTimeout = "FlushAfterTimeout",

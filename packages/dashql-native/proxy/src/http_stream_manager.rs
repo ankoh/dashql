@@ -10,6 +10,7 @@ use std::time::Instant;
 use tokio::sync::Mutex;
 use tokio::time::timeout;
 
+use crate::proxy_headers::BatchEvent;
 use crate::status::Status;
 
 #[derive(Debug)]
@@ -68,32 +69,11 @@ pub enum HttpServerStreamEvent {
     BodyReadFailed(String),
 }
 
-#[derive(Debug, PartialEq)]
-pub enum HttpServerStreamBatchEvent {
-    StreamFailed,
-    StreamFinished,
-    FlushAfterClose,
-    FlushAfterTimeout,
-    FlushAfterBytes,
-}
-
-impl HttpServerStreamBatchEvent {
-    pub fn to_str(&self) -> &'static str {
-        match self {
-            HttpServerStreamBatchEvent::StreamFailed => "StreamFailed",
-            HttpServerStreamBatchEvent::StreamFinished => "StreamFinished",
-            HttpServerStreamBatchEvent::FlushAfterClose => "FlushAfterClose",
-            HttpServerStreamBatchEvent::FlushAfterTimeout => "FlushAfterTimeout",
-            HttpServerStreamBatchEvent::FlushAfterBytes => "FlushAfterBytes",
-        }
-    }
-}
-
 /// A batch of response data read from an HTTP server stream in one read call
 #[derive(Debug)]
 pub struct HttpServerStreamBatch {
     /// The event that emitted the batch
-    pub event: HttpServerStreamBatchEvent,
+    pub event: BatchEvent,
     /// The status
     pub status: Option<reqwest::StatusCode>,
     /// The headers
@@ -102,18 +82,6 @@ pub struct HttpServerStreamBatch {
     pub body_chunks: Vec<Vec<u8>>,
     /// The total body bytes in the batch
     pub total_body_bytes: usize,
-}
-
-impl Default for HttpServerStreamBatch {
-    fn default() -> Self {
-        Self {
-            event: HttpServerStreamBatchEvent::StreamFailed,
-            status: None,
-            headers: HeaderMap::new(),
-            body_chunks: Vec::default(),
-            total_body_bytes: 0,
-        }
-    }
 }
 
 /// An HTTP response stream whose events are buffered by a background reader task
@@ -243,11 +211,14 @@ impl HttpStreamManager {
         let mut receiver = stream.response_receiver.lock().await;
 
         // Receive messages and return them in batches
-        let mut batch = HttpServerStreamBatch::default();
-        loop {
+        let mut status = None;
+        let mut headers = HeaderMap::new();
+        let mut body_chunks = Vec::new();
+        let mut total_body_bytes = 0;
+        let event = loop {
             // Receive the next message from the reader
             let elapsed_since_start = started_at.elapsed();
-            let response = if batch.body_chunks.len() == 0 && batch.status.is_none() {
+            let response = if body_chunks.is_empty() && status.is_none() {
                 // Initially, we check the `timeout_read_after` timeout.
                 let receive_timeout = timeout_read_after.checked_sub(elapsed_since_start).unwrap_or_default();
                 match timeout(receive_timeout, receiver.recv()).await {
@@ -270,8 +241,7 @@ impl HttpStreamManager {
                 let receive_timeout = match flush_batch_after.checked_sub(elapsed_since_start) {
                     Some(timeout) => timeout,
                     None => {
-                        batch.event = HttpServerStreamBatchEvent::FlushAfterTimeout;
-                        return Ok(batch);
+                        break BatchEvent::FlushAfterTimeout;
                     }
                 };
                 match timeout(receive_timeout, receiver.recv()).await {
@@ -281,13 +251,11 @@ impl HttpStreamManager {
                     }
                     Ok(None) => {
                         log::debug!("Http stream {} closed", stream_id);
-                        batch.event = HttpServerStreamBatchEvent::FlushAfterClose;
-                        return Ok(batch);
+                        break BatchEvent::FlushAfterClose;
                     }
                     Err(_) => {
                         log::debug!("Http stream {} read timed out", stream_id);
-                        batch.event = HttpServerStreamBatchEvent::FlushAfterTimeout;
-                        return Ok(batch);
+                        break BatchEvent::FlushAfterTimeout;
                     }
                 }
             };
@@ -302,22 +270,21 @@ impl HttpStreamManager {
                     return Err(Status::HttpRequestFailed { stream_id, error: e.to_string() });
                 }
                 // Received headers
-                HttpServerStreamEvent::Header(status, headers) => {
+                HttpServerStreamEvent::Header(response_status, response_headers) => {
                     log::debug!("Http stream {} receiving header", stream_id);
-                    batch.status = Some(status);
-                    batch.headers = headers;
+                    status = Some(response_status);
+                    headers = response_headers;
                 }
                 // Return the message
                 HttpServerStreamEvent::BodyChunk(m) => {
                     log::debug!("Http stream {} receiving body chunk", stream_id);
                     // Add the message to the current batch and check if we should flush
-                    batch.total_body_bytes += m.len();
-                    batch.body_chunks.push(m);
+                    total_body_bytes += m.len();
+                    body_chunks.push(m);
 
                     // Flush if we hit the message size
-                    if batch.total_body_bytes > flush_batch_bytes {
-                        batch.event = HttpServerStreamBatchEvent::FlushAfterBytes;
-                        return Ok(batch);
+                    if total_body_bytes > flush_batch_bytes {
+                        break BatchEvent::FlushAfterBytes;
                     }
                 }
                 // An error occurred,.
@@ -336,11 +303,11 @@ impl HttpStreamManager {
                     if let Ok(mut streams) = self.server_streams.write() {
                         streams.remove(&stream_id);
                     }
-                    batch.event = HttpServerStreamBatchEvent::StreamFinished;
-                    return Ok(batch);
+                    break BatchEvent::StreamFinished;
                 }
             }
-        }
+        };
+        Ok(HttpServerStreamBatch { event, status, headers, body_chunks, total_body_bytes })
     }
 
     /// Cancellation is done by just dropping everything, see `start_server_stream`

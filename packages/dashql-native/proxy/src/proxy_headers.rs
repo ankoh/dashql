@@ -27,6 +27,26 @@ pub const HEADER_NAME_GRPC_MESSAGE: &'static str = "dashql-grpc-message";
 pub const HEADER_NAME_GRPC_STATUS_DETAILS: &'static str = "dashql-grpc-status-details-bin";
 pub const HEADER_NAME_ERROR: &'static str = "dashql-error";
 
+/// Why a read of a stream ended its batch, the value of HEADER_NAME_BATCH_EVENT
+#[derive(Debug, PartialEq)]
+pub enum BatchEvent {
+    StreamFinished,
+    FlushAfterClose,
+    FlushAfterTimeout,
+    FlushAfterBytes,
+}
+
+impl BatchEvent {
+    pub fn to_str(&self) -> &'static str {
+        match self {
+            BatchEvent::StreamFinished => "StreamFinished",
+            BatchEvent::FlushAfterClose => "FlushAfterClose",
+            BatchEvent::FlushAfterTimeout => "FlushAfterTimeout",
+            BatchEvent::FlushAfterBytes => "FlushAfterBytes",
+        }
+    }
+}
+
 /// A header that the request must have, as text
 pub fn require_string_header(headers: &HeaderMap, header: &'static str) -> Result<String, Status> {
     let value = headers.get(header).ok_or(Status::HeaderRequiredButMissing { header })?;
