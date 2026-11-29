@@ -11,13 +11,13 @@
    at its left. */
 .drawer {
     position: fixed;
-    inset: env(safe-area-inset-top, 0px) auto var(--keyboard_inset, 0px) 0;
+    inset: var(--safe_area_top, 0px) auto var(--keyboard_inset, 0px) 0;
     z-index: 1101;
     display: grid;
     grid-template-rows: 48px minmax(0, 1fr);
     box-sizing: border-box;
-    width: calc(min(336px, calc(100vw - 40px)) + env(safe-area-inset-left, 0px));
-    padding: 0 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    width: calc(min(336px, calc(100vw - 40px)) + var(--safe_area_left, 0px));
+    padding: 0 0 var(--safe_area_bottom, 0px) var(--safe_area_left, 0px);
     background: var(--color_bg_subtle);
     border-right: 1px solid var(--color_border);
     border-radius: 0 var(--border_radius) var(--border_radius) 0;

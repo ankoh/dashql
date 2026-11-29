@@ -68,7 +68,11 @@ the top and measures the keyboard by the visual viewport (`--keyboard_inset` of 
 overlays and the sheets end above it, as the resized content of the other engines does. The viewport meta of
 `index.html` has `viewport-fit=cover`, the page draws under the notch and the home indicator and pads by
 `env(safe-area-inset-*)` itself, and `maximum-scale=1.0`, so iOS doesn't zoom into a focused editor, on the web as in
-the apps.
+the apps. The styles read the safe areas as `--safe_area_top`, `--safe_area_right`, `--safe_area_bottom` and
+`--safe_area_left` of `tokens.css`, never by `env()`: the Window Layout iPhone of the settings (`app/window_layout.tsx`)
+sets them to the safe areas of an iPhone in portrait and draws its status bar and its home indicator over the page, so
+the browser shows what keeps clear of them. The width comes from the window, e.g. the device mode of the developer
+tools. The Window Layout macOS shows the traffic lights of the desktop app on macOS in the same way.
 
 ## The feed
 

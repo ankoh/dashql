@@ -337,7 +337,7 @@
         min-width: 0;
         box-sizing: border-box;
         min-height: var(--nav_bar_top_height);
-        padding: env(safe-area-inset-top, 0px) 4px 0;
+        padding: var(--safe_area_top, 0px) 4px 0;
     }
     .compact_chrome .system_actions {
         display: flex;
@@ -378,7 +378,7 @@
     }
     /* The overlays over the page stop above the tab bar, the views stay at hand (overlay.module.css, sheet.module.css) */
     :root:has([data-workbook-tab-bar]) {
-        --nav_bar_bottom_height: calc(52px + env(safe-area-inset-bottom, 0px));
+        --nav_bar_bottom_height: calc(52px + var(--safe_area_bottom, 0px));
     }
     /* The shrunk composer doesn't float over the views, an open one sets its height (workbook_views_page.tsx) */
     .page .content_container {

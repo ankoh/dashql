@@ -18,15 +18,23 @@ import { useAppRestart } from '../host/app_hand_over.js';
 import { reloadPage } from '../host/reload_page.js';
 import { useColorSchemeSetting } from '../config/color_scheme.js';
 import { ColorScheme } from '@akohn/dashql-react/theme/color_scheme';
+import type { WindowLayout } from '../config/app_settings.js';
+import { windowLayoutOfSettings } from '../app/window_layout.js';
 
 /// The boolean settings that the panel toggles directly
 type ToggleSettingKey =
-    | 'macWindowLayout'
     | 'scriptDebugMode'
     | 'formattingDebugMode'
     | 'forceReLogin'
     | 'cloudEnabled'
     | 'experimental_file_attachments';
+
+/// The windows that the browser lays the app out for, the plain browser window first
+const WINDOW_LAYOUTS: { layout: WindowLayout | null; label: string }[] = [
+    { layout: null, label: 'Browser' },
+    { layout: 'mac', label: 'macOS' },
+    { layout: 'iphone', label: 'iPhone' },
+];
 
 const LOG_LEVELS = [
     { level: LogLevel.Trace, label: 'Trace' },
@@ -108,6 +116,14 @@ export function AppSettings(props: { onClose: () => void; }) {
         reconfigure(config => config == null ? null : {
             ...config,
             settings: { ...config.settings, keywordCase: value },
+        });
+    };
+    const windowLayout = windowLayoutOfSettings(config?.settings);
+    // The window layout replaces the former switch of the macOS layout
+    const setWindowLayout = (layout: WindowLayout | null) => {
+        reconfigure(config => config == null ? null : {
+            ...config,
+            settings: { ...config.settings, windowLayout: layout ?? undefined, macWindowLayout: undefined },
         });
     };
     const flavor = useAppFlavor();
@@ -264,7 +280,21 @@ export function AppSettings(props: { onClose: () => void; }) {
                     </div>
                 </SettingsSection>
                 <SettingsSection title="Layout">
-                    {toggle('macWindowLayout', 'Mac Window Layout')}
+                    <div id="app-setting-window-layout" className={styles.setting_name}>
+                        Window Layout
+                    </div>
+                    <div className={styles.setting_switch}>
+                        <SegmentedControl
+                            aria-labelledby="app-setting-window-layout"
+                            onChange={index => setWindowLayout(WINDOW_LAYOUTS[index].layout)}
+                        >
+                            {WINDOW_LAYOUTS.map(({ layout, label }) => (
+                                <SegmentedControl.Button key={label} selected={windowLayout === layout} disabled={config == null}>
+                                    {label}
+                                </SegmentedControl.Button>
+                            ))}
+                        </SegmentedControl>
+                    </div>
                 </SettingsSection>
                 <SettingsSection title="Experimental">
                     {toggle('cloudEnabled', 'Cloud')}

@@ -11,6 +11,14 @@
 
     --border_radius: 8px;
 
+    /* The safe areas of the window: the status bar, the notch and the home indicator of a phone (viewport-fit=cover).
+       The styles read them here, not by env(), so that a host can stand in for them, e.g. the iPhone window layout
+       of the app in a browser. */
+    --safe_area_top: env(safe-area-inset-top, 0px);
+    --safe_area_right: env(safe-area-inset-right, 0px);
+    --safe_area_bottom: env(safe-area-inset-bottom, 0px);
+    --safe_area_left: env(safe-area-inset-left, 0px);
+
     --font_size_badge: 0.65rem;
     --font_size_micro: 0.7rem;
     --font_size_caption: 0.75rem;

@@ -2,7 +2,7 @@
     --nav_bar_button_margin: 4px;
     /* The dark stripe at the top of the window, global since expanded overlays keep clear of it. It reaches under the
        status bar of a phone, the backdrop shows there (viewport-fit=cover of index.html). */
-    --nav_bar_top_height: calc(32px + env(safe-area-inset-top, 0px));
+    --nav_bar_top_height: calc(32px + var(--safe_area_top, 0px));
     --nav_bar_height: 40px;
 }
 
@@ -35,7 +35,7 @@
     align-items: center;
     min-width: 0;
     box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--safe_area_top, 0px);
 }
 
 /* The brand sits in the top left corner, where a square logo is centered over the icons of the rail, whatever the width of the rail.
@@ -144,7 +144,7 @@
     display: grid;
     grid-template-columns: max-content auto max-content;
     grid-template-rows: var(--nav_bar_height);
-    padding-left: env(safe-area-inset-left, 0px);
+    padding-left: var(--safe_area_left, 0px);
 }
 
 .brand_identity {
@@ -178,8 +178,8 @@
     right: 0;
     left: 0;
     box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
+    padding-top: var(--safe_area_top, 0px);
+    padding-right: var(--safe_area_right, 0px);
 }
 
 .navbar_actions {
@@ -290,7 +290,7 @@
 /* A wide window in landscape on a phone keeps the rail and the page card out of the notch and the rounded corners */
 @media only screen and (min-width: 840px) {
     .container {
-        padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+        padding: 0 var(--safe_area_right, 0px) 0 var(--safe_area_left, 0px);
     }
 }
 
@@ -307,7 +307,7 @@
     }
     /* The dark chrome of the workbook is the top of the window, expanded overlays stay below it like below the stripe */
     :root:has([data-workbook-chrome]) {
-        --nav_bar_top_height: calc(44px + env(safe-area-inset-top, 0px));
+        --nav_bar_top_height: calc(44px + var(--safe_area_top, 0px));
     }
     .container:has([data-workbook-bar]) > .top_bar,
     .container:has([data-workbook-bar]) > nav {

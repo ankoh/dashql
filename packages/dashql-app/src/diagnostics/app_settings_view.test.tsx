@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from './app_settings_view.js';
-import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
+import { AppConfigProvider, useAppConfig, useAppReconfigure, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider, useAppFlavor } from '../config/flavor_provider.js';
 import { DASHQL_FLAVOR, FLAVORS, type AppFlavor } from '../config/flavors.js';
 import { LoggerProvider, useLogger } from '../host/logger_provider.js';
@@ -23,12 +23,14 @@ describe('AppSettings', () => {
     let restart: ReturnType<typeof vi.fn<() => Promise<void>>>;
     let onClose: ReturnType<typeof vi.fn<() => void>>;
     let config: AppConfig | null;
+    let reconfigure: ReturnType<typeof useAppReconfigure> | null;
     let flavor: AppFlavor;
     let logger: Logger;
     let confirmFinishedSetup: ReturnType<typeof vi.fn<(confirmed: boolean) => void>>;
 
     function Capture() {
         config = useAppConfig();
+        reconfigure = useAppReconfigure();
         flavor = useAppFlavor();
         logger = useLogger();
         return null;
@@ -74,6 +76,7 @@ describe('AppSettings', () => {
         restart = vi.fn<() => Promise<void>>(async () => {});
         onClose = vi.fn<() => void>();
         config = null;
+        reconfigure = null;
         confirmFinishedSetup = vi.fn<(confirmed: boolean) => void>();
     });
 
@@ -90,7 +93,6 @@ describe('AppSettings', () => {
         const initial = { ...config!.settings };
 
         const toggles: [string, keyof NonNullable<AppConfig['settings']>][] = [
-            ['Mac Window Layout', 'macWindowLayout'],
             ['Cloud', 'cloudEnabled'],
             ['File Attachments', 'experimental_file_attachments'],
             ['Script Debug Mode', 'scriptDebugMode'],
@@ -108,6 +110,24 @@ describe('AppSettings', () => {
         }
         // The other settings stay
         expect(config!.settings).toMatchObject(initial);
+    });
+
+    it('switches the window layout, the former switch of the macOS layout reads as macOS', async () => {
+        await render();
+        expect(segments('app-setting-window-layout').map(b => b.textContent)).toEqual(['Browser', 'macOS', 'iPhone']);
+        expect(selectedSegment('app-setting-window-layout')).toBe('Browser');
+        act(() => segment('app-setting-window-layout', 'iPhone').click());
+        expect(config!.settings?.windowLayout).toBe('iphone');
+        expect(selectedSegment('app-setting-window-layout')).toBe('iPhone');
+        act(() => segment('app-setting-window-layout', 'Browser').click());
+        expect(config!.settings?.windowLayout).toBeUndefined();
+
+        act(() => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, macWindowLayout: true } }));
+        expect(selectedSegment('app-setting-window-layout')).toBe('macOS');
+        act(() => segment('app-setting-window-layout', 'iPhone').click());
+        expect(config!.settings?.windowLayout).toBe('iphone');
+        expect(config!.settings?.macWindowLayout).toBeUndefined();
+        act(() => segment('app-setting-window-layout', 'Browser').click());
     });
 
     it('switches the keyword case and the minimum log level', async () => {

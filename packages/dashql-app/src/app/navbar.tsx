@@ -15,7 +15,7 @@ import { useVersionCheck } from '../host/version/version_check.js';
 import { useLocation } from 'react-router-dom';
 import { FlavorLogo, useAppFlavor } from '../config/flavor_provider.js';
 import { NavRail, useNavRailWide } from './nav_rail.js';
-import { useMacWindowLayout } from './mac_window_layout.js';
+import { IPhoneStandIns, useWindowLayout } from './window_layout.js';
 import { useColorSchemeToggle } from '../config/color_scheme.js';
 import { useOpenGreeter } from '../workbook/workbook_creation.js';
 
@@ -199,14 +199,15 @@ const TrafficLightPlaceholders = () => (
 
 /// The navbar is a rail of pages left of the page card below a dark stripe that holds the brand on the left and the overlays on the right.
 /// On the desktop app on macOS, the brand follows the traffic lights.
-/// The Mac Window Layout setting shows them in the browser.
+/// The Window Layout setting shows them in the browser, or the status bar and the home indicator of an iPhone.
 /// The stripe comes after the page in the DOM, so that no-drag content scrolled behind it does not cut holes into its drag region, see docs/design/electron.md.
 export function NavBarContainer(props: { children: React.ReactElement }) {
     const logger = useLogger();
     const location = useLocation();
     const route = useRouteContext();
     const macHost = isMacDesktopHost();
-    const isMac = useMacWindowLayout();
+    const windowLayout = useWindowLayout();
+    const isMac = windowLayout === 'mac';
     const [railWide] = useNavRailWide();
 
     React.useEffect(() => {
@@ -224,6 +225,7 @@ export function NavBarContainer(props: { children: React.ReactElement }) {
                 <NavBarActions workbookId={route.workbookId} />
             </header>
             {isMac && !macHost && <TrafficLightPlaceholders />}
+            {windowLayout === 'iphone' && <IPhoneStandIns />}
         </div>
     );
 }

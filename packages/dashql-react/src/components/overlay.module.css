@@ -132,7 +132,7 @@
         max-height: calc(100dvh - var(--nav_bar_top_height, 0px) - var(--nav_bar_bottom_height, 0px) - var(--keyboard_inset, 0px));
         border-width: 0;
         border-radius: var(--border_radius) var(--border_radius) 0 0;
-        padding-bottom: max(0px, env(safe-area-inset-bottom, 0px) - var(--nav_bar_bottom_height, 0px));
+        padding-bottom: max(0px, var(--safe_area_bottom, 0px) - var(--nav_bar_bottom_height, 0px));
         box-sizing: border-box;
     }
 }

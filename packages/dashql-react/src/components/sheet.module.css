@@ -70,7 +70,7 @@
         grid-template-rows: 14px auto minmax(0, 1fr);
         border-width: 1px 0 0;
         border-radius: 16px 16px 0 0;
-        padding-bottom: max(0px, env(safe-area-inset-bottom, 0px) - var(--nav_bar_bottom_height, 0px));
+        padding-bottom: max(0px, var(--safe_area_bottom, 0px) - var(--nav_bar_bottom_height, 0px));
         animation-name: sheet-in-bottom;
     }
 

@@ -3,14 +3,14 @@
    --covered_bottom). The terminal pads its own bottom (--shell_inset_bottom), so it goes on behind the address bar
    and the keyboard. Safari tints its bars after the color of a fixed element at the edges of the window. */
 .root {
-    --shell_inset_bottom: max(var(--covered_bottom, 0px), env(safe-area-inset-bottom, 0px));
+    --shell_inset_bottom: max(var(--covered_bottom, 0px), var(--safe_area_bottom, 0px));
     position: fixed;
     inset: 0;
     display: grid;
     grid-template-rows: 40px minmax(0, 1fr);
     box-sizing: border-box;
-    padding: calc(var(--covered_top, 0px) + env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px) 0
-        env(safe-area-inset-left, 0px);
+    padding: calc(var(--covered_top, 0px) + var(--safe_area_top, 0px)) var(--safe_area_right, 0px) 0
+        var(--safe_area_left, 0px);
     background: var(--background);
     background-color: var(--chrome_bg_100);
 }
