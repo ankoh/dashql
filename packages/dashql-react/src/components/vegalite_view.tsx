@@ -218,21 +218,17 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
             if (disposed) return;
             // The charts of the app share a theme and the embed options, e.g. the CSP-safe expression interpreter
             const colors = resolveChartColors();
-            const options = createEmbedOptions(colors, expressionInterpreter);
             const config = (props.config ?? createVegaLiteConfig)(colors);
-            return embed(el, runtimeSpec, {
-                ...options,
-                patch: compiledSpec => {
-                    const stableScales = injectVegaStableScaleDomains(withoutWindowResize(compiledSpec));
-                    stableScaleDomains = stableScales.domains;
-                    return stableScales.spec;
-                },
-                // `mark.tooltip: true` makes Vega-Lite derive a tooltip from each mark's encoded
-                // fields; vega-embed installs the vega-tooltip handler by default, so hovering a
-                // mark shows its data. Applied via config so it covers every mark without editing
-                // the generated spec.
-                config: { ...config, mark: { ...config.mark, tooltip: true } },
-            });
+            // `mark.tooltip: true` makes Vega-Lite derive a tooltip from each mark's encoded
+            // fields; vega-embed installs the vega-tooltip handler by default, so hovering a
+            // mark shows its data. Applied via config so it covers every mark without editing
+            // the generated spec.
+            const tooltipConfig = { ...config, mark: { ...config.mark, tooltip: true } };
+            return embed(el, runtimeSpec, createEmbedOptions(colors, expressionInterpreter, tooltipConfig, compiledSpec => {
+                const stableScales = injectVegaStableScaleDomains(withoutWindowResize(compiledSpec));
+                stableScaleDomains = stableScales.domains;
+                return stableScales.spec;
+            }));
         }).then(result => {
             if (!result) return;
             perfMarks.end('render:visEmbed', embedStarted, embedDetail);

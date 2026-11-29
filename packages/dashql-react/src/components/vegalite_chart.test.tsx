@@ -62,6 +62,18 @@ describe('VegaLiteChart', () => {
         expect(container.querySelector('[data-dataset-rows]')?.getAttribute('data-dataset-rows')).toBe('2');
     }, 20_000);
 
+    it('fits the chart to its element when the element resizes and the window keeps its size', async () => {
+        const views: (View | null)[] = [];
+        await renderChart({ rows: [{ t: 1, v: 1 }] }, { windowEnd: 10 }, view => views.push(view));
+        await vi.waitFor(() => expect(container.querySelector('[data-state="ready"]')).not.toBeNull(), { timeout: 10_000 });
+        const view = views[0]!;
+        const width = view.width();
+        expect(width).toBeGreaterThan(0);
+        // The resize observer of the container of the view fits it, the component doesn't follow the size
+        container.style.width = '300px';
+        await vi.waitFor(() => expect(view.width()).toBeLessThan(width - 50), { timeout: 10_000 });
+    }, 20_000);
+
     it('builds the theme from the color tokens of the app', () => {
         const colors = resolveChartColors();
         expect(colors.categorical.length).toBeGreaterThan(1);

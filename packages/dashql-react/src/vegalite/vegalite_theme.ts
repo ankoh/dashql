@@ -120,20 +120,23 @@ export function createVegaLitePreviewConfig(colors: ChartColors): Config {
 export const VEGA_TOOLTIP_THEME = 'dashql';
 
 /// The embed options of all charts of the app.
-/// The canvas renderer draws many marks fast, the expression interpreter avoids the eval that CSP forbids.
+/// The canvas renderer draws many marks fast, the expression interpreter avoids the eval that CSP forbids. The config
+/// is the one of all charts by default, a patch of the compiled spec starts with `withoutWindowResize`.
 export function createEmbedOptions(
     colors: ChartColors,
     expressionInterpreter: EmbedOptions['expr'],
+    config: Config = createVegaLiteConfig(colors),
+    patch: (spec: VegaSpec) => VegaSpec = withoutWindowResize,
 ): EmbedOptions {
     return {
         actions: false,
         renderer: 'canvas',
         ast: true,
         expr: expressionInterpreter,
-        config: createVegaLiteConfig(colors),
+        config,
         tooltip: { theme: VEGA_TOOLTIP_THEME },
         logLevel: VEGA_LOG_LEVEL_ERROR,
-        patch: withoutWindowResize,
+        patch,
     };
 }
 
