@@ -11,17 +11,17 @@ on:
                 type: boolean
                 default: false
             upload_native_packages:
-                description: Upload the Electron and Tauri packages for the desktop release, off for dev.dashql.app
+                description: Upload the Electron and Tauri packages for the desktop release
                 required: false
                 type: boolean
                 default: true
             npm_tag:
-                description: The dist-tag of the npm packages, it names their version (bazel/versioning.bzl), empty when not published
+                description: The channel of the run, the dist-tag of the npm packages and the desktop channel, it names the version (bazel/versioning.bzl), empty when not published
                 required: false
                 type: string
                 default: ''
 
-# The dist-tag names the version of the npm packages in every job that runs Bazel (bazel/versioning.bzl)
+# The channel names the version of the build in every job that runs Bazel (bazel/versioning.bzl)
 env:
     DASHQL_NPM_TAG: ${{ inputs.npm_tag }}
 
@@ -421,9 +421,12 @@ jobs:
                       --run_env=MACOS_UPDATE_SIGNING_KEY \
                       --run_env=MACOS_UPDATE_SIGNING_SECRET \
                       //packages/dashql-tauri:mac_package
+                  # DashQL.app, or DashQL Dev.app for a version of the channel dev
                   if [[ -n "${CSC_NAME:-}" ]]; then
-                      codesign --verify --strict --deep ./dist/tauri/DashQL.app
-                      spctl --assess --type execute ./dist/tauri/DashQL.app
+                      for APP in ./dist/tauri/*.app; do
+                          codesign --verify --strict --deep "${APP}"
+                          spctl --assess --type execute "${APP}"
+                      done
                   fi
 
             - name: Remove the keychain
@@ -434,7 +437,7 @@ jobs:
                       security delete-keychain "${DASHQL_SIGNING_KEYCHAIN}"
                   fi
 
-            # The folder DashQL.app stays: the dmg and the archives hold it
+            # The folder of the app stays: the dmg and the archives hold it
             - name: Upload the Tauri package
               if: inputs.upload_native_packages
               uses: actions/upload-artifact@v7

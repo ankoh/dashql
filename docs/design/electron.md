@@ -170,14 +170,24 @@ on macOS runners, signed on pushes to main and on tags. Setup is in `docs/misc/b
 - mutable manifests at `channels/<channel>/macos/<arch>/latest-mac.yml` with `no-cache`, uploaded last, with
   absolute artifact URLs.
 
-The workflow names the channel with `--channel`: a push to main publishes to latest, a tag to stable, and a release
-moves only its own channel. A tag on an older commit therefore leaves latest at the tip of main. The version comes from
-the update manifests of the artifacts, so a tag pushed after the build does not change what a run publishes. When main
-builds a commit that is already tagged, its publish uploads nothing and leaves that version to the run of the tag.
+The workflow names the channel with `--channel`: a push to main publishes to latest, a tag to stable, a push to the
+pointer dev to dev, and a release moves only its own channel. A tag on an older commit therefore leaves latest at the
+tip of main. The channel is part of the version (`bazel/versioning.bzl`), its first prerelease identifier: `0.0.20` is
+stable, `0.0.21-latest.125.ged768a7d4` latest, `0.0.21-dev.125.ged768a7d4` dev, the same version as on npm. Prereleases
+carry the commit, so main, dev and a tag never share a folder `releases/<version>/`, and pack refuses a version of
+another channel. The version comes from the update manifests of the artifacts (the Tauri feed for dev), so a tag pushed
+after the build does not change what a run publishes.
 
-`pack vacuum` removes expired versions (`--keep-stable 100 --keep-latest 10`), but never one that a file below
-`channels/` points to (`latest-mac.yml`, `handoff-mac.yml`, `latest.json`, the metadata): it reads them first, and a
-file it can't read stops it before it deletes anything. The pinned versions come on top of the ones kept.
+The channel dev is DashQL Dev, the Tauri host on its own (`packages/dashql-tauri/src/edition.rs`): no Electron app, no
+handoff, the feed `channels/dev/macos/latest.json` and the pointer `dev.json`. dev can move to any commit, also back, so
+its versions are not ordered by time: publish.yml publishes only the commit that dev points to (`tip_branch`, as main),
+and DashQL Dev installs whatever version its feed names, also an older one, on a storage of its own.
+
+`pack vacuum` keeps the most recently published versions of each channel (`--keep-stable 100 --keep-latest 10
+--keep-dev 10`), by the newest `LastModified` of their objects in the listing, and removes the others. It never removes
+one that a file below `channels/` points to (`latest-mac.yml`, `handoff-mac.yml`, `latest.json`, the metadata): it
+reads them first, and a file it can't read stops it before it deletes anything. The pinned versions come on top of the
+ones kept. The prereleases of main from before the channel was part of the version, `0.0.20-dev.125`, count as dev.
 
 The updater (`src/updater.ts`) reads the feed of its channel (`src/update_feed.ts`), downloads only on request, and can
 switch between stable and latest. Before each check it asks for `handoff-mac.yml` beside `latest-mac.yml` with a HEAD

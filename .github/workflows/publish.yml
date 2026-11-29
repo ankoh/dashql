@@ -7,7 +7,9 @@ on:
                 required: true
                 type: string
             channel:
-                description: The release channel of the desktop release (Electron and Tauri), stable or latest
+                description: >-
+                    The release channel of the desktop release: stable or latest (Electron and Tauri), or dev (the Tauri
+                    host only, DashQL Dev). It is the channel of the version of the build (bazel/versioning.bzl)
                 required: true
                 type: string
             publish_latest_pages:
@@ -23,14 +25,17 @@ on:
                 type: boolean
                 default: false
             publish_desktop_release:
-                description: Publish the desktop release of the channel, off for dev.dashql.app
+                description: Publish the desktop release of the channel
                 required: false
                 type: boolean
                 default: true
-            require_tip:
+            tip_branch:
+                description: >-
+                    Publish only while the commit is the tip of this branch (main or dev), empty for a tag. dev is a
+                    pointer that can move back: its feed follows the last push, never an older build that finishes later
                 required: false
-                type: boolean
-                default: false
+                type: string
+                default: 
             handoff_electron:
                 description: >-
                     Hand off the Electron apps of the channel to the Tauri host: they copy their storage and update to
@@ -49,27 +54,27 @@ concurrency:
 
 jobs:
     tip:
-        name: Gate latest main
-        # An older commit must not overwrite a newer one, not even when its build finishes later or is re-run
+        name: Gate the tip of the branch
+        # An older push must not overwrite a newer one, not even when its build finishes later or is re-run
         runs-on: ubuntu-26.04
         permissions:
             contents: read
         outputs:
             publish: ${{ steps.check.outputs.publish }}
         steps:
-            - name: Compare the commit with the tip of main
+            - name: Compare the commit with the tip of the branch
               id: check
               env:
                   GH_TOKEN: ${{ github.token }}
                   COMMIT: ${{ inputs.commit }}
-                  REQUIRE_TIP: ${{ inputs.require_tip }}
+                  TIP_BRANCH: ${{ inputs.tip_branch }}
               run: |
-                  if [[ "${REQUIRE_TIP}" != "true" ]]; then
+                  if [[ -z "${TIP_BRANCH}" ]]; then
                       echo "publish=true" >> "${GITHUB_OUTPUT}"
                       exit 0
                   fi
-                  TIP="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-                  echo "tip of main: ${TIP}, this commit: ${COMMIT}"
+                  TIP="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TIP_BRANCH}" --jq .sha)"
+                  echo "tip of ${TIP_BRANCH}: ${TIP}, this commit: ${COMMIT}"
                   if [[ "${TIP}" == "${COMMIT}" ]]; then
                       echo "publish=true" >> "${GITHUB_OUTPUT}"
                   else
@@ -99,7 +104,7 @@ jobs:
                   path: ${{ runner.temp }}/npm
 
             # A version that is on npm already is the same build (the version carries the dist-tag and the commit), a
-            # re-run skips it. The build names the version after the dist-tag (npm_tag of build_trusted.yml,
+            # re-run skips it. The build names the version after its channel (npm_tag of build_trusted.yml,
             # bazel/versioning.bzl) and the dist-tag is read back from it: 0.0.20-latest.125.ged768a7d4 is latest,
             # 0.0.20-dev.125.ged768a7d4 dev, 0.0.19 stable. @akohn/dashql goes first, @akohn/dashql-react takes it as a
             # peer of the same version. The artifact keeps the folders of the archives under bazel-bin/packages.
@@ -138,12 +143,15 @@ jobs:
                   ref: ${{ inputs.commit || github.sha }}
                   fetch-depth: 0
 
+            # The channel dev has no Electron app
             - uses: actions/download-artifact@v8
+              if: inputs.channel != 'dev'
               with:
                   name: dashql_macos_electron_arm64
                   path: ${{ runner.temp }}/artifacts/electron/arm64
 
             - uses: actions/download-artifact@v8
+              if: inputs.channel != 'dev'
               with:
                   name: dashql_macos_electron_x86_64
                   path: ${{ runner.temp }}/artifacts/electron/x64
@@ -169,17 +177,31 @@ jobs:
                   CHANNEL: ${{ inputs.channel }}
                   HANDOFF_ELECTRON: ${{ inputs.handoff_electron }}
               run: |
-                  ARM64="${{ runner.temp }}/artifacts/electron/arm64"
-                  X64="${{ runner.temp }}/artifacts/electron/x64"
-                  ARM64_MANIFESTS=("$ARM64"/*-mac.yml)
-                  X64_MANIFESTS=("$X64"/*-mac.yml)
-                  if [[ ${#ARM64_MANIFESTS[@]} -ne 1 || ! -f "${ARM64_MANIFESTS[0]}" ]]; then
-                      printf 'expected one arm64 update manifest, found: %s\n' "${ARM64_MANIFESTS[*]}" >&2
-                      exit 1
-                  fi
-                  if [[ ${#X64_MANIFESTS[@]} -ne 1 || ! -f "${X64_MANIFESTS[0]}" ]]; then
-                      printf 'expected one x64 update manifest, found: %s\n' "${X64_MANIFESTS[*]}" >&2
-                      exit 1
+                  # dev is DashQL Dev, the Tauri host alone (packages/dashql-tauri/src/edition.rs)
+                  ELECTRON_ARGS=()
+                  if [[ "${CHANNEL}" != "dev" ]]; then
+                      ARM64="${{ runner.temp }}/artifacts/electron/arm64"
+                      X64="${{ runner.temp }}/artifacts/electron/x64"
+                      ARM64_MANIFESTS=("$ARM64"/*-mac.yml)
+                      X64_MANIFESTS=("$X64"/*-mac.yml)
+                      if [[ ${#ARM64_MANIFESTS[@]} -ne 1 || ! -f "${ARM64_MANIFESTS[0]}" ]]; then
+                          printf 'expected one arm64 update manifest, found: %s\n' "${ARM64_MANIFESTS[*]}" >&2
+                          exit 1
+                      fi
+                      if [[ ${#X64_MANIFESTS[@]} -ne 1 || ! -f "${X64_MANIFESTS[0]}" ]]; then
+                          printf 'expected one x64 update manifest, found: %s\n' "${X64_MANIFESTS[*]}" >&2
+                          exit 1
+                      fi
+                      ELECTRON_ARGS=(
+                          --macos-arm64-dmg-path "$ARM64"/DashQL-*-arm64.dmg
+                          --macos-arm64-zip-path "$ARM64"/DashQL-*-arm64.zip
+                          --macos-arm64-zip-blockmap-path "$ARM64"/DashQL-*-arm64.zip.blockmap
+                          --macos-arm64-update-manifest-path "${ARM64_MANIFESTS[0]}"
+                          --macos-x64-dmg-path "$X64"/DashQL-*-x64.dmg
+                          --macos-x64-zip-path "$X64"/DashQL-*-x64.zip
+                          --macos-x64-zip-blockmap-path "$X64"/DashQL-*-x64.zip.blockmap
+                          --macos-x64-update-manifest-path "${X64_MANIFESTS[0]}"
+                      )
                   fi
                   # Tauri reads channels/<channel>/macos/latest.json. With the handoff enabled, Electron also reads
                   # handoff-mac.yml and the download links offer Tauri; latest-mac.yml stays with Electron for older
@@ -194,20 +216,16 @@ jobs:
                   elif [[ "${HANDOFF_ELECTRON}" == "true" ]]; then
                       echo "::error::the handoff needs the signed Tauri package, it has no feed"
                       exit 1
+                  elif [[ "${CHANNEL}" == "dev" ]]; then
+                      echo "::error::the channel dev needs the signed Tauri package, it has no feed"
+                      exit 1
                   else
                       echo "::warning::the Tauri package has no feed, it was not signed: publishing Electron only"
                   fi
                   bazel run --config=release //tools/pack:pack -- publish \
                       --channel "${CHANNEL}" \
                       --source-dir "${{ github.workspace }}" \
-                      --macos-arm64-dmg-path "$ARM64"/DashQL-*-arm64.dmg \
-                      --macos-arm64-zip-path "$ARM64"/DashQL-*-arm64.zip \
-                      --macos-arm64-zip-blockmap-path "$ARM64"/DashQL-*-arm64.zip.blockmap \
-                      --macos-arm64-update-manifest-path "${ARM64_MANIFESTS[0]}" \
-                      --macos-x64-dmg-path "$X64"/DashQL-*-x64.dmg \
-                      --macos-x64-zip-path "$X64"/DashQL-*-x64.zip \
-                      --macos-x64-zip-blockmap-path "$X64"/DashQL-*-x64.zip.blockmap \
-                      --macos-x64-update-manifest-path "${X64_MANIFESTS[0]}" \
+                      "${ELECTRON_ARGS[@]}" \
                       "${TAURI_ARGS[@]}"
 
             - name: Remove expired desktop releases from R2
@@ -219,7 +237,8 @@ jobs:
               run: |
                   bazel run --config=release //tools/pack:pack -- vacuum \
                       --keep-stable 100 \
-                      --keep-latest 10
+                      --keep-latest 10 \
+                      --keep-dev 10
 
     pages_deploy:
         name: dashql.app

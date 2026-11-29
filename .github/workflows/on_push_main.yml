@@ -30,7 +30,7 @@ jobs:
         with:
             commit: ${{ github.sha }}
             channel: latest
-            require_tip: true
+            tip_branch: main
             handoff_electron: true
         needs:
             - build

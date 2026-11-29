@@ -14,8 +14,9 @@ jobs:
         with:
             commit: ${{ github.sha }}
             npm_tag: dev
-            # The Electron packages are built and tested but not uploaded, publish skips the Electron release
-            upload_native_packages: false
+            # The Tauri host is signed and has the feed of its updater, it is DashQL Dev (bazel/versioning.bzl,
+            # packages/dashql-tauri/src/edition.rs). The Electron packages are built and uploaded, publish skips them
+            signed: true
         secrets: inherit
 
     publish:
@@ -23,10 +24,11 @@ jobs:
         uses: ./.github/workflows/publish.yml
         with:
             commit: ${{ github.sha }}
-            # No Electron release is published from dev, the channel is unused
-            channel: latest
+            # DashQL Dev, the Tauri host alone: channels/dev/macos/latest.json and dev.json of get.dashql.app
+            channel: dev
+            # Only the commit that dev points to: the feed follows the last push, also back to an older commit
+            tip_branch: dev
             publish_latest_pages: false
-            publish_desktop_release: false
             publish_dev_pages: true
         needs:
             - build
