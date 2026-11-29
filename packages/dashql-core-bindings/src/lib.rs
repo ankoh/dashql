@@ -587,22 +587,6 @@ impl ScriptSession {
         })
     }
 
-    /// A session whose script takes an entry id that the catalogs of the module allocated before
-    #[wasm_bindgen(js_name = withEntryId)]
-    pub fn with_entry_id(catalog: &Catalog, offset_unit: u8, entry_id: u32) -> Result<ScriptSession, JsError> {
-        let session = CoreScriptSession::with_entry_id(
-            &catalog.inner.borrow(),
-            dashql_buffers::editor::EditorOffsetUnit(offset_unit),
-            entry_id,
-        )
-        .map_err(js_error)?;
-        Ok(ScriptSession {
-            catalog: catalog.inner.clone(),
-            inner: Rc::new(RefCell::new(session)),
-            read_only: catalog.read_only,
-        })
-    }
-
     #[wasm_bindgen(js_name = catalogEntryId)]
     pub fn catalog_entry_id(&self) -> u32 {
         self.inner.borrow().catalog_entry_id()
@@ -1606,86 +1590,6 @@ pub(crate) fn pack_inputs(core: &dashql_core_runtime::planner::SessionPlanReques
         let mut out = dashql_buffers::execution::SessionInputsT::default();
         out.inputs = Some(inputs.inputs.iter().map(pack_session_input).collect());
         finish!(out)
-    }
-}
-
-/// The table parameters of a session (`table_parameters::TableParameters`)
-#[wasm_bindgen]
-pub struct TableParameters {
-    /// The published table parameters
-    current: RefCell<Option<std::sync::Arc<dashql_core::table_parameters::TableParameters>>>,
-}
-
-#[wasm_bindgen]
-impl TableParameters {
-    #[wasm_bindgen(constructor)]
-    pub fn new() -> TableParameters {
-        TableParameters { current: RefCell::new(None) }
-    }
-
-    /// Derive the table parameters from the analyses of the scripts and the attachments of a request and give them to
-    /// the sessions of the scripts. Returns the indexes of the scripts whose analysis is outdated by them, every script
-    /// if they changed. A script whose analysis lags behind its text keeps its previous result.
-    pub fn publish(&self, request: &SessionPlanRequest) -> Vec<u32> {
-        use dashql_core::table_parameters::TableParameters as CoreResults;
-        let previous = self.current.borrow().clone();
-        let derived = {
-            let sessions: Vec<_> = request.scripts.iter().map(|(_, _, session, _)| session.borrow()).collect();
-            let inputs: Vec<(&str, Option<&dashql_core::analyzer::AnalyzedScript>)> = request
-                .scripts
-                .iter()
-                .zip(&sessions)
-                .map(|((name, _, _, _), session)| {
-                    let script = session.script();
-                    (name.as_str(), script.current_analysis().map(|(_, _, analyzed)| analyzed.as_ref()))
-                })
-                .collect();
-            let attachments: Vec<_> = request
-                .attachments
-                .iter()
-                .map(|(name, _, _, columns)| dashql_core::table_parameters::TableParameterAttachment {
-                    name,
-                    columns: columns.as_deref(),
-                })
-                .collect();
-            CoreResults::derive(&inputs, &attachments, previous.as_deref())
-        };
-        let results = match previous {
-            Some(previous) if previous.same_as(&derived) => previous,
-            _ => std::sync::Arc::new(derived),
-        };
-        *self.current.borrow_mut() = Some(results.clone());
-        let mut outdated = Vec::new();
-        for (i, (_, _, session, _)) in request.scripts.iter().enumerate() {
-            let mut session = session.borrow_mut();
-            let attached =
-                session.script().table_parameters.as_ref().is_some_and(|r| std::sync::Arc::ptr_eq(r, &results));
-            if !attached {
-                session.set_table_parameters(Some(results.clone()));
-                // An analysis without table parameters reads no results
-                if !session.script().table_parameters_current() {
-                    outdated.push(i as u32);
-                }
-            }
-        }
-        outdated
-    }
-
-    /// Give the published table parameters to a session that is no script of the session, e.g. a draft
-    pub fn attach(&self, session: &ScriptSession) -> bool {
-        let Some(results) = self.current.borrow().clone() else { return false };
-        let mut session = session.inner.borrow_mut();
-        if session.script().table_parameters.as_ref().is_some_and(|r| std::sync::Arc::ptr_eq(r, &results)) {
-            return false;
-        }
-        session.set_table_parameters(Some(results));
-        !session.script().table_parameters_current()
-    }
-}
-
-impl Default for TableParameters {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

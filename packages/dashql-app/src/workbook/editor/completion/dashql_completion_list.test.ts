@@ -8,6 +8,8 @@ import { DashQLCompletionListPlugin } from './dashql_completion_list.js';
 import { DashQLCompletionHintPlugin } from './dashql_completion_hint.js';
 import { DashQLCompletionAbortEffect, DashQLProcessorPlugin, DashQLUpdateEffect } from '../dashql_processor.js';
 import * as styles from './completion_list.module.css';
+import { analyzeWorkbook, testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
+import { newDefaultHyperWasmConnection } from '@akohn/dashql/platform/connections/connection_params';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -195,14 +197,22 @@ describe('DashQLCompletionListPlugin', () => {
     });
 
     it('keeps the badge of a selected table parameter', async () => {
-        const registry = dql.createTableParameters();
-        editorAt('select * from :sal', dql.createCatalog(), 'sales', session => {
-            const sales = { name: 'sales', file: 'sales.parquet', stamp: '1', columns: ['region'] };
-            registry.publish([{ name: 'editor', session }], [sales]);
-        });
-        await waitForSelected();
-        expect(selected().querySelector(`.${styles.candidate_icon}`)?.textContent).toBe(':');
-        expect(paneDetail()).toBe('1 column');
+        // The editor takes the table parameters of a workbook with the script sales.sql
+        const runtime = testRuntime(dql);
+        try {
+            runtime.createConnection(newDefaultHyperWasmConnection(), 'embedded');
+            const workbookId = runtime.createWorkbook('embedded', 'Sales', false).workbookId;
+            runtime.dispatch({ workbook: workbookId }, { kind: 'createScript', value: { text: 'select 1 as region', base: 'sales' } });
+            analyzeWorkbook(runtime, workbookId);
+            editorAt('select * from :sal', dql.createCatalog(), 'sales', session => {
+                expect(runtime.attachTableParameters(workbookId, session)).toBe(true);
+            });
+            await waitForSelected();
+            expect(selected().querySelector(`.${styles.candidate_icon}`)?.textContent).toBe(':');
+            expect(paneDetail()).toBe('1 column');
+        } finally {
+            await runtime.destroy();
+        }
     });
 
     it('keeps its place when the hints insert text before the target', async () => {

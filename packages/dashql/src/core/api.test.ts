@@ -229,48 +229,6 @@ describe('DashQL planner', () => {
         }
     });
 
-    it('publishes the results of scripts that table parameters read', () => {
-        const catalog = dql!.createCatalog();
-        const results = dql!.createTableParameters();
-        try {
-            const foo = prepare(catalog, 'select 1 as amount');
-            const bar = prepare(catalog, 'select f.amount from :foo f');
-            const scripts = [{ name: 'foo', session: foo }, { name: 'bar', session: bar }];
-            expect(results.publish(scripts)).toEqual([1]);
-            // The analysis of bar resolves the column through the result of foo
-            const columns = bar.analyze().semanticSpans.filter(span =>
-                span.kind === dashql.buffers.editor.EditorSemanticReferenceKind.COLUMN);
-            expect(columns.map(span => span.resolution)).toEqual([dashql.buffers.editor.EditorSemanticResolution.RESOLVED]);
-            // Unchanged results outdate nothing
-            foo.analyze();
-            expect(results.publish(scripts)).toEqual([]);
-            for (const session of [foo, bar]) session.destroy();
-        } finally {
-            results.destroy();
-            catalog.destroy();
-        }
-    });
-
-    it('publishes the columns of attachments that table parameters read', () => {
-        const catalog = dql!.createCatalog();
-        const registry = dql!.createTableParameters();
-        try {
-            const bar = prepare(catalog, 'select s.region from :sales s');
-            const scripts = [{ name: 'bar', session: bar }];
-            const sales = { name: 'sales', file: 'sales.parquet', stamp: '1', columns: ['region'] };
-            expect(registry.publish(scripts, [sales])).toEqual([0]);
-            const columns = bar.analyze().semanticSpans.filter(span =>
-                span.kind === dashql.buffers.editor.EditorSemanticReferenceKind.COLUMN);
-            expect(columns.map(span => span.resolution)).toEqual([dashql.buffers.editor.EditorSemanticResolution.RESOLVED]);
-            // Another stamp with the same columns outdates nothing
-            expect(registry.publish(scripts, [{ ...sales, stamp: '2' }])).toEqual([]);
-            bar.destroy();
-        } finally {
-            registry.destroy();
-            catalog.destroy();
-        }
-    });
-
     it('rejects foreign, destroyed, null, and non-session inputs before entering native code', () => {
         const catalog = dql!.createCatalog();
         const session = prepare(catalog, 'select 1');
@@ -328,26 +286,6 @@ describe('DashQL editor sessions', () => {
         expect(a.getCatalogEntryId()).not.toBe(b.getCatalogEntryId());
         b.destroy();
         a.destroy();
-        second.destroy();
-        first.destroy();
-    });
-
-    it('moves a script session into another catalog under its entry id', () => {
-        const first = dql!.createCatalog();
-        const second = dql!.createCatalog();
-        const original = dql!.createScriptSession(first);
-        const entryId = original.getCatalogEntryId();
-        original.replaceText(0n, 'create table foo(a int)');
-        original.analyze();
-        original.loadIntoCatalog();
-        // The entry id is in use in the first catalog
-        expect(() => dql!.createScriptSessionWithEntryId(first, entryId)).toThrow();
-        // An id that no catalog allocated is refused
-        expect(() => dql!.createScriptSessionWithEntryId(second, 0xFFFFFF)).toThrow();
-        const moved = dql!.createScriptSessionWithEntryId(second, entryId);
-        expect(moved.getCatalogEntryId()).toBe(entryId);
-        moved.destroy();
-        original.destroy();
         second.destroy();
         first.destroy();
     });

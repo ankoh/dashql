@@ -374,11 +374,6 @@
       "types": "./dist/platform/web_http_client.d.ts",
       "import": "./dist/platform/web_http_client.js"
     },
-    "./platform/workbook/attachment_mounts": {
-      "@akohn/source": "./src/platform/workbook/attachment_mounts.ts",
-      "types": "./dist/platform/workbook/attachment_mounts.d.ts",
-      "import": "./dist/platform/workbook/attachment_mounts.js"
-    },
     "./platform/workbook/chart_config": {
       "@akohn/source": "./src/platform/workbook/chart_config.ts",
       "types": "./dist/platform/workbook/chart_config.d.ts",

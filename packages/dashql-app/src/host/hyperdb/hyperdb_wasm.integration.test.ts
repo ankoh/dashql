@@ -11,7 +11,6 @@ import { HyperDB as HyperDBEngine } from 'hyperdb-wasm';
 import { exportArrowTableAsParquet, PARQUET_EXPORT_DIRECTORY } from '@akohn/dashql/platform/hyperdb/hyperdb_parquet_export';
 import { createWorkbookResultFiles, RESULT_ROW_COLUMN, resultsMountPath } from '@akohn/dashql/platform/workbook/workbook_result_files';
 import { getOPFSRoot } from '@akohn/dashql/platform/opfs_root';
-import { AttachmentMounts } from '@akohn/dashql/platform/workbook/attachment_mounts';
 import { tableFromArrays, vectorFromArray } from '@akohn/dashql/platform/testing/arrow_fixtures';
 
 function toPlainObjects(table: arrow.Table): Record<string, unknown>[] {
@@ -350,31 +349,6 @@ describe('HyperDB embedded database integration', () => {
             if (path != null) await ignoreCleanupFailure(() => database!.removeExternalDirectory(path!));
             await ignoreCleanupFailure(() => root.removeEntry(name, { recursive: true }));
             await connection.close();
-        }
-    }, 60_000);
-
-    it('reads the columns of a workbook attachment through the mount of the workbook', async () => {
-        const root = await getOPFSRoot();
-        const workbooks = await root.getDirectoryHandle('workbooks', { create: true });
-        const workbookId = crypto.randomUUID();
-        const mounts = new AttachmentMounts();
-        const write = async (table: arrow.Table) => {
-            const bytes = await exportArrowTableAsParquet(database!, table);
-            const folder = await (await workbooks.getDirectoryHandle(workbookId, { create: true })).getDirectoryHandle('attachments', { create: true });
-            const writer = await (await folder.getFileHandle('sales.parquet', { create: true })).createWritable();
-            await writer.write(bytes as BlobPart);
-            await writer.close();
-        };
-        try {
-            await write(tableFromArrays({ region: ['eu'], amount: Int32Array.from([1]) }));
-            expect(await mounts.readColumns(database!, workbookId, 'sales.parquet')).toEqual(['region', 'amount']);
-            // A changed attachment is read again once the mount is marked stale
-            await write(tableFromArrays({ id: Int32Array.from([1]) }));
-            mounts.changed(workbookId);
-            expect(await mounts.readColumns(database!, workbookId, 'sales.parquet')).toEqual(['id']);
-        } finally {
-            await mounts.unmount(workbookId);
-            await ignoreCleanupFailure(() => workbooks.removeEntry(workbookId, { recursive: true }));
         }
     }, 60_000);
 

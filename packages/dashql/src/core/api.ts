@@ -18,7 +18,6 @@ export type DashQLBindings = Pick<
     | 'ScriptSession'
     | 'QueryProfile'
     | 'SessionPlanRequest'
-    | 'TableParameters'
     | 'collectSessionInputs'
     | 'inputLiteral'
     | 'textChange'
@@ -179,7 +178,6 @@ const EDITOR_UPDATE_TYPE = Symbol('EDITOR_UPDATE_TYPE');
 const SCRIPT_DIFF_TYPE = Symbol('SCRIPT_DIFF_TYPE');
 const SCRIPT_COMPILATION_TYPE = Symbol('SCRIPT_COMPILATION_TYPE');
 const SESSION_INPUTS_TYPE = Symbol('SESSION_INPUTS_TYPE');
-const TABLE_PARAMETERS_TYPE = Symbol('TABLE_PARAMETERS_TYPE');
 const FLAT_CATALOG_TYPE = Symbol('FLAT_CATALOG_TYPE');
 const FLAT_QUERY_PROFILE_TYPE = Symbol('FLAT_QUERY_PROFILE_TYPE');
 const QUERY_PROFILE_EVENTS_TYPE = Symbol('QUERY_PROFILE_EVENTS_TYPE');
@@ -302,18 +300,6 @@ export class DashQL {
         offsetUnit = buffers.editor.EditorOffsetUnit.UTF16_CODE_UNITS,
     ): DashQLScriptSession {
         const native = new this.bindings.ScriptSession(catalog.ptr.assertNotNull(), offsetUnit);
-        return new DashQLScriptSession(new Ptr(SCRIPT_SESSION_TYPE, this, native));
-    }
-
-    /// Create a script session that takes over the catalog entry id of a script session of another
-    /// catalog, e.g. when a script moves to another connection. The entry id must not be in use in
-    /// the catalog.
-    public createScriptSessionWithEntryId(
-        catalog: DashQLCatalog,
-        entryId: number,
-        offsetUnit = buffers.editor.EditorOffsetUnit.UTF16_CODE_UNITS,
-    ): DashQLScriptSession {
-        const native = this.bindings.ScriptSession.withEntryId(catalog.ptr.assertNotNull(), offsetUnit, entryId);
         return new DashQLScriptSession(new Ptr(SCRIPT_SESSION_TYPE, this, native));
     }
 
@@ -563,11 +549,6 @@ export class DashQL {
         return await this.bindings.Runtime.migrateStorage(root, log);
     }
 
-    /// Create the table parameters of a session, the tables that `:foo` in table position reads
-    public createTableParameters(): DashQLTableParameters {
-        return new DashQLTableParameters(new Ptr(TABLE_PARAMETERS_TYPE, this, new this.bindings.TableParameters()));
-    }
-
     /// Quote an identifier if it would not read back unquoted, e.g. the name of a script reference `:"foo-2"`
     public quoteIdentifier(text: string): string {
         return this.bindings.quoteIdentifier(text);
@@ -591,53 +572,6 @@ export class DashQL {
 }
 
 export const NULL_POINTER_EXCEPTION = new Error('tried to access a null pointer');
-
-/// A script of the table parameters of a session
-export interface TableParametersScript {
-    /// The script name, `foo` for `foo.sql`
-    name: string;
-    /// The script session
-    session: DashQLScriptSession;
-}
-
-/// The table parameters of a session: the tables that `:foo` in table position reads, the output columns of the
-/// scripts that are a single SELECT. The analyzer resolves columns through them and completion offers their names
-/// after `:`. See docs/design/script_references.md.
-export class DashQLTableParameters {
-    public readonly ptr: Ptr<typeof TABLE_PARAMETERS_TYPE, glue.TableParameters>;
-
-    public constructor(ptr: Ptr<typeof TABLE_PARAMETERS_TYPE, glue.TableParameters>) {
-        this.ptr = ptr;
-    }
-    public destroy(): void {
-        this.ptr.destroy();
-    }
-    /// Derive the table parameters from the analyses of the scripts and the attachments and give them to the sessions
-    /// of the scripts. Returns the indexes of the scripts whose analysis is outdated by them.
-    public publish(scripts: TableParametersScript[], attachments: SessionPlanAttachment[] = []): number[] {
-        const api = this.ptr.api;
-        const native = new api.bindings.SessionPlanRequest();
-        try {
-            for (const script of scripts) {
-                if (script.session.ptr.api !== api) {
-                    throw new Error('script session belongs to a different DashQL instance');
-                }
-                native.addScript(script.name, 0, script.session.ptr.assertNotNull(), undefined);
-            }
-            for (const attachment of attachments) {
-                native.addAttachment(attachment.name, attachment.file, attachment.stamp, attachment.columns ?? undefined);
-            }
-            return Array.from(this.ptr.assertNotNull().publish(native));
-        } finally {
-            native.free();
-        }
-    }
-    /// Give the table parameters to a session that is no script of the session, e.g. a draft. Returns whether the
-    /// analysis of the session is outdated by them.
-    public attach(session: DashQLScriptSession): boolean {
-        return this.ptr.assertNotNull().attach(session.ptr.assertNotNull());
-    }
-}
 
 /// An owned native object of the wasm module
 export class Ptr<T extends symbol, O extends NativeObject = NativeObject> {
