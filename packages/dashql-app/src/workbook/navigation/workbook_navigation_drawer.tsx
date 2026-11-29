@@ -9,7 +9,6 @@ import * as styles from './workbook_navigation_drawer.module.css';
 import { FlavorLogo, useAppFlavor } from '../../config/flavor_provider.js';
 
 interface Props {
-    open: boolean;
     onClose: () => void;
     returnFocusRef: React.RefObject<HTMLElement | null>;
     children: React.ReactNode;
@@ -27,10 +26,8 @@ export const WorkbookNavigationDrawer: React.FC<Props> = (props) => {
     useFocusTrap({
         containerRef: overlayRef as React.RefObject<HTMLElement>,
         initialFocusRef: closeButtonRef as React.RefObject<HTMLElement>,
-        disabled: !props.open,
     });
 
-    if (!props.open) return null;
     return (
         <Portal>
             <div>

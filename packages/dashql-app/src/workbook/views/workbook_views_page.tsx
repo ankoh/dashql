@@ -494,7 +494,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                     </div>
                 )}
                 {navigationDrawerOpen && (
-                    <WorkbookNavigationDrawer open onClose={closeNavigationDrawer} returnFocusRef={navigationDrawerTriggerRef}>
+                    <WorkbookNavigationDrawer onClose={closeNavigationDrawer} returnFocusRef={navigationDrawerTriggerRef}>
                         {workbench(true)}
                     </WorkbookNavigationDrawer>
                 )}
