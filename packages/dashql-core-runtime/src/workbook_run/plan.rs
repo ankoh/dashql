@@ -359,14 +359,16 @@ pub fn affected_scripts(dataflow: &Dataflow, inputs: &[String]) -> Vec<u32> {
 /// The scripts that a run of target scripts runs: the targets and, upstream of them, the scripts that create or write
 /// the relations they read, by the relation edges of the dataflow. The plan of the targets brings the queries of the
 /// scripts that they reference, the walk goes through these references to the relations that their queries read. A
-/// script that runs only on request (`@manual`) is held back unless it is a target, the walk goes on through it: a
-/// relation edge starts at the latest writer of the relation, the scripts before it created the relation. Indexes the
-/// scripts of the dataflow, in feed order.
+/// script that runs only on request (`@manual`) is held back unless it is a target. Its statements don't run, so the
+/// walk goes on through it only along the relation that led to it: a relation edge starts at the latest writer of the
+/// relation, the scripts before it created or wrote the relation. Indexes the scripts of the dataflow, in feed order.
 pub fn required_scripts(dataflow: &Dataflow, targets: &[u32]) -> Vec<u32> {
     let mut required: BTreeSet<u32> = targets.iter().copied().collect();
-    let mut visited = required.clone();
-    let mut pending = targets.to_vec();
-    while let Some(script) = pending.pop() {
+    // A script whose statements run or whose queries a plan brings is walked along all its edges (`None`), a held
+    // back script only along a relation
+    let mut pending: Vec<(u32, Option<&str>)> = targets.iter().map(|&target| (target, None)).collect();
+    let mut visited: BTreeSet<(u32, Option<&str>)> = pending.iter().copied().collect();
+    while let Some((script, relation)) = pending.pop() {
         for edge in &dataflow.edges {
             let source = edge.from.script;
             if edge.to.script != script || source == script {
@@ -378,12 +380,16 @@ pub fn required_scripts(dataflow: &Dataflow, targets: &[u32]) -> Vec<u32> {
                 DataflowEdgeKind::InlineReference | DataflowEdgeKind::ScanReference => false,
                 _ => continue,
             };
+            if relation.is_some_and(|relation| !table || edge.name != relation) {
+                continue;
+            }
             let manual = dataflow.scripts.get(source as usize).is_some_and(|s| s.manual);
+            let next = if table && manual { Some(edge.name.as_str()) } else { None };
             if table && !manual {
                 required.insert(source);
             }
-            if visited.insert(source) {
-                pending.push(source);
+            if visited.insert((source, next)) {
+                pending.push((source, next));
             }
         }
     }
@@ -506,6 +512,25 @@ mod tests {
         assert_eq!(required_scripts(&dataflow, &[2]), vec![0, 2]);
         // A target that runs on request runs, with what it needs
         assert_eq!(required_scripts(&dataflow, &[3]), vec![0, 3]);
+    }
+
+    #[test]
+    fn required_scripts_follow_a_held_back_script_only_along_the_relation_that_led_to_it() {
+        // 0 creates big, 1 creates t, 2 runs on request and inserts big into t, 3 reads t
+        let mut scripts = vec![DataflowScript::default(); 4];
+        scripts[2].manual = true;
+        let table =
+            |from, to, name: &str| DataflowEdge { name: name.into(), ..edge(from, to, DataflowEdgeKind::Table) };
+        let dataflow = Dataflow {
+            scripts,
+            inputs: Vec::new(),
+            attachments: Vec::new(),
+            edges: vec![table(0, 2, "big"), table(1, 2, "t"), table(2, 3, "t")],
+        };
+        // 2 stays back, so nothing that runs reads big
+        assert_eq!(required_scripts(&dataflow, &[3]), vec![1, 3]);
+        // As a target 2 runs, with both relations it reads and writes
+        assert_eq!(required_scripts(&dataflow, &[2, 3]), vec![0, 1, 2, 3]);
     }
 
     #[test]

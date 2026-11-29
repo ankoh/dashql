@@ -147,8 +147,9 @@ it inlines spliced in, the queries of the scripts it materializes, and the scrip
 that these queries read (`required_scripts` of `workbook_run/plan.rs`, upstream along the relation edges of the
 dataflow, through the references). A script that runs only on request (`@manual`) runs only as a
 target of its own: what a target needs never runs it, a target of its connection that references it inlines its query
-as always. A relation edge starts at the latest writer of a relation, so the walk goes on through such a script: it
-stays back, the scripts before it run, and the target reads what it wrote last. A run of the workbook
+as always. A relation edge starts at the latest writer of a relation, so the walk goes on through such a script along
+that relation only: it stays back, the scripts before it that create or write the relation run, and the target reads
+what they wrote last. The relations that only its own statements read are not needed. A run of the workbook
 with targets (`targets` of `runWorkbook`, Execute of the console) runs the same targets, a run of the whole workbook
 targets every script and runs on past the scripts that fail to plan. A change of inputs runs the scripts that it
 affects with the queries they read, not the writers before them. A script that reads nothing of another script is a
