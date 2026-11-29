@@ -4,6 +4,7 @@ import type { EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_da
 import type { EmbeddedDatabaseOptions, SetupProgress } from '@akohn/dashql/platform/hyperdb/hyperdb_web';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { useLogger } from '../logger.js';
+import { useLastingEffect } from '../utils/lasting_effect.js';
 
 export type { EmbeddedDatabaseOptions, SetupProgress };
 
@@ -41,8 +42,9 @@ interface Props {
     children?: React.ReactNode;
 }
 
-/// The embedded database of a page, started when it is first needed (`useEmbeddedDatabaseSetup`) and terminated with
-/// the provider. Needs a logger above it.
+/// The embedded database of a page, started when it is first needed (`useEmbeddedDatabaseSetup`) and terminated once
+/// the provider unmounted (`useLastingEffect`): StrictMode and Fast Refresh keep the database instead of starting a
+/// second one while the first is terminated. Needs a logger above it.
 export function EmbeddedDatabaseProvider(props: Props) {
     const logger = useLogger();
     const instantiation = React.useRef<Promise<EmbeddedComputeDatabase> | null>(null);
@@ -80,9 +82,9 @@ export function EmbeddedDatabaseProvider(props: Props) {
         }
     }, []);
 
-    React.useEffect(() => () => {
+    useLastingEffect(() => () => {
         void terminate().catch(() => { /* the database is gone with the page */ });
-    }, [terminate]);
+    });
 
     const database = React.useMemo(() => ({ setup, terminate }), [setup, terminate]);
     return React.createElement(DATABASE_CTX.Provider, { value: database }, props.children);

@@ -30,25 +30,28 @@ function Probe(props: { capture: (runtime: Runtime, logger: Logger, dispatch: (a
 }
 
 describe('the runtime of the app', () => {
-    it('lives through StrictMode and goes with the component', async () => {
+    it('lives through effects that run again and goes with the component', async () => {
         const container = document.createElement('div');
         document.body.appendChild(container);
         const root = createRoot(container);
         const runtimes = new Set<Runtime>();
         let current: Runtime | null = null;
+        // An Activity that hides and shows the runtime runs the cleanups and the effects once more like StrictMode,
+        // which does nothing in the production build of the tests
+        const renderIn = (mode: 'visible' | 'hidden') => root.render(<React.Activity mode={mode}>
+            <LoggerProvider>
+                <StorageProvider backend={new WorkbookTestBackend()}>
+                    <TestRuntime core={dql}>
+                        <Probe capture={runtime => { runtimes.add(runtime); current = runtime; }} />
+                    </TestRuntime>
+                </StorageProvider>
+            </LoggerProvider>
+        </React.Activity>);
         try {
-            await act(async () => {
-                root.render(<React.StrictMode>
-                    <LoggerProvider>
-                        <StorageProvider backend={new WorkbookTestBackend()}>
-                            <TestRuntime core={dql}>
-                                <Probe capture={runtime => { runtimes.add(runtime); current = runtime; }} />
-                            </TestRuntime>
-                        </StorageProvider>
-                    </LoggerProvider>
-                </React.StrictMode>);
-            });
-            // StrictMode runs the effects twice, the app keeps one runtime that lives
+            await act(async () => renderIn('visible'));
+            act(() => renderIn('hidden'));
+            act(() => renderIn('visible'));
+            // The app keeps one runtime that lives
             await new Promise(resolve => setTimeout(resolve, 10));
             expect(runtimes.size).toBe(1);
             expect(current!.destroyed).toBe(false);

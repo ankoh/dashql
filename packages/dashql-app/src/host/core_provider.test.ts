@@ -108,6 +108,25 @@ describe('DashQLCoreProvider setup', () => {
         expect(DashQL.create).toHaveBeenCalledTimes(1);
     });
 
+    it('sets up the core again when an Activity shows it after its cleanup ran', async () => {
+        const renderIn = (mode: 'visible' | 'hidden') => root!.render(React.createElement(LoggerProvider, null,
+            React.createElement(React.Activity, {
+                mode,
+                children: React.createElement(DashQLCoreProvider, {
+                    children: React.createElement(CaptureSetup),
+                }),
+            }),
+        ));
+        act(() => renderIn('visible'));
+        act(() => renderIn('hidden'));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await expect(setup('while hidden')).rejects.toMatchObject({ name: 'AbortError' });
+        act(() => renderIn('visible'));
+        await act(async () => {
+            expect(await startSetup('shown again')).toBe(core);
+        });
+    });
+
     it('rejects a setup after unmount', async () => {
         await render();
         await unmount();

@@ -122,6 +122,33 @@ describe('EmbeddedDatabaseProvider', () => {
         expect(setupWebHyperDB).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps the database when its effects run again and terminates it after an unmount', async () => {
+        // An Activity that hides and shows the provider runs the cleanups and the effects once more like StrictMode,
+        // which does nothing in the production build of the tests
+        const ready: EmbeddedComputeDatabase[] = [];
+        const onReady = (db: EmbeddedComputeDatabase) => { ready.push(db); };
+        const renderIn = (mode: 'visible' | 'hidden') => act(() => root.render(
+            <LoggerProvider>
+                <React.Activity mode={mode}>
+                    <EmbeddedDatabaseProvider setupDatabase={setupWebHyperDB}>
+                        <SetupConsumer context="activity-test" onReady={onReady} />
+                    </EmbeddedDatabaseProvider>
+                </React.Activity>
+            </LoggerProvider>
+        ));
+        renderIn('visible');
+        renderIn('hidden');
+        renderIn('visible');
+        await vi.waitFor(() => expect(ready).toEqual([hyperDb, hyperDb]));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(setupWebHyperDB).toHaveBeenCalledTimes(1);
+        expect(hyperDb.terminate).not.toHaveBeenCalled();
+
+        act(() => root.unmount());
+        await vi.waitFor(() => expect(hyperDb.terminate).toHaveBeenCalledTimes(1));
+        root = createRoot(container);
+    });
+
     it('waits for the startup options', async () => {
         let setup: ReturnType<typeof useEmbeddedDatabaseSetup> | null = null;
         const render = async (options: { experimentalWasmBackend?: boolean } | null) => {
