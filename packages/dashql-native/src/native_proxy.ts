@@ -26,7 +26,8 @@ interface PendingRequest {
 }
 
 const MAX_REQUEST_BYTES = 64 * 1024 * 1024;
-const ALLOWED_METHODS = new Set(["DELETE", "GET", "PATCH", "POST"]);
+/// The methods of the routes of the proxy, see proxy_router.rs
+const ALLOWED_METHODS = new Set(["DELETE", "GET", "POST"]);
 const ALLOWED_ROUTES = /^\/(grpc|http)\//;
 
 export function validateNativeProxyRequest(request: NativeProxyRequest): void {

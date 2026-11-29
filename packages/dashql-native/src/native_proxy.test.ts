@@ -84,6 +84,7 @@ describe("validateNativeProxyRequest", () => {
 
     it.each([
         {...validRequest, method: "CONNECT"},
+        {...validRequest, method: "PATCH"},
         {...validRequest, url: "https://localhost/http/streams"},
         {...validRequest, url: "dashql-native://remote/http/streams"},
         {...validRequest, url: "dashql-native://localhost/database/files"},

@@ -90,7 +90,7 @@ build on it; there are no operation-specific typed APIs.
 - The main process starts the utility process and multiplexes requests through `NativeProxyService`
   (`src/native_proxy.ts`): a ready handshake, increasing request IDs, and rejection of pending calls when the
   process exits. It sets no timeout of its own, the page sends its read timeouts with the requests. Requests are
-  bounded to 64 MiB bodies, 128 headers and 8192-character header values; methods are DELETE, GET, PATCH and POST;
+  bounded to 64 MiB bodies, 128 headers and 8192-character header values; methods are DELETE, GET and POST;
   routes are `grpc/` and `http/`.
 - The addon (`packages/dashql-native/proxy/src/napi.rs`) exports an async `route()`. The router
   (`src/proxy_router.rs`) serves `/http/streams`, `/http/stream/{id}`, `/grpc/channels` and
