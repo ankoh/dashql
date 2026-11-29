@@ -16,6 +16,17 @@ export class NativeHttpError extends LoggableException {
     }
 }
 
+/// The batches of a stream as one buffer
+function concatBuffers(chunks: ArrayBuffer[]): ArrayBuffer {
+    const combined = new Uint8Array(chunks.reduce((bytes, chunk) => bytes + chunk.byteLength, 0));
+    let offset = 0;
+    for (const chunk of chunks) {
+        combined.set(new Uint8Array(chunk), offset);
+        offset += chunk.byteLength;
+    }
+    return combined.buffer;
+}
+
 export class NativeHttpServerStream implements HttpFetchResult {
     /// The stream id
     streamId: number | null;
@@ -110,11 +121,9 @@ export class NativeHttpServerStream implements HttpFetchResult {
             return;
         }
         const chunks = [];
-        let totalChunkBytes = 0;
         while (this.fetchNext) {
             const { response, buffer } = await this.readNextBatch();
             chunks.push(buffer);
-            totalChunkBytes += buffer.byteLength;
             if (response.headers.has(HEADER_NAME_RESPONSE_STARTED)) {
                 this.headers = response.headers;
                 this.status = response.status;
@@ -131,13 +140,7 @@ export class NativeHttpServerStream implements HttpFetchResult {
             }
         }
 
-        const combined = new Uint8Array(totalChunkBytes);
-        let offset = 0;
-        for (const chunk of chunks) {
-            combined.set(new Uint8Array(chunk), offset);
-            offset += chunk.byteLength;
-        }
-        this.initialBody = combined.buffer;
+        this.initialBody = concatBuffers(chunks);
     }
 
     async json(): Promise<unknown> {
@@ -165,43 +168,27 @@ export class NativeHttpServerStream implements HttpFetchResult {
         this.signal?.throwIfAborted();
 
         const chunks = [];
-        let totalChunkBytes = 0;
         if (this.initialBody != null) {
             chunks.push(this.initialBody);
-            totalChunkBytes += this.initialBody.byteLength;
             this.initialBody = null;
         }
 
         // Fetch all the chunks
         while (this.fetchNext) {
             const { buffer } = await this.readNextBatch();
-            chunks.push(buffer)
-            totalChunkBytes += buffer.byteLength;
+            chunks.push(buffer);
         }
-
-
-        // Combine buffers
-        const combined = new Uint8Array(new ArrayBuffer(totalChunkBytes));
-        let combinedWriter = 0;
-        for (const chunk of chunks) {
-            combined.set(new Uint8Array(chunk), combinedWriter);
-            combinedWriter += chunk.byteLength;
-        }
-
-        return combined.buffer;
+        return concatBuffers(chunks);
     }
 }
 
 export class NativeHttpClient implements HttpClient {
     /// The logger
     logger: Logger;
-    /// The text encoder
-    encoder: TextEncoder;
 
     /// Constructor
     constructor(logger: Logger) {
         this.logger = logger;
-        this.encoder = new TextEncoder();
     }
 
     public async fetch(input: URL | Request | string, init?: RequestInit): Promise<HttpFetchResult> {
