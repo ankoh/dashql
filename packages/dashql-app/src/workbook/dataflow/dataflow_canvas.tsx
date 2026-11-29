@@ -172,7 +172,10 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     // the width of the canvas.
     const viewportSize = useObservedSize(viewportRef);
     const dense = viewportSize != null && viewportSize.width < NARROW_CONTAINER_WIDTH;
+    // The rows of the dense layout fit the canvas, inside the padding of the fit. The layout depends on the tiles that
+    // fit a row, not on every pixel of the width.
     const denseWidth = dense ? viewportSize.width - 2 * DENSE_PADDING : 0;
+    const denseColumns = dense ? layoutModule.denseColumnsForWidth(denseWidth) : 0;
     // Is the canvas zoomed out so far that the boxes are drawn as tiles?
     const [zoomedOut, setZoomedOut] = React.useState(false);
     const tiled = dense || zoomedOut;
@@ -243,7 +246,6 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             input => hintOf({ input: input.name }, placedInputs.get(input.name), null),
             sizeOf,
         );
-        // The rows of the dense layout fit the canvas, inside the padding of the fit
         const result = layoutModule.computeDataflowLayoutWithRoutes(input.boxes, input.edges, { dense, width: denseWidth });
         const boxes = result.boxes;
         const rect = (i: number) => ({ x: boxes[i].x, y: boxes[i].y, width: boxes[i].width, height: boxes[i].height });
@@ -264,8 +266,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             if (p != null) placedInputs.set(input.name, { x: p.x, y: p.y });
         });
         return { boxes, laidOut };
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- a drop, a resize and arrange lay out again by a new revision, the layout reads them from refs
-    }, [graph, scriptOf, chartStatement, arrangeRevision, layoutModule, dense, denseWidth, viewportSize == null]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- a drop, a resize and arrange lay out again by a new revision, the layout reads them from refs; a dense layout changes with `denseColumns`, not with the width
+    }, [graph, scriptOf, chartStatement, arrangeRevision, layoutModule, dense, denseColumns, viewportSize == null]);
     const positions = layout.boxes;
 
     // After a drop or a resize, every script box is saved in its `@flow` tag: a reload lays out from there and shows

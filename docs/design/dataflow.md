@@ -103,7 +103,8 @@ dataflow snapshots use them, the app reads them from the module (`DashQLDataflow
   `tile_height` (160 × 56) and the layers run from top to bottom (ELK `Direction::Down`). A tile has one input port
   in the middle of its top border and one output port in the middle of its bottom border, the edges between two tiles
   share one route. A row holds at most as many tiles as fit the width of the canvas (`dense_columns_for_width`, the
-  `width` of the options, `dense_columns` (2) without one): ELK layers with Coffman–Graham bounded by that number, so
+  `width` of the options, `dense_columns` (2) without one; core-js `denseColumnsForWidth`, the canvas lays out again
+  when that number changes, not with every pixel of the width): ELK layers with Coffman–Graham bounded by that number, so
   the consumers of a wide fan-out take several rows instead of a row wider than a phone. The rows are centered (ELK
   `Simple` placement), network simplex would line up the edges that pass a row and spread the tiles. Rows are at least
   `dense_layer_gap` (48) apart, the tiles of a row `dense_box_gap` (24), ELK packs the connected parts towards

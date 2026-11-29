@@ -69,6 +69,9 @@ describe('DashQL dataflow layout', () => {
         };
         expect(fanOut(4 * tileWidth)).toBe(1);
         expect(fanOut(tileWidth)).toBe(3);
+        // The rows hold the tiles that fit the width
+        expect(layout!.denseColumnsForWidth(tileWidth)).toBe(1);
+        expect(layout!.denseColumnsForWidth(4 * tileWidth)).toBeGreaterThanOrEqual(3);
     });
 
     it('routes edges around the boxes in the way', () => {

@@ -3,7 +3,7 @@ import * as perfMarks from './perf_marks.js';
 import { loadWasmNextToGlue } from './wasm_file.js';
 
 /// The wasm-bindgen module of the layout of the dataflow canvas (`packages/dashql-dataflow/bindings`)
-export type DashQLDataflowBindings = Pick<typeof glue, 'DataflowLayout' | 'routeDataflowEdges' | 'dataflowConfig' | 'installPanicHook'>;
+export type DashQLDataflowBindings = Pick<typeof glue, 'DataflowLayout' | 'routeDataflowEdges' | 'denseColumnsForWidth' | 'dataflowConfig' | 'installPanicHook'>;
 
 /// The sizes of the dataflow canvas, in canvas pixels. They are set in the Rust layout (`DataflowLayoutConfig` of
 /// `dashql-dataflow`), the module tells them (`DashQLDataflow.config`).
@@ -229,6 +229,12 @@ export class DashQLDataflow {
         } finally {
             layout.free();
         }
+    }
+
+    /// The tiles that fit side by side into a width of the canvas in the dense layout, at least one. The dense layout of
+    /// a width depends only on them.
+    public denseColumnsForWidth(width: number): number {
+        return this.bindings.denseColumnsForWidth(width);
     }
 
     /// Route edges of the dataflow canvas around its boxes as polylines of horizontal and vertical segments. An edge

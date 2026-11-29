@@ -86,6 +86,13 @@ pub fn dataflow_config() -> DataflowConfig {
     }
 }
 
+/// The tiles that fit side by side into a width of the canvas in the dense layout (`layout::dense_columns_for_width`)
+#[wasm_bindgen(js_name = denseColumnsForWidth)]
+pub fn dense_columns_for_width(width: f64) -> u32 {
+    let config = dashql_dataflow::layout::DataflowLayoutConfig::default();
+    u32::try_from(dashql_dataflow::layout::dense_columns_for_width(width, &config)).unwrap_or(u32::MAX)
+}
+
 /// Route the edges of the dataflow canvas around its boxes (`routing::route_edges`). The boxes are x, y,
 /// width and height, the edges x and y of the source on the right border of its box and x and y of the target on the
 /// left border of its box. Returns per edge the number of points of its route, 0 without a route, followed by x and
