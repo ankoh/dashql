@@ -203,12 +203,6 @@
     overflow: hidden;
 }
 
-@media (max-width: 900px) {
-    .tab_button_text {
-        display: none;
-    }
-}
-
 /* The overlays of the stripe in the dark chrome of a compact workbook, a row */
 .top_bar_actions_detached {
     display: flex;
@@ -240,6 +234,10 @@
     }
     .container:has([data-workbook-bar]) > .top_bar,
     .container:has([data-workbook-bar]) > nav {
+        display: none;
+    }
+    /* The buttons of the stripe and of the dark chrome are as narrow as their icons */
+    .tab_button_text {
         display: none;
     }
 }
