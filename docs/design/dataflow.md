@@ -155,7 +155,10 @@ switch. `src/workbook/dataflow/` holds it:
   from the layout of its box. A script box has a resize handle in its bottom right corner, like the cards of the
   board: dragging it changes the width of the box and the height of its chart on the 8px grid, a box without a chart
   only changes its width, the arrow keys change them by 16px. The box follows the pointer, the other boxes make room
-  on release. The statement labels are truncated to the width of the box. d3-zoom pans and zooms.
+  on release. The statement labels are truncated to the width of the box. d3-zoom pans and zooms the viewport with a CSS
+  transform of an HTML layer around the svg (`.scene`), never with the transform of an SVG group: WebKit (the
+  WKWebView of the Tauri host, Safari) draws the positioned and composited content of a `foreignObject`, the canvas
+  of a chart or the rows of a result, as if no SVG transform was applied, detached from its box.
 - The header of a script box is the header of the feed entry of the script (`FeedEntryHeader`, connected to the
   workbook by `ScriptEntryHeader`) in a `foreignObject`: run, connection, diagnostics, the `:<script>` tag, chart
   builder, edit, the script menu and delete. The feed order controls and the snippets are left out, the editor dialog

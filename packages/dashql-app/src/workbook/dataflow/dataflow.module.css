@@ -11,14 +11,30 @@
     background: var(--stage_background);
 }
 
-.svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    cursor: grab;
+/* The free canvas and the scene pan, the toolbar, the controls and the sheets above them keep their cursor */
+.viewport { cursor: grab; }
+.viewport:active { cursor: grabbing; }
+.viewport > :not(.scene) { cursor: auto; }
+
+/* The layer of the scene. d3-zoom pans and zooms it with a CSS transform of this HTML element, not with the transform
+   of an SVG group: WebKit (WKWebView of the Tauri host, Safari) lays out the positioned and composited content of a
+   foreignObject, e.g. the canvas of a chart or the rows of a result, as if no SVG transform was applied. The scene
+   draws in its own coordinates from the origin of the layer, the svg has no size and shows what overflows it. */
+.scene {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
 }
 
-.svg:active { cursor: grabbing; }
+.svg {
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+}
 
 .empty {
     position: absolute;

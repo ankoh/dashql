@@ -103,13 +103,17 @@ describe('DataflowCanvas', () => {
         expect(wheel(document.body, true)).toBe(true);
         expect(wheel(document.body, false)).toBe(false);
         // A pinch over a statement zooms the canvas, a scroll over it does not
-        const scene = container.querySelector('svg > g')!;
+        const scene = container.querySelector<HTMLElement>('[data-dataflow-scene]')!;
         const statement = box('report.sql').querySelector('[data-dataflow-statement]')!;
-        const before = scene.getAttribute('transform');
+        const before = scene.style.transform;
         expect(wheel(statement, false)).toBe(false);
-        expect(scene.getAttribute('transform')).toBe(before);
+        expect(scene.style.transform).toBe(before);
         expect(wheel(statement, true)).toBe(true);
-        expect(scene.getAttribute('transform')).not.toBe(before);
+        expect(scene.style.transform).not.toBe(before);
+        // A pinch over the toolbar is kept from the page but does not zoom the canvas
+        const zoomed = scene.style.transform;
+        expect(wheel(container.querySelector('[data-testid="dataflow-arrange"]')!, true)).toBe(true);
+        expect(scene.style.transform).toBe(zoomed);
         // The page zooms again once the canvas is closed
         act(() => root.unmount());
         root = createRoot(container);
@@ -226,7 +230,7 @@ describe('DataflowCanvas', () => {
         const tile = container.querySelector(`[data-dataflow-tile="script:${key('schema.sql')}"]`)!;
         expect(tile.textContent).toContain('schema');
         // The text of a tile keeps its size on the screen, the canvas tells its scale
-        const scale = Number((container.querySelector('svg > g') as SVGGElement).style.getPropertyValue('--dataflow_zoom'));
+        const scale = Number(container.querySelector<HTMLElement>('[data-dataflow-scene]')!.style.getPropertyValue('--dataflow_zoom'));
         expect(scale).toBeLessThan(0.6);
         expect(Number.parseFloat(getComputedStyle(tile.querySelector('text')!).fontSize)).toBeCloseTo(12 / scale, 0);
         wheel(-200);
