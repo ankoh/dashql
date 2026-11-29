@@ -20,7 +20,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Runtime};
 
-use crate::server::{ServerStats, ORIGIN};
+use crate::server::{origin, ServerStats};
 use crate::trust;
 
 /// The longest the page may take to start, the Electron smoke test waits as long
@@ -93,7 +93,7 @@ pub fn passed(report: &Value) -> bool {
         && report.get("embeddedDatabase").and_then(Value::as_str) == Some("hyperdb-wasm")
         && report.get("crossOriginIsolated").and_then(Value::as_bool) == Some(true)
         && report.get("bridge").and_then(Value::as_bool) == Some(true)
-        && report.get("origin").and_then(Value::as_str) == Some(ORIGIN)
+        && report.get("origin").and_then(Value::as_str) == Some(origin())
 }
 
 /// The smoke test of a launch
@@ -188,7 +188,7 @@ mod tests {
             "embeddedDatabase": "hyperdb-wasm",
             "crossOriginIsolated": true,
             "bridge": true,
-            "origin": ORIGIN,
+            "origin": origin(),
         })
     }
 
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn the_script_names_the_origin() {
-        let script = script(ORIGIN);
+        let script = script(origin());
         assert!(script.contains("\"https://127.0.0.1:47823\""));
         assert!(script.contains("startup.report"));
     }

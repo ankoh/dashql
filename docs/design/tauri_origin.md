@@ -1,8 +1,9 @@
 # The origin of the Tauri app
 
 The Tauri app on macOS and iOS serves DashQL to its WKWebView from `https://127.0.0.1:47823`, with a self-signed
-certificate that the app makes at every launch and pins. This document says why, what pinning is, what it protects
-and what it doesn't, and which WebKit behavior it rests on. The measurements are in
+certificate that the app makes at every launch and pins. DashQL Dev, the app of the channel dev, uses port 47824: the
+port keys the storage, and both apps run side by side (`packages/dashql-tauri/src/edition.rs`). This document says
+why, what pinning is, what it protects and what it doesn't, and which WebKit behavior it rests on. The measurements are in
 [../reports/tauri_results.md](../reports/tauri_results.md), the experiments that produced them in
 [../reports/tauri_experiments.md](../reports/tauri_experiments.md).
 

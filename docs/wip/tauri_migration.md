@@ -73,6 +73,12 @@ Rules of the work:
   handoff is enabled, in which case publishing fails.
 - **Phase 2, open:** the first signed run of CI (the keychain import is untested outside of it), then an update from
   one published Tauri build to the next.
+- **DashQL Dev:** the pointer dev publishes the Tauri host alone to the channel dev (`on_push_dev.yml`, signed). A
+  version of that channel (`0.0.21-dev.125.g<commit>`, bazel/versioning.bzl) is packaged as `DashQL Dev.app`, bundle
+  `app.dashql.dev`, scheme `dashql-dev`, and runs as an edition of its own (src/edition.rs): port 47824 and with it its
+  own storage, the data folder `DashQL Dev`, beside DashQL. It updates only from `channels/dev/macos/latest.json` and
+  installs any version that differs from its own, since dev can move back. Open: the first published dev build and an
+  update back to an older commit.
 - **Phase 3, enabled for latest:** the handoff, see below, tested from the real Electron app to the real Tauri app on
   unsigned builds. `on_push_main.yml` opts into `handoff_electron`; latest releases offer the universal Tauri dmg for
   download. Stable stays on Electron. Open: the Squirrel swap on signed builds and the stable rollout.

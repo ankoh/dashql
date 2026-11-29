@@ -1,7 +1,8 @@
 //! The Tauri host of DashQL (docs/wip/tauri_migration.md, docs/design/tauri_origin.md).
 //!
-//! The app serves its bundle from `https://127.0.0.1:47823` with a certificate made at this launch, pins that
-//! certificate in the web view, and answers the page through one command, `host`. The start goes:
+//! The app serves its bundle from `https://127.0.0.1:47823` (DashQL Dev from 47824, src/edition.rs) with a
+//! certificate made at this launch, pins that certificate in the web view, and answers the page through one command,
+//! `host`. The start goes:
 //!
 //! 1. bind the port, before any window: a taken port ends the start (the storage of the app is keyed by the origin,
 //!    another port would be another, empty app);
@@ -14,6 +15,7 @@ pub mod agent;
 pub mod deep_link;
 #[cfg(desktop)]
 pub mod dialogs;
+pub mod edition;
 pub mod flush;
 pub mod fs;
 pub mod handoff;
@@ -47,9 +49,6 @@ pub const MAIN_WINDOW: &str = "main";
 /// The origin of the Vite server of `pnpm dev`, allowed to call the host only in development builds
 #[cfg(feature = "dev_origin")]
 pub const DEV_ORIGIN: &str = "http://localhost:9002";
-
-/// The folder of the app in the data folder of the user, the `userData` of the Electron app
-const DATA_FOLDER: &str = "DashQL";
 
 /// The WebKit data store of the smoke test and the tests of the pin, emptied before each of their launches. The
 /// launches of the user keep the default store
@@ -169,7 +168,7 @@ pub fn parse_sha256(hex: &str) -> Result<[u8; 32], String> {
 
 /// The origins that may call `host`
 fn host_origins() -> Vec<String> {
-    let origins = vec![server::ORIGIN.to_string()];
+    let origins = vec![server::origin().to_string()];
     #[cfg(feature = "dev_origin")]
     let origins = {
         let mut origins = origins;
@@ -232,18 +231,18 @@ fn resource_dir<R: Runtime>(app: &tauri::App<R>) -> Result<PathBuf, Box<dyn std:
     }
 }
 
-/// The data folder of the user, `userData` of the Electron app: Application Support. On iOS the one of the container
-/// of the app, which Tauri doesn't know
+/// The data folder of the user, `userData` of the Electron app: the folder of the edition in Application Support,
+/// `DashQL` or `DashQL Dev`. On iOS the one of the container of the app, which Tauri doesn't know
 fn user_data_dir<R: Runtime>(app: &tauri::App<R>) -> Result<PathBuf, Box<dyn std::error::Error>> {
     #[cfg(target_os = "ios")]
     {
         let _ = app;
         let home = std::env::var_os("HOME").ok_or("the app has no home folder")?;
-        Ok(PathBuf::from(home).join("Library/Application Support").join(DATA_FOLDER))
+        Ok(PathBuf::from(home).join("Library/Application Support").join(edition::Edition::current().name()))
     }
     #[cfg(not(target_os = "ios"))]
     {
-        Ok(app.path().data_dir()?.join(DATA_FOLDER))
+        Ok(app.path().data_dir()?.join(edition::Edition::current().name()))
     }
 }
 
@@ -284,14 +283,15 @@ pub fn run() {
         Err(error) => fail_start(&error, 2),
     };
 
-    // 1. The port, before anything else
-    let listener = match server::bind(server::PORT) {
+    // 1. The port of the edition, before anything else
+    let listener = match server::bind(server::port()) {
         Ok(listener) => listener,
         Err(error) => fail_start(
             &format!(
-                "DashQL can't start: the port {} of 127.0.0.1 is taken ({error}). DashQL keeps its data under that port. \
-                 Quit the program that uses it, then start DashQL again.",
-                server::PORT
+                "{name} can't start: the port {} of 127.0.0.1 is taken ({error}). {name} keeps its data under that port. \
+                 Quit the program that uses it, then start {name} again.",
+                server::port(),
+                name = edition::Edition::current().name(),
             ),
             3,
         ),
@@ -319,7 +319,7 @@ pub fn run() {
     };
 
     let origins = host_origins();
-    let start_url = options.dev_server.clone().unwrap_or_else(|| format!("{}/", server::ORIGIN));
+    let start_url = options.dev_server.clone().unwrap_or_else(|| format!("{}/", server::origin()));
 
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![host::host]);
     // Called from Rust only: no capability grants its commands to the page, src/updates.rs
@@ -659,7 +659,10 @@ impl Window {
             .initialization_script(bridge_script());
         #[cfg(desktop)]
         {
-            window = window.title("DashQL").inner_size(1500.0, 900.0).background_color(WINDOW_BACKGROUND_LIGHT);
+            window = window
+                .title(edition::Edition::current().name())
+                .inner_size(1500.0, 900.0)
+                .background_color(WINDOW_BACKGROUND_LIGHT);
         }
         #[cfg(target_os = "macos")]
         {
@@ -673,7 +676,7 @@ impl Window {
             window = window.data_store_identifier(TEST_STORE);
         }
         if self.on_test_store() {
-            window = window.initialization_script(smoke::script(server::ORIGIN));
+            window = window.initialization_script(smoke::script(server::origin()));
         }
         let print_loads = self.test_control;
         window = window.on_page_load(move |window, payload| {
@@ -782,7 +785,7 @@ mod tests {
 
     #[test]
     fn navigates_only_on_the_origins_of_the_app() {
-        let origins = vec![server::ORIGIN.to_string()];
+        let origins = vec![server::origin().to_string()];
         let may = |url: &str| may_navigate(&url.parse().unwrap(), &origins);
         assert!(may("about:blank"));
         assert!(may("https://127.0.0.1:47823/"));

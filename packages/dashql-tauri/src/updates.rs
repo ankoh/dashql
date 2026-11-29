@@ -3,9 +3,13 @@
 //! channel, `https://get.dashql.app/channels/<channel>/macos/latest.json`, checks the minisign signature of the
 //! `.app.tar.gz` and swaps the bundle of the app. The bundle is universal, the feed has one entry, `darwin-universal`. Only from Rust: no capability grants its commands to the page.
 //!
-//! - The channel of a version follows from it, a prerelease is `latest`. The page may switch the channel.
+//! - The channel of a version follows from it, its first prerelease identifier (bazel/versioning.bzl): `latest`, `dev`,
+//!   none is `stable`. The page may switch between `latest` and `stable`.
 //! - Never a downgrade, also not when the channel changes: the plugin installs only a version greater than the running
 //!   one. A newer `latest` may have migrated the storage to a schema that an older `stable` can't read.
+//! - `dev` is DashQL Dev (src/edition.rs), an app of its own on a storage of its own, and stays on its channel. Its feed
+//!   follows the pointer dev, which can move to any commit: it installs whatever version the feed names, also an older
+//!   one.
 //! - `install` asks the page to write its changes, swaps the bundle and restarts. An update that was downloaded and not
 //!   installed is installed when the app quits, as `autoInstallOnAppQuit` of Electron does.
 //! - Without the public key of the releases, updates are disabled, as in the builds of Electron that aren't packaged.
@@ -35,6 +39,7 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 pub enum UpdateChannel {
     Latest,
     Stable,
+    Dev,
 }
 
 impl UpdateChannel {
@@ -42,13 +47,16 @@ impl UpdateChannel {
         match value {
             "latest" => Ok(UpdateChannel::Latest),
             "stable" => Ok(UpdateChannel::Stable),
+            "dev" => Ok(UpdateChannel::Dev),
             _ => Err("Rejected invalid update channel".into()),
         }
     }
 
-    /// The channel of a version, `channelOf` of Electron: prereleases are latest builds
+    /// The channel of a version, its first prerelease identifier: dev is DashQL Dev, any other prerelease latest
     pub fn of_version(version: &str) -> UpdateChannel {
-        if version.contains('-') {
+        if crate::edition::is_dev_version(version) {
+            UpdateChannel::Dev
+        } else if version.contains('-') {
             UpdateChannel::Latest
         } else {
             UpdateChannel::Stable
@@ -59,7 +67,19 @@ impl UpdateChannel {
         match self {
             UpdateChannel::Latest => "latest",
             UpdateChannel::Stable => "stable",
+            UpdateChannel::Dev => "dev",
         }
+    }
+
+    /// May an app of the channel `self` update from `channel`? DashQL and DashQL Dev are two apps, with two storages
+    pub fn may_switch_to(self, channel: UpdateChannel) -> bool {
+        (self == UpdateChannel::Dev) == (channel == UpdateChannel::Dev)
+    }
+
+    /// Does the app install the version of the feed whenever it differs from its own, also an older one? Only the
+    /// pointer dev moves back, elsewhere an update is a greater version
+    pub fn follows_the_feed(self) -> bool {
+        self == UpdateChannel::Dev
     }
 }
 
@@ -251,6 +271,13 @@ impl Updates {
     /// Download the update of a channel, checking first if the last check was for another one or a download failed
     pub async fn download<R: Runtime>(&self, app: &AppHandle<R>, channel: UpdateChannel) -> Result<(), String> {
         let source = self.source.as_ref().ok_or("Updates are unavailable")?;
+        if !self.installed.may_switch_to(channel) {
+            return Err(format!(
+                "Rejected the channel {} in the channel {}",
+                channel.as_str(),
+                self.installed.as_str()
+            ));
+        }
         let mut available = self.available.lock().await;
         if available.as_ref().is_none_or(|(found, _)| *found != channel) {
             self.check_locked(app, source, channel, &mut available).await;
@@ -307,7 +334,7 @@ impl Updates {
     }
 }
 
-/// The update of a channel that is newer than the running version
+/// The update of a channel: a newer version, or in the channel dev any other version
 async fn find<R: Runtime>(
     app: &AppHandle<R>,
     source: &Source,
@@ -324,6 +351,9 @@ async fn find<R: Runtime>(
     if let Some(executable) = &source.executable {
         builder = builder.executable_path(executable);
     }
+    if channel.follows_the_feed() {
+        builder = builder.version_comparator(|current, release| release.version != current);
+    }
     builder.build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())
 }
 
@@ -333,11 +363,25 @@ mod tests {
 
     #[test]
     fn the_channel_of_a_version() {
-        assert_eq!(UpdateChannel::of_version("0.0.27500-dev.3"), UpdateChannel::Latest);
+        assert_eq!(UpdateChannel::of_version("0.0.27500-latest.3.gabc1234"), UpdateChannel::Latest);
+        assert_eq!(UpdateChannel::of_version("0.0.27500-dev.3.gabc1234"), UpdateChannel::Dev);
         assert_eq!(UpdateChannel::of_version("1.2.3"), UpdateChannel::Stable);
         assert_eq!(UpdateChannel::parse("latest"), Ok(UpdateChannel::Latest));
         assert_eq!(UpdateChannel::parse("stable"), Ok(UpdateChannel::Stable));
+        assert_eq!(UpdateChannel::parse("dev"), Ok(UpdateChannel::Dev));
         assert_eq!(UpdateChannel::parse("beta"), Err("Rejected invalid update channel".into()));
+    }
+
+    #[test]
+    fn dashql_dev_stays_on_its_channel_and_follows_its_feed() {
+        let (latest, stable, dev) = (UpdateChannel::Latest, UpdateChannel::Stable, UpdateChannel::Dev);
+        assert!(latest.may_switch_to(stable) && stable.may_switch_to(latest));
+        assert!(dev.may_switch_to(dev));
+        assert!(!dev.may_switch_to(latest) && !dev.may_switch_to(stable));
+        assert!(!latest.may_switch_to(dev) && !stable.may_switch_to(dev));
+        assert!(dev.follows_the_feed());
+        assert!(!latest.follows_the_feed() && !stable.follows_the_feed());
+        assert_eq!(feed_url(FEED_BASE, dev), "https://get.dashql.app/channels/dev/macos/latest.json");
     }
 
     #[test]

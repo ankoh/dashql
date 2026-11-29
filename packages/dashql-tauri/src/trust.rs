@@ -27,7 +27,7 @@ pub enum Decision {
 
 /// The decision for a challenge of `method` from `host:port`, with the SHA-256 of the leaf the server presented
 pub fn decide(method: &str, host: &str, port: i64, leaf_sha256: Option<&[u8; 32]>, pin: Option<&[u8; 32]>) -> Decision {
-    if method != "NSURLAuthenticationMethodServerTrust" || host != HOST || port != i64::from(crate::server::PORT) {
+    if method != "NSURLAuthenticationMethodServerTrust" || host != HOST || port != i64::from(crate::server::port()) {
         return Decision::PerformDefault;
     }
     match (leaf_sha256, pin) {
@@ -245,7 +245,8 @@ mod tests {
     use super::*;
 
     const TRUST: &str = "NSURLAuthenticationMethodServerTrust";
-    const PORT: i64 = crate::server::PORT as i64;
+    // The port of DashQL, the bare binary of the tests has no bundle
+    const PORT: i64 = 47823;
 
     #[test]
     fn accepts_only_the_pinned_certificate_of_the_origin() {

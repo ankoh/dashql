@@ -1,7 +1,9 @@
-//! The deep links of the app, ported from packages/dashql-native/src/deep_link.ts: `dashql://localhost?data=...`, and
-//! the links of the hosted app that the system hands to it.
+//! The deep links of the app, ported from packages/dashql-native/src/deep_link.ts: `dashql://localhost?data=...`
+//! (`dashql-dev://` in DashQL Dev, src/edition.rs), and the links of the hosted app that the system hands to it.
 
 use serde_json::{json, Value};
+
+use crate::edition::Edition;
 
 /// The longest value of a link
 pub const MAX_DEEP_LINK_DATA_LENGTH: usize = 64 * 1024;
@@ -32,12 +34,17 @@ impl DeepLink {
 
 /// The link of a URL, None for anything else
 pub fn parse_deep_link(link: &str) -> Option<DeepLink> {
+    parse_deep_link_of(Edition::current(), link)
+}
+
+/// The link of a URL for an edition, which has a scheme of its own
+fn parse_deep_link_of(edition: Edition, link: &str) -> Option<DeepLink> {
     if link.len() > MAX_DEEP_LINK_DATA_LENGTH * 3 {
         return None;
     }
     let url = tauri::Url::parse(link).ok()?;
     let host = url.host_str().unwrap_or("");
-    let is_dashql_link = url.scheme() == "dashql" && host == "localhost" && url.port().is_none();
+    let is_dashql_link = url.scheme() == edition.deep_link_scheme() && host == "localhost" && url.port().is_none();
     let is_production_host = matches!(host, "dashql.app" | "stable.dashql.app" | "dev.dashql.app");
     let is_production_link = url.scheme() == "https" && is_production_host && url.port().is_none();
     let is_development_link = url.scheme() == "http" && host == "localhost" && url.port() == Some(9002);
@@ -118,6 +125,15 @@ mod tests {
             link(DeepLinkType::Event, "eyJub3RlYm9vayI6ImFiYyJ9")
         );
         assert_eq!(parse_deep_link("dashql://localhost?zip=UEsDBA"), link(DeepLinkType::Zip, "UEsDBA"));
+    }
+
+    #[test]
+    fn each_edition_has_its_own_scheme() {
+        let (regular, dev) = ("dashql://localhost?zip=UEsDBA", "dashql-dev://localhost?zip=UEsDBA");
+        assert_eq!(parse_deep_link_of(Edition::Dev, dev), link(DeepLinkType::Zip, "UEsDBA"));
+        assert_eq!(parse_deep_link_of(Edition::Dev, regular), None);
+        assert_eq!(parse_deep_link_of(Edition::Regular, dev), None);
+        assert_eq!(parse_deep_link_of(Edition::Regular, regular), link(DeepLinkType::Zip, "UEsDBA"));
     }
 
     #[test]

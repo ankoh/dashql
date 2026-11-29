@@ -160,7 +160,7 @@ pub async fn host<R: Runtime>(
         }
         // The ops with bytes go over the loopback server, src/host_bytes.rs
         "host.bytes" => Ok(
-            json!({ "url": format!("{}{}", crate::server::ORIGIN, crate::host_bytes::PATH), "token": state.bytes_token }),
+            json!({ "url": format!("{}{}", crate::server::origin(), crate::host_bytes::PATH), "token": state.bytes_token }),
         ),
         // Trino's OAuth returns on a loopback address, src/oauth_loopback.rs
         #[cfg(desktop)]
@@ -308,10 +308,10 @@ mod tests {
     #[test]
     fn origins_are_scheme_host_and_port() {
         let origin = |url: &str| origin_of(&url.parse().unwrap());
-        assert_eq!(origin("https://127.0.0.1:47823/index.html?a=1"), crate::server::ORIGIN);
-        assert_eq!(origin("https://127.0.0.1:47823"), crate::server::ORIGIN);
-        assert_ne!(origin("https://localhost:47823/"), crate::server::ORIGIN);
-        assert_ne!(origin("http://127.0.0.1:47823/"), crate::server::ORIGIN);
+        assert_eq!(origin("https://127.0.0.1:47823/index.html?a=1"), crate::server::origin());
+        assert_eq!(origin("https://127.0.0.1:47823"), crate::server::origin());
+        assert_ne!(origin("https://localhost:47823/"), crate::server::origin());
+        assert_ne!(origin("http://127.0.0.1:47823/"), crate::server::origin());
         assert_eq!(origin("http://localhost:9002/"), "http://localhost:9002");
         assert_eq!(origin("about:blank"), "null");
     }

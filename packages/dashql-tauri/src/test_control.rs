@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::server::{ServerHandle, ServerStats, PORT};
+use crate::server::{port, ServerHandle, ServerStats};
 use crate::trust;
 
 /// What the page tries once the rogue holds the port. Every load is a new connection to the origin
@@ -164,7 +164,7 @@ pub fn start<R: Runtime>(app: AppHandle<R>, server: ServerHandle, stats: Arc<Ser
 fn wait_for_free_port(timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
-        if std::net::TcpListener::bind(("127.0.0.1", PORT)).is_ok() {
+        if std::net::TcpListener::bind(("127.0.0.1", port())).is_ok() {
             return true;
         }
         std::thread::sleep(Duration::from_millis(50));

@@ -95,7 +95,7 @@ fn answer(status: StatusCode, body: Vec<u8>, origin: Option<&HeaderValue>) -> Re
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
     headers.insert(VARY, HeaderValue::from_static("origin"));
     // The page of the app is on the origin of the route, the page of Vite isn't
-    if let Some(origin) = origin.filter(|origin| origin.as_bytes() != crate::server::ORIGIN.as_bytes()) {
+    if let Some(origin) = origin.filter(|origin| origin.as_bytes() != crate::server::origin().as_bytes()) {
         headers.insert(ACCESS_CONTROL_ALLOW_ORIGIN, origin.clone());
     }
     response
@@ -161,7 +161,7 @@ mod tests {
                 }
             })
         });
-        let origins = vec![crate::server::ORIGIN.to_string(), "http://localhost:9002".to_string()];
+        let origins = vec![crate::server::origin().to_string(), "http://localhost:9002".to_string()];
         Route { token: "a".repeat(64), origins, handler }
     }
 
@@ -204,7 +204,7 @@ mod tests {
     fn an_op_with_its_bytes() {
         runtime().block_on(async {
             let frame = encode(&json!({ "op": "echo", "args": ["/a"] }), &[1, 2, 3]);
-            let response = respond(&route(), request(&"a".repeat(64), crate::server::ORIGIN, frame)).await;
+            let response = respond(&route(), request(&"a".repeat(64), crate::server::origin(), frame)).await;
             assert_eq!(response.status(), StatusCode::OK);
             let answer = body(response).await;
             let (json, bytes) = decode(&answer).unwrap();
@@ -212,7 +212,7 @@ mod tests {
             assert_eq!(bytes, &[1, 2, 3]);
 
             let frame = encode(&json!({ "op": "other" }), &[]);
-            let answer = body(respond(&route(), request(&"a".repeat(64), crate::server::ORIGIN, frame)).await).await;
+            let answer = body(respond(&route(), request(&"a".repeat(64), crate::server::origin(), frame)).await).await;
             assert_eq!(decode(&answer).unwrap().0, json!({ "error": "unknown op other" }));
         });
     }
@@ -232,7 +232,7 @@ mod tests {
             assert_eq!(response.status(), StatusCode::OK);
             assert_eq!(response.headers()[ACCESS_CONTROL_ALLOW_ORIGIN], vite);
             // The page of the app needs no CORS
-            let response = respond(&route(), request(&"a".repeat(64), crate::server::ORIGIN, frame)).await;
+            let response = respond(&route(), request(&"a".repeat(64), crate::server::origin(), frame)).await;
             assert!(response.headers().get(ACCESS_CONTROL_ALLOW_ORIGIN).is_none());
             let other = Request::options(PATH).header(ORIGIN, "http://localhost:9003").body(Full::new(Bytes::new()));
             assert_eq!(respond(&route(), other.unwrap()).await.status(), StatusCode::FORBIDDEN);
@@ -244,17 +244,17 @@ mod tests {
         runtime().block_on(async {
             let frame = || encode(&json!({ "op": "echo" }), &[]);
             let status = |request| async { respond(&route(), request).await.status() };
-            assert_eq!(status(request(&"b".repeat(64), crate::server::ORIGIN, frame())).await, StatusCode::FORBIDDEN);
-            assert_eq!(status(request("a", crate::server::ORIGIN, frame())).await, StatusCode::FORBIDDEN);
+            assert_eq!(status(request(&"b".repeat(64), crate::server::origin(), frame())).await, StatusCode::FORBIDDEN);
+            assert_eq!(status(request("a", crate::server::origin(), frame())).await, StatusCode::FORBIDDEN);
             assert_eq!(status(request(&"a".repeat(64), "https://evil.example", frame())).await, StatusCode::FORBIDDEN);
             assert_eq!(status(request(&"a".repeat(64), "null", frame())).await, StatusCode::FORBIDDEN);
             let without_origin =
                 Request::post(PATH).header(TOKEN_HEADER, "a".repeat(64)).body(Full::new(Bytes::from(frame()))).unwrap();
             assert_eq!(status(without_origin).await, StatusCode::FORBIDDEN);
-            let get = Request::get(PATH).header(ORIGIN, crate::server::ORIGIN).body(Full::new(Bytes::new())).unwrap();
+            let get = Request::get(PATH).header(ORIGIN, crate::server::origin()).body(Full::new(Bytes::new())).unwrap();
             assert_eq!(status(get).await, StatusCode::METHOD_NOT_ALLOWED);
             assert_eq!(
-                status(request(&"a".repeat(64), crate::server::ORIGIN, vec![7, 0, 0, 0])).await,
+                status(request(&"a".repeat(64), crate::server::origin(), vec![7, 0, 0, 0])).await,
                 StatusCode::BAD_REQUEST
             );
         });

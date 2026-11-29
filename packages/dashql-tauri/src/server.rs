@@ -9,7 +9,7 @@ use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use bytes::Bytes;
 use http_body_util::Full;
@@ -19,12 +19,22 @@ use hyper::{Method, Request, Response, StatusCode};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use sha2::{Digest, Sha256};
 
-/// The port of the origin. It keys the storage of the app, so it never changes
-pub const PORT: u16 = 47823;
-/// The origin of the app
-pub const ORIGIN: &str = "https://127.0.0.1:47823";
+/// The port of the origin, the one of the edition (src/edition.rs). It keys the storage of the app, so it never changes
+pub fn port() -> u16 {
+    crate::edition::Edition::current().port()
+}
+
+/// The origin of the app, `https://127.0.0.1:47823` (DashQL Dev on 47824)
+pub fn origin() -> &'static str {
+    static ORIGIN: LazyLock<String> = LazyLock::new(|| format!("https://{}", authority()));
+    &ORIGIN
+}
+
 /// The `Host` header of requests to the origin
-const AUTHORITY: &str = "127.0.0.1:47823";
+fn authority() -> &'static str {
+    static AUTHORITY: LazyLock<String> = LazyLock::new(|| format!("127.0.0.1:{}", port()));
+    &AUTHORITY
+}
 
 /// The Content Security Policy of the pages, the one of `APP_RESPONSE_HEADERS` in app_protocol.ts without `app:`
 pub const CONTENT_SECURITY_POLICY: &str = concat!(
@@ -290,12 +300,12 @@ fn status(code: StatusCode, text: &'static str) -> Response<Full<Bytes>> {
 
 /// Is the request for the origin? Absolute-form targets and `Host` must name `127.0.0.1:47823`
 fn is_for_origin<B>(request: &Request<B>) -> bool {
-    if let Some(authority) = request.uri().authority() {
-        if authority.as_str() != AUTHORITY {
+    if let Some(target) = request.uri().authority() {
+        if target.as_str() != authority() {
             return false;
         }
     }
-    request.headers().get(HOST).is_some_and(|host| host.as_bytes() == AUTHORITY.as_bytes())
+    request.headers().get(HOST).is_some_and(|host| host.as_bytes() == authority().as_bytes())
 }
 
 async fn respond(
@@ -406,7 +416,7 @@ mod tests {
         assert!(!is_for_origin(&request("localhost:47823")));
         assert!(!is_for_origin(&request("127.0.0.1")));
         assert!(!is_for_origin(&request("evil.example:47823")));
-        let absolute = Request::builder().uri("https://evil.example/").header(HOST, AUTHORITY).body(()).unwrap();
+        let absolute = Request::builder().uri("https://evil.example/").header(HOST, authority()).body(()).unwrap();
         assert!(!is_for_origin(&absolute));
         let missing = Request::builder().uri("/").body(()).unwrap();
         assert!(!is_for_origin(&missing));

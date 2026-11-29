@@ -4,7 +4,9 @@
 #   bazel run //packages/dashql-tauri:mac_package    # dist/tauri
 #
 # - DashQL.app: the binary of both architectures (lipo in BUILD.bazel), the Info.plist with the version (DashQLVersion,
-#   src/system.rs) and the scheme `dashql`, the renderer, the icon, the `dashql` command of the agents.
+#   src/system.rs) and the scheme `dashql`, the renderer, the icon, the `dashql` command of the agents. A version of the
+#   channel dev is DashQL Dev.app instead (src/edition.rs): the bundle `app.dashql.dev` and the scheme `dashql-dev`,
+#   an app of its own beside DashQL.
 # - Signed with the Developer ID of CSC_NAME and notarized with APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER,
 #   as the Electron package (docs/misc/build_signing.md). Without CSC_NAME it is signed ad hoc and not notarized.
 # - DashQL-<version>-universal.dmg to download, .zip for Squirrel.Mac (the handoff from Electron, phase 3) and
@@ -30,13 +32,28 @@ if [[ -z "${VERSION}" ]]; then
 fi
 # CFBundleShortVersionString takes up to three numbers, the full version is DashQLVersion
 SHORT_VERSION="${VERSION%%-*}"
-# A prerelease is a build of the channel latest, src/updates.rs
-if [[ "${VERSION}" == *-* ]]; then CHANNEL="latest"; else CHANNEL="stable"; fi
+# The channel is the first prerelease identifier, none is stable (bazel/versioning.bzl, src/updates.rs)
+if [[ "${VERSION}" != *-* ]]; then
+    CHANNEL="stable"
+else
+    PRERELEASE="${VERSION#*-}"
+    CHANNEL="${PRERELEASE%%.*}"
+fi
+# The edition of the channel, src/edition.rs
+if [[ "${CHANNEL}" == "dev" ]]; then
+    APP_NAME="DashQL Dev"
+    BUNDLE_ID="app.dashql.dev"
+    URL_SCHEME="dashql-dev"
+else
+    APP_NAME="DashQL"
+    BUNDLE_ID="app.dashql"
+    URL_SCHEME="dashql"
+fi
 NAME="DashQL-${VERSION}-universal"
 
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/dashql-tauri-package.XXXXXX")"
 trap 'chmod -R u+w "${STAGE}" 2>/dev/null || true; rm -rf "${STAGE}"' EXIT
-APP="${STAGE}/DashQL.app"
+APP="${STAGE}/${APP_NAME}.app"
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources/bin"
 cp "${APP_BINARY}" "${APP}/Contents/MacOS/DashQL"
 # The runfiles are symlinks, the bundle holds the files
@@ -55,17 +72,17 @@ cat > "${APP}/Contents/Info.plist" <<PLIST
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>DashQL</string>
+    <string>${APP_NAME}</string>
     <key>CFBundleExecutable</key>
     <string>DashQL</string>
     <key>CFBundleIconFile</key>
     <string>icon.icns</string>
     <key>CFBundleIdentifier</key>
-    <string>app.dashql</string>
+    <string>${BUNDLE_ID}</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>DashQL</string>
+    <string>${APP_NAME}</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -78,10 +95,10 @@ cat > "${APP}/Contents/Info.plist" <<PLIST
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>app.dashql</string>
+            <string>${BUNDLE_ID}</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>dashql</string>
+                <string>${URL_SCHEME}</string>
             </array>
         </dict>
     </array>
@@ -125,16 +142,16 @@ OUTPUT="${BUILD_WORKSPACE_DIRECTORY:-$PWD}/dist/tauri"
 rm -rf "${OUTPUT}"
 mkdir -p "${OUTPUT}"
 # The updater extracts the archive and drops its first folder, DashQL.app (tauri-plugin-updater)
-COPYFILE_DISABLE=1 tar -czf "${OUTPUT}/${NAME}.app.tar.gz" -C "${STAGE}" DashQL.app
+COPYFILE_DISABLE=1 tar -czf "${OUTPUT}/${NAME}.app.tar.gz" -C "${STAGE}" "${APP_NAME}.app"
 ditto -c -k --sequesterRsrc --keepParent "${APP}" "${OUTPUT}/${NAME}.zip"
 mkdir "${STAGE}/dmg"
-cp -R "${APP}" "${STAGE}/dmg/DashQL.app"
+cp -R "${APP}" "${STAGE}/dmg/${APP_NAME}.app"
 ln -s /Applications "${STAGE}/dmg/Applications"
-hdiutil create -quiet -volname DashQL -srcfolder "${STAGE}/dmg" -ov -format UDZO "${OUTPUT}/${NAME}.dmg"
+hdiutil create -quiet -volname "${APP_NAME}" -srcfolder "${STAGE}/dmg" -ov -format UDZO "${OUTPUT}/${NAME}.dmg"
 if [[ -n "${CSC_NAME:-}" ]]; then
     codesign --force --timestamp --sign "${CSC_NAME}" "${OUTPUT}/${NAME}.dmg"
 fi
-cp -R "${APP}" "${OUTPUT}/DashQL.app"
+cp -R "${APP}" "${OUTPUT}/${APP_NAME}.app"
 
 if [[ -n "${MACOS_UPDATE_SIGNING_KEY:-}" ]]; then
     "${SIGN_UPDATE}" sign "${OUTPUT}/${NAME}.app.tar.gz"
@@ -155,4 +172,4 @@ JSON
 else
     echo "MACOS_UPDATE_SIGNING_KEY is not set: no signature and no feed for the updater" >&2
 fi
-echo "${OUTPUT} (${VERSION}, universal, channel ${CHANNEL})"
+echo "${OUTPUT} (${APP_NAME} ${VERSION}, universal, channel ${CHANNEL})"
