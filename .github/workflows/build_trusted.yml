@@ -482,14 +482,17 @@ jobs:
                   set -euo pipefail
                   # The App Store profile of the edition, and a build number above the last upload of its app: main
                   # counts its commits, dev can move back to an older commit and counts the runs of on_push_dev.yml.
-                  # The attempt makes a re-run of all jobs a build of its own
+                  # A re-run appends its attempt and is a build of its own, above the first (9865.2 > 9865)
                   PROFILE="${RUNNER_TEMP}/app_store.mobileprovision"
                   if [[ "${CHANNEL}" == "dev" ]]; then
                       printf '%s' "${PROFILE_DEV}" | base64 --decode > "${PROFILE}"
-                      BUILD_NUMBER="${RUN_NUMBER}.${RUN_ATTEMPT}"
+                      BUILD_NUMBER="${RUN_NUMBER}"
                   else
                       printf '%s' "${PROFILE_MAIN}" | base64 --decode > "${PROFILE}"
-                      BUILD_NUMBER="$(git rev-list --count HEAD).${RUN_ATTEMPT}"
+                      BUILD_NUMBER="$(git rev-list --count HEAD)"
+                  fi
+                  if [[ "${RUN_ATTEMPT}" != "1" ]]; then
+                      BUILD_NUMBER="${BUILD_NUMBER}.${RUN_ATTEMPT}"
                   fi
                   bazel run --config=release //packages/dashql-tauri:ios_package -- \
                       --build-number "${BUILD_NUMBER}" \
