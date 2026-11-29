@@ -187,14 +187,9 @@ jobs:
                   TAURI="${{ runner.temp }}/artifacts/tauri"
                   TAURI_ARGS=()
                   if [[ -f "$TAURI/latest.json" ]]; then
-                      TAURI_ARGS=(
-                          --tauri-dmg-path "$TAURI"/DashQL-*-universal.dmg
-                          --tauri-update-archive-path "$TAURI"/DashQL-*-universal.app.tar.gz
-                          --tauri-update-signature-path "$TAURI"/DashQL-*-universal.app.tar.gz.sig
-                          --tauri-update-feed-path "$TAURI/latest.json"
-                      )
+                      TAURI_ARGS=(--tauri-package-dir "$TAURI")
                       if [[ "${HANDOFF_ELECTRON}" == "true" ]]; then
-                          TAURI_ARGS+=(--tauri-handoff-zip-path "$TAURI"/DashQL-*-universal.zip)
+                          TAURI_ARGS+=(--tauri-handoff)
                       fi
                   elif [[ "${HANDOFF_ELECTRON}" == "true" ]]; then
                       echo "::error::the handoff needs the signed Tauri package, it has no feed"

@@ -64,9 +64,9 @@ Rules of the work:
   managed settings of Claude Code force Bedrock over the `ANTHROPIC_BASE_URL` of the fake model.
 - **Phase 2, done:** releases beside Electron. `macos_tauri` of build_trusted.yml imports the p12 of `CSC_LINK` into a
   keychain of the run, takes its Developer ID identity as `CSC_NAME`, and builds `:mac_package` signed, notarized and
-  with the feed (`MACOS_UPDATE_SIGNING_KEY` and `_SECRET`). `//tools/pack publish` takes the four Tauri artifacts
-  (`--tauri-dmg-path`, `--tauri-update-archive-path`, `--tauri-update-signature-path`, `--tauri-update-feed-path`):
-  they go to `releases/<version>/` beside the folders of Electron, the feed, checked for the version and the signature and pointed
+  with the feed (`MACOS_UPDATE_SIGNING_KEY` and `_SECRET`). `//tools/pack publish --tauri-package-dir` takes the
+  folder of `:mac_package`, `DashQL-<version>-universal.{dmg,app.tar.gz,app.tar.gz.sig}` and `latest.json`: they go to
+  `releases/<version>/` beside the folders of Electron, the feed, checked for the version and the signature and pointed
   at the archive, to `channels/<channel>/macos/latest.json` after every immutable file. Electron reads only its
   `latest-mac.yml`, and the metadata of the release, which the download links of the website read, stays Electron's
   until phase 3. An unsigned build has no feed, publish.yml leaves it out.
@@ -256,7 +256,7 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
      page logs it and loads again, and Electron stays.
 - **Feeds.** Electron reads `latest-mac.yml`, N also `handoff-mac.yml`, the Tauri host `channels/<ch>/macos/latest.json`.
   The Tauri files are named `DashQL-<version>-universal.*`, so none overwrites another in `releases/<version>/`.
-  `//tools/pack publish --tauri-handoff-zip-path` uploads the universal zip of `:mac_package` and writes
+  `//tools/pack publish --tauri-handoff` uploads the universal zip of `:mac_package` and writes
   `handoff-mac.yml` for both architectures (the arm64 filter of electron-updater keeps a file without `arm64` in its
   name) after the immutable files, with `minimumSystemVersion: 25.0.0`. electron-updater compares it with
   `os.release()`, the Darwin version, and macOS 26 is Darwin 25. An older macOS stays on N. The input

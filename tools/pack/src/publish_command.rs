@@ -47,22 +47,14 @@ pub struct PublishArgs {
     #[arg(long, required = true)]
     macos_x64_update_manifest_path: PathBuf,
 
-    /// The universal DMG of the Tauri host, the four Tauri artifacts go together
-    #[arg(long, requires_all = ["tauri_update_archive_path", "tauri_update_signature_path", "tauri_update_feed_path"])]
-    tauri_dmg_path: Option<PathBuf>,
-    /// The `.app.tar.gz` that the updater of the Tauri host installs
-    #[arg(long, requires = "tauri_dmg_path")]
-    tauri_update_archive_path: Option<PathBuf>,
-    /// The minisign signature of the archive
-    #[arg(long, requires = "tauri_dmg_path")]
-    tauri_update_signature_path: Option<PathBuf>,
-    /// The feed of the channel of the Tauri host, latest.json of package_macos.sh
-    #[arg(long, requires = "tauri_dmg_path")]
-    tauri_update_feed_path: Option<PathBuf>,
-    /// The `.zip` of the Tauri app for Squirrel.Mac. With it the Electron apps of the channel hand off their storage
-    /// and update to the Tauri app through `handoff-mac.yml`, without it they stay on Electron.
-    #[arg(long, requires = "tauri_dmg_path")]
-    tauri_handoff_zip_path: Option<PathBuf>,
+    /// The folder of the Tauri host's package (packages/dashql-tauri/scripts/package_macos.sh):
+    /// `DashQL-<version>-universal.{dmg,app.tar.gz,app.tar.gz.sig}` and the feed `latest.json`
+    #[arg(long)]
+    tauri_package_dir: Option<PathBuf>,
+    /// Hand off the Electron apps of the channel to the Tauri app: publish `DashQL-<version>-universal.zip` of the
+    /// package for Squirrel.Mac and `handoff-mac.yml`, the Electron apps copy their storage and update to it
+    #[arg(long, requires = "tauri_package_dir")]
+    tauri_handoff: bool,
 }
 
 pub async fn publish(args: PublishArgs) -> Result<()> {
@@ -101,23 +93,7 @@ pub async fn publish(args: PublishArgs) -> Result<()> {
     log::info!("release id: {}", &version.id);
     log::info!("release channel: {}", &version.channel);
 
-    let tauri = match (
-        args.tauri_dmg_path,
-        args.tauri_update_archive_path,
-        args.tauri_update_signature_path,
-        args.tauri_update_feed_path,
-    ) {
-        (Some(dmg_path), Some(update_archive_path), Some(update_signature_path), Some(update_feed_path)) => {
-            Some(TauriArtifacts {
-                dmg_path,
-                update_archive_path,
-                update_signature_path,
-                update_feed_path,
-                handoff_zip_path: args.tauri_handoff_zip_path,
-            })
-        }
-        _ => None,
-    };
+    let tauri = args.tauri_package_dir.map(|dir| TauriArtifacts { dir, handoff: args.tauri_handoff });
 
     // Build the release
     let url = "https://get.dashql.app".to_string();
@@ -267,23 +243,18 @@ mod tests {
         assert!(s3.requests().is_empty());
     }
 
-    /// The arguments of the Tauri artifacts of a version
+    /// The arguments of the Tauri package of a version
     fn tauri_args(artifacts: &TempDir, version: &str) -> Vec<String> {
+        let name = format!("DashQL-{version}-universal");
         let feed = serde_json::json!({
             "version": version,
-            "platforms": { "darwin-universal": { "url": "DashQL.app.tar.gz", "signature": "c2ln" } },
+            "platforms": { "darwin-universal": { "url": format!("{name}.app.tar.gz"), "signature": "c2ln" } },
         });
-        let mut argv = Vec::new();
-        for (flag, name, content) in [
-            ("--tauri-dmg-path", "DashQL-universal.dmg", &b"dmg"[..]),
-            ("--tauri-update-archive-path", "DashQL.app.tar.gz", &b"tgz"[..]),
-            ("--tauri-update-signature-path", "DashQL.app.tar.gz.sig", &b"c2ln"[..]),
-            ("--tauri-update-feed-path", "latest.json", feed.to_string().as_bytes()),
-        ] {
-            argv.push(flag.into());
-            argv.push(artifacts.write(name, content).display().to_string());
-        }
-        argv
+        artifacts.write(&format!("{name}.dmg"), b"dmg");
+        artifacts.write(&format!("{name}.app.tar.gz"), b"tgz");
+        artifacts.write(&format!("{name}.app.tar.gz.sig"), b"c2ln");
+        artifacts.write("latest.json", feed.to_string().as_bytes());
+        vec!["--tauri-package-dir".into(), artifacts.path().display().to_string()]
     }
 
     #[tokio::test]
@@ -299,14 +270,14 @@ mod tests {
             serde_json::from_slice(&s3.object("channels/stable/macos/latest.json").unwrap()).unwrap();
         assert_eq!(
             feed["platforms"]["darwin-universal"]["url"],
-            "https://get.dashql.app/releases/1.2.3/DashQL.app.tar.gz"
+            "https://get.dashql.app/releases/1.2.3/DashQL-1.2.3-universal.app.tar.gz"
         );
         assert!(s3.object("channels/stable/macos/arm64/latest-mac.yml").is_some());
     }
 
     #[test]
-    fn the_tauri_artifacts_go_together() {
-        let (source, artifacts) = (TempDir::new(), TempDir::new());
+    fn the_handoff_needs_the_tauri_package() {
+        let source = TempDir::new();
         let mut argv = vec!["publish".to_string(), "--channel".into(), "stable".into(), "--source-dir".into()];
         argv.push(source.path().display().to_string());
         for flag in [
@@ -321,11 +292,9 @@ mod tests {
         ] {
             argv.extend([flag.to_string(), "x".to_string()]);
         }
-        let tauri = tauri_args(&artifacts, "1.2.3");
+        let tauri = ["--tauri-package-dir".to_string(), "dist/tauri".to_string()];
         assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri)).is_ok());
-        assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri[..2])).is_err());
-        assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri[2..4])).is_err());
-        let handoff = ["--tauri-handoff-zip-path".to_string(), "DashQL-1.2.3-universal.zip".to_string()];
+        let handoff = ["--tauri-handoff".to_string()];
         assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri).chain(&handoff)).is_ok());
         assert!(PublishArgs::try_parse_from(argv.iter().chain(&handoff)).is_err());
     }
