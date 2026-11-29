@@ -8,6 +8,8 @@ export const HYPERDB_WASM_VERSION: string = process.env.HYPERDB_WASM_VERSION!;
 export const DASHQL_STABLE_RELEASE_MANIFEST = new URL("https://get.dashql.app/stable.json");
 /// The URL of the latest release manifest
 export const DASHQL_LATEST_RELEASE_MANIFEST = new URL("https://get.dashql.app/latest.json");
+/// The URL of the release manifest of DashQL Dev, the channel dev
+export const DASHQL_DEV_RELEASE_MANIFEST = new URL("https://get.dashql.app/dev.json");
 
 export function isDebugBuild() {
     return DASHQL_BUILD_MODE == "development";

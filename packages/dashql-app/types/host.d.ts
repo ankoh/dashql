@@ -107,7 +107,8 @@ interface DashQLOAuthLoopbackResult {
     errorDescription?: string;
 }
 
-type DashQLUpdateChannel = 'latest' | 'stable';
+/// dev is DashQL Dev, which updates from its channel only
+type DashQLUpdateChannel = 'latest' | 'stable' | 'dev';
 
 /// The status of the updates. `handoff` is an update of the Electron app to the Tauri app, which needs the handoff of
 /// the storage before it installs.

@@ -49,17 +49,20 @@ function parseReleaseManifest(raw: ReleaseManifestJson): ReleaseManifest {
     return raw as ReleaseManifest;
 }
 
-/// A release channel
-export type ReleaseChannel = "stable" | "latest";
+/// A release channel. dev is DashQL Dev, an app of its own beside DashQL (packages/dashql-tauri/src/edition.rs)
+export type ReleaseChannel = "stable" | "latest" | "dev";
 
 /// Detect the release channel of an installed version from its version scheme.
 ///
-/// Releases are versioned as `MAJOR.MINOR.PATCH` for stable builds and
-/// `MAJOR.MINOR.PATCH-dev.N` for prereleases on the latest channel (see `bazel/versioning.bzl` and
-/// `tools/pack/src/release_version.rs`, which derive the channel from the git iteration).
-/// A prerelease suffix therefore uniquely identifies a build of the latest channel.
+/// The channel is the first prerelease identifier, none is stable (`bazel/versioning.bzl`,
+/// `tools/pack/src/release_version.rs`): `0.0.20`, `0.0.21-latest.125.ged768a7d4`, `0.0.21-dev.125.ged768a7d4`. The
+/// prereleases from before the channel was part of the version, `0.0.20-dev.125`, are dev as well.
 export function detectReleaseChannel(version: string): ReleaseChannel {
-    return version.includes("-") ? "latest" : "stable";
+    const dash = version.indexOf("-");
+    if (dash < 0) {
+        return "stable";
+    }
+    return version.slice(dash + 1).split(".")[0] === "latest" ? "latest" : "dev";
 }
 
 interface ParsedVersion {
@@ -119,7 +122,12 @@ export function compareReleaseVersions(a: string, b: string): number {
 
 /// Whether a release should be offered for installation. Installs only move forward, also across
 /// channels: a newer latest build may have migrated the local storage to a schema an older stable cannot read.
+/// DashQL Dev follows the feed of its channel instead, which the pointer dev can move to an older commit: on its storage
+/// of its own it installs any other version.
 export function canInstallReleaseVersion(targetVersion: string, currentVersion: string): boolean {
+    if (detectReleaseChannel(currentVersion) === "dev") {
+        return targetVersion !== currentVersion;
+    }
     return compareReleaseVersions(targetVersion, currentVersion) > 0;
 }
 
@@ -165,6 +173,7 @@ export const WebVersionCheck: React.FC<Props> = (props: Props) => {
         installation: null,
         stable: { release: stableRelease, update: null },
         latest: { release: latestRelease, update: null },
+        dev: { release: null, update: null },
     }), [refresh, stableRelease, latestRelease]);
     return <VersionCheckProvider value={state}>{props.children}</VersionCheckProvider>;
 };

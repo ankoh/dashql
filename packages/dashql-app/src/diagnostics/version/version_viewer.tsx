@@ -66,7 +66,8 @@ const UpdateChannel: React.FC<UpdateChannelProps> = (props: UpdateChannelProps) 
                 versionName ??= hostVersion;
                 const targetVersion = hostVersion ?? versionName;
                 // Installs only move forward, also when switching channels. Moving from a latest build back
-                // to an older stable would run it on storage the latest build already migrated.
+                // to an older stable would run it on storage the latest build already migrated. DashQL Dev follows
+                // its feed, also back.
                 const isInstallable = targetVersion != null && canInstallReleaseVersion(targetVersion, DASHQL_VERSION);
                 if (!isInstallable) {
                     status = props.isActive
@@ -135,7 +136,7 @@ interface VersionViewerProps {
 
 export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerProps) => {
     const isWebPlatform = !isDesktopHost();
-    const { status, installation, stable, latest } = useVersionCheck();
+    const { status, installation, stable, latest, dev } = useVersionCheck();
     const logger = useLogger();
     const [relaunching, setRelaunching] = React.useState(false);
     // The share of the storage that the handoff to the Tauri app copied, null without a handoff
@@ -145,7 +146,10 @@ export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerPr
 
     // The channel the app currently tracks. It is fully dictated by the installed version scheme.
     const activeChannel: ReleaseChannel = detectReleaseChannel(DASHQL_VERSION);
-    const activeUpdateManifest = activeChannel == "latest" ? latest.update : stable.update;
+    const channelStates = { stable, latest, dev };
+    const activeUpdateManifest = channelStates[activeChannel].update;
+    // DashQL Dev is an app of its own that stays on its channel, DashQL switches between stable and latest
+    const listedChannels: ReleaseChannel[] = activeChannel == "dev" ? ["dev"] : ["stable", "latest"];
 
     // Are we on the most recent version of the active channel?
     // A successful update check that yields no update means we're up to date.
@@ -259,24 +263,18 @@ export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerPr
                         Release Channels
                     </div>
                     <div className={styles.update_channel_list}>
-                        <UpdateChannel
-                            channel="stable"
-                            name="stable"
-                            isActive={activeChannel == "stable"}
-                            releaseManifest={stable.release}
-                            updateManifest={stable.update}
-                            installationStatus={installation}
-                            onInstall={onInstall}
-                        />
-                        <UpdateChannel
-                            channel="latest"
-                            name="latest"
-                            isActive={activeChannel == "latest"}
-                            releaseManifest={latest.release}
-                            updateManifest={latest.update}
-                            installationStatus={installation}
-                            onInstall={onInstall}
-                        />
+                        {listedChannels.map(channel => (
+                            <UpdateChannel
+                                key={channel}
+                                channel={channel}
+                                name={channel}
+                                isActive={activeChannel == channel}
+                                releaseManifest={channelStates[channel].release}
+                                updateManifest={channelStates[channel].update}
+                                installationStatus={installation}
+                                onInstall={onInstall}
+                            />
+                        ))}
                     </div>
                 </div>
             )}

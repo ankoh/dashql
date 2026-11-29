@@ -14,9 +14,15 @@ describe('detectReleaseChannel', () => {
         expect(detectReleaseChannel('10.20.30')).toBe('stable');
     });
 
-    it('classifies prerelease (dev) versions as latest', () => {
-        expect(detectReleaseChannel('0.0.2-dev.17')).toBe('latest');
-        expect(detectReleaseChannel('1.2.3-dev.1')).toBe('latest');
+    it('classifies the prereleases of main as latest', () => {
+        expect(detectReleaseChannel('0.0.2-latest.17.gabc1234')).toBe('latest');
+        expect(detectReleaseChannel('1.2.3-latest.1.gabc1234')).toBe('latest');
+    });
+
+    it('classifies the prereleases of the pointer dev as dev, DashQL Dev', () => {
+        expect(detectReleaseChannel('0.0.2-dev.17.gabc1234')).toBe('dev');
+        // The prereleases of main from before the channel was part of the version
+        expect(detectReleaseChannel('0.0.2-dev.17')).toBe('dev');
     });
 });
 
@@ -30,43 +36,49 @@ describe('compareReleaseVersions', () => {
     });
 
     it('ranks a release above its own prerelease', () => {
-        expect(sign(compareReleaseVersions('0.0.3', '0.0.3-dev.1'))).toBe(1);
-        expect(sign(compareReleaseVersions('0.0.3-dev.1', '0.0.3'))).toBe(-1);
+        expect(sign(compareReleaseVersions('0.0.3', '0.0.3-latest.1'))).toBe(1);
+        expect(sign(compareReleaseVersions('0.0.3-latest.1', '0.0.3'))).toBe(-1);
     });
 
     it('orders prerelease iterations numerically', () => {
-        expect(sign(compareReleaseVersions('0.0.3-dev.2', '0.0.3-dev.10'))).toBe(-1);
-        expect(sign(compareReleaseVersions('0.0.3-dev.10', '0.0.3-dev.2'))).toBe(1);
+        expect(sign(compareReleaseVersions('0.0.3-latest.2', '0.0.3-latest.10'))).toBe(-1);
+        expect(sign(compareReleaseVersions('0.0.3-latest.10', '0.0.3-latest.2'))).toBe(1);
     });
 
     it('treats an older stable as a downgrade from a newer latest build', () => {
-        // Installing stable 0.0.2 while on latest 0.0.3-dev.5 must not be an upgrade
-        expect(compareReleaseVersions('0.0.2', '0.0.3-dev.5')).toBeLessThan(0);
+        // Installing stable 0.0.2 while on latest 0.0.3-latest.5 must not be an upgrade
+        expect(compareReleaseVersions('0.0.2', '0.0.3-latest.5')).toBeLessThan(0);
         // The latest build of the next core version is an upgrade over the current stable
-        expect(compareReleaseVersions('0.0.3-dev.5', '0.0.2')).toBeGreaterThan(0);
+        expect(compareReleaseVersions('0.0.3-latest.5', '0.0.2')).toBeGreaterThan(0);
     });
 });
 
 describe('canInstallReleaseVersion', () => {
     it('blocks switching from latest to an older stable release', () => {
-        expect(canInstallReleaseVersion('0.0.12', '0.0.13-dev.5')).toBe(false);
+        expect(canInstallReleaseVersion('0.0.12', '0.0.13-latest.5')).toBe(false);
     });
 
     it('allows switching from latest to the stable release of its core version', () => {
-        expect(canInstallReleaseVersion('0.0.13', '0.0.13-dev.5')).toBe(true);
+        expect(canInstallReleaseVersion('0.0.13', '0.0.13-latest.5')).toBe(true);
     });
 
     it('allows switching from stable to a newer latest build', () => {
-        expect(canInstallReleaseVersion('0.0.13-dev.5', '0.0.12')).toBe(true);
+        expect(canInstallReleaseVersion('0.0.13-latest.5', '0.0.12')).toBe(true);
     });
 
     it('blocks switching from stable to an older latest build', () => {
-        expect(canInstallReleaseVersion('0.0.13-dev.5', '0.0.13')).toBe(false);
+        expect(canInstallReleaseVersion('0.0.13-latest.5', '0.0.13')).toBe(false);
     });
 
     it('blocks same-channel downgrades and reinstalls', () => {
         expect(canInstallReleaseVersion('0.0.11', '0.0.12')).toBe(false);
         expect(canInstallReleaseVersion('0.0.12', '0.0.12')).toBe(false);
+    });
+
+    it('lets DashQL Dev follow its feed to any other version, also an older one', () => {
+        expect(canInstallReleaseVersion('0.0.13-dev.4.gaaa', '0.0.13-dev.5.gbbb')).toBe(true);
+        expect(canInstallReleaseVersion('0.0.13-dev.5.gccc', '0.0.13-dev.5.gbbb')).toBe(true);
+        expect(canInstallReleaseVersion('0.0.13-dev.5.gbbb', '0.0.13-dev.5.gbbb')).toBe(false);
     });
 });
 

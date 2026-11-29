@@ -58,6 +58,8 @@ export interface VersionCheckState {
     installation: InstallationState | null;
     stable: ReleaseChannelState;
     latest: ReleaseChannelState;
+    /// The channel of DashQL Dev, which only DashQL Dev reads
+    dev: ReleaseChannelState;
 }
 
 const UNKNOWN_VERSION_CHECK: VersionCheckState = {
@@ -66,6 +68,7 @@ const UNKNOWN_VERSION_CHECK: VersionCheckState = {
     installation: null,
     stable: { release: null, update: null },
     latest: { release: null, update: null },
+    dev: { release: null, update: null },
 };
 
 const VERSION_CHECK_CTX = React.createContext<VersionCheckState>(UNKNOWN_VERSION_CHECK);
