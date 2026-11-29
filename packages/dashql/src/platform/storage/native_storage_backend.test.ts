@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import * as core from '../../core/index.js';
 
 import { fsStore, makeFsMock, resetFsStore } from '../testing/test_fs_mock.js';
 import { NativeStorageBackend } from './native_storage_backend.js';
@@ -7,12 +8,17 @@ import { ExternalScriptChangeError, WorkbookFolderMissingError } from './storage
 
 const DIR = '/tmp/v2-workbook';
 
+declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
+/// The core that the backend asks about the names of attachments
+let dql: core.DashQL;
+beforeAll(async () => { dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
+
 describe('NativeStorageBackend V2 flat storage', () => {
     let backend: NativeStorageBackend;
 
     beforeEach(async () => {
         resetFsStore();
-        backend = new NativeStorageBackend(DIR, makeFsMock());
+        backend = new NativeStorageBackend(DIR, makeFsMock(), dql);
         await backend.initialize();
     });
 
@@ -120,7 +126,7 @@ describe('NativeStorageBackend writes that expect a stamp', () => {
 
     beforeEach(async () => {
         resetFsStore();
-        backend = new NativeStorageBackend(DIR, makeFsMock());
+        backend = new NativeStorageBackend(DIR, makeFsMock(), dql);
         await backend.initialize();
         await backend.saveScript(TEST_WORKBOOK_ID, 'a.sql', 'select 1');
         await backend.saveScript(TEST_WORKBOOK_ID, 'b.sql', 'select 2');

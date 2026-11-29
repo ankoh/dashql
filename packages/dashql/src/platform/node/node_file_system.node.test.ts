@@ -2,6 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import * as core from '../../core/index.js';
 import { NODE_FILE_SYSTEM } from './node_file_system.js';
 
 /// Runs right after the next rename of a file, e.g. a write of another program
@@ -21,6 +22,11 @@ vi.mock('node:fs/promises', async importOriginal => {
 import { NativeStorageBackend } from '../storage/native_storage_backend.js';
 import { TEST_WORKBOOK_ID, testWorkbook } from '../testing/workbook_test_backend.js';
 
+declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
+/// The core that the backends ask about the names of attachments
+let dql: core.DashQL;
+beforeAll(async () => { dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
+
 let dir: string;
 
 beforeEach(async () => {
@@ -33,12 +39,12 @@ afterEach(async () => {
 
 describe('a workbook folder on the file system of Node', () => {
     it('keeps what one backend writes for the next one', async () => {
-        const writer = new NativeStorageBackend(dir, NODE_FILE_SYSTEM);
+        const writer = new NativeStorageBackend(dir, NODE_FILE_SYSTEM, dql);
         await writer.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await writer.saveScript(TEST_WORKBOOK_ID, '2_second.sql', 'select 2');
         await writer.saveScript(TEST_WORKBOOK_ID, '10_tenth.sql', 'select 10');
 
-        const reader = new NativeStorageBackend(dir, NODE_FILE_SYSTEM);
+        const reader = new NativeStorageBackend(dir, NODE_FILE_SYSTEM, dql);
         expect(await reader.loadWorkbook(TEST_WORKBOOK_ID)).toEqual(testWorkbook());
         expect(await reader.loadScripts(TEST_WORKBOOK_ID)).toEqual([
             { name: '2_second.sql', sql: 'select 2' },

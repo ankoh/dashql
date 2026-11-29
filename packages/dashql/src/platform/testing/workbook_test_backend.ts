@@ -10,7 +10,7 @@ import type {
     StorageBackend,
     StorageManifest,
 } from '../storage/storage_backend.js';
-import { StorageBackendType, validateDataFileName } from '../storage/storage_backend.js';
+import { StorageBackendType } from '../storage/storage_backend.js';
 import type * as core from '../../core/index.js';
 import {
     type WorkbookTreeFolder,
@@ -110,13 +110,11 @@ export class WorkbookTestBackend implements StorageBackend {
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
     }
     async loadDataFile(workbookId: string, name: string): Promise<Uint8Array> {
-        validateDataFileName(name);
         const bytes = this.data.get(workbookId)?.get(name);
         if (!bytes) throw new Error(`Data file not found: ${name}`);
         return bytes.slice();
     }
     async saveDataFile(workbookId: string, name: string, content: Uint8Array | Blob): Promise<void> {
-        validateDataFileName(name);
         const data = this.data.get(workbookId) ?? new Map<string, Uint8Array>();
         const bytes = content instanceof Blob ? new Uint8Array(await content.arrayBuffer()) : content;
         data.set(name, bytes.slice());
@@ -124,12 +122,9 @@ export class WorkbookTestBackend implements StorageBackend {
         this.dataModified.set(`${workbookId}/${name}`, ++this.dataClock);
     }
     async deleteDataFile(workbookId: string, name: string): Promise<void> {
-        validateDataFileName(name);
         this.data.get(workbookId)?.delete(name);
     }
     async renameDataFile(workbookId: string, oldName: string, newName: string): Promise<void> {
-        validateDataFileName(oldName);
-        validateDataFileName(newName);
         const data = this.data.get(workbookId);
         if (!data?.has(oldName) || oldName === newName) return;
         data.set(newName, data.get(oldName)!);

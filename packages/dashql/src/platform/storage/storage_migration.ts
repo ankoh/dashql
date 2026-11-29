@@ -21,9 +21,9 @@ export async function withManifestLock<T>(fn: () => Promise<T>): Promise<T> {
 
 /// A native workbook folder that the manifest registers, claimed for the app. Null outside of the desktop app and for a
 /// missing folder.
-async function nativeWorkbookFolder(nativePath: string): Promise<core.RuntimeFolder | null> {
+async function nativeWorkbookFolder(nativePath: string, instance: core.DashQL): Promise<core.RuntimeFolder | null> {
     if (!(await claimWorkbookFolder(nativePath))) return null;
-    return new NativeStorageBackend(nativePath, NATIVE_FILE_SYSTEM);
+    return new NativeStorageBackend(nativePath, NATIVE_FILE_SYSTEM, instance);
 }
 
 /// Bring the storage of a page to the current version.
@@ -37,8 +37,8 @@ export async function migrateStorage(
     setupCore: (context: string) => Promise<core.DashQL>,
     root?: FileSystemDirectoryHandle,
 ): Promise<StorageMigrationSummary> {
-    const storageRoot = createStorageRoot(root ?? await getOPFSRoot(), nativeWorkbookFolder);
     const instance = await setupCore('storage_migration');
+    const storageRoot = createStorageRoot(root ?? await getOPFSRoot(), nativePath => nativeWorkbookFolder(nativePath, instance));
     const log: core.RuntimePlatform['log'] = (level, message, details, target) => logger[level](message, Object.fromEntries(details), target);
     return await withManifestLock(() => instance.migrateStorage(storageRoot, log));
 }

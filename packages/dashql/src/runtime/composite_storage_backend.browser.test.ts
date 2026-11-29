@@ -67,7 +67,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
         const opfs = new OPFSStorageBackend(dql);
         const composite = new CompositeStorageBackend(dql, opfs, new TestLogger());
         await composite.initialize();
-        const native = new NativeStorageBackend('/tmp/native-attachments', NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend('/tmp/native-attachments', NATIVE_FILE_SYSTEM, dql);
         const bytes = new Uint8Array([0, 128, 255, 10]);
         await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveDataFile(TEST_WORKBOOK_ID, 'data.parquet', bytes);
@@ -87,7 +87,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
     });
 
     it('refreshes the complete native attachment mirror and removes stale files without native writes', async () => {
-        const native = new NativeStorageBackend('/tmp/native-refresh', NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend('/tmp/native-refresh', NATIVE_FILE_SYSTEM, dql);
         await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveDataFile(TEST_WORKBOOK_ID, 'first.parquet', new Uint8Array([1]));
         await native.saveDataFile(TEST_WORKBOOK_ID, 'second.parquet', new Uint8Array([2]));
@@ -107,7 +107,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
     });
 
     it('copies only the native attachments that changed since they were mirrored', async () => {
-        const native = new NativeStorageBackend('/tmp/native-unchanged', NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend('/tmp/native-unchanged', NATIVE_FILE_SYSTEM, dql);
         await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveDataFile(TEST_WORKBOOK_ID, 'first.parquet', new Uint8Array([1]));
         await native.saveDataFile(TEST_WORKBOOK_ID, 'second.parquet', new Uint8Array([2]));
@@ -131,7 +131,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
     });
 
     it('mirrors native attachment deletes through the composite backend', async () => {
-        const native = new NativeStorageBackend('/tmp/native-delete', NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend('/tmp/native-delete', NATIVE_FILE_SYSTEM, dql);
         await native.saveDataFile(TEST_WORKBOOK_ID, 'deleted.parquet', new Uint8Array([1]));
         await registry.saveDataFile(TEST_WORKBOOK_ID, 'deleted.parquet', new Uint8Array([1]));
         await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.getDir() });
@@ -141,7 +141,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
     });
 
     it('mirrors native attachment renames even when the source has not been mirrored', async () => {
-        const native = new NativeStorageBackend('/tmp/native-rename', NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend('/tmp/native-rename', NATIVE_FILE_SYSTEM, dql);
         const bytes = new Uint8Array([128, 255]);
         await native.saveDataFile(TEST_WORKBOOK_ID, 'old.parquet', bytes);
         await registry.saveDataFile(TEST_WORKBOOK_ID, 'new.parquet', new Uint8Array([0]));
@@ -284,7 +284,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
 
     it('keeps the results of an OPFS workbook that a native folder replaces', async () => {
         const dir = '/tmp/selected-results';
-        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, dql);
         await native.initialize();
         await native.saveWorkbookManifest(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
         await native.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 2');
@@ -309,7 +309,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
 
     it('registers a native folder in place of an OPFS workbook and drops the files of the old one', async () => {
         const dir = '/tmp/selected';
-        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, dql);
         await native.initialize();
         await native.saveWorkbookManifest(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
         await native.saveScript(TEST_WORKBOOK_ID, '02_native.sql', 'SELECT 2');
@@ -347,7 +347,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
 
     it('reads a native folder for an import without creating a missing one', async () => {
         const dir = '/tmp/folder';
-        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, dql);
         await native.initialize();
         await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');

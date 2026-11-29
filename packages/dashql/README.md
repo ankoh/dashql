@@ -59,12 +59,16 @@ module-worker environment. `./batch-worker` is the script of the worker itself.
 module, and `@akohn/dashql/node` exports `createNodePlatform`, its platform in Node:
 
 ```ts
+import { DashQL } from '@akohn/dashql';
 import { createRuntime } from '@akohn/dashql/runtime';
 import { createNodePlatform } from '@akohn/dashql/node';
 import { NativeStorageBackend } from '@akohn/dashql/platform/storage/native_storage_backend';
 import { NODE_FILE_SYSTEM } from '@akohn/dashql/platform/node/node_file_system';
 
-const runtime = createRuntime(await createNodePlatform({ logger, storage: new NativeStorageBackend(folder, NODE_FILE_SYSTEM) }));
+// The folder asks the core about the names of its files
+const core = await DashQL.create();
+const storage = new NativeStorageBackend(folder, NODE_FILE_SYSTEM, core);
+const runtime = createRuntime(await createNodePlatform({ logger, core, storage }));
 await runtime.restore();
 ```
 

@@ -96,7 +96,7 @@ describe('NativeWorkbookSync', () => {
         ...overrides,
     });
     async function seedFolder(): Promise<void> {
-        const native = new NativeStorageBackend(DIR, NATIVE_FILE_SYSTEM);
+        const native = new NativeStorageBackend(DIR, NATIVE_FILE_SYSTEM, dql);
         await native.saveWorkbookManifest(WORKBOOK_ID, workbookFile());
         await native.saveScript(WORKBOOK_ID, 'query.sql', 'select app');
         await backend.upsertWorkbookEntry({ path: WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: DIR });
@@ -307,7 +307,7 @@ describe('NativeWorkbookSync', () => {
 
         it('drops a script file that disappeared', async () => {
             await seedFolder();
-            await new NativeStorageBackend(DIR, NATIVE_FILE_SYSTEM).saveScript(WORKBOOK_ID, 'second.sql', 'select second');
+            await new NativeStorageBackend(DIR, NATIVE_FILE_SYSTEM, dql).saveScript(WORKBOOK_ID, 'second.sql', 'select second');
             await renderApp();
             fsStore.files.delete(`${DIR}/${STORAGE_SCRIPTS_FOLDER}/second.sql`);
             fsStore.mtimes.delete(`${DIR}/${STORAGE_SCRIPTS_FOLDER}/second.sql`);

@@ -5,7 +5,6 @@ import {
     STORAGE_CATALOG_FUNCTIONS,
     STORAGE_CATALOG_RELATIONS,
     STORAGE_CONNECTIONS_FOLDER,
-    validateDataFileName,
     STORAGE_SCRIPTS_FOLDER,
 } from '@akohn/dashql/platform/storage/storage_backend';
 
@@ -18,8 +17,8 @@ interface BrowserFolderEntry {
 const NATURAL_SORT = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /// A workbook folder selected by an input with `webkitdirectory`, as the runtime reads it for an import. The paths are
-/// checked right away, the files are read when the runtime asks for them. Browsers do not include directory entries in
-/// FileList, so explicitly empty script folders cannot be preserved.
+/// checked right away, the files are read when the runtime asks for them, and the runtime checks their names. Browsers
+/// do not include directory entries in FileList, so explicitly empty script folders cannot be preserved.
 export function browserWorkbookFolder(selectedFiles: FileList | readonly File[]): core.RuntimeImportFolder {
     const entries: BrowserFolderEntry[] = [];
     let rootName: string | null = null;
@@ -39,7 +38,6 @@ export function browserWorkbookFolder(selectedFiles: FileList | readonly File[])
             if (parts.length !== 2 || parts[0].toLowerCase() !== STORAGE_ATTACHMENTS_FOLDER) {
                 throw new Error(`Invalid workbook folder: attachments must be directly inside attachments/: ${rawPath}`);
             }
-            validateDataFileName(parts[1]);
         }
         const { path, sourcePath } = normalizeSelectedPath(selectedPath);
         const parts = path.split('/');
@@ -122,7 +120,6 @@ function classifyBundlePath(path: string): 'accept' | 'script' | 'data' | 'ignor
     if (key.startsWith(`${STORAGE_ATTACHMENTS_FOLDER}/`)) {
         const parts = path.split('/');
         if (parts.length !== 2) return 'invalid-data';
-        validateDataFileName(parts[1]);
         return 'data';
     }
     if (isTopLevelFile(key) || isCatalogPath(path)) {

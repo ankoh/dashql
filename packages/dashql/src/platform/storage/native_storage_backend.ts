@@ -1,5 +1,6 @@
 import { type StorageBackend, type WorkbookData, type ScriptData, type WorkbookEntry, type AppSettings, StorageBackendType, STORAGE_WORKBOOK_FILE, STORAGE_SCRIPTS_FOLDER, STORAGE_GITIGNORE_FILE } from './storage_backend.js';
-import { type DataFile, type DataFileContent, type ExpectedStamp, ExternalScriptChangeError, STORAGE_ATTACHMENTS_FOLDER, WorkbookFolderMissingError, isAttachmentFileName, matchesExpectedStamp, validateDataFileName } from './storage_backend.js';
+import { type DataFile, type DataFileContent, type ExpectedStamp, ExternalScriptChangeError, STORAGE_ATTACHMENTS_FOLDER, WorkbookFolderMissingError, matchesExpectedStamp } from './storage_backend.js';
+import type * as core from '../../core/index.js';
 
 import { joinPath, type FileStamp, type FileSystem } from '../file_system.js';
 
@@ -36,7 +37,8 @@ export class NativeStorageBackend implements StorageBackend {
     /// The absolute directory on disk that holds this workbook's files
     private readonly dir: string;
 
-    constructor(dir: string, protected readonly fs: FileSystem) {
+    /// The core decides the names of attachments
+    constructor(dir: string, protected readonly fs: FileSystem, private readonly core: core.DashQL) {
         this.dir = dir;
     }
 
@@ -229,7 +231,7 @@ export class NativeStorageBackend implements StorageBackend {
         ]);
         return {
             scripts: scripts.filter(file => file.name.toLowerCase().endsWith('.sql')),
-            attachments: attachments.filter(file => isAttachmentFileName(file.name)),
+            attachments: attachments.filter(file => this.core.isAttachmentFileName(file.name)),
             workbook,
         };
     }
@@ -249,8 +251,8 @@ export class NativeStorageBackend implements StorageBackend {
         for (const entry of await this.fs.readDir(dir)) {
             if (entry.isDirectory) throw new Error(`Invalid workbook layout: nested data directory ${entry.name}`);
             // Other files in the folder are no attachments
-            if (entry.isFile && isAttachmentFileName(entry.name)) {
-                validateDataFileName(entry.name);
+            if (entry.isFile && this.core.isAttachmentFileName(entry.name)) {
+                this.core.validateDataFileName(entry.name);
                 const stamp = await this.fs.fileStamp(await this.abs(`${STORAGE_ATTACHMENTS_FOLDER}/${entry.name}`));
                 if (stamp != null) files.push({ name: entry.name, sizeBytes: stamp.size, mtimeMs: stamp.mtimeMs });
             }
@@ -259,27 +261,27 @@ export class NativeStorageBackend implements StorageBackend {
     }
 
     async loadDataFile(_workbookId: string, name: string): Promise<Uint8Array> {
-        validateDataFileName(name);
+        this.core.validateDataFileName(name);
         return await this.fs.readFile(await this.abs(`${STORAGE_ATTACHMENTS_FOLDER}/${name}`));
     }
 
     async saveDataFile(workbookId: string, name: string, content: DataFileContent): Promise<void> {
-        validateDataFileName(name);
+        this.core.validateDataFileName(name);
         await this.ensureDir(STORAGE_ATTACHMENTS_FOLDER);
         const bytes = content instanceof Blob ? new Uint8Array(await content.arrayBuffer()) : content;
         await this.fs.writeFile(await this.abs(`${STORAGE_ATTACHMENTS_FOLDER}/${name}`), bytes);
     }
 
     async deleteDataFile(workbookId: string, name: string): Promise<void> {
-        validateDataFileName(name);
+        this.core.validateDataFileName(name);
         const path = await this.abs(`${STORAGE_ATTACHMENTS_FOLDER}/${name}`);
         if (!(await this.fs.exists(path))) return;
         await this.fs.remove(path);
     }
 
     async renameDataFile(workbookId: string, oldName: string, newName: string): Promise<void> {
-        validateDataFileName(oldName);
-        validateDataFileName(newName);
+        this.core.validateDataFileName(oldName);
+        this.core.validateDataFileName(newName);
         if (oldName === newName) return;
         const oldPath = await this.abs(`${STORAGE_ATTACHMENTS_FOLDER}/${oldName}`);
         if (!(await this.fs.exists(oldPath))) return;

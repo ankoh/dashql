@@ -623,7 +623,7 @@ describe('WorkbookImportProvider', () => {
     describe('a native folder', () => {
         beforeEach(async () => {
             globalThis.dashqlHost = { fs: makeFsMock(), onFlush: () => () => { } } as unknown as DashQLHostBridge;
-            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
+            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
             await native.saveWorkbookManifest(WORKBOOK_ID, bundleOf({ name: 'From folder' }).workbook);
             await native.saveScript(WORKBOOK_ID, 'query.sql', 'select folder');
         });
@@ -649,7 +649,7 @@ describe('WorkbookImportProvider', () => {
 
         it('writes the consolidated connections into the folder', async () => {
             knowTrinoConnection();
-            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
+            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
             await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
             await renderProvider();
             let result!: Promise<string | null>;
@@ -665,7 +665,7 @@ describe('WorkbookImportProvider', () => {
 
         it('imports nothing when the connections are cancelled', async () => {
             knowTrinoConnection();
-            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
+            const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
             await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
             await renderProvider();
             let result!: Promise<string | null>;
@@ -701,7 +701,7 @@ describe('WorkbookImportProvider', () => {
 
             it('writes the consolidated connections when it replaces the workbook', async () => {
                 knowTrinoConnection();
-                const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM);
+                const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
                 await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
                 await renderProvider();
                 const { result } = await askConflict(() => importNative(NATIVE_DIR));

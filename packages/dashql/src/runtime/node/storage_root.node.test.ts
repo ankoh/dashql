@@ -43,10 +43,11 @@ describe('the migrations of the runtime', () => {
 
     /// Migrate the storage root in the folder of the test, a native folder is a folder of its own
     async function migrate(native: string | null = null) {
+        const core = await testCore();
         const root = createStorageRoot(await openNodeRoot(path.join(dir, 'root')), async nativePath =>
-            nativePath === native ? new NativeStorageBackend(nativePath, NODE_FILE_SYSTEM) : null);
+            nativePath === native ? new NativeStorageBackend(nativePath, NODE_FILE_SYSTEM, core) : null);
         // The core migrates without a runtime
-        return await (await testCore()).migrateStorage(root);
+        return await core.migrateStorage(root);
     }
 
     it('stamps a fresh storage with the versions of the app', async () => {
@@ -96,8 +97,9 @@ describe('the migrations of the runtime', () => {
             scripts: [{ name: 'a.sql', connectionId: DB_A }], attachments: [], metadata: {},
         }));
         await write('folder/scripts/a.sql', 'select 1');
-        const storage = new NativeStorageBackend(path.join(dir, 'folder'), NODE_FILE_SYSTEM);
-        const runtime = createRuntime({ logger: new TestLogger(), scheduler: TASK_UPDATE_SCHEDULER, core: await testCore(), storage });
+        const core = await testCore();
+        const storage = new NativeStorageBackend(path.join(dir, 'folder'), NODE_FILE_SYSTEM, core);
+        const runtime = createRuntime({ logger: new TestLogger(), scheduler: TASK_UPDATE_SCHEDULER, core, storage });
         try {
             // The folder is its own storage, the restore reads its workbook file of an older format and migrates it
             await runtime.restoreWorkbook(SESSION_A);
