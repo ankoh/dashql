@@ -303,27 +303,27 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     const stop = React.useCallback((workbookId: string) => {
         bridge?.stop(workbookId).catch(error => logger.warn('Cannot stop the agent', { workbookId, error: stringifyError(error) }, LOG_CTX));
     }, [bridge, logger]);
+    // The page drops its copy of the conversation of a workbook: the shown, the kept one and a keep that waits
+    const forget = React.useCallback((workbookId: string) => {
+        clearTimeout(keepTimers.current.get(workbookId));
+        keepTimers.current.delete(workbookId);
+        kept.current.delete(workbookId);
+        conversations.update(prev => {
+            if (!prev.has(workbookId)) return prev;
+            const next = new Map(prev);
+            next.delete(workbookId);
+            return next;
+        });
+    }, [conversations]);
     const reset = React.useCallback((workbookId: string) => {
         if (bridge == null) return;
-        const timer = keepTimers.current.get(workbookId);
-        if (timer != null) clearTimeout(timer);
-        keepTimers.current.delete(workbookId);
         logger.info('Starting a new conversation of the agent', { workbookId }, LOG_CTX);
         // The page forgets the conversation at once, the Stop of a question that ran ends no turn then
-        const forget = () => {
-            kept.current.delete(workbookId);
-            conversations.update(prev => {
-                if (!prev.has(workbookId)) return prev;
-                const next = new Map(prev);
-                next.delete(workbookId);
-                return next;
-            });
-        };
-        forget();
+        forget(workbookId);
         bridge.forget(workbookId)
-            .then(forget)
+            .then(() => forget(workbookId))
             .catch(error => logger.warn('Cannot forget the conversation of the agent', { workbookId, error: stringifyError(error) }, LOG_CTX));
-    }, [bridge, conversations, logger]);
+    }, [bridge, forget, logger]);
 
     // A workbook that the user deleted takes its conversations along: one that was in the list and left it. A
     // conversation of a workbook that the list never had stays, its turn as well
@@ -338,17 +338,13 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
             listed = ids;
             for (const workbookId of deleted) {
                 if (!conversations.current.has(workbookId)) continue;
+                // A workbook with the same id reads its conversation again
                 loads.current.delete(workbookId);
-                kept.current.delete(workbookId);
+                forget(workbookId);
                 void bridge.forget(workbookId).catch(() => { });
-                conversations.update(prev => {
-                    const next = new Map(prev);
-                    next.delete(workbookId);
-                    return next;
-                });
             }
         });
-    }, [bridge, runtime, conversations]);
+    }, [bridge, runtime, conversations, forget]);
 
     const controls = React.useMemo<AgentControls>(() => ({
         available: bridge != null,
