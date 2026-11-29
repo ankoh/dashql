@@ -73,7 +73,7 @@ export interface VersionRow extends VersionKeyColumns {
     name: string | null;
     /// The metadata of the workbook as JSON
     metadata: string;
-    /// The view that the workbook opens in, 'dashboard' or 'dataflow', null for the feed. Missing in tables of
+    /// The view that the workbook opens in, a name of the host, null for the default of the host. Missing in tables of
     /// earlier versions.
     default_view?: string | null;
 }
