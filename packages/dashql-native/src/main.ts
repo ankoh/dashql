@@ -49,7 +49,6 @@ const rendererRoot = process.env.DASHQL_ELECTRON_RENDERER ?? path.join(process.r
 const rendererDevOrigin = parseRendererDevOrigin(process.env.DASHQL_ELECTRON_RENDERER_URL);
 const decompressBrotli = promisify(brotliDecompress);
 const deepLinks = new DeepLinkQueue();
-let deepLinkSender: WebContents | null = null;
 let nativeProxy: NativeProxyService | null = null;
 let mainWindow: BrowserWindow | null = null;
 let updater: ElectronUpdater | null = null;
@@ -555,20 +554,11 @@ if (!hasSingleInstanceLock) {
         if (!isTrustedRenderer(event.senderFrame?.url)) {
             throw new Error("Rejected deep-link request from an untrusted frame");
         }
+        // The window detaches the queue when it closes
         const sender = event.sender;
-        const initial = deepLinks.attach((link) => {
+        return deepLinks.attach((link) => {
             if (!sender.isDestroyed()) sender.send("dashql:deep-link", link);
         });
-        if (deepLinkSender !== sender) {
-            deepLinkSender = sender;
-            sender.once("destroyed", () => {
-                if (deepLinkSender === sender) {
-                    deepLinkSender = null;
-                    deepLinks.detach();
-                }
-            });
-        }
-        return initial;
     });
 
     // The renderer reaches the folders that the user picked, see FolderGrants
