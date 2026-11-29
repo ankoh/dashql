@@ -37,8 +37,6 @@ const DEVICES: { device: Device | null; label: string }[] = [
     { device: 'phone', label: 'Phone' },
 ];
 
-const DEVICE_LABELS: Record<Device, string> = { desktop: 'Desktop', mac: 'macOS', phone: 'Phone' };
-
 const LOG_LEVELS = [
     { level: LogLevel.Trace, label: 'Trace' },
     { level: LogLevel.Debug, label: 'Debug' },
@@ -286,7 +284,7 @@ export function AppSettings(props: { onClose: () => void; }) {
                     <div
                         id="app-setting-device"
                         className={styles.setting_name}
-                        title={`The device that the app is laid out for, Auto for the one it runs on: ${DEVICE_LABELS[deviceOfEnvironment()]}`}
+                        title={`The device that the app is laid out for, Auto for the one it runs on: ${DEVICES.find(entry => entry.device === deviceOfEnvironment())!.label}`}
                     >
                         Device
                     </div>
