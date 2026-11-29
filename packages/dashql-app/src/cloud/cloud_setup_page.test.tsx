@@ -168,9 +168,11 @@ describe('cloud setup page', () => {
                 });
             }
         });
-        if (cloudConnectionId != null) {
-            await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudConnectionIds: [cloudConnectionId] } }));
-        }
+        // The clouds are enabled, the setup page makes the chosen connection a cloud
+        await act(async () => reconfigure!(value => value == null ? null : {
+            ...value,
+            settings: { ...value.settings, cloudEnabled: true, ...(cloudConnectionId == null ? {} : { cloudConnectionIds: [cloudConnectionId] }) },
+        }));
     }
 
     /// The page with the cloud it sets up, choosing a cloud sets up that one
@@ -312,6 +314,19 @@ describe('cloud setup page', () => {
         await act(async () => { await Promise.resolve(); });
         expect(page()).toBeNull();
         expect(logins).toEqual([]);
+    });
+
+    it('ignores a cloud link while the clouds are disabled', async () => {
+        function Gate() {
+            return useCloudSetupGate(true, true, dependencies) ?? <div data-testid="workbench" />;
+        }
+        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)], 'server');
+        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: false } }));
+        await root.render(tree(<Gate />));
+        await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
+        await act(async () => { await Promise.resolve(); });
+        expect(page()).toBeNull();
+        expect(clouds!.clouds).toEqual([]);
     });
 
     it('reads a cloud link from the query of the document', () => {

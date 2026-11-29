@@ -48,6 +48,7 @@ import { useNewWorkbookConnection } from '../../connections/embedded_connection_
 import { CloudsFolder } from '../../cloud/cloud_sidebar.js';
 import { useClouds } from '../../cloud/cloud_state.js';
 import { useCloudWorkbooks } from '../../cloud/cloud_workbooks.js';
+import { useCloudEnabled } from '../../connections/cloud_connection.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
 import { VerticalSplit } from '@akohn/dashql-react/components/vertical_split';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
@@ -581,7 +582,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const workbookTree = useWorkbookTree(storageReader.workbookFolders);
     // The collapsed folders, by folder path key
     const [collapsedFolders, setCollapsedFolders] = React.useState<ReadonlySet<string>>(() => new Set());
-    // Is the folder of the local workbooks expanded? It is shown while there is a cloud next to it
+    // Is the folder of the local workbooks expanded?
     const [localExpanded, setLocalExpanded] = React.useState(true);
     // The workbook whose scripts are listed, all are collapsed at first
     const [expandedWorkbook, setExpandedWorkbook] = React.useState<string | null>(null);
@@ -885,6 +886,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         closeAfterSelection?.();
     }, [onOpenOverview, closeAfterSelection]);
 
+    const cloudEnabled = useCloudEnabled();
     // A preview that was selected below its cloud replaces an open overview
     const openedFromCloud = React.useCallback(() => {
         onOpenOverview?.(null);
@@ -969,13 +971,15 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                             >
                                 <SortableContext items={localExpanded ? rows.map(row => row.id) : []} strategy={KEEP_ROWS_IN_PLACE}>
                                     <ul ref={workbookListRef} className={styles.workbook_list} aria-label="Workbooks" data-electron-drag-region="false">
-                                        {/* The clouds, a folder above the local workbooks */}
-                                        <CloudsFolder
-                                            openCloudId={props.openCloudId ?? null}
-                                            currentWorkbookId={overviewShown ? null : props.workbookScripts.workbookId}
-                                            onOpenCloud={openCloud}
-                                            onOpened={openedFromCloud}
-                                        />
+                                        {/* The clouds, a folder above the local workbooks, while they are enabled */}
+                                        {cloudEnabled && (
+                                            <CloudsFolder
+                                                openCloudId={props.openCloudId ?? null}
+                                                currentWorkbookId={overviewShown ? null : props.workbookScripts.workbookId}
+                                                onOpenCloud={openCloud}
+                                                onOpened={openedFromCloud}
+                                            />
+                                        )}
                                         <LocalWorkbookFolderRow
                                             expanded={localExpanded}
                                             count={workbookCount}

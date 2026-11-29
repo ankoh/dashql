@@ -21,11 +21,16 @@ export function findCloudConnections(connections: ReadonlyMap<string, Connection
 
 const NO_IDS: string[] = [];
 
-/// The ids of the cloud connections of the app settings
+/// Are the clouds enabled in the app settings? Off when unset.
+export function useCloudEnabled(): boolean {
+    return useAppConfig()?.settings?.cloudEnabled ?? false;
+}
+
+/// The ids of the cloud connections of the app settings, none while the clouds are disabled
 export function useCloudConnectionIds(): string[] {
     const settings = useAppConfig()?.settings;
     return React.useMemo(() => {
-        const ids = cloudConnectionIdsOf(settings);
+        const ids = settings?.cloudEnabled ? cloudConnectionIdsOf(settings) : NO_IDS;
         return ids.length === 0 ? NO_IDS : ids;
     }, [settings]);
 }

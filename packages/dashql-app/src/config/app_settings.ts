@@ -18,6 +18,9 @@ export interface AppSettings {
     /// Force the OAuth identity provider to re-prompt for login instead of silently reusing an
     /// existing browser session. Adds `prompt=login` to the authorization request.
     forceReLogin?: boolean;
+    /// Enable the clouds: the Clouds of the sidebar, Use as Cloud of the connections, publishing, the cloud links.
+    /// Off when unset, the app then leaves the cloud connections alone and keeps their list (docs/design/cloud.md)
+    cloudEnabled?: boolean;
     /// The connections that are clouds, each keeps the workbooks that the user publishes to it in its tables
     /// (docs/design/cloud.md)
     cloudConnectionIds?: string[];

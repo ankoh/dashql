@@ -126,6 +126,12 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         app.unmount();
     });
 
+    it('shows Local without the Clouds while the clouds are disabled', () => {
+        render();
+        expect(container().querySelector('[data-testid="local-folder"]')).not.toBeNull();
+        expect(container().querySelector('[data-testid="clouds-folder"]')).toBeNull();
+    });
+
     it('shows the folders before the workbooks with an indent per level', () => {
         render();
         expect(rows()).toEqual(TREE);

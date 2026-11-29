@@ -12,7 +12,7 @@ import { newConnectionFromParams, createAttachedConnectionParamsForConnector } f
 import { CONNECTOR_INFOS, type ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { ATTACHABLE_CONNECTORS } from '../../connections/attached_connection.js';
-import { useCloudConnectionIds, useSetCloudConnection } from '../../connections/cloud_connection.js';
+import { useCloudConnectionIds, useCloudEnabled, useSetCloudConnection } from '../../connections/cloud_connection.js';
 import { useDeleteConnection } from '../../connections/connection_deletion.js';
 import { connectionMergeCandidates } from '../../connections/connection_merge.js';
 import { connectionReplaceBlocker, connectionReplaceCandidates } from '../../connections/connection_replace.js';
@@ -52,6 +52,7 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
     const labelOf = useConnectionLabeler();
     const cloudConnectionIds = useCloudConnectionIds();
     const setCloudConnection = useSetCloudConnection();
+    const cloudEnabled = useCloudEnabled();
     const mergeConnections = useMergeConnections();
     const replaceConnection = useReplaceConnection();
     const detachConnectionFromWorkbooks = useDetachConnection();
@@ -150,8 +151,8 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
                     logger.warn('failed to replace the connection', { connectionId, target: targetId, error: String(error) }, LOG_CTX);
                 });
         },
-        setCloud: setCloudConnection,
-    }), [connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, mergeConnections, onOpenOverview, openSettings, replaceConnection, runtime, setCloudConnection, shutDownAndDeleteConnection, storageWriter]);
+        setCloud: cloudEnabled ? setCloudConnection : undefined,
+    }), [cloudEnabled, connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, mergeConnections, onOpenOverview, openSettings, replaceConnection, runtime, setCloudConnection, shutDownAndDeleteConnection, storageWriter]);
 
     return (
         <section className={styles.section} aria-labelledby="workbench-databases-heading">

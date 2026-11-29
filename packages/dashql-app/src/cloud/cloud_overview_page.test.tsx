@@ -167,7 +167,7 @@ describe('CloudOverviewPage', () => {
         await root.render(tree(null));
         await vi.waitFor(() => expect(config).not.toBeNull());
         await act(async () => { await cloudConnection(appRuntime!, health); });
-        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudConnectionIds: ['trial'] } }));
+        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: true, cloudConnectionIds: ['trial'] } }));
         await root.render(tree(page));
     }
 

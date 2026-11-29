@@ -40,6 +40,11 @@ a cloud come from a single statement.
 (`connections/cloud_connection.ts`). The app manifest persists the list with the other settings, and the connections
 themselves are ordinary connections of the manifest. All clouds are equal: none is a default.
 
+`cloudEnabled` of the app settings (Cloud under Experimental of the App Settings) turns the clouds on, they are off when
+it is unset. While they are off, `useCloudConnectionIds` reads no clouds and the list stays in the settings: the sidebar
+shows Local without the Clouds, the connections offer no Use as Cloud, workbooks no publishing, the app looks at no cloud
+connection, and a cloud link opens the workbench.
+
 - **Which connections.** A Hyper server that speaks `V3_GRPC` or `V3_HTTP`, Database.com, or a local cloud
   (`cloudCapable` of the connection view, `is_cloud_capable` of `connections/label.rs` in the core runtime). All speak Hyper SQL, so a `.dashql` file, a hyperd, Database.com and the local cloud share one set
   of tables. The token of a Hyper link lives only in its tab, and Salesforce Data Cloud and Trino don't write.

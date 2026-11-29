@@ -359,8 +359,8 @@ export interface ConnectionTreeActions {
     replaceCandidates: (connectionId: string) => ConnectionReplaceCandidates;
     /// Replace a connection with another one in every workbook
     replace: (connectionId: string, targetId: string) => void;
-    /// Make a connection a cloud or stop using it as one
-    setCloud: (connectionId: string, isCloud: boolean) => void;
+    /// Make a connection a cloud or stop using it as one, unset while the clouds are disabled
+    setCloud?: (connectionId: string, isCloud: boolean) => void;
 }
 
 /// What the rows show of the tree, the rows are virtualized
@@ -800,8 +800,9 @@ export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, 
     const canShare = !database.embedded;
     // Workbooks fall back to the embedded Hyper, it is never deleted
     const canDelete = !database.embedded;
-    // Only a connection that can be a cloud becomes one
-    const canSetCloud = isCloud || database.cloudCapable;
+    // Only a connection that can be a cloud becomes one, while the clouds are enabled
+    const setCloud = actions.setCloud;
+    const canSetCloud = setCloud != null && (isCloud || database.cloudCapable);
     const triggerRef = React.useRef<HTMLButtonElement>(null);
     const isRefreshing = database.catalogUpdates.refreshRunning;
     const canRefresh = database.canRefresh;
@@ -885,7 +886,7 @@ export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, 
                     <>{canSetCloud && (
                         <ActionList.ListItem data-testid="connection-menu-item" data-action="cloud" onClick={() => {
                             setOpen(false);
-                            actions.setCloud(connectionId, !isCloud);
+                            setCloud?.(connectionId, !isCloud);
                         }}>
                             <ActionList.Leading>
                                 <svg width="16" height="16" aria-hidden="true">

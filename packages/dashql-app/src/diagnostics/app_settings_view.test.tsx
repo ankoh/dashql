@@ -91,6 +91,7 @@ describe('AppSettings', () => {
 
         const toggles: [string, keyof NonNullable<AppConfig['settings']>][] = [
             ['Mac Window Layout', 'macWindowLayout'],
+            ['Cloud', 'cloudEnabled'],
             ['File Attachments', 'experimental_file_attachments'],
             ['Script Debug Mode', 'scriptDebugMode'],
             ['Formatting Debug Mode', 'formattingDebugMode'],

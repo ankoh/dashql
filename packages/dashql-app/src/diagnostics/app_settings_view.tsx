@@ -25,6 +25,7 @@ type ToggleSettingKey =
     | 'scriptDebugMode'
     | 'formattingDebugMode'
     | 'forceReLogin'
+    | 'cloudEnabled'
     | 'experimental_file_attachments';
 
 const LOG_LEVELS = [
@@ -266,6 +267,7 @@ export function AppSettings(props: { onClose: () => void; }) {
                     {toggle('macWindowLayout', 'Mac Window Layout')}
                 </SettingsSection>
                 <SettingsSection title="Experimental">
+                    {toggle('cloudEnabled', 'Cloud')}
                     {toggle('experimental_file_attachments', 'File Attachments')}
                     <div
                         id="app-setting-experimental-wasm-backend"
