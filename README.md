@@ -13,7 +13,6 @@
 
 ### Building
 
-Every build and test is a Bazel target, see [docs/agents/build_bazel_targets.md](docs/agents/build_bazel_targets.md).
 
 ```
 # Vite dev server for the browser with HMR. It runs ibazel, the watcher of Bazel,
