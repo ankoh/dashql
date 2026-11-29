@@ -1,0 +1,22 @@
+--- a/src-rs/build.rs
++++ b/src-rs/build.rs
+@@ -379,6 +379,19 @@
+                 );
+             }
+ 
++            // DashQL: keep only the archive in OUT_DIR. The build tree of SwiftPM holds relative symlinks to
++            // directories (release -> <triple>/release), which Bazel doesn't restore reliably when the out_dir
++            // of the build script comes from the remote cache.
++            let lib_file = format!("lib{}.a", package.name);
++            let lib_dir = Path::new(&env::var("OUT_DIR").unwrap())
++                .join("swift-rs-lib")
++                .join(&package.name);
++            std::fs::create_dir_all(&lib_dir).unwrap();
++            std::fs::copy(search_path.join(&lib_file), lib_dir.join(&lib_file)).unwrap();
++            std::fs::remove_dir_all(&out_path).unwrap();
++            let _ = std::fs::remove_dir(out_path.parent().unwrap());
++            let search_path = lib_dir;
++
+             println!("cargo:rerun-if-changed={}", package_path.display());
+             println!("cargo:rustc-link-search=native={}", search_path.display());
+             println!("cargo:rustc-link-lib=static={}", package.name);

@@ -65,6 +65,14 @@ crate_native.spec(package = "tracing", version = "0.1.44")
 crate_native.spec(package = "url", version = "2.5.8")
 crate_native.spec(package = "uuid", features = ["v4", "v5"], version = "1.29.3")
 crate_native.spec(package = "walkdir", version = "2.5.0")
+# The build script of tauri builds its Swift package for iOS with swift-rs, which leaves the build tree of SwiftPM in
+# OUT_DIR. Its relative symlinks to directories aren't restored reliably when the out_dir comes from the remote cache,
+# so the patch keeps only the archive.
+crate_native.annotation(
+    crate = "swift-rs",
+    patch_args = ["-p1"],
+    patches = ["//bazel/patches:swift-rs_out_dir.patch"],
+)
 crate_native.from_specs(
     name = "crates",
     cargo_lockfile = "//bazel/crates:native/Cargo.lock",
