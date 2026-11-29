@@ -52,7 +52,6 @@ import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_s
 import { VerticalSplit } from '@akohn/dashql-react/components/vertical_split';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.js';
 import { useStorageReader, useWorkbookTree } from '../../storage/storage_provider.js';
 import { browserWorkbookFolder } from '../persistence/browser_workbook_folder.js';
@@ -925,7 +924,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                         >
                                             <UploadIcon size={14} />
                                         </IconButton>
-                                        {!isDesktopHost() && (
+                                        {globalThis.dashqlHost?.openDirectory === undefined && (
                                             <input
                                                 ref={folderInputRef}
                                                 className={styles.folder_input}
