@@ -82,12 +82,10 @@ export interface FeedEntryTabs {
 
 /// Track the tabs of a feed entry result. A query with structured progress (Trino) selects its progress
 /// tab, which sits right of the log. A result that arrives switches to its table (or to its chart
-/// when the script visualizes it), a result that goes away falls back to the progress or the log. The
-/// Details view passes the tab it was opened on as `initialTab`.
+/// when the script visualizes it), a result that goes away falls back to the progress or the log.
 export function useFeedEntryTabs(
     model: QueryModel | null,
     visualizeQuery: ResolvedVisualizeQuery | null,
-    initialTab?: FeedEntryTab,
 ): FeedEntryTabs {
     const queryState = model?.query ?? null;
     const { hasResult } = resultRowCount(model);
@@ -97,8 +95,7 @@ export function useFeedEntryTabs(
     const fallbackTab = hasProgress ? FeedEntryTab.Progress : FeedEntryTab.ExecutionLog;
 
     const [selectedTab, selectTab] = React.useState<FeedEntryTab>(
-        () => initialTab != null ? initialTab
-            : hasVisualization ? FeedEntryTab.Visualization
+        () => hasVisualization ? FeedEntryTab.Visualization
             : hasResult ? FeedEntryTab.Table
                 : fallbackTab
     );
