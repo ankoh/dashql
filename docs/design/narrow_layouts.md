@@ -65,7 +65,10 @@ right above it: the app adds `interactive-widget=resizes-content` to the viewpor
 start (`app/viewport_keyboard.ts`), WebKit logs an error for the key and doesn't know it. The keyboard of iOS covers
 the window instead, and iOS would scroll the whole page up to the focused editor. In WebKit the app keeps the page at
 the top and measures the keyboard by the visual viewport (`--keyboard_inset` of the root element): the body, the
-overlays and the sheets end above it, as the resized content of the other engines does. The viewport meta of
+overlays and the sheets end above it, as the resized content of the other engines does. The greeting of an empty
+workbook (Wobble and its question above the hero composer) hides when the keyboard leaves its row too short for it,
+with room to spare, so it never runs into the chrome (a container query of `workbook/feed/workbook_prompt.module.css`).
+The viewport meta of
 `index.html` has `viewport-fit=cover`, the page draws under the notch and the home indicator and pads by
 `env(safe-area-inset-*)` itself, and `maximum-scale=1.0`, so iOS doesn't zoom into a focused editor, on the web as in
 the apps. The styles read the safe areas as `--safe_area_top`, `--safe_area_right`, `--safe_area_bottom` and

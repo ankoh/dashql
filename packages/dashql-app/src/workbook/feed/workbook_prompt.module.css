@@ -30,13 +30,16 @@
     grid-template-rows: var(--prompt_feed_head, 0px) minmax(0, 1fr) auto minmax(0, 1.3fr);
 }
 
-/* The greeting stands on the prompt */
+/* The greeting stands on the prompt. Its row is a container, the greeting hides when the row gets too short for it,
+   e.g. when a keyboard shrinks the body or the hero composer grows. */
 .landing_top {
     grid-row: 2;
-    align-self: end;
     min-width: 0;
+    min-height: 0;
+    container-type: size;
     display: flex;
     flex-direction: column;
+    justify-content: flex-end;
     align-items: center;
 }
 
@@ -50,8 +53,17 @@
     justify-content: center;
     gap: 24px;
     padding: 32px 16px 24px 16px;
-    transition: opacity 120ms ease-out;
+    transition: opacity 120ms ease-out, visibility 120ms;
     pointer-events: auto;
+}
+
+/* The greeting is 128px high on one line (72px of Wobble and its padding), and with its question wrapped below Wobble
+   in a narrow row 178px. It hides with 64px to spare, it never runs into the chrome above the feed. */
+@container (max-height: 192px) or ((max-width: 400px) and (max-height: 242px)) {
+    .landing_header {
+        opacity: 0;
+        visibility: hidden;
+    }
 }
 
 .landing_wobble {
