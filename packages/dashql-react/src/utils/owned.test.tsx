@@ -3,7 +3,7 @@ import { act } from '../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useOwnedEffect, useOwnedValue } from './owned.js';
+import { useOwnedEffect, useOwnedResource, useOwnedValue } from './owned.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -118,5 +118,79 @@ describe('useOwnedValue', () => {
         await nextTask();
         expect(released).toEqual(['a', 'b']);
         root = createRoot(container);
+    });
+});
+
+describe('useOwnedResource', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+    let log: string[];
+    let renders: (string | null)[];
+    let count: number;
+
+    function Owner(props: { name: string }) {
+        const resource = useOwnedResource(() => {
+            const value = `${props.name}${++count}`;
+            log.push(`create ${value}`);
+            return value;
+        }, value => { log.push(`release ${value}`); }, [props.name]);
+        renders.push(resource);
+        return null;
+    }
+    const render = (name: string, mode: 'visible' | 'hidden' = 'visible') => act(() => root.render(
+        <React.Activity mode={mode}><Owner name={name} /></React.Activity>,
+    ));
+
+    beforeEach(() => {
+        log = [];
+        renders = [];
+        count = 0;
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    it('creates the value after the first render and keeps it while the deps stay', async () => {
+        render('a');
+        render('a');
+        await nextTask();
+        expect(renders).toEqual([null, 'a1', 'a1']);
+        expect(log).toEqual(['create a1']);
+    });
+
+    it('keeps the value when the effects run again at once', async () => {
+        render('a');
+        render('a', 'hidden');
+        render('a');
+        await nextTask();
+        expect(log).toEqual(['create a1']);
+    });
+
+    it('releases the value after the deps changed and after an unmount', async () => {
+        render('a');
+        render('b');
+        expect(renders).toEqual([null, 'a1', null, 'b2']);
+        await nextTask();
+        expect(log).toEqual(['create a1', 'create b2', 'release a1']);
+        act(() => root.unmount());
+        await nextTask();
+        expect(log).toEqual(['create a1', 'create b2', 'release a1', 'release b2']);
+        root = createRoot(container);
+    });
+
+    it('creates anew when it is shown after the release ran', async () => {
+        render('a');
+        render('a', 'hidden');
+        await nextTask();
+        const shown = renders.length;
+        render('a');
+        expect(log).toEqual(['create a1', 'release a1', 'create a2']);
+        // No render hands out the released value
+        expect(renders.slice(shown)).toEqual([null, 'a2']);
     });
 });

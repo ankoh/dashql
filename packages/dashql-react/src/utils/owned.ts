@@ -34,8 +34,8 @@ export function useOwnedEffect(effect: () => () => void): void {
     }, []);
 }
 
-/// Release a value that a component created for its renders, e.g. a script session in a memo, once the component no
-/// longer uses it: after the value changed or the component unmounted. Like `useOwnedEffect`, the release waits for a
+/// Release a value that a component holds for its renders, e.g. a shell that an effect created into its state, once the
+/// component no longer uses it: after the value changed or the component unmounted. Like `useOwnedEffect`, the release waits for a
 /// task and is skipped if the effect runs again with the same value before (StrictMode, Fast Refresh).
 export function useOwnedValue<T>(value: T | null, release: (value: T) => void): void {
     const releaseValue = React.useEffectEvent(release);
@@ -52,4 +52,39 @@ export function useOwnedValue<T>(value: T | null, release: (value: T) => void): 
             }, 0));
         };
     }, [value]);
+}
+
+/// What `useOwnedResource` created for its deps
+interface Resource<T> {
+    deps: React.DependencyList;
+    value: T;
+    released: boolean;
+}
+
+const sameDeps = (a: React.DependencyList, b: React.DependencyList) =>
+    a.length === b.length && a.every((dep, i) => Object.is(dep, b[i]));
+
+/// A value that a component creates for its deps and owns until they change or it unmounts, e.g. a script session on a
+/// catalog. A render never creates it, StrictMode renders twice: a layout effect creates it, so it is null in the first
+/// render and in a render whose deps changed, and the next render before the paint has it. The release waits for a task
+/// like `useOwnedValue`; an effect that runs again before it keeps the value, one that runs after it creates anew.
+export function useOwnedResource<T>(create: () => T, release: (value: T) => void, deps: React.DependencyList): T | null {
+    const createValue = React.useEffectEvent(create);
+    const [held, setHeld] = React.useState<Resource<T> | null>(null);
+    // What the effects created last, an effect that runs again before the next render keeps it
+    const created = React.useRef<Resource<T> | null>(null);
+    // A caller passes a new list of deps with every render, the effect compares their elements
+    React.useLayoutEffect(() => {
+        const last = created.current;
+        if (last == null || last.released || !sameDeps(last.deps, deps)) {
+            created.current = { deps, value: createValue(), released: false };
+        }
+        if (held !== created.current) setHeld(created.current);
+    }, [deps, held]);
+    const owned = held != null && !held.released ? held : null;
+    useOwnedValue(owned, resource => {
+        resource.released = true;
+        release(resource.value);
+    });
+    return owned != null && sameDeps(owned.deps, deps) ? owned.value : null;
 }

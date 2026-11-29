@@ -4,6 +4,7 @@ import * as dashql from '@akohn/dashql';
 import type { EditorView } from '@codemirror/view';
 
 import { CodeIcon, DatabaseIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { useOwnedResource } from '@akohn/dashql-react/utils/owned';
 import { type Logger, stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useDashQLCore } from '../../host/core_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
@@ -55,27 +56,36 @@ function readScript(session: dashql.DashQLScriptSession, name: string, logger: L
     }
 }
 
+/// The scripts of the page with the tables of the catalog script in the catalog, analyzed
+function createAnalyzerScripts(core: dashql.DashQL): AnalyzerScripts {
+    const catalog = core.createCatalog();
+    const catalogScript = core.createScriptSession(catalog);
+    const editorScript = core.createScriptSession(catalog);
+    catalogScript.replaceText(0n, TPCH_SCHEMA);
+    editorScript.replaceText(0n, EDITOR_SCRIPT);
+    // The catalog holds the tables before the first analysis of the editor script
+    catalogScript.analyze();
+    catalogScript.loadIntoCatalog();
+    editorScript.analyze();
+    return { catalog, catalogScript, editorScript };
+}
+
+function destroyAnalyzerScripts(scripts: AnalyzerScripts) {
+    scripts.editorScript.destroy();
+    scripts.catalogScript.destroy();
+    scripts.catalog.destroy();
+}
+
+/// The scripts of the page, owned until the page unmounts
+function AnalyzerScriptsOwner(props: { core: dashql.DashQL }) {
+    const scripts = useOwnedResource(() => createAnalyzerScripts(props.core), destroyAnalyzerScripts, [props.core]);
+    return scripts == null ? null : <AnalyzerScriptCards core={props.core} scripts={scripts} />;
+}
+
 /// The two scripts with their editors and phases
-function AnalyzerScripts(props: { core: dashql.DashQL }) {
+function AnalyzerScriptCards(props: { core: dashql.DashQL; scripts: AnalyzerScripts }) {
     const logger = useLogger();
-    // The sessions are created while rendering, the effect below destroys them with the page
-    const scripts = React.useMemo<AnalyzerScripts>(() => {
-        const catalog = props.core.createCatalog();
-        const catalogScript = props.core.createScriptSession(catalog);
-        const editorScript = props.core.createScriptSession(catalog);
-        catalogScript.replaceText(0n, TPCH_SCHEMA);
-        editorScript.replaceText(0n, EDITOR_SCRIPT);
-        // The catalog holds the tables before the first analysis of the editor script
-        catalogScript.analyze();
-        catalogScript.loadIntoCatalog();
-        editorScript.analyze();
-        return { catalog, catalogScript, editorScript };
-    }, [props.core]);
-    React.useEffect(() => () => {
-        scripts.editorScript.destroy();
-        scripts.catalogScript.destroy();
-        scripts.catalog.destroy();
-    }, [scripts]);
+    const { scripts } = props;
 
     // The catalog script is collapsed when the page opens, its summary shows that it holds the schema
     const [catalogExpanded, setCatalogExpanded] = React.useState(false);
@@ -175,7 +185,7 @@ export function AnalyzerPage() {
                     <h1 className={styles.title}>Analyzer</h1>
                     <div className={styles.subtitle}>The tokens, the AST and the analysis of a script against a catalog</div>
                 </header>
-                {core == null ? <div className={styles.loading}>Loading DashQL…</div> : <AnalyzerScripts core={core} />}
+                {core == null ? <div className={styles.loading}>Loading DashQL…</div> : <AnalyzerScriptsOwner core={core} />}
             </div>
         </main>
     );

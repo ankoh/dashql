@@ -189,17 +189,19 @@ The app wraps them: its `DashQLCoreProvider` adds the overlay after a panic of t
 its `RuntimeProvider` the flush before Electron closes a window and the handover. The OAuth flow and its redirect page
 are still the app's (`AppOAuthFlow`, `oauth/`).
 
-The pages of the app render in StrictMode, and a host may too. React may run the cleanups and the effects again
-without an unmount (StrictMode, Fast Refresh, an `<Activity>` that hides a component), so what a component owns is
-released with `useOwnedEffect` or `useOwnedValue` of `@akohn/dashql-react/utils/owned`: the release waits
-for a task and is skipped if the effect runs again before. `useOwnedEffect` runs once (the database provider,
-`useOwnedRuntime`, the lock of the tab), `useOwnedValue` releases a value that a render created once it
-changed or the component unmounted (script sessions in a memo, shells). An effect cleanup that destroys a native object
-directly breaks in StrictMode: the next access throws "tried to access a null pointer". The core provider releases
-nothing, a new instance of the core owns no native objects: it instantiates once and keeps the instantiation, also
-after an unmount. The browser tests run the
-production build of React, where StrictMode does nothing; a test hides and shows the component in an `<Activity>`
-instead.
+The pages of the app render in StrictMode, and a host may too. React may run the cleanups and the effects again without
+an unmount (StrictMode, Fast Refresh, an `<Activity>` that hides a component), so what a component owns is released with
+`useOwnedEffect`, `useOwnedResource` or `useOwnedValue` of `@akohn/dashql-react/utils/owned`: the release waits for a
+task and is skipped if the effect runs again before. `useOwnedEffect` runs once (the database provider,
+`useOwnedRuntime`, the lock of the tab). `useOwnedResource(create, release, deps)` creates a value in a layout effect
+and releases it once the deps changed or the component unmounted (the script session of the composer, the sessions of
+the analyzer tool); it is null in the render before, which the paint never shows. A render never creates what it owns:
+StrictMode renders twice and drops one of the results, a memo would leak one. `useOwnedValue` releases a value of the
+state once it changed or the component unmounted (the shells, which an effect creates asynchronously). An effect cleanup
+that destroys a native object directly breaks in StrictMode: the next access throws "tried to access a null pointer".
+The core provider releases nothing, a new instance of the core owns no native objects: it instantiates once and keeps
+the instantiation, also after an unmount. The browser tests run the production build of React, where StrictMode does
+nothing; a test hides and shows the component in an `<Activity>` instead.
 
 ## The seam
 

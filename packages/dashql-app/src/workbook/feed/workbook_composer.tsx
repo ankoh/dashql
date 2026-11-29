@@ -20,7 +20,7 @@ import { WorkbookInputCard } from '../inputs/workbook_input_card.js';
 import { collectDraftInputs, sameInputs, workbookInputLiteral, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
 import type { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { SnippetRegistry } from '../snippets/snippet_registry.js';
-import { useOwnedValue } from '@akohn/dashql-react/utils/owned';
+import { useOwnedResource } from '@akohn/dashql-react/utils/owned';
 
 /// The table parameters of a workbook for a session that is no script of it
 export interface WorkbookTableParameters {
@@ -137,13 +137,12 @@ export function takeComposerDraft(view: EditorView): string | null {
 /// The draft lives in its own script session on the connection catalog. It provides completion and tells SQL
 /// from natural language, but it is not a workbook script: it is neither persisted nor loaded into the catalog.
 export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
-    // The draft session is created while rendering, the editor binds it in a layout effect
-    const scriptSession = React.useMemo(() => props.instance.createScriptSession(props.catalog), [props.instance, props.catalog]);
-    useOwnedValue(scriptSession, session => session.destroy());
+    // The draft session is created in a layout effect, the editor binds it in the render that follows before the paint
+    const scriptSession = useOwnedResource(() => props.instance.createScriptSession(props.catalog), session => session.destroy(), [props.instance, props.catalog]);
     // The draft reads the results of the workbook scripts, its next analysis completes their names after `:`.
     // Attaching the current results is cheap, the results change with any workbook script.
     React.useEffect(() => {
-        props.tableParameters?.attach(scriptSession);
+        if (scriptSession != null) props.tableParameters?.attach(scriptSession);
     });
 
     const [view, setView] = React.useState<EditorView | null>(null);
@@ -161,7 +160,7 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
     // The inputs of the draft follow its analysis, a cursor move changes nothing
     const [draftInputs, setDraftInputs] = React.useState(NO_INPUTS);
     const handleEditorUpdate = React.useCallback((update: core.buffers.editor.EditorUpdateT) => {
-        if (!update.analysisUpdated) return;
+        if (!update.analysisUpdated || scriptSession == null) return;
         const next = collectDraftInputs(props.instance, scriptSession, props.catalog);
         setDraftInputs(previous => sameInputs(previous, next) ? previous : next);
     }, [props.instance, props.catalog, scriptSession]);
@@ -169,7 +168,7 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
     // is sent. Nothing runs before that.
     const literalOfDraftInput = React.useCallback((draftInput: WorkbookInput, value: string) => workbookInputLiteral(props.instance, draftInput.type, value), [props.instance]);
     const commitDraftInput = React.useCallback((name: string, literal: string) => {
-        if (view == null) return;
+        if (view == null || scriptSession == null) return;
         const from = view.state.doc.toString();
         let to: string;
         try {
@@ -257,7 +256,7 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
     }
     // The references of the draft follow a renamed script, through its analysis
     const renameScript = React.useCallback((from: string, to: string) => {
-        if (view == null) return;
+        if (view == null || scriptSession == null) return;
         const changes = renameSqlDraftReferences(scriptSession, scriptNames, from, to, props.instance);
         if (changes.length > 0) {
             view.dispatch({ changes, effects: DashQLCompletionAbortEffect.of(null), userEvent: 'input' });
