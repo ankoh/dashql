@@ -260,8 +260,11 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
   `handoff-mac.yml` for both architectures (the arm64 filter of electron-updater keeps a file without `arm64` in its
   name) after the immutable files, with `minimumSystemVersion: 25.0.0`. electron-updater compares it with
   `os.release()`, the Darwin version, and macOS 26 is Darwin 25. An older macOS stays on N. The input
-  `handoff_electron` of publish.yml, off by default, passes the flag. `latest-mac.yml` keeps pointing at Electron, so
-  versions before N update to N, then hand off: from N-2 that's two hops. No `latest-mac.yml` may ever point at a
+  `handoff_electron` of publish.yml, off by default, passes the flag. It is one-way per channel: pack never removes
+  `handoff-mac.yml`, so once a publish wrote it, a later publish without the flag leaves it at an older Tauri release
+  that Electron N and later don't take (no downgrades) and the Electron apps of the channel get no update.
+  `latest-mac.yml` keeps pointing at Electron, so versions before N update to N, then hand off: from N-2 that's two
+  hops. No `latest-mac.yml` may ever point at a
   Tauri zip, since Squirrel would swap the bundle without the copy. The Tauri dmg isn't offered for download before
   `handoff_electron` is on, for the same reason.
 - **The swap.** Squirrel.Mac should accept the Tauri bundle because the bundle id `app.dashql` and the team match (its

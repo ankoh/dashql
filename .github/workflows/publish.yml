@@ -34,7 +34,10 @@ on:
             handoff_electron:
                 description: >-
                     Hand off the Electron apps of the channel to the Tauri host: they copy their storage and update to
-                    it through handoff-mac.yml (docs/wip/tauri_migration.md, phase 3). Off, Electron updates to Electron
+                    it through handoff-mac.yml (docs/wip/tauri_migration.md, phase 3). One-way per channel: once a
+                    publish wrote handoff-mac.yml, every later one of the channel needs it on, since without it
+                    handoff-mac.yml keeps an older Tauri release and the Electron apps of the channel get no update.
+                    Off before that, Electron updates to Electron
                 required: false
                 type: boolean
                 default: false
