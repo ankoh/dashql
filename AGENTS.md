@@ -42,6 +42,7 @@ start with `packages/`.
 - Agents: `design/agent_integration.md` (start here: the desktop app runs a harness per question, the agent calls the
   page with `dashql`), `design/agent_integration_tests.md`, `packages/dashql-cli/README.md` (the `dashql` commands)
 - hyperdb-edge: `wip/hyperdb_edge.md`, `wip/hyperdb_edge_stores.md`
+- Monitoring: `wip/monitoring.md` (devices and time of use of the web and Tauri apps, the options on Cloudflare)
 - Website: `agents/architecture_diagrams.md` (the style of the architecture diagrams of dashql.org, for new ones)
 - Hosts and embeds: `design/electron.md` (desktop app), `design/tauri_origin.md` (the Tauri app on loopback HTTPS
   with a pinned certificate per launch), `wip/tauri_migration.md` (the plan from Electron to Tauri, macOS then iOS),
