@@ -20,6 +20,7 @@ import { HttpClientProvider } from '../host/http/http_client_provider.js';
 import { CloudStateProvider } from '../cloud/cloud_state.js';
 import { CloudPreviewCleanup } from '../cloud/cloud_workbooks.js';
 import { LoggerToast } from '../diagnostics/logger_toast.js';
+import { DeviceStandIns } from './window_layout.js';
 import { NavBarContainer } from './navbar.js';
 import { PlatformEventListenerProvider } from '../host/events/event_listener_provider.js';
 import { RouterReset } from './router_reset.js';
@@ -90,6 +91,7 @@ const AppProviders = (props: { children: React.ReactElement }) => (
         <LoggerProvider>
             <LoggerToast />
             <AppConfigProvider>
+                <DeviceStandIns />
                 <PlatformEventListenerProvider>
                     <VersionCheck>
                         <AppOwnershipGate>

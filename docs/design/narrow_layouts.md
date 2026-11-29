@@ -72,8 +72,8 @@ The viewport meta of
 `env(safe-area-inset-*)` itself, and `maximum-scale=1.0`, so iOS doesn't zoom into a focused editor, on the web as in
 the apps. The styles read the safe areas as `--safe_area_top`, `--safe_area_right`, `--safe_area_bottom` and
 `--safe_area_left` of `tokens.css`, never by `env()`: the Device Phone of the settings (`app/window_layout.tsx`), off a phone,
-sets them to the safe areas of an iPhone in portrait and draws its status bar and its home indicator over the page, so
-the browser shows what keeps clear of them. The width comes from the window, e.g. the device mode of the developer
+sets them to the safe areas of an iPhone in portrait and draws its status bar and its home indicator over every page,
+the setup pages as well (`DeviceStandIns`), so the browser shows what keeps clear of them. The width comes from the window, e.g. the device mode of the developer
 tools. The Device macOS shows the traffic lights of the desktop app on macOS in the same way. The Device Auto follows
 the device that the app runs on (`userAgentData.mobile` of Chromium, else the user agent, `isPhone` of
 `dashql-react/src/dom/app_host.ts`), and the Client of the stripe and the Local workbooks show a phone for a phone, a

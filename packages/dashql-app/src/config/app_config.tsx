@@ -38,7 +38,7 @@ const CONFIG_CTX = React.createContext<AppConfig | null>(null);
 const CONFIG_ERROR_CTX = React.createContext<string | null>(null);
 
 type Props = {
-    children: React.ReactElement;
+    children: React.ReactNode;
 };
 
 export const AppConfigProvider: React.FC<Props> = (props: Props) => {

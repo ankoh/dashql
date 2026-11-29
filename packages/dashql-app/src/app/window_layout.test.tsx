@@ -29,13 +29,13 @@ describe('IPhoneStandIns', () => {
         const safeArea = (edge: string) => getComputedStyle(document.documentElement).getPropertyValue(`--safe_area_${edge}`).trim();
         root = createTestRoot();
         await root.render(<IPhoneStandIns />);
-        expect(document.documentElement.dataset.windowLayout).toBe('iphone');
+        expect(document.documentElement.dataset.device).toBe('phone');
         expect(safeArea('top')).toBe('59px');
         expect(safeArea('bottom')).toBe('34px');
         expect(root.container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
         root.unmount();
         root = null;
-        expect(document.documentElement.dataset.windowLayout).toBeUndefined();
+        expect(document.documentElement.dataset.device).toBeUndefined();
         expect(safeArea('top')).not.toBe('59px');
     });
 });

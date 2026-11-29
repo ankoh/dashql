@@ -21,10 +21,37 @@ export function deviceOfEnvironment(): Device {
 }
 
 /// The device that the app is laid out for: the one of the settings, else the one that it runs on. The browser shows
-/// stand-ins for the chrome of a device that it is not (NavBarContainer of navbar.tsx).
+/// stand-ins for the chrome of a device that it is not (DeviceStandIns).
 export function useDevice(): Device {
     const config = useAppConfig();
     return deviceOfSettings(config?.settings) ?? deviceOfEnvironment();
+}
+
+/// Does the window have the traffic lights of macOS? The window of the desktop app on macOS keeps them whatever the
+/// device of the settings.
+export function useMacWindow(): boolean {
+    return useDevice() === 'mac' || isMacDesktopHost();
+}
+
+/// Stand-ins for the chrome of the device of the settings when the browser is not that device: the traffic lights of
+/// the macOS window, or the status bar and the home indicator of an iPhone. They show over every page, the setup pages
+/// as well.
+export function DeviceStandIns(): React.ReactElement | null {
+    const device = useDevice();
+    if (device === 'mac' && !isMacDesktopHost()) return <TrafficLights />;
+    if (device === 'phone' && !isPhone()) return <IPhoneStandIns />;
+    return null;
+}
+
+/// Stand-ins for the traffic lights of the macOS window
+function TrafficLights(): React.ReactElement {
+    return (
+        <div className={styles.traffic_lights} aria-hidden="true">
+            <span className={styles.traffic_light_close} />
+            <span className={styles.traffic_light_minimize} />
+            <span className={styles.traffic_light_zoom} />
+        </div>
+    );
 }
 
 /// The symbol of the device, for the client and the local workbooks: a phone or a desktop
@@ -38,9 +65,9 @@ export function useDeviceSymbol(): string {
 export function IPhoneStandIns(): React.ReactElement {
     React.useLayoutEffect(() => {
         const root = document.documentElement;
-        root.dataset.windowLayout = 'iphone';
+        root.dataset.device = 'phone';
         return () => {
-            delete root.dataset.windowLayout;
+            delete root.dataset.device;
         };
     }, []);
     return (

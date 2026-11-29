@@ -88,37 +88,6 @@
     font-size: var(--font_size_caption);
 }
 
-/* Stand-ins for the traffic lights in the browser, placed like trafficLightPosition in dashql-native.
- * They sit on the dark chrome and take the status colors of the dark scheme. */
-.traffic_lights {
-    color-scheme: dark;
-    position: absolute;
-    top: 10px;
-    left: 12px;
-    display: flex;
-    column-gap: 8px;
-    pointer-events: none;
-}
-
-.traffic_lights > span {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    box-shadow: inset var(--shadow_small);
-}
-
-.traffic_light_close {
-    background: var(--color_danger_fg);
-}
-
-.traffic_light_minimize {
-    background: var(--color_attention_fg);
-}
-
-.traffic_light_zoom {
-    background: var(--color_success_fg);
-}
-
 /* The compact navbar overlays the dark backdrop of the setup pages, dark chrome in both color schemes */
 .navbar {
     color-scheme: dark;

@@ -5,7 +5,6 @@ import symbols from '@akohn/dashql-svg-symbols';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { HoverMode, NavBarButtonWithRef } from './navbar_button.js';
 import { InternalsViewerOverlay } from '../diagnostics/internals_overlay.js';
-import { isMacDesktopHost, isPhone } from '@akohn/dashql-react/dom/app_host';
 import { DASHQL_VERSION } from '../globals.js';
 import { VersionCheckIndicator } from '../diagnostics/version/version_viewer.js';
 import { VersionInfoOverlay } from '../diagnostics/version/version_viewer.js';
@@ -15,7 +14,7 @@ import { useVersionCheck } from '../host/version/version_check.js';
 import { useLocation } from 'react-router-dom';
 import { FlavorLogo, useAppFlavor } from '../config/flavor_provider.js';
 import { NavRail, useNavRailWide } from './nav_rail.js';
-import { IPhoneStandIns, useDevice, useDeviceSymbol } from './window_layout.js';
+import { useDeviceSymbol, useMacWindow } from './window_layout.js';
 import { useColorSchemeToggle } from '../config/color_scheme.js';
 import { useOpenGreeter } from '../workbook/workbook_creation.js';
 
@@ -162,7 +161,7 @@ const TopBarBrand = (props: { mac: boolean, showName: boolean }) => {
 
 export const CompactNavBar = (props: { showInternals?: boolean }): React.ReactElement => {
     const route = useRouteContext();
-    const navbarClass = isMacDesktopHost() ? `${styles.navbar} ${styles.navbar_mac}` : styles.navbar;
+    const navbarClass = useMacWindow() ? `${styles.navbar} ${styles.navbar_mac}` : styles.navbar;
 
     return (
         <header className={`${navbarClass} ${styles.navbar_overlay}`} data-electron-drag-region>
@@ -189,27 +188,14 @@ export const NavBarActions = (props: { workbookId: string | null; className?: st
 /// The class of the overlays of the stripe outside of it, in the dark chrome of a compact workbook
 export const DETACHED_NAV_BAR_ACTIONS = styles.top_bar_actions_detached;
 
-/// Stand-ins for the traffic lights of the macOS window when the browser shows the layout of the desktop app on macOS
-const TrafficLightPlaceholders = () => (
-    <div className={styles.traffic_lights} aria-hidden="true">
-        <span className={styles.traffic_light_close} />
-        <span className={styles.traffic_light_minimize} />
-        <span className={styles.traffic_light_zoom} />
-    </div>
-);
-
 /// The navbar is a rail of pages left of the page card below a dark stripe that holds the brand on the left and the overlays on the right.
-/// On the desktop app on macOS, the brand follows the traffic lights.
-/// The Device setting shows them in the browser, or the status bar and the home indicator of an iPhone.
+/// In the window of macOS, the brand follows the traffic lights (DeviceStandIns of window_layout.tsx in the browser).
 /// The stripe comes after the page in the DOM, so that no-drag content scrolled behind it does not cut holes into its drag region, see docs/design/electron.md.
 export function NavBarContainer(props: { children: React.ReactElement }) {
     const logger = useLogger();
     const location = useLocation();
     const route = useRouteContext();
-    const macHost = isMacDesktopHost();
-    const device = useDevice();
-    // The window of the desktop app on macOS keeps its traffic lights whatever the device of the settings
-    const isMac = device === 'mac' || macHost;
+    const isMac = useMacWindow();
     const [railWide] = useNavRailWide();
 
     React.useEffect(() => {
@@ -226,8 +212,6 @@ export function NavBarContainer(props: { children: React.ReactElement }) {
                 <TopBarBrand mac={isMac} showName={railWide} />
                 <NavBarActions workbookId={route.workbookId} />
             </header>
-            {device === 'mac' && !macHost && <TrafficLightPlaceholders />}
-            {device === 'phone' && !isPhone() && <IPhoneStandIns />}
         </div>
     );
 }
