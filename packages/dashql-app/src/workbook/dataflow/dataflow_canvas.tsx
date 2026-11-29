@@ -429,91 +429,65 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         if (viewport != null && behavior != null) select(viewport).transition().duration(120).call(behavior.scaleBy, factor);
     }, []);
 
-    // Dragging a box by its header. Moves and the release are followed on the window, the pointer leaves the header.
+    // Dragging a box by its header, and resizing a box by the handle in its bottom right corner: the width of the box
+    // and the height of its chart, a box without a chart only changes its width. Moves and the release are followed on
+    // the window, the pointer leaves the box.
     const dragRef = React.useRef<{ node: DataflowNode; pointerId: number; startX: number; startY: number; origin: Position; position: Position | null } | null>(null);
-    const finishDragRef = React.useRef<(event: PointerEvent, commit: boolean) => void>(() => {});
-    finishDragRef.current = (event: PointerEvent, commit: boolean) => {
-        const current = dragRef.current;
-        if (current == null || current.pointerId !== event.pointerId) return;
-        dragRef.current = null;
-        setDrag(null);
-        if (!commit) return;
-        // A release without a move selects the box
-        if (current.position == null) {
-            setSelection({ node: current.node, statementId: null });
-            return;
-        }
-        // The layout starts from where the box was dropped, then every script box is saved. An input keeps the
-        // position of the drop while the canvas is open.
-        commitRef.current = { node: current.node, position: current.position, size: null };
-        setArrangeRevision(r => r + 1);
-    };
-    React.useEffect(() => {
-        const move = (event: PointerEvent) => {
-            const current = dragRef.current;
-            if (current == null || current.pointerId !== event.pointerId) return;
-            const k = transformRef.current.k;
-            const dx = (event.clientX - current.startX) / k;
-            const dy = (event.clientY - current.startY) / k;
-            if (current.position == null && Math.hypot(dx * k, dy * k) < 4) return;
-            const grid = config.grid;
-            current.position = { x: Math.round((current.origin.x + dx) / grid) * grid, y: Math.round((current.origin.y + dy) / grid) * grid };
-            setDrag({ node: current.node, position: current.position });
-        };
-        const up = (event: PointerEvent) => finishDragRef.current(event, true);
-        const cancel = (event: PointerEvent) => finishDragRef.current(event, false);
-        window.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', up);
-        window.addEventListener('pointercancel', cancel);
-        return () => {
-            window.removeEventListener('pointermove', move);
-            window.removeEventListener('pointerup', up);
-            window.removeEventListener('pointercancel', cancel);
-        };
-    }, [config]);
-    const onHandleDown = React.useCallback((event: React.PointerEvent, box: DataflowSceneBox) => {
-        if (event.button !== 0) return;
-        event.stopPropagation();
-        dragRef.current = { node: { scriptKey: box.script.scriptKey }, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { x: box.x, y: box.y }, position: null };
-    }, []);
-    const onInputHandleDown = React.useCallback((event: React.PointerEvent, box: DataflowSceneInput) => {
-        if (event.button !== 0) return;
-        event.stopPropagation();
-        dragRef.current = { node: { input: box.input.name }, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { x: box.x, y: box.y }, position: null };
-    }, []);
-
-    // Resizing a box by the handle in its bottom right corner: the width of the box and the height of its chart, a box
-    // without a chart only changes its width. The size is written into the `@flow` tag of the script on release.
     const resizeRef = React.useRef<{ scriptKey: number; pointerId: number; startX: number; startY: number; origin: ResizedBox; size: ResizedBox } | null>(null);
-    // The layout makes room for the new size, then every box is saved with it
-    const writeSize = React.useCallback((scriptKey: number, size: ResizedBox) => {
-        commitRef.current = { node: { scriptKey }, position: null, size };
+    // A drop or a resize lays out from the dropped box or with the new size, then every script box is saved. An input
+    // keeps the position of the drop while the canvas is open.
+    const commitLayout = React.useCallback((commit: NonNullable<typeof commitRef.current>) => {
+        commitRef.current = commit;
         setArrangeRevision(r => r + 1);
     }, []);
-    const finishResizeRef = React.useRef<(event: PointerEvent, commit: boolean) => void>(() => {});
-    finishResizeRef.current = (event: PointerEvent, commit: boolean) => {
-        const current = resizeRef.current;
-        if (current == null || current.pointerId !== event.pointerId) return;
-        resizeRef.current = null;
-        setResize(null);
-        const { size, origin } = current;
-        if (commit && (size.width !== origin.width || size.chartHeight !== origin.chartHeight)) writeSize(current.scriptKey, size);
-    };
-    React.useEffect(() => {
-        const move = (event: PointerEvent) => {
-            const current = resizeRef.current;
-            if (current == null || current.pointerId !== event.pointerId) return;
-            const k = transformRef.current.k;
-            const width = snapSize(current.origin.width + (event.clientX - current.startX) / k, config.minBoxWidth, config.maxBoxWidth, config.grid);
-            const chartHeight = current.origin.chartHeight == null
+    const onPointerMove = React.useEffectEvent((event: PointerEvent) => {
+        const k = transformRef.current.k;
+        const drag = dragRef.current;
+        if (drag != null && drag.pointerId === event.pointerId) {
+            const dx = (event.clientX - drag.startX) / k;
+            const dy = (event.clientY - drag.startY) / k;
+            // A drag starts after a move of 4px on the screen
+            if (drag.position != null || Math.hypot(dx * k, dy * k) >= 4) {
+                const grid = config.grid;
+                drag.position = { x: Math.round((drag.origin.x + dx) / grid) * grid, y: Math.round((drag.origin.y + dy) / grid) * grid };
+                setDrag({ node: drag.node, position: drag.position });
+            }
+        }
+        const resize = resizeRef.current;
+        if (resize != null && resize.pointerId === event.pointerId) {
+            const width = snapSize(resize.origin.width + (event.clientX - resize.startX) / k, config.minBoxWidth, config.maxBoxWidth, config.grid);
+            const chartHeight = resize.origin.chartHeight == null
                 ? null
-                : snapSize(current.origin.chartHeight + (event.clientY - current.startY) / k, config.minChartHeight, config.maxChartHeight, config.grid);
-            if (width === current.size.width && chartHeight === current.size.chartHeight) return;
-            current.size = { width, chartHeight };
-            setResize({ scriptKey: current.scriptKey, size: current.size });
-        };
-        const up = (event: PointerEvent) => finishResizeRef.current(event, true);
-        const cancel = (event: PointerEvent) => finishResizeRef.current(event, false);
+                : snapSize(resize.origin.chartHeight + (event.clientY - resize.startY) / k, config.minChartHeight, config.maxChartHeight, config.grid);
+            if (width !== resize.size.width || chartHeight !== resize.size.chartHeight) {
+                resize.size = { width, chartHeight };
+                setResize({ scriptKey: resize.scriptKey, size: resize.size });
+            }
+        }
+    });
+    const onPointerEnd = React.useEffectEvent((event: PointerEvent, commit: boolean) => {
+        const drag = dragRef.current;
+        if (drag != null && drag.pointerId === event.pointerId) {
+            dragRef.current = null;
+            setDrag(null);
+            // A release without a move selects the box
+            if (commit && drag.position == null) setSelection({ node: drag.node, statementId: null });
+            else if (commit) commitLayout({ node: drag.node, position: drag.position, size: null });
+        }
+        const resize = resizeRef.current;
+        if (resize != null && resize.pointerId === event.pointerId) {
+            resizeRef.current = null;
+            setResize(null);
+            const { size, origin } = resize;
+            if (commit && (size.width !== origin.width || size.chartHeight !== origin.chartHeight)) {
+                commitLayout({ node: { scriptKey: resize.scriptKey }, position: null, size });
+            }
+        }
+    });
+    React.useEffect(() => {
+        const move = (event: PointerEvent) => onPointerMove(event);
+        const up = (event: PointerEvent) => onPointerEnd(event, true);
+        const cancel = (event: PointerEvent) => onPointerEnd(event, false);
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', cancel);
@@ -522,7 +496,12 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             window.removeEventListener('pointerup', up);
             window.removeEventListener('pointercancel', cancel);
         };
-    }, [config]);
+    }, []);
+    const startDrag = React.useCallback((event: React.PointerEvent, node: DataflowNode, origin: Position) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        dragRef.current = { node, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { x: origin.x, y: origin.y }, position: null };
+    }, []);
     const onResizeDown = React.useCallback((event: React.PointerEvent, box: DataflowSceneBox) => {
         if (event.button !== 0) return;
         event.preventDefault();
@@ -546,8 +525,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         };
         // A box at a bound of its size stays as it is
         if (size.width === box.width && size.chartHeight === (box.chart?.height ?? null)) return;
-        writeSize(box.script.scriptKey, size);
-    }, [writeSize, config]);
+        commitLayout({ node: { scriptKey: box.script.scriptKey }, position: null, size });
+    }, [commitLayout, config]);
 
     // Creating and removing scripts
     // The selected script of the workbook, not the selection of the boxes
@@ -733,7 +712,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                     useQueryModel={dependencies.useQueryModel}
                                     onSelect={() => selectTile({ scriptKey: box.script.scriptKey })}
                                     onInspect={props.onInspect != null ? () => props.onInspect?.(box.script.scriptKey) : undefined}
-                                    onPointerDown={dense ? undefined : event => onHandleDown(event, box)}
+                                    onPointerDown={dense ? undefined : event => startDrag(event, { scriptKey: box.script.scriptKey }, box)}
                                     onHover={hovered => setHover(hovered ? { node: { scriptKey: box.script.scriptKey }, statementId: null } : null)}
                                 />
                             ))}
@@ -756,7 +735,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                         data-testid="dataflow-input-tile"
                                         data-dataflow-tile={nodeKeyOfInput(box.input.name)}
                                         onSelect={() => selectTile({ input: box.input.name })}
-                                        onPointerDown={dense ? undefined : event => onInputHandleDown(event, box)}
+                                        onPointerDown={dense ? undefined : event => startDrag(event, { input: box.input.name }, box)}
                                         onHover={hovered => setHover(hovered ? { node: { input: box.input.name }, statementId: null } : null)}
                                     />
                                 );
@@ -779,7 +758,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 dragging={drag?.node.scriptKey === box.script.scriptKey}
                                 resizing={resize?.scriptKey === box.script.scriptKey}
                                 dependencies={dependencies}
-                                onHandleDown={onHandleDown}
+                                onHandleDown={startDrag}
                                 onResizeDown={onResizeDown}
                                 onResizeKey={onResizeKey}
                                 onSelect={setSelection}
@@ -799,7 +778,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 faded={fadedInput(box.input.name)}
                                 dragging={drag?.node.input === box.input.name}
                                 busy={busyInputs.has(box.input.name)}
-                                onHandleDown={onInputHandleDown}
+                                onHandleDown={startDrag}
                                 onSelect={setSelection}
                                 onHover={setHover}
                                 literalOf={literalOf}
@@ -952,7 +931,8 @@ interface BoxProps {
     dragging: boolean;
     resizing: boolean;
     dependencies: DataflowCanvasDependencies;
-    onHandleDown: (event: React.PointerEvent, box: DataflowSceneBox) => void;
+    /// Start a drag of a node from where it is
+    onHandleDown: (event: React.PointerEvent, node: DataflowNode, origin: Position) => void;
     onResizeDown: (event: React.PointerEvent, box: DataflowSceneBox) => void;
     onResizeKey: (event: React.KeyboardEvent, box: DataflowSceneBox) => void;
     onSelect: (selection: DataflowSelection) => void;
@@ -1042,7 +1022,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                 role="button"
                 tabIndex={0}
                 aria-label={`${name}, ${box.rows.length} statements`}
-                onPointerDown={event => props.onHandleDown(event, box)}
+                onPointerDown={event => props.onHandleDown(event, { scriptKey }, box)}
                 onDoubleClick={event => { event.stopPropagation(); props.onInspect?.(scriptKey); }}
                 onKeyDown={event => {
                     if (event.key === 'Enter') props.onInspect?.(scriptKey);
@@ -1064,7 +1044,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                 <div
                     className={styles.header_body}
                     data-dataflow-header={scriptKey}
-                    onPointerDown={event => { if (onHeaderItself(event)) props.onHandleDown(event, box); }}
+                    onPointerDown={event => { if (onHeaderItself(event)) props.onHandleDown(event, { scriptKey }, box); }}
                     onDoubleClick={event => {
                         if (!onHeaderItself(event)) return;
                         event.stopPropagation();
@@ -1226,7 +1206,7 @@ interface InputBoxProps {
     faded: boolean;
     dragging: boolean;
     busy: boolean;
-    onHandleDown: (event: React.PointerEvent, box: DataflowSceneInput) => void;
+    onHandleDown: (event: React.PointerEvent, node: DataflowNode, origin: Position) => void;
     onSelect: (selection: DataflowSelection) => void;
     /// The pointer enters a box with its selection or leaves it with null
     onHover: (selection: DataflowSelection | null) => void;
@@ -1259,7 +1239,7 @@ function DataflowInputBox(props: InputBoxProps): React.ReactElement {
                 role="button"
                 tabIndex={0}
                 aria-label={`Input :${name}, ${input.type.sql}`}
-                onPointerDown={event => props.onHandleDown(event, box)}
+                onPointerDown={event => props.onHandleDown(event, { input: name }, box)}
                 onKeyDown={event => {
                     if (event.key !== ' ' && event.key !== 'Enter') return;
                     event.preventDefault();
