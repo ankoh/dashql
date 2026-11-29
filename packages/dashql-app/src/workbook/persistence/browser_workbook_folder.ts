@@ -32,13 +32,6 @@ export function browserWorkbookFolder(selectedFiles: FileList | readonly File[])
             throw new Error('Invalid workbook folder: selection mixes rooted and fallback file paths');
         }
         const selectedPath = hasRelativePath ? file.webkitRelativePath : file.name;
-        const rawPath = hasRelativePath ? selectedPath.split('/').slice(1).join('/') : selectedPath;
-        if (rawPath.replace(/\\/g, '/').toLowerCase().startsWith(`${STORAGE_ATTACHMENTS_FOLDER}/`)) {
-            const parts = rawPath.split('/');
-            if (parts.length !== 2 || parts[0].toLowerCase() !== STORAGE_ATTACHMENTS_FOLDER) {
-                throw new Error(`Invalid workbook folder: attachments must be directly inside attachments/: ${rawPath}`);
-            }
-        }
         const { path, sourcePath } = normalizeSelectedPath(selectedPath);
         const parts = path.split('/');
         const sourceParts = sourcePath.split('/');

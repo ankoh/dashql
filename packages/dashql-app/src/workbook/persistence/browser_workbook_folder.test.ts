@@ -56,12 +56,18 @@ describe('V2 browser folder import', () => {
         ['selected/scripts/page/query.sql', 'directly inside scripts/'],
         ['selected/scripts/dashql-draft.sql', 'directly inside scripts/'],
         ['selected/attachments/nested/payload.parquet', 'directly inside attachments/'],
-        ['selected/attachments/../payload.parquet', 'directly inside attachments/'],
     ])('rejects obsolete V1 layout %s', (path, message) => {
         expect(() => browserWorkbookFolder([
             file('selected/dashql-workbook.json', JSON.stringify(testWorkbook())),
             file(path, 'SELECT 1'),
         ])).toThrow(message);
+    });
+
+    it('rejects a path that leaves the folder', () => {
+        expect(() => browserWorkbookFolder([
+            file('selected/dashql-workbook.json', JSON.stringify(testWorkbook())),
+            file('selected/attachments/../payload.parquet', 'SELECT 1'),
+        ])).toThrow('path traversal');
     });
 
     it('rejects V1 metadata', async () => {
