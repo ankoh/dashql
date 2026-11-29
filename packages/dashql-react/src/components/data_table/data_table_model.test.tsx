@@ -171,6 +171,43 @@ describe('DataTable', () => {
         expect(onShowFewerRows).toHaveBeenCalledTimes(1);
     });
 
+    it('reads a row that the window doesn\'t hold for the detail of a row, a closed detail stays closed', async () => {
+        const model = largeTable();
+        await render(<DataTable model={model} columnHeader={TableColumnHeader.OnlyColumnName} fillHeight />);
+        const rowNumber = () => root.container.querySelector<HTMLElement>('[data-testid="data-table-row-number"][data-visible-row="0"]');
+        await waitForRender(() => expect(rowNumber()).not.toBeNull());
+        const sheet = () => document.querySelector('[data-testid="data-table-row-detail"]');
+        const title = () => sheet()?.querySelector('h2')?.textContent;
+        const next = () => document.querySelector<HTMLButtonElement>('[data-testid="data-table-row-next"]')!;
+        act(() => rowNumber()!.click());
+        expect(title()).toBe('Row 1 of 10000');
+
+        // The reads of single rows wait until the test lets them through
+        const read = vi.mocked(model.readRows);
+        const readRows = read.getMockImplementation()!;
+        const pending: (() => void)[] = [];
+        read.mockImplementation((offset, limit) => new Promise(resolve => pending.push(() => resolve(readRows(offset, limit)))));
+        const reads = read.mock.calls.length;
+        // Step down to the first row after the window, the rows of the window show at once
+        for (let row = 0; row < 1000 && read.mock.calls.length === reads; ++row) {
+            act(() => next().click());
+        }
+        const [offset, limit] = read.mock.calls.at(-1)!;
+        expect(limit).toBe(1);
+        expect(title()).toBe(`Row ${offset} of 10000`);
+        act(() => pending.shift()!());
+        await waitForRender(() => expect(title()).toBe(`Row ${offset + 1} of 10000`));
+
+        // The next row is read too, the sheet closes before the read lands and stays closed
+        act(() => next().click());
+        expect(pending).toHaveLength(1);
+        act(() => document.querySelector<HTMLButtonElement>('[data-testid="sheet-close"]')!.click());
+        expect(sheet()).toBeNull();
+        act(() => pending.shift()!());
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+        expect(sheet()).toBeNull();
+    });
+
     it('opens the detail of a cell in the slot of the host', async () => {
         const model = nameTable();
         const opened: CellDetailProps[] = [];

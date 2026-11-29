@@ -242,51 +242,54 @@ function DataTableGrid(props: Props & { dataTable: arrow.Table; matchingRows: Co
         const detail = cellDetailOf(rowWindow.table, rowWindow.formatter, visibleRow - rowWindow.offset, visibleRow, fieldId);
         if (detail != null) setCellDetail(detail);
     }, [rowWindow]);
+    // The detail of a row that the window doesn't hold, from the row read on its own
+    const readDetail = React.useCallback(<T,>(visibleRow: number, of: DetailOf<T>): Promise<T | null> =>
+        readRows(visibleRow, 1).then(
+            result => of(result.table, new ArrowTableFormatter(result.table.schema, result.table.batches, logger), visibleRow - result.offset),
+            (error: unknown) => {
+                logger.warn('Failed to read a row', { error: stringifyError(error) }, 'data_table');
+                return null;
+            },
+        ),
+    [readRows, logger]);
+    // A detail that a read brings shows only while the detail is still the one that the read started from: a detail
+    // closed in the meantime stays closed
     const onNavigateCell = React.useCallback((delta: number) => {
         const prev = cellDetail;
         if (prev == null) return;
         const visibleRow = prev.visibleRow + delta;
         if (visibleRow < 0 || visibleRow >= dataRowCount) return;
-        // A row that the window doesn't hold is read on its own
-        const detail = rowWindow == null ? null : cellDetailOf(rowWindow.table, rowWindow.formatter, visibleRow - rowWindow.offset, visibleRow, prev.fieldId);
+        const of: DetailOf<CellDetail> = (table, formatter, row) => cellDetailOf(table, formatter, row, visibleRow, prev.fieldId);
+        const detail = rowWindow == null ? null : of(rowWindow.table, rowWindow.formatter, visibleRow - rowWindow.offset);
         if (detail != null) {
             setCellDetail(detail);
             return;
         }
-        readRows(visibleRow, 1).then(
-            result => {
-                const formatter = new ArrowTableFormatter(result.table.schema, result.table.batches, logger);
-                const read = cellDetailOf(result.table, formatter, visibleRow - result.offset, visibleRow, prev.fieldId);
-                if (read != null) setCellDetail(current => current === prev ? read : current);
-            },
-            (error: unknown) => logger.warn('Failed to read the row of a cell', { error: stringifyError(error) }, 'data_table'),
-        );
-    }, [cellDetail, rowWindow, readRows, dataRowCount, logger]);
+        void readDetail(visibleRow, of).then(read => {
+            if (read != null) setCellDetail(current => current === prev ? read : current);
+        });
+    }, [cellDetail, rowWindow, readDetail, dataRowCount]);
 
-    // The detail of a row, opened by its number. A row that the window doesn't hold is read on its own, like the
-    // detail of a cell.
+    // The detail of a row, opened by its number, `prev` is the detail that shows
     const [rowDetail, setRowDetail] = React.useState<RowDetail | null>(null);
-    const showRow = React.useCallback((visibleRow: number) => {
+    const showRow = React.useCallback((visibleRow: number, prev: RowDetail | null) => {
         if (visibleRow < 0 || visibleRow >= dataRowCount) return;
-        const detail = rowWindow == null ? null : rowDetailOf(rowWindow.table, rowWindow.formatter, gridLayout, visibleRow - rowWindow.offset, visibleRow);
+        const of: DetailOf<RowDetail> = (table, formatter, row) => rowDetailOf(table, formatter, gridLayout, row, visibleRow);
+        const detail = rowWindow == null ? null : of(rowWindow.table, rowWindow.formatter, visibleRow - rowWindow.offset);
         if (detail != null) {
             setRowDetail(detail);
             return;
         }
-        readRows(visibleRow, 1).then(
-            result => {
-                const formatter = new ArrowTableFormatter(result.table.schema, result.table.batches, logger);
-                const read = rowDetailOf(result.table, formatter, gridLayout, visibleRow - result.offset, visibleRow);
-                if (read != null) setRowDetail(read);
-            },
-            (error: unknown) => logger.warn('Failed to read a row', { error: stringifyError(error) }, 'data_table'),
-        );
-    }, [rowWindow, gridLayout, readRows, dataRowCount, logger]);
+        void readDetail(visibleRow, of).then(read => {
+            if (read != null) setRowDetail(current => current === prev ? read : current);
+        });
+    }, [rowWindow, gridLayout, readDetail, dataRowCount]);
     const onClickRowHeader: React.MouseEventHandler<HTMLDivElement> = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-        showRow(Number.parseInt(event.currentTarget.dataset["visibleRow"]!));
+        // The sheet of the detail is modal, a row number opens it while it's closed
+        showRow(Number.parseInt(event.currentTarget.dataset["visibleRow"]!), null);
     }, [showRow]);
     const navigateRow = React.useCallback((delta: number) => {
-        if (rowDetail != null) showRow(rowDetail.visibleRow + delta);
+        if (rowDetail != null) showRow(rowDetail.visibleRow + delta, rowDetail);
     }, [rowDetail, showRow]);
 
     // Maintain a rendering context for data cells.
@@ -536,6 +539,9 @@ interface CellDetail {
     structuredValue: object | null;
     columnName: string | null;
 }
+
+/// A detail of the row `row` of a table of rows that show, null for a row outside of the table
+type DetailOf<T> = (table: arrow.Table, formatter: ArrowTableFormatter, row: number) => T | null;
 
 /// The detail of a cell in a row of a table of rows that show, the row that shows as `visibleRow`. Null for a row
 /// outside of the table or a cell without a detail.
