@@ -11,6 +11,7 @@ import {
     type ConnectionEntry,
     type StorageManifest,
     type ExpectedStamp,
+    type DeleteWorkbookFilesOptions,
     StorageBackendType,
 } from './storage_backend.js';
 import {
@@ -24,7 +25,6 @@ import {
 import { type FileStamp } from '../file_system.js';
 import { NativeStorageBackend } from './native_storage_backend.js';
 import { type WorkbookLocation, locationFromEntry } from './workbook_locator.js';
-import { copyWorkbook, verifyWorkbook } from './workbook_transfer.js';
 import type { Logger } from '../logger/logger.js';
 import { NATIVE_FILE_SYSTEM } from '../native_fs.js';
 
@@ -78,9 +78,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
         await this.refreshLocations();
     }
 
-    /// Rebuild the workbook tree and the uuid -> location map from the OPFS workbook tree.
-    ///
-    /// Called at init (and after relocate, before reload re-runs init).
+    /// Rebuild the workbook tree and the uuid -> location map from the OPFS workbook tree, called at init
     async refreshLocations(): Promise<void> {
         const tree = await this.opfs.loadWorkbookTree();
         this.locations.clear();
@@ -165,10 +163,16 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
         }
         let native = this.nativeCache.get(workbookId);
         if (!native) {
-            native = new NativeStorageBackend(loc.nativePath, NATIVE_FILE_SYSTEM, this.core);
+            native = this.nativeFolder(loc.nativePath);
             this.nativeCache.set(workbookId, native);
         }
         return native;
+    }
+
+    /// A native folder that the workbook tree doesn't route to, e.g. the folder that a workbook moves to (`relocateWorkbook`
+    /// of the runtime). Reads do not create a missing folder, the first write of its workbook file does.
+    nativeFolder(dir: string): NativeStorageBackend {
+        return new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, this.core);
     }
 
     // ---- Registry-level operations (always OPFS) ----------------------------------------------
@@ -253,8 +257,8 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     }
     /// Delete the files of a workbook in the origin private file system, of a native workbook the mirror of its
     /// attachments: the folder of the user is never changed
-    deleteWorkbookFiles(workbookId: string): Promise<void> {
-        return this.opfs.deleteWorkbookFiles(workbookId);
+    deleteWorkbookFiles(workbookId: string, options?: DeleteWorkbookFilesOptions): Promise<void> {
+        return this.opfs.deleteWorkbookFiles(workbookId, options);
     }
 
     // ---- Per-workbook operations (routed by uuid) ----------------------------------------------
@@ -415,7 +419,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     /// scripts stay: the results of a native workbook live in the origin private file system (`workbook_results.md`).
     async registerNativeWorkbook(dir: string, workbookId: string): Promise<void> {
         const replaced = this.locations.get(workbookId);
-        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, this.core);
+        const native = this.nativeFolder(dir);
         await this.upsertWorkbookEntry({
             path: workbookId,
             storageType: StorageBackendType.Native,
@@ -430,8 +434,7 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     /// A native workbook folder as the runtime reads it for an import. The folder is only read: a folder of an older
     /// version is migrated in memory and a missing folder is not created.
     importFolder(dir: string): core.RuntimeImportFolder {
-        // Native reads do not require initialize(), which would create a missing folder
-        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, this.core);
+        const native = this.nativeFolder(dir);
         const failed = (error: unknown) => new Error(`Failed to read workbook in ${dir}: ${(error as Error)?.message ?? String(error)}`);
         return {
             errorPrefix: `Invalid workbook folder ${dir}`,
@@ -453,55 +456,5 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
                 }
             },
         };
-    }
-
-    /// Relocate a single OPFS workbook's files into a native directory.
-    ///
-    /// The registry entry stays in OPFS; only the files move. Steps:
-    ///   1. Initialize the target directory.
-    ///   2. Copy the workbook's files OPFS -> native (UUID preserved).
-    ///   3. Verify the copy; on failure throw without touching OPFS.
-    ///   4. Flip the OPFS registry entry to `location=native, nativePath=dir` and persist the
-    ///      workbook manifest's `storageType`/`nativePath`.
-    ///   5. Delete the OPFS copy of the workbook's files (NOT the registry entry). The stored results of its scripts
-    ///      stay, the results of a native workbook live in OPFS (`workbook_results.md`).
-    ///
-    /// On any failure before step 4 the OPFS copy is left fully intact, so the caller can recover.
-    async relocateWorkbookToNative(uuid: string, dir: string): Promise<void> {
-        if (this.locationOf(uuid).type !== StorageBackendType.OPFS) {
-            throw new Error(`Workbook ${uuid} is not an OPFS workbook`);
-        }
-
-        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, this.core);
-        await native.initialize();
-
-        // 2. Copy. Stamp the workbook manifest with its new physical location as we write it.
-        const workbookData = await this.opfs.loadWorkbook(uuid);
-        await copyWorkbook(uuid, this.opfs, native, this.logger);
-        await native.saveWorkbookManifest(uuid, {
-            ...workbookData,
-            storageType: StorageBackendType.Native,
-            nativePath: dir,
-        });
-
-        // 3. Verify before we touch OPFS.
-        const ok = await verifyWorkbook(uuid, this.opfs, native);
-        if (!ok) {
-            throw new Error(`Relocation verification failed for workbook ${uuid} - keeping OPFS copy`);
-        }
-
-        // 4. Flip the registry entry + cache the new location/backend.
-        await this.opfs.upsertWorkbookEntry({
-            path: uuid,
-            storageType: StorageBackendType.Native,
-            nativePath: dir,
-        });
-        this.locations.set(uuid, { type: StorageBackendType.Native, nativePath: dir });
-        this.applyTreeChange({ kind: 'upsert', entry: { path: uuid, storageType: StorageBackendType.Native, nativePath: dir } });
-        this.nativeCache.set(uuid, native);
-
-        // 5. Now it's safe to drop the OPFS copy of the files (registry entry and results stay).
-        await this.opfs.deleteWorkbookFiles(uuid, { keepResults: true });
-        this.logger.info('relocated workbook to native storage', { workbookId: uuid, dir }, LOG_CTX);
     }
 }

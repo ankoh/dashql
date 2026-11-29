@@ -8,9 +8,14 @@
 //! rewrites the connection references, adds the stored results of the scripts to the workbook, writes the workbook (a
 //! fresh workbook, a replacement through a staged copy, or a native folder registered in place), verifies the write and
 //! restores the workbook into the runtime.
+//!
+//! The copies of stored workbooks write and verify the same way: `duplicate` writes a workbook again as a fresh one
+//! with " (copy)" after its name, `relocate` moves a workbook of the origin private file system into a native folder.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::rc::Rc;
 
 use dashql_core_runtime::connections::label::{connection_params_label_of_value, is_hyper_wasm_connection};
@@ -55,7 +60,7 @@ use tsify::Tsify;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
-use super::archives::{items, HostFile, HostFiles};
+use super::archives::{items, object, read_stored_bundle, HostFile, HostFiles};
 use super::connections::Connections;
 use super::results;
 use super::storage::restore_view::RestoreScriptFile;
@@ -697,6 +702,61 @@ impl Imports {
         outcome
     }
 
+    /// Duplicate a stored workbook: it is written again under a new id with " (copy)" after its name and verified, a
+    /// copy that fails is deleted, then the copy is restored. The copy shares the connections of the workbook, the stored
+    /// results of its scripts are not copied. Resolves with the id of the copy.
+    pub async fn duplicate(self: Rc<Self>, workbook_id: String, restorer: Restorer) -> Result<String, HostError> {
+        let steps = Steps(None);
+        let writer =
+            Writer { platform: self.platform.clone(), steps: &steps, storage: stored(&restorer)?, folder: None };
+        let files = HostFiles::new(self.platform.clone());
+        let bundle = read_stored_bundle(&self.platform, writer.storage.stamps(), &files, &workbook_id, false).await?;
+        let copy_id = self.new_uuid()?;
+        writer.write_fresh(&with_fresh_identity(&bundle, &copy_id), &copy_id).await?;
+        restorer.restore_workbook(copy_id.clone()).await?;
+        self.log(LogLevel::Info, "Duplicated a workbook", &[("workbookId", &workbook_id), ("copyId", &copy_id)]);
+        Ok(copy_id)
+    }
+
+    /// Move a workbook of the origin private file system into a native folder: its files are written into the folder
+    /// and verified there, then the workbook tree routes the workbook to the folder and its files in the origin private
+    /// file system go, the stored results of its scripts stay (`workbook_results.md`). A failure before the workbook
+    /// tree routes it leaves the workbook as it was, the files of a failed copy stay in the folder of the user. The
+    /// caller writes the pending writes of the workbook first and holds the writer meanwhile.
+    pub async fn relocate(
+        self: Rc<Self>,
+        workbook_id: String,
+        dir: String,
+        restorer: Restorer,
+    ) -> Result<(), HostError> {
+        let entry = find_workbook(&self.platform, &workbook_id).await?;
+        if entry.as_ref().and_then(|entry| entry.get("storageType")).and_then(Value::as_str) == Some("native") {
+            return Err(HostError::new(format!("Workbook {workbook_id} is not an OPFS workbook")));
+        }
+        let folder = self.platform.storage_call("folderStorage", &[text(&dir)])?;
+        let steps = Steps(None);
+        let writer = Writer {
+            platform: self.platform.clone(),
+            steps: &steps,
+            storage: stored(&restorer)?,
+            folder: Some(folder),
+        };
+        let files = HostFiles::new(self.platform.clone());
+        let bundle = read_stored_bundle(&self.platform, writer.storage.stamps(), &files, &workbook_id, false).await?;
+        writer.write_bundle(&bundle, &workbook_id, false, false).await?;
+        if let Err(error) = writer.verify(&bundle, &workbook_id).await {
+            return Err(HostError::new(format!("{}, the workbook keeps its files in OPFS", error.message())));
+        }
+        // The entry keeps the place of the workbook in the tree
+        let entry =
+            object(&[("path", text(&workbook_id)), ("storageType", text("native")), ("nativePath", text(&dir))]);
+        self.platform.storage_await("upsertWorkbookEntry", &[entry]).await?;
+        let keep_results = object(&[("keepResults", JsValue::TRUE)]);
+        self.platform.storage_await("deleteWorkbookFiles", &[text(&workbook_id), keep_results]).await?;
+        self.log(LogLevel::Info, "Moved a workbook to a native folder", &[("workbookId", &workbook_id), ("dir", &dir)]);
+        Ok(())
+    }
+
     /// Commit a pending import with its answers. The listener hears the steps: `results` with the outcome of the
     /// results, `workbook`, `scripts`, `attachments` and `open`.
     async fn commit_pending(
@@ -806,7 +866,7 @@ impl Imports {
             outcome.restored = true;
             return Ok(outcome);
         };
-        let writer = Writer { platform: self.platform.clone(), steps: &steps, storage };
+        let writer = Writer { platform: self.platform.clone(), steps: &steps, storage, folder: None };
         let conflict = self.find_workbook(&bundle.workbook.workbook_id).await?;
         match &pending.native_path {
             Some(dir) => {
@@ -1116,6 +1176,16 @@ async fn held_replacement(
     replaced
 }
 
+/// The storage writer of a runtime that keeps files, a copy of a stored workbook needs one
+fn stored(restorer: &Restorer) -> Result<RuntimeWriter, HostError> {
+    restorer
+        .workbooks
+        .persistence
+        .writer()
+        .cloned()
+        .ok_or_else(|| HostError::new("the runtime keeps no files, its platform has no storage"))
+}
+
 /// The outcome of a write of an import, which waits for it
 fn write_result(outcome: WriteOutcome, what: &str) -> Result<(), HostError> {
     match outcome {
@@ -1133,20 +1203,27 @@ struct Writer<'a> {
     platform: JsPlatform,
     steps: &'a Steps,
     storage: RuntimeWriter,
+    /// The storage of a native folder that the workbook tree doesn't route to yet (`folderStorage` of the platform), the
+    /// files go there instead of to the storage of the platform
+    folder: Option<JsValue>,
 }
 
 impl Writer<'_> {
-    fn storage(
-        &self,
-        name: &str,
-        args: &[JsValue],
-    ) -> impl std::future::Future<Output = Result<JsValue, HostError>> + 'static {
-        self.platform.storage_await(name, args)
+    fn storage(&self, name: &str, args: &[JsValue]) -> Pin<Box<dyn Future<Output = Result<JsValue, HostError>>>> {
+        match &self.folder {
+            Some(folder) => Box::pin(call_method(folder, name, args)),
+            None => Box::pin(self.platform.storage_await(name, args)),
+        }
     }
 
-    /// The workbook file of a workbook, migrated like every read of the runtime
+    /// The workbook file of a workbook, migrated like every read of the runtime. A folder holds what was just written
+    /// into it, of the current format.
     async fn load_workbook(&self, workbook_id: &str) -> Result<WorkbookData, HostError> {
-        Ok(WorkbookData::from_json(&load_workbook(&self.platform, self.storage.stamps(), workbook_id).await?))
+        let workbook = match &self.folder {
+            Some(_) => JsonValue::of(&self.storage("loadWorkbook", &[text(workbook_id)]).await?).0,
+            None => load_workbook(&self.platform, self.storage.stamps(), workbook_id).await?,
+        };
+        Ok(WorkbookData::from_json(&workbook))
     }
 
     /// Patch a registered workbook file through the writer, past the hold of an import that replaces the workbook
@@ -1251,9 +1328,7 @@ impl Writer<'_> {
         data.sort_by(|a, b| by_name(&a.name, &b.name));
         let actual = read_workbook_bundle(&stored, sorted(&scripts), Vec::new(), data);
         match describe_workbook_bundle_difference(&expected, &actual) {
-            Some(difference) => {
-                Err(HostError::new(format!("Workbook import verification failed for {target}: {difference}")))
-            }
+            Some(difference) => Err(HostError::new(format!("Workbook verification failed for {target}: {difference}"))),
             None => Ok(()),
         }
     }
@@ -1349,7 +1424,7 @@ impl Writer<'_> {
                 self.copy_workbook_files(target, &backup).await?;
             }
             // The entry first keeps the place of the workbook and routes it to the origin private file system
-            let entry = crate::runtime::archives::object(&[("path", text(target)), ("storageType", text("opfs"))]);
+            let entry = object(&[("path", text(target)), ("storageType", text("opfs"))]);
             self.storage("upsertWorkbookEntry", &[entry]).await?;
             swapped = true;
             self.storage("deleteWorkbookFiles", &[text(target)]).await?;

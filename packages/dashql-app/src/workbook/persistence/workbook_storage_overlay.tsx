@@ -68,7 +68,7 @@ interface WorkbookStorageViewerProps {
 
 export const WorkbookStorageViewer: React.FC<WorkbookStorageViewerProps> = (props) => {
     const reader = useStorageReader();
-    const writer = useRuntime().storage;
+    const runtime = useRuntime();
     const logger = useLogger();
 
     const [migrating, setMigrating] = React.useState(false);
@@ -82,15 +82,14 @@ export const WorkbookStorageViewer: React.FC<WorkbookStorageViewerProps> = (prop
         reader.workbookFolders != null;
 
     const onRelocate = React.useCallback(async () => {
-        const workbookFolders = reader.workbookFolders;
-        if (props.workbookId == null || workbookFolders == null) return;
+        if (props.workbookId == null || reader.workbookFolders == null) return;
         setMigrating(true);
         try {
-            await relocateWorkbookToNative(props.workbookId, workbookFolders, writer, logger);
+            await relocateWorkbookToNative(props.workbookId, runtime, logger);
         } catch {
             setMigrating(false);
         }
-    }, [props.workbookId, reader.workbookFolders, writer, logger]);
+    }, [props.workbookId, reader.workbookFolders, runtime, logger]);
 
     const backendValue = isNative ? 'Host File System' : 'Origin Private File System (Browser)';
     const schemaValue = props.workbookId && location ? displayPath(props.workbookId, location) : '';

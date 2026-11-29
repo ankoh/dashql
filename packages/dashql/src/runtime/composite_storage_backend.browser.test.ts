@@ -25,6 +25,16 @@ const electron = globalThis as { dashqlHost?: unknown };
 
 const OTHER_WORKBOOK_ID = '22222222-3333-4444-8555-666666666666';
 
+/// Run a runtime over a storage of the test
+async function withRuntime(storage: CompositeStorageBackend, run: (runtime: ReturnType<typeof createRuntime>) => Promise<void>): Promise<void> {
+    const runtime = createRuntime({ logger: new TestLogger(), scheduler: TASK_UPDATE_SCHEDULER, core: dql, storage });
+    try {
+        await run(runtime);
+    } finally {
+        await runtime.destroy();
+    }
+}
+
 class Registry extends WorkbookTestRegistry {
     legacyDrafts = new Set<string>();
     override async loadScripts(id: string) {
@@ -251,13 +261,16 @@ describe('CompositeStorageBackend V2 flat routing', () => {
         const dir = '/tmp/relocated';
         await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
-        await backend.relocateWorkbookToNative(TEST_WORKBOOK_ID, dir);
+        await withRuntime(backend, async runtime => {
+            await runtime.relocateWorkbook(TEST_WORKBOOK_ID, dir);
+            await expect(runtime.relocateWorkbook(TEST_WORKBOOK_ID, '/tmp/again')).rejects.toThrow('is not an OPFS workbook');
+        });
 
         expect(fsStore.files.get(`${dir}/scripts/01_query.sql`)).toBe('SELECT 1');
+        expect(JSON.parse(fsStore.files.get(`${dir}/dashql-workbook.json`)!)).toMatchObject({ workbookId: TEST_WORKBOOK_ID, scripts: [{ name: '01_query.sql' }] });
         expect(registry.manifest).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir }]);
         expect(registry.scripts.has(TEST_WORKBOOK_ID)).toBe(false);
         expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '01_query.sql', sql: 'SELECT 1' }]);
-        await expect(backend.relocateWorkbookToNative(TEST_WORKBOOK_ID, '/tmp/again')).rejects.toThrow('is not an OPFS workbook');
     });
 
     it('keeps the results of a workbook that moves to a native folder in the origin private file system', async () => {
@@ -274,7 +287,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
         dirs.add(`workbooks/${TEST_WORKBOOK_ID}/results`);
         files.set(result, 'parquet');
 
-        await composite.relocateWorkbookToNative(TEST_WORKBOOK_ID, dir);
+        await withRuntime(composite, runtime => runtime.relocateWorkbook(TEST_WORKBOOK_ID, dir));
 
         expect(fsStore.files.get(`${dir}/scripts/01_query.sql`)).toBe('SELECT 1');
         // The workbook file, the scripts and the attachments left the origin private file system, the results stay

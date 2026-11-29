@@ -143,12 +143,14 @@ export interface RuntimeStorage {
     deleteDataFile(workbookId: string, name: string): Promise<void>;
     /** Add or replace an entry of the workbook tree, e.g. to route a workbook to the origin private file system */
     upsertWorkbookEntry(entry: unknown): Promise<void>;
-    /** Delete the files of a workbook, its entry stays */
-    deleteWorkbookFiles(workbookId: string): Promise<void>;
+    /** Delete the files of a workbook, its entry stays. `keepResults` keeps the stored results of its scripts, e.g. of a workbook that moved to a native folder. */
+    deleteWorkbookFiles(workbookId: string, options?: { keepResults?: boolean }): Promise<void>;
     /** Register a native workbook folder in place under an id: the platform adds it to the workbook tree, the runtime migrates it */
     registerNativeWorkbook(dir: string, workbookId: string): Promise<void>;
     /** The folder of a workbook that the platform keeps in a folder of its own, e.g. a native workbook folder; null for the workbooks of the storage root, which `migrateStorage` migrates. The runtime migrates the folder when it reads a workbook file of an older format and checks it for changes outside the app. */
     workbookFolder?(workbookId: string): RuntimeWorkbookFolder | null;
+    /** The storage of a native folder that the workbook tree doesn't route to yet, e.g. the folder that a workbook moves to: the calls of a workbook reach the files of the folder, whatever its id. Throws without native folders. */
+    folderStorage?(dir: string): RuntimeStorage;
     /** The attachments of a workbook folder changed outside the app, e.g. its mount looks them up again */
     attachmentsChanged?(workbookId: string): void;
 }

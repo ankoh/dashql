@@ -39,6 +39,8 @@ export interface NativeWorkbookRegistry {
     registerNativeWorkbook(dir: string, workbookId: string): Promise<void>;
     /// The folder of a workbook that lives in a native folder, null for other workbooks
     nativeWorkbookFolder(workbookId: string): NativeStorageBackend | null;
+    /// A native folder that the workbook tree doesn't route to, e.g. the folder that a workbook moves to
+    nativeFolder(dir: string): NativeStorageBackend;
 }
 
 /// `storage` of the platform over a storage backend: the reads and writes of the storage writer and of the restore
@@ -73,7 +75,7 @@ export function createRuntimeStorage(backend: StorageBackend, attachments: Attac
         renameDataFile: async (workbookId, from, to) => backend.renameDataFile(workbookId, from, to),
         deleteDataFile: async (workbookId, name) => backend.deleteDataFile(workbookId, name),
         upsertWorkbookEntry: async entry => registry().upsertWorkbookEntry(entry as WorkbookEntry),
-        deleteWorkbookFiles: async workbookId => registry().deleteWorkbookFiles(workbookId),
+        deleteWorkbookFiles: async (workbookId, options) => registry().deleteWorkbookFiles(workbookId, options),
         registerNativeWorkbook: async (dir, workbookId) => {
             const native = backend as Partial<NativeWorkbookRegistry>;
             if (typeof native.registerNativeWorkbook !== 'function') throw new Error('the storage registers no native workbook folders');
@@ -83,6 +85,11 @@ export function createRuntimeStorage(backend: StorageBackend, attachments: Attac
         workbookFolder: workbookId => backend instanceof NativeStorageBackend
             ? backend
             : (backend as Partial<NativeWorkbookRegistry>).nativeWorkbookFolder?.(workbookId) ?? null,
+        folderStorage: dir => {
+            const native = backend as Partial<NativeWorkbookRegistry>;
+            if (typeof native.nativeFolder !== 'function') throw new Error('the storage keeps no native workbook folders');
+            return createRuntimeStorage(native.nativeFolder(dir), attachments);
+        },
         attachmentsChanged: workbookId => attachments.changed(workbookId),
     };
 }

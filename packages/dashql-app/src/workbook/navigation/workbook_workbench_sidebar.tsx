@@ -56,7 +56,6 @@ import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.js';
 import { useStorageReader, useWorkbookTree } from '../../storage/storage_provider.js';
 import { browserWorkbookFolder } from '../persistence/browser_workbook_folder.js';
-import { cloneWorkbook } from '@akohn/dashql/platform/storage/workbook_transfer';
 import { useWorkbookImport } from '../persistence/workbook_import_provider.js';
 import { EPHEMERAL_WORKBOOK_NAME, isCloudPreview, workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useScriptSelection } from '../scripts/script_selection.js';
@@ -796,19 +795,17 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     }, [ensureEphemeralWorkbook, ephemeralWorkbookId, moveWorkbook, scriptsRegistry]);
 
     const duplicateWorkbook = React.useCallback(async (item: WorkbookItem) => {
-        const newWorkbookId = crypto.randomUUID();
         try {
             await setupCore('workbook_duplicate');
-            await cloneWorkbook(item.workbookId, storageReader.backend, storageReader.backend, newWorkbookId, logger);
-            // The runtime restores the copy against its connections and takes it
-            await runtime.restoreWorkbook(newWorkbookId);
+            // The runtime writes the copy and restores it against its connections
+            await runtime.duplicateWorkbook(item.workbookId);
         } catch (error) {
             logger.warn('failed to duplicate workbook', {
                 workbookId: item.workbookId,
                 error: String(error),
             }, 'workbook_workbench');
         }
-    }, [runtime, logger, setupCore, storageReader.backend]);
+    }, [runtime, logger, setupCore]);
 
     const openWorkbookFolder = React.useCallback(async () => {
         const workbookFolders = storageReader.workbookFolders;

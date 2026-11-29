@@ -792,6 +792,19 @@ export class Runtime {
         if (!this.stopping) this.module.dropImport(importId);
     }
 
+    /// Duplicate a stored workbook: the copy gets a new id and " (copy)" after its name, shares the connections of the
+    /// workbook and is restored. Resolves with the id of the copy once it is in the store.
+    async duplicateWorkbook(workbookId: string): Promise<string> {
+        return await this.settled(this.live().duplicateWorkbook(workbookId));
+    }
+
+    /// Move a workbook of the origin private file system into a native folder of the desktop app, its files there are
+    /// verified before its files in the origin private file system go. The caller writes the pending writes of the
+    /// workbook first and pauses the storage writer meanwhile, the app reloads afterwards.
+    async relocateWorkbook(workbookId: string, dir: string): Promise<void> {
+        await this.settled(this.live().relocateWorkbook(workbookId, dir));
+    }
+
     /// Was the runtime destroyed, or is it being destroyed? The commands refuse then, and the views stay empty once the
     /// module is freed.
     get destroyed(): boolean {

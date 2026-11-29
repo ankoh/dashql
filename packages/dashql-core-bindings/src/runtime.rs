@@ -2148,6 +2148,30 @@ impl Runtime {
         self.imports.drop_import(import_id);
     }
 
+    /// Duplicate a stored workbook: the copy gets a new id and " (copy)" after its name, shares the connections of the
+    /// workbook and is restored. A copy that can't be written is deleted. Resolves with the id of the copy, rejects with
+    /// what the platform failed with.
+    #[wasm_bindgen(js_name = duplicateWorkbook, unchecked_return_type = "Promise<string>")]
+    pub fn duplicate_workbook(&self, workbook_id: String) -> Promise {
+        let duplicate = self.imports.clone().duplicate(workbook_id, self.restorer());
+        future_to_promise(async move {
+            duplicate.await.map(|copy_id| JsValue::from_str(&copy_id)).map_err(|error| error_value(&error))
+        })
+    }
+
+    /// Move a workbook of the origin private file system into a native folder of the platform: its files are written
+    /// into the folder and verified, then the workbook tree routes the workbook there and its files in the origin
+    /// private file system go, the stored results stay. A failure leaves the workbook as it was. The caller writes the
+    /// pending writes of the workbook first and holds the writer meanwhile, the app reloads afterwards.
+    #[wasm_bindgen(js_name = relocateWorkbook, unchecked_return_type = "Promise<void>")]
+    pub fn relocate_workbook(&self, workbook_id: String, dir: String) -> Promise {
+        let relocate = self.imports.clone().relocate(workbook_id, dir, self.restorer());
+        future_to_promise(async move {
+            relocate.await.map_err(|error| error_value(&error))?;
+            Ok(JsValue::UNDEFINED)
+        })
+    }
+
     // The storage writer
 
     /// Run a command of the storage writer that waits for writes: flush it, flush a workbook, hand over to another tab.

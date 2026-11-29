@@ -397,3 +397,104 @@ describe('The imports and exports of the runtime', () => {
         runtime.free();
     });
 });
+
+/// A runtime over the storage of `createRuntime` that moves workbooks into folders of the test, a storage in memory
+/// each, and records the entries it routes and the files it deletes
+function relocatingRuntime() {
+    const test = createRuntime();
+    const folders = new Map<string, MemoryStorage>();
+    const folderStorage = (dir: string) => {
+        if (!folders.has(dir)) folders.set(dir, new MemoryStorage());
+        return folders.get(dir)!;
+    };
+    const entries: unknown[] = [];
+    const deleted: unknown[][] = [];
+    const { upsertWorkbookEntry, deleteWorkbookFiles } = test.storage;
+    Object.assign(test.storage, {
+        folderStorage,
+        upsertWorkbookEntry: async (entry: unknown) => {
+            entries.push(entry);
+            await upsertWorkbookEntry(entry);
+        },
+        deleteWorkbookFiles: async (workbookId: string, options?: unknown) => {
+            deleted.push([workbookId, options]);
+            await deleteWorkbookFiles(workbookId);
+        },
+    });
+    return { ...test, folderStorage, entries, deleted };
+}
+
+describe('The copies of stored workbooks', () => {
+    it('duplicate a workbook under a new id with the connections of the workbook', async () => {
+        const { runtime, storage } = createRuntime();
+        const copyId = await runtime.duplicateWorkbook(WB);
+        expect(copyId).not.toBe(WB);
+        expect(storage.workbooks.get(copyId)).toMatchObject({
+            workbookId: copyId,
+            name: 'Sales (copy)',
+            connections: [{ connectionId: CONNECTION }],
+            scripts: [{ name: 'a.sql', connectionId: CONNECTION }],
+            attachments: [{ name: 'data.parquet' }],
+        });
+        expect(storage.scripts.get(copyId)).toEqual(new Map([['a.sql', 'select 1']]));
+        expect(storage.dataFiles.get(copyId)).toEqual(new Map([['data.parquet', new Uint8Array([1, 2, 3])]]));
+        expect(storage.order).toEqual([WB, copyId]);
+        // The runtime restored the copy
+        expect(runtime.views('workbook', [copyId])[0]).toMatchObject({ name: 'Sales (copy)' });
+        runtime.free();
+    });
+
+    it('delete a copy that does not verify', async () => {
+        const { runtime, storage } = createRuntime();
+        // The attachment of the copy is written short
+        const saveDataFile = storage.saveDataFile;
+        storage.saveDataFile = async (workbookId, name, file) => {
+            await saveDataFile(workbookId, name, workbookId === WB ? file : new Uint8Array([1]));
+        };
+        await expect(runtime.duplicateWorkbook(WB)).rejects.toThrow(/verification failed.*the bytes of the attachment data\.parquet differ/);
+        expect([...storage.workbooks.keys()]).toEqual([WB]);
+        expect([...storage.dataFiles.keys()]).toEqual([WB]);
+        expect(storage.order).toEqual([WB]);
+        runtime.free();
+    });
+
+    it('move a workbook into a native folder, the stored results stay', async () => {
+        const { runtime, storage, folderStorage, entries, deleted } = relocatingRuntime();
+        await runtime.relocateWorkbook(WB, '/Users/me/sales');
+        const folder = folderStorage('/Users/me/sales');
+        expect(folder.workbooks.get(WB)).toMatchObject({ workbookId: WB, name: 'Sales', scripts: [{ name: 'a.sql', connectionId: CONNECTION }] });
+        expect(folder.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 1']]));
+        expect(folder.dataFiles.get(WB)).toEqual(new Map([['data.parquet', new Uint8Array([1, 2, 3])]]));
+        // The workbook tree routes the workbook to the folder, then its files go and its results stay
+        expect(entries).toEqual([{ path: WB, storageType: 'native', nativePath: '/Users/me/sales' }]);
+        expect(deleted).toEqual([[WB, { keepResults: true }]]);
+        expect(storage.workbooks.has(WB)).toBe(false);
+        expect(storage.order).toEqual([WB]);
+        runtime.free();
+    });
+
+    it('keep a workbook whose copy in the folder does not verify', async () => {
+        const { runtime, storage, folderStorage, entries, deleted } = relocatingRuntime();
+        // The folder holds another text of the script than was written
+        const folder = folderStorage('/Users/me/sales');
+        const saveScript = folder.saveScript;
+        folder.saveScript = async (workbookId, fileName) => { await saveScript(workbookId, fileName, 'select 2'); };
+        await expect(runtime.relocateWorkbook(WB, '/Users/me/sales')).rejects.toThrow(
+            /verification failed.*the text of the script a\.sql differs, the workbook keeps its files in OPFS/,
+        );
+        expect(entries).toEqual([]);
+        expect(deleted).toEqual([]);
+        expect(storage.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 1']]));
+        expect(storage.dataFiles.get(WB)).toEqual(new Map([['data.parquet', new Uint8Array([1, 2, 3])]]));
+        runtime.free();
+    });
+
+    it('move only a workbook of the origin private file system', async () => {
+        const { runtime, storage, folderStorage, entries } = relocatingRuntime();
+        storage.listWorkbooks = async () => [{ path: WB, storageType: 'native', nativePath: '/Users/me/old' }];
+        await expect(runtime.relocateWorkbook(WB, '/Users/me/sales')).rejects.toThrow(`Workbook ${WB} is not an OPFS workbook`);
+        expect(folderStorage('/Users/me/sales').workbooks.size).toBe(0);
+        expect(entries).toEqual([]);
+        runtime.free();
+    });
+});

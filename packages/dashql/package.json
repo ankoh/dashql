@@ -302,11 +302,6 @@
       "types": "./dist/platform/storage/workbook_tables.d.ts",
       "import": "./dist/platform/storage/workbook_tables.js"
     },
-    "./platform/storage/workbook_transfer": {
-      "@akohn/source": "./src/platform/storage/workbook_transfer.ts",
-      "types": "./dist/platform/storage/workbook_transfer.d.ts",
-      "import": "./dist/platform/storage/workbook_transfer.js"
-    },
     "./platform/storage/workbook_tree": {
       "@akohn/source": "./src/platform/storage/workbook_tree.ts",
       "types": "./dist/platform/storage/workbook_tree.d.ts",

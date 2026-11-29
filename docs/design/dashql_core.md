@@ -410,7 +410,8 @@ See [workbook_graph_execution.md](workbook_graph_execution.md).
   write files over `FolderHost` and `StorageRootHost`. See [storage_layout.md](storage_layout.md),
   [workbook_tables.md](workbook_tables.md) and [native_file_sync.md](native_file_sync.md).
 - **Commands over the format.** `exportWorkbook`, `exportConnection`, `readImport`, `commitImport`, `dropImport`
-  (archives through `archives` of the platform, results by handle), the static `migrateStorage`,
+  (archives through `archives` of the platform, results by handle), `duplicateWorkbook` and `relocateWorkbook` (copies
+  of a stored workbook, written and verified like an import), the static `migrateStorage`,
   `checkWorkbookFolders` with `answerExternalChange` for folders that change outside the app,
   and `withStoredResult`, which pins the file of the stored result of a script while the page hands it on to an agent
   (`dashql run`, `workbook_results.md`).
