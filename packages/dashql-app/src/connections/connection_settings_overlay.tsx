@@ -5,6 +5,7 @@ import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { OverlaySize } from '@akohn/dashql-react/components/overlay';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
+import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { useConnectionDraft } from './connection_draft.js';
@@ -56,6 +57,10 @@ export const ConnectionSettingsOverlay: React.FC<Props> = (props: Props) => {
     // The workbooks that use the connection get its saved params as well
     const workbookCount = conn?.workbooks.length ?? 0;
 
+    // A compact window has no room next to the anchor, the settings fill the window below the top bar like the
+    // other dialogs
+    const compact = useMediaQuery(COMPACT_WIDTH_QUERY);
+
     return (
         <AnchoredOverlay
             renderAnchor={null}
@@ -64,10 +69,11 @@ export const ConnectionSettingsOverlay: React.FC<Props> = (props: Props) => {
             onClose={close}
             side={props.side ?? AnchorSide.OutsideRight}
             align={AnchorAlignment.Start}
-            minWidth={OverlaySize.L}
-            maxWidth={OverlaySize.XXL}
+            minWidth={compact ? undefined : OverlaySize.L}
+            maxWidth={compact ? undefined : OverlaySize.XXL}
             height={OverlaySize.XL}
             maxHeight={OverlaySize.XL}
+            overlayProps={compact ? { centered: true, expanded: true } : undefined}
         >
             <div className={styles.overlay_container}>
                 <div className={styles.content}>

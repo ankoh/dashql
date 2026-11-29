@@ -133,7 +133,9 @@ many tiles as fit the width, fitted at a scale of at least 0.75. The dense layou
 never writes them. A tap or click on a box focuses its lineage on every width: what it reads and what reads it, through
 other boxes too, in the accent color, with the rest faded. On a compact canvas the tap also opens a sheet with the
 status, the boxes it reads and that read it (a tap moves there), and Edit, Run and Result. The editor dialog of a
-script fills a compact window, as does any expanded overlay. `dataflow.md` describes the layout and the canvas.
+script fills a compact window, as does any expanded overlay. The settings of a connection, anchored to its button on a wider window,
+fill a compact window the same way (`ConnectionSettingsOverlay`): their form stacks its fields in one column, an
+argument of Hyper with its value below its name. `dataflow.md` describes the layout and the canvas.
 
 ## Full screen
 
