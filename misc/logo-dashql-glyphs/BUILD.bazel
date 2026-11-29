@@ -58,17 +58,18 @@ filegroup(
     visibility = ["//packages/dashql-tauri:__pkg__"],
 )
 
-# The iOS app icons of DashQL and DashQL Dev, 1024x1024 without alpha, rendered from app_icon_ios_*.svg
-# (packages/dashql-tauri/scripts/package_ios.sh)
+# TestFlight consumes the same 1024px RGB PNGs as the simulator catalogs (scripts/package_ios.sh).
 [
-    filegroup(
+    genrule(
         name = "icon_ios_" + edition,
-        srcs = ["app_icon_ios_%s.png" % edition],
+        srcs = [":icon_ios_catalog" + suffix],
+        outs = ["testflight_icon_%s.png" % edition],
+        cmd = 'cp "$(location :icon_ios_catalog' + suffix + ')/AppIcon.appiconset/icon-1024.png" "$@"',
         visibility = ["//packages/dashql-tauri:__pkg__"],
     )
-    for edition in [
-        "main",
-        "dev",
+    for edition, suffix in [
+        ("main", ""),
+        ("dev", "_dev"),
     ]
 ]
 
@@ -135,6 +136,8 @@ js_test(
         "$(rootpath app_icons_mac_dev_512.svg)",
         "$(rootpath app_icons_ios_1024.svg)",
         "$(rootpath app_icons_ios_dev_1024.svg)",
+        "$(rootpath :icon_ios_main)",
+        "$(rootpath :icon_ios_dev)",
     ] + select({
         ":dev_channel": ["dev"],
         "//conditions:default": ["regular"],
@@ -143,6 +146,8 @@ js_test(
         ":icon_ios_catalog",
         ":icon_ios_catalog_dev",
         ":app_icon_ios",
+        ":icon_ios_main",
+        ":icon_ios_dev",
         "app_icons_mac_512.svg",
         "app_icons_mac_dev_512.svg",
         "app_icons_ios_1024.svg",

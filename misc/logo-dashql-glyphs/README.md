@@ -29,6 +29,10 @@ bazel run //packages/dashql-tauri:run_ios_sim --define=dashql_channel=dev
 bazel test //misc/logo-dashql-glyphs:app_icon_ios_test //misc/logo-dashql-glyphs:app_icon_ios_sim_test
 ```
 
+Device packaging uses `:icon_ios_main` and `:icon_ios_dev` in `:ios_package`. These targets copy the regular and DEV
+catalog PNGs to `bazel-bin/misc/logo-dashql-glyphs/testflight_icon_{main,dev}.png`, so TestFlight and the simulator
+share the same SVG artwork. The device packager selects the edition by the channel of the version; its signing and
+TestFlight delivery are documented in `docs/misc/ios_signing.md`.
+
 The tests check the supplied glyph geometry, full-bleed colors, RGB PNG format, badge placement, selected channel,
-compiled simulator resources and plist merge. Device packaging uses the separate `:icon_ios_main` and `:icon_ios_dev`
-PNG targets in `:ios_package`; its signing and TestFlight delivery are documented in `docs/misc/ios_signing.md`.
+byte-for-byte matching TestFlight PNGs, compiled simulator resources and plist merge.

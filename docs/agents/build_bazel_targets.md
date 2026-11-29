@@ -87,8 +87,9 @@ the version (docs/misc/ios_signing.md).
 
 The simulator includes the iOS-specific, full-bleed icon from `misc/logo-dashql-glyphs/app_icons_ios_1024.svg`, or its
 DEV variant with `--define=dashql_channel=dev`. `//misc/logo-dashql-glyphs:icon_ios_catalog` and `:icon_ios_catalog_dev` build the
-1024px RGB PNGs and asset catalogs; `:app_icon_ios_test` checks both artwork variants and channel selection, and
-`:app_icon_ios_sim_test` checks Xcode's compiled icon resources and the plist merge. See that folder's README.
+1024px RGB PNGs and asset catalogs. Device packaging's `:icon_ios_main` and `:icon_ios_dev` copy the PNGs from these
+catalogs for TestFlight. `:app_icon_ios_test` checks both artwork variants, channel selection and identical device
+PNGs; `:app_icon_ios_sim_test` checks Xcode's compiled icon resources and the plist merge. See that folder's README.
 
 ### Build Configs
 

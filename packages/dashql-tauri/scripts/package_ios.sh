@@ -7,7 +7,7 @@
 # - DashQL.app for devices, flat as every iOS bundle: the binary, the Info.plist with the version (DashQLVersion,
 #   src/system.rs) and the scheme of the deep links, the renderer, the icon compiled by actool, the privacy manifest
 #   and the profile. A version of the channel dev is DashQL Dev (src/edition.rs): the bundle `app.dashql.dev`, the
-#   scheme `dashql-dev` and the coral icon, an app of its own beside DashQL, as on macOS.
+#   scheme `dashql-dev` and the DEV-badged icon, an app of its own beside DashQL, as on macOS.
 # - --build-number is CFBundleVersion, which App Store Connect wants higher than the last upload of the app. The version
 #   counts the commits since the last tag only, and dev can move back, so CI passes the number
 #   (.github/workflows/build_trusted.yml).

@@ -6,8 +6,12 @@ phone with their own storage, port and URL scheme:
 
 | Edition    | Branch | Bundle id        | App record | Profile                  | Icon                                       |
 | ---------- | ------ | ---------------- | ---------- | ------------------------ | ------------------------------------------ |
-| DashQL     | main   | `app.dashql`     | DashQL     | DashQL iOS App Store     | `misc/logo-dashql-glyphs/app_icon_ios_main` |
-| DashQL Dev | dev    | `app.dashql.dev` | DashQL Dev | DashQL Dev iOS App Store | `misc/logo-dashql-glyphs/app_icon_ios_dev`  |
+| DashQL     | main   | `app.dashql`     | DashQL     | DashQL iOS App Store     | `//misc/logo-dashql-glyphs:icon_ios_main` |
+| DashQL Dev | dev    | `app.dashql.dev` | DashQL Dev | DashQL Dev iOS App Store | `//misc/logo-dashql-glyphs:icon_ios_dev`  |
+
+Both PNG targets come from the same full-bleed SVG asset catalogs as the simulator: `app_icons_ios_1024.svg` and
+`app_icons_ios_dev_1024.svg` in `misc/logo-dashql-glyphs`. DashQL Dev keeps the centered white glyph and purple DEV
+badge on the dark background; the PNGs are 1024x1024 RGB without alpha.
 
 Both are set up (2026-11-29, team E9YN7S4RE7). Both apps have the internal TestFlight groups Default and Salesforce
 with access to all builds: every processed build reaches their testers without a review. A tester has to be in a group

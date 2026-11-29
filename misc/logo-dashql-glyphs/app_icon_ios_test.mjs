@@ -4,13 +4,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
-const [regular, dev, selected, macSource, macDevSource, iosSource, iosDevSource, channel] = process.argv.slice(2);
+const [regular, dev, selected, macSource, macDevSource, iosSource, iosDevSource, mainPng, devPng, channel] = process.argv.slice(2);
 assert.equal(selected, channel === 'dev' ? dev : regular);
 
 const browser = await chromium.launch({ executablePath: path.resolve(process.env.DASHQL_BROWSER_EXECUTABLE) });
 try {
     const page = await browser.newPage();
-    for (const [catalog, mac, ios, isDev] of [[regular, macSource, iosSource, false], [dev, macDevSource, iosDevSource, true]]) {
+    for (const [catalog, mac, ios, devicePng, isDev] of [
+        [regular, macSource, iosSource, mainPng, false],
+        [dev, macDevSource, iosDevSource, devPng, true],
+    ]) {
         const source = await fs.readFile(ios, 'utf8');
         const original = await fs.readFile(mac, 'utf8');
         const glyphs = [...source.matchAll(/<path[^>]* d="([^"]+)"/g)].slice(0, 2).map(m => m[1]);
@@ -47,6 +50,7 @@ try {
         const contents = JSON.parse(await fs.readFile(path.join(catalog, 'AppIcon.appiconset/Contents.json'), 'utf8'));
         assert.deepEqual(contents.images, [{ filename: 'icon-1024.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }]);
         const png = await fs.readFile(path.join(catalog, 'AppIcon.appiconset/icon-1024.png'));
+        assert.ok(png.equals(await fs.readFile(devicePng)), 'TestFlight and simulator use identical icon PNGs');
         assert.equal(png.readUInt32BE(16), 1024);
         assert.equal(png.readUInt32BE(20), 1024);
         assert.equal(png[25], 2, 'RGB PNG without an alpha channel');
