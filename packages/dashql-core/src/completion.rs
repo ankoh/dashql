@@ -1067,9 +1067,6 @@ impl<'c, 'a> Completion<'c, 'a> {
                 .any(|&n| parsed.nodes.get(n as usize).is_some_and(|n| n.node_type() == NodeType::OBJECT_SQL_SELECT))
         });
 
-        // CALL runs a procedure of the backend, which is rare, it must not outrank CREATE
-        let offers = |keyword: SymbolKind| keyword != S_CALL_P;
-
         // The expected keywords with their names. A lookahead token like NULLS_LA stands for its keyword, once and
         // only if the keyword itself is not expected.
         let mut keywords: Vec<(SymbolKind, &'static str)> = Vec::new();
@@ -1086,7 +1083,8 @@ impl<'c, 'a> Completion<'c, 'a> {
                 }
                 None => Keyword::name_of(expected),
             };
-            let Some(name) = name.filter(|n| !n.is_empty()).filter(|_| offers(expected)) else { continue };
+            // CALL runs a procedure of the backend, which is rare: it is never offered
+            let Some(name) = name.filter(|n| !n.is_empty()).filter(|_| expected != S_CALL_P) else { continue };
             // A passive hint is a keyword, not a name that happens to be spelled like one (`where a = by`), and so is
             // the name of a parameter (`:for`)
             if (self.between_symbols || self.at_parameter_name) && probe::takes_keyword_only_as_name(prefix, expected) {
