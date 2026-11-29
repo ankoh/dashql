@@ -14,8 +14,8 @@ dashboard and editing scripts.
 
 There is no layout between them: a window that has no room for the workbench next to the workbook gets the phone layout
 right away, a tablet too. `EXPANDED_WIDTH` of `@akohn/dashql-react/dom/media_query` holds the number,
-`COMPACT_WIDTH_QUERY` and `EXPANDED_WIDTH_QUERY` the queries for `useMediaQuery`. The stylesheets write the same number,
-`max-width: 839px` for compact. A view decides its own layout by the width of its container where it can (a container
+`COMPACT_WIDTH_QUERY` the query for `useMediaQuery`. The stylesheets write the same number, `max-width: 839px` for
+compact. A view decides its own layout by the width of its container where it can (a container
 query, `NARROW_CONTAINER_WIDTH` of 600px for a container as narrow as a phone), so a pane as narrow as a phone, e.g. the
 side panel of Slack, gets the narrow layout as well.
 

@@ -22,5 +22,3 @@ export const EXPANDED_WIDTH = 840;
 export const NARROW_CONTAINER_WIDTH = 600;
 /// A phone or a small tablet, or a window as narrow as one: one pane at a time, the views in a tab bar
 export const COMPACT_WIDTH_QUERY = `(max-width: ${EXPANDED_WIDTH - 1}px)`;
-/// A window wide enough for the panes next to each other, e.g. the workbench next to the workbook
-export const EXPANDED_WIDTH_QUERY = `(min-width: ${EXPANDED_WIDTH}px)`;
