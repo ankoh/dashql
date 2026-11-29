@@ -27,18 +27,15 @@ export const NativeWorkbookSync: React.FC = () => {
         .map(hold => hold.workbookId!)
         .join('\n');
     const externalChanges = storage?.externalChanges;
-    const workbooksRef = React.useRef(workbooks);
-    workbooksRef.current = workbooks;
     /// The workbooks whose first check was requested
     const firstCheckRequestedRef = React.useRef(new Set<string>());
     /// The questions that were shown, by their numbers
     const askedRef = React.useRef(new Set<number>());
-    const changesRef = React.useRef(externalChanges);
-    changesRef.current = externalChanges;
 
     const check = React.useEffectEvent((workbookIds: string[]) => {
         if (workbookIds.length > 0) runtime.checkWorkbookFolders(workbookIds);
     });
+    const checkAll = React.useEffectEvent(() => check([...workbooks.keys()]));
 
     const ask = React.useEffectEvent((change: core.ExternalChangeView) => {
         runtime.answerExternalChange(change.workbookId, change.prompt, confirmExternalReload(appName, change.pendingWrites));
@@ -46,7 +43,7 @@ export const NativeWorkbookSync: React.FC = () => {
 
     // Effect events must not be dependencies, they change with every render
     React.useEffect(() => {
-        const onFocus = () => check([...workbooksRef.current.keys()]);
+        const onFocus = () => checkAll();
         window.addEventListener('focus', onFocus);
         return () => {
             window.removeEventListener('focus', onFocus);
@@ -65,7 +62,8 @@ export const NativeWorkbookSync: React.FC = () => {
         check(first);
     }, [workbooks]);
 
-    // The questions of the runtime, each is shown once
+    // The questions of the runtime, each is shown once, right when it comes: the confirm dialog blocks until it is
+    // answered
     React.useEffect(() => {
         for (const change of externalChanges ?? []) {
             if (askedRef.current.has(change.prompt)) continue;
@@ -73,13 +71,6 @@ export const NativeWorkbookSync: React.FC = () => {
             ask(change);
         }
     }, [externalChanges]);
-
-    // A question that was never shown ends without an answer, the check lets the writes of its workbook go
-    React.useEffect(() => () => {
-        for (const change of changesRef.current ?? []) {
-            if (!askedRef.current.has(change.prompt)) runtime.answerExternalChange(change.workbookId, change.prompt, null);
-        }
-    }, [runtime]);
 
     return null;
 };
