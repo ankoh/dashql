@@ -124,7 +124,7 @@ impl Runs {
                     })
                 })
                 .collect();
-            let keys = runs.upgrade().map(|runs| runs.result_keys(&workbook_id, None, Some(files)));
+            let keys = runs.upgrade().map(|runs| runs.result_keys(&workbook_id, Some(files)));
             let keys = match keys {
                 Some(Ok(keys)) => Some(keys.await),
                 _ => None,

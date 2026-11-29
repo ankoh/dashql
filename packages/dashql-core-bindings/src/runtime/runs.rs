@@ -970,14 +970,13 @@ impl Runs {
 
     /// The result keys of the scripts of a workbook in feed order, the keys that Execute All checks the stored results
     /// with and names their files after. A script without a key has none, e.g. one that can't be planned; the other
-    /// scripts keep theirs. Plans the targets with what they need, every script without, and analyzes nothing. The keys
-    /// downstream of a script cover its stored file: `files` names the file of every script in feed order, without
-    /// them the results folder of the workbook is listed. A script whose connection isn't online takes the key of its
-    /// stored file like in a run (`stored_result_keys`), `ResultKey::script_key` is its own key.
+    /// scripts keep theirs. Plans every script and analyzes nothing. The keys downstream of a script cover its stored
+    /// file: `files` names the file of every script in feed order, without them the results folder of the workbook is
+    /// listed. A script whose connection isn't online takes the key of its stored file like in a run
+    /// (`stored_result_keys`), `ResultKey::script_key` is its own key.
     pub fn result_keys(
         &self,
         workbook_id: &str,
-        targets: Option<Vec<u32>>,
         files: Option<Vec<Option<StoredFile>>>,
     ) -> Result<LocalFuture<Vec<Option<ResultKey>>>, String> {
         let scope = self.scope(workbook_id).ok_or_else(|| format!("no workbook registered with id {workbook_id}"))?;
@@ -985,11 +984,7 @@ impl Runs {
         let online = self.online(&scope.connections, scope.preview);
         let (graph, names, runs) = {
             let workbook = scope.workbook.try_borrow().map_err(|_| "the workbook is busy".to_string())?;
-            let request = RunPlanRequest {
-                targets: targets.as_deref(),
-                mount_prefix: "/mnt/external/dashql-keys",
-                ..RunPlanRequest::default()
-            };
+            let request = RunPlanRequest { mount_prefix: "/mnt/external/dashql-keys", ..RunPlanRequest::default() };
             let names: Vec<String> = workbook.scripts().iter().map(|script| script.file_name().to_string()).collect();
             let runs: Vec<bool> =
                 workbook.scripts().iter().map(|script| online.contains(&script.connection().connection_id)).collect();
