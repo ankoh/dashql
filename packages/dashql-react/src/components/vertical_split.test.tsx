@@ -128,4 +128,26 @@ describe('VerticalSplit', () => {
 
         expect(separator.getAttribute('aria-valuenow')).toBe('60');
     });
+
+    it('shows one pane alone without remounting either', () => {
+        const show = (single: 'first' | 'second' | null) => act(() => root.render(
+            <VerticalSplit single={single} first={<input data-testid="first" />} second={<div data-testid="second" />} />,
+        ));
+        const part = (testId: string) => container.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!;
+        const shown = (testId: string) => getComputedStyle(part(testId).parentElement!).display !== 'none';
+        show(null);
+        const first = part('first');
+        const second = part('second');
+        expect(container.querySelector('[role="separator"]')).not.toBeNull();
+
+        show('first');
+        expect(container.querySelector('[role="separator"]')).toBeNull();
+        expect([shown('first'), shown('second')]).toEqual([true, false]);
+        show('second');
+        expect([shown('first'), shown('second')]).toEqual([false, true]);
+        show(null);
+        expect([shown('first'), shown('second')]).toEqual([true, true]);
+        expect(part('first')).toBe(first);
+        expect(part('second')).toBe(second);
+    });
 });

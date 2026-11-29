@@ -80,11 +80,6 @@ export function ConsoleLayout(props: ConsoleLayoutProps): React.ReactElement {
         </div>
     );
     const resultsPane = <div className={styles.results_pane}>{props.results()}</div>;
-    const sidebar = (hidden: boolean) => (
-        <aside className={classNames(styles.sidebar, hidden && styles.pane_hidden)} aria-label="Workbook details" data-testid="console-sidebar">
-            {props.sidebar()}
-        </aside>
-    );
     return (
         <div className={styles.console} data-testid="workbook-console">
             <div className={styles.tab_bar}>
@@ -112,9 +107,10 @@ export function ConsoleLayout(props: ConsoleLayoutProps): React.ReactElement {
                     </IconButton>
                 )}
             </div>
-            {compact ? (
-                // The panes stay mounted while hidden, the editor keeps its state when the results show
-                <div className={styles.body_compact}>
+            {/* One tree on every width, a compact window shows one pane at a time and hides the others: crossing the
+                breakpoint keeps the editor with its state */}
+            <div className={classNames(styles.body, compact && styles.body_compact)}>
+                {compact && (
                     <div className={styles.pane_switch}>
                         <SegmentedControl aria-label="Pane" data-testid="console-pane-switch" fullWidth
                             size={SegmentedControlSize.Small} onChange={index => setPane(PANES[index][0])}>
@@ -123,34 +119,28 @@ export function ConsoleLayout(props: ConsoleLayoutProps): React.ReactElement {
                             ))}
                         </SegmentedControl>
                     </div>
+                )}
+                <main className={classNames(styles.main, compact && pane === ConsolePane.Sidebar && styles.pane_hidden)}>
                     {activeTab == null ? (
-                        <div className={classNames(styles.empty, pane === ConsolePane.Sidebar && styles.pane_hidden)} data-testid="console-empty">No scripts yet</div>
-                    ) : <>
-                        <main className={classNames(styles.main, pane !== ConsolePane.Editor && styles.pane_hidden)}>{editorPane}</main>
-                        <main className={classNames(styles.main, pane !== ConsolePane.Results && styles.pane_hidden)}>{resultsPane}</main>
-                    </>}
-                    {sidebar(pane !== ConsolePane.Sidebar)}
-                </div>
-            ) : (
-                <div className={styles.body}>
-                    <main className={styles.main}>
-                        {activeTab == null ? (
-                            <div className={styles.empty} data-testid="console-empty">No scripts yet</div>
-                        ) : (
-                            <VerticalSplit
-                                className={styles.split}
-                                defaultRatio={0.5}
-                                minFirstSize={80}
-                                minSecondSize={80}
-                                separatorLabel="Resize editor and results"
-                                first={editorPane}
-                                second={resultsPane}
-                            />
-                        )}
-                    </main>
-                    {sidebar(false)}
-                </div>
-            )}
+                        <div className={styles.empty} data-testid="console-empty">No scripts yet</div>
+                    ) : (
+                        <VerticalSplit
+                            className={styles.split}
+                            defaultRatio={0.5}
+                            minFirstSize={80}
+                            minSecondSize={80}
+                            separatorLabel="Resize editor and results"
+                            single={!compact ? null : pane === ConsolePane.Results ? 'second' : 'first'}
+                            first={editorPane}
+                            second={resultsPane}
+                        />
+                    )}
+                </main>
+                <aside className={classNames(styles.sidebar, compact && pane !== ConsolePane.Sidebar && styles.pane_hidden)}
+                    aria-label="Workbook details" data-testid="console-sidebar">
+                    {props.sidebar()}
+                </aside>
+            </div>
         </div>
     );
 }

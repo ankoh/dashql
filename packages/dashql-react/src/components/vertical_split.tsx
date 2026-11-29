@@ -17,6 +17,9 @@ export interface VerticalSplitProps {
     separatorLabel?: string;
     secondCollapsed?: boolean;
     collapsedSecondSize?: number;
+    /// Show one pane alone at the full height, without the separator, e.g. on a compact window. The other pane stays
+    /// mounted while hidden, null shows both.
+    single?: 'first' | 'second' | null;
     /// The height of the separator row in pixels
     separatorSize?: number;
     separatorClassName?: string;
@@ -87,13 +90,14 @@ export const VerticalSplit: React.FC<VerticalSplitProps> = (props) => {
         },
     });
 
+    const single = props.single ?? null;
     const stopDragging = drag.stop;
     React.useEffect(() => {
-        if (props.secondCollapsed) stopDragging();
-    }, [props.secondCollapsed, stopDragging]);
+        if (props.secondCollapsed || single != null) stopDragging();
+    }, [props.secondCollapsed, single, stopDragging]);
 
     const ratioPercent = Math.round(ratio * 100);
-    const gridTemplateRows = props.secondCollapsed
+    const gridTemplateRows = single != null ? 'minmax(0, 1fr)' : props.secondCollapsed
         ? `minmax(0, 1fr) ${separatorSize}px ${collapsedSecondSize}px`
         : `minmax(${minFirstSize}px, ${ratio}fr) ${separatorSize}px minmax(${minSecondSize}px, ${1 - ratio}fr)`;
     return (
@@ -102,8 +106,9 @@ export const VerticalSplit: React.FC<VerticalSplitProps> = (props) => {
             className={classNames(styles.container, props.className)}
             style={{ gridTemplateRows }}
         >
-            <div className={styles.first}>{props.first}</div>
-            {props.secondCollapsed ? (
+            {/* The panes keep their places in the tree, a change of `single` remounts neither */}
+            <div className={classNames(styles.first, single === 'second' && styles.hidden)}>{props.first}</div>
+            {single != null ? null : props.secondCollapsed ? (
                 <div className={styles.collapsed_separator} aria-hidden="true" />
             ) : (
                 <div
@@ -126,7 +131,7 @@ export const VerticalSplit: React.FC<VerticalSplitProps> = (props) => {
                     <span className={SEPARATOR_CLASSES.handle} aria-hidden="true" />
                 </div>
             )}
-            <div className={styles.second}>{props.second}</div>
+            <div className={classNames(styles.second, single === 'first' && styles.hidden)}>{props.second}</div>
         </div>
     );
 };

@@ -17,3 +17,8 @@
     min-width: 0;
     min-height: 12px;
 }
+
+/* The pane that a single pane hides, it stays mounted */
+.hidden {
+    display: none;
+}

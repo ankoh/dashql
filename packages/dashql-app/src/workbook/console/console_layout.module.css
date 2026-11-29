@@ -118,10 +118,8 @@
 /* A compact window shows one pane at a time above the switch of the panes at the bottom, in reach of the thumb; the
    other panes stay mounted */
 .body_compact {
-    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
-    min-width: 0;
-    min-height: 0;
 }
 
 /* The switch takes the width between the margins */
@@ -133,8 +131,7 @@
 }
 
 .body_compact > .main,
-.body_compact > .sidebar,
-.body_compact > .empty {
+.body_compact > .sidebar {
     grid-row: 1;
     grid-column: 1;
 }

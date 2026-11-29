@@ -94,6 +94,38 @@ describe('ConsoleLayout', () => {
         });
     });
 
+    it('keeps the editor with its state when the window crosses the compact width', async () => {
+        // A window that narrows below the compact width and widens again tells the width queries
+        const matchMedia = window.matchMedia;
+        let compact = false;
+        const listeners = new Set<() => void>();
+        window.matchMedia = ((query: string) => ({
+            get matches() { return compact && query.includes('max-width'); },
+            media: query,
+            addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+            removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+        })) as unknown as typeof window.matchMedia;
+        const resize = (next: boolean) => act(() => {
+            compact = next;
+            for (const listener of [...listeners]) listener();
+        });
+        try {
+            await show({ editor: () => <input data-testid="editor" /> });
+            const editor = part('editor') as HTMLInputElement;
+            editor.value = 'select 1';
+            expect(part('console-pane-switch')).toBeNull();
+            resize(true);
+            expect(part('console-pane-switch')).not.toBeNull();
+            expect(part('editor')).toBe(editor);
+            resize(false);
+            expect(part('console-pane-switch')).toBeNull();
+            expect(part('editor')).toBe(editor);
+            expect(editor.value).toBe('select 1');
+        } finally {
+            window.matchMedia = matchMedia;
+        }
+    });
+
     it('shows no editor without scripts, the sidebar stays', async () => {
         await show({ tabs: [], activeTab: null });
         expect(part('console-empty')).not.toBeNull();

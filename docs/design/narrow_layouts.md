@@ -52,7 +52,9 @@ app doesn't read, so that older manifests stay valid.
 `ConsoleLayout` (`workbook/console/console_layout.tsx`) shows one pane at a time on a compact window: the editor with
 the header of its script, the results, or the sidebar with the inputs and the attachments. A segmented control at the
 bottom of the console, in reach of the thumb, picks the pane (SQL, Results, Inputs). The panes stay mounted while
-hidden, the editor keeps its state. A new run of the active script, a new id of its latest query (`runKey`), shows the
+hidden, the editor keeps its state, also when the window crosses the compact width: the console is one tree on every
+width, the split of the editor over the results shows one of them alone (`single` of `VerticalSplit`) and the classes
+of the compact window hide the other panes. A new run of the active script, a new id of its latest query (`runKey`), shows the
 results; a switch of the tab keeps the pane. An expanded window keeps the split of the editor over the results with the
 sidebar next to them.
 
