@@ -8,6 +8,7 @@ import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { usePlatformEventListener } from '../../host/events/event_listener_provider.js';
 import { SETUP_WORKBOOK, SETUP_WORKBOOK_URL, SetupEventVariant } from '../../host/events/event.js';
 import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { useOwnedEffect } from '@akohn/dashql-react/utils/owned';
 import { useHttpClient } from '../../host/http/http_client_provider.js';
 import { importConflictOf, importedWorkbook, useWorkbookImport } from '../../workbook/persistence/workbook_import_provider.js';
 import {
@@ -60,7 +61,9 @@ export function useSharedWorkbookImport(
     const [loaded, setLoaded] = React.useState<LoadedSharedWorkbook | null>(null);
     const [importBusy, setImportBusy] = React.useState(false);
     const remoteAbortRef = React.useRef<AbortController | null>(null);
-    React.useEffect(() => () => remoteAbortRef.current?.abort(), []);
+    // The load stops when the component unmounts, not when its effects run again (StrictMode, Fast Refresh): the
+    // subscription hands over a queued event once, a load that stopped there would not start again
+    useOwnedEffect(() => () => remoteAbortRef.current?.abort());
     // The restore that the imports wait for, an event may arrive before
     const [restore] = React.useState(() => {
         let resolve!: () => void;
@@ -80,6 +83,8 @@ export function useSharedWorkbookImport(
         // Remote workbook I/O can proceed while the application initializes. Reading the import and detecting a
         // conflict wait for the setup because they use the initialized storage registry.
         const setup = Promise.all([setupCore("app_setup"), restore.promise]);
+        // A load that fails first doesn't wait for the setup, its failure is the one that counts
+        setup.catch(() => { });
         if (data.type === SETUP_WORKBOOK_URL) {
             remoteAbortRef.current?.abort();
             remoteAbort = new AbortController();
