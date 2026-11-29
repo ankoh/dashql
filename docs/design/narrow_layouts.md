@@ -61,7 +61,10 @@ A touch screen (`pointer: coarse`) shows the keys of SQL below the editor (`SqlK
 symbols that the letter keyboard hides on another page, and the arrows that move the cursor. A key keeps the focus in
 the editor, so the keyboard stays open. The viewport of the app resizes its content for the keyboard, the keys sit
 right above it: the app adds `interactive-widget=resizes-content` to the viewport meta in Chromium and Firefox at its
-start (`app/viewport_keyboard.ts`), WebKit logs an error for the key and doesn't know it.
+start (`app/viewport_keyboard.ts`), WebKit logs an error for the key and doesn't know it. The viewport meta of
+`index.html` has `viewport-fit=cover`, the page draws under the notch and the home indicator and pads by
+`env(safe-area-inset-*)` itself, and `maximum-scale=1.0`, so iOS doesn't zoom into a focused editor, on the web as in
+the apps.
 
 ## The feed
 

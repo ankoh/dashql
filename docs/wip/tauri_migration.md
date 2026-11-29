@@ -93,9 +93,9 @@ Rules of the work:
   `:ios_sim_reload_test` loads the page five times more in new web views (`--smoke-reloads=`). The deployment target
   is iOS 27.0 (`--ios_minimum_os` of .bazelrc): the simulator runtime of iOS 27.1 runs only the iPhone Duo. On iOS
   the resources are the folder of the binary, Tauri's resource dir is unknown there. The page fills the screen: the
-  scroll view of the web view gets no safe-area insets (`fill_screen` of src/system.rs), and the native bundle's
-  viewport has `viewport-fit=cover` and `maximum-scale=1.0` (`nativeViewport` of vite.config.tpl.ts), so the page
-  pads by `env(safe-area-inset-*)` itself and iOS doesn't zoom into a focused editor. Xcode 27 has no Simulator.app;
+  scroll view of the web view gets no safe-area insets (`fill_screen` of src/system.rs), and the viewport of
+  index.html has `viewport-fit=cover` and `maximum-scale=1.0`, so the page pads by `env(safe-area-inset-*)` itself
+  and iOS doesn't zoom into a focused editor. Xcode 27 has no Simulator.app;
   its simulators show in DeviceHub.app.
 
 ## Why, in short
