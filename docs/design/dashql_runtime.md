@@ -612,7 +612,8 @@ the app), a host of the package on npm doesn't know it and takes `types` and `im
 the tests, their helpers and mocks, and the CSS modules that the app imports, has only the source. `:npm_manifest`
 (`//bazel:npm_manifest.mjs`) writes the manifest on npm: `npm/package.json`, the version of the build, and the exports
 without `@akohn/source`, leaving out those of the workspace only. `:tarball_consumer_test` checks that every export has
-its files in the archive and that a module that isn't exported doesn't resolve.
+its files in the archive, that an export of a module `src/X.ts(x)` names `dist/X.d.ts` and `dist/X.js`, and that a
+module that isn't exported doesn't resolve.
 
 ## Tests
 

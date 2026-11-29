@@ -1,8 +1,8 @@
 // The archive of the package on npm as a host installs it:
 //
 // 1. Its files and its metadata: the manifest of npm/package.json with the version of the build, @akohn/dashql a peer
-//    of the same version, the modules that package.json exports and their files, no tests, the archive
-//    byte-reproducible.
+//    of the same version, the modules that package.json exports and their files, an export of src/X.ts(x) at
+//    dist/X.js and dist/X.d.ts, no tests, the archive byte-reproducible.
 // 2. Node renders a page of the components of dist/ (react-dom/server), every module resolves with its extension, a
 //    module that the package doesn't export doesn't resolve.
 // 3. tsc type checks the page against the declarations of dist/, without skipping them.
@@ -93,6 +93,13 @@ try {
     // The exports of package.json without the sources, every file of them in the archive
     const workspace = JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8'));
     assert.deepEqual(metadata.exports, publishedExports(workspace.exports));
+    // A module of src/ is published as its compiled module and its declarations, package.json is written by hand
+    for (const [subpath, target] of Object.entries(workspace.exports)) {
+        const { '@akohn/source': source, ...published } = typeof target === 'string' ? {} : target;
+        const stem = /^\.\/src\/(.+)\.tsx?$/.exec(source ?? '')?.[1];
+        if (stem == null || Object.keys(published).length === 0) continue;
+        assert.deepEqual(published, { types: `./dist/${stem}.d.ts`, import: `./dist/${stem}.js` }, `${subpath} drifted from ${source}`);
+    }
     for (const [subpath, target] of Object.entries(metadata.exports)) {
         for (const file of typeof target === 'string' ? [target] : Object.values(target)) {
             if (!file.includes('*')) assert.ok(paths.includes(`package/${file.slice(2)}`), `${subpath} exports the missing ${file}`);

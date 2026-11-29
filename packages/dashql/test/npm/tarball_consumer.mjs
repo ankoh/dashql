@@ -66,6 +66,13 @@ try {
     // The exports of package.json without the sources, every file of them in the archive
     const workspace = JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8'));
     assert.deepEqual(metadata.exports, publishedExports(workspace.exports));
+    // A module of src/ is published as its compiled module and its declarations, package.json is written by hand
+    for (const [subpath, target] of Object.entries(workspace.exports)) {
+        const { '@akohn/source': source, ...published } = typeof target === 'string' ? {} : target;
+        const stem = /^\.\/src\/(.+)\.tsx?$/.exec(source ?? '')?.[1];
+        if (stem == null || Object.keys(published).length === 0) continue;
+        assert.deepEqual(published, { types: `./dist/${stem}.d.ts`, import: `./dist/${stem}.js` }, `${subpath} drifted from ${source}`);
+    }
     for (const [subpath, target] of Object.entries(metadata.exports)) {
         for (const file of typeof target === 'string' ? [target] : Object.values(target)) {
             assert.ok(paths.has(`package/${file.slice(2)}`), `${subpath} exports the missing ${file}`);
