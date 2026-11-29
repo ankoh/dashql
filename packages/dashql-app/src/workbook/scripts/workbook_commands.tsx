@@ -152,11 +152,6 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
         () => [
             { key: 'e', ctrlKey: true, callback: executeQuery },
             { key: 'r', ctrlKey: true, callback: refreshSelectedCatalog },
-            // Ctrl+H / Ctrl+L (page-bar navigation) and Ctrl+J / Ctrl+K (feed navigation) are
-            // handled in the workbook page, where the meta tabs (relations/functions) and the
-            // editing/details view state are in scope. They fold the meta tabs into the same
-            // left/right stepping and become no-ops when the feed isn't showing. They are
-            // intentionally not bound here to avoid double-handling the key.
         ],
         [executeQuery, refreshSelectedCatalog],
     );
