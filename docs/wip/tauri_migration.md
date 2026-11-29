@@ -165,8 +165,7 @@ relaunch.
   - `dashqlElectron` → `dashqlHost`
   - `DashQLElectronBridge` → `DashQLHostBridge`
   - the startup `host` field: `'electron' | 'tauri' | 'web'`
-  - `AppHost` in `packages/dashql-react/src/dom/app_host.ts`: `NATIVE` instead of `ELECTRON`, and `getAppHost()`
-    checks `dashqlHost`
+  - `isDesktopHost()` of `packages/dashql-react/src/dom/app_host.ts` checks `dashqlHost`
   - `ELECTRON_FILE_SYSTEM` (`packages/dashql/src/platform/electron_fs.ts`) → `NATIVE_FILE_SYSTEM`, same ops
 - The members iOS lacks become optional. The switch points stay where they are:
   - `host/runtime_provider.tsx`
