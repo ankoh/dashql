@@ -6,27 +6,12 @@ import path from "node:path";
 
 import {createReader, type AgentHarness, type ReaderOutcome, type ReaderSink} from "./readers.js";
 
-/// A harness that the app knows: its id and the program on the PATH, the page names it
-export interface HarnessInfo {
-    id: AgentHarness;
-    program: string;
-}
-
-/// The harnesses, the renderer picks one by its id and never passes a command
-export const HARNESSES: readonly HarnessInfo[] = [
-    {id: "claude", program: "claude"},
-    {id: "codex", program: "codex"},
-    {id: "opencode", program: "opencode"},
-];
+/// The harnesses that the app knows, each the name of its program on the PATH. The renderer picks one by its name and
+/// never passes a command.
+export const HARNESSES: readonly AgentHarness[] = ["claude", "codex", "opencode"];
 
 export function isHarness(value: unknown): value is AgentHarness {
-    return HARNESSES.some(harness => harness.id === value);
-}
-
-export function harnessInfo(harness: AgentHarness): HarnessInfo {
-    const info = HARNESSES.find(candidate => candidate.id === harness);
-    if (info === undefined) throw new Error(`Unknown harness ${harness}`);
-    return info;
+    return HARNESSES.some(harness => harness === value);
 }
 
 /// The folder in the folder of a workbook that Claude Code may write: it writes the texts of scripts there and passes
@@ -92,7 +77,7 @@ const LOGIN_SHELL_TIMEOUT_MS = 5000;
 export async function resolveLoginShellPath(env: NodeJS.ProcessEnv = process.env): Promise<string> {
     const fallback = env.PATH ?? "";
     const shell = env.SHELL;
-    if (shell === undefined || shell.length === 0 || process.platform === "win32") return fallback;
+    if (shell === undefined || shell.length === 0) return fallback;
     return await new Promise<string>((resolve) => {
         let stdout = "";
         let child: ChildProcess;
@@ -168,8 +153,7 @@ export function spawnHarness(options: HarnessSpawn): HarnessRun {
             cwd: options.cwd,
             env: options.env,
             stdio: ["ignore", "pipe", "pipe"],
-            detached: process.platform !== "win32",
-            windowsHide: true,
+            detached: true,
         });
     } catch (error) {
         const message = `Cannot start ${options.program}: ${error instanceof Error ? error.message : String(error)}`;

@@ -7,7 +7,7 @@ import path from "node:path";
 
 import {writeFileAtomically} from "../atomic_write.js";
 import {AgentServer, type AgentCallPart, type AgentCallRequest} from "./agent_server.js";
-import {harnessArgs, harnessInfo, HARNESSES, INPUT_FOLDER, isHarness, resolveLoginShellPath, resolveProgram, spawnHarness, type HarnessRun} from "./harness.js";
+import {harnessArgs, HARNESSES, INPUT_FOLDER, isHarness, resolveLoginShellPath, resolveProgram, spawnHarness, type HarnessRun} from "./harness.js";
 import {isPlumbingStep, type AgentEvent, type AgentHarness} from "./readers.js";
 
 /// A call of a `dashql` command as the page gets it
@@ -38,7 +38,7 @@ export interface AgentHostOptions {
     env?: NodeJS.ProcessEnv;
     /// The PATH that the harnesses are found on and that they get after the folder of `dashql`, the PATH of the login
     /// shell by default
-    searchPath?: () => Promise<string>;
+    searchPath?: string;
     /// The grace before a stopped harness is killed, for tests
     killGraceMs?: number;
 }
@@ -137,7 +137,8 @@ export class AgentHost {
 
     #path(): Promise<string> {
         if (this.#searchPath === null) {
-            this.#searchPath = this.#options.searchPath?.() ?? resolveLoginShellPath(this.#options.env ?? process.env);
+            const {searchPath, env} = this.#options;
+            this.#searchPath = searchPath !== undefined ? Promise.resolve(searchPath) : resolveLoginShellPath(env ?? process.env);
         }
         return this.#searchPath;
     }
@@ -159,7 +160,7 @@ export class AgentHost {
     /// The harnesses and whether the machine has them
     async info(): Promise<{harnesses: Array<{id: AgentHarness; available: boolean}>}> {
         const searchPath = await this.#path();
-        return {harnesses: HARNESSES.map(({id, program}) => ({id, available: resolveProgram(program, searchPath) !== null}))};
+        return {harnesses: HARNESSES.map(id => ({id, available: resolveProgram(id, searchPath) !== null}))};
     }
 
     /// Start a turn: resolves once the harness started, the page gets the events of the turn
@@ -172,16 +173,15 @@ export class AgentHost {
             throw new Error("Rejected question");
         }
         if (this.#turns.has(workbookId)) throw new Error("The agent still works on a question of this workbook");
-        const info = harnessInfo(harness);
-        // The turn holds the workbook while it starts, a second question waits for it
+        // The turn holds the workbook while it starts, a second question is refused
         let endTurn = () => {};
         const turn: Turn = {workbookId, harness, page, run: null, stopped: false, ended: new Promise<void>(resolve => { endTurn = resolve; })};
         this.#turns.set(workbookId, turn);
         let started = false;
         try {
             const searchPath = await this.#path();
-            const program = resolveProgram(info.program, searchPath);
-            if (program === null) throw new Error(`${info.program} is not installed: it is not on the PATH of your login shell`);
+            const program = resolveProgram(harness, searchPath);
+            if (program === null) throw new Error(`${harness} is not installed: it is not on the PATH of your login shell`);
             const [server, guide] = await Promise.all([this.server(), this.#readGuide()]);
             const folder = this.folderOf(workbookId);
             await this.#prepareFolder(folder, workbookId, server, guide);

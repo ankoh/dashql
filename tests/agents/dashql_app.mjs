@@ -83,7 +83,7 @@ async function createHost({ root, env, searchPath }) {
     const driver = process.env.DASHQL_AGENT_DRIVER;
     if (driver !== undefined) return new DriverHost(resolve(driver), { root, env, searchPath });
     const { AgentHost } = await import(pathToFileURL(resolve('packages/dashql-native/dist/agent/agent_host.js')).href);
-    return new AgentHost({ root, dashqlBinary: DASHQL, env, searchPath: async () => searchPath });
+    return new AgentHost({ root, dashqlBinary: DASHQL, env, searchPath });
 }
 
 /// A page that records the events of the turns and answers the calls of the agent with `answer(call)`, which returns

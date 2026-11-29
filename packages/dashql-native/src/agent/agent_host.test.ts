@@ -101,7 +101,7 @@ function setup() {
         root,
         dashqlBinary: fakeDashQL(dir),
         env: {PATH: "/usr/bin:/bin", HOME: dir},
-        searchPath: async () => [bin, "/usr/bin", "/bin"].join(path.delimiter),
+        searchPath: [bin, "/usr/bin", "/bin"].join(path.delimiter),
         killGraceMs: 200,
     });
     const page = new FakePage();
