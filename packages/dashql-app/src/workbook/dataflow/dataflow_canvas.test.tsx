@@ -257,6 +257,13 @@ describe('DataflowCanvas', () => {
         expect(tile('other.sql').getAttribute('data-faded')).toBe('true');
         expect(tile('schema.sql').hasAttribute('data-faded')).toBe(false);
         expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(1);
+        // There is no Arrange, and a double click creates a script without a position, the full layout places it
+        expect(container.querySelector('[data-testid="dataflow-arrange"]')).toBeNull();
+        const viewport = container.querySelector('[data-testid="dataflow-canvas"]')!;
+        act(() => viewport.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 200, clientY: 600 })));
+        const create = modify.mock.calls[modify.mock.calls.length - 1]?.[0];
+        expect(create?.kind).toBe('createScript');
+        expect(create?.value.text).toBe('select 1');
         // The dense layout writes no positions
         expect(written().size).toBe(0);
     });

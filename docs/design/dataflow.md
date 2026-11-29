@@ -189,7 +189,8 @@ switch. `src/workbook/dataflow/` holds it:
   legible, a wider layout pans. The layout waits for the width of the canvas, a change between the dense and the full layout
   fits again. The dense layout neither reads nor writes `@flow` tags and no placements are remembered: tiles don't
   drag or resize, a drag on a tile pans the canvas (`data-dataflow-pan` passes the zoom filter) and a tap selects
-  it. The full layout of a wider canvas starts from where it was, untouched by the dense one.
+  it. The toolbar has no Arrange, and a double click creates a script without a position, which the full layout
+  places. The full layout of a wider canvas starts from where it was, untouched by the dense one.
 - **The sheet of a tile.** A tap on a tile of the dense layout also opens its sheet (`DataflowNodeSheet` of
   `dataflow_node_sheet.tsx` in the `Sheet` of `@akohn/dashql-react`, from the bottom of a compact window): the status
   and the line of the tile, what the box reads and what reads it (`dataflowNeighbors` of the scene, the direct edges

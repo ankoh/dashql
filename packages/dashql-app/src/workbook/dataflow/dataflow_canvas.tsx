@@ -593,11 +593,16 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const onFreeCanvas = React.useCallback((event: React.SyntheticEvent) => event.target === viewportRef.current || event.target === svgRef.current, []);
     const onCanvasDoubleClick = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
         if (!onFreeCanvas(event)) return;
+        // The dense layout writes no positions, the full layout places the new script
+        if (dense) {
+            createAt(null, null);
+            return;
+        }
         const rect = event.currentTarget.getBoundingClientRect();
         const [x, y] = transformRef.current.invert([event.clientX - rect.left, event.clientY - rect.top]);
         const grid = config.grid;
         createAt({ x: Math.round(x / grid) * grid, y: Math.round(y / grid) * grid }, null);
-    }, [createAt, config, onFreeCanvas]);
+    }, [createAt, config, onFreeCanvas, dense]);
     const arrange = React.useCallback(() => {
         placedRef.current.clear();
         placedInputsRef.current.clear();
@@ -848,7 +853,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             )}
             <div className={styles.toolbar}>
                 <Button size={ButtonSize.Small} variant={ButtonVariant.Default} leadingVisual={PlusIcon} onClick={createNew} data-testid="dataflow-new-script">New script</Button>
-                <Button size={ButtonSize.Small} variant={ButtonVariant.Default} onClick={arrange} data-testid="dataflow-arrange">Arrange</Button>
+                {/* The dense layout ignores the positions, Arrange would only remove those of the full layout */}
+                {!dense && <Button size={ButtonSize.Small} variant={ButtonVariant.Default} onClick={arrange} data-testid="dataflow-arrange">Arrange</Button>}
             </div>
             <ButtonGroup className={styles.controls} aria-label="Dataflow zoom controls">
                 <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Zoom in" onClick={() => zoomBy(1.25)}><ZoomInIcon size={12} /></IconButton>
