@@ -10,11 +10,6 @@ on:
                 required: false
                 type: boolean
                 default: false
-            upload_native_packages:
-                description: Upload the Electron and Tauri packages for the desktop release
-                required: false
-                type: boolean
-                default: true
             npm_tag:
                 description: The channel of the run, the dist-tag of the npm packages and the desktop channel, it names the version (bazel/versioning.bzl), empty when not published
                 required: false
@@ -340,7 +335,6 @@ jobs:
                       //packages/dashql-native:mac_package_arm64
 
             - name: Upload Electron arm64 packages
-              if: inputs.upload_native_packages
               uses: actions/upload-artifact@v7
               with:
                 name: dashql_macos_electron_arm64
@@ -420,7 +414,6 @@ jobs:
 
             # The folder of the app stays: the dmg and the archives hold it
             - name: Upload the Tauri package
-              if: inputs.upload_native_packages
               uses: actions/upload-artifact@v7
               with:
                 name: dashql_macos_tauri
@@ -558,7 +551,6 @@ jobs:
                       //packages/dashql-native:mac_package_x86_64
 
             - name: Upload Electron x86_64 packages
-              if: inputs.upload_native_packages
               uses: actions/upload-artifact@v7
               with:
                 name: dashql_macos_electron_x86_64
