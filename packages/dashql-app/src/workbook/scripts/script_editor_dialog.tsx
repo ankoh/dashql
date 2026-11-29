@@ -114,7 +114,6 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Edit ${displayName}`}
-                data-expanded={expanded || compact || undefined}
                 data-testid="script-editor-dialog"
             >
                 <div className={styles.titlebar}>
