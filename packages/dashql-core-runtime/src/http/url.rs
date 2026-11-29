@@ -293,13 +293,6 @@ impl Url {
         }
     }
 
-    /// The URL with another path, percent-encoded like the `pathname` setter does
-    pub fn with_path(&self, path: &str) -> Url {
-        let encoded = encode_component(path, true);
-        let path = if encoded.starts_with('/') { encoded } else { format!("/{encoded}") };
-        Url { path, ..self.clone() }
-    }
-
     /// The URL with pairs appended to its query, encoded as `URLSearchParams` does
     pub fn with_query_pairs(&self, pairs: &[(String, String)]) -> Url {
         if pairs.is_empty() {
