@@ -36,19 +36,19 @@ alias(
 )
 
 # The agents of the app and the dashql command that it ships, see docs/design/agent_integration.md: the agent host of
-# the main process of Electron, and the one of the Tauri app (`_tauri`, the Rust host over stdio). The Electron tests
-# go with Electron in phase 4 of docs/wip/tauri_migration.md
+# the main process of Electron, and the one of the Tauri app (`_tauri`, the Rust host over stdio, `--agent-driver`).
+# The Electron tests go with Electron in phase 4 of docs/wip/tauri_migration.md
 _DASHQL_APPS = {
     "": {
+        "args": [],
         "data": [
             "//packages/dashql-native:compile",
             "//packages/dashql-native:package_json",
         ],
-        "env": {},
     },
     "_tauri": {
+        "args": ["--agent-driver=$(rootpath //packages/dashql-tauri:agent_driver)"],
         "data": ["//packages/dashql-tauri:agent_driver"],
-        "env": {"DASHQL_AGENT_DRIVER": "$(rootpath //packages/dashql-tauri:agent_driver)"},
     },
 }
 
@@ -56,6 +56,7 @@ _DASHQL_APPS = {
     js_test(
         name = "claude_code_sandbox_test" + suffix,
         size = "medium",
+        args = app["args"],
         data = [
             "dashql_app.mjs",
             "fake_anthropic.mjs",
@@ -67,7 +68,7 @@ _DASHQL_APPS = {
         env = {
             "DASHQL_BINARY": "$(rootpath //packages/dashql-cli:dashql)",
             "CLAUDE_BINARY": "$(rootpath :claude)",
-        } | app["env"],
+        },
         # The binary of the harness stays in its repository, js_test copies only sources of this package
         no_copy_to_bin = [
             ":claude",
@@ -81,6 +82,7 @@ _DASHQL_APPS = {
     js_test(
         name = "codex_sandbox_test" + suffix,
         size = "medium",
+        args = app["args"],
         data = [
             "dashql_app.mjs",
             "fake_openai.mjs",
@@ -93,7 +95,7 @@ _DASHQL_APPS = {
         env = {
             "DASHQL_BINARY": "$(rootpath //packages/dashql-cli:dashql)",
             "CODEX_BINARY": "$(rootpath :codex)",
-        } | app["env"],
+        },
         # The binary and the resources of the harness stay in its repository, js_test copies only sources of this package
         no_copy_to_bin = [
             ":codex",

@@ -1,7 +1,7 @@
 // The agents of the DashQL app for the agent integration tests, with a fake page in place of the window and the
 // `dashql` command of the app (//packages/dashql-cli:dashql). The host runs a real harness for a question, the agent's
 // commands call the page. The host is the one of the Tauri app (//packages/dashql-tauri:agent_driver, the Rust host
-// over stdio) when DASHQL_AGENT_DRIVER names it, else the one of the main process of Electron
+// over stdio) when the test runs with --agent-driver=<path>, else the one of the main process of Electron
 // (//packages/dashql-native:compile), until Electron goes in phase 4 of docs/wip/tauri_migration.md.
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -80,8 +80,8 @@ class DriverHost {
 
 /// The agent host of the app in `root`, harnesses run with `env` and are found on `searchPath`
 async function createHost({ root, env, searchPath }) {
-    const driver = process.env.DASHQL_AGENT_DRIVER;
-    if (driver !== undefined) return new DriverHost(resolve(driver), { root, env, searchPath });
+    const driver = process.argv.find(arg => arg.startsWith('--agent-driver='));
+    if (driver !== undefined) return new DriverHost(resolve(driver.slice('--agent-driver='.length)), { root, env, searchPath });
     const { AgentHost } = await import(pathToFileURL(resolve('packages/dashql-native/dist/agent/agent_host.js')).href);
     return new AgentHost({ root, dashqlBinary: DASHQL, env, searchPath });
 }

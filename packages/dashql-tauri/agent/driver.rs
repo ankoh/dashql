@@ -62,15 +62,14 @@ fn start(line: &Value) -> Result<AgentHost, String> {
     }
     let root = text(line, "root").ok_or("start needs a root")?;
     let binary = text(line, "dashqlBinary").ok_or("start needs the dashql command")?;
-    let env: HashMap<String, String> = match line.get("env") {
-        None | Some(Value::Null) => std::env::vars().collect(),
-        Some(env) => serde_json::from_value(env.clone()).map_err(|e| format!("the env of start: {e}"))?,
-    };
+    let env = line.get("env").cloned().ok_or("start needs an env")?;
+    let env: HashMap<String, String> = serde_json::from_value(env).map_err(|e| format!("the env of start: {e}"))?;
+    let search_path = text(line, "searchPath").ok_or("start needs a search path")?;
     Ok(AgentHost::new(AgentHostOptions {
         root: PathBuf::from(root),
         dashql_binary: PathBuf::from(binary),
         env,
-        search_path: text(line, "searchPath"),
+        search_path: Some(search_path),
         kill_grace: KILL_GRACE,
     }))
 }
