@@ -79,7 +79,8 @@ until take && { room || alone; }; do
         echo "bazel-gov: waiting for a slot or for the other runs to make room (load $(cut -d' ' -f1 /proc/loadavg), $(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo) GB available)" >&2
     fi
     waited=1
-    sleep 20
+    # Waiters that started together would else stay in step: both take a slot, see each other and release it
+    sleep $((15 + RANDOM % 11))
 done
 # query, cquery, aquery, mod, info and similar take no build flags
 build_flags=()
