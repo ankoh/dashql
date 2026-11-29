@@ -51,6 +51,7 @@ function platform() {
             cancel: async () => { },
         },
         results: null,
+        newTrace: () => ({ traceId: 1, spanId: 1 }),
         crypto: { randomUuid: () => 'uuid' },
         oauth: NO_OAUTH,
         storage: null,

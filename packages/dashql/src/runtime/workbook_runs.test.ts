@@ -492,6 +492,11 @@ describe('the runs of scripts of the runtime', () => {
         expect(query.queryMetadata).toMatchObject({ queryType: QueryType.USER_PROVIDED, workbookId: f.workbookId, issuer: expect.any(String) });
         expect(f.core.table(query.resultTable?.id)?.numRows).toBe(1);
         expect(f.core.store.get('run', f.workbookId)?.held).toBeNull();
+        // The statement has a trace of its own, the card of the script shows the log messages of the query under it
+        expect(query.traceId).toBeGreaterThan(0);
+        const traceLogs = f.core.logger.buffer.collectTraceLogs(query.traceId);
+        expect(traceLogs.length).toBeGreaterThan(0);
+        expect(traceLogs.every(record => record.keyValues.workbookId === f.workbookId)).toBe(true);
     });
 
     /// Hold the imports of the results of the analyses into the compute database until the test releases them

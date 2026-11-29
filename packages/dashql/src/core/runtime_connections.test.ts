@@ -96,6 +96,7 @@ class TestPlatform {
             cancel: async () => { },
         },
         results: null,
+        newTrace: () => ({ traceId: 1, spanId: 1 }),
         crypto: {
             randomUuid: () => `uuid-${this.next}`,
         },

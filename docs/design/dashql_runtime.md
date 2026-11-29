@@ -133,7 +133,7 @@ declared in `packages/dashql-core-bindings/src/host.rs`) from the members above,
 
 | Group | What the runtime asks for | Built by |
 |---|---|---|
-| `clock`, `log` | Time, timers, the log | `runtime.ts` |
+| `clock`, `log`, `newTrace` | Time, timers, the log, and a new trace of the log for each statement of a workbook run, the trace of its query that the card of the script shows the log messages of | `runtime.ts` |
 | `handles` | The handle table: `register`, `get`, `duplicate`, `release`, `close`, `abort` | `store/handles.ts` |
 | `tables` | Arrow tables by handle: `open`, `push`, `finish` of a streamed table, `read`, `describe` | `store/runtime_tables.ts` |
 | `compute` | The compute database: import a table by handle, create a table from a SELECT, query into Arrow IPC or into a table, drop, cancel a run | `compute_platform.ts` |

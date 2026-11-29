@@ -150,6 +150,7 @@ export function testPlatform(storage: MemoryStorage = new MemoryStorage()): { pl
     const objects = new Map<number, unknown>();
     let next = 1;
     let uuid = 0;
+    let trace = 0;
     const none = () => { throw new Error('the platform of the test has none'); };
     const platform: RuntimePlatform = {
         clock: clock.clock,
@@ -183,6 +184,7 @@ export function testPlatform(storage: MemoryStorage = new MemoryStorage()): { pl
             cancel: async () => { },
         },
         results: null,
+        newTrace: () => ({ traceId: ++trace, spanId: trace }),
         crypto: {
             randomUuid: () => `00000000-0000-4000-8000-${(++uuid).toString().padStart(12, '0')}`,
         },

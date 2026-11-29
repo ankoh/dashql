@@ -1165,12 +1165,18 @@ impl Connections {
                 result: statement.result.as_ref().map(QueryResultOptions::from),
             },
         };
-        let mut log_details = Vec::new();
+        // The statement has a trace of its own, its log messages show with its query
+        let (trace_id, span_id) = match self.platform.new_trace() {
+            Ok(trace) => trace,
+            Err(error) => return (query_id, Box::pin(std::future::ready(Err(QueryFailure::from_host(&error))))),
+        };
+        let mut log_details =
+            vec![("trace_id".to_string(), trace_id.to_string()), ("span_id".to_string(), span_id.to_string())];
         if let Some(workbook_id) = &statement.metadata.workbook_id {
             log_details.push(("workbookId".to_string(), workbook_id.clone()));
         }
         let state =
-            QueryExecutionState::new(query_id, 0, statement.text.clone(), statement.metadata, self.now() as i64);
+            QueryExecutionState::new(query_id, trace_id, statement.text.clone(), statement.metadata, self.now() as i64);
         if let Err(error) =
             self.apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true)
         {

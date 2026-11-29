@@ -8,6 +8,7 @@ import { ComputeDatabase, type ComputeDatabaseProvider } from './compute_databas
 import type { EmbeddedClientContext } from '../platform/embedded_database.js';
 import type { HttpClient } from '../platform/http_client.js';
 import { stringifyError, type Logger } from '../platform/logger/logger.js';
+import { createTrace } from '../platform/logger/trace_context.js';
 import { HandleTable } from './store/handles.js';
 import { RuntimeStore } from './store/runtime_store.js';
 import { createRuntimeTables, isArrowTable, type PlatformTables } from './store/runtime_tables.js';
@@ -271,6 +272,7 @@ export class Runtime {
                 sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
             },
             log: (level, message, details, target) => logger[level](message, Object.fromEntries(details), target ?? LOG_CTX),
+            newTrace: () => createTrace(),
             handles: this.handles,
             tables: this.tables,
             compute: database == null ? null : createComputePlatform(database),
