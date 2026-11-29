@@ -8,7 +8,8 @@ export interface OAuthLoopbackResult {
 }
 
 const LOOPBACK_HOSTS: Record<string, string> = {"localhost": "127.0.0.1", "127.0.0.1": "127.0.0.1", "[::1]": "::1"};
-const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
+/// How long a flow may take until its redirect
+const TIMEOUT_MS = 10 * 60 * 1000;
 
 /// Parse an OAuth redirect url that must point at a loopback port of this machine
 export function parseLoopbackCallbackUrl(value: string): {host: string; port: number; pathname: string} {
@@ -40,7 +41,7 @@ export class OAuthLoopbackServer {
     #reject: (error: Error) => void = () => {};
     #timeout: NodeJS.Timeout;
 
-    private constructor(server: Server, pathname: string, timeoutMs: number) {
+    private constructor(server: Server, pathname: string) {
         let resolve: (result: OAuthLoopbackResult) => void = () => {};
         this.result = new Promise<OAuthLoopbackResult>((res, rej) => {
             resolve = res;
@@ -68,11 +69,11 @@ export class OAuthLoopbackServer {
         this.#timeout = setTimeout(() => {
             this.#reject(new Error("Timed out waiting for the OAuth callback"));
             this.close();
-        }, timeoutMs);
+        }, TIMEOUT_MS);
     }
 
     /// Start listening on the host and port of the callback url
-    static async listen(callbackUrl: string, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<OAuthLoopbackServer> {
+    static async listen(callbackUrl: string): Promise<OAuthLoopbackServer> {
         const target = parseLoopbackCallbackUrl(callbackUrl);
         const server = createServer();
         await new Promise<void>((resolve, reject) => {
@@ -81,7 +82,7 @@ export class OAuthLoopbackServer {
                 : error));
             server.listen(target.port, target.host, () => resolve());
         });
-        return new OAuthLoopbackServer(server, target.pathname, timeoutMs);
+        return new OAuthLoopbackServer(server, target.pathname);
     }
 
     /// The port the server listens on

@@ -2,7 +2,7 @@ import path from "node:path";
 
 import {describe, expect, it} from "vitest";
 
-import {APP_RESPONSE_HEADERS, contentHeadersFor, contentTypeFor, isBrotliWasm, isTrustedRendererUrl, parseRendererDevOrigin, resolveAppRequest} from "./app_protocol.js";
+import {APP_RESPONSE_HEADERS, contentTypeFor, isBrotliWasm, isTrustedRendererUrl, parseRendererDevOrigin, resolveAppRequest} from "./app_protocol.js";
 
 describe("renderer development origin", () => {
     it("accepts loopback HTTP origins", () => {
@@ -70,9 +70,7 @@ describe("application responses", () => {
     });
 
     it("identifies and serves decoded precompressed HyperDB Wasm as Wasm", () => {
-        expect(contentHeadersFor("hyperdb-wasm.wasm.4KUbMLge.br")).toEqual({
-            "Content-Type": "application/wasm",
-        });
+        expect(contentTypeFor("hyperdb-wasm.wasm.4KUbMLge.br")).toBe("application/wasm");
         expect(isBrotliWasm("hyperdb-wasm.wasm.4KUbMLge.br")).toBe(true);
         expect(isBrotliWasm("app.js.br")).toBe(false);
     });

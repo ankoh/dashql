@@ -9,7 +9,7 @@ import {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell,
 
 import {AgentHost, type AgentPage, type AgentQuestion} from "./agent/agent_host.js";
 import {HARNESSES} from "./agent/harness.js";
-import {APP_ORIGIN, APP_RESPONSE_HEADERS, contentHeadersFor, isBrotliWasm, isTrustedRendererUrl, parseRendererDevOrigin, resolveAppRequest} from "./app_protocol.js";
+import {APP_ORIGIN, APP_RESPONSE_HEADERS, contentTypeFor, isBrotliWasm, isTrustedRendererUrl, parseRendererDevOrigin, resolveAppRequest} from "./app_protocol.js";
 import {DeepLinkQueue, parseDeepLink, parseDeepLinksFromCommandLine} from "./deep_link.js";
 import {writeFileAtomically} from "./atomic_write.js";
 import {FolderGrants} from "./folder_grants.js";
@@ -90,10 +90,7 @@ async function handleAppRequest(request: Request): Promise<Response> {
         const encodedBody = await readFile(filePath);
         const body = isBrotliWasm(filePath) ? await decompressBrotli(encodedBody) : encodedBody;
         return new Response(body, {
-            headers: {
-                ...APP_RESPONSE_HEADERS,
-                ...contentHeadersFor(filePath),
-            },
+            headers: {...APP_RESPONSE_HEADERS, "Content-Type": contentTypeFor(filePath)},
         });
     } catch (error) {
         const code = error instanceof Error && "code" in error ? String(error.code) : "UNKNOWN";
@@ -546,7 +543,7 @@ if (!hasSingleInstanceLock) {
 
     app.on("second-instance", (_event, commandLine) => {
         for (const data of parseDeepLinksFromCommandLine(commandLine)) deepLinks.push(data);
-        // The menu bar app may run without a window
+        // The app runs on without a window on macOS, see window-all-closed
         if (app.isReady()) void openWindow();
     });
 

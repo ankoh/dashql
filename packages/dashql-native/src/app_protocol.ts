@@ -88,19 +88,12 @@ export function resolveAppRequest(rendererRoot: string, requestUrl: string): str
     return resolved;
 }
 
-export function contentTypeFor(filePath: string): string {
-    if (/\.wasm(?:\.[^.]+)?\.br$/i.test(filePath)) {
-        return "application/wasm";
-    }
-    return MIME_TYPES[path.extname(filePath).toLowerCase()] ?? "application/octet-stream";
-}
-
-export function contentHeadersFor(filePath: string): Readonly<Record<string, string>> {
-    return {
-        "Content-Type": contentTypeFor(filePath),
-    };
-}
-
 export function isBrotliWasm(filePath: string): boolean {
     return /\.wasm(?:\.[^.]+)?\.br$/i.test(filePath);
+}
+
+/// The type of a file, the one of Wasm also for precompressed Wasm, which the app serves decoded
+export function contentTypeFor(filePath: string): string {
+    if (isBrotliWasm(filePath)) return "application/wasm";
+    return MIME_TYPES[path.extname(filePath).toLowerCase()] ?? "application/octet-stream";
 }
