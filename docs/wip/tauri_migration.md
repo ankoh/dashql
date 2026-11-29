@@ -89,7 +89,7 @@ Rules of the work:
   a data URL (tauri's `webview-data-url`). `:run_ios_sim` and `:ios_sim_smoke_test` (scripts/ios_sim.sh) assemble the
   bundle with Bazel and no Xcode project. They launch with `simctl launch --console-pty`: main.rs calls `run()`, not
   the `start_app()` of tauri's mobile entry point, which would redirect stdout, so the output of the app reaches the
-  console and the tests read it as on macOS. That replaces the result file in the container of the plan below.
+  console and the tests read it as on macOS.
   `:ios_sim_reload_test` loads the page five times more in new web views (`--smoke-reloads=`). The deployment target
   is iOS 27.0 (`--ios_minimum_os` of .bazelrc): the simulator runtime of iOS 27.1 runs only the iPhone Duo. On iOS
   the resources are the folder of the binary, Tauri's resource dir is unknown there. The page fills the screen: the
@@ -327,25 +327,16 @@ After N's handoff has been out for a while:
 
 ## Phase 5: iOS
 
-- **Same crate.** `#[cfg(mobile)]` drops `agent`, `oauthLoopback`, `updates`, `openDirectory` and `confirm` (the page
-  uses its own dialog). It keeps `fs` on the app container, deep links, `nativeProxyRequest`, `onFlush` on
-  `applicationWillResignActive`, and `setColorScheme`.
-- **Agent:** the bridge has no `agent`, so the existing `AgentDesktopNotice` shows.
-- **OAuth:** Salesforce works as today through `openExternal` and the `dashql://` deep link. Trino's loopback OAuth
-  isn't available and shows a notice.
-- **Reload means a new WKWebView, never `webView.reload()`.** The simulator fits only about 3 engines per web process
-  (E6): a stopped engine's memory doesn't come back. Recreating the webview gives a new process. Write a note on the
-  leak into the results report for the user to pass on to hyperdb-wasm.
-- **The engine keeps its 4 GiB maximum.** The `pagehide`, wait-for-memory and stall handling of
-  `packages/dashql/src/platform/hyperdb/hyperdb_web.ts` applies.
-- **iOS 27 requires the UIScene lifecycle.** Tauri's tao launched fine with it in E7.
-- **Build:**
-  - check in the output of `tauri ios init` (`gen/apple`; it needs CocoaPods);
-  - a script target `:ios_package`, like `scripts/package_macos.sh`, running `tauri ios build`;
-  - upload to TestFlight with an App Store Connect key;
-  - the smoke and attack tests run in the simulator on main and nightly. Tauri's iOS app writes nothing to
-    `simctl launch --console`, so the app writes its result to a file in its container, and the test reads it via
-    `simctl get_app_container`.
+What landed is in the progress above: the same crate, the members iOS lacks, `reload` in a new web view, the
+simulator targets. Decided by the user: iOS has no agent at first, the bridge has no `agent` and the composer shows
+the notice of the web, with its link to the download for macOS. Salesforce OAuth goes through `openExternal` and the
+`dashql://` deep link; Trino's loopback OAuth isn't available and shows a notice. The engine keeps its 4 GiB maximum.
+
+Open:
+
+- **TestFlight:** the portal steps of [../misc/ios_signing.md](../misc/ios_signing.md), then a CI job that signs the
+  bundle and uploads it with an App Store Connect key.
+- **CI:** the smoke and reload tests in the simulator on main and nightly.
 - **Needs a real iPhone** (none was available for the experiments). Check these by hand before the first TestFlight
   build and record them in the results report:
   - which ATS keys are needed (none in the simulator);
@@ -353,7 +344,7 @@ After N's handoff has been out for a while:
   - two apps on one port;
   - memory on the smallest supported device;
   - whether iOS shows the local network prompt.
-- Phone layouts are separate work.
+- A note on the memory that stopped engines keep in the web process (E6), for the user to pass on to hyperdb-wasm.
 
 ## Per WebKit release
 
