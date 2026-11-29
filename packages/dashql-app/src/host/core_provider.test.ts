@@ -29,7 +29,7 @@ describe('DashQLCoreProvider setup', () => {
 
     function startSetup(context = 'test'): Promise<DashQL> {
         const pending = setup(context);
-        // Keep cleanup rejections handled even if an assertion fails before awaiting setup.
+        // Keep a rejection handled even if an assertion fails before awaiting setup.
         void pending.catch(() => {});
         return pending;
     }
@@ -108,7 +108,7 @@ describe('DashQLCoreProvider setup', () => {
         expect(DashQL.create).toHaveBeenCalledTimes(1);
     });
 
-    it('sets up the core again when an Activity shows it after its cleanup ran', async () => {
+    it('keeps the core while an Activity hides it', async () => {
         const renderIn = (mode: 'visible' | 'hidden') => root!.render(React.createElement(LoggerProvider, null,
             React.createElement(React.Activity, {
                 mode,
@@ -118,34 +118,32 @@ describe('DashQLCoreProvider setup', () => {
             }),
         ));
         act(() => renderIn('visible'));
+        await act(async () => {
+            expect(await startSetup('visible')).toBe(core);
+        });
         act(() => renderIn('hidden'));
         await new Promise(resolve => setTimeout(resolve, 0));
-        await expect(setup('while hidden')).rejects.toMatchObject({ name: 'AbortError' });
+        await act(async () => {
+            expect(await startSetup('while hidden')).toBe(core);
+        });
         act(() => renderIn('visible'));
         await act(async () => {
             expect(await startSetup('shown again')).toBe(core);
         });
+        expect(DashQL.create).toHaveBeenCalledTimes(1);
     });
 
-    it('rejects a setup after unmount', async () => {
-        await render();
-        await unmount();
-        await expect(setup('after unmount')).rejects.toMatchObject({ name: 'AbortError' });
-        expect(DashQL.create).not.toHaveBeenCalled();
-    });
-
-    it('rejects a core instantiation that completed after unmount', async () => {
+    it('resolves a core instantiation that completed after unmount', async () => {
         let resolveCore!: (instance: DashQL) => void;
         vi.mocked(DashQL.create).mockImplementationOnce(() => new Promise(resolve => { resolveCore = resolve; }));
         await render();
         const pending = startSetup();
-        const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
         await act(async () => {
             await vi.waitFor(() => expect(DashQL.create).toHaveBeenCalledTimes(1));
         });
 
         await unmount();
         resolveCore(core);
-        await rejected;
+        expect(await pending).toBe(core);
     });
 });

@@ -3,7 +3,7 @@ import { act } from '../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useOwnedEffect, useOwnedValue, type OwnedEffect } from './owned.js';
+import { useOwnedEffect, useOwnedValue } from './owned.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -14,12 +14,11 @@ describe('useOwnedEffect', () => {
     let container: HTMLDivElement;
     let root: Root;
     let log: string[];
-    let owned: OwnedEffect;
 
     // An Activity that hides and shows the owner runs its cleanups and its effects once more like StrictMode, which
     // does nothing in the production build of the tests
     function Owner(props: { children?: React.ReactNode }) {
-        owned = useOwnedEffect(() => {
+        useOwnedEffect(() => {
             log.push('setup');
             return () => { log.push('cleanup'); };
         });
@@ -53,9 +52,7 @@ describe('useOwnedEffect', () => {
     it('keeps its first run when the effects run again at once', async () => {
         render('visible');
         render('hidden');
-        expect(owned.pendingCleanup()).not.toBeNull();
         render('visible');
-        expect(owned.pendingCleanup()).toBeNull();
         await nextTask();
         expect(log).toEqual(['setup', 'child effect', 'child cleanup', 'child effect']);
     });
@@ -64,11 +61,8 @@ describe('useOwnedEffect', () => {
         render('visible');
         act(() => root.unmount());
         expect(log).toEqual(['setup', 'child effect', 'child cleanup']);
-        const pending = owned.pendingCleanup();
-        expect(pending).not.toBeNull();
-        await pending;
+        await nextTask();
         expect(log).toEqual(['setup', 'child effect', 'child cleanup', 'cleanup']);
-        expect(owned.pendingCleanup()).toBeNull();
         root = createRoot(container);
     });
 

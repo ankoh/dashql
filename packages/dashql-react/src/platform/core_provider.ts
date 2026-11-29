@@ -6,7 +6,6 @@ import { createTrace } from '@akohn/dashql/platform/logger/trace_context';
 import { HostProvider, useHost, type CoreSetup } from '../host.js';
 import { useLogger } from '../logger.js';
 import { decodedContentLength } from './content_length.js';
-import { useOwnedEffect, type OwnedEffect } from '../utils/owned.js';
 
 /// How far the WebAssembly of the core loaded
 export interface InstantiationProgress {
@@ -18,17 +17,6 @@ export interface InstantiationProgress {
 
 const PROGRESS_CONTEXT = React.createContext<InstantiationProgress | null>(null);
 const CORE_CONTEXT = React.createContext<dashql.DashQL | null>(null);
-
-/// The lifecycle of a provider, disposed once it unmounted (`useOwnedEffect`)
-interface Lifecycle {
-    disposed: boolean;
-}
-
-/// Throw if the provider was disposed, after a pending cleanup ran or was called off
-async function assertAlive(owner: Lifecycle, ownedEffect: OwnedEffect): Promise<void> {
-    await ownedEffect.pendingCleanup();
-    if (owner.disposed) throw new DOMException('Core provider was disposed', 'AbortError');
-}
 
 interface Props {
     /// The URL of the WebAssembly of the core, `@akohn/dashql/wasm` as an asset of the bundler of the host
@@ -43,30 +31,15 @@ export function DashQLCoreProvider(props: Props) {
     const logger = useLogger();
     const outer = useHost();
     const wasmUrl = props.wasmUrl.toString();
+    // A new instance owns no native objects and shares the memory of the module, so the provider instantiates once and
+    // releases nothing: StrictMode, Fast Refresh and an unmount keep the instantiation
     const instantiation = React.useRef<Promise<dashql.DashQL> | null>(null);
-    // A new instance owns no native objects and shares the memory of the module, an instance that finishes after the
-    // provider was disposed is dropped without a cleanup
-    const lifecycle = React.useRef<Lifecycle>({ disposed: false });
     const [progress, setProgress] = React.useState<InstantiationProgress | null>(null);
     // The core once it is instantiated
     const [core, setCore] = React.useState<dashql.DashQL | null>(null);
 
-    // StrictMode and Fast Refresh keep the provider and its instantiation, a provider that an Activity shows again
-    // after its cleanup ran starts over
-    const ownedEffect = useOwnedEffect(() => {
-        if (lifecycle.current.disposed) lifecycle.current = { disposed: false };
-        const owner = lifecycle.current;
-        return () => {
-            owner.disposed = true;
-            instantiation.current = null;
-        };
-    });
-
     const instantiator = React.useCallback(async (context: string): Promise<dashql.DashQL> => {
-        const owner = lifecycle.current;
-        // Await the cleanup only when one is pending, concurrent callers then share one instantiation
-        if (ownedEffect.pendingCleanup() != null || owner.disposed) await assertAlive(owner, ownedEffect);
-        // Already instantiated?
+        // Already instantiated? Concurrent callers share one instantiation
         if (instantiation.current != null) {
             return await instantiation.current;
         }
@@ -116,7 +89,6 @@ export function DashQLCoreProvider(props: Props) {
                 const response = await fetchWithProgress(wasmUrl, traced);
                 const wasmBinary = new Uint8Array(await response.arrayBuffer());
                 const instance = await dashql.DashQL.create({ wasmBinary });
-                await assertAlive(owner, ownedEffect);
 
                 traced.info("Instantiated core", {
                     "context": context,
@@ -133,9 +105,9 @@ export function DashQLCoreProvider(props: Props) {
             }
         };
         instantiation.current = instantiate();
-        instantiation.current.then(instance => { if (!owner.disposed) setCore(instance); }, () => { });
+        instantiation.current.then(setCore, () => { });
         return await instantiation.current;
-    }, [logger, wasmUrl, ownedEffect]);
+    }, [logger, wasmUrl]);
 
     // The core is the core of the host of the components
     const host = React.useMemo(() => ({ ...outer, setupCore: instantiator }), [outer, instantiator]);
