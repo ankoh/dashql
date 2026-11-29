@@ -168,7 +168,6 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     // The sizes of the canvas, set by the layout
     const config = layoutModule.config;
     const viewportRef = React.useRef<HTMLDivElement | null>(null);
-    const svgRef = React.useRef<SVGSVGElement | null>(null);
     // The layer of the scene, an HTML element that the zoom transforms (see `.scene` of dataflow.module.css)
     const sceneRef = React.useRef<HTMLDivElement | null>(null);
     const zoomRef = React.useRef<ZoomBehavior<HTMLDivElement, unknown> | null>(null);
@@ -589,8 +588,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         createAt(null, scripts[box.script.scriptKey] ?? null);
     }, [scripts, createAt]);
     const createNew = React.useCallback(() => createAt(null, null), [createAt]);
-    // A click on the free canvas: the viewport, or the svg of the scene that has no size of its own
-    const onFreeCanvas = React.useCallback((event: React.SyntheticEvent) => event.target === viewportRef.current || event.target === svgRef.current, []);
+    // A click on the free canvas: the viewport, the scene has no size of its own
+    const onFreeCanvas = React.useCallback((event: React.SyntheticEvent) => event.target === viewportRef.current, []);
     const onCanvasDoubleClick = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
         if (!onFreeCanvas(event)) return;
         // The dense layout writes no positions, the full layout places the new script
@@ -628,8 +627,6 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const internal = scene.edges.filter(e => e.internal);
     const between = scene.edges.filter(e => !e.internal);
     const solid = (e: DataflowSceneEdge) => e.kind === DataflowEdgeKind.Inline || e.kind === DataflowEdgeKind.Table || e.kind === DataflowEdgeKind.Input;
-    // A tile is a box at a glance, the rows, the edges inside the boxes and the badges are left out
-    const boxEdges = between.filter(e => !tiled || !e.internal);
     const renderHighlight = (edge: DataflowSceneEdge) => (
         <path
             key={edge.key}
@@ -675,177 +672,175 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             data-electron-drag-region="false"
         >
             <div ref={sceneRef} className={styles.scene} data-dataflow-scene>
-                <svg ref={svgRef} className={styles.svg}>
+                <svg className={styles.svg}>
+                    {/* The outlines of the boxes, below every edge */}
                     <g>
-                        {/* The outlines of the boxes, below every edge */}
-                        <g>
-                            {!tiled && scene.boxes.map(box => (
-                                <rect
-                                    key={box.script.scriptKey}
-                                    className={styles.card}
-                                    data-dataflow-card={box.script.scriptKey}
-                                    data-faded={fadedScript(box.script.scriptKey) || undefined}
-                                    // A selected box outlines the whole card, not its header
-                                    data-selected={selection?.scriptKey === box.script.scriptKey && selection.statementId == null && selection.input == null}
-                                    x={box.x}
-                                    y={box.y}
-                                    width={box.width}
-                                    height={box.height}
-                                    rx={8}
-                                    ry={8}
-                                />
-                            ))}
-                            {!tiled && scene.inputs.map(box => (
-                                <rect
-                                    key={`input:${box.input.name}`}
-                                    className={styles.card}
-                                    data-faded={fadedInput(box.input.name) || undefined}
-                                    data-selected={selection?.input === box.input.name}
-                                    x={box.x}
-                                    y={box.y}
-                                    width={box.width}
-                                    height={box.height}
-                                    rx={8}
-                                    ry={8}
-                                />
-                            ))}
+                        {!tiled && scene.boxes.map(box => (
+                            <rect
+                                key={box.script.scriptKey}
+                                className={styles.card}
+                                data-dataflow-card={box.script.scriptKey}
+                                data-faded={fadedScript(box.script.scriptKey) || undefined}
+                                // A selected box outlines the whole card, not its header
+                                data-selected={selection?.scriptKey === box.script.scriptKey && selection.statementId == null && selection.input == null}
+                                x={box.x}
+                                y={box.y}
+                                width={box.width}
+                                height={box.height}
+                                rx={8}
+                                ry={8}
+                            />
+                        ))}
+                        {!tiled && scene.inputs.map(box => (
+                            <rect
+                                key={`input:${box.input.name}`}
+                                className={styles.card}
+                                data-faded={fadedInput(box.input.name) || undefined}
+                                data-selected={selection?.input === box.input.name}
+                                x={box.x}
+                                y={box.y}
+                                width={box.width}
+                                height={box.height}
+                                rx={8}
+                                ry={8}
+                            />
+                        ))}
+                    </g>
+                    {/* The edges between boxes run on the outlines up to their ports, the layout routes them around the boxes */}
+                    <g aria-hidden="true">
+                        {between.filter(solid).map(edge => (
+                            <path key={edge.key} className={graphStyles.edge} d={edge.path} style={{ strokeWidth: 2 }} data-dataflow-edge={edge.key} data-kind={edge.kind} data-faded={fadedEdge(edge) || undefined} />
+                        ))}
+                    </g>
+                    <g aria-hidden="true">
+                        {between.filter(e => !solid(e)).map(edge => (
+                            <path key={edge.key} className={graphStyles.crossEdge} d={edge.path} data-dataflow-edge={edge.key} data-kind={edge.kind} data-faded={fadedEdge(edge) || undefined} />
+                        ))}
+                    </g>
+                    {!tiled && (
+                        <g className={graphStyles.edgeBadgeLayer}>
+                            {between.filter(e => !highlightedSet.has(e)).map(renderBadge)}
                         </g>
-                        {/* The edges between boxes run on the outlines up to their ports, the layout routes them around the boxes */}
+                    )}
+                    {/* The edges between the rows of a box run inside its padding */}
+                    {!tiled && (
                         <g aria-hidden="true">
-                            {boxEdges.filter(solid).map(edge => (
+                            {internal.map(edge => (
                                 <path key={edge.key} className={graphStyles.edge} d={edge.path} style={{ strokeWidth: 2 }} data-dataflow-edge={edge.key} data-kind={edge.kind} data-faded={fadedEdge(edge) || undefined} />
                             ))}
                         </g>
-                        <g aria-hidden="true">
-                            {boxEdges.filter(e => !solid(e)).map(edge => (
-                                <path key={edge.key} className={graphStyles.crossEdge} d={edge.path} data-dataflow-edge={edge.key} data-kind={edge.kind} data-faded={fadedEdge(edge) || undefined} />
-                            ))}
-                        </g>
-                        {!tiled && (
-                            <g className={graphStyles.edgeBadgeLayer}>
-                                {between.filter(e => !highlightedSet.has(e)).map(renderBadge)}
-                            </g>
-                        )}
-                        {/* The edges between the rows of a box run inside its padding */}
-                        {!tiled && (
-                            <g aria-hidden="true">
-                                {internal.map(edge => (
-                                    <path key={edge.key} className={graphStyles.edge} d={edge.path} style={{ strokeWidth: 2 }} data-dataflow-edge={edge.key} data-kind={edge.kind} data-faded={fadedEdge(edge) || undefined} />
-                                ))}
-                            </g>
-                        )}
-                        {tiled && (
-                            <g data-dataflow-tiles={dense ? 'dense' : 'zoomed-out'}>
-                                {scene.boxes.map(box => (
-                                    <DataflowScriptTile
-                                        key={box.script.scriptKey}
-                                        box={box}
-                                        script={scripts[box.script.scriptKey]}
-                                        dense={dense}
-                                        selected={selection?.scriptKey === box.script.scriptKey && selection.input == null}
-                                        faded={fadedScript(box.script.scriptKey)}
-                                        useQueryModel={dependencies.useQueryModel}
-                                        onSelect={() => {
-                                            setSelection({ scriptKey: box.script.scriptKey, statementId: null });
-                                            if (dense) setSheet({ scriptKey: box.script.scriptKey });
-                                        }}
-                                        onInspect={props.onInspect != null ? () => props.onInspect?.(box.script.scriptKey) : undefined}
-                                        onPointerDown={dense ? undefined : event => onHandleDown(event, box)}
-                                        onHover={hovered => setHover(hovered ? { scriptKey: box.script.scriptKey, statementId: null } : null)}
-                                    />
-                                ))}
-                                {scene.inputs.map(box => {
-                                    const input = workbookInputs.find(i => i.name === box.input.name) ?? null;
-                                    const select = () => {
-                                        setSelection({ scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: box.input.name });
-                                        if (dense) setSheet({ input: box.input.name });
-                                    };
-                                    return (
-                                        <DataflowTile
-                                            key={box.input.name}
-                                            x={box.x}
-                                            y={box.y}
-                                            width={box.width}
-                                            height={box.height}
-                                            name={`:${box.input.name}`}
-                                            status={busyInputs.has(box.input.name) ? 'running' : 'idle'}
-                                            summary={input?.value ?? box.input.type.sql}
-                                            dense={dense}
-                                            selected={selection?.input === box.input.name}
-                                            faded={fadedInput(box.input.name)}
-                                            aria-label={`Input :${box.input.name}, ${box.input.type.sql}`}
-                                            data-testid="dataflow-input-tile"
-                                            data-dataflow-tile={nodeKeyOfInput(box.input.name)}
-                                            onSelect={select}
-                                            onPointerDown={dense ? undefined : event => onInputHandleDown(event, box)}
-                                            onHover={hovered => setHover(hovered ? { scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: box.input.name } : null)}
-                                        />
-                                    );
-                                })}
-                            </g>
-                        )}
-                        <g>
-                            {!tiled && scene.boxes.map(box => (
-                                <DataflowBox
-                                    config={config}
+                    )}
+                    {tiled && (
+                        <g data-dataflow-tiles={dense ? 'dense' : 'zoomed-out'}>
+                            {scene.boxes.map(box => (
+                                <DataflowScriptTile
                                     key={box.script.scriptKey}
                                     box={box}
-                                    workbookScripts={workbookScripts}
-                                    modifyWorkbookScripts={modifyWorkbookScripts}
-                                    scriptConnections={props.scriptConnections}
-                                    scriptReferences={scriptReferences.get(box.script.scriptKey) ?? null}
                                     script={scripts[box.script.scriptKey]}
-                                    selection={selection?.scriptKey === box.script.scriptKey ? selection : null}
+                                    dense={dense}
+                                    selected={selection?.scriptKey === box.script.scriptKey && selection.input == null}
                                     faded={fadedScript(box.script.scriptKey)}
-                                    dragging={drag?.node === nodeKeyOfScript(box.script.scriptKey)}
-                                    resizing={resize?.scriptKey === box.script.scriptKey}
-                                    dependencies={dependencies}
-                                    onHandleDown={onHandleDown}
-                                    onResizeDown={onResizeDown}
-                                    onResizeKey={onResizeKey}
-                                    onSelect={setSelection}
-                                    onHover={setHover}
-                                    onInspect={props.onInspect}
-                                    onDelete={deleteScript}
-                                    onCreateDownstream={createDownstream}
+                                    useQueryModel={dependencies.useQueryModel}
+                                    onSelect={() => {
+                                        setSelection({ scriptKey: box.script.scriptKey, statementId: null });
+                                        if (dense) setSheet({ scriptKey: box.script.scriptKey });
+                                    }}
+                                    onInspect={props.onInspect != null ? () => props.onInspect?.(box.script.scriptKey) : undefined}
+                                    onPointerDown={dense ? undefined : event => onHandleDown(event, box)}
+                                    onHover={hovered => setHover(hovered ? { scriptKey: box.script.scriptKey, statementId: null } : null)}
                                 />
                             ))}
-                            {!tiled && scene.inputs.map(box => (
-                                <DataflowInputBox
-                                    config={config}
-                                    key={box.input.name}
-                                    box={box}
-                                    input={workbookInputs.find(i => i.name === box.input.name) ?? null}
-                                    selected={selection?.input === box.input.name}
-                                    faded={fadedInput(box.input.name)}
-                                    dragging={drag?.node === nodeKeyOfInput(box.input.name)}
-                                    busy={busyInputs.has(box.input.name)}
-                                    onHandleDown={onInputHandleDown}
-                                    onSelect={setSelection}
-                                    onHover={setHover}
-                                    literalOf={literalOf}
-                                    onCommit={applyInput}
-                                />
-                            ))}
+                            {scene.inputs.map(box => {
+                                const input = workbookInputs.find(i => i.name === box.input.name) ?? null;
+                                const select = () => {
+                                    setSelection({ scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: box.input.name });
+                                    if (dense) setSheet({ input: box.input.name });
+                                };
+                                return (
+                                    <DataflowTile
+                                        key={box.input.name}
+                                        x={box.x}
+                                        y={box.y}
+                                        width={box.width}
+                                        height={box.height}
+                                        name={`:${box.input.name}`}
+                                        status={busyInputs.has(box.input.name) ? 'running' : 'idle'}
+                                        summary={input?.value ?? box.input.type.sql}
+                                        dense={dense}
+                                        selected={selection?.input === box.input.name}
+                                        faded={fadedInput(box.input.name)}
+                                        aria-label={`Input :${box.input.name}, ${box.input.type.sql}`}
+                                        data-testid="dataflow-input-tile"
+                                        data-dataflow-tile={nodeKeyOfInput(box.input.name)}
+                                        onSelect={select}
+                                        onPointerDown={dense ? undefined : event => onInputHandleDown(event, box)}
+                                        onHover={hovered => setHover(hovered ? { scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: box.input.name } : null)}
+                                    />
+                                );
+                            })}
                         </g>
-                        {/* The highlighted edges and their badges are drawn on top of the boxes */}
-                        <g className={graphStyles.edgeHighlightLayer} aria-hidden="true" data-dataflow-highlight-layer>
-                            {highlighted.filter(e => !tiled || !e.internal).map(renderHighlight)}
-                            {!tiled && highlighted.filter(e => !e.internal).map(renderBadge)}
-                        </g>
-                        {/* The ports are drawn on top of the highlighted edges that end in them, a tile has none */}
-                        {!tiled && <g aria-hidden="true" data-dataflow-port-layer>
-                            {scene.boxes.map(box => <DataflowBoxPorts key={box.script.scriptKey} box={box} highlighted={highlighted} config={config} />)}
-                            {scene.inputs.map(box => (
-                                <DataflowInputPorts
-                                    key={box.input.name}
-                                    box={box}
-                                    config={config}
-                                    highlighted={highlighted.length > 0 && highlighted.some(e => e.input === box.input.name)}
-                                />
-                            ))}
-                        </g>}
+                    )}
+                    <g>
+                        {!tiled && scene.boxes.map(box => (
+                            <DataflowBox
+                                config={config}
+                                key={box.script.scriptKey}
+                                box={box}
+                                workbookScripts={workbookScripts}
+                                modifyWorkbookScripts={modifyWorkbookScripts}
+                                scriptConnections={props.scriptConnections}
+                                scriptReferences={scriptReferences.get(box.script.scriptKey) ?? null}
+                                script={scripts[box.script.scriptKey]}
+                                selection={selection?.scriptKey === box.script.scriptKey ? selection : null}
+                                faded={fadedScript(box.script.scriptKey)}
+                                dragging={drag?.node === nodeKeyOfScript(box.script.scriptKey)}
+                                resizing={resize?.scriptKey === box.script.scriptKey}
+                                dependencies={dependencies}
+                                onHandleDown={onHandleDown}
+                                onResizeDown={onResizeDown}
+                                onResizeKey={onResizeKey}
+                                onSelect={setSelection}
+                                onHover={setHover}
+                                onInspect={props.onInspect}
+                                onDelete={deleteScript}
+                                onCreateDownstream={createDownstream}
+                            />
+                        ))}
+                        {!tiled && scene.inputs.map(box => (
+                            <DataflowInputBox
+                                config={config}
+                                key={box.input.name}
+                                box={box}
+                                input={workbookInputs.find(i => i.name === box.input.name) ?? null}
+                                selected={selection?.input === box.input.name}
+                                faded={fadedInput(box.input.name)}
+                                dragging={drag?.node === nodeKeyOfInput(box.input.name)}
+                                busy={busyInputs.has(box.input.name)}
+                                onHandleDown={onInputHandleDown}
+                                onSelect={setSelection}
+                                onHover={setHover}
+                                literalOf={literalOf}
+                                onCommit={applyInput}
+                            />
+                        ))}
                     </g>
+                    {/* The highlighted edges and their badges are drawn on top of the boxes */}
+                    <g className={graphStyles.edgeHighlightLayer} aria-hidden="true" data-dataflow-highlight-layer>
+                        {highlighted.filter(e => !tiled || !e.internal).map(renderHighlight)}
+                        {!tiled && highlighted.filter(e => !e.internal).map(renderBadge)}
+                    </g>
+                    {/* The ports are drawn on top of the highlighted edges that end in them, a tile has none */}
+                    {!tiled && <g aria-hidden="true" data-dataflow-port-layer>
+                        {scene.boxes.map(box => <DataflowBoxPorts key={box.script.scriptKey} box={box} highlighted={highlighted} config={config} />)}
+                        {scene.inputs.map(box => (
+                            <DataflowInputPorts
+                                key={box.input.name}
+                                box={box}
+                                config={config}
+                                highlighted={highlighted.length > 0 && highlighted.some(e => e.input === box.input.name)}
+                            />
+                        ))}
+                    </g>}
                 </svg>
             </div>
             {scene.boxes.length === 0 && (

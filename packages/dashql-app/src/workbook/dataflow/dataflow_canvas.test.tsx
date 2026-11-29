@@ -214,7 +214,8 @@ describe('DataflowCanvas', () => {
         expect(box('other.sql').getAttribute('data-faded')).toBe('true');
         // The edges of the lineage are highlighted, the edge inside the box it reads as well
         expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(2);
-        act(() => container.querySelector('svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+        // A click on the free canvas ends the focus
+        act(() => container.querySelector('[data-testid="dataflow-canvas"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
         expect(container.querySelectorAll('[data-faded]').length).toBe(0);
     });
 
