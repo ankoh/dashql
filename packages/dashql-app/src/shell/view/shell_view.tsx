@@ -11,7 +11,6 @@ import { PromptEditor } from '../../workbook/editor/prompt_editor.js';
 import { DashQLCompletionAbortEffect, DashQLCompletionStartEffect } from '../../workbook/editor/dashql_processor.js';
 import { ReadonlySqlView } from '../../workbook/editor/readonly_sql_view.js';
 import * as styles from './shell_view.module.css';
-import { useOwnedValue } from '@akohn/dashql-react/utils/owned';
 
 /// The entries of the feed that stay at most, the oldest go first
 export const SHELL_FEED_LIMIT = 500;
@@ -84,10 +83,6 @@ export function ShellView(props: ShellViewProps): React.ReactElement {
     const activeQuery = React.useRef<AbortController | null>(null);
     const pendingPrompts = React.useRef<string[]>([]);
     const editorUpdate = React.useRef<dashql.buffers.editor.EditorUpdateT | null>(null);
-
-    // The prompt is a script session on the catalog of the shell, it is no script of a workbook
-    const scriptSession = React.useMemo(() => shell?.core.createScriptSession(shell.catalog) ?? null, [shell]);
-    useOwnedValue(scriptSession, session => session.destroy());
 
     /// Append entries to the feed, returns their ids
     const append = React.useCallback((added: readonly ShellFeedEntryInput[]): number[] => {
@@ -387,7 +382,7 @@ export function ShellView(props: ShellViewProps): React.ReactElement {
                         <div className={styles.prompt_input} data-testid="shell-prompt">
                             <PromptEditor
                                 className={styles.prompt_editor}
-                                scriptSession={scriptSession}
+                                scriptSession={shell.promptSession}
                                 placeholder=""
                                 keywordCase={props.keywordCase}
                                 assist={isCommand ? NO_ASSIST : undefined}

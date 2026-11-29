@@ -1,4 +1,4 @@
-import { DashQL, DashQLCatalog, type Shell, type ShellOperation } from '@akohn/dashql';
+import { DashQL, DashQLCatalog, type DashQLScriptSession, type Shell, type ShellOperation } from '@akohn/dashql';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 
 export enum DashQLShellStatus {
@@ -174,6 +174,9 @@ export class DashQLShell {
     private activeExecution: AbortController | null = null;
     private readonly commands: Map<string, DashQLShellCommand>;
     private readonly settings: DashQLShellSettings;
+    /// The script session of the prompt on the catalog of the shell, the SQL assistance of the prompt. It is no script
+    /// of a workbook and goes with the shell.
+    public readonly promptSession: DashQLScriptSession;
 
     private constructor(
         public readonly core: DashQL,
@@ -193,6 +196,7 @@ export class DashQLShell {
             this.shell = null;
             throw new DashQLShellError(status, 'failed to configure shell commands');
         }
+        this.promptSession = core.createScriptSession(catalog);
     }
 
     static async create(options: DashQLShellOptions): Promise<DashQLShell> {
@@ -510,6 +514,7 @@ export class DashQLShell {
     destroy(): void {
         if (this.shell != null) {
             this.lifecycleAbort.abort();
+            this.promptSession.destroy();
             this.shell.free();
             this.shell = null;
             if (this.ownsCatalog) this.catalog.destroy();
