@@ -138,22 +138,24 @@ function useRotatedProgress(progress: QueryProfileProgress, rotated: boolean, co
         return () => { cancelled = true; };
     }, [rotated, core, coreSetup]);
 
-    const follower = React.useRef<QueryProgressFollower | null>(null);
-    React.useEffect(() => () => {
-        follower.current?.destroy();
-        follower.current = null;
-    }, []);
-    return React.useMemo(() => {
+    // The follower lives with the effect that creates it, StrictMode and an Activity that shows the panel again create
+    // another one instead of leaving the panel on a destroyed one
+    const orientation = progress.structure.read().layoutConfig()?.input()?.orientation()
+        ?? dashql.buffers.profile.ProfileLayoutOrientation.LEFT_TO_RIGHT;
+    const [follower, setFollower] = React.useState<QueryProgressFollower | null>(null);
+    React.useEffect(() => {
         if (!rotated || core == null) {
-            follower.current?.destroy();
-            follower.current = null;
-            return progress;
+            setFollower(null);
+            return;
         }
-        const orientation = progress.structure.read().layoutConfig()?.input()?.orientation()
-            ?? dashql.buffers.profile.ProfileLayoutOrientation.LEFT_TO_RIGHT;
-        follower.current ??= new QueryProgressFollower(core, createProfileLayoutConfig(rotateProfileLayoutOrientation(orientation)));
-        return follower.current.follow(progress) ?? progress;
-    }, [core, progress, rotated]);
+        const created = new QueryProgressFollower(core, createProfileLayoutConfig(rotateProfileLayoutOrientation(orientation)));
+        setFollower(created);
+        return () => created.destroy();
+    }, [core, orientation, rotated]);
+    return React.useMemo(() => {
+        if (!rotated || follower == null) return progress;
+        return follower.follow(progress) ?? progress;
+    }, [follower, progress, rotated]);
 }
 
 /// The profile of a query with the progress of its stages on their contours, once the plan is known
