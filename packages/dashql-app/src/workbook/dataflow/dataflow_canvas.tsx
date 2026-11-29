@@ -13,7 +13,7 @@ import type { ModifyWorkbookScripts, ScriptData, WorkbookScripts } from '@akohn/
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import type { ScriptReferenceReport } from '@akohn/dashql/platform/workbook/script_reference_check';
 import { ScriptEntryHeader } from '../feed/script_entry_header.js';
-import { deriveDataflowGraph, DataflowEdgeKind, INPUT_PORT_SCRIPT_KEY, statementTypeLabel, type DataflowGraph, type DataflowInput, type DataflowScript } from './dataflow_graph.js';
+import { deriveDataflowGraph, DataflowEdgeKind, statementTypeLabel, type DataflowGraph, type DataflowInput, type DataflowScript } from './dataflow_graph.js';
 import { WorkbookInputCard } from '../inputs/workbook_input_card.js';
 import { useApplyWorkbookInput } from '../inputs/use_apply_workbook_input.js';
 import type { WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
@@ -22,7 +22,7 @@ import {
     dataflowLineage,
     dataflowNeighbors,
     dataflowRouteKey,
-    type DataflowNeighbor,
+    type DataflowNode,
     nodeKeyOfInput,
     nodeKeyOfScript,
     type DataflowHint,
@@ -126,15 +126,6 @@ interface ResizedBox {
     chartHeight: number | null;
 }
 
-/// The input or the script of the key of a box (`nodeKeyOfInput`, `nodeKeyOfScript`)
-function inputOfNodeKey(key: string): string | null {
-    return key.startsWith('input:') ? key.slice('input:'.length) : null;
-}
-
-function scriptOfNodeKey(key: string): number {
-    return Number(key.slice('script:'.length));
-}
-
 /// Snap a size to the grid, within its bounds
 function snapSize(value: number, min: number, max: number, grid: number): number {
     return Math.min(max, Math.max(min, Math.round(value / grid) * grid));
@@ -174,7 +165,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const transformRef = React.useRef<ZoomTransform>(zoomIdentity);
     const [selection, setSelection] = React.useState<DataflowSelection | null>(null);
     const [hover, setHover] = React.useState<DataflowSelection | null>(null);
-    const [drag, setDrag] = React.useState<{ node: string; position: Position } | null>(null);
+    const [drag, setDrag] = React.useState<{ node: DataflowNode; position: Position } | null>(null);
     const [resize, setResize] = React.useState<{ scriptKey: number; size: ResizedBox } | null>(null);
     const [arrangeRevision, setArrangeRevision] = React.useState(0);
     // A canvas as narrow as a phone (NARROW_CONTAINER_WIDTH) shows the dense layout: tiles from top to bottom. The layout waits for
@@ -185,8 +176,9 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     // Is the canvas zoomed out so far that the boxes are drawn as tiles?
     const [zoomedOut, setZoomedOut] = React.useState(false);
     const tiled = dense || zoomedOut;
-    // The sheet of a tapped tile of the dense layout, and the script whose result shows over the page
-    const [sheet, setSheet] = React.useState<DataflowNeighbor | null>(null);
+    // Is the sheet of the selection open (a tap on a tile of the dense layout opens it), and the script whose result
+    // shows over the page
+    const [sheetOpen, setSheetOpen] = React.useState(false);
     const [resultOf, setResultOf] = React.useState<number | null>(null);
 
     // Where the layout placed the boxes without `@flow` tags, by script key. The boxes keep these positions while
@@ -197,7 +189,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const placedInputsRef = React.useRef(new Map<string, Position>());
     // A drop or a resize that waits for its layout: the dropped box and where it was dropped, or the resized script
     // and its size. The layout after it is saved.
-    const commitRef = React.useRef<{ node: string; position: Position | null; size: ResizedBox | null } | null>(null);
+    const commitRef = React.useRef<{ node: DataflowNode; position: Position | null; size: ResizedBox | null } | null>(null);
     // Arrange lays out every box anew
     const arrangingRef = React.useRef(false);
     const { apply: applyInput, literalOf, busyInputs } = useApplyWorkbookInput(workbookScripts.workbookId, modifyWorkbookScripts);
@@ -230,13 +222,15 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         };
         const sizeOf = (script: DataflowScript): DataflowBoxSize | null => {
             const flow = scriptOf(script)?.annotations.flowPosition;
-            if (commit?.size != null && commit.node === nodeKeyOfScript(script.scriptKey)) {
+            if (commit?.size != null && commit.node.scriptKey === script.scriptKey) {
                 return { width: commit.size.width, chartHeight: commit.size.chartHeight ?? flow?.height ?? null };
             }
             return flow != null ? { width: flow.width, chartHeight: flow.height } : null;
         };
-        const hintOf = (key: string, last: Position | undefined, saved: Position | null): DataflowHint | null => {
-            if (commit?.position != null && commit.node === key) return { ...commit.position, dropped: true };
+        const hintOf = (node: DataflowNode, last: Position | undefined, saved: Position | null): DataflowHint | null => {
+            if (commit?.position != null && commit.node.scriptKey === node.scriptKey && commit.node.input === node.input) {
+                return { ...commit.position, dropped: true };
+            }
             const at = last ?? saved;
             return at == null ? null : { x: at.x, y: at.y };
         };
@@ -244,9 +238,9 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         const keys = [...graph.scripts.map(script => nodeKeyOfScript(script.scriptKey)), ...graph.inputs.map(input => nodeKeyOfInput(input.name))];
         const input = dataflowLayoutInput(
             graph,
-            script => hintOf(nodeKeyOfScript(script.scriptKey), placed.get(script.scriptKey), tagOf(script)),
+            script => hintOf({ scriptKey: script.scriptKey }, placed.get(script.scriptKey), tagOf(script)),
             chartStatement,
-            input => hintOf(nodeKeyOfInput(input.name), placedInputs.get(input.name), null),
+            input => hintOf({ input: input.name }, placedInputs.get(input.name), null),
             sizeOf,
         );
         // The rows of the dense layout fit the canvas, inside the padding of the fit
@@ -287,7 +281,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             const p = positions[i];
             if (script == null || p == null || s.statements.length === 0) return;
             const flow = script.annotations.flowPosition;
-            const resized = commit.size != null && commit.node === nodeKeyOfScript(s.scriptKey) ? commit.size : null;
+            const resized = commit.size != null && commit.node.scriptKey === s.scriptKey ? commit.size : null;
             const width = resized != null ? resized.width : flow?.width ?? null;
             const height = resized != null ? resized.chartHeight ?? flow?.height ?? null : flow?.height ?? null;
             persistFlowPlacement(script, { x: p.x, y: p.y }, width, height, modifyWorkbookScripts);
@@ -301,9 +295,9 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         if (drag == null && resize == null) return positions;
         const out = positions.slice();
         if (drag != null) {
-            const scriptIndex = graph.scripts.findIndex(s => nodeKeyOfScript(s.scriptKey) === drag.node);
-            const inputIndex = graph.inputs.findIndex(i => nodeKeyOfInput(i.name) === drag.node);
-            const index = scriptIndex >= 0 ? scriptIndex : inputIndex >= 0 ? graph.scripts.length + inputIndex : -1;
+            const { node } = drag;
+            const inputIndex = graph.inputs.findIndex(i => i.name === node.input);
+            const index = node.input == null ? graph.scripts.findIndex(s => s.scriptKey === node.scriptKey) : inputIndex >= 0 ? graph.scripts.length + inputIndex : -1;
             if (index >= 0 && out[index] != null) out[index] = { ...out[index], x: drag.position.x, y: drag.position.y };
         }
         if (resize != null) {
@@ -436,34 +430,23 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     }, []);
 
     // Dragging a box by its header. Moves and the release are followed on the window, the pointer leaves the header.
-    const dragRef = React.useRef<{ node: string; pointerId: number; startX: number; startY: number; origin: Position; position: Position | null } | null>(null);
+    const dragRef = React.useRef<{ node: DataflowNode; pointerId: number; startX: number; startY: number; origin: Position; position: Position | null } | null>(null);
     const finishDragRef = React.useRef<(event: PointerEvent, commit: boolean) => void>(() => {});
     finishDragRef.current = (event: PointerEvent, commit: boolean) => {
         const current = dragRef.current;
         if (current == null || current.pointerId !== event.pointerId) return;
         dragRef.current = null;
         setDrag(null);
-        const input = inputOfNodeKey(current.node);
-        if (input != null) {
-            // An input keeps the position of the drag while the canvas is open
-            if (current.position == null) {
-                if (commit) setSelection({ scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input });
-            } else if (commit) {
-                commitRef.current = { node: current.node, position: current.position, size: null };
-                setArrangeRevision(r => r + 1);
-            }
-            return;
-        }
-        const scriptKey = scriptOfNodeKey(current.node);
+        if (!commit) return;
+        // A release without a move selects the box
         if (current.position == null) {
-            if (commit) setSelection({ scriptKey, statementId: null });
+            setSelection({ node: current.node, statementId: null });
             return;
         }
-        // The layout starts from where the box was dropped, then every box is saved
-        if (commit) {
-            commitRef.current = { node: current.node, position: current.position, size: null };
-            setArrangeRevision(r => r + 1);
-        }
+        // The layout starts from where the box was dropped, then every script box is saved. An input keeps the
+        // position of the drop while the canvas is open.
+        commitRef.current = { node: current.node, position: current.position, size: null };
+        setArrangeRevision(r => r + 1);
     };
     React.useEffect(() => {
         const move = (event: PointerEvent) => {
@@ -491,12 +474,12 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const onHandleDown = React.useCallback((event: React.PointerEvent, box: DataflowSceneBox) => {
         if (event.button !== 0) return;
         event.stopPropagation();
-        dragRef.current = { node: nodeKeyOfScript(box.script.scriptKey), pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { x: box.x, y: box.y }, position: null };
+        dragRef.current = { node: { scriptKey: box.script.scriptKey }, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { x: box.x, y: box.y }, position: null };
     }, []);
     const onInputHandleDown = React.useCallback((event: React.PointerEvent, box: DataflowSceneInput) => {
         if (event.button !== 0) return;
         event.stopPropagation();
-        dragRef.current = { node: nodeKeyOfInput(box.input.name), pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { x: box.x, y: box.y }, position: null };
+        dragRef.current = { node: { input: box.input.name }, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { x: box.x, y: box.y }, position: null };
     }, []);
 
     // Resizing a box by the handle in its bottom right corner: the width of the box and the height of its chart, a box
@@ -504,7 +487,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const resizeRef = React.useRef<{ scriptKey: number; pointerId: number; startX: number; startY: number; origin: ResizedBox; size: ResizedBox } | null>(null);
     // The layout makes room for the new size, then every box is saved with it
     const writeSize = React.useCallback((scriptKey: number, size: ResizedBox) => {
-        commitRef.current = { node: nodeKeyOfScript(scriptKey), position: null, size };
+        commitRef.current = { node: { scriptKey }, position: null, size };
         setArrangeRevision(r => r + 1);
     }, []);
     const finishResizeRef = React.useRef<(event: PointerEvent, commit: boolean) => void>(() => {});
@@ -658,6 +641,13 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     );
     // The inputs as the feed and the dashboard show them, with their warnings
     const workbookInputs = derived?.inputs ?? NO_INPUTS;
+    // A tap on a tile selects it, on the dense layout it also opens the sheet of the selection. The sheet is modal, the
+    // selection changes only from within it while it is open.
+    const selectTile = (node: DataflowNode) => {
+        setSelection({ node, statementId: null });
+        if (dense) setSheetOpen(true);
+    };
+    const sheetNode = selection?.node ?? null;
     return (
         <div
             ref={viewportRef}
@@ -682,7 +672,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 data-dataflow-card={box.script.scriptKey}
                                 data-faded={fadedScript(box.script.scriptKey) || undefined}
                                 // A selected box outlines the whole card, not its header
-                                data-selected={selection?.scriptKey === box.script.scriptKey && selection.statementId == null && selection.input == null}
+                                data-selected={selection?.node.scriptKey === box.script.scriptKey && selection.statementId == null}
                                 x={box.x}
                                 y={box.y}
                                 width={box.width}
@@ -696,7 +686,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 key={`input:${box.input.name}`}
                                 className={styles.card}
                                 data-faded={fadedInput(box.input.name) || undefined}
-                                data-selected={selection?.input === box.input.name}
+                                data-selected={selection?.node.input === box.input.name}
                                 x={box.x}
                                 y={box.y}
                                 width={box.width}
@@ -738,24 +728,17 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                     box={box}
                                     script={scripts[box.script.scriptKey]}
                                     dense={dense}
-                                    selected={selection?.scriptKey === box.script.scriptKey && selection.input == null}
+                                    selected={selection?.node.scriptKey === box.script.scriptKey}
                                     faded={fadedScript(box.script.scriptKey)}
                                     useQueryModel={dependencies.useQueryModel}
-                                    onSelect={() => {
-                                        setSelection({ scriptKey: box.script.scriptKey, statementId: null });
-                                        if (dense) setSheet({ scriptKey: box.script.scriptKey });
-                                    }}
+                                    onSelect={() => selectTile({ scriptKey: box.script.scriptKey })}
                                     onInspect={props.onInspect != null ? () => props.onInspect?.(box.script.scriptKey) : undefined}
                                     onPointerDown={dense ? undefined : event => onHandleDown(event, box)}
-                                    onHover={hovered => setHover(hovered ? { scriptKey: box.script.scriptKey, statementId: null } : null)}
+                                    onHover={hovered => setHover(hovered ? { node: { scriptKey: box.script.scriptKey }, statementId: null } : null)}
                                 />
                             ))}
                             {scene.inputs.map(box => {
                                 const input = workbookInputs.find(i => i.name === box.input.name) ?? null;
-                                const select = () => {
-                                    setSelection({ scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: box.input.name });
-                                    if (dense) setSheet({ input: box.input.name });
-                                };
                                 return (
                                     <DataflowTile
                                         key={box.input.name}
@@ -767,14 +750,14 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                         status={busyInputs.has(box.input.name) ? 'running' : 'idle'}
                                         summary={input?.value ?? box.input.type.sql}
                                         dense={dense}
-                                        selected={selection?.input === box.input.name}
+                                        selected={selection?.node.input === box.input.name}
                                         faded={fadedInput(box.input.name)}
                                         aria-label={`Input :${box.input.name}, ${box.input.type.sql}`}
                                         data-testid="dataflow-input-tile"
                                         data-dataflow-tile={nodeKeyOfInput(box.input.name)}
-                                        onSelect={select}
+                                        onSelect={() => selectTile({ input: box.input.name })}
                                         onPointerDown={dense ? undefined : event => onInputHandleDown(event, box)}
-                                        onHover={hovered => setHover(hovered ? { scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: box.input.name } : null)}
+                                        onHover={hovered => setHover(hovered ? { node: { input: box.input.name }, statementId: null } : null)}
                                     />
                                 );
                             })}
@@ -791,9 +774,9 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 scriptConnections={props.scriptConnections}
                                 scriptReferences={scriptReferences.get(box.script.scriptKey) ?? null}
                                 script={scripts[box.script.scriptKey]}
-                                selection={selection?.scriptKey === box.script.scriptKey ? selection : null}
+                                selection={selection?.node.scriptKey === box.script.scriptKey ? selection : null}
                                 faded={fadedScript(box.script.scriptKey)}
-                                dragging={drag?.node === nodeKeyOfScript(box.script.scriptKey)}
+                                dragging={drag?.node.scriptKey === box.script.scriptKey}
                                 resizing={resize?.scriptKey === box.script.scriptKey}
                                 dependencies={dependencies}
                                 onHandleDown={onHandleDown}
@@ -812,9 +795,9 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 key={box.input.name}
                                 box={box}
                                 input={workbookInputs.find(i => i.name === box.input.name) ?? null}
-                                selected={selection?.input === box.input.name}
+                                selected={selection?.node.input === box.input.name}
                                 faded={fadedInput(box.input.name)}
-                                dragging={drag?.node === nodeKeyOfInput(box.input.name)}
+                                dragging={drag?.node.input === box.input.name}
                                 busy={busyInputs.has(box.input.name)}
                                 onHandleDown={onInputHandleDown}
                                 onSelect={setSelection}
@@ -856,26 +839,21 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                 <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Zoom out" onClick={() => zoomBy(0.8)}><ZoomOutIcon size={12} /></IconButton>
                 <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Fit dataflow" onClick={() => fit(true)}><FitIcon size={12} /></IconButton>
             </ButtonGroup>
-            {dense && sheet != null && (
+            {dense && sheetOpen && sheetNode != null && (
                 <DataflowSheet
-                    node={sheet}
+                    node={sheetNode}
                     scene={scene}
                     workbookId={workbookScripts.workbookId}
                     scripts={scripts}
-                    input={sheet.input != null ? workbookInputs.find(i => i.name === sheet.input) ?? null : null}
-                    busy={sheet.input != null && busyInputs.has(sheet.input)}
+                    input={sheetNode.input != null ? workbookInputs.find(i => i.name === sheetNode.input) ?? null : null}
+                    busy={sheetNode.input != null && busyInputs.has(sheetNode.input)}
                     literalOf={literalOf}
                     onCommitInput={applyInput}
                     dependencies={dependencies}
-                    onSelect={neighbor => {
-                        setSelection(neighbor.input != null
-                            ? { scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: neighbor.input }
-                            : { scriptKey: neighbor.scriptKey, statementId: null });
-                        setSheet(neighbor);
-                    }}
-                    onEdit={props.onInspect != null ? scriptKey => { setSheet(null); props.onInspect?.(scriptKey); } : undefined}
-                    onResult={scriptKey => { setSheet(null); setResultOf(scriptKey); }}
-                    onClose={() => setSheet(null)}
+                    onSelect={node => setSelection({ node, statementId: null })}
+                    onEdit={props.onInspect != null ? scriptKey => { setSheetOpen(false); props.onInspect?.(scriptKey); } : undefined}
+                    onResult={scriptKey => { setSheetOpen(false); setResultOf(scriptKey); }}
+                    onClose={() => setSheetOpen(false)}
                 />
             )}
             {resultOf != null && (
@@ -891,7 +869,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
 
 /// The sheet of a tapped tile: the script or the input with its models, its neighbors on the canvas
 function DataflowSheet(props: {
-    node: DataflowNeighbor;
+    node: DataflowNode;
     scene: ReturnType<typeof buildDataflowScene>;
     workbookId: string;
     scripts: Record<number, ScriptData>;
@@ -900,7 +878,7 @@ function DataflowSheet(props: {
     literalOf: (input: WorkbookInput, value: string) => { literal: string } | { error: string };
     onCommitInput: (name: string, literal: string) => void;
     dependencies: DataflowCanvasDependencies;
-    onSelect: (neighbor: DataflowNeighbor) => void;
+    onSelect: (neighbor: DataflowNode) => void;
     onEdit?: (scriptKey: number) => void;
     onResult: (scriptKey: number) => void;
     onClose: () => void;
@@ -909,11 +887,8 @@ function DataflowSheet(props: {
     const model = props.dependencies.useScriptModel(props.workbookId, node.scriptKey ?? null);
     const script = node.scriptKey != null ? scripts[node.scriptKey] : undefined;
     const query = props.dependencies.useQueryModel(script?.latestQueryId ?? null);
-    const { reads, readBy } = React.useMemo(
-        () => dataflowNeighbors(scene, node.input != null ? { input: node.input } : { scriptKey: node.scriptKey }),
-        [scene, node],
-    );
-    const nameOf = (neighbor: DataflowNeighbor) => {
+    const { reads, readBy } = React.useMemo(() => dataflowNeighbors(scene, node), [scene, node]);
+    const nameOf = (neighbor: DataflowNode) => {
         if (neighbor.input != null) return `:${neighbor.input}`;
         const fileName = scripts[neighbor.scriptKey]?.fileName;
         return fileName != null ? scriptDisplayName(fileName) : String(neighbor.scriptKey);
@@ -1057,7 +1032,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
             data-faded={props.faded || undefined}
             data-dragging={props.dragging || undefined}
             data-resizing={props.resizing || undefined}
-            onPointerEnter={() => props.onHover({ scriptKey, statementId: null })}
+            onPointerEnter={() => props.onHover({ node: { scriptKey }, statementId: null })}
             onPointerLeave={() => props.onHover(null)}
         >
             <rect className={styles.hover_hit} x={box.x} y={box.y} width={box.width} height={box.height} rx={8} ry={8} />
@@ -1071,7 +1046,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                 onDoubleClick={event => { event.stopPropagation(); props.onInspect?.(scriptKey); }}
                 onKeyDown={event => {
                     if (event.key === 'Enter') props.onInspect?.(scriptKey);
-                    else if (event.key === ' ') props.onSelect({ scriptKey, statementId: null });
+                    else if (event.key === ' ') props.onSelect({ node: { scriptKey }, statementId: null });
                     else return;
                     event.preventDefault();
                 }}
@@ -1124,12 +1099,12 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                         role="button"
                         tabIndex={0}
                         aria-label={`${badge} ${row.statement.label}`}
-                        onClick={event => { event.stopPropagation(); props.onSelect({ scriptKey, statementId: id }); }}
+                        onClick={event => { event.stopPropagation(); props.onSelect({ node: { scriptKey }, statementId: id }); }}
                         onDoubleClick={event => { event.stopPropagation(); props.onInspect?.(scriptKey); }}
                         onKeyDown={event => {
                             if (event.key !== 'Enter' && event.key !== ' ') return;
                             event.preventDefault();
-                            props.onSelect({ scriptKey, statementId: id });
+                            props.onSelect({ node: { scriptKey }, statementId: id });
                         }}
                     >
                         <rect className={graphStyles.node_frame} x={box.x + config.rowPadding} y={row.y} width={box.width - 2 * config.rowPadding} height={config.rowHeight} rx={6} ry={6} />
@@ -1266,7 +1241,7 @@ function DataflowInputBox(props: InputBoxProps): React.ReactElement {
     const config = props.config;
     const input: DataflowInput = box.input;
     const name = input.name;
-    const select = () => props.onSelect({ scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: name });
+    const select = () => props.onSelect({ node: { input: name }, statementId: null });
     return (
         <g
             className={styles.box}
@@ -1274,7 +1249,7 @@ function DataflowInputBox(props: InputBoxProps): React.ReactElement {
             data-selected={props.selected}
             data-faded={props.faded || undefined}
             data-dragging={props.dragging || undefined}
-            onPointerEnter={() => props.onHover({ scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: null, input: name })}
+            onPointerEnter={() => props.onHover({ node: { input: name }, statementId: null })}
             onPointerLeave={() => props.onHover(null)}
         >
             <rect className={styles.hover_hit} x={box.x} y={box.y} width={box.width} height={box.height} rx={8} ry={8} />

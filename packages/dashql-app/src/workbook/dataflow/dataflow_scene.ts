@@ -571,20 +571,22 @@ function denseEdges(graph: DataflowGraph, boxes: DataflowSceneBox[], inputs: Dat
     return edges;
 }
 
-/// What is selected on the canvas: a box, or a statement of it, or an input
+/// A node of the canvas: a script by its key, or an input by its name
+export type DataflowNode = { scriptKey: number; input?: undefined } | { input: string; scriptKey?: undefined };
+
+/// What is selected on the canvas: a box or an input, or a statement of a box
 export interface DataflowSelection {
-    scriptKey: number;
+    node: DataflowNode;
+    /// The selected statement of a box, null for the whole box
     statementId: number | null;
-    /// The selected input, the script key is `INPUT_PORT_SCRIPT_KEY` then
-    input?: string;
 }
 
 /// The edges of a selection: of the selected statement, or of every statement of the selected box, or of the input
 export function selectedEdges(scene: DataflowScene, selection: DataflowSelection | null): DataflowSceneEdge[] {
     if (selection == null) return [];
-    if (selection.input != null) return scene.edges.filter(edge => edge.input === selection.input);
-    const touches = (port: DataflowPort) => port.scriptKey === selection.scriptKey
-        && (selection.statementId == null || port.statementId === selection.statementId);
+    const { node, statementId } = selection;
+    if (node.input != null) return scene.edges.filter(edge => edge.input === node.input);
+    const touches = (port: DataflowPort) => port.scriptKey === node.scriptKey && (statementId == null || port.statementId === statementId);
     return scene.edges.filter(edge => touches(edge.from) || touches(edge.to));
 }
 
@@ -599,13 +601,14 @@ export interface DataflowLineage {
 
 export function dataflowLineage(scene: DataflowScene, selection: DataflowSelection | null): DataflowLineage | null {
     if (selection == null) return null;
+    const { node, statementId } = selection;
     const sourceOf = (edge: DataflowSceneEdge) => (edge.input != null ? `:${edge.input}` : `${edge.from.scriptKey}.${edge.from.statementId}`);
     const targetOf = (edge: DataflowSceneEdge) => `${edge.to.scriptKey}.${edge.to.statementId}`;
-    const selected = (port: string) => (selection.input != null
-        ? port === `:${selection.input}`
-        : selection.statementId != null
-          ? port === `${selection.scriptKey}.${selection.statementId}`
-          : port.startsWith(`${selection.scriptKey}.`));
+    const selected = (port: string) => (node.input != null
+        ? port === `:${node.input}`
+        : statementId != null
+          ? port === `${node.scriptKey}.${statementId}`
+          : port.startsWith(`${node.scriptKey}.`));
     const edges = new Set<DataflowSceneEdge>();
     const reached = new Set<string>();
     // Downstream along the edges, then upstream against them, until nothing new is reached
@@ -629,8 +632,8 @@ export function dataflowLineage(scene: DataflowScene, selection: DataflowSelecti
     }
     const scripts = new Set<number>();
     const inputs = new Set<string>();
-    if (selection.input != null) inputs.add(selection.input);
-    else scripts.add(selection.scriptKey);
+    if (node.input != null) inputs.add(node.input);
+    else scripts.add(node.scriptKey);
     for (const port of reached) {
         if (port.startsWith(':')) inputs.add(port.slice(1));
         else scripts.add(Number(port.slice(0, port.indexOf('.'))));
@@ -641,18 +644,15 @@ export function dataflowLineage(scene: DataflowScene, selection: DataflowSelecti
 /// The neighbors of a script or an input on the canvas: the scripts and inputs that it reads directly and the scripts
 /// that read it, in the order of the edges, each once
 export interface DataflowNeighbors {
-    reads: DataflowNeighbor[];
-    readBy: DataflowNeighbor[];
+    reads: DataflowNode[];
+    readBy: DataflowNode[];
 }
 
-/// A script by its key, or an input by its name
-export type DataflowNeighbor = { scriptKey: number; input?: undefined } | { input: string; scriptKey?: undefined };
-
-export function dataflowNeighbors(scene: DataflowScene, node: { scriptKey: number } | { input: string }): DataflowNeighbors {
-    const reads: DataflowNeighbor[] = [];
-    const readBy: DataflowNeighbor[] = [];
+export function dataflowNeighbors(scene: DataflowScene, node: DataflowNode): DataflowNeighbors {
+    const reads: DataflowNode[] = [];
+    const readBy: DataflowNode[] = [];
     const seen = new Set<string>();
-    const add = (list: DataflowNeighbor[], neighbor: DataflowNeighbor, side: string) => {
+    const add = (list: DataflowNode[], neighbor: DataflowNode, side: string) => {
         const key = `${side}${neighbor.input != null ? `:${neighbor.input}` : neighbor.scriptKey}`;
         if (seen.has(key)) return;
         seen.add(key);
@@ -660,8 +660,8 @@ export function dataflowNeighbors(scene: DataflowScene, node: { scriptKey: numbe
     };
     for (const edge of scene.edges) {
         if (edge.internal) continue;
-        const fromThis = 'input' in node ? edge.input === node.input : edge.input == null && edge.from.scriptKey === node.scriptKey;
-        const toThis = 'scriptKey' in node && edge.to.scriptKey === node.scriptKey;
+        const fromThis = node.input != null ? edge.input === node.input : edge.input == null && edge.from.scriptKey === node.scriptKey;
+        const toThis = node.scriptKey != null && edge.to.scriptKey === node.scriptKey;
         if (fromThis) add(readBy, { scriptKey: edge.to.scriptKey }, '>');
         if (toThis) add(reads, edge.input != null ? { input: edge.input } : { scriptKey: edge.from.scriptKey }, '<');
     }

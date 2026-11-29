@@ -200,8 +200,8 @@ describe('dataflow scene', () => {
 
     it('selects the edges of a statement or of a box', () => {
         const scene = buildDataflowScene(GRAPH, POSITIONS, () => null, config);
-        expect(selectedEdges(scene, { scriptKey: 1, statementId: 0 }).map(e => e.key)).toEqual(['a']);
-        expect(selectedEdges(scene, { scriptKey: 1, statementId: null }).map(e => e.key)).toEqual(['a', 'b']);
+        expect(selectedEdges(scene, { node: { scriptKey: 1 }, statementId: 0 }).map(e => e.key)).toEqual(['a']);
+        expect(selectedEdges(scene, { node: { scriptKey: 1 }, statementId: null }).map(e => e.key)).toEqual(['a', 'b']);
         expect(selectedEdges(scene, null)).toEqual([]);
     });
 
@@ -223,13 +223,13 @@ describe('dataflow scene', () => {
         const scene = buildDataflowScene(graph, positions, () => null, config);
         const keys = (s: ReturnType<typeof dataflowLineage>) => [[...s!.edges].map(e => e.key).sort(), [...s!.scripts].sort(), [...s!.inputs]];
         // A box reads what its statements read and is read by what reads them, through other boxes too
-        expect(keys(dataflowLineage(scene, { scriptKey: 2, statementId: null }))).toEqual([['a', 'b', 'c'], [1, 2, 3], []]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 2 }, statementId: null }))).toEqual([['a', 'b', 'c'], [1, 2, 3], []]);
         // The input reaches what reads it, 3 reads the input and what 2 hands it
-        expect(keys(dataflowLineage(scene, { scriptKey: -1, statementId: null, input: 'min' }))).toEqual([['i'], [3], ['min']]);
-        expect(keys(dataflowLineage(scene, { scriptKey: 3, statementId: null }))).toEqual([['a', 'b', 'c', 'i'], [1, 2, 3], ['min']]);
+        expect(keys(dataflowLineage(scene, { node: { input: 'min' }, statementId: null }))).toEqual([['i'], [3], ['min']]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 3 }, statementId: null }))).toEqual([['a', 'b', 'c', 'i'], [1, 2, 3], ['min']]);
         // A statement follows only its own edges: 1.1 reads 1.0 but not what 1.0 hands to 4
-        expect(keys(dataflowLineage(scene, { scriptKey: 1, statementId: 1 }))).toEqual([['a', 'b', 'c'], [1, 2, 3], []]);
-        expect(keys(dataflowLineage(scene, { scriptKey: 5, statementId: null }))).toEqual([[], [5], []]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 1 }, statementId: 1 }))).toEqual([['a', 'b', 'c'], [1, 2, 3], []]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 5 }, statementId: null }))).toEqual([[], [5], []]);
         expect(dataflowLineage(scene, null)).toBeNull();
         // The neighbors of a script: what it reads directly and what reads it, each once
         expect(dataflowNeighbors(scene, { scriptKey: 3 })).toEqual({ reads: [{ scriptKey: 2 }, { input: 'min' }], readBy: [] });
@@ -269,7 +269,7 @@ describe('dataflow scene', () => {
         };
         const tile = (y: number) => ({ x: 0, y, width: config.tileWidth, height: config.tileHeight, rows: [0, 0] });
         const scene = buildDataflowScene(graph, [tile(104), tile(208), tile(0)], () => null, config, null, true);
-        const lineage = dataflowLineage(scene, { scriptKey: 3, statementId: null });
+        const lineage = dataflowLineage(scene, { node: { scriptKey: 3 }, statementId: null });
         expect([...lineage!.scripts].sort()).toEqual([1, 2, 3]);
         expect([...lineage!.edges].map(e => e.key).sort()).toEqual(['a', 'b', 'c']);
     });
@@ -293,9 +293,9 @@ describe('dataflow scene', () => {
         const edge = scene.edges.find(e => e.key === 'i')!;
         expect(start(edge.path)).toEqual([outX(positions[2]), portY(200, 40)]);
         expect(scene.boxes[1].rows[0].input).toBe(true);
-        expect(selectedEdges(scene, { scriptKey: -1, statementId: null, input: 'min' }).map(e => e.key)).toEqual(['i']);
+        expect(selectedEdges(scene, { node: { input: 'min' }, statementId: null }).map(e => e.key)).toEqual(['i']);
         // A selected script highlights the edges of its inputs
-        expect(selectedEdges(scene, { scriptKey: 2, statementId: null }).map(e => e.key)).toEqual(['b', 'i']);
+        expect(selectedEdges(scene, { node: { scriptKey: 2 }, statementId: null }).map(e => e.key)).toEqual(['b', 'i']);
     });
 
     it('curves a fan-out into its consumers after a trunk with one badge', () => {

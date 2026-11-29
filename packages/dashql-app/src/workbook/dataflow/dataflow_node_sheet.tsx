@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { Sheet } from '@akohn/dashql-react/components/sheet';
-import type { DataflowNeighbor } from './dataflow_scene.js';
+import type { DataflowNode } from './dataflow_scene.js';
 import type { DataflowTileStatus } from './dataflow_tile.js';
 import * as styles from './dataflow_node_sheet.module.css';
 
@@ -26,12 +26,12 @@ export interface DataflowNodeSheetProps {
     summary: React.ReactNode;
     /// The value of an input, its card
     value?: React.ReactNode;
-    reads: DataflowNeighbor[];
-    readBy: DataflowNeighbor[];
+    reads: DataflowNode[];
+    readBy: DataflowNode[];
     /// The name of a neighbor
-    nameOf: (neighbor: DataflowNeighbor) => string;
+    nameOf: (neighbor: DataflowNode) => string;
     /// Move the selection to a neighbor
-    onSelect: (neighbor: DataflowNeighbor) => void;
+    onSelect: (neighbor: DataflowNode) => void;
     /// Open the script in the editor, run it, show its result; absent for an input, a result absent without one
     onEdit?: () => void;
     onRun?: () => void;
@@ -42,7 +42,7 @@ export interface DataflowNodeSheetProps {
 }
 
 export function DataflowNodeSheet(props: DataflowNodeSheetProps): React.ReactElement {
-    const neighbors = (label: string, list: DataflowNeighbor[], testId: string) => (
+    const neighbors = (label: string, list: DataflowNode[], testId: string) => (
         <section className={styles.section} aria-label={label}>
             <h3 className={styles.heading}>{label}</h3>
             {list.length === 0
