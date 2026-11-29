@@ -21,7 +21,7 @@ import {
     flattenWorkbookTree,
     folderAt,
 } from './workbook_tree.js';
-import { type FileStamp } from '../native_fs.js';
+import { type FileStamp } from '../file_system.js';
 import { NativeStorageBackend } from './native_storage_backend.js';
 import { type WorkbookLocation, locationFromEntry } from './workbook_locator.js';
 import { copyWorkbook, verifyWorkbook } from './workbook_transfer.js';

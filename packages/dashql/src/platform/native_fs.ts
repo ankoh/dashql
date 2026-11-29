@@ -1,15 +1,10 @@
 import type { FileSystem } from './file_system.js';
 
-export type { FileStamp } from './file_system.js';
-
-/// The file system of the desktop app, the preload script of the Electron app exposes it as dashqlHost.fs.
-/// The global declaration of the bridge in packages/dashql-app/types/host.d.ts refers to this type.
-export type NativeFsBridge = FileSystem;
-
-function bridge(): NativeFsBridge {
-    const electron = (globalThis as { dashqlHost?: { fs: NativeFsBridge } }).dashqlHost;
-    if (electron === undefined) throw new Error('Electron filesystem bridge is unavailable');
-    return electron.fs;
+/// The file system of the host bridge, dashqlHost.fs of the Electron preload and of the Tauri bridge
+function bridge(): FileSystem {
+    const host = (globalThis as { dashqlHost?: { fs: FileSystem } }).dashqlHost;
+    if (host === undefined) throw new Error('The file system of the desktop app is unavailable');
+    return host.fs;
 }
 
 /// The file system of the desktop app. It finds the bridge when it is used, not when it is created.

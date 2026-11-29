@@ -5,9 +5,6 @@ interface DashQLStartupResult {
     status: 'failed' | 'ready';
 }
 
-/// The size and modification time of a file, they change whenever the file is written
-type DashQLFileStamp = import('@akohn/dashql/platform/native_fs').FileStamp;
-
 /// The bridge that the host of the app (the Electron preload script, the Tauri host) installs as `globalThis.dashqlHost`.
 /// A host leaves out the members it lacks (iOS will lack `agent`, `oauthLoopback`, `openDirectory` and `updates`), the
 /// page hides the feature or takes the path of the web app.
@@ -20,7 +17,7 @@ interface DashQLHostBridge {
     claimWorkbookFolder(path: string): Promise<boolean>;
     confirm(options: {message: string; title: string}): Promise<boolean>;
     /// The file system, see packages/dashql/src/platform/native_fs.ts
-    fs: import('@akohn/dashql/platform/native_fs').NativeFsBridge;
+    fs: import('@akohn/dashql/platform/file_system').FileSystem;
     getInitialDeepLinks(): Promise<Array<{type: "event" | "workbook" | "zip"; value: string}>>;
     /// The handoff folder of the Electron host, the page writes its storage into it before it installs the Tauri app
     /// (docs/wip/tauri_migration.md, phase 3)
