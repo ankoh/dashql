@@ -399,7 +399,7 @@ describe('The imports and exports of the runtime', () => {
 });
 
 /// A runtime over the storage of `createRuntime` that moves workbooks into folders of the test, a storage in memory
-/// each, and records the entries it routes and the files it deletes
+/// each, and records the folders it registers
 function relocatingRuntime() {
     const test = createRuntime();
     const folders = new Map<string, MemoryStorage>();
@@ -407,21 +407,17 @@ function relocatingRuntime() {
         if (!folders.has(dir)) folders.set(dir, new MemoryStorage());
         return folders.get(dir)!;
     };
-    const entries: unknown[] = [];
-    const deleted: unknown[][] = [];
-    const { upsertWorkbookEntry, deleteWorkbookFiles } = test.storage;
+    const registered: string[][] = [];
+    const { deleteWorkbookFiles } = test.storage;
     Object.assign(test.storage, {
         folderStorage,
-        upsertWorkbookEntry: async (entry: unknown) => {
-            entries.push(entry);
-            await upsertWorkbookEntry(entry);
-        },
-        deleteWorkbookFiles: async (workbookId: string, options?: unknown) => {
-            deleted.push([workbookId, options]);
+        // The storage routes the workbook to the folder, its files go and its results stay
+        registerNativeWorkbook: async (dir: string, workbookId: string) => {
+            registered.push([dir, workbookId]);
             await deleteWorkbookFiles(workbookId);
         },
     });
-    return { ...test, folderStorage, entries, deleted };
+    return { ...test, folderStorage, registered };
 }
 
 describe('The copies of stored workbooks', () => {
@@ -459,22 +455,21 @@ describe('The copies of stored workbooks', () => {
     });
 
     it('move a workbook into a native folder, the stored results stay', async () => {
-        const { runtime, storage, folderStorage, entries, deleted } = relocatingRuntime();
+        const { runtime, storage, folderStorage, registered } = relocatingRuntime();
         await runtime.relocateWorkbook(WB, '/Users/me/sales');
         const folder = folderStorage('/Users/me/sales');
         expect(folder.workbooks.get(WB)).toMatchObject({ workbookId: WB, name: 'Sales', scripts: [{ name: 'a.sql', connectionId: CONNECTION }] });
         expect(folder.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 1']]));
         expect(folder.dataFiles.get(WB)).toEqual(new Map([['data.parquet', new Uint8Array([1, 2, 3])]]));
-        // The workbook tree routes the workbook to the folder, then its files go and its results stay
-        expect(entries).toEqual([{ path: WB, storageType: 'native', nativePath: '/Users/me/sales' }]);
-        expect(deleted).toEqual([[WB, { keepResults: true }]]);
+        // The workbook tree routes the workbook to the folder, then its files go
+        expect(registered).toEqual([['/Users/me/sales', WB]]);
         expect(storage.workbooks.has(WB)).toBe(false);
         expect(storage.order).toEqual([WB]);
         runtime.free();
     });
 
     it('keep a workbook whose copy in the folder does not verify', async () => {
-        const { runtime, storage, folderStorage, entries, deleted } = relocatingRuntime();
+        const { runtime, storage, folderStorage, registered } = relocatingRuntime();
         // The folder holds another text of the script than was written
         const folder = folderStorage('/Users/me/sales');
         const saveScript = folder.saveScript;
@@ -482,19 +477,18 @@ describe('The copies of stored workbooks', () => {
         await expect(runtime.relocateWorkbook(WB, '/Users/me/sales')).rejects.toThrow(
             /verification failed.*the text of the script a\.sql differs, the workbook keeps its files in OPFS/,
         );
-        expect(entries).toEqual([]);
-        expect(deleted).toEqual([]);
+        expect(registered).toEqual([]);
         expect(storage.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 1']]));
         expect(storage.dataFiles.get(WB)).toEqual(new Map([['data.parquet', new Uint8Array([1, 2, 3])]]));
         runtime.free();
     });
 
     it('move only a workbook of the origin private file system', async () => {
-        const { runtime, storage, folderStorage, entries } = relocatingRuntime();
+        const { runtime, storage, folderStorage, registered } = relocatingRuntime();
         storage.listWorkbooks = async () => [{ path: WB, storageType: 'native', nativePath: '/Users/me/old' }];
         await expect(runtime.relocateWorkbook(WB, '/Users/me/sales')).rejects.toThrow(`Workbook ${WB} is not an OPFS workbook`);
         expect(folderStorage('/Users/me/sales').workbooks.size).toBe(0);
-        expect(entries).toEqual([]);
+        expect(registered).toEqual([]);
         runtime.free();
     });
 });

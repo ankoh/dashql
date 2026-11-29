@@ -747,12 +747,8 @@ impl Imports {
         if let Err(error) = writer.verify(&bundle, &workbook_id).await {
             return Err(HostError::new(format!("{}, the workbook keeps its files in OPFS", error.message())));
         }
-        // The entry keeps the place of the workbook in the tree
-        let entry =
-            object(&[("path", text(&workbook_id)), ("storageType", text("native")), ("nativePath", text(&dir))]);
-        self.platform.storage_await("upsertWorkbookEntry", &[entry]).await?;
-        let keep_results = object(&[("keepResults", JsValue::TRUE)]);
-        self.platform.storage_await("deleteWorkbookFiles", &[text(&workbook_id), keep_results]).await?;
+        // The entry keeps the place of the workbook in the tree, the files in OPFS go and the stored results stay
+        self.platform.storage_await("registerNativeWorkbook", &[text(&dir), text(&workbook_id)]).await?;
         self.log(LogLevel::Info, "Moved a workbook to a native folder", &[("workbookId", &workbook_id), ("dir", &dir)]);
         Ok(())
     }
