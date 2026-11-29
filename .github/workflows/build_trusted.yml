@@ -312,7 +312,9 @@ jobs:
                     //packages/dashql-tauri:agent_app_test \
                     --test_output=errors
 
+            # The channel dev has no Electron app (publish.yml), the job tests Electron and Tauri on dev too
             - name: Build Electron arm64 packages
+              if: inputs.npm_tag != 'dev'
               shell: bash
               env:
                   CSC_LINK: ${{ inputs.signed && secrets.MACOS_DEVELOPER_ID_APPLICATION_BASE64 || '' }}
@@ -335,6 +337,7 @@ jobs:
                       //packages/dashql-native:mac_package_arm64
 
             - name: Upload Electron arm64 packages
+              if: inputs.npm_tag != 'dev'
               uses: actions/upload-artifact@v7
               with:
                 name: dashql_macos_electron_arm64
@@ -508,8 +511,10 @@ jobs:
                 if-no-files-found: error
                 retention-days: 7
 
+    # The channel dev has no Electron app (publish.yml)
     macos_electron_x86_64:
         name: macOS Electron x86_64
+        if: inputs.npm_tag != 'dev'
         runs-on: macos-26
         needs: [version, core_wasm_release]
         env:

@@ -15,7 +15,7 @@ jobs:
             commit: ${{ github.sha }}
             npm_tag: dev
             # The Tauri host is signed and has the feed of its updater, it is DashQL Dev (bazel/versioning.bzl,
-            # packages/dashql-tauri/src/edition.rs). The Electron packages are built and uploaded, publish skips them
+            # packages/dashql-tauri/src/edition.rs). The Electron packages are not built, dev has no Electron app
             signed: true
         secrets: inherit
 
