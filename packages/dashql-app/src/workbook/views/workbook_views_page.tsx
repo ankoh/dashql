@@ -282,8 +282,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // another view and the rows of the hidden feed stay where they are
     const [feedInsets, setFeedInsets] = React.useState<WorkbookFeedInsets | undefined>(undefined);
     const [promptHeight, setPromptHeight] = React.useState(0);
-    const feedBottomInset = React.useRef(promptHeight);
-    if (promptPlacement === WorkbookPromptPlacement.Feed) feedBottomInset.current = promptHeight;
+    const [feedBottomInset, setFeedBottomInset] = React.useState(promptHeight);
+    if (promptPlacement === WorkbookPromptPlacement.Feed && feedBottomInset !== promptHeight) setFeedBottomInset(promptHeight);
     // Over the dashboard and the dataflow the prompt covers their bottom, the last card scrolls clear of it and a
     // revealed box stays above it. The stylesheet has the space of the bar until the prompt is measured.
     const overlayInset = promptPlacement === WorkbookPromptPlacement.Overlay ? promptHeight : 0;
@@ -338,7 +338,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                                 active: feedActive,
                                 revealRequest,
                                 attachRef,
-                                bottomInset: feedBottomInset.current,
+                                bottomInset: feedBottomInset,
                                 promptRef,
                                 handleRef: feedRef,
                                 onInsets: setFeedInsets,
