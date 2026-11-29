@@ -20,7 +20,7 @@ import { WorkbookDataCard } from '../feed/workbook_data_card.js';
 import { WorkbookInputStrip } from '../inputs/workbook_input_strip.js';
 import { createScriptAction } from '../scripts/script_creation.js';
 import { ScriptEditor } from '../scripts/script_editor.js';
-import { deleteScript, useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
+import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
 import { StageSection } from '../stage_section.js';
 import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { ConsoleLayout, type ConsoleTab } from './console_layout.js';
@@ -78,9 +78,6 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
         focusScript.current = null;
         editorView.focus();
     }, [editorView, scriptKey]);
-    const removeScript = React.useCallback((script: { fileName: string }) => {
-        deleteScript(selection, workbookScripts, modifyWorkbookScripts, script.fileName);
-    }, [selection, workbookScripts, modifyWorkbookScripts]);
 
     return (
         <ConsoleLayout
@@ -100,7 +97,6 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
                         scriptConnections={scriptConnections}
                         scriptReferences={references}
                         editorView={editorView}
-                        onDelete={removeScript}
                         // The script runs from the bar of the workbook, with what it needs
                         execute={false}
                         className={styles.header}
