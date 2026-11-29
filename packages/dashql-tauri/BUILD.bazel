@@ -334,37 +334,21 @@ rust_binary(
     deps = [":update_signing"],
 )
 
-# The readers of the output of the harnesses of the agents (agent/readers.rs), without the processes
-rust_library(
-    name = "agent_readers",
-    srcs = ["agent/readers.rs"],
-    crate_root = "agent/readers.rs",
-    edition = "2021",
-    lint_config = "//bazel:rust_safety_lints",
-    deps = ["@crates//:serde_json"],
-)
-
-rust_test(
-    name = "agent_readers_test",
-    size = "small",
-    crate = ":agent_readers",
-)
-
 # The agents of the app without Tauri (agent/lib.rs): the server of the calls of the `dashql` commands, the runs of
-# the harnesses, the turns and the folders of the workbooks
+# the harnesses and the readers of their output, the turns and the folders of the workbooks
 rust_library(
     name = "agent_host",
     srcs = [
         "agent/harness.rs",
         "agent/host.rs",
         "agent/lib.rs",
+        "agent/readers.rs",
         "agent/server.rs",
     ],
     crate_root = "agent/lib.rs",
     edition = "2021",
     lint_config = "//bazel:rust_safety_lints",
     deps = [
-        ":agent_readers",
         "@crates//:bytes",
         "@crates//:http-body-util",
         "@crates//:hyper",
@@ -407,7 +391,6 @@ rust_test(
     env = {"DASHQL_CLI": "$(rootpath //packages/dashql-cli:dashql)"},
     deps = [
         ":agent_host",
-        ":agent_readers",
         "@crates//:serde_json",
         "@crates//:tokio",
     ],
@@ -500,19 +483,24 @@ sh_binary(
     target_compatible_with = ["@platforms//os:macos"],
 )
 
-# Clippy with the safety lints, see //bazel:rust_safety.bzl
+# Clippy with the safety lints, see //bazel:rust_safety.bzl: the crates that build on Linux too, and the app
 rust_safety_test(
     name = "clippy_test",
-    target_compatible_with = _APPLE_ONLY,
     deps = [
         ":agent_driver",
         ":agent_host",
-        ":agent_readers",
+        ":sign_update",
+        ":update_signing",
+    ],
+)
+
+rust_safety_test(
+    name = "app_clippy_test",
+    target_compatible_with = _APPLE_ONLY,
+    deps = [
         ":app",
         ":lib",
         ":lib_test_switches",
-        ":sign_update",
-        ":update_signing",
     ],
 )
 

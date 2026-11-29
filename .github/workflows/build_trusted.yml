@@ -305,13 +305,13 @@ jobs:
                     //packages/dashql-tauri:test \
                     //packages/dashql-tauri:test_switches_test \
                     //packages/dashql-tauri:clippy_test \
+                    //packages/dashql-tauri:app_clippy_test \
                     //packages/dashql-tauri:rustfmt_test \
                     //packages/dashql-tauri:startup_smoke_test \
                     //packages/dashql-tauri:trust_attack_test \
                     //packages/dashql-tauri:lifecycle_test \
                     //packages/dashql-tauri:updates_test \
                     //packages/dashql-tauri:update_signing_test \
-                    //packages/dashql-tauri:agent_readers_test \
                     //packages/dashql-tauri:agent_host_unit_test \
                     //packages/dashql-tauri:agent_host_test \
                     //packages/dashql-tauri:agent_app_test \

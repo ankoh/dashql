@@ -6,11 +6,12 @@
 //! - server.rs: the loopback server of the calls of the `dashql` commands
 //! - harness.rs: the programs, arguments and processes of the harnesses
 //! - host.rs: the turns, the folders of the workbooks, the conversations
-//! - readers.rs, a crate of its own: the output of the harnesses
+//! - readers.rs: the output of the harnesses
 
 pub mod harness;
 mod host;
+pub mod readers;
 pub mod server;
 
-pub use agent_readers::{AgentEvent, Harness};
 pub use host::{AgentCall, AgentHost, AgentHostOptions, AgentPage, AgentQuestion, FileKind};
+pub use readers::{AgentEvent, Harness};

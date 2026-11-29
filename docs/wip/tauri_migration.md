@@ -50,14 +50,15 @@ Rules of the work:
   a zip for Squirrel.Mac (phase 3) and the `.app.tar.gz` of the updater. With `MACOS_UPDATE_SIGNING_KEY` it adds the
   `.sig` and the `latest.json` of the channel, one entry `darwin-universal`. `:sign_update` (signing/) makes the key
   and signs, in the format of `tauri signer`.
-- **Phase 2, done:** `agent`. `agent/` is the Rust port of `src/agent/` of Electron without Tauri: `readers.rs` (crate
-  `agent_readers`), `server.rs` (the `/v1/call` server: the token, 16 MiB, 401, 409, 413), `harness.rs` (one process
-  group per run, SIGTERM then SIGKILL after 3 s, the `PATH` of the login shell) and `host.rs` (the turns, the folders,
-  the conversations), with the tests of Electron ported (`:agent_readers_test`, `:agent_host_unit_test`,
-  `:agent_host_test` against the real `dashql`). `src/agent.rs` binds it to the page: `agent.attach` gives the Channel
-  of the events and calls, `agent.writeFile` goes over the bytes route; a page that loads again and the quit stop its
-  turns. The app gets `dashql` from `Resources/bin/dashql` or `--dashql-cli=` (`:run`, `:run_dev`). `:agent_app_test`
-  asks in the real app through the bridge, the agent provider of the page answers the call of `dashql`.
+- **Phase 2, done:** `agent`. `agent/` is the Rust port of `src/agent/` of Electron without Tauri, the crate
+  `agent_host`: `readers.rs`, `server.rs` (the `/v1/call` server: the token, 16 MiB, 401, 409, 413), `harness.rs` (one
+  process group per run, SIGTERM then SIGKILL after 3 s, the `PATH` of the login shell) and `host.rs` (the turns, the
+  folders, the conversations), with the tests of Electron ported (`:agent_host_unit_test`, `:agent_host_test` against
+  the real `dashql`) and Clippy on Linux (`:clippy_test`). `src/agent.rs` binds it to the page: `agent.attach` gives
+  the Channel of the events and calls, `agent.writeFile` goes over the bytes route; a page that loads again and the
+  quit stop its turns. The app gets `dashql` from `Resources/bin/dashql` or `--dashql-cli=` (`:run`, `:run_dev`).
+  `:agent_app_test` asks in the real app through the bridge, the agent provider of the page answers the call of
+  `dashql`.
   `//tests/agents` runs against both hosts: `:agent_driver` is the Rust host over stdio, `*_tauri` the tests on it.
   `codex_sandbox_test_tauri` passes like the Electron one; both `claude_code_sandbox_test`s time out on this Mac, whose
   managed settings of Claude Code force Bedrock over the `ANTHROPIC_BASE_URL` of the fake model.

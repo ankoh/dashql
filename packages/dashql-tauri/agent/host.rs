@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use agent_readers::{is_plumbing_step, AgentEvent, Harness, ReaderSink};
+use crate::readers::{is_plumbing_step, AgentEvent, Harness, ReaderSink};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use tokio::sync::watch;

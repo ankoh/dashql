@@ -10,9 +10,9 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use agent_host::harness::{resolve_login_shell_path, resolve_program, spawn_harness, HarnessSpawn, RunOutcome};
+use agent_host::readers::ReaderSink;
 use agent_host::server::{AgentServer, CallHandler, CallPart, CallRequest, CallWriter, MAX_CALL_BYTES};
 use agent_host::{AgentCall, AgentEvent, AgentHost, AgentHostOptions, AgentPage, AgentQuestion, Harness};
-use agent_readers::ReaderSink;
 use serde_json::{json, Value};
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);

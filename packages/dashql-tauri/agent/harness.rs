@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use agent_readers::{create_reader, Harness, HarnessReader, ReaderSink};
+use crate::readers::{create_reader, Harness, HarnessReader, ReaderSink};
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 use tokio::sync::watch;

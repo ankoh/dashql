@@ -127,7 +127,7 @@ bazel test //...
 | `//packages/dashql/test/browser:all` | The tests of the bindings in Chromium, Firefox and WebKit, and the bindings of the package on npm with a browser worker |
 | `//tests/hyper:smoke_test` | Native Tableau Hyper API integration test |
 | `//packages/dashql-native:test` | Electron host unit tests |
-| `//packages/dashql-tauri:test` | Tauri host unit tests: the pin decision, the paths and headers of the loopback server, the file system, deep links, the flushes; `:test_switches_test` with the switches of the tests; `:clippy_test`, `:rustfmt_test` |
+| `//packages/dashql-tauri:test` | Tauri host unit tests: the pin decision, the paths and headers of the loopback server, the file system, deep links, the flushes; `:test_switches_test` with the switches of the tests; `:clippy_test` (the crates that build on Linux too: the agents, the signing of the updates), `:app_clippy_test` (the app, macOS), `:rustfmt_test` |
 | `//packages/dashql-tauri:startup_smoke_test` | The Tauri app (macOS) loads the native bundle from `https://127.0.0.1:47823` and the page reports ready |
 | `//packages/dashql-tauri:trust_attack_test` | The pin: a wrong pin loads nothing, a rogue server swapped onto the port mid-session gets no request (macOS, uses port 47823, don't run it beside another app on it) |
 | `//packages/dashql-tauri:lifecycle_test` | The page writes its changes before the window closes and before Cmd+Q quits, the app outlives its window and opens it again (macOS, port 47823) |
