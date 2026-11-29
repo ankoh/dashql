@@ -89,6 +89,14 @@
     inset: 0;
 }
 
+/* A compact window shows the card below the dark chrome with the corners of the bar of the workbook it replaces, it
+   meets the bottom of the window */
+@media only screen and (max-width: 839px) {
+    .page {
+        border-radius: var(--border_radius) var(--border_radius) 0 0;
+    }
+}
+
 /* Hidden instead of removed, the terminal keeps its size */
 .shell_hidden {
     visibility: hidden;

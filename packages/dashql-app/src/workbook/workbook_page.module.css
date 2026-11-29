@@ -24,10 +24,11 @@
         visibility: visible;
         pointer-events: auto;
     }
-    /* The shell draws on the dark backdrop of the window, the workbook below it would show through */
+    /* The shell draws on the dark backdrop of the window, the workbook below it would show through. The layer stays
+       square and covers the workbook completely, the card of the shells rounds itself: equal rounded corners on top of
+       each other let the antialiased edge of the light bar below shine through. */
     .page[data-shell] > .shell_view {
         top: var(--nav_bar_top_height);
-        border-radius: var(--border_radius) var(--border_radius) 0 0;
         background: var(--chrome_bg_100);
     }
 }
