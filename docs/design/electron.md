@@ -30,7 +30,8 @@ dashql_native_napi.node  (Rust addon, packages/dashql-native/proxy)
 
 The `BrowserWindow` uses `contextIsolation`, `sandbox` and `webSecurity`, without `nodeIntegration`
 (`src/main.ts`). New windows are denied and navigation away from the app is blocked. The window uses
-`titleBarStyle: "hiddenInset"`; the app styles its navbar for the desktop app (`isDesktopHost`).
+`titleBarStyle: "hiddenInset"`; the app styles its navbar for the traffic lights of the desktop app on macOS
+(`isMacDesktopHost`).
 
 ### Drag regions
 

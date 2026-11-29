@@ -1,4 +1,4 @@
-import { isMacDesktopHost } from '../host/platform_type.js';
+import { isMacDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { useAppConfig } from '../config/app_config.js';
 
 /// Is the app laid out like the desktop app on macOS, with the traffic lights in the top left corner of the window?

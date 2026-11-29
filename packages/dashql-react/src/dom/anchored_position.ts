@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useObservedSize } from '../components/size_observer.js';
-import { isDesktopHost } from './app_host.js';
+import { isMacDesktopHost } from './app_host.js';
 
 export enum AnchorAlignment {
     Start,
@@ -227,7 +227,7 @@ const VIEWPORT_INSET = 16;
 // extra space at the top so anchored overlays don't underflow the controls.
 const MACOS_TITLE_BAR_INSET = 36;
 function getTopViewportInset(): number {
-    return isDesktopHost() ? MACOS_TITLE_BAR_INSET : VIEWPORT_INSET;
+    return isMacDesktopHost() ? MACOS_TITLE_BAR_INSET : VIEWPORT_INSET;
 }
 
 // Default settings to position a floating element
