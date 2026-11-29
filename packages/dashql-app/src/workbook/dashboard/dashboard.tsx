@@ -9,7 +9,8 @@ import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookScripts 
 import { deleteScript, useScriptSelection } from '../scripts/script_selection.js';
 import type { DashboardSpec } from '@akohn/dashql/platform/workbook/script_types';
 import { DashboardCard, type DashboardCardDependencies, type DashboardCardProps } from './dashboard_card.js';
-import { DashboardChartOverlay, DashboardEditorOverlay, DashboardTableOverlay, type DashboardOverlayState } from './dashboard_overlays.js';
+import { DashboardChartOverlay, DashboardTableOverlay, type DashboardOverlayState } from './dashboard_overlays.js';
+import { ScriptEditorDialog } from '../scripts/script_editor_dialog.js';
 import {
     DASHBOARD_COLLAPSED_WIDTH,
     DASHBOARD_COLUMN_COUNT,
@@ -60,7 +61,8 @@ function sharePlacements(next: DashboardPlacement[], previous: DashboardPlacemen
 export interface DashboardDependencies {
     /// The model of a script: a card runs, stops, accepts and rejects through it
     useScriptModel: typeof useScriptModel;
-    DashboardEditorOverlay: typeof DashboardEditorOverlay;
+    /// The editor dialog of a script, the one of the feed and the dataflow
+    ScriptEditorDialog: typeof ScriptEditorDialog;
     DashboardTableOverlay: typeof DashboardTableOverlay;
     DashboardChartOverlay: typeof DashboardChartOverlay;
     /// The dependencies of the cards, the defaults of the card if unset
@@ -69,7 +71,7 @@ export interface DashboardDependencies {
 
 const DEFAULT_DEPENDENCIES: DashboardDependencies = {
     useScriptModel,
-    DashboardEditorOverlay,
+    ScriptEditorDialog,
     DashboardTableOverlay,
     DashboardChartOverlay,
 };
@@ -80,7 +82,7 @@ interface Props {
     scripts?: ScriptDataMap;
     modifyWorkbookScripts: ModifyWorkbookScripts;
     /// The connections that the scripts run on, a card refreshes while its connection is online
-    scriptConnections?: ReadonlyMap<string, ConnectionState>;
+    scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// A script to show, e.g. one that the prompt created: the board scrolls its card into view, once
     revealRequest?: DashboardRevealRequest | null;
     dependencies?: DashboardDependencies;
@@ -272,7 +274,7 @@ export function Dashboard(props: Props): React.ReactElement {
     const workbookScriptsRef = React.useRef(props.workbookScripts);
     workbookScriptsRef.current = props.workbookScripts;
     const isOnline = (script: ScriptData) =>
-        props.scriptConnections?.get(script.connectionId)?.connectionHealth === ConnectionHealth.ONLINE;
+        props.scriptConnections.get(script.connectionId)?.connectionHealth === ConnectionHealth.ONLINE;
     // Rename and delete a card from its menu, like a script in the feed
     const handleRename = React.useCallback((scriptKey: number, name: string) => {
         const script = scriptsRef.current[scriptKey];
@@ -285,8 +287,8 @@ export function Dashboard(props: Props): React.ReactElement {
         const script = scriptsRef.current[scriptKey];
         if (script != null) deleteScript(selection, workbookScripts, modifyWorkbookScripts, script.fileName);
     }, [modifyWorkbookScripts, selection]);
-    // The overlay shows the script of a card, its editor accepts and rejects a staged rewrite and its chart builder
-    // stages the edits of the spec, like in the feed
+    // The overlays of the table and the chart builder show the model of the script of a card, the chart builder
+    // stages the edits of the spec like in the feed
     const overlayModel = dependencies.useScriptModel(workbookId, overlay?.scriptKey ?? null);
 
     // A requested card shows once the layout placed it, clear of the prompt over the bottom of the board, which the
@@ -410,8 +412,14 @@ export function Dashboard(props: Props): React.ReactElement {
                     refreshKey={`${props.workbookScripts.workbookId}:${scripts.length}:${dashboardSectionRows(layout, 'scripts')}:${dashboardSectionRows(layout, 'visualizations')}`}
                 />
             </div>
-            {overlayModel != null && overlay?.kind === 'editor' && (
-                <dependencies.DashboardEditorOverlay model={overlayModel} onClose={closeOverlay} />
+            {overlay?.kind === 'editor' && (
+                <dependencies.ScriptEditorDialog
+                    workbookScripts={props.workbookScripts}
+                    modifyWorkbookScripts={modifyWorkbookScripts}
+                    scriptKey={overlay.scriptKey}
+                    scriptConnections={props.scriptConnections}
+                    onClose={closeOverlay}
+                />
             )}
             {overlayModel != null && overlay?.kind === 'table' && (
                 <dependencies.DashboardTableOverlay model={overlayModel} onClose={closeOverlay} />

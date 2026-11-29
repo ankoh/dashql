@@ -129,10 +129,8 @@ describe('Dashboard', () => {
         for (const operation of Object.values(operations)) operation.mockReset();
         dependencies = {
             useScriptModel: useFakeScriptModel,
-            DashboardEditorOverlay: (props: { model: ScriptModel; onClose: () => void }) => (
-                <div data-testid="editor-overlay" data-script={props.model.script.fileName}>
-                    <button data-testid="editor-accept" onClick={() => void props.model.acceptDiff()} />
-                    <button data-testid="editor-reject" onClick={() => void props.model.rejectDiff()} />
+            ScriptEditorDialog: (props: { scriptKey: number; onClose: () => void }) => (
+                <div data-testid="editor-overlay" data-script={shownScripts[props.scriptKey].fileName}>
                     <button data-testid="overlay-close" onClick={props.onClose} />
                 </div>
             ),
@@ -314,10 +312,6 @@ describe('Dashboard', () => {
             { kind: 'setScriptText', value: { scriptKey: 2, text: `renderer 0 markdown ${markdownTemplate(['region', 'revenue'])}`, withDiff: true } },
         ]);
         expect(testId('editor-overlay')!.getAttribute('data-script')).toBe('2_sales.sql');
-        act(() => testId('editor-accept')!.click());
-        act(() => testId('editor-reject')!.click());
-        expect(operations.acceptDiff).toHaveBeenCalledWith(2);
-        expect(operations.rejectDiff).toHaveBeenCalledWith(2);
         act(() => testId('overlay-close')!.click());
         expect(testId('editor-overlay')).toBeNull();
 

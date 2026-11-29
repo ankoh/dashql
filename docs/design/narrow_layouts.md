@@ -100,7 +100,8 @@ card (at most three columns of the grid wide, `data-compact-span` of the card) t
 next KPI card, the other cards take both. The cards keep their heights. An expanded window keeps the 12-column grid of
 the desktop, with dragging and resizing. Without hover the header of a KPI card takes a row of its own above the value,
 an overlay would hide the value. A card narrower than 360px hides the segments of its renderers, its menu has them as
-well (Show as).
+well (Show as). Edit of a card opens the script in the editor dialog of the feed and the dataflow
+(`ScriptEditorDialog`), which fills a compact window.
 
 A compact window can't drag the cards of the reflowed board, Arrange above the cards shows the map of the board
 instead (`DashboardArrange` of `dashboard_arrange.tsx`): the 12-column grid of every section scaled to the width of the

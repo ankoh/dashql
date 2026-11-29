@@ -160,10 +160,10 @@ async function testAppWorkbook(page, navigate) {
 
     await page.getByRole('button', { name: 'Dashboard' }).click();
     await page.getByTestId('dashboard-card-edit').first().click();
-    const editorOverlay = page.getByTestId('dashboard-editor-overlay');
-    await editorOverlay.locator('.cm-content').filter({ hasText: 'select 42 as answer' }).waitFor();
-    await editorOverlay.getByRole('button', { name: 'Close', exact: true }).click();
-    await editorOverlay.waitFor({ state: 'hidden' });
+    const dashboardEditor = page.getByTestId('script-editor-dialog');
+    await dashboardEditor.locator('.cm-content').filter({ hasText: 'select 42 as answer' }).waitFor();
+    await page.getByTestId('script-editor-dialog-close').click();
+    await dashboardEditor.waitFor({ state: 'hidden' });
 
     await page.getByRole('button', { name: 'Dataflow' }).click();
     await page.getByTestId('script-edit').first().click();
