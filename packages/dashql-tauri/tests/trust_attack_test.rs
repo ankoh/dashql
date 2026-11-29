@@ -82,7 +82,7 @@ fn a_server_swapped_in_the_middle_of_a_session_gets_no_request() {
     let released = app.wait_for("__DASHQL_CONTROL__", Duration::from_secs(15), |v| v.get("released").is_some());
     assert_eq!(released["released"], Value::Bool(true), "the app kept its port");
     let certificate = server::Certificate::generate().expect("a certificate");
-    let listener = server::bind(server::PORT).expect("the rogue takes the port");
+    let listener = server::bind(server::port()).expect("the rogue takes the port");
     let (handle, thread) =
         server::serve(listener, certificate.tls_config().expect("tls"), runfile("DASHQL_TAURI_RENDERER"), None)
             .expect("the rogue serves");
