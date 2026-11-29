@@ -1,18 +1,12 @@
 import type * as core from '@akohn/dashql';
 
-import { type DataflowEdge, DataflowEdgeKind, type DataflowGraph, type DataflowInput, type DataflowPort, type DataflowScript, type DataflowStatement } from './dataflow_graph.js';
+import { DataflowEdgeKind, type DataflowGraph, type DataflowInput, type DataflowPort, type DataflowScript, type DataflowStatement } from './dataflow_graph.js';
 
 /// The space between an edge inside a box and the left border of the box, per statement that it spans
 const INTERNAL_EDGE_GUTTER = 3;
 const INTERNAL_EDGE_GUTTER_STEP = 2;
-/// The least horizontal distance between the ports of an edge to a target on the right
-const EDGE_STUB = 12;
-/// The least reach of the control points of a curve between rows at different heights
-const EDGE_CURVE = 40;
-/// The reach of the control points of the bends of an edge back to a target on the left
-const EDGE_LOOP = 48;
-/// The space around the badge on the straight trunk of a bus
-const EDGE_TRUNK_MARGIN = 8;
+/// The space around the badge of a bus on the first segment of its route
+const EDGE_BADGE_MARGIN = 8;
 export const EDGE_BADGE_HEIGHT = 15;
 const EDGE_BADGE_MIN_WIDTH = 25;
 
@@ -182,57 +176,14 @@ function roundedPath(points: [number, number][], radius: number): string {
     return out.join(' ');
 }
 
-/// The part of a box that edges are routed around
-type EdgeEnd = Rect;
-
 /// The x of the output port of a box
-function outputX(from: EdgeEnd, config: core.DataflowLayoutConfig): number {
+function outputX(from: Rect, config: core.DataflowLayoutConfig): number {
     return from.x + (from.width + portFrameWidth(from, config)) / 2;
 }
 
 /// The x of the input port of a box
-function inputX(to: EdgeEnd, config: core.DataflowLayoutConfig): number {
+function inputX(to: Rect, config: core.DataflowLayoutConfig): number {
     return to.x + (to.width - portFrameWidth(to, config)) / 2;
-}
-
-/// The route of an edge from the output port of a row to the input port of a row of another box. A target to the
-/// right is reached with a cubic curve that leaves and enters its ports horizontally, after a straight trunk out of
-/// the source when the edge is part of a bus. A target to the left is reached with a loop around the boxes: a bend
-/// out of the source, a straight run back between the boxes or below both, and a bend into the target. Returns the
-/// path and the middle of the route.
-function routeEdge(
-    from: EdgeEnd,
-    fromY: number,
-    to: EdgeEnd,
-    toY: number,
-    config: core.DataflowLayoutConfig,
-    trunk: number | null = null,
-): { path: string; middle: [number, number] } {
-    const x1 = outputX(from, config);
-    const x2 = inputX(to, config);
-    if (x2 - x1 >= 2 * EDGE_STUB) {
-        if (fromY === toY) return { path: `M ${x1} ${fromY} L ${x2} ${toY}`, middle: [(x1 + x2) / 2, fromY] };
-        const xs = trunk != null && x2 - trunk >= 2 * EDGE_STUB ? trunk : x1;
-        const d = Math.max((x2 - xs) / 2, Math.min(Math.abs(toY - fromY), EDGE_CURVE));
-        const head = xs === x1 ? `M ${x1} ${fromY}` : `M ${x1} ${fromY} L ${xs} ${fromY}`;
-        // A symmetric cubic passes through the middle of its ends
-        return { path: `${head} C ${xs + d} ${fromY}, ${x2 - d} ${toY}, ${x2} ${toY}`, middle: [(xs + x2) / 2, (fromY + toY) / 2] };
-    }
-    // Back around the boxes: between them if there is space, below both otherwise
-    const [fromBottom, toBottom] = [from.y + from.height, to.y + to.height];
-    let cy: number;
-    if (to.y - fromBottom >= 2 * EDGE_STUB) cy = (fromBottom + to.y) / 2;
-    else if (from.y - toBottom >= 2 * EDGE_STUB) cy = (toBottom + from.y) / 2;
-    else cy = Math.max(fromBottom, toBottom) + config.boxGap / 2;
-    // The bends turn at the ports, or both at the middle when the target is slightly right of the source
-    const [ox, ix] = x2 <= x1 ? [x1, x2] : [(x1 + x2) / 2, (x1 + x2) / 2];
-    const path = [
-        `M ${x1} ${fromY}`,
-        `C ${x1 + EDGE_LOOP} ${fromY}, ${ox + EDGE_LOOP} ${cy}, ${ox} ${cy}`,
-        `L ${ix} ${cy}`,
-        `C ${ix - EDGE_LOOP} ${cy}, ${x2 - EDGE_LOOP} ${toY}, ${x2} ${toY}`,
-    ].join(' ');
-    return { path, middle: [(ox + ix) / 2, cy] };
 }
 
 /// The path of an edge between two rows of one box, along the left border of the rows inside the padding of the box
@@ -269,8 +220,8 @@ export interface DataflowLaidOutRoute {
 export interface DataflowRouting {
     /// The routes of the last layout that arranged every box, by `dataflowRouteKey`
     laidOut: ReadonlyMap<string, DataflowLaidOutRoute>;
-    /// Routes edges around boxes, null for an edge without a way around them
-    route: (boxes: Rect[], edges: core.DataflowRouteEdge[]) => (core.DataflowPoint[] | null)[];
+    /// Routes edges around boxes, `routeDataflowEdges` of the layout module
+    route: (boxes: Rect[], edges: core.DataflowRouteEdge[]) => core.DataflowPoint[][];
 }
 
 /// The radius of the rounded corners of a route
@@ -335,7 +286,7 @@ function crossesBox(points: core.DataflowPoint[], box: Rect): boolean {
 function routeBadgeAt(points: core.DataflowPoint[], width: number, first: boolean): [number, number] {
     const length = (i: number) => (points[i][1] === points[i + 1][1] ? Math.abs(points[i + 1][0] - points[i][0]) : -1);
     let at = 0;
-    if (!(first && length(0) >= width + 2 * EDGE_TRUNK_MARGIN)) {
+    if (!(first && length(0) >= width + 2 * EDGE_BADGE_MARGIN)) {
         for (let i = 1; i + 1 < points.length; ++i) if (length(i) > length(at)) at = i;
     }
     return [(points[at][0] + points[at + 1][0]) / 2, points[at][1]];
@@ -352,8 +303,8 @@ export function buildDataflowScene(
     positions: DataflowBoxPosition[],
     chartStatement: (script: DataflowScript) => number | null,
     config: core.DataflowLayoutConfig,
-    /// Routes the edges between boxes, the edges keep their curves without it or where it has no route
-    routing: DataflowRouting | null = null,
+    /// Routes the edges between boxes
+    routing: DataflowRouting,
     /// Are the positions those of the dense layout, the tiles of a narrow canvas?
     dense = false,
 ): DataflowScene {
@@ -379,147 +330,80 @@ export function buildDataflowScene(
     const inputOf = new Map(inputs.map(i => [i.input.name, i]));
     if (dense) return { boxes, inputs, edges: denseEdges(graph, boxes, inputs, routing), bounds: sceneBounds([...boxes, ...inputs]) };
 
-    // The table edges of a port with the same relation are a bus: they share a straight trunk out of the port with one
-    // badge on it, when the nearest target on the right leaves room for it, and curve apart after it.
-    const sourceOf = (edge: DataflowEdge): { key: string; end: EdgeEnd; y: number } | null => {
-        if (edge.input != null) {
-            const source = inputOf.get(edge.input);
-            if (source == null) return null;
-            return { key: `:${edge.input}`, end: source, y: source.rowY + config.rowHeight / 2 };
-        }
-        const from = boxOf.get(edge.from.scriptKey);
-        if (from == null) return null;
-        return { key: `${from.script.scriptKey}.${edge.from.statementId}`, end: from, y: portY(from, edge.from.statementId, config) };
-    };
-    const nearest = new Map<string, number>();
-    const buses = new Map<string, number>();
-    for (const edge of graph.edges) {
-        const source = sourceOf(edge);
-        const to = boxOf.get(edge.to.scriptKey);
-        if (source == null || to == null || source.end === to) continue;
-        const [x1, x2] = [outputX(source.end, config), inputX(to, config)];
-        if (x2 - x1 >= 2 * EDGE_STUB) nearest.set(source.key, Math.min(nearest.get(source.key) ?? Infinity, x2));
-        if (edge.kind === DataflowEdgeKind.Table) buses.set(`${source.key}:${edge.name}`, (buses.get(`${source.key}:${edge.name}`) ?? 0) + 1);
-    }
-    const trunkOf = (sourceKey: string, end: EdgeEnd, name: string): number | null => {
-        if ((buses.get(`${sourceKey}:${name}`) ?? 0) < 2) return null;
-        const x2 = nearest.get(sourceKey);
-        const trunk = outputX(end, config) + edgeBadgeWidth(name) + 2 * EDGE_TRUNK_MARGIN;
-        return x2 != null && x2 - trunk >= 2 * EDGE_STUB ? trunk : null;
-    };
-    const badged = new Set<string>();
-
     const edges: DataflowSceneEdge[] = [];
-    // The edges between boxes that may be routed: the edge, the key of its route, its ends, and whether it is part of
-    // a bus
-    const routable: { edge: DataflowSceneEdge; key: string; from: EdgeEnd; fromY: number; to: EdgeEnd; toY: number; bus: boolean }[] = [];
+    // The edges between boxes: the edge, the key of its route, its ends, and the bus of a table edge, its source port
+    // and relation
+    const routable: { edge: DataflowSceneEdge; key: string; from: Rect; fromY: number; to: Rect; toY: number; name: string; bus: string | null }[] = [];
     for (const edge of graph.edges) {
         const to = boxOf.get(edge.to.scriptKey);
         if (to == null) continue;
+        const toY = portY(to, edge.to.statementId, config);
+        const toRow = to.rows[edge.to.statementId];
         if (edge.input != null) {
             const source = inputOf.get(edge.input);
             if (source == null) continue;
-            const fromY = source.rowY + config.rowHeight / 2;
-            const toY = portY(to, edge.to.statementId, config);
-            const { path } = routeEdge(source, fromY, to, toY, config);
             source.output = true;
-            const toRow = to.rows[edge.to.statementId];
             if (toRow == null) to.input = true;
             else toRow.input = true;
-            const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: edge.input, internal: false, path, badge: null };
+            const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: edge.input, internal: false, path: '', badge: null };
             edges.push(sceneEdge);
             const key = dataflowRouteKey(nodeKeyOfInput(edge.input), edge.from.statementId, nodeKeyOfScript(to.script.scriptKey), edge.to.statementId);
-            routable.push({ edge: sceneEdge, key, from: source, fromY, to, toY, bus: false });
+            routable.push({ edge: sceneEdge, key, from: source, fromY: source.rowY + config.rowHeight / 2, to, toY, name: edge.name, bus: null });
             continue;
         }
         const from = boxOf.get(edge.from.scriptKey);
         if (from == null) continue;
         const internal = from === to;
         const fromY = portY(from, edge.from.statementId, config);
-        const toY = portY(to, edge.to.statementId, config);
-        const sourceKey = `${from.script.scriptKey}.${edge.from.statementId}`;
-        const trunk = internal || edge.kind !== DataflowEdgeKind.Table ? null : trunkOf(sourceKey, from, edge.name);
-        let path: string;
-        let middle: [number, number] = [0, 0];
-        if (internal) {
-            path = internalEdgePath(from, fromY, toY, Math.abs(edge.to.statementId - edge.from.statementId), config);
-        } else {
-            ({ path, middle } = routeEdge(from, fromY, to, toY, config, trunk));
-        }
         // The rows have their own ports
         const fromRow = from.rows[edge.from.statementId];
-        const toRow = to.rows[edge.to.statementId];
         if (fromRow == null) from.output = true;
         else if (internal) fromRow.input = true;
         else fromRow.output = true;
         if (toRow == null) to.input = true;
         else toRow.input = true;
-        let badge: DataflowSceneEdge['badge'] = null;
-        if (edge.kind === DataflowEdgeKind.Table && !internal && edge.name.length > 0) {
-            const bus = `${sourceKey}:${edge.name}`;
-            if (trunk != null) {
-                if (!badged.has(bus)) {
-                    badged.add(bus);
-                    badge = { x: (outputX(from, config) + trunk) / 2, y: fromY, width: edgeBadgeWidth(edge.name), text: edge.name };
-                }
-            } else {
-                badge = { x: middle[0], y: middle[1], width: edgeBadgeWidth(edge.name), text: edge.name };
-            }
-        }
-        const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: null, internal, path, badge };
+        const path = internal ? internalEdgePath(from, fromY, toY, Math.abs(edge.to.statementId - edge.from.statementId), config) : '';
+        const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: null, internal, path, badge: null };
         edges.push(sceneEdge);
-        if (!internal) {
-            const key = dataflowRouteKey(nodeKeyOfScript(from.script.scriptKey), edge.from.statementId, nodeKeyOfScript(to.script.scriptKey), edge.to.statementId);
-            routable.push({ edge: sceneEdge, key, from, fromY, to, toY, bus: trunk != null });
-        }
+        if (internal) continue;
+        const key = dataflowRouteKey(nodeKeyOfScript(from.script.scriptKey), edge.from.statementId, nodeKeyOfScript(to.script.scriptKey), edge.to.statementId);
+        const bus = edge.kind === DataflowEdgeKind.Table && edge.name.length > 0 ? `${from.script.scriptKey}.${edge.from.statementId}:${edge.name}` : null;
+        routable.push({ edge: sceneEdge, key, from, fromY, to, toY, name: edge.name, bus });
     }
 
     // Edges between boxes follow the routes of the layout while those still fit, the router routes the others around
     // the boxes. Routes are drawn with rounded corners from the port of the source row to the port of the target row.
-    if (routing != null && routable.length > 0) {
-        const obstacles: EdgeEnd[] = [...boxes, ...inputs];
-        const pending: { r: (typeof routable)[number]; from: core.DataflowPoint; to: core.DataflowPoint }[] = [];
-        const routed: { r: (typeof routable)[number]; points: core.DataflowPoint[] }[] = [];
-        for (const r of routable) {
-            const from: core.DataflowPoint = [r.from.x + r.from.width, r.fromY];
-            const to: core.DataflowPoint = [r.to.x, r.toY];
-            const laidOut = routing.laidOut.get(r.key);
-            const fits = laidOut != null
-                && sameRect(laidOut.from, r.from) && sameRect(laidOut.to, r.to)
-                && laidOut.points[0][0] === from[0] && laidOut.points[0][1] === from[1]
-                && laidOut.points[laidOut.points.length - 1][0] === to[0] && laidOut.points[laidOut.points.length - 1][1] === to[1]
-                && !obstacles.some(b => b !== r.from && b !== r.to && crossesBox(laidOut.points, b));
-            if (fits) routed.push({ r, points: laidOut.points });
-            else pending.push({ r, from, to });
-        }
-        if (pending.length > 0) {
-            const routes = routing.route(obstacles.map(b => ({ x: b.x, y: b.y, width: b.width, height: b.height })), pending.map(p => ({ from: p.from, to: p.to })));
-            pending.forEach((p, i) => {
-                const points = routes[i];
-                if (points != null) routed.push({ r: p.r, points });
-            });
-        }
-        const busBadged = new Set<string>();
-        for (const { r, points } of routed) {
-            const path: core.DataflowPoint[] = [[outputX(r.from, config), r.fromY], ...points, [inputX(r.to, config), r.toY]];
-            r.edge.path = orthogonalPath(path, ROUTE_CORNER_RADIUS);
-            if (r.edge.badge != null || (r.bus && r.edge.kind === DataflowEdgeKind.Table)) {
-                const name = r.edge.badge?.text ?? '';
-                if (r.bus) {
-                    // One badge per bus, on the first edge of the bus that is routed
-                    const bus = `${r.key.split('>')[0]}:${name}`;
-                    if (busBadged.has(bus) || name.length === 0) {
-                        r.edge.badge = null;
-                        continue;
-                    }
-                    busBadged.add(bus);
-                }
-                const width = edgeBadgeWidth(name);
-                const [x, y] = routeBadgeAt(path, width, r.bus);
-                r.edge.badge = { x, y, width, text: name };
-            }
-        }
+    const obstacles: Rect[] = [...boxes, ...inputs];
+    const ends = routable.map(r => ({ from: [r.from.x + r.from.width, r.fromY] as core.DataflowPoint, to: [r.to.x, r.toY] as core.DataflowPoint }));
+    const points = routable.map((r, i): core.DataflowPoint[] | null => {
+        const laidOut = routing.laidOut.get(r.key);
+        const { from, to } = ends[i];
+        const fits = laidOut != null
+            && sameRect(laidOut.from, r.from) && sameRect(laidOut.to, r.to)
+            && laidOut.points[0][0] === from[0] && laidOut.points[0][1] === from[1]
+            && laidOut.points[laidOut.points.length - 1][0] === to[0] && laidOut.points[laidOut.points.length - 1][1] === to[1]
+            && !obstacles.some(b => b !== r.from && b !== r.to && crossesBox(laidOut.points, b));
+        return fits ? laidOut.points : null;
+    });
+    const pending = routable.flatMap((_, i) => (points[i] == null ? [i] : []));
+    if (pending.length > 0) {
+        const routes = routing.route(obstacles.map(b => ({ x: b.x, y: b.y, width: b.width, height: b.height })), pending.map(i => ends[i]));
+        pending.forEach((i, n) => { points[i] = routes[n]; });
     }
+    // The table edges of a port with the same relation are a bus, with one badge on its first segment
+    const busEdges = new Map<string, number>();
+    for (const r of routable) if (r.bus != null) busEdges.set(r.bus, (busEdges.get(r.bus) ?? 0) + 1);
+    const badged = new Set<string>();
+    routable.forEach((r, i) => {
+        const path: core.DataflowPoint[] = [[outputX(r.from, config), r.fromY], ...(points[i] ?? []), [inputX(r.to, config), r.toY]];
+        r.edge.path = orthogonalPath(path, ROUTE_CORNER_RADIUS);
+        if (r.bus == null || badged.has(r.bus)) return;
+        const bus = (busEdges.get(r.bus) ?? 0) > 1;
+        if (bus) badged.add(r.bus);
+        const width = edgeBadgeWidth(r.name);
+        const [x, y] = routeBadgeAt(path, width, bus);
+        r.edge.badge = { x, y, width, text: r.name };
+    });
 
     return { boxes, inputs, edges, bounds: sceneBounds([...boxes, ...inputs]) };
 }
@@ -537,10 +421,10 @@ function sceneBounds(rects: Rect[]): Rect {
 }
 
 /// The edges of the tiles of the dense layout: an edge between tiles runs from the middle of the bottom of the source
-/// to the middle of the top of the target, along the route of the layout, or a curve without one. A tile has no rows
-/// and no badges, the ports of a tile are its box. The edges inside a box have no path, a tile draws none, but the
-/// lineage walks through them like on a wide canvas.
-function denseEdges(graph: DataflowGraph, boxes: DataflowSceneBox[], inputs: DataflowSceneInput[], routing: DataflowRouting | null): DataflowSceneEdge[] {
+/// to the middle of the top of the target, along the route of the layout; tiles stay where the layout put them. A
+/// tile has no rows and no badges, the ports of a tile are its box. The edges inside a box have no path, a tile draws
+/// none, but the lineage walks through them like on a wide canvas.
+function denseEdges(graph: DataflowGraph, boxes: DataflowSceneBox[], inputs: DataflowSceneInput[], routing: DataflowRouting): DataflowSceneEdge[] {
     const boxOf = new Map(boxes.map(b => [b.script.scriptKey, b]));
     const inputOf = new Map(inputs.map(i => [i.input.name, i]));
     const edges: DataflowSceneEdge[] = [];
@@ -556,16 +440,8 @@ function denseEdges(graph: DataflowGraph, boxes: DataflowSceneBox[], inputs: Dat
         to.input = true;
         const fromKey = edge.input != null ? nodeKeyOfInput(edge.input) : nodeKeyOfScript(edge.from.scriptKey);
         const key = dataflowRouteKey(fromKey, edge.from.statementId, nodeKeyOfScript(edge.to.scriptKey), edge.to.statementId);
-        const start: core.DataflowPoint = [from.x + from.width / 2, from.y + from.height];
-        const end: core.DataflowPoint = [to.x + to.width / 2, to.y];
-        const laidOut = routing?.laidOut.get(key);
-        let path: string;
-        if (laidOut != null && sameRect(laidOut.from, from) && sameRect(laidOut.to, to)) {
-            path = orthogonalPath(laidOut.points, ROUTE_CORNER_RADIUS);
-        } else {
-            const d = Math.max(EDGE_CURVE, Math.abs(end[1] - start[1]) / 2);
-            path = `M ${start[0]} ${start[1]} C ${start[0]} ${start[1] + d}, ${end[0]} ${end[1] - d}, ${end[0]} ${end[1]}`;
-        }
+        const laidOut = routing.laidOut.get(key);
+        const path = laidOut != null ? orthogonalPath(laidOut.points, ROUTE_CORNER_RADIUS) : '';
         edges.push({ key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: edge.input, internal: false, path, badge: null });
     }
     return edges;

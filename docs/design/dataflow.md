@@ -116,7 +116,9 @@ visualized terminal statement gets its chart.
 
 `routing::route_edges` (core-js `DashQLDataflow.routeDataflowEdges`) routes edges around boxes at any position with
 the vendored ortho-router (`ortho_router`): orthogonal routes with few bends, `edge_box_gap` to the boxes, routes that
-share a channel spread `edge_gap` apart. The canvas uses it while a box is dragged or resized.
+share a channel spread `edge_gap` apart. An edge without a way around the boxes gets the fallback of ortho-router, a
+stub out of each port joined by one elbow, which may cross boxes. The canvas uses it while a box is dragged or
+resized.
 
 ## The canvas
 
@@ -132,10 +134,9 @@ switch. `src/workbook/dataflow/` holds it:
   between two horizontal segments is one smooth bend, two tight corners would read as a hop. The route of the layout
   stays while both of its boxes are where the layout put them and no other box lies on it, else the edge is routed
   around the boxes (`DataflowRouting`), e.g. the edges of a dragged box. The badge of a table edge sits on the middle
-  of its longest horizontal segment, the edges of a port with the same relation are a bus with one badge on its first
-  segment. Without a route an edge falls back to a cubic curve that leaves and enters its ports horizontally, or a
-  loop around the boxes to a target on the left. Edges inside a box run along the left of its rows with rounded
-  corners.
+  of its longest horizontal segment; two or more table edges of a port with the same relation are a bus with one
+  badge on its first segment. Edges inside a box run along the left of its rows with rounded corners. The edges of
+  the dense layout follow its routes, its tiles don't move.
 - `dataflow_canvas.tsx` renders the scene in SVG with the shared graph styles of the plan view
   (`packages/dashql-react/src/components/graph.module.css`, `GraphPort`): boxes are neutral outlines with a faint
   fill, the statements inside them are node frames, inline references and table edges are solid, scans and invalid

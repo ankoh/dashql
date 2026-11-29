@@ -27,13 +27,14 @@ pub struct RouteRequestEdge {
     pub to: (f64, f64),
 }
 
-/// Route edges around boxes as polylines of horizontal and vertical segments, `None` for an edge without a way
-/// around the boxes. Routes keep `edge_box_gap` to the boxes, routes that share a channel spread `edge_gap` apart.
+/// Route edges around boxes as polylines of horizontal and vertical segments. Routes keep `edge_box_gap` to the boxes,
+/// routes that share a channel spread `edge_gap` apart. An edge without a way around the boxes gets the fallback of
+/// ortho-router: a stub out of each port joined by one elbow, which may cross boxes.
 pub fn route_edges(
     boxes: &[RouteBox],
     edges: &[RouteRequestEdge],
     config: &DataflowLayoutConfig,
-) -> Vec<Option<Vec<(f64, f64)>>> {
+) -> Vec<Vec<(f64, f64)>> {
     let point = |(x, y): (f64, f64)| Point { x: x as f32, y: y as f32 };
     let options = Options {
         margin: config.edge_box_gap as f32,
@@ -49,7 +50,7 @@ pub fn route_edges(
     router
         .route_all(&connectors)
         .into_iter()
-        .map(|route| route.routed.then(|| route.points.iter().map(|p| (p.x as f64, p.y as f64)).collect()))
+        .map(|route| route.points.iter().map(|p| (p.x as f64, p.y as f64)).collect())
         .collect()
 }
 
@@ -78,7 +79,7 @@ mod tests {
             &[RouteRequestEdge { from: (100.0, 30.0), to: (400.0, 30.0) }],
             &DataflowLayoutConfig::default(),
         );
-        let points = routes[0].as_ref().expect("a route");
+        let points = &routes[0];
         assert_eq!(points.first(), Some(&(100.0, 30.0)));
         assert_eq!(points.last(), Some(&(400.0, 30.0)));
         assert!(!crosses(points, &boxes[1]));
@@ -93,7 +94,7 @@ mod tests {
             &[RouteRequestEdge { from: (300.0, 30.0), to: (0.0, 30.0) }],
             &DataflowLayoutConfig::default(),
         );
-        let points = routes[0].as_ref().expect("a route");
+        let points = &routes[0];
         assert!(points.iter().any(|p| p.1 < 0.0 || p.1 > 60.0));
         assert!(points.windows(2).all(|w| w[0].0 == w[1].0 || w[0].1 == w[1].1));
     }

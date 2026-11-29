@@ -236,21 +236,21 @@ export class DashQLDataflow {
     }
 
     /// Route edges of the dataflow canvas around its boxes as polylines of horizontal and vertical segments. An edge
-    /// leaves the right border of its source box and enters the left border of its target box; null for an edge
-    /// without a way around the boxes.
-    public routeDataflowEdges(boxes: { x: number; y: number; width: number; height: number }[], edges: DataflowRouteEdge[]): (DataflowPoint[] | null)[] {
+    /// leaves the right border of its source box and enters the left border of its target box. An edge without a way
+    /// around the boxes gets a stub out of each port joined by one elbow, which may cross boxes.
+    public routeDataflowEdges(boxes: { x: number; y: number; width: number; height: number }[], edges: DataflowRouteEdge[]): DataflowPoint[][] {
         const flatBoxes = new Float64Array(boxes.length * 4);
         boxes.forEach((b, i) => flatBoxes.set([b.x, b.y, b.width, b.height], i * 4));
         const flatEdges = new Float64Array(edges.length * 4);
         edges.forEach((e, i) => flatEdges.set([e.from[0], e.from[1], e.to[0], e.to[1]], i * 4));
         const flat = this.bindings.routeDataflowEdges(flatBoxes, flatEdges);
-        const routes: (DataflowPoint[] | null)[] = [];
+        const routes: DataflowPoint[][] = [];
         let at = 0;
         for (let i = 0; i < edges.length; ++i) {
             const count = flat[at++];
             const points: DataflowPoint[] = [];
             for (let p = 0; p < count; ++p, at += 2) points.push([flat[at], flat[at + 1]]);
-            routes.push(points.length > 0 ? points : null);
+            routes.push(points);
         }
         return routes;
     }

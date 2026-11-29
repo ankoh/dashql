@@ -77,8 +77,8 @@ describe('DashQL dataflow layout', () => {
     it('routes edges around the boxes in the way', () => {
         const box = (x: number) => ({ x, y: 0, width: 100, height: 60 });
         const [route] = layout!.routeDataflowEdges([box(0), box(200), box(400)], [{ from: [100, 30], to: [400, 30] }]);
-        expect(route?.[0]).toEqual([100, 30]);
-        expect(route?.[route.length - 1]).toEqual([400, 30]);
-        expect(route!.length).toBeGreaterThan(2);
+        expect(route[0]).toEqual([100, 30]);
+        expect(route[route.length - 1]).toEqual([400, 30]);
+        expect(route.length).toBeGreaterThan(2);
     });
 });

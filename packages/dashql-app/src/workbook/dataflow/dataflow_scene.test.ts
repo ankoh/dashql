@@ -14,13 +14,18 @@ import {
     revealDataflowBox,
     resizeDataflowBox,
     selectedEdges,
+    type DataflowRouting,
 } from './dataflow_scene.js';
 import { loadDataflowModule } from './dataflow_module.js';
 
-/// The sizes of the canvas, from the layout
+/// The sizes of the canvas, from the layout, and its router
 let config: core.DataflowLayoutConfig;
+let routing: DataflowRouting;
 beforeAll(async () => {
-    config = (await loadDataflowModule()).config;
+    const layout = await loadDataflowModule();
+    config = layout.config;
+    // Without routes of a layout, the router routes every edge between boxes
+    routing = { laidOut: new Map(), route: (boxes, edges) => layout.routeDataflowEdges(boxes, edges) };
 });
 
 const SELECT = core.buffers.parser.StatementType.SELECT;
@@ -120,13 +125,10 @@ describe('dataflow scene', () => {
         expect(smooth.edges[1].path.endsWith(`${inX(POSITIONS[1])} ${portY(40, 40)}`)).toBe(true);
         expect(smooth.edges[1].path.match(/C/g)).toHaveLength(1);
         expect(smooth.edges[1].path).not.toContain('Q');
-
-        // Without routing the edge keeps its own path
-        expect(buildDataflowScene(GRAPH, moved, () => null, config).edges[1].path).toContain('C');
     });
 
     it('draws edges between statement rows, inside a box along its rows', () => {
-        const scene = buildDataflowScene(GRAPH, POSITIONS, () => null, config);
+        const scene = buildDataflowScene(GRAPH, POSITIONS, () => null, config, routing);
         const [internal, between] = scene.edges;
         expect(internal.internal).toBe(true);
         // From the left border of the rows of the box
@@ -138,28 +140,6 @@ describe('dataflow scene', () => {
         expect(scene.boxes[0].rows.map(r => [r.input, r.output])).toEqual([[true, false], [true, true]]);
         expect(scene.boxes[1].rows.map(r => [r.input, r.output])).toEqual([[true, false]]);
         expect(scene.bounds).toEqual({ x: 0, y: 0, width: POSITIONS[1].x + POSITIONS[1].width, height: POSITIONS[0].height });
-    });
-
-    it('routes an edge to a box on the left around the boxes, from the output port to the input port', () => {
-        const backward = [POSITIONS[0], { x: 0, y: 200, width: 280, height: 80, rows: [40] }];
-        const edge = buildDataflowScene(GRAPH, [{ ...POSITIONS[0], x: 376 }, backward[1]], () => null, config).edges[1];
-        const points = edge.path.match(/-?\d+(\.\d+)? -?\d+(\.\d+)?/g)!.map(p => p.split(' ').map(Number));
-        // Out of the right of the source row, into the left of the target row
-        expect(points[0]).toEqual([outX({ x: 376, width: 280 }), portY(0, 72)]);
-        expect(points[points.length - 1]).toEqual([inX(backward[1]), portY(200, 40)]);
-        // Between the boxes, the badge on the way back
-        expect(edge.badge?.y).toBe((120 + 200) / 2);
-    });
-
-    it('routes an edge between boxes stacked at the same x around them', () => {
-        const stacked = [POSITIONS[0], { x: 0, y: 200, width: 280, height: 80, rows: [40] }];
-        const edge = buildDataflowScene(GRAPH, stacked, () => null, config).edges[1];
-        // A bend out of the source port, back through the gap between the boxes, a bend into the target port
-        const gapY = (POSITIONS[0].height + stacked[1].y) / 2;
-        expect(start(edge.path)).toEqual([outX(POSITIONS[0]), portY(0, 72)]);
-        expect(edge.path).toContain(` ${outX(POSITIONS[0])} ${gapY} L ${inX(stacked[1])} ${gapY} `);
-        expect(edge.path.endsWith(`${inX(stacked[1])} ${portY(200, 40)}`)).toBe(true);
-        expect(edge.path.match(/C/g)).toHaveLength(2);
     });
 
     it('passes the size of a resized box to the layout', () => {
@@ -181,14 +161,14 @@ describe('dataflow scene', () => {
         expect(resizeDataflowBox(p, null, 320, 200, config)).toEqual({ ...p, width: 320 });
         // A chart below the last row reaches down to the padding of the box
         const tall = { ...POSITIONS[0], height: 72 + config.rowHeight + config.rowPadding + 104 + config.rowPadding };
-        const scene = buildDataflowScene(GRAPH, [tall, POSITIONS[1]], s => (s.scriptKey === 1 ? 1 : null), config);
+        const scene = buildDataflowScene(GRAPH, [tall, POSITIONS[1]], s => (s.scriptKey === 1 ? 1 : null), config, routing);
         expect(scene.boxes[0].chart?.height).toBe(104);
     });
 
     it('places the chart below the visualized statement', () => {
         // The layout makes room for the chart of the default height below the row
         const withChart = [POSITIONS[0], { ...POSITIONS[1], height: 40 + config.rowHeight + config.rowPadding + config.chartHeight + config.rowPadding }];
-        const scene = buildDataflowScene(GRAPH, withChart, s => (s.scriptKey === 2 ? 0 : null), config);
+        const scene = buildDataflowScene(GRAPH, withChart, s => (s.scriptKey === 2 ? 0 : null), config, routing);
         expect(scene.boxes[1].chart).toEqual({
             x: inX(POSITIONS[1]),
             y: POSITIONS[1].y + 40 + config.rowHeight + config.rowPadding,
@@ -199,7 +179,7 @@ describe('dataflow scene', () => {
     });
 
     it('selects the edges of a statement or of a box', () => {
-        const scene = buildDataflowScene(GRAPH, POSITIONS, () => null, config);
+        const scene = buildDataflowScene(GRAPH, POSITIONS, () => null, config, routing);
         expect(selectedEdges(scene, { node: { scriptKey: 1 }, statementId: 0 }).map(e => e.key)).toEqual(['a']);
         expect(selectedEdges(scene, { node: { scriptKey: 1 }, statementId: null }).map(e => e.key)).toEqual(['a', 'b']);
         expect(selectedEdges(scene, null)).toEqual([]);
@@ -220,7 +200,7 @@ describe('dataflow scene', () => {
             ],
         };
         const positions = [...graph.scripts.map((_, i) => ({ x: i * 400, y: 0, width: 280, height: 80, rows: [40, 72] })), { x: 0, y: 400, width: 200, height: 80, rows: [40] }];
-        const scene = buildDataflowScene(graph, positions, () => null, config);
+        const scene = buildDataflowScene(graph, positions, () => null, config, routing);
         const keys = (s: ReturnType<typeof dataflowLineage>) => [[...s!.edges].map(e => e.key).sort(), [...s!.scripts].sort(), [...s!.inputs]];
         // A box reads what its statements read and is read by what reads them, through other boxes too
         expect(keys(dataflowLineage(scene, { node: { scriptKey: 2 }, statementId: null }))).toEqual([['a', 'b', 'c'], [1, 2, 3], []]);
@@ -251,10 +231,6 @@ describe('dataflow scene', () => {
             ['a', true, '', null],
             ['b', false, `M ${middle} ${config.tileHeight} L ${middle} 104`, null],
         ]);
-        // Without a route a curve leaves the bottom and enters the top
-        const curved = buildDataflowScene(GRAPH, positions, () => null, config, null, true);
-        expect(start(curved.edges[1].path)).toEqual([middle, config.tileHeight]);
-        expect(curved.edges[1].path.endsWith(`${middle} 104`)).toBe(true);
     });
 
     it('follows the lineage of the dense layout through the edges inside a box', () => {
@@ -268,7 +244,7 @@ describe('dataflow scene', () => {
             ],
         };
         const tile = (y: number) => ({ x: 0, y, width: config.tileWidth, height: config.tileHeight, rows: [0, 0] });
-        const scene = buildDataflowScene(graph, [tile(104), tile(208), tile(0)], () => null, config, null, true);
+        const scene = buildDataflowScene(graph, [tile(104), tile(208), tile(0)], () => null, config, routing, true);
         const lineage = dataflowLineage(scene, { node: { scriptKey: 3 }, statementId: null });
         expect([...lineage!.scripts].sort()).toEqual([1, 2, 3]);
         expect([...lineage!.edges].map(e => e.key).sort()).toEqual(['a', 'b', 'c']);
@@ -288,7 +264,7 @@ describe('dataflow scene', () => {
         expect(input.boxes[2]).toEqual({ statements: 1, input: true, hint: { x: 8, y: 16 } });
         expect(input.edges).toContainEqual({ fromBox: 2, fromStatement: 0, toBox: 1, toStatement: 0 });
         const positions = [{ ...POSITIONS[0], x: 296 }, { ...POSITIONS[1], x: 672 }, { x: 0, y: 200, width: config.inputBoxWidth, height: 80, rows: [40] }];
-        const scene = buildDataflowScene(graph, positions, () => null, config);
+        const scene = buildDataflowScene(graph, positions, () => null, config, routing);
         expect(scene.inputs.map(i => [i.input.name, i.rowY, i.output])).toEqual([['min', 240, true]]);
         const edge = scene.edges.find(e => e.key === 'i')!;
         expect(start(edge.path)).toEqual([outX(positions[2]), portY(200, 40)]);
@@ -298,7 +274,7 @@ describe('dataflow scene', () => {
         expect(selectedEdges(scene, { node: { scriptKey: 2 }, statementId: null }).map(e => e.key)).toEqual(['b', 'i']);
     });
 
-    it('curves a fan-out into its consumers after a trunk with one badge', () => {
+    it('gives the table edges of a port with the same relation one badge, on the first segment', () => {
         // A base box and five consumers in a grid of three columns, like the core lays them out
         const graph: DataflowGraph = {
             scripts: [script(1, 1), ...[2, 3, 4, 5, 6].map(key => script(key, 1))],
@@ -314,22 +290,18 @@ describe('dataflow scene', () => {
         };
         const cell = (x: number, y: number) => ({ x, y, width: 280, height: 288, rows: [40] });
         const positions = [{ x: 0, y: 0, width: 280, height: 80, rows: [40] }, cell(376, 0), cell(688, 0), cell(1000, 0), cell(376, 320), cell(688, 320)];
-        const scene = buildDataflowScene(graph, positions, () => null, config);
-        const [x1, y1, y2] = [outX(positions[0]), portY(0, 40), portY(320, 40)];
-        // Into the first row straight, behind the boxes in front of a later column
-        expect(scene.edges[0].path).toBe(`M ${x1} ${y1} L ${inX(positions[1])} ${y1}`);
-        expect(scene.edges[2].path).toBe(`M ${x1} ${y1} L ${inX(positions[3])} ${y1}`);
-        // Into the second row with a curve after the shared trunk
-        const trunk = Number(/^M \S+ \S+ L (\S+) /.exec(scene.edges[3].path)![1]);
-        expect(trunk).toBeGreaterThan(x1);
-        for (const [edge, target] of [[scene.edges[3], positions[4]], [scene.edges[4], positions[5]]] as const) {
-            expect(edge.path.startsWith(`M ${x1} ${y1} L ${trunk} ${y1} C `)).toBe(true);
-            expect(edge.path.endsWith(`${inX(target)} ${y2}`)).toBe(true);
+        const scene = buildDataflowScene(graph, positions, () => null, config, routing);
+        const [x1, y1] = [outX(positions[0]), portY(0, 40)];
+        // Every edge starts at the port of the base row and ends at the port of its consumer
+        for (const [i, edge] of scene.edges.entries()) {
+            expect(start(edge.path)).toEqual([x1, y1]);
+            expect(edge.path.endsWith(`${inX(positions[i + 1])} ${portY(positions[i + 1].y, 40)}`)).toBe(true);
         }
-        // One badge for the bus, on the trunk, which leaves room for it
+        // One badge for the bus, on the segment out of the port
         const badges = scene.edges.map(e => e.badge).filter(b => b != null);
-        expect(badges).toEqual([expect.objectContaining({ x: (x1 + trunk) / 2, y: y1, text: 'base' })]);
-        expect(trunk - x1).toBeGreaterThan(badges[0].width);
+        expect(badges).toEqual([expect.objectContaining({ y: y1, text: 'base' })]);
+        expect(badges[0].x).toBeGreaterThan(x1);
+        expect(badges[0].x).toBeLessThan(inX(positions[1]));
     });
 
     it('fits a scene into a viewport at most at its real size', () => {

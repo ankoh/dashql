@@ -95,8 +95,8 @@ pub fn dense_columns_for_width(width: f64) -> u32 {
 
 /// Route the edges of the dataflow canvas around its boxes (`routing::route_edges`). The boxes are x, y,
 /// width and height, the edges x and y of the source on the right border of its box and x and y of the target on the
-/// left border of its box. Returns per edge the number of points of its route, 0 without a route, followed by x and
-/// y of the points of a polyline of horizontal and vertical segments.
+/// left border of its box. Returns per edge the number of points of its route followed by x and y of the points of a
+/// polyline of horizontal and vertical segments.
 #[wasm_bindgen(js_name = routeDataflowEdges)]
 pub fn route_dataflow_edges(boxes: &[f64], edges: &[f64]) -> Vec<f64> {
     use dashql_dataflow::routing::{route_edges, RouteBox, RouteRequestEdge};
@@ -107,9 +107,8 @@ pub fn route_dataflow_edges(boxes: &[f64], edges: &[f64]) -> Vec<f64> {
         edges.iter().map(|&[x0, y0, x1, y1]| RouteRequestEdge { from: (x0, y0), to: (x1, y1) }).collect();
     let mut out = Vec::new();
     for route in route_edges(&boxes, &edges, &dashql_dataflow::layout::DataflowLayoutConfig::default()) {
-        let points = route.unwrap_or_default();
-        out.push(points.len() as f64);
-        out.extend(points.iter().flat_map(|p| [p.0, p.1]));
+        out.push(route.len() as f64);
+        out.extend(route.iter().flat_map(|p| [p.0, p.1]));
     }
     out
 }
