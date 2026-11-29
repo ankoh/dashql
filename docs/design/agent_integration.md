@@ -164,8 +164,9 @@ that the next question resumes.
   or AI), the harness and the connections of the agent, follows `agent.onEvent`, answers `agent.onCall` with
   `runAgentCommand` and aborts a call on `agent.onCallCancel`. Without the bridge, in the web app, `available` is false.
 - **The prompt** (`workbook/feed/workbook_composer.tsx`) takes SQL in SQL and a question in AI, without SQL completion.
-  In AI it shows the connections of the agent, the switch of the harness and Ask, Stop while the agent works. The web
-  app shows `AgentDesktopNotice` in place of the editor, with the disk image of the latest release.
+  In AI it shows the connections of the agent, the switch of the harness and Ask, Stop while the agent works. Without
+  the agents of a host, on the web and in the iOS app, it shows `AgentDesktopNotice` in place of the editor: agents run
+  in the desktop app for macOS, with the disk image of its latest release.
 - **The conversation** (`agent_prompt_panel.tsx`) is in the prompt in AI, between the bar of Wobble and the editor,
   and collapses with the prompt. Every question shows its steps with their times, the texts of the agent between
   them, `Thinking…` while the harness tells nothing, then the answer, the error or that the user stopped it, and the
