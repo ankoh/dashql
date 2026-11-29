@@ -51,9 +51,7 @@ def _dashql_app_version_repository_impl(repository_ctx):
     # release (dist-tag stable) or not published is the version of the tag. Any other build is a prerelease of the next
     # patch named after its channel, with the commit, since the same number of commits since the tag can belong to
     # another commit on the pointer dev: 0.0.20-latest.125.ged768a7d4 (main), 0.0.20-dev.125.ged768a7d4 (dev, and a
-    # build that isn't published). The channel of a version is its first prerelease identifier, none is stable
-    # (tools/pack/src/release_version.rs, packages/dashql-tauri/src/edition.rs, web_version_check.tsx of the app), so a
-    # release of a commit without its tag is a prerelease that //tools/pack refuses to publish to stable.
+    # build that isn't published).
     npm_tag = (repository_ctx.getenv(NPM_TAG_ENV) or "").strip()
     if commit == "unknown":
         version = "0.0.1"
@@ -62,10 +60,25 @@ def _dashql_app_version_repository_impl(repository_ctx):
     else:
         version = "{}.{}.{}-{}.{}.g{}".format(major, minor, patch + 1, npm_tag or "dev", dev, commit)
 
+    # The channel of a version, the one rule of every reader of a version (tools/pack/src/release_version.rs,
+    # packages/dashql-tauri/src/edition.rs, web_version_check.tsx of the app, the dist-tag of publish.yml): none is
+    # stable, the first prerelease identifier latest is latest, any other prerelease is dev. dev is the channel of the
+    # builds that aren't releases, its app has a storage of its own and the apps of stable and latest never see it, so
+    # an unknown prerelease reaches no user of DashQL: a release of a commit without its tag, 0.0.21-stable.3.gabc, is
+    # dev, and //tools/pack refuses to publish it to stable.
+    prerelease = version.partition("-")[2]
+    if prerelease == "":
+        channel = "stable"
+    elif prerelease.split(".")[0] == "latest":
+        channel = "latest"
+    else:
+        channel = "dev"
+
     # KEY=VALUE pairs that the genrules and the package scripts read with awk
-    repository_ctx.file("version.env", """DASHQL_VERSION_COMMIT={commit}
+    repository_ctx.file("version.env", """DASHQL_VERSION_CHANNEL={channel}
+DASHQL_VERSION_COMMIT={commit}
 DASHQL_VERSION_TEXT={version}
-""".format(commit = commit, version = version))
+""".format(channel = channel, commit = commit, version = version))
 
     repository_ctx.file("BUILD.bazel", """
 package(default_visibility = ["//visibility:public"])

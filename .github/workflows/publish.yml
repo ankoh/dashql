@@ -118,10 +118,12 @@ jobs:
                       manifest="$(tar -xzOf "${TARBALL}" package/package.json)"
                       name="$(node -e 'const m = JSON.parse(process.argv[1]); console.log(m.name)' "${manifest}")"
                       version="$(node -e 'const m = JSON.parse(process.argv[1]); console.log(m.version)' "${manifest}")"
+                      # The channel of the version (bazel/versioning.bzl): any prerelease other than latest is dev
                       tag="stable"
                       if [[ "${version}" == *-* ]]; then
                           tag="${version#*-}"
                           tag="${tag%%.*}"
+                          [[ "${tag}" == "latest" ]] || tag="dev"
                       fi
                       if [[ "$(npm view "${name}@${version}" version 2>/dev/null || true)" == "${version}" ]]; then
                           echo "${name}@${version} is on npm already"

@@ -178,8 +178,11 @@ on macOS runners, signed on pushes to main and on tags. Setup is in `docs/misc/b
 
 The workflow names the channel with `--channel`: a push to main publishes to latest, a tag to stable, a push to the
 pointer dev to dev, and a release moves only its own channel. A tag on an older commit therefore leaves latest at the
-tip of main. The channel is part of the version (`bazel/versioning.bzl`), its first prerelease identifier: `0.0.20` is
-stable, `0.0.21-latest.125.ged768a7d4` latest, `0.0.21-dev.125.ged768a7d4` dev, the same version as on npm. Prereleases
+tip of main. The channel is part of the version (`bazel/versioning.bzl`, which writes it as `DASHQL_VERSION_CHANNEL` into
+`version.env` too), by one rule for every reader: no prerelease is stable, the first prerelease identifier `latest` is
+latest, any other prerelease dev. `0.0.20` is stable, `0.0.21-latest.125.ged768a7d4` latest, `0.0.21-dev.125.ged768a7d4`
+dev, the same version as on npm. An unknown prerelease is dev: its app has a storage of its own and the apps of stable
+and latest never see its channel, so it reaches no user of DashQL. Prereleases
 carry the commit, so main, dev and a tag never share a folder `releases/<version>/`, and pack refuses a version of
 another channel. The version comes from the update manifests of the artifacts (the Tauri feed for dev), so a tag pushed
 after the build does not change what a run publishes.

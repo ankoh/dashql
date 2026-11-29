@@ -24,6 +24,11 @@ describe('detectReleaseChannel', () => {
         // The prereleases of main from before the channel was part of the version
         expect(detectReleaseChannel('0.0.2-dev.17')).toBe('dev');
     });
+
+    it('classifies any other prerelease as dev', () => {
+        expect(detectReleaseChannel('0.0.3-stable.2.gabc1234')).toBe('dev');
+        expect(detectReleaseChannel('0.0.3-rc.1')).toBe('dev');
+    });
 });
 
 describe('compareReleaseVersions', () => {

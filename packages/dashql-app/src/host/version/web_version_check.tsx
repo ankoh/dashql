@@ -54,9 +54,9 @@ export type ReleaseChannel = "stable" | "latest" | "dev";
 
 /// Detect the release channel of an installed version from its version scheme.
 ///
-/// The channel is the first prerelease identifier, none is stable (`bazel/versioning.bzl`,
-/// `tools/pack/src/release_version.rs`): `0.0.20`, `0.0.21-latest.125.ged768a7d4`, `0.0.21-dev.125.ged768a7d4`. The
-/// prereleases from before the channel was part of the version, `0.0.20-dev.125`, are dev as well.
+/// The one rule of `bazel/versioning.bzl`: none is stable, the first prerelease identifier `latest` is latest, any other
+/// prerelease is dev: `0.0.20`, `0.0.21-latest.125.ged768a7d4`, `0.0.21-dev.125.ged768a7d4`. The prereleases from
+/// before the channel was part of the version, `0.0.20-dev.125`, are dev as well.
 export function detectReleaseChannel(version: string): ReleaseChannel {
     const dash = version.indexOf("-");
     if (dash < 0) {

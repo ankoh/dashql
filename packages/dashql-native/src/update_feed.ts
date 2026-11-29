@@ -5,7 +5,8 @@ export function architectureName(arch: string): "arm64" | "x64" {
 
 export type UpdateChannel = "latest" | "stable";
 
-/// The channel of a version: prereleases are latest builds
+/// The feed of a version. Its channel (bazel/versioning.bzl) is stable without a prerelease, else latest or dev, and the
+/// Electron app has no channel dev: a build of dev is DashQL with the storage of DashQL and follows latest
 export function channelOf(version: string): UpdateChannel {
     return version.includes("-") ? "latest" : "stable";
 }

@@ -29,9 +29,11 @@ impl fmt::Display for ReleaseChannel {
     }
 }
 
-/// The channel of a version, its first prerelease identifier (bazel/versioning.bzl): 0.0.20 is stable,
-/// 0.0.21-latest.125.ged768a7d4 latest, 0.0.21-dev.125.ged768a7d4 dev. The prereleases before the channel was part of
-/// the version, 0.0.20-dev.125 of main, count as dev; none of them is published anymore
+/// The channel of a version, the one rule of bazel/versioning.bzl: none is stable, the first prerelease identifier
+/// latest is latest, any other prerelease is dev. 0.0.20 is stable, 0.0.21-latest.125.ged768a7d4 latest,
+/// 0.0.21-dev.125.ged768a7d4 dev, and so is a release of a commit without its tag, 0.0.21-stable.3.gabc. The
+/// prereleases before the channel was part of the version, 0.0.20-dev.125 of main, count as dev; none of them is
+/// published anymore
 pub fn channel_of(version: &Version) -> ReleaseChannel {
     if version.pre.is_empty() {
         ReleaseChannel::Stable
@@ -91,6 +93,8 @@ mod tests {
         assert_eq!(channel_of(&version("1.2.4-dev.4.gabc")), ReleaseChannel::Dev);
         // The prereleases of main before the channel was part of the version
         assert_eq!(channel_of(&version("1.2.4-dev.4")), ReleaseChannel::Dev);
+        // Any other prerelease
+        assert_eq!(channel_of(&version("1.2.4-stable.4.gabc")), ReleaseChannel::Dev);
         assert_eq!(ReleaseChannel::Dev.to_string(), "dev");
     }
 
