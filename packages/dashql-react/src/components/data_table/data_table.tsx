@@ -93,32 +93,42 @@ export function useDataTableRowHeight(): number {
 const MORE_ROWS_HEIGHT = 24;
 const GRID_OVERSCAN_COUNT = 10;
 
-export function computeGridHeight(
-    baseRowCount: number,
-    visibleRowCount: number,
-    headerHeight: number,
-    scrollbarHeight: number,
-    fitHeight: boolean,
-    maxHeight?: number,
-    measuredHeight: number = 0,
-    maxRows?: number,
-    rowHeight: number = ROW_HEIGHT,
-): number {
+/// What the height of a grid follows
+export interface GridHeightOptions {
+    /// The rows of the result, a fitted grid keeps their height when a cross filter shows fewer
+    baseRowCount: number;
+    /// The rows that show
+    visibleRowCount: number;
+    headerHeight: number;
+    scrollbarHeight: number;
+    /// The height of a row, `useDataTableRowHeight()`
+    rowHeight: number;
+    /// Fit the rows, up to `maxHeight`
+    fitHeight: boolean;
+    maxHeight?: number;
+    /// The height of the container of a grid that doesn't fit its rows
+    measuredHeight?: number;
+    /// The rows of a preview
+    maxRows?: number;
+}
+
+export function computeGridHeight(options: GridHeightOptions): number {
+    const { baseRowCount, visibleRowCount, headerHeight, scrollbarHeight, rowHeight, maxRows } = options;
     const contentHeight = headerHeight + visibleRowCount * rowHeight + scrollbarHeight;
-    if (fitHeight) {
+    if (options.fitHeight) {
         const fittedRowCount = maxRows == null ? baseRowCount : Math.min(baseRowCount, maxRows);
         return Math.min(
             headerHeight + fittedRowCount * rowHeight + scrollbarHeight,
-            maxHeight ?? Number.POSITIVE_INFINITY,
+            options.maxHeight ?? Number.POSITIVE_INFINITY,
         );
     }
-    return maxRows != null ? contentHeight : Math.max(measuredHeight, MIN_GRID_HEIGHT);
+    return maxRows != null ? contentHeight : Math.max(options.measuredHeight ?? 0, MIN_GRID_HEIGHT);
 }
 
 /// The rows of a table with a column header of names that show in a height, at least one. The last row may be cut
 /// off, the table then ends at the bottom of the height and not a fraction of a row above it. A horizontal scrollbar
 /// covers the bottom of the rows.
-export function fittingRowCount(height: number, rowHeight: number = ROW_HEIGHT): number {
+export function fittingRowCount(height: number, rowHeight: number): number {
     return Math.max(1, Math.ceil((height - COLUMN_HEADER_HEIGHT) / rowHeight));
 }
 
@@ -360,17 +370,17 @@ function DataTableGrid(props: Props & { dataTable: arrow.Table; matchingRows: Co
     const horizontalScrollbarHeight = needsHorizontalScroll && !(scrollbarsOverlay && hasFooterRow)
         ? scrollbarHeight
         : 0;
-    const gridContainerHeight = props.fillHeight ? (gridContainerSize?.height ?? 0) : computeGridHeight(
-        totalRowCount,
-        dataRowCount,
+    const gridContainerHeight = props.fillHeight ? (gridContainerSize?.height ?? 0) : computeGridHeight({
+        baseRowCount: totalRowCount,
+        visibleRowCount: dataRowCount,
         headerHeight,
-        horizontalScrollbarHeight,
-        props.fitHeight ?? false,
-        props.maxHeight,
-        gridContainerSize?.height ?? 0,
-        props.maxRows,
+        scrollbarHeight: horizontalScrollbarHeight,
         rowHeight,
-    );
+        fitHeight: props.fitHeight ?? false,
+        maxHeight: props.maxHeight,
+        measuredHeight: gridContainerSize?.height,
+        maxRows: props.maxRows,
+    });
     const firstRenderedColumn = gridLayout.columnCount > 1
         ? Math.max(1, Math.min(renderedCells.columnStart, gridLayout.columnCount - 1))
         : 1;
