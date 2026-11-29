@@ -56,7 +56,8 @@
     padding: 8px 16px 16px;
 }
 
-/* From the bottom of a compact window, at most as high as most of the window, above the home indicator */
+/* From the bottom of a compact window, at most as high as most of the window, above the home indicator: a bar at
+   the bottom keeps clear of it already */
 @media only screen and (max-width: 839px) {
     .sheet {
         top: auto;
@@ -68,7 +69,7 @@
         grid-template-rows: 14px auto minmax(0, 1fr);
         border-width: 1px 0 0;
         border-radius: 16px 16px 0 0;
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-bottom: max(0px, env(safe-area-inset-bottom, 0px) - var(--nav_bar_bottom_height, 0px));
         animation-name: sheet-in-bottom;
     }
 
