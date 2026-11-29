@@ -314,9 +314,6 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         modifyWorkbookScripts({ kind: 'reorderScripts', value: { order: reordered.map(entry => entry.fileName) } });
     }, [entries, modifyWorkbookScripts, canonicalEntries]);
 
-
-
-
     // Accept / reject a staged rewrite from the feed. Accept keeps the new text; reject restores the
     // prior text and re-analyzes.
     const handleAcceptDiff = React.useCallback((scriptKey: number) => {

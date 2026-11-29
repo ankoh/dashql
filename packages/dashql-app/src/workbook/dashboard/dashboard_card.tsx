@@ -197,7 +197,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
             className={`${styles.card} ${collapsed ? styles.card_collapsed : ''} ${kpi ? styles.card_kpi : ''}`}
             data-dashboard-card={script.scriptKey}
             data-staged={staged || undefined}
-            // The columns of the reflowed board of a compact window (dashboard.module.css): a KPI card takes one of two
+            // The columns of the reflowed board of a compact window (dashboard.module.css): a card at most three columns
+            // wide, e.g. a KPI, takes one of two
             data-compact-span={props.placement.width <= 3 ? 1 : 2}
             style={{
                 gridColumn: `${props.placement.column + 1} / span ${props.placement.width}`,
