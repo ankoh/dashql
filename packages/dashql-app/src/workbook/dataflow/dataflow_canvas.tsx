@@ -52,7 +52,7 @@ import { useDataflowModule } from './dataflow_module.js';
 import { QueryStatusPlaceholder } from '@akohn/dashql-react/components/card_placeholder';
 import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 import { NARROW_CONTAINER_WIDTH } from '@akohn/dashql-react/dom/media_query';
-import { DataflowKpiSummary, DataflowTile, dataflowTileStatus, dataflowTileSummary } from './dataflow_tile.js';
+import { DataflowTile, dataflowScriptSummary } from './dataflow_tile.js';
 import * as styles from './dataflow.module.css';
 import { quoteIdentifier as quoteSqlIdentifier } from '@akohn/dashql/platform/utils/sql_quote';
 
@@ -936,17 +936,13 @@ function DataflowSheet(props: {
         );
     }
     const scriptKey = node.scriptKey;
-    const status = dataflowTileStatus(query, script?.storedResult ?? null);
-    const visualize = script?.annotations.visualizeQuery ?? null;
-    const summary = dataflowTileSummary(status, query, visualize);
+    const { status, summary } = dataflowScriptSummary(query, script);
     const { onEdit, onResult } = props;
     return (
         <DataflowNodeSheet
             title={nameOf(node)}
             status={status}
-            summary={visualize?.renderer === 'kpi' && status === 'succeeded'
-                ? <DataflowKpiSummary model={query} visualize={visualize} fallback={summary} />
-                : summary}
+            summary={summary}
             reads={reads}
             readBy={readBy}
             nameOf={nameOf}
@@ -1221,9 +1217,7 @@ function DataflowScriptTile(props: {
 }): React.ReactElement {
     const { box, script } = props;
     const model = props.useQueryModel(script?.latestQueryId ?? null);
-    const status = dataflowTileStatus(model, script?.storedResult ?? null);
-    const visualize = script?.annotations.visualizeQuery ?? null;
-    const summary = dataflowTileSummary(status, model, visualize);
+    const { status, text, summary } = dataflowScriptSummary(model, script);
     const name = scriptDisplayName(box.script.fileName);
     return (
         <DataflowTile
@@ -1233,13 +1227,11 @@ function DataflowScriptTile(props: {
             height={box.height}
             name={name}
             status={status}
-            summary={visualize?.renderer === 'kpi' && status === 'succeeded'
-                ? <DataflowKpiSummary model={model} visualize={visualize} fallback={summary} />
-                : summary}
+            summary={summary}
             dense={props.dense}
             selected={props.selected}
             faded={props.faded}
-            aria-label={`${name}, ${status}, ${summary}`}
+            aria-label={`${name}, ${status}, ${text}`}
             data-testid="dataflow-tile"
             data-dataflow-tile={nodeKeyOfScript(box.script.scriptKey)}
             onSelect={props.onSelect}

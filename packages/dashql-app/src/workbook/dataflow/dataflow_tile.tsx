@@ -20,7 +20,7 @@ export type DataflowTileStatus = 'idle' | 'running' | 'succeeded' | 'failed' | '
 
 /// The status of a script: its latest query runs, failed or succeeded; a stored result of an earlier text of the
 /// script is stale (`current` of the stored result, the core compares the keys)
-export function dataflowTileStatus(model: QueryModel | null, storedResult: ScriptData['storedResult']): DataflowTileStatus {
+function dataflowTileStatus(model: QueryModel | null, storedResult: ScriptData['storedResult']): DataflowTileStatus {
     const query = model?.query ?? null;
     if (query != null && !queryIsDone(query.status)) return 'running';
     if (query != null && query.status !== QueryExecutionStatus.SUCCEEDED) return 'failed';
@@ -47,12 +47,24 @@ function rendererLabel(visualize: ResolvedVisualizeQuery): string {
 }
 
 /// The line of a tile about the result of its script: what runs or failed, the rows and how they are shown
-export function dataflowTileSummary(status: DataflowTileStatus, model: QueryModel | null, visualize: ResolvedVisualizeQuery | null): string {
+function dataflowTileSummary(status: DataflowTileStatus, model: QueryModel | null, visualize: ResolvedVisualizeQuery | null): string {
     if (status === 'running') return 'running…';
     if (status === 'failed') return model?.query.status === QueryExecutionStatus.CANCELLED ? 'cancelled' : 'failed';
     const rows = model?.query.resultTable?.rows ?? model?.result?.numRows ?? null;
     if (rows == null) return status === 'stale' ? 'stale result' : 'not run';
     return visualize != null ? `${rendererLabel(visualize)} · ${formatRows(rows)}` : formatRows(rows);
+}
+
+/// The status of a script and the line about its result, as its tile and its sheet show them: a KPI that succeeded
+/// shows its value, `text` is the line without it
+export function dataflowScriptSummary(model: QueryModel | null, script: ScriptData | undefined): { status: DataflowTileStatus; text: string; summary: React.ReactNode } {
+    const status = dataflowTileStatus(model, script?.storedResult ?? null);
+    const visualize = script?.annotations.visualizeQuery ?? null;
+    const text = dataflowTileSummary(status, model, visualize);
+    const summary = visualize?.renderer === 'kpi' && status === 'succeeded'
+        ? <DataflowKpiSummary model={model} visualize={visualize} fallback={text} />
+        : text;
+    return { status, text, summary };
 }
 
 export interface DataflowTileProps {
@@ -142,7 +154,7 @@ export function DataflowTile(props: DataflowTileProps): React.ReactElement {
 }
 
 /// The value of a KPI in the summary of a tile, e.g. "KPI 23.42K": the last row of the result
-export function DataflowKpiSummary(props: { model: QueryModel | null; visualize: Extract<ResolvedVisualizeQuery, { renderer: 'kpi' }>; fallback: string }): React.ReactElement {
+function DataflowKpiSummary(props: { model: QueryModel | null; visualize: Extract<ResolvedVisualizeQuery, { renderer: 'kpi' }>; fallback: string }): React.ReactElement {
     const { table } = useResultRows(props.model, 'last', 1, false);
     const value = React.useMemo(() => {
         if (table == null) return null;
