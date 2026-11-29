@@ -6,13 +6,18 @@
     backdrop-filter: blur(1px);
 }
 
+/* Below the status bar of a phone, whose items stay on the dark chrome behind the backdrop, and above the keyboard
+   of iOS (`--keyboard_inset`, viewport_keyboard.ts). The drawer pads itself clear of the home indicator and of a notch
+   at its left. */
 .drawer {
     position: fixed;
-    inset: 0 auto 0 0;
+    inset: env(safe-area-inset-top, 0px) auto var(--keyboard_inset, 0px) 0;
     z-index: 1101;
     display: grid;
     grid-template-rows: 48px minmax(0, 1fr);
-    width: min(336px, calc(100vw - 40px));
+    box-sizing: border-box;
+    width: calc(min(336px, calc(100vw - 40px)) + env(safe-area-inset-left, 0px));
+    padding: 0 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     background: var(--color_bg_subtle);
     border-right: 1px solid var(--color_border);
     border-radius: 0 var(--border_radius) var(--border_radius) 0;

@@ -45,7 +45,8 @@ valid, and the app no longer reads it.
   rail to leave it; the bar of the workbook and the tab bar don't show. A page without that bar keeps the stripe with
   the pages of the rail in its middle.
 - **The workbench** opens in a drawer below the expanded width (`WorkbookNavigationDrawer`), the same component as the
-  sidebar. Its white header has the brand like the stripe, in the color of the text.
+  sidebar. Its white header has the brand like the stripe, in the color of the text. It starts below the status bar
+  of a phone, whose items stay on the dark chrome behind the backdrop, and pads itself clear of the home indicator.
 
 ## The console
 
