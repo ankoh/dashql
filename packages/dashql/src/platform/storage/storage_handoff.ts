@@ -36,7 +36,7 @@ export interface HandoffReader {
 /// The bytes copied so far of all bytes
 export type HandoffProgress = (copiedBytes: number, totalBytes: number) => void;
 
-/// How a handoff moves its bytes
+/// How the export moves its bytes
 export interface HandoffOptions {
     onProgress?: HandoffProgress;
     /// The bytes of a call, HANDOFF_CHUNK_BYTES
@@ -123,29 +123,26 @@ export async function exportStorageHandoff(
 /// Copy the handoff of the Electron app into the storage root of the Tauri app, if it has none yet: the manifest last,
 /// an interrupted import repeats at the next start. Runs before the migration of the storage, which brings the files of
 /// the handoff to the current version, and holds the lock of the manifest. Returns the plan of the import, null if there
-/// was nothing to import.
+/// was nothing to import. `chunkBytes` are the bytes of a read, HANDOFF_CHUNK_BYTES.
 export async function importStorageHandoff(
     dashql: core.DashQL,
     root: FileSystemDirectoryHandle,
     reader: HandoffReader,
-    options: HandoffOptions = {},
+    chunkBytes = HANDOFF_CHUNK_BYTES,
 ): Promise<core.HandoffImportPlan | null> {
-    return await withManifestLock(() => importLocked(dashql, root, reader, options));
+    return await withManifestLock(() => importLocked(dashql, root, reader, chunkBytes));
 }
 
 async function importLocked(
     dashql: core.DashQL,
     root: FileSystemDirectoryHandle,
     reader: HandoffReader,
-    { onProgress = () => {}, chunkBytes = HANDOFF_CHUNK_BYTES }: HandoffOptions,
+    chunkBytes: number,
 ): Promise<core.HandoffImportPlan | null> {
     const marker = await reader.readMarker();
     if (marker === null) return null;
     const plan = dashql.planHandoffImport(marker, (await readManifest(root)) !== null);
     if (plan === null) return null;
-    const total = plan.files.reduce((sum, file) => sum + file.size, 0);
-    let copied = 0;
-    onProgress(copied, total);
     for (const file of plan.files) {
         const [dir, name] = await parentOf(root, file.path, true);
         const writable = await (await dir.getFileHandle(name, { create: true })).createWritable();
@@ -156,8 +153,6 @@ async function importLocked(
                 // WebKit writes the whole buffer of a view, the bytes of the Tauri host are a view into the frame of
                 // the answer: a copy holds only the bytes of the chunk
                 await writable.write(bytes.slice() as Uint8Array<ArrayBuffer>);
-                copied += length;
-                onProgress(copied, total);
             }
             await writable.close();
         } catch (error) {

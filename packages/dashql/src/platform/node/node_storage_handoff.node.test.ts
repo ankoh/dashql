@@ -116,7 +116,7 @@ describe('storage handoff', () => {
 
         handoff.calls.length = 0;
         const target = folder({});
-        const plan = await importStorageHandoff(dql, await openNodeRoot(target), handoff, { chunkBytes: 4 });
+        const plan = await importStorageHandoff(dql, await openNodeRoot(target), handoff, 4);
         expect(plan?.appVersion).toBe('1.2.3');
         expect(handoff.calls).toEqual([
             'read clouds/empty 0',
