@@ -1,4 +1,4 @@
-/// A request of the native proxy of the Electron bridge
+/// A request of the native proxy of the host bridge
 export interface NativeProxyRequest {
     method: string;
     path: string;
@@ -6,7 +6,7 @@ export interface NativeProxyRequest {
     body: Uint8Array;
 }
 
-/// Let the native proxy of the Electron bridge answer requests with the handler, or with the responses in order.
+/// Let the native proxy of the host bridge answer requests with the handler, or with the responses in order.
 /// Records the requests as `METHOD /path`. Reset globalThis.dashqlHost after the test.
 export function installNativeProxy(answer: ((request: NativeProxyRequest) => Response | Promise<Response>) | Response[]) {
     const requests: string[] = [];

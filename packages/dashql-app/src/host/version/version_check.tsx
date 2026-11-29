@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { ReleaseChannel, ReleaseManifest, WebVersionCheck } from './web_version_check.js';
 import { Result } from '../../utils/result.js';
-import { ElectronVersionCheck } from './electron_version_check.js';
+import { NativeVersionCheck } from './native_version_check.js';
 
 export enum VersionCheckStatusCode {
     Unknown = 0,
@@ -101,6 +101,6 @@ interface VersionCheckProps {
 
 export const VersionCheck: React.FC<VersionCheckProps> = (props: VersionCheckProps) => {
     return globalThis.dashqlHost?.updates !== undefined
-        ? <ElectronVersionCheck>{props.children}</ElectronVersionCheck>
+        ? <NativeVersionCheck>{props.children}</NativeVersionCheck>
         : <WebVersionCheck>{props.children}</WebVersionCheck>;
 };

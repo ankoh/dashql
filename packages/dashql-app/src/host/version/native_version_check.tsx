@@ -17,7 +17,7 @@ import { DASHQL_VERSION } from '../../globals.js';
 
 type Props = {children: React.ReactElement};
 
-export const ElectronVersionCheck: React.FC<Props> = ({children}) => {
+export const NativeVersionCheck: React.FC<Props> = ({children}) => {
     const logger = useLogger();
     const bridge = globalThis.dashqlHost!.updates!;
     const activeChannel = detectReleaseChannel(DASHQL_VERSION);

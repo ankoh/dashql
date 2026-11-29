@@ -1,6 +1,6 @@
 import type * as core from '../../core/index.js';
 import type { Logger } from '../logger/logger.js';
-import { claimElectronWorkbookFolder, NATIVE_FILE_SYSTEM } from '../native_fs.js';
+import { claimWorkbookFolder, NATIVE_FILE_SYSTEM } from '../native_fs.js';
 import { getOPFSRoot } from '../opfs_root.js';
 import { createStorageRoot } from './storage_root.js';
 import { NativeStorageBackend } from './native_storage_backend.js';
@@ -22,7 +22,7 @@ export async function withManifestLock<T>(fn: () => Promise<T>): Promise<T> {
 /// A native workbook folder that the manifest registers, claimed for the app. Null outside of the desktop app and for a
 /// missing folder.
 async function nativeWorkbookFolder(nativePath: string): Promise<core.RuntimeFolder | null> {
-    if (!(await claimElectronWorkbookFolder(nativePath))) return null;
+    if (!(await claimWorkbookFolder(nativePath))) return null;
     return new NativeStorageBackend(nativePath, NATIVE_FILE_SYSTEM);
 }
 

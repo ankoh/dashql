@@ -102,12 +102,12 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
     return <AppRuntimeServices runtime={runtime}>{props.children}</AppRuntimeServices>;
 }
 
-/// What the app does with its runtime besides a page: the flush before Electron closes a window and the handover to
-/// another tab
+/// What the app does with its runtime besides a page: the flush before the desktop app closes a window and the handover
+/// to another tab
 function AppRuntimeServices(props: { runtime: Runtime; children?: React.ReactNode }) {
     const { runtime } = props;
 
-    // Electron asks for the writes before it closes a window and waits for them
+    // The desktop app asks for the writes before it closes a window and waits for them
     React.useEffect(() => globalThis.dashqlHost?.onFlush(() => flushRuntimeStorage(runtime, true)), [runtime]);
 
     // Another tab takes over the app, the pending writes finish first and nothing is written after

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { DASHQL_VERSION } from '../../globals.js';
 import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
-import { ElectronVersionCheck } from '../../host/version/electron_version_check.js';
+import { NativeVersionCheck } from '../../host/version/native_version_check.js';
 import { useVersionCheck } from '../../host/version/version_check.js';
 import { detectReleaseChannel, WebVersionCheck } from '../../host/version/web_version_check.js';
 import { VERSION_CHECK_INTERVAL_MS, VersionInfoOverlay } from './version_viewer.js';
@@ -65,7 +65,7 @@ describe('VersionInfoOverlay', () => {
     });
 
     async function render(open: boolean, native = false) {
-        const CheckProvider = native ? ElectronVersionCheck : WebVersionCheck;
+        const CheckProvider = native ? NativeVersionCheck : WebVersionCheck;
         await act(async () => {
             root.render(
                 <LoggerProvider>
@@ -141,7 +141,7 @@ describe('VersionInfoOverlay', () => {
         expect(fetchManifest).toHaveBeenCalledTimes(3 * perCheck);
     });
 
-    it('rechecks the Electron updater on first open and after the check interval', async () => {
+    it('rechecks the updater of the host on first open and after the check interval', async () => {
         const status: DashQLHostUpdateStatus = {status: 'up-to-date', channel: 'stable', version: '0.0.8'};
         const check = vi.fn().mockResolvedValue(status);
         vi.stubGlobal('dashqlHost', {

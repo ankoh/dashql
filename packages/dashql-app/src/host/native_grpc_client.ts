@@ -1,7 +1,7 @@
 import { ChannelArgs, ChannelError, RawProxyError } from '@akohn/dashql/platform/channel_common';
 import { Logger } from "@akohn/dashql/platform/logger/logger";
 import { HEADER_NAME_BATCH_BYTES, HEADER_NAME_BATCH_EVENT, HEADER_NAME_BATCH_MESSAGES, HEADER_NAME_BATCH_TIMEOUT, HEADER_NAME_CHANNEL_ID, HEADER_NAME_ERROR, HEADER_NAME_GRPC_STATUS, HEADER_NAME_ENDPOINT, HEADER_NAME_PATH, HEADER_NAME_READ_TIMEOUT, HEADER_NAME_STREAM_ID, HEADER_NAME_TLS, HEADER_NAME_TLS_CACERTS, HEADER_NAME_TLS_CLIENT_CERT, HEADER_NAME_TLS_CLIENT_KEY, NativeStreamBatchEvent } from './native_proxy_headers.js';
-import { NATIVE_PROXY_ENDPOINT, nativeProxyFetch } from './electron_native_fetch.js';
+import { NATIVE_PROXY_ENDPOINT, nativeProxyFetch } from './native_proxy_fetch.js';
 
 const LOG_CTX = 'native_grpc_client';
 

@@ -22,8 +22,7 @@ export async function relocateWorkbookToNative(
     writer: StorageCommands,
     logger: Logger,
 ): Promise<boolean> {
-    // 1. Pick a target directory. recursive:true so the picker's auto-grant also covers nested
-    //    scripts/… paths (matters even though the boot path re-grants on reload).
+    // 1. Pick a target directory, the host grants the app the folder
     const folder = await globalThis.dashqlHost?.openDirectory?.('Select a folder for this workbook');
     if (folder == null) {
         // User cancelled.

@@ -71,7 +71,7 @@ interface OAuthSubscriber {
     accepts: (data: app_event.OAuthRedirectData) => boolean;
 }
 
-/// The deep links of the desktop app, from the bridge of its preload script
+/// The deep links of the desktop app, from its host bridge
 export type DeepLinkBridge = Pick<DashQLHostBridge, 'getInitialDeepLinks' | 'onDeepLink'>;
 
 /// The events that reach the app from outside: app events posted by its windows or sent over the OAuth broadcast channel,
@@ -120,7 +120,7 @@ export class PlatformEventListener {
         // has focus (inputs otherwise consume the event before it reaches window).
         this.logger.info("Subscribing to clipboard events", {}, LOG_CTX);
         document.addEventListener("paste", onPaste, true);
-        const unsubscribeDeepLinks = this.deepLinks?.onDeepLink(link => this.dispatchDeepLink(link, "Electron deep link")) ?? null;
+        const unsubscribeDeepLinks = this.deepLinks?.onDeepLink(link => this.dispatchDeepLink(link, "deep link")) ?? null;
         this.removeListeners = () => {
             oauthBroadcastChannel.close();
             window.removeEventListener("message", onWindowMessage);
@@ -128,7 +128,7 @@ export class PlatformEventListener {
             unsubscribeDeepLinks?.();
         };
         for (const link of await this.deepLinks?.getInitialDeepLinks() ?? []) {
-            this.dispatchDeepLink(link, "initial Electron deep link");
+            this.dispatchDeepLink(link, "initial deep link");
         }
     }
     /// Remove the global listeners

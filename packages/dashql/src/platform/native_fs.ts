@@ -25,7 +25,7 @@ export const NATIVE_FILE_SYSTEM: FileSystem = {
 
 /// Claim a native workbook folder that the manifest registers for the app, false outside of the desktop app and for a
 /// missing folder. Folders registered before the app granted folders are claimed once, later starts reject the claim.
-export async function claimElectronWorkbookFolder(nativePath: string): Promise<boolean> {
+export async function claimWorkbookFolder(nativePath: string): Promise<boolean> {
     const host = (globalThis as { dashqlHost?: { claimWorkbookFolder(path: string): Promise<unknown> } }).dashqlHost;
     if (host === undefined) return false;
     await host.claimWorkbookFolder(nativePath);
