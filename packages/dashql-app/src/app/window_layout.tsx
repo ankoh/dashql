@@ -2,17 +2,8 @@ import * as React from 'react';
 import { isMacDesktopHost, isPhone } from '@akohn/dashql-react/dom/app_host';
 
 import { useAppConfig } from '../config/app_config.js';
-import type { AppSettings, Device } from '../config/app_settings.js';
+import type { Device } from '../config/app_settings.js';
 import * as styles from './window_layout.module.css';
-
-/// The device of the settings, null to follow the environment. The former window layouts read as the devices that
-/// they showed, the former switch of the macOS layout as macOS.
-export function deviceOfSettings(settings: AppSettings | undefined): Device | null {
-    if (settings?.device != null) return settings.device;
-    if (settings?.windowLayout === 'iphone') return 'phone';
-    if (settings?.windowLayout === 'mac' || settings?.macWindowLayout === true) return 'mac';
-    return null;
-}
 
 /// The device that the app runs on: the desktop app on macOS, a smartphone, else a desktop
 export function deviceOfEnvironment(): Device {
@@ -24,7 +15,7 @@ export function deviceOfEnvironment(): Device {
 /// stand-ins for the chrome of a device that it is not (DeviceStandIns).
 export function useDevice(): Device {
     const config = useAppConfig();
-    return deviceOfSettings(config?.settings) ?? deviceOfEnvironment();
+    return config?.settings?.device ?? deviceOfEnvironment();
 }
 
 /// Does the window have the traffic lights of macOS? The window of the desktop app on macOS keeps them whatever the

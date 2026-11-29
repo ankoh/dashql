@@ -5,6 +5,7 @@ import { useStorageReader } from '../storage/storage_provider.js';
 import { useLogger } from '../host/logger_provider.js';
 import { useAppFlavorSelect } from './flavor_provider.js';
 import { applyColorSchemeToDocument } from './color_scheme.js';
+import type { Device } from './app_settings.js';
 
 const LOG_CTX = 'app_settings_sync';
 
@@ -40,6 +41,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                 // The dashboards and the dataflow were experimental views and are always shown now.
                 // The settings of the agent bridge went with it, the desktop app runs the agents.
                 // The tables always show their column plots.
+                // The former window layouts and the former switch of the macOS layout become the devices they showed.
                 const {
                     lastOpenedWorkbookId: _lastOpenedWorkbookId,
                     aiProvider: _aiProvider,
@@ -52,6 +54,8 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     agentModel: _agentModel,
                     agentEffort: _agentEffort,
                     enableTableColumnPlots: _enableTableColumnPlots,
+                    windowLayout,
+                    macWindowLayout,
                     ...settings
                 } = stored as typeof stored & {
                     lastOpenedWorkbookId?: string;
@@ -65,7 +69,14 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     agentModel?: string;
                     agentEffort?: string;
                     enableTableColumnPlots?: boolean;
+                    device?: Device;
+                    windowLayout?: 'mac' | 'iphone';
+                    macWindowLayout?: boolean;
                 };
+                if (settings.device == null) {
+                    if (windowLayout === 'iphone') settings.device = 'phone';
+                    else if (windowLayout === 'mac' || macWindowLayout === true) settings.device = 'mac';
+                }
                 reconfigure(c => c == null ? null : {
                     ...c,
                     settings: { ...(c.settings ?? {}), ...settings },

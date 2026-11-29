@@ -95,6 +95,27 @@ describe('AppSettingsSync', () => {
         expect(flavor.id).toBe(DBCOM_FLAVOR.id);
     });
 
+    it('hydrates the former window layouts as the devices they showed', async () => {
+        const hydrate = async (stored: object) => {
+            root.unmount();
+            root = createTestRoot();
+            ready = false;
+            backend.appSettings = stored as NonNullable<AppConfig['settings']>;
+            await render();
+            await vi.waitFor(() => expect(ready).toBe(true));
+            expect(config!.settings).not.toHaveProperty('windowLayout');
+            expect(config!.settings).not.toHaveProperty('macWindowLayout');
+            return config!.settings?.device;
+        };
+        expect(await hydrate({ macWindowLayout: true })).toBe('mac');
+        expect(await hydrate({ windowLayout: 'mac' })).toBe('mac');
+        expect(await hydrate({ windowLayout: 'iphone' })).toBe('phone');
+        expect(await hydrate({ windowLayout: 'iphone', macWindowLayout: true })).toBe('phone');
+        expect(await hydrate({ macWindowLayout: false })).toBeUndefined();
+        // A device that is set wins
+        expect(await hydrate({ device: 'desktop', windowLayout: 'iphone' })).toBe('desktop');
+    });
+
     it('keeps the flavor that the url requests', async () => {
         backend.appSettings = { flavor: DBCOM_FLAVOR.id };
         await render(DASHQL_FLAVOR);

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from './app_settings_view.js';
-import { AppConfigProvider, useAppConfig, useAppReconfigure, type AppConfig } from '../config/app_config.js';
+import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider, useAppFlavor } from '../config/flavor_provider.js';
 import { DASHQL_FLAVOR, FLAVORS, type AppFlavor } from '../config/flavors.js';
 import { LoggerProvider, useLogger } from '../host/logger_provider.js';
@@ -23,14 +23,12 @@ describe('AppSettings', () => {
     let restart: ReturnType<typeof vi.fn<() => Promise<void>>>;
     let onClose: ReturnType<typeof vi.fn<() => void>>;
     let config: AppConfig | null;
-    let reconfigure: ReturnType<typeof useAppReconfigure> | null;
     let flavor: AppFlavor;
     let logger: Logger;
     let confirmFinishedSetup: ReturnType<typeof vi.fn<(confirmed: boolean) => void>>;
 
     function Capture() {
         config = useAppConfig();
-        reconfigure = useAppReconfigure();
         flavor = useAppFlavor();
         logger = useLogger();
         return null;
@@ -76,7 +74,6 @@ describe('AppSettings', () => {
         restart = vi.fn<() => Promise<void>>(async () => {});
         onClose = vi.fn<() => void>();
         config = null;
-        reconfigure = null;
         confirmFinishedSetup = vi.fn<(confirmed: boolean) => void>();
     });
 
@@ -112,7 +109,7 @@ describe('AppSettings', () => {
         expect(config!.settings).toMatchObject(initial);
     });
 
-    it('switches the device, the former window layouts read as their devices', async () => {
+    it('switches the device', async () => {
         await render();
         expect(segments('app-setting-device').map(b => b.textContent)).toEqual(['Auto', 'Desktop', 'macOS', 'Phone']);
         expect(selectedSegment('app-setting-device')).toBe('Auto');
@@ -123,16 +120,6 @@ describe('AppSettings', () => {
         expect(config!.settings?.device).toBe('desktop');
         act(() => segment('app-setting-device', 'Auto').click());
         expect(config!.settings?.device).toBeUndefined();
-
-        act(() => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, windowLayout: 'iphone' } }));
-        expect(selectedSegment('app-setting-device')).toBe('Phone');
-        act(() => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, windowLayout: undefined, macWindowLayout: true } }));
-        expect(selectedSegment('app-setting-device')).toBe('macOS');
-        act(() => segment('app-setting-device', 'Phone').click());
-        expect(config!.settings?.device).toBe('phone');
-        expect(config!.settings?.windowLayout).toBeUndefined();
-        expect(config!.settings?.macWindowLayout).toBeUndefined();
-        act(() => segment('app-setting-device', 'Auto').click());
     });
 
     it('switches the keyword case and the minimum log level', async () => {

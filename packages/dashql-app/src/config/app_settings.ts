@@ -12,10 +12,6 @@ export interface AppSettings {
     experimental_wasm_backend?: boolean;
     /// Lay out the app for a device, the one that it runs on if unset
     device?: Device;
-    /// The former window layout, read as the device until the device is set: `mac` as `mac`, `iphone` as `phone`
-    windowLayout?: 'mac' | 'iphone';
-    /// The former switch of the macOS window layout, read as the device `mac` until the device is set
-    macWindowLayout?: boolean;
     /// Show the labels of the buttons in a wide rail on the left
     navRailWide?: boolean;
     /// Hide the workbench of the workbook page, its workbooks and connections

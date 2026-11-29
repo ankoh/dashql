@@ -2,21 +2,7 @@ import * as React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 
-import { IPhoneStandIns, deviceOfSettings } from './window_layout.js';
-
-describe('deviceOfSettings', () => {
-    it('reads the device, the former window layouts and the former switch of the macOS layout', () => {
-        expect(deviceOfSettings(undefined)).toBeNull();
-        expect(deviceOfSettings({})).toBeNull();
-        expect(deviceOfSettings({ device: 'desktop' })).toBe('desktop');
-        expect(deviceOfSettings({ device: 'desktop', windowLayout: 'iphone' })).toBe('desktop');
-        expect(deviceOfSettings({ macWindowLayout: true })).toBe('mac');
-        expect(deviceOfSettings({ macWindowLayout: false })).toBeNull();
-        expect(deviceOfSettings({ windowLayout: 'mac' })).toBe('mac');
-        expect(deviceOfSettings({ windowLayout: 'iphone' })).toBe('phone');
-        expect(deviceOfSettings({ windowLayout: 'iphone', macWindowLayout: true })).toBe('phone');
-    });
-});
+import { IPhoneStandIns } from './window_layout.js';
 
 describe('IPhoneStandIns', () => {
     let root: ReturnType<typeof createTestRoot> | null = null;

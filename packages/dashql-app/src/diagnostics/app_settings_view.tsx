@@ -19,7 +19,7 @@ import { reloadPage } from '../host/reload_page.js';
 import { useColorSchemeSetting } from '../config/color_scheme.js';
 import { ColorScheme } from '@akohn/dashql-react/theme/color_scheme';
 import type { Device } from '../config/app_settings.js';
-import { deviceOfEnvironment, deviceOfSettings } from '../app/window_layout.js';
+import { deviceOfEnvironment } from '../app/window_layout.js';
 
 /// The boolean settings that the panel toggles directly
 type ToggleSettingKey =
@@ -119,12 +119,11 @@ export function AppSettings(props: { onClose: () => void; }) {
             settings: { ...config.settings, keywordCase: value },
         });
     };
-    const device = deviceOfSettings(config?.settings);
-    // The device replaces the former window layout and the former switch of the macOS layout
+    const device = config?.settings?.device ?? null;
     const setDevice = (next: Device | null) => {
         reconfigure(config => config == null ? null : {
             ...config,
-            settings: { ...config.settings, device: next ?? undefined, windowLayout: undefined, macWindowLayout: undefined },
+            settings: { ...config.settings, device: next ?? undefined },
         });
     };
     const flavor = useAppFlavor();
