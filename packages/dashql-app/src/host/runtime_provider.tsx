@@ -32,7 +32,8 @@ interface Props {
     core?: core.DashQL;
     /// Run the catalog loader, true by default. The tests of components stop it.
     catalogLoader?: boolean;
-    /// Stand in for the query commands of the runtime, e.g. in a test of components
+    /// Stand in for the query commands of the runtime, e.g. in a test of components. The runtime keeps the object it
+    /// got first and reads its commands when it calls them.
     queryCommands?: Partial<QueryCommands>;
     /// What shows until the core is there
     loading?: React.ReactNode;
@@ -64,7 +65,6 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
         // The requests of Salesforce are answered from the config, the OAuth flow returns at once
         salesforceMock: salesforceMock?.enabled ? salesforceMock : null,
         setupEmbeddedDatabase: useEmbeddedDatabaseSetup(),
-        queryCommands: props.queryCommands,
     };
     const ref = React.useRef(latest);
     ref.current = latest;
@@ -91,12 +91,7 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
             results,
             archives: handles => createRuntimeArchives(handles, setupEmbeddedDatabase),
             catalogLoader: props.catalogLoader,
-            // The commands that a test replaces are read when they are called
-            queryCommands: {
-                get execute() { return ref.current.queryCommands?.execute; },
-                get cancel() { return ref.current.queryCommands?.cancel; },
-                get watchProfile() { return ref.current.queryCommands?.watchProfile; },
-            },
+            queryCommands: props.queryCommands,
         });
     });
     return <AppRuntimeServices runtime={runtime}>{props.children}</AppRuntimeServices>;

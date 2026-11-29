@@ -21,10 +21,17 @@ interface TestRuntimeProps extends TestQueryExecutorFunctions {
 /// catalog loader stopped and the query commands that the test replaces (`queryCommands` of the runtime). The
 /// components call the replaced commands, the services of the runtime keep the query executor of the module.
 export function TestRuntime(props: TestRuntimeProps) {
-    const { children, catalogLoader, core: instance, execute, cancel, watchProfile } = props;
+    const { children, catalogLoader, core: instance } = props;
     // The connections are slices of the runtime, it is created with the core before they are created
     const [testCore] = React.useState(() => instance ?? core.DashQL.instantiated() ?? undefined);
-    const queryCommands = { execute, cancel, watchProfile };
+    // The runtime keeps the commands it got first, they read the ones of the latest render when they are called
+    const latest = React.useRef(props);
+    latest.current = props;
+    const [queryCommands] = React.useState<TestQueryExecutorFunctions>(() => ({
+        get execute() { return latest.current.execute; },
+        get cancel() { return latest.current.cancel; },
+        get watchProfile() { return latest.current.watchProfile; },
+    }));
     return (
         <RuntimeProvider core={testCore} catalogLoader={catalogLoader === true} queryCommands={queryCommands}>
             {children}
