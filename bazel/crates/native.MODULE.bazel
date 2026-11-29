@@ -15,7 +15,7 @@ crate_native.spec(package = "aws-sdk-s3", default_features = False, features = [
 crate_native.spec(package = "base64", version = "0.23.1")
 crate_native.spec(package = "block2", version = "0.6.2")
 crate_native.spec(package = "byteorder", version = "1.5.0")
-crate_native.spec(package = "bytes", version = "1.12.1")
+crate_native.spec(package = "bytes", version = "1.12.2")
 crate_native.spec(package = "chrono", version = "0.4.45")
 crate_native.spec(package = "clap", features = ["derive"], version = "4.6.7")
 crate_native.spec(package = "env_logger", version = "0.11.11")
