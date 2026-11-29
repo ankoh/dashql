@@ -836,7 +836,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         const input = event.currentTarget;
         if (input.files == null || input.files.length === 0) return;
         try {
-            await workbookImport.importWorkbook({ folder: browserWorkbookFolder(input.files) }, {
+            await workbookImport.importWorkbook(browserWorkbookFolder(input.files), {
                 presentation: {
                     mode: 'anchored',
                     anchorRef: folderButtonRef,

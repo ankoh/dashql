@@ -17,6 +17,7 @@ cloud writes and reads the rows itself (`storage/workbook_tables.ts` has their t
 | Link, `?zip=` | the same ZIP inline, without query results and by default without catalogs | Links below |
 | Hosted folder, `?workbook=` | a workbook folder on a static host, read over HTTP | `workbook_publishing.md` |
 | Cloud | the rows of the workbook tables in the tables of a cloud connection | `cloud.md` |
+| Picked folder | the files of a workbook folder that the user picked in the browser, by their paths | below |
 
 Every way imports through the import of the runtime (`readImport` and `commitImport`, the app asks its questions in
 `workbook_import_provider.tsx`): the connections of the workbook are matched with the registered ones, and a workbook
@@ -25,6 +26,13 @@ before the registered workbook changes, and copies the files of the registered w
 their format: a failure after the registered workbook changed writes them back. The catalogs of the connections are a
 cache, a failure to seed them leaves the import alone. The names of the scripts and attachments of the tables are taken
 in NFC.
+
+A folder that the user picks in the browser (an input with `webkitdirectory`) reaches the runtime as its files with
+their paths, the name of the folder and the path in it (`{ pickedFolder }`, `browser_workbook_folder.ts` of the app
+only lists them). The core reads them like an archive of a workbook folder of an older version
+(`plan_picked_folder` of `workbook_format/import.rs`): the paths in NFC, every file inside the one picked folder, no
+path that escapes it, no two files with one destination, scripts directly inside `scripts/` and no draft script,
+attachments directly inside `attachments/`. The errors start with `Invalid workbook folder`.
 
 ### Default View
 

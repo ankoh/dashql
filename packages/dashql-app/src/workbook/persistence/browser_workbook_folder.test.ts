@@ -20,7 +20,7 @@ function file(path: string, text: string): File {
 async function load(files: File[]) {
     const storage = new WorkbookTestBackend();
     const runtime = testStorageRuntime(dql, storage);
-    const preview = await runtime.readImport({ folder: browserWorkbookFolder(files) });
+    const preview = await runtime.readImport(browserWorkbookFolder(files));
     const { workbookId } = await runtime.commitImport(preview.importId, { restore: false });
     return {
         workbook: preview.workbook as WorkbookData,
@@ -53,21 +53,35 @@ describe('V2 browser folder import', () => {
     });
 
     it.each([
-        ['selected/scripts/page/query.sql', 'directly inside scripts/'],
-        ['selected/scripts/dashql-draft.sql', 'directly inside scripts/'],
-        ['selected/attachments/nested/payload.parquet', 'directly inside attachments/'],
-    ])('rejects obsolete V1 layout %s', (path, message) => {
-        expect(() => browserWorkbookFolder([
+        ['selected/scripts/page/query.sql', 'Invalid workbook folder: SQL scripts must be directly inside scripts/'],
+        ['selected/scripts/dashql-draft.sql', 'Invalid workbook folder: draft scripts are not supported'],
+        ['selected/attachments/nested/payload.parquet', 'Invalid workbook folder: attachments must be directly inside attachments/'],
+    ])('rejects obsolete V1 layout %s', async (path, message) => {
+        await expect(load([
             file('selected/dashql-workbook.json', JSON.stringify(testWorkbook())),
             file(path, 'SELECT 1'),
-        ])).toThrow(message);
+        ])).rejects.toThrow(message);
     });
 
-    it('rejects a path that leaves the folder', () => {
-        expect(() => browserWorkbookFolder([
+    it.each([
+        ['selected/attachments/../payload.parquet', 'Invalid workbook folder: path traversal'],
+        ['other/scripts/a.sql', 'Invalid workbook folder: the selection holds several folders'],
+        ['dashql-notes.json', 'Invalid workbook folder: file is outside of the picked folder'],
+        ['selected/SCRIPTS/a.sql', 'Invalid workbook folder: duplicate destination'],
+    ])('rejects the picked file %s', async (path, message) => {
+        await expect(load([
             file('selected/dashql-workbook.json', JSON.stringify(testWorkbook())),
-            file('selected/attachments/../payload.parquet', 'SELECT 1'),
-        ])).toThrow('path traversal');
+            file('selected/scripts/a.sql', 'SELECT 1'),
+            file(path, 'SELECT 2'),
+        ])).rejects.toThrow(message);
+    });
+
+    it('takes the names of the files in NFC', async () => {
+        const { scripts } = await load([
+            file('selected/dashql-workbook.json', JSON.stringify(testWorkbook())),
+            file('selected/scripts/cafe\u0301.sql', 'SELECT 1'),
+        ]);
+        expect([...scripts.keys()]).toEqual(['caf\u00e9.sql']);
     });
 
     it('rejects V1 metadata', async () => {

@@ -248,10 +248,17 @@ export interface RuntimeImportFolder {
     readonly nativePath?: string | null;
 }
 
-/** The source of an import: a `.dashql` archive (a Blob of the handle table), a workbook folder, or the workbook tables with the rows of each table as Arrow IPC and the Parquet files of the data tables */
+/** A file of a workbook folder that the user picked: its path is the name of the folder and the path in it, e.g. `webkitRelativePath` of a browser */
+export interface RuntimePickedFile {
+    path: string;
+    file: Blob;
+}
+
+/** The source of an import: a `.dashql` archive (a Blob of the handle table), a workbook folder, the files of a workbook folder that the user picked, of which the runtime decides what each is by its path, or the workbook tables with the rows of each table as Arrow IPC and the Parquet files of the data tables */
 export type ImportSource =
     | { archive: number }
     | { folder: RuntimeImportFolder }
+    | { pickedFolder: RuntimePickedFile[] }
     | { tables: { rows: Record<string, Uint8Array>; data: { tableName: string; file: Blob | Uint8Array; crc32?: number | null }[]; errorPrefix?: string } };
 
 /** A step of the commit of an import */

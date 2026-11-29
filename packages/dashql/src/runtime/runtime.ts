@@ -97,10 +97,12 @@ export type RuntimeArchivesFactory = (handles: HandleTable) => core.RuntimeArchi
 /// The outcome of a dispatch right away, and `settled`, which resolves once the store took its changes
 export type Settled = core.DispatchOutcome & { settled: Promise<void> };
 
-/// The source of an import: a `.dashql` archive, a workbook folder, or the workbook tables of a cloud
+/// The source of an import: a `.dashql` archive, a workbook folder, the files of a workbook folder that the user picked,
+/// or the workbook tables of a cloud
 export type ImportSource =
     | { archive: Blob }
     | { folder: core.RuntimeImportFolder }
+    | { pickedFolder: core.RuntimePickedFile[] }
     | { tables: { rows: Record<string, Uint8Array>; data: { tableName: string; file: Blob | Uint8Array; crc32?: number | null }[]; errorPrefix?: string } };
 
 /// The options of an export of a workbook, without its format

@@ -1004,6 +1004,45 @@ fn reads_the_results_of_an_archive_of_an_older_version() {
     assert_eq!(bundle.results.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), [key.as_str()]);
 }
 
+#[test]
+fn plans_a_picked_folder_like_an_archive_of_a_folder() {
+    let paths = |paths: &[&str]| paths.iter().map(|path| path.to_string()).collect::<Vec<_>>();
+    let plan = plan_picked_folder(&paths(&[
+        "picked/dashql-workbook.json",
+        "picked/scripts/b.sql",
+        "picked/scripts/a.sql",
+        "picked/attachments/x.parquet",
+        "picked/notes.txt",
+    ]))
+    .unwrap();
+    assert_eq!(
+        plan.entries,
+        vec![
+            (0, FolderArchiveEntry::Text { path: "dashql-workbook.json".into() }),
+            (2, FolderArchiveEntry::Script { name: "a.sql".into() }),
+            (1, FolderArchiveEntry::Script { name: "b.sql".into() }),
+            (3, FolderArchiveEntry::Attachment { name: "x.parquet".into() }),
+        ]
+    );
+    let error = |p: &[&str]| plan_picked_folder(&paths(p)).unwrap_err().message;
+    assert_eq!(error(&["picked/a.sql", "other/b.sql"]), "Invalid workbook folder: the selection holds several folders");
+    assert_eq!(error(&["a.sql"]), "Invalid workbook folder: file is outside of the picked folder: a.sql");
+    assert_eq!(
+        error(&["picked/scripts/../../x.sql"]),
+        "Invalid workbook folder: path traversal picked/scripts/../../x.sql"
+    );
+    assert_eq!(
+        error(&["picked/scripts/a.sql", "picked/Scripts/A.sql"]),
+        "Invalid workbook folder: duplicate destination Scripts/A.sql"
+    );
+    // A misplaced script fails once the workbook file was read
+    let plan = plan_picked_folder(&paths(&["picked/scripts/page/q.sql"])).unwrap();
+    assert_eq!(
+        plan.script_error.as_deref(),
+        Some("Invalid workbook folder: SQL scripts must be directly inside scripts/: scripts/page/q.sql")
+    );
+}
+
 // ---- workbook_tables.test.ts --------------------------------------------------------------------
 
 fn column(name: &str, position: i64, data_type: &str) -> ColumnMetadata {

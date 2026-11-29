@@ -41,8 +41,8 @@ use dashql_core_storage::workbook_format::data::{
 use dashql_core_storage::workbook_format::files::file_name_key;
 use dashql_core_storage::workbook_format::files::nfc;
 use dashql_core_storage::workbook_format::import::{
-    plan_archive, read_folder_archive, read_table_archive, ArchiveEntry, ArchivePlan, FolderArchiveEntry,
-    FolderArchiveFiles, TableArchiveEntry,
+    plan_archive, plan_picked_folder, read_folder_archive, read_table_archive, ArchiveEntry, ArchivePlan,
+    FolderArchiveEntry, FolderArchiveFiles, TableArchiveEntry, FOLDER_ERROR_PREFIX,
 };
 use dashql_core_storage::workbook_format::layout::{
     connection_file_path, StorageType, STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS, STORAGE_WORKBOOK_FILE,
@@ -70,8 +70,6 @@ use super::Restorer;
 use crate::host::{call_method, field, string_field, text, JsPlatform};
 use crate::views::JsonValue;
 
-/// The error prefix of workbook folders without one of their own
-const FOLDER_ERROR_PREFIX: &str = "Invalid workbook folder";
 /// The error prefix of workbook tables without one of their own
 const TABLES_ERROR_PREFIX: &str = "Invalid workbook tables";
 
@@ -283,6 +281,8 @@ enum Source {
     Archive(Handle),
     /// A workbook folder that the platform reads (`RuntimeImportFolder`)
     Folder(JsValue),
+    /// The files of a workbook folder that the user picked by their paths (`RuntimePickedFile`)
+    PickedFolder(JsValue),
     /// The workbook tables, e.g. of a cloud: `{ rows, data, errorPrefix }`
     Tables(JsValue),
 }
@@ -297,10 +297,13 @@ fn source_of(value: &JsValue) -> Result<Source, HostError> {
     if let Some(folder) = field(value, "folder") {
         return Ok(Source::Folder(folder));
     }
+    if let Some(picked) = field(value, "pickedFolder") {
+        return Ok(Source::PickedFolder(picked));
+    }
     if let Some(tables) = field(value, "tables") {
         return Ok(Source::Tables(tables));
     }
-    Err(HostError::new("an import reads an archive, a folder or workbook tables"))
+    Err(HostError::new("an import reads an archive, a folder, a picked folder or workbook tables"))
 }
 
 fn format_error(error: dashql_core::error::Error) -> HostError {
@@ -370,6 +373,7 @@ impl Imports {
                 (read?, true, None)
             }
             Source::Folder(folder) => self.read_folder(folder, &files).await?,
+            Source::PickedFolder(picked) => (self.read_picked_folder(picked, &files).await?, true, None),
             Source::Tables(tables) => (self.read_tables(tables, &files).await?, true, None),
         };
         // Malformed catalog files never reach the storage. They aren't analyzed, they may reference what only their
@@ -493,6 +497,52 @@ impl Imports {
                 read_folder_archive(&plan, read).map_err(format_error)
             }
         }
+    }
+
+    /// Read the files of a workbook folder that the user picked, e.g. in a browser: the core decides what each file is
+    /// by its path, like the entries of an archive of a workbook folder, and reads the files it imports
+    async fn read_picked_folder(
+        &self,
+        picked: &JsValue,
+        files: &HostFiles,
+    ) -> Result<WorkbookBundle<HostFile>, HostError> {
+        let picked: Vec<JsValue> = js_sys::Array::from(picked).iter().collect();
+        // The paths in NFC, a file system of another platform may decompose them
+        let mut paths = Vec::with_capacity(picked.len());
+        for file in &picked {
+            let path = string_field(file, "path").ok_or_else(|| HostError::new("a picked file has no path"))?;
+            paths.push(nfc(&path));
+        }
+        let plan = plan_picked_folder(&paths).map_err(format_error)?;
+        let mut read =
+            FolderArchiveFiles { texts: Vec::new(), scripts: Vec::new(), data: Vec::new(), results: Vec::new() };
+        for (i, entry) in &plan.entries {
+            let path = paths.get(*i).map(String::as_str).unwrap_or_default();
+            let file = picked
+                .get(*i)
+                .and_then(|picked| field(picked, "file"))
+                .ok_or_else(|| HostError::new(format!("the picked file {path} has no file")))?;
+            match entry {
+                FolderArchiveEntry::Text { path } => {
+                    let value = call_method(&file, "text", &[]).await?;
+                    read.texts.push((path.clone(), value.as_string().unwrap_or_default()));
+                }
+                FolderArchiveEntry::Script { name } => {
+                    let value = call_method(&file, "text", &[]).await?;
+                    read.scripts.push(ScriptData::new(name.clone(), value.as_string().unwrap_or_default()));
+                }
+                FolderArchiveEntry::Attachment { name } => {
+                    read.data.push(DataFileData { name: name.clone(), bytes: files.keep(&file)? })
+                }
+                FolderArchiveEntry::Result { key } => read.results.push(WorkbookBundleResult {
+                    key: key.clone(),
+                    script: None,
+                    bytes: files.keep(&file)?,
+                    crc32: None,
+                }),
+            }
+        }
+        read_folder_archive(&plan, read).map_err(format_error)
     }
 
     /// Read a file entry of an archive: a slice of the archive if it is stored and `slice` is set, with the CRC-32 that

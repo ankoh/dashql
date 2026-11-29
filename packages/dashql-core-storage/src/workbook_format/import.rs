@@ -1,9 +1,10 @@
-//! The import of a `.dashql` archive.
+//! The import of a `.dashql` archive and of a workbook folder that the user picked.
 //!
 //! The ZIP stays with the host: it lists the entries of the archive, `plan_archive` decides what each entry is and
 //! what the host reads of it, and the host hands back what it read. An archive with `workbook_versions.parquet` holds
 //! the workbook tables (`docs/design/workbook_tables.md`), the host scans them with the embedded Hyper into Arrow IPC.
-//! Archives of older versions hold the files of a workbook folder.
+//! Archives of older versions hold the files of a workbook folder. A picked folder, e.g. of a browser, is read like
+//! such an archive by the paths of its files (`plan_picked_folder`).
 
 use std::collections::HashSet;
 
@@ -26,6 +27,9 @@ use dashql_core_runtime::natural::sort_naturally;
 /// The error prefix of archives
 pub const ARCHIVE_ERROR_PREFIX: &str = "Invalid ZIP";
 
+/// The error prefix of workbook folders
+pub const FOLDER_ERROR_PREFIX: &str = "Invalid workbook folder";
+
 /// An entry of an archive as the host lists it
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArchiveEntry {
@@ -35,18 +39,23 @@ pub struct ArchiveEntry {
     pub directory: bool,
 }
 
-fn archive_error(message: impl std::fmt::Display) -> Error {
-    Error::invalid_argument(format!("{ARCHIVE_ERROR_PREFIX}: {message}"))
+fn invalid(prefix: &str, message: impl std::fmt::Display) -> Error {
+    Error::invalid_argument(format!("{prefix}: {message}"))
 }
 
-/// Normalize the path of an entry: slashes, no empty or `.` parts. Absolute paths, `..` and NUL fail.
-pub fn normalize_bundle_path(input: &str) -> Result<String> {
+fn archive_error(message: impl std::fmt::Display) -> Error {
+    invalid(ARCHIVE_ERROR_PREFIX, message)
+}
+
+/// Normalize the path of an entry: slashes, no empty or `.` parts. Absolute paths, `..` and NUL fail, their errors
+/// start with `prefix`.
+pub fn normalize_bundle_path(input: &str, prefix: &str) -> Result<String> {
     if input.contains('\0') {
-        return Err(archive_error(format!("NUL in path {input}")));
+        return Err(invalid(prefix, format!("NUL in path {input}")));
     }
     let path = input.replace('\\', "/");
     if path.starts_with('/') {
-        return Err(archive_error(format!("absolute path {input}")));
+        return Err(invalid(prefix, format!("absolute path {input}")));
     }
     let mut parts = Vec::new();
     for part in path.split('/') {
@@ -54,7 +63,7 @@ pub fn normalize_bundle_path(input: &str) -> Result<String> {
             continue;
         }
         if part == ".." {
-            return Err(archive_error(format!("path traversal {input}")));
+            return Err(invalid(prefix, format!("path traversal {input}")));
         }
         parts.push(part);
     }
@@ -82,15 +91,15 @@ fn is_bundle_file(path: &str) -> bool {
 }
 
 /// Check the path of an attachment: directly inside `attachments/`, a valid attachment name
-fn validate_data_path(path: &str) -> Result<()> {
-    let prefix = format!("{STORAGE_ATTACHMENTS_FOLDER}/");
-    if !path.replace('\\', "/").to_lowercase().starts_with(&prefix) || path.to_lowercase() == prefix {
+fn validate_data_path(path: &str, prefix: &str) -> Result<()> {
+    let folder = format!("{STORAGE_ATTACHMENTS_FOLDER}/");
+    if !path.replace('\\', "/").to_lowercase().starts_with(&folder) || path.to_lowercase() == folder {
         return Ok(());
     }
     let parts: Vec<&str> = path.split('/').collect();
     match parts.as_slice() {
         [folder, name] if folder.to_lowercase() == STORAGE_ATTACHMENTS_FOLDER => validate_data_file_name(name),
-        _ => Err(archive_error(format!("attachments must be directly inside attachments/: {path}"))),
+        _ => Err(invalid(prefix, format!("attachments must be directly inside attachments/: {path}"))),
     }
 }
 
@@ -128,12 +137,14 @@ pub enum ArchivePlan {
 }
 
 /// The entries of an archive of a workbook folder
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderArchivePlan {
     /// The entries to read, by their index in the listing
     pub entries: Vec<(usize, FolderArchiveEntry)>,
     /// An error of the scripts, raised after the workbook file was read like the app does
     pub script_error: Option<String>,
+    /// The prefix of the errors of the source, an archive or a folder
+    pub error_prefix: &'static str,
 }
 
 /// The file name of the versions table, it marks an archive of workbook tables
@@ -147,7 +158,7 @@ pub fn plan_archive(entries: &[ArchiveEntry]) -> Result<ArchivePlan> {
     if entries.iter().any(|entry| !entry.directory && destination_key(&entry.filename) == marker) {
         plan_table_archive(entries).map(ArchivePlan::Tables)
     } else {
-        plan_folder_archive(entries).map(ArchivePlan::Folder)
+        plan_folder_archive(entries, ARCHIVE_ERROR_PREFIX).map(ArchivePlan::Folder)
     }
 }
 
@@ -155,7 +166,7 @@ fn plan_table_archive(entries: &[ArchiveEntry]) -> Result<Vec<(usize, TableArchi
     let mut plan = Vec::new();
     let mut seen = HashSet::new();
     for (index, entry) in entries.iter().enumerate() {
-        let path = normalize_bundle_path(&entry.filename)?;
+        let path = normalize_bundle_path(&entry.filename, ARCHIVE_ERROR_PREFIX)?;
         if entry.directory || path.contains('/') || !destination_key(&path).ends_with(TABLE_FILE_EXTENSION) {
             continue;
         }
@@ -181,23 +192,47 @@ fn plan_table_archive(entries: &[ArchiveEntry]) -> Result<Vec<(usize, TableArchi
     Ok(plan)
 }
 
-fn plan_folder_archive(entries: &[ArchiveEntry]) -> Result<FolderArchivePlan> {
+/// Decide what the files of a workbook folder that the user picked are, by their paths: the name of the picked folder
+/// and the path in it, e.g. `webkitRelativePath` of a browser, in NFC. The folder is read like an archive of a workbook
+/// folder, the entries of the plan by their index in `paths`. Fails on paths that escape, files outside of one picked
+/// folder, duplicates and misplaced files.
+pub fn plan_picked_folder(paths: &[String]) -> Result<FolderArchivePlan> {
+    let mut root: Option<String> = None;
+    let mut entries = Vec::with_capacity(paths.len());
+    for path in paths {
+        let normalized = normalize_bundle_path(path, FOLDER_ERROR_PREFIX)?;
+        let Some((folder, rest)) = normalized.split_once('/') else {
+            return Err(invalid(FOLDER_ERROR_PREFIX, format!("file is outside of the picked folder: {path}")));
+        };
+        match &root {
+            Some(root) if root != folder => {
+                return Err(invalid(FOLDER_ERROR_PREFIX, "the selection holds several folders"));
+            }
+            Some(_) => {}
+            None => root = Some(folder.to_string()),
+        }
+        entries.push(ArchiveEntry { filename: rest.to_string(), directory: false });
+    }
+    plan_folder_archive(&entries, FOLDER_ERROR_PREFIX)
+}
+
+fn plan_folder_archive(entries: &[ArchiveEntry], prefix: &'static str) -> Result<FolderArchivePlan> {
     let mut destinations: Vec<(String, String, usize)> = Vec::new();
     let mut keys = HashSet::new();
     for (index, entry) in entries.iter().enumerate() {
-        validate_data_path(&entry.filename)?;
-        let path = normalize_bundle_path(&entry.filename)?;
-        validate_data_path(&path)?;
+        validate_data_path(&entry.filename, prefix)?;
+        let path = normalize_bundle_path(&entry.filename, prefix)?;
+        validate_data_path(&path, prefix)?;
         if entry.directory || !is_bundle_file(&path) {
             continue;
         }
         let key = destination_key(&path);
         if !keys.insert(key.clone()) {
-            return Err(archive_error(format!("duplicate destination {path}")));
+            return Err(invalid(prefix, format!("duplicate destination {path}")));
         }
         destinations.push((key, path, index));
     }
-    let mut plan = FolderArchivePlan::default();
+    let mut plan = FolderArchivePlan { entries: Vec::new(), script_error: None, error_prefix: prefix };
     // The top-level files are migrated in memory, the scripts and attachments are read as they are
     for (key, path, index) in &destinations {
         if is_top_level_file(key) || is_bundle_catalog_path(path) {
@@ -213,14 +248,12 @@ fn plan_folder_archive(entries: &[ArchiveEntry]) -> Result<FolderArchivePlan> {
         }
         let parts: Vec<&str> = path.split('/').collect();
         let [_, name] = parts.as_slice() else {
-            plan.script_error.get_or_insert_with(|| {
-                format!("{ARCHIVE_ERROR_PREFIX}: SQL scripts must be directly inside scripts/: {path}")
-            });
+            plan.script_error
+                .get_or_insert_with(|| format!("{prefix}: SQL scripts must be directly inside scripts/: {path}"));
             continue;
         };
         if destination_key(name) == DRAFT_SCRIPT_FILE {
-            plan.script_error
-                .get_or_insert_with(|| format!("{ARCHIVE_ERROR_PREFIX}: draft scripts are not supported: {path}"));
+            plan.script_error.get_or_insert_with(|| format!("{prefix}: draft scripts are not supported: {path}"));
             continue;
         }
         scripts.push((*index, name.to_string()));
@@ -269,13 +302,13 @@ pub struct FolderArchiveFiles<B> {
 /// reconciled with the scripts and attachments
 pub fn read_folder_archive<B>(plan: &FolderArchivePlan, files: FolderArchiveFiles<B>) -> Result<WorkbookBundle<B>> {
     let mut folder = MigrationFolder::new(files.texts);
-    let head = read_workbook_bundle_head(&mut folder, ARCHIVE_ERROR_PREFIX)?;
+    let head = read_workbook_bundle_head(&mut folder, plan.error_prefix)?;
     if let Some(error) = &plan.script_error {
         return Err(Error::invalid_argument(error.clone()));
     }
     let mut bundle = assemble_workbook_bundle(head.workbook, head.catalogs, files.scripts, files.data);
     bundle.results = files.results;
-    check_workbook_bundle(&bundle, ARCHIVE_ERROR_PREFIX)?;
+    check_workbook_bundle(&bundle, plan.error_prefix)?;
     Ok(bundle)
 }
 
