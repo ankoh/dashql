@@ -138,7 +138,7 @@ switch. `src/workbook/dataflow/` holds it:
   of its longest horizontal segment, the edges of a port with the same relation are a bus with one badge on its first
   segment. Without a route an edge falls back to a cubic curve that leaves and enters its ports horizontally, or a
   loop around the boxes to a target on the left. Edges inside a box run along the left of its rows with rounded
-  corners. Collapsed boxes merge their edges and leave out the edges inside them.
+  corners.
 - `dataflow_canvas.tsx` renders the scene in SVG with the shared graph styles of the plan view
   (`packages/dashql-react/src/components/graph.module.css`, `GraphPort`): boxes are neutral outlines with a faint
   fill, the statements inside them are node frames, inline references and table edges are solid, scans and invalid
