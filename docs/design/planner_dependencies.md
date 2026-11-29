@@ -231,11 +231,11 @@ barrier "relation resolves to a later producer in input order".
 
 ## Runs of One Script
 
-A run of one script plans the script as the target (`runScript`): the statements of the target with the
-queries it inlines spliced in, and the query of every script it materializes unless the host provides the result, all
-transitively. The statements of other scripts are not part of the plan, also those that write relations a
-referenced query reads. A run of one script reads the current backend state for those relations; their producers
-are outside the plan, so a read of them is never a read of a later producer.
+A run of one script (`runScript`) plans the script with what it needs as the targets: the statements of the script
+with the queries it inlines spliced in, the query of every script it materializes unless the host provides the
+result, all transitively, and the scripts that create or write the relations that these queries read
+(`required_scripts` of `workbook_run/plan.rs`, see `script_references.md`, also for the scripts that run only on
+request). The statements of the other scripts are not part of the plan.
 
 ```sql
 /* setup.sql */ create table t as select 1 as x
@@ -256,10 +256,17 @@ A run of the session plans four nodes:
 The run creates `t`, baz inserts a second row, foo returns two rows and bar counts 2. foo and bar both read after
 baz and run independently of each other. Neither of them serves a stored result: they follow baz, which runs.
 
-A run of bar plans one node, bar: `with foo as (select * from t) select count(*) from foo`. setup and baz are not
-part of the plan, the query of foo runs only inside bar. The run counts the rows of `t` as the backend has them,
-e.g. 2 after the session run, and fails with the error of the backend if `t` does not exist. Repeated runs of bar
-have no side effects.
+A run of bar plans three nodes: the query of foo, which bar inlines, reads `t`, which baz writes and setup creates,
+so setup and baz are targets too.
+
+| Node | Statement | Edges in |
+|---|---|---|
+| 0 | setup: `create table t as select 1 as x` | |
+| 1 | baz: `insert into t values (2)` | 0 (DDL) |
+| 2 | bar: `with foo as (select * from t) select count(*) from foo` | 1 (READ_AFTER_WRITE) |
+
+On a backend without `t` the run creates it, baz inserts a second row and bar counts 2. foo is no target, its query
+runs only inside bar.
 
 A plan of targets orders its nodes by conflicts, barriers and MATERIALIZATION edges, and SEQUENCE edges within each
 script. A run of a script whose plan has materializations plans twice when the host mounts results: once without
