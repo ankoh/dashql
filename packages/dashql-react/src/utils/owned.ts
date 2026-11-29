@@ -37,10 +37,15 @@ export function useOwnedEffect(effect: () => () => void): void {
 /// Release a value that a component holds for its renders, e.g. a shell that an effect created into its state, once the
 /// component no longer uses it: after the value changed or the component unmounted. Like `useOwnedEffect`, the release waits for a
 /// task and is skipped if the effect runs again with the same value before (StrictMode, Fast Refresh).
+///
+/// It is a passive effect: the children get the value as a prop and may use it in their passive effects, e.g. a
+/// ResizeObserver on the view of a shell. React may flush the passive effects of a commit after a task, so a release
+/// timed from a layout cleanup could run before the children's passive cleanups let go of the value. Timed from a
+/// passive cleanup, it runs after all cleanups of the commit.
 export function useOwnedValue<T>(value: T | null, release: (value: T) => void): void {
     const releaseValue = React.useEffectEvent(release);
     const pending = React.useRef(new Map<T, ReturnType<typeof setTimeout>>());
-    React.useLayoutEffect(() => {
+    React.useEffect(() => {
         if (value == null) return;
         const timers = pending.current;
         clearTimeout(timers.get(value));

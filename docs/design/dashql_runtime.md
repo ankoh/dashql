@@ -197,11 +197,13 @@ task and is skipped if the effect runs again before. `useOwnedEffect` runs once 
 and releases it once the deps changed or the component unmounted (the script session of the composer, the sessions of
 the analyzer tool); it is null in the render before, which the paint never shows. A render never creates what it owns:
 StrictMode renders twice and drops one of the results, a memo would leak one. `useOwnedValue` releases a value of the
-state once it changed or the component unmounted (the shells, which an effect creates asynchronously). An effect cleanup
-that destroys a native object directly breaks in StrictMode: the next access throws "tried to access a null pointer".
-The core provider releases nothing, a new instance of the core owns no native objects: it instantiates once and keeps
-the instantiation, also after an unmount. The browser tests run the production build of React, where StrictMode does
-nothing; a test hides and shows the component in an `<Activity>` instead.
+state once it changed or the component unmounted (the shells, which an effect creates asynchronously); its cleanup is a
+passive one, so the release comes after the passive cleanups of the children that used the value, e.g. the
+ResizeObserver of the shell view. An effect cleanup that destroys a native object directly breaks in StrictMode: the
+next access throws "tried to access a null pointer". The core provider releases nothing, a new instance of the core owns
+no native objects: it instantiates once and keeps the instantiation, also after an unmount. The browser tests run the
+production build of React, where StrictMode does nothing; a test hides and shows the component in an `<Activity>`
+instead.
 
 ## The seam
 
