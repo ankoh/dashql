@@ -295,9 +295,10 @@ pub fn spawn_harness(options: HarnessSpawn) -> HarnessRun {
         let status = child.wait().await;
         run_state.exited.store(true, Ordering::SeqCst);
         // A command that the agent left running in the background may hold the output open, the run ends anyway
+        let deadline = tokio::time::Instant::now() + OUTPUT_DRAIN;
         for reader in readers.into_iter().flatten() {
             let abort = reader.abort_handle();
-            if tokio::time::timeout(OUTPUT_DRAIN, reader).await.is_err() {
+            if tokio::time::timeout_at(deadline, reader).await.is_err() {
                 abort.abort();
             }
         }
