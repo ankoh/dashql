@@ -28,12 +28,21 @@ export function readWorkbookUrlParameter(params: URLSearchParams): string | null
     return null;
 }
 
-type ClipboardSetup =
-    | { type: "event", value: string }
-    | { type: "workbook", value: string }
-    | { type: "zip", value: string };
+/// A link that sets the app up: an app event, a workbook ZIP or the URL of a hosted workbook, as the deep links of the
+/// desktop app carry it
+export type SetupLink = { type: "event" | "workbook" | "zip"; value: string };
 
-export function parseClipboardSetup(text: string): ClipboardSetup | null {
+/// The setup of the query parameters of a link, the app event first
+export function readSetupLink(params: URLSearchParams): SetupLink | null {
+    const eventData = params.get(EVENT_QUERY_PARAMETER);
+    if (eventData) return { type: "event", value: eventData };
+    const zip = params.get(ZIP_QUERY_PARAMETER);
+    if (zip) return { type: "zip", value: zip };
+    const workbookUrl = readWorkbookUrlParameter(params);
+    return workbookUrl ? { type: "workbook", value: workbookUrl } : null;
+}
+
+export function parseClipboardSetup(text: string): SetupLink | null {
     let url: URL;
     try {
         url = new URL(text.trim());
@@ -49,13 +58,7 @@ export function parseClipboardSetup(text: string): ClipboardSetup | null {
     if ((!isDashQLLink && !isProductionLink && !isDevelopmentLink) || url.username !== "" || url.password !== "") {
         return null;
     }
-
-    const eventData = url.searchParams.get(EVENT_QUERY_PARAMETER);
-    if (eventData) return { type: "event", value: eventData };
-    const zip = url.searchParams.get(ZIP_QUERY_PARAMETER);
-    if (zip) return { type: "zip", value: zip };
-    const workbookUrl = readWorkbookUrlParameter(url.searchParams);
-    return workbookUrl ? { type: "workbook", value: workbookUrl } : null;
+    return readSetupLink(url.searchParams);
 }
 
 // An oauth subscriber
@@ -120,7 +123,7 @@ export class PlatformEventListener {
         // has focus (inputs otherwise consume the event before it reaches window).
         this.logger.info("Subscribing to clipboard events", {}, LOG_CTX);
         document.addEventListener("paste", onPaste, true);
-        const unsubscribeDeepLinks = this.deepLinks?.onDeepLink(link => this.dispatchDeepLink(link, "deep link")) ?? null;
+        const unsubscribeDeepLinks = this.deepLinks?.onDeepLink(link => this.dispatchLink(link, "deep link")) ?? null;
         this.removeListeners = () => {
             oauthBroadcastChannel.close();
             window.removeEventListener("message", onWindowMessage);
@@ -128,7 +131,7 @@ export class PlatformEventListener {
             unsubscribeDeepLinks?.();
         };
         for (const link of await this.deepLinks?.getInitialDeepLinks() ?? []) {
-            this.dispatchDeepLink(link, "initial deep link");
+            this.dispatchLink(link, "initial deep link");
         }
     }
     /// Remove the global listeners
@@ -156,16 +159,19 @@ export class PlatformEventListener {
         }
     }
 
-    /// Received a deep link of the desktop app
-    private dispatchDeepLink(link: { type: "event" | "workbook" | "zip"; value: string }, source: string) {
+    /// Received a link: a deep link of the desktop app, the address of the page or a pasted link. Returns false when
+    /// its data is invalid.
+    public dispatchLink(link: SetupLink, source: string): boolean {
         if (link.type === "workbook") {
             this.dispatchWorkbookUrl(link.value);
+            return true;
         } else if (link.type === "zip") {
-            this.dispatchWorkbookZip(link.value);
-        } else {
-            const event = this.readAppEvent(link.value, source);
-            if (event !== null) this.dispatchAppEvent(event);
+            return this.dispatchWorkbookZip(link.value);
         }
+        const event = this.readAppEvent(link.value, source);
+        if (event === null) return false;
+        this.dispatchAppEvent(event);
+        return true;
     }
 
     /// Received an app event
@@ -348,36 +354,12 @@ export class PlatformEventListener {
         if (clipboardText == null) return;
         const pastedText = clipboardText.trim();
 
-        const setup = parseClipboardSetup(pastedText);
-        let eventData: string;
-        if (setup?.type === "event") {
-            eventData = setup.value;
-        } else if (setup?.type === "workbook") {
+        // A link of the app, or raw base64 event data pasted directly (web opener flow fallback)
+        const link: SetupLink | null = parseClipboardSetup(pastedText)
+            ?? (BASE64URL_CODEC.isValidBase64(pastedText) ? { type: "event", value: pastedText } : null);
+        if (link !== null && this.dispatchLink(link, `clipboard data`)) {
             event.preventDefault();
             event.stopPropagation();
-            this.dispatchWorkbookUrl(setup.value);
-            return;
-        } else if (setup?.type === "zip") {
-            if (this.dispatchWorkbookZip(setup.value)) {
-                event.preventDefault();
-                event.stopPropagation();
-            } else {
-                this.dispatchFallbackPaste(event, clipboardText);
-            }
-            return;
-        } else if (BASE64URL_CODEC.isValidBase64(pastedText)) {
-            // Raw base64 event data pasted directly (web opener flow fallback)
-            eventData = pastedText;
-        } else {
-            this.dispatchFallbackPaste(event, clipboardText);
-            return;
-        }
-
-        const data = this.readAppEvent(eventData, `clipboard data`);
-        if (data != null) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.dispatchAppEvent(data);
         } else {
             this.dispatchFallbackPaste(event, clipboardText);
         }

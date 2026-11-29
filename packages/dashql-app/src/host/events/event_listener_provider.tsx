@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { useLocation } from 'react-router-dom';
 
-import { PlatformEventListener, EVENT_QUERY_PARAMETER, WORKBOOK_QUERY_PARAMETER, readWorkbookUrlParameter } from './event_listener.js';
+import { PlatformEventListener, EVENT_QUERY_PARAMETER, WORKBOOK_QUERY_PARAMETER, readSetupLink } from './event_listener.js';
 import { ZIP_QUERY_PARAMETER } from '../../workbook/persistence/workbook_link.js';
 import { LEGACY_WORKBOOK_QUERY_PARAMETERS } from './legacy_links.js';
 import { useLogger } from '../logger_provider.js';
@@ -43,28 +43,8 @@ export const PlatformEventListenerProvider: React.FC<Props> = (props: Props) => 
     // Search for app events passed via the url parameter
     React.useEffect(() => {
         const searchParams = new URLSearchParams(documentSearch);
-        const data = searchParams.get(EVENT_QUERY_PARAMETER);
-        const zip = searchParams.get(ZIP_QUERY_PARAMETER);
-        const workbookUrl = readWorkbookUrlParameter(searchParams);
-
-        if (!data && !zip && !workbookUrl) {
-            return;
-        }
-
-        let consumed = false;
-        if (data) {
-            const event = listener.readAppEvent(data, "event_listener");
-            if (event != null) {
-                listener.dispatchAppEvent(event);
-                consumed = true;
-            }
-        } else if (zip) {
-            consumed = listener.dispatchWorkbookZip(zip);
-        } else if (workbookUrl) {
-            listener.dispatchWorkbookUrl(workbookUrl);
-            consumed = true;
-        }
-        if (consumed) {
+        const link = readSetupLink(searchParams);
+        if (link !== null && listener.dispatchLink(link, "event_listener")) {
             // Consume the event before an import can trigger a reload. Leaving `data` in the address
             // would dispatch the same workbook again and immediately reopen the conflict dialog.
             dropEventParameters(searchParams);

@@ -77,6 +77,21 @@ describe('PlatformEventListener clipboard events', () => {
         listener.dispose();
     });
 
+    it('hands a pasted link with an invalid workbook ZIP to the fallback subscribers', async () => {
+        const listener = new PlatformEventListener(new TestLogger());
+        const setupEvents: SetupEventVariant[] = [];
+        const fallbackPastes: string[] = [];
+        listener.subscribeSetupEvents(event => setupEvents.push(event));
+        listener.subscribeFallbackPasteEvents(text => fallbackPastes.push(text));
+        await listener.setup();
+
+        paste('https://dashql.app/?zip=not*base64');
+
+        expect(setupEvents).toEqual([]);
+        expect(fallbackPastes).toEqual(['https://dashql.app/?zip=not*base64']);
+        listener.dispose();
+    });
+
     it('dispatches unhandled pasted text to fallback subscribers without trimming it', async () => {
         const listener = new PlatformEventListener(new TestLogger());
         const fallbackPastes: string[] = [];
