@@ -75,7 +75,7 @@ export function createRuntimeStorage(backend: StorageBackend, attachments: Attac
         renameDataFile: async (workbookId, from, to) => backend.renameDataFile(workbookId, from, to),
         deleteDataFile: async (workbookId, name) => backend.deleteDataFile(workbookId, name),
         upsertWorkbookEntry: async entry => registry().upsertWorkbookEntry(entry as WorkbookEntry),
-        deleteWorkbookFiles: async (workbookId, options) => registry().deleteWorkbookFiles(workbookId, options),
+        deleteWorkbookFiles: async workbookId => registry().deleteWorkbookFiles(workbookId),
         registerNativeWorkbook: async (dir, workbookId) => {
             const native = backend as Partial<NativeWorkbookRegistry>;
             if (typeof native.registerNativeWorkbook !== 'function') throw new Error('the storage registers no native workbook folders');
