@@ -1,8 +1,8 @@
 import palettes from './xcode_palettes.json' with { type: 'json' };
 
-/// The colors of the Xcode editor themes, shared by the editor of the app (CodeMirror) and the code blocks of the
-/// website (Shiki). The names follow the highlight tags of the app editor. They are plain JSON because Node reads them
-/// when it evaluates the config of the website.
+/// The colors of the Xcode editor themes of the editor of the app (CodeMirror). The names follow its highlight tags.
+/// They are plain JSON (xcode_palettes.json) because the code blocks of the website (Shiki) take them too: Node reads
+/// the file by its path when it evaluates the config of the website.
 
 export interface XcodePalette {
     background: string;
