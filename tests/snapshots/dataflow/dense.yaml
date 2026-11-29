@@ -1,0 +1,265 @@
+dataflow-snapshots:
+
+  - name: DenseChain
+    dense: 358
+    scripts:
+      - name: orders
+        input: |
+          create table orders (id int, amount int);
+          insert into orders values (1, 10);
+      - name: report
+        input: |
+          select sum(amount) as total from orders;
+      - name: chart
+        input: |
+          /** @vis table */
+          select total * 2 from :report;
+    expected:
+      scripts:
+        - name: orders
+          statements:
+            - type: CREATE_TABLE
+              target: orders
+              text: "create tab..mount int)"
+            - type: INSERT
+              target: orders
+              text: "insert int..es (1, 10)"
+          box: [0,0,160,56]
+        - name: report
+          statements:
+            - type: SELECT
+              text: "select sum..rom orders"
+          box: [0,104,160,56]
+        - name: chart
+          statements:
+            - type: SELECT
+              text: "select tot..om :report"
+          box: [0,208,160,56]
+      edges:
+        - from: orders.0
+          to: orders.1
+          kind: table
+          name: orders
+        - from: orders.1
+          to: report.0
+          kind: table
+          name: orders
+          route: [[80,56],[80,104]]
+        - from: report.0
+          to: chart.0
+          kind: inline
+          name: report
+          route: [[80,160],[80,208]]
+
+  - name: DenseFanoutPhone
+    dense: 358
+    scripts:
+      - name: sales
+        input: |
+          create table sales (region text, amount int);
+      - name: by_region
+        input: |
+          select region, sum(amount) from sales group by region;
+      - name: total
+        input: |
+          select sum(amount) from sales;
+      - name: top
+        input: |
+          select region, amount from sales order by amount desc limit 10;
+      - name: regions
+        input: |
+          select distinct region from sales;
+      - name: count
+        input: |
+          select count(*) from sales;
+    expected:
+      scripts:
+        - name: sales
+          statements:
+            - type: CREATE_TABLE
+              target: sales
+              text: "create tab..mount int)"
+          box: [105,0,160,56]
+        - name: by_region
+          statements:
+            - type: SELECT
+              text: "select reg.. by region"
+          box: [92,104,160,56]
+        - name: total
+          statements:
+            - type: SELECT
+              text: "select sum..from sales"
+          box: [0,208,160,56]
+        - name: top
+          statements:
+            - type: SELECT
+              text: "select reg..c limit 10"
+          box: [184,208,160,56]
+        - name: regions
+          statements:
+            - type: SELECT
+              text: "select dis..from sales"
+          box: [13,312,160,56]
+        - name: count
+          statements:
+            - type: SELECT
+              text: "select cou..from sales"
+          box: [197,312,160,56]
+      edges:
+        - from: sales.0
+          to: by_region.0
+          kind: table
+          name: sales
+          route: [[185,56],[185,80],[172,80],[172,104]]
+        - from: sales.0
+          to: total.0
+          kind: table
+          name: sales
+          route: [[185,56],[185,80],[276,80],[276,184],[80,184],[80,208]]
+        - from: sales.0
+          to: top.0
+          kind: table
+          name: sales
+          route: [[185,56],[185,80],[276,80],[276,184],[264,184],[264,208]]
+        - from: sales.0
+          to: regions.0
+          kind: table
+          name: sales
+          route: [[185,56],[185,80],[276,80],[276,184],[368,184],[368,288],[93,288],[93,312]]
+        - from: sales.0
+          to: count.0
+          kind: table
+          name: sales
+          route: [[185,56],[185,80],[276,80],[276,184],[368,184],[368,288],[277,288],[277,312]]
+
+  - name: DenseFanoutWider
+    dense: 560
+    scripts:
+      - name: sales
+        input: |
+          create table sales (region text, amount int);
+      - name: by_region
+        input: |
+          select region, sum(amount) from sales group by region;
+      - name: total
+        input: |
+          select sum(amount) from sales;
+      - name: top
+        input: |
+          select region, amount from sales order by amount desc limit 10;
+      - name: regions
+        input: |
+          select distinct region from sales;
+      - name: count
+        input: |
+          select count(*) from sales;
+    expected:
+      scripts:
+        - name: sales
+          statements:
+            - type: CREATE_TABLE
+              target: sales
+              text: "create tab..mount int)"
+          box: [184,0,160,56]
+        - name: by_region
+          statements:
+            - type: SELECT
+              text: "select reg.. by region"
+          box: [80,104,160,56]
+        - name: total
+          statements:
+            - type: SELECT
+              text: "select sum..from sales"
+          box: [264,104,160,56]
+        - name: top
+          statements:
+            - type: SELECT
+              text: "select reg..c limit 10"
+          box: [0,208,160,56]
+        - name: regions
+          statements:
+            - type: SELECT
+              text: "select dis..from sales"
+          box: [184,208,160,56]
+        - name: count
+          statements:
+            - type: SELECT
+              text: "select cou..from sales"
+          box: [368,208,160,56]
+      edges:
+        - from: sales.0
+          to: by_region.0
+          kind: table
+          name: sales
+          route: [[264,56],[264,80],[160,80],[160,104]]
+        - from: sales.0
+          to: total.0
+          kind: table
+          name: sales
+          route: [[264,56],[264,80],[344,80],[344,104]]
+        - from: sales.0
+          to: top.0
+          kind: table
+          name: sales
+          route: [[264,56],[264,80],[448,80],[448,184],[80,184],[80,208]]
+        - from: sales.0
+          to: regions.0
+          kind: table
+          name: sales
+          route: [[264,56],[264,80],[448,80],[448,184],[264,184],[264,208]]
+        - from: sales.0
+          to: count.0
+          kind: table
+          name: sales
+          route: [[264,56],[264,80],[448,80],[448,184],[448,184],[448,208]]
+
+  - name: DenseIgnoresPositions
+    dense: 358
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: a
+        input: |
+          /** @flow x=900 y=40 */
+          /* @param :min = 10 */
+          select id, amount from orders where amount > :min::int;
+      - name: b
+        input: |
+          /** @flow x=40 y=900 */
+          select count(*) from :a;
+      - name: other
+        input: |
+          select 1;
+    expected:
+      scripts:
+        - name: a
+          statements:
+            - type: SELECT
+              text: "select id,.. :min::int"
+          box: [0,104,160,56]
+        - name: b
+          statements:
+            - type: SELECT
+              text: "select cou..*) from :a"
+          box: [0,208,160,56]
+        - name: other
+          statements:
+            - type: SELECT
+              text: "select 1"
+          box: [0,312,160,56]
+      inputs:
+        - name: min
+          type: "integer"
+          value: "10"
+          box: [0,0,160,56]
+      edges:
+        - from: ":min"
+          to: a.0
+          kind: input
+          name: min
+          route: [[80,56],[80,104]]
+        - from: a.0
+          to: b.0
+          kind: inline
+          name: a
+          route: [[80,160],[80,208]]

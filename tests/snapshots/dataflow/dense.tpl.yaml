@@ -1,0 +1,83 @@
+dataflow-snapshots:
+  # The dense layout of a narrow canvas: `dense` is the width that the rows of tiles fit. A chain is a column of
+  # tiles from top to bottom, the edge inside a box has no route
+  - name: DenseChain
+    dense: 358
+    scripts:
+      - name: orders
+        input: |
+          create table orders (id int, amount int);
+          insert into orders values (1, 10);
+      - name: report
+        input: |
+          select sum(amount) as total from orders;
+      - name: chart
+        input: |
+          /** @vis table */
+          select total * 2 from :report;
+
+  # The consumers of a fan-out take rows of as many tiles as fit a phone, two
+  - name: DenseFanoutPhone
+    dense: 358
+    scripts:
+      - name: sales
+        input: |
+          create table sales (region text, amount int);
+      - name: by_region
+        input: |
+          select region, sum(amount) from sales group by region;
+      - name: total
+        input: |
+          select sum(amount) from sales;
+      - name: top
+        input: |
+          select region, amount from sales order by amount desc limit 10;
+      - name: regions
+        input: |
+          select distinct region from sales;
+      - name: count
+        input: |
+          select count(*) from sales;
+
+  # A wider narrow canvas fits three tiles in a row
+  - name: DenseFanoutWider
+    dense: 560
+    scripts:
+      - name: sales
+        input: |
+          create table sales (region text, amount int);
+      - name: by_region
+        input: |
+          select region, sum(amount) from sales group by region;
+      - name: total
+        input: |
+          select sum(amount) from sales;
+      - name: top
+        input: |
+          select region, amount from sales order by amount desc limit 10;
+      - name: regions
+        input: |
+          select distinct region from sales;
+      - name: count
+        input: |
+          select count(*) from sales;
+
+  # The positions of the @flow tags belong to the full layout, the dense layout ignores them. An input is a tile
+  # above the scripts that use it, a script without edges goes below the others
+  - name: DenseIgnoresPositions
+    dense: 358
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: a
+        input: |
+          /** @flow x=900 y=40 */
+          /* @param :min = 10 */
+          select id, amount from orders where amount > :min::int;
+      - name: b
+        input: |
+          /** @flow x=40 y=900 */
+          select count(*) from :a;
+      - name: other
+        input: |
+          select 1;

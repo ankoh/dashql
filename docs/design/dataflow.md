@@ -41,8 +41,9 @@ which the scan references stand for, are no dataflow. A relation that a statemen
 creates it in session order has no edge, a run would read it before it is written.
 
 The snapshots in `tests/snapshots/dataflow/` have cases of their own, they describe a session like the planner snapshots
-(`connections`, `catalog`, `scripts`, `stale-prepend`, `attachments`, and `collapsed` for the scripts whose boxes are
-collapsed, `targets` and `materialized` are ignored) and
+(`connections`, `catalog`, `scripts`, `stale-prepend`, `attachments`, `collapsed` for the scripts whose boxes are
+collapsed, and `dense` with the width of a narrow canvas for the dense layout, see Layout; `targets` and
+`materialized` are ignored) and
 expect the statements of every script, the box of every script on the canvas (`box: [x, y, width, height]`, see
 Layout), the inputs with their type, value and box, the attachments with their file and box, and the edges, an input
 edge from `":min"`, an attachment edge from its file, an edge between boxes with its `route`

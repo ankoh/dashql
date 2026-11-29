@@ -383,6 +383,7 @@ fn generate_dataflow_snapshots(dir: &Path) -> Result<(), String> {
             let expected = dataflow::encode_dataflow_fixture(
                 &planner::Fixture::from_node(fixture),
                 &dataflow::collapsed_of(fixture),
+                dataflow::dense_of(fixture),
             )?;
             fixture.push("expected", expected);
         }
