@@ -48,14 +48,15 @@ pub struct ReleaseVersion {
     pub version: Version,
     /// The release id, a UUID v5 of the version string
     pub id: Uuid,
-    /// The release channel
+    /// The release channel, the one of the version
     pub channel: ReleaseChannel,
 }
 
 const RELEASE_ID_NAMESPACE: Uuid = uuid::uuid!("444560d1-4268-44be-8016-b09f95eadbba");
 
-pub fn build_release_version(version: Version, channel: ReleaseChannel) -> ReleaseVersion {
+pub fn build_release_version(version: Version) -> ReleaseVersion {
     let id = Uuid::new_v5(&RELEASE_ID_NAMESPACE, version.to_string().as_bytes());
+    let channel = channel_of(&version);
     ReleaseVersion { version, id, channel }
 }
 
@@ -77,8 +78,8 @@ mod tests {
     }
 
     #[test]
-    fn keeps_the_version_and_the_channel() {
-        let release = build_release_version(version("1.2.4-latest.4.gabc"), ReleaseChannel::Latest);
+    fn keeps_the_version_and_its_channel() {
+        let release = build_release_version(version("1.2.4-latest.4.gabc"));
         assert_eq!(release.version.to_string(), "1.2.4-latest.4.gabc");
         assert_eq!(release.channel.to_string(), "latest");
     }
@@ -104,9 +105,9 @@ mod tests {
 
     #[test]
     fn the_release_id_only_depends_on_the_version() {
-        let id = build_release_version(version("1.2.4-dev.4.gabc"), ReleaseChannel::Dev).id;
-        assert_eq!(build_release_version(version("1.2.4-dev.4.gabc"), ReleaseChannel::Stable).id, id);
-        assert_ne!(build_release_version(version("1.2.4-dev.4.gdef"), ReleaseChannel::Dev).id, id);
+        let id = build_release_version(version("1.2.4-dev.4.gabc")).id;
+        assert_eq!(build_release_version(version("1.2.4-dev.4.gabc")).id, id);
+        assert_ne!(build_release_version(version("1.2.4-dev.4.gdef")).id, id);
     }
 
     #[test]

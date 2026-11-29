@@ -12,8 +12,8 @@ pub struct RemotePaths {
     pub release_metadata: String,
     /// The key of the release update manifest
     pub release_update: String,
-    /// The name of the release channel, `stable`, `latest` or `dev`
-    pub channel: &'static str,
+    /// The release channel
+    pub channel: ReleaseChannel,
 }
 
 pub fn derive_remote_paths(release: &ReleaseVersion) -> RemotePaths {
@@ -22,7 +22,7 @@ pub fn derive_remote_paths(release: &ReleaseVersion) -> RemotePaths {
         ReleaseChannel::Latest => ("latest.json", "latest-update.json"),
         ReleaseChannel::Dev => ("dev.json", "dev-update.json"),
     };
-    let channel = release.channel.as_str();
+    let channel = release.channel;
     let release_directory = format!("releases/{}", release.version.to_string());
     let release_metadata = format!("{}/{}", &release_directory, "metadata.json");
     let release_update = format!("{}/{}", &release_directory, "update.json");
@@ -55,6 +55,7 @@ pub const TAURI_FEED_TARGET: &str = "darwin-universal";
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::release_version::build_release_version;
 
     #[test]
     fn the_tauri_feed_is_one_per_channel_beside_the_electron_feeds() {
@@ -68,14 +69,14 @@ mod tests {
         assert_eq!(electron_channel_manifest("latest", "x64"), "channels/latest/macos/x64/latest-mac.yml");
     }
 
-    fn release(version: &str, channel: ReleaseChannel) -> ReleaseVersion {
-        ReleaseVersion { version: semver::Version::parse(version).unwrap(), id: uuid::Uuid::nil(), channel }
+    fn release(version: &str) -> ReleaseVersion {
+        build_release_version(semver::Version::parse(version).unwrap())
     }
 
     #[test]
     fn a_stable_release_only_moves_the_stable_channel() {
-        let paths = derive_remote_paths(&release("1.2.3", ReleaseChannel::Stable));
-        assert_eq!(paths.channel, "stable");
+        let paths = derive_remote_paths(&release("1.2.3"));
+        assert_eq!(paths.channel, ReleaseChannel::Stable);
         assert_eq!(paths.channel_metadata, "stable.json");
         assert_eq!(paths.channel_update, "stable-update.json");
         assert_eq!(paths.release_directory, "releases/1.2.3");
@@ -85,20 +86,20 @@ mod tests {
 
     #[test]
     fn a_prerelease_only_moves_the_latest_channel() {
-        let paths = derive_remote_paths(&release("1.2.4-dev.3", ReleaseChannel::Latest));
-        assert_eq!(paths.channel, "latest");
+        let paths = derive_remote_paths(&release("1.2.4-latest.3.gabc"));
+        assert_eq!(paths.channel, ReleaseChannel::Latest);
         assert_eq!(paths.channel_metadata, "latest.json");
         assert_eq!(paths.channel_update, "latest-update.json");
-        assert_eq!(paths.release_directory, "releases/1.2.4-dev.3");
+        assert_eq!(paths.release_directory, "releases/1.2.4-latest.3.gabc");
     }
 
     #[test]
     fn a_dev_release_only_moves_the_dev_channel() {
-        let paths = derive_remote_paths(&release("1.2.4-dev.3.gabc", ReleaseChannel::Dev));
-        assert_eq!(paths.channel, "dev");
+        let paths = derive_remote_paths(&release("1.2.4-dev.3.gabc"));
+        assert_eq!(paths.channel, ReleaseChannel::Dev);
         assert_eq!(paths.channel_metadata, "dev.json");
         assert_eq!(paths.channel_update, "dev-update.json");
         assert_eq!(paths.release_directory, "releases/1.2.4-dev.3.gabc");
-        assert_eq!(tauri_channel_feed(paths.channel), "channels/dev/macos/latest.json");
+        assert_eq!(tauri_channel_feed(paths.channel.as_str()), "channels/dev/macos/latest.json");
     }
 }

@@ -10,7 +10,7 @@ use crate::{
     release_metadata::{
         Architecture, Bundle, BundleTarget, BundleType, Platform, ReleaseMetadata, UpdateArtifact, UpdateManifest,
     },
-    release_version::ReleaseVersion,
+    release_version::{ReleaseChannel, ReleaseVersion},
     remote_paths::{
         derive_remote_paths, electron_channel_manifest, electron_handoff_manifest, tauri_channel_feed, RemotePaths,
         HANDOFF_MINIMUM_SYSTEM_VERSION, TAURI_FEED_TARGET,
@@ -173,7 +173,7 @@ fn add_tauri_artifacts(
     }
     let archive = file_name(&archive)?;
     entry["url"] = serde_json::Value::String(format!("{}/{}/{}", remote_base_url, directory, archive));
-    Ok((tauri_channel_feed(remote_paths.channel), serde_json::to_vec_pretty(&feed)?))
+    Ok((tauri_channel_feed(remote_paths.channel.as_str()), serde_json::to_vec_pretty(&feed)?))
 }
 
 /// Add the upload of the `.zip` of the handoff to `uploads` and return the manifests of the handoff of the channel
@@ -195,7 +195,7 @@ fn add_handoff(
     let manifest = handoff_manifest(version, &url, &sha512, size, date);
     Ok(["arm64", "x64"]
         .into_iter()
-        .map(|arch| (electron_handoff_manifest(remote_paths.channel, arch), manifest.clone().into_bytes()))
+        .map(|arch| (electron_handoff_manifest(remote_paths.channel.as_str(), arch), manifest.clone().into_bytes()))
         .collect())
 }
 
@@ -229,7 +229,7 @@ impl Release {
         release.release_update_manifest.version = args.release_version.version.clone();
         release.release_update_manifest.pub_date = pub_date;
         release.release_update_manifest.notes = "".to_string(); // XXX Get from commit info
-        if remote_paths.channel == "latest" {
+        if remote_paths.channel == ReleaseChannel::Latest {
             release.latest_badge = Some(build_version_badge(&args.release_version.version.to_string()).into_bytes());
         }
 
@@ -237,9 +237,6 @@ impl Release {
         release.channel_metadata_path = remote_paths.channel_metadata;
         release.channel_update_manifest_path = remote_paths.channel_update;
 
-        if args.electron.is_none() && args.tauri.is_none() {
-            return Err(anyhow::anyhow!("a release needs the artifacts of Electron or of the Tauri host"));
-        }
         let electron = args.electron.iter().flat_map(|electron| {
             [
                 (
@@ -301,7 +298,7 @@ impl Release {
                 .replace(&format!("path: {}", zip_name), &format!("path: {}{}", artifact_base, zip_name));
             release
                 .electron_channel_manifests
-                .push((electron_channel_manifest(remote_paths.channel, arch), manifest_text.into_bytes()));
+                .push((electron_channel_manifest(remote_paths.channel.as_str(), arch), manifest_text.into_bytes()));
         }
 
         if let Some(tauri) = &args.tauri {
@@ -491,7 +488,7 @@ fn content_type(path: &str) -> &'static str {
 mod tests {
     use super::*;
     use crate::git_info::GitVersion;
-    use crate::release_version::{build_release_version, read_manifest_version, ReleaseChannel};
+    use crate::release_version::{build_release_version, read_manifest_version};
     use crate::test_s3::{FakeS3, TempDir};
     use clap::Parser as _;
     use semver::Version;
@@ -513,14 +510,14 @@ mod tests {
             |zip: &str| format!("version: 1.2.3\nfiles:\n  - url: {zip}\n    sha512: abc\npath: {zip}\nsha512: abc\n");
         let git_version =
             GitVersion { description: format!("v1.2.3-{iteration}-gabc1234"), short_hash: "abc1234".to_string() };
-        let (version, channel) = if iteration == 0 {
-            (Version::new(1, 2, 3), ReleaseChannel::Stable)
+        let version = if iteration == 0 {
+            Version::new(1, 2, 3)
         } else {
-            (Version::parse(&format!("1.2.4-latest.{iteration}")).unwrap(), ReleaseChannel::Latest)
+            Version::parse(&format!("1.2.4-latest.{iteration}")).unwrap()
         };
         ReleaseArgs {
             remote_base_url: "https://get.example".to_string(),
-            release_version: build_release_version(version, channel),
+            release_version: build_release_version(version),
             git_repo: GitInfo { version: git_version },
             electron: Some(ElectronArtifacts {
                 arm64_dmg: dir.write(ARM64_DMG, b"arm64 dmg"),
@@ -905,7 +902,7 @@ mod tests {
         let version = Version::parse("1.2.4-dev.4.gabc1234").unwrap();
         ReleaseArgs {
             electron: None,
-            release_version: build_release_version(version, ReleaseChannel::Dev),
+            release_version: build_release_version(version),
             tauri: Some(tauri_artifacts(dir, "1.2.4-dev.4.gabc1234")),
             ..release_args(dir, 4)
         }
@@ -939,14 +936,6 @@ mod tests {
         let metadata: ReleaseMetadata = serde_json::from_slice(&s3.object("dev.json").unwrap()).unwrap();
         assert_eq!(metadata.bundles.len(), 1);
         assert_eq!(metadata.bundles[0].name, format!("{name}.dmg"));
-    }
-
-    #[tokio::test]
-    async fn refuses_a_release_without_artifacts() {
-        let dir = TempDir::new();
-        let args = ReleaseArgs { tauri: None, ..dev_release_args(&dir) };
-        let error = Release::build(args).await.unwrap_err();
-        assert!(error.to_string().contains("needs the artifacts"), "{error}");
     }
 
     #[tokio::test]

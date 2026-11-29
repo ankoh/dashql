@@ -105,7 +105,7 @@ pub async fn publish(args: PublishArgs) -> Result<()> {
     let git_repo = collect_git_info(&args.source_dir)?;
     log::info!("git description: {}", &git_repo.version.description);
 
-    let version = build_release_version(artifact_version, args.channel);
+    let version = build_release_version(artifact_version);
     log::info!("release version: {}", &version.version);
     log::info!("release id: {}", &version.id);
     log::info!("release channel: {}", &version.channel);
@@ -272,6 +272,14 @@ mod tests {
             assert!(error.to_string().contains("refusing to publish"), "{version} to {channel}: {error}");
         }
         assert!(s3.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn refuses_a_release_without_artifacts() {
+        let source = TempDir::new();
+        let argv = ["publish", "--channel", "dev", "--source-dir", &source.path().display().to_string()];
+        let error = publish(PublishArgs::try_parse_from(argv).unwrap()).await.unwrap_err();
+        assert!(error.to_string().contains("needs the artifacts of Electron or of the Tauri host"), "{error}");
     }
 
     #[tokio::test]
