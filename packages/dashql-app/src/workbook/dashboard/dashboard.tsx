@@ -239,15 +239,9 @@ export function Dashboard(props: Props): React.ReactElement {
     const [arranging, setArranging] = React.useState(false);
     const handleArrange = React.useCallback((ownerId: number, change: DashboardArrangeChange) => {
         const current = layoutRef.current;
-        const placement = current.find(item => item.id === ownerId);
-        if (placement == null) return;
-        let next = current;
-        if (change.width !== placement.width || change.height !== placement.height) {
-            next = resizeDashboardItem(next, ownerId, change.width, change.height);
-        }
-        if (change.row !== placement.row || change.column !== placement.column) {
-            next = moveDashboardItem(next, ownerId, change.row, change.column);
-        }
+        if (!current.some(item => item.id === ownerId)) return;
+        // The card owns its new cells, the others move around it
+        const next = placeDashboardItems(current.map(item => item.id === ownerId ? { ...item, ...change } : item), ownerId);
         setLayout(next);
         persistLayout(next, current);
     }, [persistLayout]);
