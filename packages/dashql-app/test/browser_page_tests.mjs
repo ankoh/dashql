@@ -54,10 +54,11 @@ async function openWorkbookWithQuery(page, navigate) {
 /// The pathname of the page
 const pathnameOf = page => new URL(page.url()).pathname;
 
-/// Wait until the storage wrote a script with the text to OPFS. The writer debounces the edits, and a reload doesn't
-/// wait for the write that the page starts when it goes away; a slow machine loses it (docs/design/storage_layout.md).
-/// Only the `.sql` files count: Chromium writes into a swap file `<name>.crswap` and moves it over the script when the
-/// write closes, a reload before that keeps the old script.
+/// Wait until the storage wrote a script with the text to OPFS, and the workbook file that lists it. The writer debounces
+/// the edits, and a reload doesn't wait for the write that the page starts when it goes away; a slow machine loses it
+/// (docs/design/storage_layout.md). Only the `.sql` files count: Chromium writes into a swap file `<name>.crswap` and
+/// moves it over the script when the write closes, a reload before that keeps the old script. The workbook file has to
+/// list the script and be promoted out of the greeter, the restore otherwise finishes writes that the reload cut off.
 async function waitForScriptWrite(page, text) {
     await page.waitForFunction(async text => {
         const root = await navigator.storage.getDirectory();
@@ -66,11 +67,28 @@ async function waitForScriptWrite(page, text) {
             if (workbook.kind !== 'directory') continue;
             const scripts = await workbook.getDirectoryHandle('scripts').catch(() => null);
             for await (const script of scripts?.values() ?? []) {
-                if (script.kind === 'file' && script.name.endsWith('.sql') && (await (await script.getFile()).text()).includes(text)) return true;
+                if (script.kind !== 'file' || !script.name.endsWith('.sql')) continue;
+                if (!(await (await script.getFile()).text()).includes(text)) continue;
+                const file = await workbook.getFileHandle('dashql-workbook.json').catch(() => null);
+                const stored = file == null ? null : await file.getFile().then(file => file.text()).then(JSON.parse).catch(() => null);
+                return stored?.metadata?.ephemeral !== true && (stored?.scripts ?? []).some(entry => entry.name === script.name);
             }
         }
         return false;
     }, text, { polling: 100 });
+}
+
+/// Reload the page and wait until the app started in the workbook with the script that holds the text. A failed start
+/// fails right away with its error, and a start in another place tells where the page went.
+async function reloadIntoWorkbook(page, navigate, text) {
+    const pathname = pathnameOf(page);
+    await navigate();
+    const startup = await (await page.waitForFunction(() => globalThis.__DASHQL_STARTUP__)).jsonValue();
+    if (startup.status !== 'ready') throw new Error(`The app didn't start after the reload: ${startup.error}`);
+    await scriptEditor(page, text).waitFor().catch(error => {
+        throw new Error(`The reload doesn't show the script "${text}", the page is at ${page.url()}: ${error.message}`);
+    });
+    if (pathnameOf(page) !== pathname) throw new Error(`The reload left the workbook for ${page.url()}`);
 }
 
 /// A long line wraps in the card of the feed, the editor is as high as its text and does not scroll sideways.
@@ -111,14 +129,11 @@ async function testAppGreeter(page, navigate) {
 
     await sendFromComposer(page, 'select 42 as answer');
     await page.waitForURL(url => url.pathname.startsWith('/workbooks/'));
-    const workbookPathname = pathnameOf(page);
     await page.getByTestId('workbook-row-menu').waitFor();
     await page.getByTestId('workbook-ephemeral-row').waitFor();
 
     await waitForScriptWrite(page, 'select 42 as answer');
-    await navigate();
-    await scriptEditor(page, 'select 42 as answer').waitFor();
-    if (pathnameOf(page) !== workbookPathname) throw new Error(`The reload left the workbook for ${page.url()}`);
+    await reloadIntoWorkbook(page, navigate, 'select 42 as answer');
 
     await page.getByTestId('brand-home').click();
     await expectGreeter();
@@ -173,8 +188,7 @@ async function testAppWorkbook(page, navigate) {
     await page.getByRole('button', { name: 'Feed' }).click();
     await scriptEditor(page, 'select 43 as answer').waitFor();
     await waitForScriptWrite(page, 'select 43 as answer');
-    await navigate();
-    await scriptEditor(page, 'select 43 as answer').waitFor();
+    await reloadIntoWorkbook(page, navigate, 'select 43 as answer');
 }
 
 /// The web app has no agents: AI tells the user to switch to the desktop app, the draft stays for SQL
