@@ -536,9 +536,10 @@ function sceneBounds(rects: Rect[]): Rect {
     return rects.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-/// The edges between the tiles of the dense layout: from the middle of the bottom of the source to the middle of the
-/// top of the target, along the route of the layout, or a curve without one. A tile has no rows, the edges inside a
-/// box and the badges are left out, the ports of a tile are its box.
+/// The edges of the tiles of the dense layout: an edge between tiles runs from the middle of the bottom of the source
+/// to the middle of the top of the target, along the route of the layout, or a curve without one. A tile has no rows
+/// and no badges, the ports of a tile are its box. The edges inside a box have no path, a tile draws none, but the
+/// lineage walks through them like on a wide canvas.
 function denseEdges(graph: DataflowGraph, boxes: DataflowSceneBox[], inputs: DataflowSceneInput[], routing: DataflowRouting | null): DataflowSceneEdge[] {
     const boxOf = new Map(boxes.map(b => [b.script.scriptKey, b]));
     const inputOf = new Map(inputs.map(i => [i.input.name, i]));
@@ -546,7 +547,11 @@ function denseEdges(graph: DataflowGraph, boxes: DataflowSceneBox[], inputs: Dat
     for (const edge of graph.edges) {
         const to = boxOf.get(edge.to.scriptKey);
         const from = edge.input != null ? inputOf.get(edge.input) : boxOf.get(edge.from.scriptKey);
-        if (to == null || from == null || from === to) continue;
+        if (to == null || from == null) continue;
+        if (from === to) {
+            edges.push({ key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: null, internal: true, path: '', badge: null });
+            continue;
+        }
         if ('output' in from) from.output = true;
         to.input = true;
         const fromKey = edge.input != null ? nodeKeyOfInput(edge.input) : nodeKeyOfScript(edge.from.scriptKey);

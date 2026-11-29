@@ -245,13 +245,33 @@ describe('dataflow scene', () => {
         const laidOut = new Map([[key, { from: { x: 0, y: 0, width: config.tileWidth, height: config.tileHeight }, to: { x: 0, y: 104, width: config.tileWidth, height: config.tileHeight }, points: [[middle, config.tileHeight], [middle, 104]] as core.DataflowPoint[] }]]);
         const route = () => { throw new Error('the dense layout routes no edges'); };
         const scene = buildDataflowScene(GRAPH, positions, () => 0, config, { laidOut, route }, true);
-        // No charts, no edges inside a tile, no badges
+        // No charts, no badges, the edge inside a box has no path
         expect(scene.boxes.map(b => b.chart)).toEqual([null, null]);
-        expect(scene.edges.map(e => [e.key, e.path, e.badge])).toEqual([['b', `M ${middle} ${config.tileHeight} L ${middle} 104`, null]]);
+        expect(scene.edges.map(e => [e.key, e.internal, e.path, e.badge])).toEqual([
+            ['a', true, '', null],
+            ['b', false, `M ${middle} ${config.tileHeight} L ${middle} 104`, null],
+        ]);
         // Without a route a curve leaves the bottom and enters the top
         const curved = buildDataflowScene(GRAPH, positions, () => null, config, null, true);
-        expect(start(curved.edges[0].path)).toEqual([middle, config.tileHeight]);
-        expect(curved.edges[0].path.endsWith(`${middle} 104`)).toBe(true);
+        expect(start(curved.edges[1].path)).toEqual([middle, config.tileHeight]);
+        expect(curved.edges[1].path.endsWith(`${middle} 104`)).toBe(true);
+    });
+
+    it('follows the lineage of the dense layout through the edges inside a box', () => {
+        // 3.0 -> 1.0 -> 1.1 -> 2.0: the chain passes the edge inside the box of 1
+        const graph: DataflowGraph = {
+            scripts: [...GRAPH.scripts, script(3, 1)],
+            inputs: [],
+            edges: [
+                ...GRAPH.edges,
+                { key: 'c', from: { scriptKey: 3, statementId: 0 }, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 'raw', input: null },
+            ],
+        };
+        const tile = (y: number) => ({ x: 0, y, width: config.tileWidth, height: config.tileHeight, rows: [0, 0] });
+        const scene = buildDataflowScene(graph, [tile(104), tile(208), tile(0)], () => null, config, null, true);
+        const lineage = dataflowLineage(scene, { scriptKey: 3, statementId: null });
+        expect([...lineage!.scripts].sort()).toEqual([1, 2, 3]);
+        expect([...lineage!.edges].map(e => e.key).sort()).toEqual(['a', 'b', 'c']);
     });
 
     it('lays out an input as a box of one row and routes its edges from the row', () => {
