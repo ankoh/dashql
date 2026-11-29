@@ -93,17 +93,18 @@ export function installDragRegions(document: Document, call: (op: string) => Pro
 /// One op of the host
 type HostCall = (op: string, args?: unknown[]) => Promise<unknown>;
 
-/// The optional members of the bridge that a host may lack. The host names the ones it has in
-/// `__DASHQL_TAURI_HOST__`, an initialization script of packages/dashql-tauri/src/lib.rs: iOS has only `reload`
-export type TauriHostMember = 'agent' | 'confirm' | 'dragRegions' | 'oauthLoopback' | 'openDirectory' | 'reload' | 'updates';
+/// The optional members of the bridge that a host may lack
+const OPTIONAL_MEMBERS = ['agent', 'confirm', 'oauthLoopback', 'openDirectory', 'reload', 'updates'] as const;
 
-/// The members of the macOS host
-const DESKTOP_MEMBERS: readonly TauriHostMember[] = ['agent', 'confirm', 'dragRegions', 'oauthLoopback', 'openDirectory', 'updates'];
+/// The members that a host may offer: the optional members of the bridge and the drag regions of its window
+type TauriHostMember = (typeof OPTIONAL_MEMBERS)[number] | 'dragRegions';
 
-/// The members that the host of the scope names, those of the desktop if it names none
-export function hostMembers(scope: typeof globalThis = globalThis): ReadonlySet<TauriHostMember> {
+/// The members that the host of the scope names in `__DASHQL_TAURI_HOST__`, an initialization script of
+/// packages/dashql-tauri/src/lib.rs (`BRIDGE_MEMBERS`)
+function hostMembers(scope: typeof globalThis): ReadonlySet<TauriHostMember> {
     const members = (scope as { __DASHQL_TAURI_HOST__?: { members?: unknown } }).__DASHQL_TAURI_HOST__?.members;
-    return new Set(Array.isArray(members) ? (members as TauriHostMember[]) : DESKTOP_MEMBERS);
+    if (!Array.isArray(members)) throw new Error('The Tauri host names no members of the bridge');
+    return new Set(members as TauriHostMember[]);
 }
 
 /// The bridge over the internals of Tauri, and its call of one op
@@ -311,7 +312,7 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch, me
         },
     };
     // The host leaves out what it lacks, the page takes the path of the web app
-    for (const member of ['agent', 'confirm', 'oauthLoopback', 'openDirectory', 'reload', 'updates'] as const) {
+    for (const member of OPTIONAL_MEMBERS) {
         if (!members.has(member)) delete bridge[member];
     }
     return { bridge, call };

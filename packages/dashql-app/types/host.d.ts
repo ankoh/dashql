@@ -6,8 +6,8 @@ interface DashQLStartupResult {
 }
 
 /// The bridge that the host of the app (the Electron preload script, the Tauri host) installs as `globalThis.dashqlHost`.
-/// A host leaves out the members it lacks (iOS lacks `agent`, `confirm`, `oauthLoopback`, `openDirectory` and
-/// `updates`), the page hides the feature or takes the path of the web app.
+/// A host leaves out the optional members it lacks (the Tauri host names its own, `BRIDGE_MEMBERS` of
+/// packages/dashql-tauri/src/lib.rs), the page hides the feature or takes the path of the web app.
 interface DashQLHostBridge {
     /// The agents of the app: harnesses of the machine that the host runs headless for a question, and the calls of
     /// their `dashql` commands, see docs/design/agent_integration.md
@@ -40,8 +40,7 @@ interface DashQLHostBridge {
         close(loopbackId: number): Promise<void>;
     };
     openDirectory?(title: string): Promise<string | null>;
-    /// Load the page again in a new web view instead of `location.reload()`: the iOS host, whose web process keeps the
-    /// memory of the stopped engines across reloads (docs/wip/tauri_migration.md, phase 5). See host/reload_page.ts
+    /// Load the page again in a new web view instead of `location.reload()`, see host/reload_page.ts
     reload?(): Promise<void>;
     /// Follow the color scheme of the app in the native window: its background while loading and its controls
     setColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>;

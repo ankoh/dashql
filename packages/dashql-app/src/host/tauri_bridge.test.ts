@@ -4,7 +4,6 @@ import {
     ChannelReceiver,
     decodeFrame,
     encodeFrame,
-    hostMembers,
     installDragRegions,
     installTauriBridge,
     isDragRegion,
@@ -34,9 +33,12 @@ function fakeTauri(answer: (op: string, args: unknown[]) => unknown) {
     return { internals, calls, push };
 }
 
-/// The bridge that the Tauri internals install in a scope of the page
+/// The members that the macOS host names, `BRIDGE_MEMBERS` of packages/dashql-tauri/src/lib.rs
+const MACOS_HOST = { members: ['agent', 'confirm', 'dragRegions', 'oauthLoopback', 'openDirectory', 'updates'] };
+
+/// The bridge that the Tauri internals install in a scope of the page of the macOS host
 function createTauriBridge(internals: TauriInternals, fetchBytes: typeof fetch = (input, init) => fetch(input, init)): DashQLHostBridge {
-    const scope = { __TAURI_INTERNALS__: internals, fetch: fetchBytes } as unknown as typeof globalThis;
+    const scope = { __TAURI_INTERNALS__: internals, __DASHQL_TAURI_HOST__: MACOS_HOST, fetch: fetchBytes } as unknown as typeof globalThis;
     installTauriBridge(scope);
     return scope.dashqlHost!;
 }
@@ -306,7 +308,7 @@ describe('the bridge of the Tauri host', () => {
 
     it('installs itself only in the web view of Tauri and only once', () => {
         const tauri = fakeTauri(() => null);
-        const scope = { __TAURI_INTERNALS__: tauri.internals } as unknown as typeof globalThis;
+        const scope = { __TAURI_INTERNALS__: tauri.internals, __DASHQL_TAURI_HOST__: MACOS_HOST } as unknown as typeof globalThis;
         installTauriBridge(scope);
         const installed = scope.dashqlHost;
         expect(installed?.kind).toBe('tauri');
@@ -334,14 +336,17 @@ describe('the bridge of the Tauri host', () => {
         expect(tauri.calls.map(call => call.args.op)).toEqual(['window.reload']);
     });
 
-    it('has the members of the desktop when the host names none', () => {
-        expect([...hostMembers({} as typeof globalThis)].sort()).toEqual(
-            ['agent', 'confirm', 'dragRegions', 'oauthLoopback', 'openDirectory', 'updates'],
-        );
+    it('has the members that the macOS host names', () => {
         const desktop = createTauriBridge(fakeTauri(() => null).internals);
         expect(desktop.reload).toBeUndefined();
         expect(desktop.agent).toBeDefined();
         expect(desktop.openDirectory).toBeDefined();
+    });
+
+    it('fails when the host names no members', () => {
+        const scope = { __TAURI_INTERNALS__: fakeTauri(() => null).internals } as unknown as typeof globalThis;
+        expect(() => installTauriBridge(scope)).toThrow('The Tauri host names no members of the bridge');
+        expect(scope.dashqlHost).toBeUndefined();
     });
 });
 
