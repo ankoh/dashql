@@ -24,9 +24,8 @@ controls that a mouse would reveal on hover. Neither changes what the view shows
 
 ## The shell
 
-There is no gate for narrow windows. Before, a window below 800px showed a page that asked to enable an experimental
-layout. The setting it wrote, `narrowScreenLayout`, stays in the schema of the app manifest so that older manifests stay
-valid, and the app no longer reads it.
+There is no gate for narrow windows. The schema of the app manifest keeps the setting `narrowScreenLayout`, which the
+app doesn't read, so that older manifests stay valid.
 
 - **The top of a compact window** is dark chrome in place of the stripe and the rail (`data-workbook-chrome` of
   `workbook/views/workbook_views_page.tsx`, the stripe and the rail don't show next to it, `navbar.module.css`): the

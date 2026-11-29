@@ -176,8 +176,8 @@ export const CompactNavBar = (props: { showInternals?: boolean }): React.ReactEl
     );
 };
 
-/// The overlays at the end of the stripe: the client, the version and the color scheme. The drawer of the workbench
-/// shows them where a compact window has no stripe (docs/design/narrow_layouts.md).
+/// The overlays at the end of the stripe: the client, the version and the color scheme. The dark chrome of a compact
+/// workbook shows them where a compact window has no stripe (docs/design/narrow_layouts.md).
 export const NavBarActions = (props: { workbookId: string | null; className?: string }): React.ReactElement => (
     <div className={props.className ?? styles.top_bar_actions}>
         <InternalsButton workbookId={props.workbookId} />
@@ -186,7 +186,7 @@ export const NavBarActions = (props: { workbookId: string | null; className?: st
     </div>
 );
 
-/// The class of the overlays of the stripe outside of it, e.g. in the header of the drawer
+/// The class of the overlays of the stripe outside of it, in the dark chrome of a compact workbook
 export const DETACHED_NAV_BAR_ACTIONS = styles.top_bar_actions_detached;
 
 /// Stand-ins for the traffic lights of the macOS window when the browser shows the layout of the desktop app on macOS

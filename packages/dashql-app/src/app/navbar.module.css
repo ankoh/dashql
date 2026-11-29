@@ -280,7 +280,7 @@
     }
 }
 
-/* The overlays of the stripe in the header of the drawer, a row on the dark chrome */
+/* The overlays of the stripe in the dark chrome of a compact workbook, a row */
 .top_bar_actions_detached {
     display: flex;
     align-items: center;
@@ -295,7 +295,7 @@
 }
 
 /* A compact window gives the rail no column, its pages sit in the stripe (nav_rail.module.css). A page with the dark bar
-   of a workbook has no stripe at all: the bar is the top of the window, the drawer of the workbench holds the pages of
+   of a workbook has no stripe at all: the dark chrome of the workbook is the top of the window and holds the pages of
    the rail and the overlays (docs/design/narrow_layouts.md). */
 @media only screen and (max-width: 839px) {
     .container,
