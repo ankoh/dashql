@@ -351,6 +351,7 @@ describe('the bridge of the Tauri host', () => {
         for (const member of ['agent', 'oauthLoopback', 'openDirectory', 'updates'] as const) {
             expect(bridge[member], member).toBeUndefined();
         }
+        expect(bridge.platform).toBe('ios');
         expect(bridge.fs).toBeDefined();
         expect(bridge.onFlush).toBeDefined();
         await bridge.reload!();
@@ -359,6 +360,7 @@ describe('the bridge of the Tauri host', () => {
 
     it('has the members that the macOS host names', () => {
         const desktop = createTauriBridge(fakeTauri(() => null).internals);
+        expect(desktop.platform).toBe('macos');
         expect(desktop.reload).toBeUndefined();
         expect(desktop.agent).toBeDefined();
         expect(desktop.openDirectory).toBeDefined();

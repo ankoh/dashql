@@ -14,7 +14,7 @@ import {
     VersionCheckStatusCode,
 } from '../../host/version/version_check.js';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import { canInstallReleaseVersion, detectReleaseChannel, ReleaseChannel, ReleaseManifest } from '../../host/version/web_version_check.js';
 import { Result, RESULT_ERROR, RESULT_OK } from '../../utils/result.js';
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
@@ -135,7 +135,7 @@ interface VersionViewerProps {
 }
 
 export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerProps) => {
-    const isWebPlatform = !isDesktopHost();
+    const isWebPlatform = !isNativeHost();
     const { status, installation, stable, latest, dev } = useVersionCheck();
     const logger = useLogger();
     const [relaunching, setRelaunching] = React.useState(false);

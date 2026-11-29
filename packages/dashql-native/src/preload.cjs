@@ -21,6 +21,8 @@ function listen(channel, listener) {
 
 contextBridge.exposeInMainWorld("dashqlHost", {
     kind: "electron",
+    // Only macOS is packaged (docs/design/electron.md)
+    platform: "macos",
     // The agents, see docs/design/agent_integration.md: the page passes a harness of a fixed set and the prompt
     agent: {
         info: async () => await ipcRenderer.invoke("dashql:agent-info"),

@@ -24,7 +24,7 @@ redirect page, the platform generates the PKCE challenge and the flow id.
 1. Generate a PKCE challenge (`code_verifier` + `code_challenge` via S256).
 2. Take `flowVariant` from the `OAuthFlow`, by host:
    - `WEB_OPENER_FLOW` — the web app, including the localhost dev server
-   - `NATIVE_LINK_FLOW` — the desktop app (`isDesktopHost`)
+   - `NATIVE_LINK_FLOW` — the native apps, Electron and Tauri (`isNativeHost`)
 3. Serialise the `OAuthState` (`oauth_types.ts` of the platform) → JSON → base64url → `state` query param:
    ```
    OAuthState {

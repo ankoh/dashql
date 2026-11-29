@@ -24,7 +24,7 @@ import { useSalesforceLoginDialog } from './salesforce_login_dialog.js';
 import { AppOAuthFlow } from '../../oauth/app_oauth_flow.js';
 import { useHttpClient } from '../../host/http/http_client_provider.js';
 import { usePlatformEventListener } from '../../host/events/event_listener_provider.js';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import { useAppConfig } from '../../config/app_config.js';
 import { getKeywordCase } from '../../workbook/scripts/script_format.js';
 import { useShellQueryResult } from './use_shell_query_result.js';
@@ -67,7 +67,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
     const runtime = useRuntime();
     const httpClient = useHttpClient();
     const appEvents = usePlatformEventListener();
-    const desktop = isDesktopHost();
+    const desktop = isNativeHost();
     const appConfig = useAppConfig();
     const keywordCase = getKeywordCase(appConfig?.settings);
     const hyperDBSupportError = desktop ? null : getHyperDBWebSupportError();

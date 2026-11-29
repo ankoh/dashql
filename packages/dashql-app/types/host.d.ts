@@ -38,6 +38,8 @@ interface DashQLHostBridge {
         close(loopbackId: number): Promise<void>;
     };
     openDirectory?(title: string): Promise<string | null>;
+    /// The platform of the host: Electron runs on macOS, Tauri on macOS and iOS
+    platform: 'macos' | 'ios';
     /// Load the page again in a new web view instead of `location.reload()`, see host/reload_page.ts
     reload?(): Promise<void>;
     /// Follow the color scheme of the app in the native window: its background while loading and its controls

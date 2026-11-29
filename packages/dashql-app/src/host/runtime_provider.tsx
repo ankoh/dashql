@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import type * as core from '@akohn/dashql';
 
 import { createRuntime, type QueryCommands, type Runtime } from '@akohn/dashql/runtime';
@@ -71,7 +71,7 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
 
     const runtime = usePageRuntime(() => {
         // A host with a native proxy speaks Hyper over gRPC through it, the runtime speaks Hyper over HTTP itself
-        const grpcClient = isDesktopHost() ? new NativeHyperDatabaseClient(logger) : null;
+        const grpcClient = isNativeHost() ? new NativeHyperDatabaseClient(logger) : null;
         const setupEmbeddedDatabase = async (context: string) => {
             const setup = ref.current.setupEmbeddedDatabase;
             if (setup == null) throw new Error('The app has no embedded database');
@@ -84,7 +84,7 @@ function AppRuntime(props: { core: core.DashQL; catalogLoader?: boolean; queryCo
             storage: storage.backend,
             http: mockSalesforceHttp(() => ref.current.salesforceMock, http ?? NO_HTTP),
             scheduler: FRAME_UPDATE_SCHEDULER,
-            oauthFlow: mockSalesforceOAuthFlow(() => ref.current.salesforceMock, new AppOAuthFlow(appEvents, isDesktopHost())),
+            oauthFlow: mockSalesforceOAuthFlow(() => ref.current.salesforceMock, new AppOAuthFlow(appEvents, isNativeHost())),
             channels: createChannelConnector(clients),
             // The embedded database starts once the settings loaded, the runtime waits for it
             computeDatabase: ref.current.setupEmbeddedDatabase == null ? null : () => setupEmbeddedDatabase('compute'),

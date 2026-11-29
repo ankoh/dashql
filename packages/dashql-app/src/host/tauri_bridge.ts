@@ -260,6 +260,8 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch, me
     };
     const bridge: DashQLHostBridge = {
         kind: 'tauri',
+        // The desktop host runs on macOS only and is the one with a window to drag
+        platform: members.has('dragRegions') ? 'macos' : 'ios',
         agent,
         claimWorkbookFolder: async path => (await call('claimWorkbookFolder', [path])) as boolean,
         reload: async () => {

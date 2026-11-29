@@ -86,9 +86,11 @@ Rules of the work:
   `:aarch64_ios`; `:app_ios_sim` in a configuration of its own). `agent`, `updates` and `rfd` are macOS only in
   BUILD.bazel. The host injects `__DASHQL_TAURI_HOST__` with the members it offers (`BRIDGE_MEMBERS` of src/lib.rs),
   and the bridge leaves out the others: iOS has no `agent`, `confirm`, `dragRegions`, `oauthLoopback`, `openDirectory`
-  or `updates`, but it has `reload`. `confirm` of the page falls back to `window.confirm`, which src/js_dialogs.rs
-  shows as a UIAlertController. `reloadPage()` (packages/dashql-app/src/host/reload_page.ts) replaces
-  `location.reload()` everywhere: with `reload` the host flushes the page, destroys the web view and opens a new one.
+  or `updates`, but it has `reload`. The bridge names the platform as `platform`: `macos` for the host with
+  `dragRegions` (the desktop host builds for macOS only), `ios` for the other. `confirm` of the page falls back to
+  `window.confirm`, which src/js_dialogs.rs shows as a UIAlertController. `reloadPage()`
+  (packages/dashql-app/src/host/reload_page.ts) replaces `location.reload()` everywhere: with `reload` the host
+  flushes the page, destroys the web view and opens a new one.
   Data goes to `$HOME/Library/Application Support/DashQL` of the container, since Tauri's data dir is unknown on iOS.
   `openExternal` opens through UIApplication. The flush runs on `Suspended` (`applicationWillResignActive`) in
   background time. A start that fails doesn't exit: src/start_error.rs shows the reason in a window of its own, from
@@ -198,7 +200,7 @@ relaunch.
   - `dashqlElectron` → `dashqlHost`
   - `DashQLElectronBridge` → `DashQLHostBridge`
   - the startup `host` field: `'electron' | 'tauri' | 'web'`
-  - `isDesktopHost()` of `packages/dashql-react/src/dom/app_host.ts` checks `dashqlHost`
+  - `isNativeHost()` of `packages/dashql-react/src/dom/app_host.ts` checks `dashqlHost`
   - `ELECTRON_FILE_SYSTEM` (`packages/dashql/src/platform/electron_fs.ts`) → `NATIVE_FILE_SYSTEM`, same ops
 - The members iOS lacks become optional. The switch points stay where they are:
   - `host/runtime_provider.tsx`

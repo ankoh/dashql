@@ -2,7 +2,7 @@ import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backe
 import { type WorkbookLocation, displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { NATIVE_FILE_SYSTEM } from '@akohn/dashql/platform/native_fs';
 import { joinPath } from '@akohn/dashql/platform/file_system';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import { getOPFSRoot } from '@akohn/dashql/platform/opfs_root';
 
 /// The kind of a directory entry
@@ -118,7 +118,7 @@ export interface StorageTreeWorkbooks {
 }
 
 /// The roots of the storage browser: the OPFS root, followed by the native workbook folders on desktop
-export function listStorageTreeRoots(workbooks: StorageTreeWorkbooks, desktop: boolean = isDesktopHost()): StorageTreeRoot[] {
+export function listStorageTreeRoots(workbooks: StorageTreeWorkbooks, desktop: boolean = isNativeHost()): StorageTreeRoot[] {
     const roots = [opfsTreeRoot()];
     if (!desktop) {
         return roots;

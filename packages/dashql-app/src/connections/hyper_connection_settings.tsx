@@ -23,7 +23,7 @@ import { useConnectionSave } from './connection_persistence.js';
 import { useConnectionSetup } from './connection_setup.js';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { CONNECTOR_INFOS, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import { ConnectionInlineHeader } from './connection_inline_header.js';
 import { HYPERDB_WASM_ENGINE_SETTINGS } from '@akohn/dashql/platform/hyperdb/hyperdb_settings';
 import { DEFAULT_HYPER_ENDPOINT } from '@akohn/dashql/platform/connections/connection_params';
@@ -108,7 +108,7 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
 
     const protocol = pageState.protocol;
 
-    const wrongPlatform = protocol === "V3_GRPC" && !isDesktopHost();
+    const wrongPlatform = protocol === "V3_GRPC" && !isNativeHost();
     // The app holds a single connection to the embedded Hyper, connections don't switch between it and a server. A local
     // cloud runs on the embedded Hyper as well.
     const embedded = connectionState != null && (connectionState.embedded || connectionState.localCloud);
@@ -116,7 +116,7 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
     const linked = protocol === "V3_HTTP_LINK";
     const protocols: connection.HyperProtocol[] = embedded
         ? ["WASM"]
-        : linked ? ["V3_HTTP_LINK"] : isDesktopHost() ? ["V3_GRPC", "V3_HTTP"] : ["V3_HTTP"];
+        : linked ? ["V3_HTTP_LINK"] : isNativeHost() ? ["V3_GRPC", "V3_HTTP"] : ["V3_HTTP"];
     const setProtocol = (v: connection.HyperProtocol) => setPageState(s => ({ ...s, protocol: v }));
     const setEndpoint = (v: string) => setPageState(s => ({ ...s, endpoint: v }));
     const setMTLSKeyPath = (v: string) => setPageState(s => ({ ...s, mTlsKeyPath: v }));
@@ -167,7 +167,7 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
         setClientIdentityValidation({ type: VALIDATION_UNKNOWN, value: null });
 
         // Only the desktop app speaks gRPC, the runtime speaks the HTTP API itself
-        if (isGrpc && !isDesktopHost()) {
+        if (isGrpc && !isNativeHost()) {
             logger.error("Hyper connector is unavailable", {}, LOG_CTX);
             return;
         }

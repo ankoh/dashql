@@ -10,7 +10,7 @@ import { useLogger } from '../../host/logger_provider.js';
 import type { WorkbookImportCardDependencies } from './workbook_import_card.js';
 import { WorkbookImportConflictDialog } from './workbook_import_conflict_dialog.js';
 import { WorkbookConnectionImportDialog } from './workbook_connection_import_dialog.js';
-import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { reloadPage } from '../../host/reload_page.js';
 
@@ -386,7 +386,7 @@ function renderConflictDialog(
         folderCount: 0,
         scriptCount: dialog.preview.scriptCount,
         existingDisplayLocation: dialog.existingDisplayLocation,
-        existingIsNative: isDesktopHost() && dialog.existingDisplayLocation.startsWith('fs://'),
+        existingIsNative: isNativeHost() && dialog.existingDisplayLocation.startsWith('fs://'),
         busy: dialog.busy,
         onReplace: () => void handleChoice('replace'),
         onCreateNew: () => void handleChoice('create-new'),
