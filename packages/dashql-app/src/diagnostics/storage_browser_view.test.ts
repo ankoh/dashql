@@ -34,8 +34,8 @@ describe('flattenStorageTree', () => {
 
     it('only descends into expanded directories', () => {
         const listings = new Map<string, StorageTreeListing>([
-            [storageTreeNodeKey(opfs, ''), { status: 'ready', entries: [{ name: 'workbooks', kind: D }, { name: 'm.json', kind: F }] }],
-            [storageTreeNodeKey(opfs, 'workbooks'), { status: 'ready', entries: [{ name: 'a', kind: D }] }],
+            [storageTreeNodeKey(opfs, ''), { status: 'ready', entries: [{ name: 'workbooks', kind: D }, { name: 'm.json', kind: F }], stats: new Map() }],
+            [storageTreeNodeKey(opfs, 'workbooks'), { status: 'ready', entries: [{ name: 'a', kind: D }], stats: new Map() }],
         ]);
         const collapsed = new Set([storageTreeNodeKey(opfs, '')]);
         expect(describeRows(flattenStorageTree([opfs, native], collapsed, listings))).toEqual([
@@ -69,7 +69,7 @@ describe('flattenStorageTree', () => {
             '1 status error ENOENT',
         ]);
 
-        const empty = new Map<string, StorageTreeListing>([[storageTreeNodeKey(opfs, ''), { status: 'ready', entries: [] }]]);
+        const empty = new Map<string, StorageTreeListing>([[storageTreeNodeKey(opfs, ''), { status: 'ready', entries: [], stats: new Map() }]]);
         const emptyRows = flattenStorageTree([opfs], expanded, empty);
         expect(describeRows(emptyRows)).toEqual(['0 root opfs', '1 status']);
 

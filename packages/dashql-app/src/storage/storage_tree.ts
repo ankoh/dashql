@@ -11,8 +11,7 @@ export enum StorageTreeEntryKind {
     Directory = 1,
 }
 
-/// One entry of a listed directory. A listing carries names only, the metadata of files is fetched
-/// separately for the rows that are visible.
+/// One entry of a listed directory. A listing carries names only, the metadata of a file is its stat.
 export interface StorageTreeEntry {
     /// The name of the entry in its directory
     name: string;
@@ -134,80 +133,4 @@ export function listStorageTreeRoots(workbooks: StorageTreeWorkbooks, desktop: b
         roots.push(nativeTreeRoot(location.nativePath, workbookId, displayPath(workbookId, location)));
     }
     return roots;
-}
-
-/// A queued or running stat request
-interface StatRequest {
-    /// Fetch the stat
-    fetch: () => Promise<StorageTreeFileStat>;
-    /// The subscribers waiting for the stat
-    listeners: Set<(stat: StorageTreeFileStat) => void>;
-}
-
-/// The file stats of the storage browser, fetched on demand for the visible rows.
-///
-/// At most `concurrency` stats are fetched at once. A queued request whose subscribers all left
-/// (e.g. the row was scrolled out of view) is skipped. Fetched stats stay cached, a refresh replaces
-/// the whole cache.
-export class StorageTreeStatCache {
-    /// The fetched stats by node key
-    private readonly stats = new Map<string, StorageTreeFileStat>();
-    /// The queued and running requests by node key
-    private readonly requests = new Map<string, StatRequest>();
-    /// The node keys of the queued requests
-    private readonly queue: string[] = [];
-    /// The number of running requests
-    private running = 0;
-
-    constructor(private readonly concurrency: number = 4) {}
-
-    /// The cached stat of a file
-    get(key: string): StorageTreeFileStat | undefined {
-        return this.stats.get(key);
-    }
-
-    /// Subscribe to the stat of a file, fetching it unless it is cached. Returns the unsubscribe function.
-    subscribe(key: string, fetch: () => Promise<StorageTreeFileStat>, listener: (stat: StorageTreeFileStat) => void): () => void {
-        if (this.stats.has(key)) {
-            return () => {};
-        }
-        let request = this.requests.get(key);
-        if (request == null) {
-            request = { fetch, listeners: new Set() };
-            this.requests.set(key, request);
-            this.queue.push(key);
-        }
-        const listeners = request.listeners;
-        listeners.add(listener);
-        this.pump();
-        return () => {
-            listeners.delete(listener);
-        };
-    }
-
-    /// Start queued requests up to the concurrency limit
-    private pump(): void {
-        while (this.running < this.concurrency && this.queue.length > 0) {
-            const key = this.queue.shift()!;
-            const request = this.requests.get(key)!;
-            if (request.listeners.size === 0) {
-                this.requests.delete(key);
-                continue;
-            }
-            ++this.running;
-            void request.fetch()
-                .catch((): StorageTreeFileStat => ({ sizeBytes: null, modifiedMs: null, note: 'unavailable' }))
-                .then(stat => {
-                    this.stats.set(key, stat);
-                    this.requests.delete(key);
-                    for (const listener of request.listeners) {
-                        listener(stat);
-                    }
-                })
-                .finally(() => {
-                    --this.running;
-                    this.pump();
-                });
-        }
-    }
 }

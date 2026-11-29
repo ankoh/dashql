@@ -5,11 +5,9 @@ import { fsStore, makeFsMock, resetFsStore } from '@akohn/dashql/platform/testin
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
 import {
     StorageTreeEntryKind,
-    StorageTreeStatCache,
     listStorageTreeRoots,
     nativeTreeRoot,
     opfsTreeRoot,
-    type StorageTreeFileStat,
 } from './storage_tree.js';
 
 const { File: F, Directory: D } = StorageTreeEntryKind;
@@ -117,56 +115,5 @@ describe('listStorageTreeRoots', () => {
 
     it('lists only the OPFS root on the web', () => {
         expect(listStorageTreeRoots(workbooks, false).map(root => root.displayPath)).toEqual(['opfs://']);
-    });
-});
-
-describe('StorageTreeStatCache', () => {
-    const STAT: StorageTreeFileStat = { sizeBytes: 1, modifiedMs: 2, note: null };
-
-    /// A stat fetch that resolves when the test says so
-    function deferredFetch() {
-        let resolve!: (stat: StorageTreeFileStat) => void;
-        const fetch = vi.fn(() => new Promise<StorageTreeFileStat>(r => { resolve = r; }));
-        return { fetch, resolve: (stat: StorageTreeFileStat = STAT) => resolve(stat) };
-    }
-
-    it('limits the concurrent fetches and caches the results', async () => {
-        const cache = new StorageTreeStatCache(2);
-        const fetches = [deferredFetch(), deferredFetch(), deferredFetch()];
-        const listener = vi.fn();
-        fetches.forEach((f, i) => cache.subscribe(`k${i}`, f.fetch, listener));
-        expect(fetches.map(f => f.fetch.mock.calls.length)).toEqual([1, 1, 0]);
-
-        fetches[0].resolve();
-        await vi.waitFor(() => expect(fetches[2].fetch).toHaveBeenCalledTimes(1));
-        expect(listener).toHaveBeenCalledWith(STAT);
-        expect(cache.get('k0')).toEqual(STAT);
-
-        // A cached stat is not fetched again
-        const again = vi.fn(async () => STAT);
-        cache.subscribe('k0', again, listener);
-        expect(again).not.toHaveBeenCalled();
-    });
-
-    it('skips queued requests without subscribers', async () => {
-        const cache = new StorageTreeStatCache(1);
-        const first = deferredFetch();
-        const second = deferredFetch();
-        const third = deferredFetch();
-        cache.subscribe('k0', first.fetch, () => {});
-        const unsubscribe = cache.subscribe('k1', second.fetch, () => {});
-        cache.subscribe('k2', third.fetch, () => {});
-        unsubscribe();
-
-        first.resolve();
-        await vi.waitFor(() => expect(third.fetch).toHaveBeenCalledTimes(1));
-        expect(second.fetch).not.toHaveBeenCalled();
-    });
-
-    it('turns a failed fetch into an unavailable stat', async () => {
-        const cache = new StorageTreeStatCache();
-        const listener = vi.fn();
-        cache.subscribe('k', () => Promise.reject(new Error('gone')), listener);
-        await vi.waitFor(() => expect(listener).toHaveBeenCalledWith({ sizeBytes: null, modifiedMs: null, note: 'unavailable' }));
     });
 });

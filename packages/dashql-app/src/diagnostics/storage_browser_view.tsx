@@ -32,7 +32,6 @@ import {
 import {
     OPFS_TREE_ROOT_KEY,
     StorageTreeEntryKind,
-    StorageTreeStatCache,
     listStorageTreeRoots,
     type StorageTreeEntry,
     type StorageTreeFileStat,
@@ -56,10 +55,10 @@ function rowContainerClass(index: number): string {
     return classNames(styles.row_container, index === 0 && styles.row_container_first);
 }
 
-/// The listing of a directory
+/// The listing of a directory, with the stats of its files by name
 export type StorageTreeListing =
     | { status: 'loading' }
-    | { status: 'ready'; entries: StorageTreeEntry[] }
+    | { status: 'ready'; entries: StorageTreeEntry[]; stats: ReadonlyMap<string, StorageTreeFileStat> }
     | { status: 'error'; message: string };
 
 /// The key of a node: the root key and the slash-joined path, separated by a NUL that no path contains
@@ -76,7 +75,7 @@ function splitPath(path: string): string[] {
 export type StorageTreeRow =
     | { kind: 'root'; key: string; depth: number; root: StorageTreeRoot; expanded: boolean }
     | { kind: 'directory'; key: string; depth: number; root: StorageTreeRoot; path: string; name: string; expanded: boolean }
-    | { kind: 'file'; key: string; depth: number; root: StorageTreeRoot; path: string; name: string }
+    | { kind: 'file'; key: string; depth: number; root: StorageTreeRoot; path: string; name: string; stat: StorageTreeFileStat | null }
     /// A row in place of the entries of a directory, `load` is set when the listing still has to be requested
     | { kind: 'status'; key: string; depth: number; text: string; error: boolean; load: { root: StorageTreeRoot; path: string } | null };
 
@@ -113,7 +112,7 @@ export function flattenStorageTree(
                     visit(root, childPath, depth + 1);
                 }
             } else {
-                rows.push({ kind: 'file', key: childKey, depth, root, path: childPath, name: entry.name });
+                rows.push({ kind: 'file', key: childKey, depth, root, path: childPath, name: entry.name, stat: listing.stats.get(entry.name) ?? null });
             }
         }
     };
@@ -128,19 +127,18 @@ export function flattenStorageTree(
     return rows;
 }
 
-/// Subscribe to the stat of a file in the stat cache
-function useFileStat(cache: StorageTreeStatCache, root: StorageTreeRoot, path: string, key: string): StorageTreeFileStat | null {
-    const [stat, setStat] = React.useState<StorageTreeFileStat | null>(() => cache.get(key) ?? null);
-    React.useEffect(() => {
-        setStat(cache.get(key) ?? null);
-        return cache.subscribe(key, () => root.stat(splitPath(path)), setStat);
-    }, [cache, root, path, key]);
-    return stat;
+/// List a directory and stat its files
+async function listDirectory(root: StorageTreeRoot, path: string): Promise<StorageTreeListing> {
+    const segments = splitPath(path);
+    const entries = await root.list(segments);
+    const files = entries.filter(entry => entry.kind === StorageTreeEntryKind.File);
+    const stats = await Promise.all(files.map(entry => root.stat([...segments, entry.name])
+        .catch((): StorageTreeFileStat => ({ sizeBytes: null, modifiedMs: null, note: 'unavailable' }))));
+    return { status: 'ready', entries, stats: new Map(files.map((entry, i) => [entry.name, stats[i]])) };
 }
 
-/// The size and modification cells of a file, filled once its stat arrives
-function FileStatCells(props: { cache: StorageTreeStatCache; root: StorageTreeRoot; path: string; nodeKey: string }) {
-    const stat = useFileStat(props.cache, props.root, props.path, props.nodeKey);
+/// The size and modification cells of a file
+function FileStatCells({ stat }: { stat: StorageTreeFileStat | null }) {
     const modified = stat?.modifiedMs != null ? new Date(stat.modifiedMs) : null;
     return (
         <>
@@ -157,8 +155,6 @@ function FileStatCells(props: { cache: StorageTreeStatCache; root: StorageTreeRo
 interface StorageTreeRowProps {
     /// The flattened rows
     rows: StorageTreeRow[];
-    /// The stats of the files
-    statCache: StorageTreeStatCache;
     /// Expand or collapse a directory
     toggle: (key: string) => void;
 }
@@ -200,7 +196,7 @@ function StorageTreeRowComponent(props: RowComponentProps<StorageTreeRowProps>) 
                         label={<TreeEntryName title={row.path}>{row.name}</TreeEntryName>}
                         className={styles.columns}
                     >
-                        <FileStatCells cache={props.statCache} root={row.root} path={row.path} nodeKey={row.key} />
+                        <FileStatCells stat={row.stat} />
                     </TreeEntry>
                 </div>
             );
@@ -260,8 +256,7 @@ function describeCleanupResult(result: OPFSCleanupResult): string {
 }
 
 /// A read-only browser of the folders the storage backend knows about: the OPFS root and, on desktop,
-/// the native workbook folders. Directories are listed when expanded, file stats are fetched for the
-/// visible rows only.
+/// the native workbook folders. Directories are listed when expanded, together with the stats of their files.
 export function StorageBrowserView(props: { onClose: () => void }) {
     const storageReader = useStorageReader();
     const runtime = useOptionalRuntime();
@@ -272,7 +267,6 @@ export function StorageBrowserView(props: { onClose: () => void }) {
     const [roots, setRoots] = React.useState<StorageTreeRoot[]>(() => listStorageTreeRoots(storageReader));
     const [expanded, setExpanded] = React.useState<Set<string>>(() => new Set([`${OPFS_TREE_ROOT_KEY}\0`]));
     const [listings, setListings] = React.useState<Map<string, StorageTreeListing>>(() => new Map());
-    const [statCache, setStatCache] = React.useState(() => new StorageTreeStatCache());
 
     // Listings that arrive after a refresh are dropped
     const generation = React.useRef(0);
@@ -295,8 +289,7 @@ export function StorageBrowserView(props: { onClose: () => void }) {
         });
         for (const { root, path } of pending) {
             const key = storageTreeNodeKey(root, path);
-            root.list(splitPath(path)).then(
-                (entries): StorageTreeListing => ({ status: 'ready', entries }),
+            listDirectory(root, path).catch(
                 (error): StorageTreeListing => ({ status: 'error', message: (error as Error)?.message ?? String(error) }),
             ).then(listing => {
                 if (current === generation.current) {
@@ -316,12 +309,11 @@ export function StorageBrowserView(props: { onClose: () => void }) {
         });
     }, []);
 
-    // Drop all listings and stats, the visible expanded directories are listed again
+    // Drop all listings, the visible expanded directories are listed again
     const refresh = React.useCallback(() => {
         ++generation.current;
         setRoots(listStorageTreeRoots(storageReader));
         setListings(new Map());
-        setStatCache(new StorageTreeStatCache());
     }, [storageReader]);
 
     // Find the OPFS entries the current version doesn't use, the deletion waits for the user to confirm
@@ -370,7 +362,7 @@ export function StorageBrowserView(props: { onClose: () => void }) {
 
     const [listApi, setListApi] = useListCallbackRef(null);
     const getScrollElement = React.useCallback(() => listApi?.element ?? null, [listApi]);
-    const rowProps = React.useMemo<StorageTreeRowProps>(() => ({ rows, statCache, toggle }), [rows, statCache, toggle]);
+    const rowProps = React.useMemo<StorageTreeRowProps>(() => ({ rows, toggle }), [rows, toggle]);
     const cleanupRowProps = React.useMemo<CleanupRowProps>(() => ({ candidates: reviewing ?? [] }), [reviewing]);
 
     return (
