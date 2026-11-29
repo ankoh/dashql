@@ -161,9 +161,9 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
     const [draftInputs, setDraftInputs] = React.useState(NO_INPUTS);
     const handleEditorUpdate = React.useCallback((update: core.buffers.editor.EditorUpdateT) => {
         if (!update.analysisUpdated || scriptSession == null) return;
-        const next = collectDraftInputs(props.instance, scriptSession, props.catalog);
+        const next = collectDraftInputs(scriptSession);
         setDraftInputs(previous => sameInputs(previous, next) ? previous : next);
-    }, [props.instance, props.catalog, scriptSession]);
+    }, [scriptSession]);
     // The value of an input of the draft is a `@param` tag of the draft like in a script, it goes along when the draft
     // is sent. Nothing runs before that.
     const literalOfDraftInput = React.useCallback((draftInput: WorkbookInput, value: string) => workbookInputLiteral(props.instance, draftInput.type, value), [props.instance]);

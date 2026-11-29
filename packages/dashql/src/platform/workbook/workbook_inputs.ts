@@ -79,7 +79,7 @@ export function readWorkbookInputs(collected: core.buffers.execution.SessionInpu
 }
 
 /// The inputs of the draft of a composer, a script session that is no workbook script: nothing consumes them yet
-export function collectDraftInputs(_instance: core.DashQL, draft: core.DashQLScriptSession, _catalog: core.DashQLCatalog): WorkbookInput[] {
+export function collectDraftInputs(draft: core.DashQLScriptSession): WorkbookInput[] {
     try {
         return readWorkbookInputs(draft.collectInputs().unpack() as core.buffers.execution.SessionInputsT, []);
     } catch (e) {
