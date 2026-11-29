@@ -39,6 +39,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                 // Drop retired settings, the AI provider settings may hold credentials.
                 // The dashboards and the dataflow were experimental views and are always shown now.
                 // The settings of the agent bridge went with it, the desktop app runs the agents.
+                // The tables always show their column plots.
                 const {
                     lastOpenedWorkbookId: _lastOpenedWorkbookId,
                     aiProvider: _aiProvider,
@@ -50,6 +51,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     agentHarness: _agentHarness,
                     agentModel: _agentModel,
                     agentEffort: _agentEffort,
+                    enableTableColumnPlots: _enableTableColumnPlots,
                     ...settings
                 } = stored as typeof stored & {
                     lastOpenedWorkbookId?: string;
@@ -62,6 +64,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     agentHarness?: string;
                     agentModel?: string;
                     agentEffort?: string;
+                    enableTableColumnPlots?: boolean;
                 };
                 reconfigure(c => c == null ? null : {
                     ...c,

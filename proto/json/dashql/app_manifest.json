@@ -64,7 +64,8 @@
           "type": "boolean"
         },
         "enableTableColumnPlots": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "No longer read: the tables always show their column plots. Kept so that older manifests stay valid."
         },
         "experimental_file_attachments": {
           "type": "boolean"

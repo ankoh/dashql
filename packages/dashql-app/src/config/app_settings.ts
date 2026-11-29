@@ -6,7 +6,6 @@ export type Device = 'desktop' | 'mac' | 'phone';
 /// The settings of the app, saved with the app (storage/storage_backend.ts) and read by app_config.tsx
 export interface AppSettings {
     pauseAfterAppSetup?: boolean;
-    enableTableColumnPlots?: boolean;
     experimental_file_attachments?: boolean;
     /// Run the embedded HyperDB on its experimental wasm backend, applied by a restart of the app.
     /// A hyperdb-wasm without the backend starts on the default backend.

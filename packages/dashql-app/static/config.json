@@ -1,7 +1,6 @@
 {
     "settings": {
-        "pauseAfterAppSetup": false,
-        "enableTableColumnPlots": true
+        "pauseAfterAppSetup": false
     },
     "connectors": {
         "salesforce": {
