@@ -19,6 +19,7 @@ import { HttpClientProvider } from '../../host/http/http_client_provider.js';
 import { FlavorProvider } from '../../config/flavor_provider.js';
 import { getRequestedFlavor } from '../../config/flavor_resolution.js';
 import { DASHQL_FLAVOR } from '../../config/flavors.js';
+import { padToVisualViewport } from '../../app/viewport_keyboard.js';
 import * as styles from './shell.module.css';
 
 import '@akohn/dashql-react/fonts/fonts.css';
@@ -34,50 +35,14 @@ const ShellRuntime = (props: { children?: React.ReactNode }) => {
     return <StandaloneRuntime channels={channels}>{props.children}</StandaloneRuntime>;
 };
 
-/// Pad the shell to the part of the window that nothing covers. The shell fills the whole window, Safari of iOS draws
-/// its status bar, its address bar and, with the keyboard open, the arrows above the keys over the page, and its
-/// keyboard covers the window instead of shrinking it. The visual viewport ends above all of them, the background of
-/// the shell goes on behind them while the prompt and the keys stay visible. A zoomed page keeps no padding.
-/// iOS scrolls the page to the focused prompt after the last resize of the keyboard, and that scroll fires no event of
-/// the visual viewport, only one of the window, so every resize and scroll measures again.
-function useVisualViewportPadding(element: HTMLElement | null) {
-    React.useEffect(() => {
-        const viewport = window.visualViewport;
-        if (viewport == null || element == null) return;
-        const fit = () => {
-            const zoomed = viewport.scale > 1.01;
-            const box = element.getBoundingClientRect();
-            const top = zoomed ? 0 : Math.max(0, Math.round(viewport.offsetTop - box.top));
-            const bottom = zoomed ? 0 : Math.max(0, Math.round(box.bottom - viewport.offsetTop - viewport.height));
-            if (element.style.getPropertyValue('--covered_top') !== `${top}px`) {
-                element.style.setProperty('--covered_top', `${top}px`);
-            }
-            if (element.style.getPropertyValue('--covered_bottom') !== `${bottom}px`) {
-                element.style.setProperty('--covered_bottom', `${bottom}px`);
-            }
-            // The shell starts at the top of the visible part
-            if (!zoomed && (window.scrollY !== 0 || window.scrollX !== 0)) window.scrollTo(0, 0);
-        };
-        fit();
-        viewport.addEventListener('resize', fit);
-        viewport.addEventListener('scroll', fit);
-        window.addEventListener('scroll', fit, { passive: true });
-        return () => {
-            viewport.removeEventListener('resize', fit);
-            viewport.removeEventListener('scroll', fit);
-            window.removeEventListener('scroll', fit);
-            element.style.removeProperty('--covered_top');
-            element.style.removeProperty('--covered_bottom');
-        };
-    }, [element]);
-}
-
 export const Shell: React.FC = () => {
     const [engineVersion, setEngineVersion] = React.useState<string | null>(null);
     const [shellGeneration, setShellGeneration] = React.useState(0);
     // The providers mount the root once they are ready
     const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
-    useVisualViewportPadding(root);
+    // The shell fills the whole window, its background goes on behind what Safari of iOS draws over the page while the
+    // prompt and the keys stay visible
+    React.useEffect(() => root == null ? undefined : padToVisualViewport(window, root), [root]);
 
     // A file dropped on the page doesn't open in place of the shell
     React.useEffect(() => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { insetContentForKeyboard, resizeContentForKeyboard } from './viewport_keyboard.js';
+import { insetContentForKeyboard, padToVisualViewport, resizeContentForKeyboard } from './viewport_keyboard.js';
 
 /// A document with the viewport meta of the app
 function page(): Document {
@@ -76,5 +76,22 @@ describe('insetContentForKeyboard', () => {
         viewport.dispatchEvent(new Event('scroll'));
         expect(win.scrollY).toBe(120);
         expect(inset()).toBe('0px');
+    });
+});
+
+describe('padToVisualViewport', () => {
+    it('pads an element that fills the window to the visual viewport and removes the padding', () => {
+        const { win, viewport } = iosWindow();
+        const element = win.document.createElement('div');
+        element.getBoundingClientRect = () => ({ top: 0, bottom: 800 }) as DOMRect;
+        const padding = () => [element.style.getPropertyValue('--covered_top'), element.style.getPropertyValue('--covered_bottom')];
+        const stop = padToVisualViewport(win as unknown as Window, element);
+        expect(padding()).toEqual(['0px', '0px']);
+        // The keyboard opens below the status bar of Safari
+        Object.assign(viewport, { offsetTop: 20, height: 440 });
+        viewport.dispatchEvent(new Event('resize'));
+        expect(padding()).toEqual(['20px', '340px']);
+        stop();
+        expect(padding()).toEqual(['', '']);
     });
 });
