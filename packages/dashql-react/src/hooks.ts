@@ -11,7 +11,7 @@ import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import type { ScriptReferenceReport } from '@akohn/dashql/platform/workbook/script_reference_check';
 import type { WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
 import type { ScriptData, ScriptDataMap, WorkbookDerived, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { useLastingEffect } from './utils/lasting_effect.js';
+import { useOwnedEffect } from './utils/owned.js';
 
 // The hooks of the runtime (docs/design/dashql_runtime.md), shared by the app and other hosts of the runtime. A component reads the view of a slice, which renders it
 // again when that slice changes and no other, dispatches an action to a slice and resolves the tables of a view by
@@ -39,13 +39,13 @@ export function useOptionalRuntime(): Runtime | null {
     return React.useContext(RUNTIME_CTX);
 }
 
-/// A runtime that a component creates and owns. The first render creates it, the component keeps it in a ref, and a
-/// lasting effect destroys it after the component unmounted (`useLastingEffect`): StrictMode and Fast Refresh keep the
-/// same runtime instead of leaving the app on a destroyed one.
+/// A runtime that a component creates and owns. The first render creates it, the component keeps it in a ref, and
+/// `useOwnedEffect` destroys it after the component unmounted: StrictMode and Fast Refresh keep the same runtime
+/// instead of leaving the app on a destroyed one.
 export function useOwnedRuntime(create: () => Runtime): Runtime {
     const owned = React.useRef<Runtime | null>(null);
     if (owned.current == null) owned.current = create();
-    useLastingEffect(() => {
+    useOwnedEffect(() => {
         const runtime = owned.current;
         return () => {
             if (runtime == null) return;

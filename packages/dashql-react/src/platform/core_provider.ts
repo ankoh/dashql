@@ -6,7 +6,7 @@ import { createTrace } from '@akohn/dashql/platform/logger/trace_context';
 import { HostProvider, useHost, type CoreSetup } from '../host.js';
 import { useLogger } from '../logger.js';
 import { decodedContentLength } from './content_length.js';
-import { useLastingEffect, type LastingEffect } from '../utils/lasting_effect.js';
+import { useOwnedEffect, type OwnedEffect } from '../utils/owned.js';
 
 /// How far the WebAssembly of the core loaded
 export interface InstantiationProgress {
@@ -19,14 +19,14 @@ export interface InstantiationProgress {
 const PROGRESS_CONTEXT = React.createContext<InstantiationProgress | null>(null);
 const CORE_CONTEXT = React.createContext<dashql.DashQL | null>(null);
 
-/// The lifecycle of a provider, disposed once it unmounted (`useLastingEffect`)
+/// The lifecycle of a provider, disposed once it unmounted (`useOwnedEffect`)
 interface Lifecycle {
     disposed: boolean;
 }
 
 /// Throw if the provider was disposed, after a pending cleanup ran or was called off
-async function assertAlive(owner: Lifecycle, lasting: LastingEffect): Promise<void> {
-    await lasting.pendingCleanup();
+async function assertAlive(owner: Lifecycle, ownedEffect: OwnedEffect): Promise<void> {
+    await ownedEffect.pendingCleanup();
     if (owner.disposed) throw new DOMException('Core provider was disposed', 'AbortError');
 }
 
@@ -53,7 +53,7 @@ export function DashQLCoreProvider(props: Props) {
 
     // StrictMode and Fast Refresh keep the provider and its instantiation, a provider that an Activity shows again
     // after its cleanup ran starts over
-    const lasting = useLastingEffect(() => {
+    const ownedEffect = useOwnedEffect(() => {
         if (lifecycle.current.disposed) lifecycle.current = { disposed: false };
         const owner = lifecycle.current;
         return () => {
@@ -65,7 +65,7 @@ export function DashQLCoreProvider(props: Props) {
     const instantiator = React.useCallback(async (context: string): Promise<dashql.DashQL> => {
         const owner = lifecycle.current;
         // Await the cleanup only when one is pending, concurrent callers then share one instantiation
-        if (lasting.pendingCleanup() != null || owner.disposed) await assertAlive(owner, lasting);
+        if (ownedEffect.pendingCleanup() != null || owner.disposed) await assertAlive(owner, ownedEffect);
         // Already instantiated?
         if (instantiation.current != null) {
             return await instantiation.current;
@@ -116,7 +116,7 @@ export function DashQLCoreProvider(props: Props) {
                 const response = await fetchWithProgress(wasmUrl, traced);
                 const wasmBinary = new Uint8Array(await response.arrayBuffer());
                 const instance = await dashql.DashQL.create({ wasmBinary });
-                await assertAlive(owner, lasting);
+                await assertAlive(owner, ownedEffect);
 
                 traced.info("Instantiated core", {
                     "context": context,
@@ -135,7 +135,7 @@ export function DashQLCoreProvider(props: Props) {
         instantiation.current = instantiate();
         instantiation.current.then(instance => { if (!owner.disposed) setCore(instance); }, () => { });
         return await instantiation.current;
-    }, [logger, wasmUrl, lasting]);
+    }, [logger, wasmUrl, ownedEffect]);
 
     // The core is the core of the host of the components
     const host = React.useMemo(() => ({ ...outer, setupCore: instantiator }), [outer, instantiator]);

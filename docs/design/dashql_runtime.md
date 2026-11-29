@@ -189,12 +189,15 @@ The app wraps them: its `DashQLCoreProvider` adds the overlay after a panic of t
 its `RuntimeProvider` the flush before Electron closes a window and the handover. The OAuth flow and its redirect page
 are still the app's (`AppOAuthFlow`, `oauth/`).
 
-A host may render all of this in StrictMode. React may run the cleanups and the effects again without an unmount
-(StrictMode, Fast Refresh, an `<Activity>` that hides a component), so the core provider, the database provider and
-`useOwnedRuntime` release what they own with `useLastingEffect` (`packages/dashql-react/src/utils/lasting_effect.ts`):
-its cleanup waits for a task and is skipped if the effect runs again before, so only an unmount releases. The browser
-tests run the production build of React, where StrictMode does nothing; a test hides and shows the component in an
-`<Activity>` instead.
+The pages of the app render in StrictMode, and a host may too. React may run the cleanups and the effects again
+without an unmount (StrictMode, Fast Refresh, an `<Activity>` that hides a component), so what a component owns is
+released with `useOwnedEffect` or `useOwnedValue` of `@akohn/dashql-react/utils/owned`: the release waits
+for a task and is skipped if the effect runs again before. `useOwnedEffect` runs once (the core provider, the database
+provider, `useOwnedRuntime`, the lock of the tab), `useOwnedValue` releases a value that a render created once it
+changed or the component unmounted (script sessions in a memo, shells). An effect cleanup that destroys a native object
+directly breaks in StrictMode: the next access throws "tried to access a null pointer". The browser tests run the
+production build of React, where StrictMode does nothing; a test hides and shows the component in an `<Activity>`
+instead.
 
 ## The seam
 
@@ -465,7 +468,7 @@ it over, and only the latest lease resets the connection when it closes.
   right away and destroys the runtime with the component; the app adds the flush when Electron closes a window and the
   handover to another tab (`storage.handOver()`: the pending writes are written, then the tab writes nothing any
   more). `useOwnedRuntime` creates the runtime with
-  the first render, keeps it in a ref and destroys it with a lasting effect: StrictMode and Fast Refresh keep the same
+  the first render, keeps it in a ref and destroys it with `useOwnedEffect`: StrictMode and Fast Refresh keep the same
   runtime.
 - **`StandaloneRuntime`** (`host/standalone_runtime.tsx`) gives the shell of Hyper a runtime of its own with the core, the HTTP
   client and the embedded database, without storage.

@@ -37,6 +37,7 @@ import { splitShellScript } from '../terminal/shell_script.js';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { getHyperDBWebSupportError } from '@akohn/dashql/platform/hyperdb/hyperdb_web';
 import * as styles from './shell_page.module.css';
+import { useOwnedValue } from '@akohn/dashql-react/utils/owned';
 
 const LOG_CTX = 'standalone_shell';
 
@@ -88,7 +89,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
     const { command: filesCommand, dialogs: fileDialogs } = useShellFiles(fileRegistryRef);
     const [status, setStatus] = React.useState('Instantiating hyperdb-wasm');
     const [shell, setShell] = React.useState<DashQLShell | null>(null);
-    React.useEffect(() => () => shell?.destroy(), [shell]);
+    useOwnedValue(shell, current => current.destroy());
     const controllerRef = React.useRef<ShellViewController | null>(null);
     const releaseResult = React.useCallback((queryId: number) => {
         runtime.dispatch({ computation: queryId }, { kind: 'deleteComputation' });

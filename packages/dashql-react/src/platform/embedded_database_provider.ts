@@ -4,7 +4,7 @@ import type { EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_da
 import type { EmbeddedDatabaseOptions, SetupProgress } from '@akohn/dashql/platform/hyperdb/hyperdb_web';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { useLogger } from '../logger.js';
-import { useLastingEffect } from '../utils/lasting_effect.js';
+import { useOwnedEffect } from '../utils/owned.js';
 
 export type { EmbeddedDatabaseOptions, SetupProgress };
 
@@ -43,7 +43,7 @@ interface Props {
 }
 
 /// The embedded database of a page, started when it is first needed (`useEmbeddedDatabaseSetup`) and terminated once
-/// the provider unmounted (`useLastingEffect`): StrictMode and Fast Refresh keep the database instead of starting a
+/// the provider unmounted (`useOwnedEffect`): StrictMode and Fast Refresh keep the database instead of starting a
 /// second one while the first is terminated. Needs a logger above it.
 export function EmbeddedDatabaseProvider(props: Props) {
     const logger = useLogger();
@@ -82,7 +82,7 @@ export function EmbeddedDatabaseProvider(props: Props) {
         }
     }, []);
 
-    useLastingEffect(() => () => {
+    useOwnedEffect(() => () => {
         void terminate().catch(() => { /* the database is gone with the page */ });
     });
 

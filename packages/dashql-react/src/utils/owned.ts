@@ -1,7 +1,7 @@
 import * as React from 'react';
 
-/// The effect of a component that owns something until it unmounts, see `useLastingEffect`
-export interface LastingEffect {
+/// The effect of a component that owns something until it unmounts, see `useOwnedEffect`
+export interface OwnedEffect {
     /// The waiting cleanup, resolves once it ran or was skipped; null when no cleanup waits
     pendingCleanup(): Promise<void> | null;
 }
@@ -18,7 +18,7 @@ interface Held {
 /// the first setup stays. Only an unmount releases. An effect that runs after the cleanup ran sets up anew.
 ///
 /// It is a layout effect, so that a provider is set up again before the effects of its children use it.
-export function useLastingEffect(effect: () => () => void): LastingEffect {
+export function useOwnedEffect(effect: () => () => void): OwnedEffect {
     const setup = React.useEffectEvent(effect);
     const held = React.useRef<Held | null>(null);
     React.useLayoutEffect(() => {
@@ -48,4 +48,24 @@ export function useLastingEffect(effect: () => () => void): LastingEffect {
         };
     }, []);
     return React.useMemo(() => ({ pendingCleanup: () => held.current?.pending?.settled ?? null }), []);
+}
+
+/// Release a value that a component created for its renders, e.g. a script session in a memo, once the component no
+/// longer uses it: after the value changed or the component unmounted. Like `useOwnedEffect`, the release waits for a
+/// task and is skipped if the effect runs again with the same value before (StrictMode, Fast Refresh).
+export function useOwnedValue<T>(value: T | null, release: (value: T) => void): void {
+    const releaseValue = React.useEffectEvent(release);
+    const pending = React.useRef(new Map<T, ReturnType<typeof setTimeout>>());
+    React.useLayoutEffect(() => {
+        if (value == null) return;
+        const timers = pending.current;
+        clearTimeout(timers.get(value));
+        timers.delete(value);
+        return () => {
+            timers.set(value, setTimeout(() => {
+                timers.delete(value);
+                releaseValue(value);
+            }, 0));
+        };
+    }, [value]);
 }

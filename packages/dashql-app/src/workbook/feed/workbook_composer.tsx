@@ -20,6 +20,7 @@ import { WorkbookInputCard } from '../inputs/workbook_input_card.js';
 import { collectDraftInputs, sameInputs, workbookInputLiteral, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
 import type { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { SnippetRegistry } from '../snippets/snippet_registry.js';
+import { useOwnedValue } from '@akohn/dashql-react/utils/owned';
 
 /// The table parameters of a workbook for a session that is no script of it
 export interface WorkbookTableParameters {
@@ -136,10 +137,9 @@ export function takeComposerDraft(view: EditorView): string | null {
 /// The draft lives in its own script session on the connection catalog. It provides completion and tells SQL
 /// from natural language, but it is not a workbook script: it is neither persisted nor loaded into the catalog.
 export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
-    // The draft workbook is created while rendering: the editor binds a new workbook in a layout effect,
-    // before the effect below destroys the previous one.
+    // The draft session is created while rendering, the editor binds it in a layout effect
     const scriptSession = React.useMemo(() => props.instance.createScriptSession(props.catalog), [props.instance, props.catalog]);
-    React.useEffect(() => () => scriptSession.destroy(), [scriptSession]);
+    useOwnedValue(scriptSession, session => session.destroy());
     // The draft reads the results of the workbook scripts, its next analysis completes their names after `:`.
     // Attaching the current results is cheap, the results change with any workbook script.
     React.useEffect(() => {

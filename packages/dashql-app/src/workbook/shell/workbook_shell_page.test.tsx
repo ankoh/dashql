@@ -115,7 +115,7 @@ interface Api {
     reconfigure(settings: AppConfig['settings']): void;
 }
 
-function Capture(props: { capture: (api: Api) => void; children: React.ReactElement }) {
+function Capture(props: { capture: (api: Api) => void; children: React.ReactElement | null }) {
     const runtime = useRuntime();
     const { mode } = useWorkbookViewMode();
     const reconfigure = useAppReconfigure();
@@ -222,6 +222,8 @@ describe('WorkbookShellPage', () => {
         workbookName?: string | null;
         ordinal?: number | null;
         active?: boolean;
+        /// Close the page, the runtime and its connections stay
+        closed?: boolean;
     }
 
     /// The label of the connection in the list of the connections, numbered by its ordinal
@@ -240,7 +242,7 @@ describe('WorkbookShellPage', () => {
                                     <WorkbookViewModeProvider>
                                         <DashQLCoreProvider>
                                             <Capture capture={next => { api = next; }}>
-                                                <WorkbookShellPage
+                                                {props.closed ? null : <WorkbookShellPage
                                                     dependencies={dependencies}
                                                     workbookId={WORKBOOK_ID}
                                                     workbookName={props.workbookName === undefined ? 'My workbook' : props.workbookName}
@@ -248,7 +250,7 @@ describe('WorkbookShellPage', () => {
                                                     ordinal={props.ordinal === undefined ? 2 : props.ordinal}
                                                     label={labelOf(props.ordinal === undefined ? 2 : props.ordinal)}
                                                     active={props.active ?? true}
-                                                />
+                                                />}
                                             </Capture>
                                         </DashQLCoreProvider>
                                     </WorkbookViewModeProvider>
@@ -536,7 +538,7 @@ describe('WorkbookShellPage', () => {
         it('leaves the catalog to its connection when it closes', async () => {
             const connection = createConnection(MAIN, { relationsSql: 'create table orders (id integer);' });
             await open([connection]);
-            act(() => root.render(<div />));
+            render({ closed: true });
             await vi.waitFor(() => expect(destroyed.has(created[0])).toBe(true), WAIT);
             connection.write(catalog => loadRelations(catalog, 'create table items (id integer);'));
         });

@@ -437,6 +437,11 @@
       "types": "./dist/theme/xcode_palette.d.ts",
       "import": "./dist/theme/xcode_palette.js"
     },
+    "./utils/owned": {
+      "@akohn/source": "./src/utils/owned.ts",
+      "types": "./dist/utils/owned.d.ts",
+      "import": "./dist/utils/owned.js"
+    },
     "./utils/plan_engine": {
       "@akohn/source": "./src/utils/plan_engine.ts",
       "types": "./dist/utils/plan_engine.d.ts",

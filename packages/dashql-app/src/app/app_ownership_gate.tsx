@@ -9,6 +9,7 @@ import { Button, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { CompactNavBar } from './navbar.js';
 import { useLogger } from '../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
+import { useOwnedEffect } from '@akohn/dashql-react/utils/owned';
 
 const LOG_CTX = 'app_ownership';
 
@@ -84,10 +85,12 @@ export const AppOwnershipGate: React.FC<Props> = (props: Props) => {
         await (leave ?? leaveRef.current)();
     }, [logger, stopWriters]);
 
-    React.useEffect(() => {
+    // An owned effect: StrictMode would release the lock and acquire it again while the first one still holds it, and
+    // find the app open elsewhere
+    useOwnedEffect(() => {
         if (environment == null) {
             logger.warn("Web Locks are unavailable, tabs of the app are not coordinated", {}, LOG_CTX);
-            return;
+            return () => { };
         }
         let cancelled = false;
         AppOwnership.tryAcquire(environment, handOver).then(acquired => {
@@ -105,7 +108,7 @@ export const AppOwnershipGate: React.FC<Props> = (props: Props) => {
             ownership.current?.dispose();
             ownership.current = null;
         };
-    }, [environment, handOver, logger]);
+    });
 
     const takeOver = React.useCallback(async () => {
         if (environment == null) {

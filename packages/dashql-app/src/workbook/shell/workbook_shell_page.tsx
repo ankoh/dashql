@@ -23,6 +23,7 @@ import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_s
 import type * as core from '@akohn/dashql';
 import { useCatalog, useComputeDatabase, useConnection, useOptionalRuntime } from '@akohn/dashql-react/hooks';
 import { useShellQueryResult } from '../../shell/page/use_shell_query_result.js';
+import { useOwnedValue } from '@akohn/dashql-react/utils/owned';
 
 const LOG_CTX = 'workbook_shell_page';
 
@@ -175,7 +176,7 @@ export const WorkbookShellPage: React.FC<Props> = ({ workbookId, workbookName, c
     }, [connection?.connectionId, dropResultQuery]);
 
     // A shell goes once the view shows the next one, or with the page
-    React.useEffect(() => () => shell?.destroy(), [shell]);
+    useOwnedValue(shell, current => current.destroy());
     React.useEffect(() => () => {
         shellRef.current = null;
     }, []);
