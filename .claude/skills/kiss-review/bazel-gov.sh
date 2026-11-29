@@ -4,8 +4,9 @@
 # - a test or coverage that runs browser tests (test_chromium, test_firefox, coverage, or a pattern such as
 #   `//packages/dashql/...` that holds suites of `test/browser`) also holds the one browser slot, so only one
 #   browser suite runs at a time,
-# - a command starts only while the machine has room: the 1-minute load below MAX_LOAD and at least MIN_FREE_GB of
-#   available memory, otherwise it waits and checks again,
+# - a command starts while the machine has room: the 1-minute load below MAX_LOAD and at least MIN_FREE_GB of
+#   available memory. Without room it waits for the other governed runs to end, only they can make room here. With no
+#   other run it starts anyway, memory that something else holds would let it wait forever,
 # - each run gets a capped JVM, few jobs, one local test job, a share of RAM and CPUs, and the tests few workers of
 #   their own (vitest workers, browser shards), which Bazel's caps don't see,
 # - the shared disk cache, so worktrees reuse each other's outputs,
@@ -41,7 +42,8 @@ room() {
     awk -v l="$load" -v m="$MAX_LOAD" 'BEGIN { exit !(l < m) }' && [ "$free" -ge "$MIN_FREE_GB" ]
 }
 
-# Take the locks this run needs, on descriptors 8 (browser) and 9 (slot); succeed only if all are free
+# Take the locks this run needs, on descriptors 8 (browser) and 9 (slot $held); succeed only if all are free
+held=0
 take() {
     if [ "$browser" -eq 1 ]; then
         exec 8>"$DIR/browser"
@@ -49,16 +51,33 @@ take() {
     fi
     for slot in $(seq 1 "$MAX_SLOTS"); do
         exec 9>"$DIR/slot$slot"
-        if flock -n 9; then return 0; fi
+        if flock -n 9; then held=$slot; return 0; fi
         exec 9>&-
     done
     [ "$browser" -eq 1 ] && exec 8>&-
     return 1
 }
 
+release() {
+    exec 9>&-
+    [ "$browser" -eq 1 ] && exec 8>&-
+    held=0
+}
+
+# No other governed run holds a slot
+alone() {
+    local slot
+    for slot in $(seq 1 "$MAX_SLOTS"); do
+        [ "$slot" -eq "$held" ] || flock -n "$DIR/slot$slot" true || return 1
+    done
+}
+
 waited=0
-until room && take; do
-    if [ "$waited" -eq 0 ]; then echo "bazel-gov: waiting for room (load $(cut -d' ' -f1 /proc/loadavg))" >&2; fi
+until take && { room || alone; }; do
+    [ "$held" -ne 0 ] && release
+    if [ "$waited" -eq 0 ]; then
+        echo "bazel-gov: waiting for a slot or for the other runs to make room (load $(cut -d' ' -f1 /proc/loadavg), $(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo) GB available)" >&2
+    fi
     waited=1
     sleep 20
 done
