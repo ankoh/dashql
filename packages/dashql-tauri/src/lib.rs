@@ -405,7 +405,7 @@ pub fn run() {
                 if check {
                     let handle = app.handle().clone();
                     tauri::async_runtime::spawn(async move {
-                        handle.state::<updates::Updates>().check(&handle, None).await;
+                        handle.state::<updates::Updates>().check(&handle).await;
                     });
                 }
             }

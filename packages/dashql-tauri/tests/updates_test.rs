@@ -124,13 +124,12 @@ fn an_update_from_the_feed_of_a_channel_replaces_the_bundle() {
     // The page checks once it starts, as with Electron; the test listens beside it
     let listen = "globalThis.__seen = []; dashqlHost.updates.onStatus(s => __seen.push(s.status)); return 1";
     assert_eq!(eval(&mut app, listen), 1);
-    let stable = eval(&mut app, "return await dashqlHost.updates.check('stable')");
-    assert_eq!(stable["status"], "up-to-date", "{stable}");
-    assert_eq!(stable["channel"], "stable");
+    // A check reads the channel of the installed version, stable for 0.0.0
+    let stable = eval(&mut app, "return await dashqlHost.updates.check()");
+    assert_eq!(stable, json!({ "status": "up-to-date", "channel": "stable", "version": "0.0.0" }));
 
-    let latest = eval(&mut app, "return await dashqlHost.updates.check('latest')");
-    assert_eq!(latest, json!({ "status": "available", "channel": "latest", "version": "99.0.0" }));
-    // A wrong signature fails the download and installs nothing
+    // The download of latest checks that channel first and finds 99.0.0. A wrong signature fails the download and
+    // installs nothing
     let refused = eval(
         &mut app,
         "try { await dashqlHost.updates.download('latest'); return 'downloaded' } catch (e) { return String(e) }",

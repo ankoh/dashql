@@ -170,7 +170,7 @@ pub struct Updates {
     source: Option<Source>,
     /// The version that runs
     current: String,
-    /// The channel of the version that runs, the default of a check
+    /// The channel of the version that runs, the one a check reads
     installed: UpdateChannel,
     status: Mutex<Status>,
     sender: Mutex<Option<StatusSender>>,
@@ -214,11 +214,11 @@ impl Updates {
         status
     }
 
-    /// Look for an update on a channel, the channel of the running version by default
-    pub async fn check<R: Runtime>(&self, app: &AppHandle<R>, channel: Option<UpdateChannel>) -> Status {
+    /// Look for an update on the channel of the running version, as Electron's updater does
+    pub async fn check<R: Runtime>(&self, app: &AppHandle<R>) -> Status {
         let Some(source) = &self.source else { return self.publish(Status::Disabled) };
         let mut available = self.available.lock().await;
-        self.check_locked(app, source, channel.unwrap_or(self.installed), &mut available).await
+        self.check_locked(app, source, self.installed, &mut available).await
     }
 
     async fn check_locked<R: Runtime>(

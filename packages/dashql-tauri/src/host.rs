@@ -192,13 +192,7 @@ pub async fn host<R: Runtime>(
         #[cfg(desktop)]
         "updates.getStatus" => Ok(app.state::<crate::updates::Updates>().status().to_json()),
         #[cfg(desktop)]
-        "updates.check" => {
-            let channel = match args.get(0) {
-                None | Some(Value::Null) => None,
-                Some(_) => Some(crate::updates::UpdateChannel::parse(&string_arg(&args, 0)?)?),
-            };
-            Ok(app.state::<crate::updates::Updates>().check(&app, channel).await.to_json())
-        }
+        "updates.check" => Ok(app.state::<crate::updates::Updates>().check(&app).await.to_json()),
         #[cfg(desktop)]
         "updates.download" => {
             let channel = crate::updates::UpdateChannel::parse(&string_arg(&args, 0)?)?;
