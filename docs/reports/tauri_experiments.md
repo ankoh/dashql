@@ -174,7 +174,7 @@ On the device with the least RAM available, in the HTTPS harness:
 Record `sharedMemory4G` and the engine result each time, every `RangeError: Out of memory`, and any WebContent
 process termination (`webViewWebContentProcessDidTerminate`). Don't lower the memory maximum to make it pass. A
 refusal is a result. The repo's handling of iOS reloads is in `packages/dashql/src/platform/hyperdb/hyperdb_web.ts`
-(stop the worker on `pagehide`, wait for memory, fail on stall). Copy that behavior into the probe when it explains a
+(stop the worker on `pagehide`, fail on stall). Copy that behavior into the probe when it explains a
 failure.
 
 ### E7 Tauri v2
