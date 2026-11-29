@@ -65,24 +65,31 @@ pub struct ReleaseArgs {
     pub git_repo: GitInfo,
     /// The version, id and channel of the release
     pub release_version: ReleaseVersion,
-    /// The path of the arm64 macOS DMG
-    pub macos_arm64_dmg_path: PathBuf,
-    /// The path of the arm64 macOS ZIP used for auto updates
-    pub macos_arm64_zip_path: PathBuf,
-    /// The path of the blockmap of the arm64 macOS ZIP
-    pub macos_arm64_zip_blockmap_path: PathBuf,
-    /// The path of the electron-builder update manifest for arm64
-    pub macos_arm64_update_manifest_path: PathBuf,
-    /// The path of the x64 macOS DMG
-    pub macos_x64_dmg_path: PathBuf,
-    /// The path of the x64 macOS ZIP used for auto updates
-    pub macos_x64_zip_path: PathBuf,
-    /// The path of the blockmap of the x64 macOS ZIP
-    pub macos_x64_zip_blockmap_path: PathBuf,
-    /// The path of the electron-builder update manifest for x64
-    pub macos_x64_update_manifest_path: PathBuf,
+    /// The artifacts of the Electron app, none in a release of the Tauri host only (the channel dev)
+    pub electron: Option<ElectronArtifacts>,
     /// The artifacts of the Tauri host, published beside Electron until it replaces it (docs/wip/tauri_migration.md)
     pub tauri: Option<TauriArtifacts>,
+}
+
+/// The artifacts of the Electron app of a release, one build per architecture
+#[derive(Debug, Clone)]
+pub struct ElectronArtifacts {
+    /// The path of the arm64 macOS DMG
+    pub arm64_dmg: PathBuf,
+    /// The path of the arm64 macOS ZIP used for auto updates
+    pub arm64_zip: PathBuf,
+    /// The path of the blockmap of the arm64 macOS ZIP
+    pub arm64_zip_blockmap: PathBuf,
+    /// The path of the electron-builder update manifest for arm64
+    pub arm64_update_manifest: PathBuf,
+    /// The path of the x64 macOS DMG
+    pub x64_dmg: PathBuf,
+    /// The path of the x64 macOS ZIP used for auto updates
+    pub x64_zip: PathBuf,
+    /// The path of the blockmap of the x64 macOS ZIP
+    pub x64_zip_blockmap: PathBuf,
+    /// The path of the electron-builder update manifest for x64
+    pub x64_update_manifest: PathBuf,
 }
 
 /// The artifacts of the Tauri host of a release: the folder of packages/dashql-tauri/scripts/package_macos.sh with
@@ -230,24 +237,30 @@ impl Release {
         release.channel_metadata_path = remote_paths.channel_metadata;
         release.channel_update_manifest_path = remote_paths.channel_update;
 
-        for (arch, architecture, dmg, zip, blockmap, manifest) in [
-            (
-                "arm64",
-                Architecture::Aarch64,
-                &args.macos_arm64_dmg_path,
-                &args.macos_arm64_zip_path,
-                &args.macos_arm64_zip_blockmap_path,
-                &args.macos_arm64_update_manifest_path,
-            ),
-            (
-                "x64",
-                Architecture::X86_64,
-                &args.macos_x64_dmg_path,
-                &args.macos_x64_zip_path,
-                &args.macos_x64_zip_blockmap_path,
-                &args.macos_x64_update_manifest_path,
-            ),
-        ] {
+        if args.electron.is_none() && args.tauri.is_none() {
+            return Err(anyhow::anyhow!("a release needs the artifacts of Electron or of the Tauri host"));
+        }
+        let electron = args.electron.iter().flat_map(|electron| {
+            [
+                (
+                    "arm64",
+                    Architecture::Aarch64,
+                    &electron.arm64_dmg,
+                    &electron.arm64_zip,
+                    &electron.arm64_zip_blockmap,
+                    &electron.arm64_update_manifest,
+                ),
+                (
+                    "x64",
+                    Architecture::X86_64,
+                    &electron.x64_dmg,
+                    &electron.x64_zip,
+                    &electron.x64_zip_blockmap,
+                    &electron.x64_update_manifest,
+                ),
+            ]
+        });
+        for (arch, architecture, dmg, zip, blockmap, manifest) in electron {
             for artifact in [dmg, zip, blockmap] {
                 if !artifact.is_file() {
                     return Err(anyhow::anyhow!("missing Electron artifact: {:?}", artifact));
@@ -308,7 +321,10 @@ impl Release {
                     &pub_date,
                     &mut release.file_uploads,
                 )?;
-                // Offer Tauri for new installs only once the channel can migrate existing Electron installs.
+            }
+            // Offer Tauri for new installs only once the channel can migrate existing Electron installs, or when the
+            // channel has no Electron app
+            if tauri.handoff || args.electron.is_none() {
                 let dmg_name = file_name(&tauri.artifact(&args.release_version.version, ".dmg"))?;
                 release.release_metadata.bundles = vec![Bundle {
                     url: format!("{}/{}/{}", args.remote_base_url, remote_paths.release_directory, dmg_name),
@@ -500,20 +516,22 @@ mod tests {
         let (version, channel) = if iteration == 0 {
             (Version::new(1, 2, 3), ReleaseChannel::Stable)
         } else {
-            (Version::parse(&format!("1.2.4-dev.{iteration}")).unwrap(), ReleaseChannel::Latest)
+            (Version::parse(&format!("1.2.4-latest.{iteration}")).unwrap(), ReleaseChannel::Latest)
         };
         ReleaseArgs {
             remote_base_url: "https://get.example".to_string(),
             release_version: build_release_version(version, channel),
             git_repo: GitInfo { version: git_version },
-            macos_arm64_dmg_path: dir.write(ARM64_DMG, b"arm64 dmg"),
-            macos_arm64_zip_path: dir.write(ARM64_ZIP, b"arm64 zip"),
-            macos_arm64_zip_blockmap_path: dir.write("DashQL-arm64.zip.blockmap", b"arm64 blockmap"),
-            macos_arm64_update_manifest_path: dir.write("arm64.yml", manifest(ARM64_ZIP).as_bytes()),
-            macos_x64_dmg_path: dir.write("DashQL-x64.dmg", b"x64 dmg"),
-            macos_x64_zip_path: dir.write("DashQL-x64.zip", b"x64 zip"),
-            macos_x64_zip_blockmap_path: dir.write("DashQL-x64.zip.blockmap", b"x64 blockmap"),
-            macos_x64_update_manifest_path: dir.write("x64.yml", manifest("DashQL-x64.zip").as_bytes()),
+            electron: Some(ElectronArtifacts {
+                arm64_dmg: dir.write(ARM64_DMG, b"arm64 dmg"),
+                arm64_zip: dir.write(ARM64_ZIP, b"arm64 zip"),
+                arm64_zip_blockmap: dir.write("DashQL-arm64.zip.blockmap", b"arm64 blockmap"),
+                arm64_update_manifest: dir.write("arm64.yml", manifest(ARM64_ZIP).as_bytes()),
+                x64_dmg: dir.write("DashQL-x64.dmg", b"x64 dmg"),
+                x64_zip: dir.write("DashQL-x64.zip", b"x64 zip"),
+                x64_zip_blockmap: dir.write("DashQL-x64.zip.blockmap", b"x64 blockmap"),
+                x64_update_manifest: dir.write("x64.yml", manifest("DashQL-x64.zip").as_bytes()),
+            }),
             tauri: None,
         }
     }
@@ -626,12 +644,12 @@ mod tests {
     async fn the_handoff_moves_with_the_channel_after_its_zip() {
         let dir = TempDir::new();
         let mut args = release_args(&dir, 4);
-        args.tauri = Some(TauriArtifacts { handoff: true, ..tauri_artifacts(&dir, "1.2.4-dev.4") });
+        args.tauri = Some(TauriArtifacts { handoff: true, ..tauri_artifacts(&dir, "1.2.4-latest.4") });
         let release = Release::build(args).await.unwrap();
         let s3 = FakeS3::start().await;
         release.publish(&s3.client()).await.unwrap();
         let requests = s3.requests();
-        let zip_key = "releases/1.2.4-dev.4/DashQL-1.2.4-dev.4-universal.zip";
+        let zip_key = "releases/1.2.4-latest.4/DashQL-1.2.4-latest.4-universal.zip";
         let zip = requests.iter().rposition(|request| request.key == zip_key);
         for arch in ["arm64", "x64"] {
             let key = format!("channels/latest/macos/{arch}/handoff-mac.yml");
@@ -645,7 +663,7 @@ mod tests {
         assert_eq!(s3.object("channels/stable/macos/arm64/handoff-mac.yml"), None);
         let metadata: ReleaseMetadata = serde_json::from_slice(&s3.object("latest.json").unwrap()).unwrap();
         assert_eq!(metadata.bundles.len(), 1);
-        assert_eq!(metadata.bundles[0].name, "DashQL-1.2.4-dev.4-universal.dmg");
+        assert_eq!(metadata.bundles[0].name, "DashQL-1.2.4-latest.4-universal.dmg");
         assert_eq!(s3.object("stable.json"), None);
     }
 
@@ -703,7 +721,7 @@ mod tests {
     async fn the_tauri_feed_moves_with_the_channel_after_its_archive() {
         let dir = TempDir::new();
         let mut args = release_args(&dir, 4);
-        args.tauri = Some(tauri_artifacts(&dir, "1.2.4-dev.4"));
+        args.tauri = Some(tauri_artifacts(&dir, "1.2.4-latest.4"));
         let release = Release::build(args).await.unwrap();
         let s3 = FakeS3::start().await;
         release.publish(&s3.client()).await.unwrap();
@@ -713,7 +731,7 @@ mod tests {
         assert_eq!(s3.object("channels/stable/macos/latest.json"), None);
         let requests = s3.requests();
         let feed_put = requests.iter().position(|request| request.key == feed).unwrap();
-        let archive = "releases/1.2.4-dev.4/DashQL-1.2.4-dev.4-universal.app.tar.gz";
+        let archive = "releases/1.2.4-latest.4/DashQL-1.2.4-latest.4-universal.app.tar.gz";
         assert!(requests.iter().rposition(|request| request.key == archive).unwrap() < feed_put);
         assert_eq!(requests[feed_put].headers.get("cache-control").map(String::as_str), Some("no-cache"));
         assert_eq!(requests[feed_put].headers.get("content-type").map(String::as_str), Some("application/json"));
@@ -796,7 +814,7 @@ mod tests {
     async fn a_prerelease_leaves_the_stable_channel_alone() {
         let dir = TempDir::new();
         let release = Release::build(release_args(&dir, 4)).await.unwrap();
-        assert_eq!(release.release_metadata.version.to_string(), "1.2.4-dev.4");
+        assert_eq!(release.release_metadata.version.to_string(), "1.2.4-latest.4");
         assert_eq!(release.channel_metadata_path, "latest.json");
         assert_eq!(release.channel_update_manifest_path, "latest-update.json");
         assert!(release.electron_channel_manifests.iter().all(|(path, _)| path.starts_with("channels/latest/")));
@@ -819,7 +837,7 @@ mod tests {
     async fn refuses_a_release_with_a_missing_artifact() {
         let dir = TempDir::new();
         let mut args = release_args(&dir, 0);
-        args.macos_x64_zip_blockmap_path = dir.path().join("missing.blockmap");
+        args.electron.as_mut().unwrap().x64_zip_blockmap = dir.path().join("missing.blockmap");
         let error = Release::build(args).await.unwrap_err();
         assert!(error.to_string().contains("missing Electron artifact"), "{error}");
     }
@@ -828,7 +846,7 @@ mod tests {
     async fn refuses_a_release_with_a_missing_update_manifest() {
         let dir = TempDir::new();
         let mut args = release_args(&dir, 0);
-        args.macos_arm64_update_manifest_path = dir.path().join("missing.yml");
+        args.electron.as_mut().unwrap().arm64_update_manifest = dir.path().join("missing.yml");
         assert!(Release::build(args).await.is_err());
     }
 
@@ -880,6 +898,55 @@ mod tests {
         let badge = s3.requests().into_iter().find(|request| request.key == "channels/latest/badge.svg").unwrap();
         assert_eq!(badge.headers.get("cache-control").map(String::as_str), Some("no-cache"));
         assert_eq!(badge.headers.get("content-type").map(String::as_str), Some("image/svg+xml"));
+    }
+
+    /// A release of the channel dev: the Tauri host only, DashQL Dev
+    fn dev_release_args(dir: &TempDir) -> ReleaseArgs {
+        let version = Version::parse("1.2.4-dev.4.gabc1234").unwrap();
+        ReleaseArgs {
+            electron: None,
+            release_version: build_release_version(version, ReleaseChannel::Dev),
+            tauri: Some(tauri_artifacts(dir, "1.2.4-dev.4.gabc1234")),
+            ..release_args(dir, 4)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_dev_release_moves_only_the_dev_channel_with_the_tauri_app() {
+        let dir = TempDir::new();
+        let release = Release::build(dev_release_args(&dir)).await.unwrap();
+        assert!(release.electron_channel_manifests.is_empty());
+        assert_eq!(release.latest_badge, None);
+        let s3 = FakeS3::start().await;
+        release.publish(&s3.client()).await.unwrap();
+
+        let pointers: Vec<String> = s3.object_keys().into_iter().filter(|key| is_channel_pointer(key)).collect();
+        assert_eq!(pointers, vec!["channels/dev/macos/latest.json", "dev-update.json", "dev.json"]);
+        let mut releases: Vec<String> = s3.object_keys().into_iter().filter(|key| !is_channel_pointer(key)).collect();
+        releases.sort();
+        let name = "DashQL-1.2.4-dev.4.gabc1234-universal";
+        assert_eq!(
+            releases,
+            vec![
+                format!("releases/1.2.4-dev.4.gabc1234/{name}.app.tar.gz"),
+                format!("releases/1.2.4-dev.4.gabc1234/{name}.app.tar.gz.sig"),
+                format!("releases/1.2.4-dev.4.gabc1234/{name}.dmg"),
+                "releases/1.2.4-dev.4.gabc1234/metadata.json".to_string(),
+                "releases/1.2.4-dev.4.gabc1234/update.json".to_string(),
+            ]
+        );
+        // The download links offer DashQL Dev
+        let metadata: ReleaseMetadata = serde_json::from_slice(&s3.object("dev.json").unwrap()).unwrap();
+        assert_eq!(metadata.bundles.len(), 1);
+        assert_eq!(metadata.bundles[0].name, format!("{name}.dmg"));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_release_without_artifacts() {
+        let dir = TempDir::new();
+        let args = ReleaseArgs { tauri: None, ..dev_release_args(&dir) };
+        let error = Release::build(args).await.unwrap_err();
+        assert!(error.to_string().contains("needs the artifacts"), "{error}");
     }
 
     #[tokio::test]

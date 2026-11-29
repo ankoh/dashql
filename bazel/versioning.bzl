@@ -4,9 +4,10 @@
 # jobs of a run build the same version, even when a tag arrives while it runs (see .github/workflows/build_trusted.yml)
 DESCRIBE_ENV = "DASHQL_GIT_DESCRIBE"
 
-# The npm dist-tag that the run publishes the packages with (latest, dev or stable), which CI gives every job of a
-# publishing run. main, dev and a tag can build the same commit, and their packages must not share a version: npm
-# publishes a version once, with the dist-tag of the first run, and trusted publishing cannot move a dist-tag afterwards.
+# The channel that the run publishes to (latest, dev or stable), the npm dist-tag and the desktop channel, which CI gives
+# every job of a publishing run. main, dev and a tag can build the same commit, and their builds must not share a
+# version: npm publishes a version once, with the dist-tag of the first run, trusted publishing cannot move a dist-tag
+# afterwards, and the desktop releases of a version share the folder releases/<version>/ of get.dashql.app.
 NPM_TAG_ENV = "DASHQL_NPM_TAG"
 
 def _dashql_app_version_repository_impl(repository_ctx):
@@ -30,14 +31,12 @@ def _dashql_app_version_repository_impl(repository_ctx):
         if describe_result.return_code == 0:
             describe = describe_result.stdout.strip()
 
-    # <tag>-<commits since the tag>-g<commit>, the tag is v<major>.<minor>.<patch>. A build between tags is a
-    # prerelease of the next patch.
-    version = "0.0.1"
-    commit = "unknown"
+    # <tag>-<commits since the tag>-g<commit>, the tag is v<major>.<minor>.<patch>
+    major, minor, patch = 0, 0, 0
     dev = 0
+    commit = "unknown"
     if describe != "":
         parts = describe.rsplit("-", 2)
-        major, minor, patch = 0, 0, 1
         digits = parts[0].lstrip("v").split(".")
         if len(digits) >= 3:
             major = int(digits[0])
@@ -45,29 +44,28 @@ def _dashql_app_version_repository_impl(repository_ctx):
             patch = int(digits[2])
         if len(parts) >= 2:
             dev = int(parts[1])
-        if dev > 0:
-            version = "{}.{}.{}-dev.{}".format(major, minor, patch + 1, dev)
-        else:
-            version = "{}.{}.{}".format(major, minor, patch)
         if len(parts) >= 3:
             commit = parts[2].lstrip("g")
 
-    # The version of the packages on npm. A release (dist-tag stable) is the version of the tag. Any other channel is
-    # always a prerelease of the next patch named after its dist-tag, with the commit (the same number of commits since
-    # the tag can belong to another commit on the branch dev): 0.0.20-latest.125.ged768a7d4, 0.0.20-dev.125.ged768a7d4.
-    # A build that isn't published (no dist-tag) carries the commit only between tags.
+    # The one version of a build, of the packages on npm and of the desktop apps. A build of a tagged commit for a
+    # release (dist-tag stable) or not published is the version of the tag. Any other build is a prerelease of the next
+    # patch named after its channel, with the commit, since the same number of commits since the tag can belong to
+    # another commit on the pointer dev: 0.0.20-latest.125.ged768a7d4 (main), 0.0.20-dev.125.ged768a7d4 (dev, and a
+    # build that isn't published). The channel of a version is its first prerelease identifier, none is stable
+    # (tools/pack/src/release_version.rs, packages/dashql-tauri/src/edition.rs, web_version_check.tsx of the app), so a
+    # release of a commit without its tag is a prerelease that //tools/pack refuses to publish to stable.
     npm_tag = (repository_ctx.getenv(NPM_TAG_ENV) or "").strip()
-    npm_version = version
-    if npm_tag != "" and npm_tag != "stable" and commit != "unknown":
-        npm_version = "{}.{}.{}-{}.{}.g{}".format(major, minor, patch + 1, npm_tag, dev, commit)
-    elif dev > 0 and commit != "unknown":
-        npm_version = "{}.g{}".format(version, commit)
+    if commit == "unknown":
+        version = "0.0.1"
+    elif dev == 0 and npm_tag in ("", "stable"):
+        version = "{}.{}.{}".format(major, minor, patch)
+    else:
+        version = "{}.{}.{}-{}.{}.g{}".format(major, minor, patch + 1, npm_tag or "dev", dev, commit)
 
-    # KEY=VALUE pairs that the genrules and package_macos.sh read with awk
+    # KEY=VALUE pairs that the genrules and the package scripts read with awk
     repository_ctx.file("version.env", """DASHQL_VERSION_COMMIT={commit}
 DASHQL_VERSION_TEXT={version}
-DASHQL_VERSION_NPM={npm_version}
-""".format(commit = commit, version = version, npm_version = npm_version))
+""".format(commit = commit, version = version))
 
     repository_ctx.file("BUILD.bazel", """
 package(default_visibility = ["//visibility:public"])

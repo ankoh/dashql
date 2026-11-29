@@ -28,6 +28,10 @@ pub struct Request {
 #[derive(Default)]
 struct State {
     objects: BTreeMap<String, Vec<u8>>,
+    /// When each object was written last, in seconds of a clock that ticks once per write: the listing reports it as
+    /// `LastModified`
+    modified: BTreeMap<String, i64>,
+    clock: i64,
     requests: Vec<Request>,
     /// Keys that uploads are refused for
     denied_uploads: HashSet<String>,
@@ -38,6 +42,23 @@ struct State {
     deny_listing: bool,
     deny_deletes: bool,
     page_size: Option<usize>,
+}
+
+/// The start of the clock of the writes, 2026-01-01
+const CLOCK_START: i64 = 1_767_225_600;
+
+impl State {
+    fn insert(&mut self, key: String, content: Vec<u8>) {
+        self.clock += 1;
+        self.modified.insert(key.clone(), CLOCK_START + self.clock);
+        self.objects.insert(key, content);
+    }
+
+    /// `LastModified` of an object as the listing reports it
+    fn last_modified(&self, key: &str) -> String {
+        let seconds = self.modified.get(key).copied().unwrap_or(CLOCK_START);
+        chrono::DateTime::from_timestamp(seconds, 0).unwrap().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    }
 }
 
 /// The server. It answers path-style requests to the bucket `dashql-get`, which is what the SDK sends to an IP address.
@@ -73,15 +94,16 @@ impl FakeS3 {
         .r2_client()
     }
 
+    /// Write empty objects, one after the other
     pub fn put_objects(&self, keys: Vec<String>) {
         let mut state = self.state.lock().unwrap();
         for key in keys {
-            state.objects.insert(key, Vec::new());
+            state.insert(key, Vec::new());
         }
     }
 
     pub fn put_object(&self, key: &str, content: &[u8]) {
-        self.state.lock().unwrap().objects.insert(key.to_string(), content.to_vec());
+        self.state.lock().unwrap().insert(key.to_string(), content.to_vec());
     }
 
     pub fn deny_read(&self, key: &str) {
@@ -223,8 +245,15 @@ fn respond(state: &mut State, request: &Request) -> (&'static str, String) {
             let start: usize = request.query.get("continuation-token").map_or(0, |token| token.parse().unwrap());
             let matching: Vec<&String> = state.objects.keys().filter(|key| key.starts_with(&prefix)).collect();
             let end = state.page_size.map_or(matching.len(), |size| (start + size).min(matching.len()));
-            let contents: String =
-                matching[start..end].iter().map(|key| format!("<Contents><Key>{key}</Key></Contents>")).collect();
+            let contents: String = matching[start..end]
+                .iter()
+                .map(|key| {
+                    format!(
+                        "<Contents><Key>{key}</Key><LastModified>{}</LastModified></Contents>",
+                        state.last_modified(key)
+                    )
+                })
+                .collect();
             let next = if end < matching.len() {
                 format!("<IsTruncated>true</IsTruncated><NextContinuationToken>{end}</NextContinuationToken>")
             } else {
@@ -286,7 +315,7 @@ fn respond(state: &mut State, request: &Request) -> (&'static str, String) {
                 .filter(|part| part.key == key && part.query.contains_key("partNumber"))
                 .flat_map(|part| part.body.clone())
                 .collect();
-            state.objects.insert(key.to_string(), parts);
+            state.insert(key.to_string(), parts);
             (
                 OK,
                 format!(
@@ -295,7 +324,7 @@ fn respond(state: &mut State, request: &Request) -> (&'static str, String) {
             )
         }
         ("PUT", key) => {
-            state.objects.insert(key.to_string(), request.body.clone());
+            state.insert(key.to_string(), request.body.clone());
             (OK, String::new())
         }
         _ => panic!("unexpected request: {} {}", request.method, request.key),

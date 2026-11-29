@@ -1,5 +1,5 @@
 // Writes the manifest of a package on npm, see npm_manifest.bzl: npm/package.json with the version of the build
-// (DASHQL_VERSION_NPM of version.env), @akohn/dashql a peer of exactly that version where it is one, and the exports of
+// (DASHQL_VERSION_TEXT of version.env), @akohn/dashql a peer of exactly that version where it is one, and the exports of
 // the source package (package.json) without the condition `@akohn/source`. That condition points the workspace at the
 // sources, the archive has only dist/; an export that only the workspace has (tests, mocks, CSS modules) is left out.
 //
@@ -11,9 +11,9 @@ const [npmManifest, sourceManifest, versionEnv, out] = process.argv.slice(2);
 if (out == null) {
     throw new Error('usage: npm_manifest.mjs <npm/package.json> <package.json> <version.env> <out>');
 }
-const version = readFileSync(versionEnv, 'utf8').match(/^DASHQL_VERSION_NPM=(.+)$/m)?.[1];
+const version = readFileSync(versionEnv, 'utf8').match(/^DASHQL_VERSION_TEXT=(.+)$/m)?.[1];
 if (version == null) {
-    throw new Error(`no DASHQL_VERSION_NPM in ${versionEnv}`);
+    throw new Error(`no DASHQL_VERSION_TEXT in ${versionEnv}`);
 }
 const manifest = JSON.parse(readFileSync(npmManifest, 'utf8'));
 manifest.version = version;
