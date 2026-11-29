@@ -1,4 +1,4 @@
-/* The safe areas of an iPhone 15 or 16 in portrait: the status bar with the Dynamic Island, the home indicator */
+/* The safe areas of an iPhone 15 or 16 in portrait: the status bar, the home indicator */
 :root[data-device='phone'] {
     --safe_area_top: 59px;
     --safe_area_right: 0px;
@@ -6,84 +6,17 @@
     --safe_area_left: 0px;
 }
 
-/* The status bar over the dark chrome at the top, above every overlay like the one of the phone. It takes the light
-   text of the dark scheme like the chrome below it. */
+/* The status bar of the phone, a strip over the dark chrome at the top and above every overlay, as tall as the safe
+   area that the page keeps clear of */
 .status_bar {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     z-index: 10000;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 126px minmax(0, 1fr);
-    align-items: center;
     height: var(--safe_area_top);
-    color-scheme: dark;
-    color: var(--color_fg);
-    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    font-size: 17px;
-    font-weight: 600;
+    background: var(--chrome_bg_active);
     pointer-events: none;
-}
-
-.clock {
-    justify-self: center;
-}
-
-.island {
-    align-self: start;
-    height: 37px;
-    margin-top: 11px;
-    border-radius: 19px;
-    background: var(--chrome_island);
-}
-
-.indicators {
-    justify-self: center;
-    display: flex;
-    align-items: center;
-    column-gap: 6px;
-}
-
-/* Four bars of rising height */
-.signal {
-    display: flex;
-    align-items: flex-end;
-    column-gap: 2px;
-    height: 12px;
-}
-
-.signal > span {
-    width: 3px;
-    border-radius: 1px;
-    background: currentColor;
-}
-
-.signal > span:nth-child(1) { height: 4px; }
-.signal > span:nth-child(2) { height: 6px; }
-.signal > span:nth-child(3) { height: 9px; }
-.signal > span:nth-child(4) { height: 12px; }
-
-/* A battery of three quarters with its cap */
-.battery {
-    position: relative;
-    box-sizing: border-box;
-    width: 25px;
-    height: 12px;
-    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-    border-radius: 4px;
-    background: linear-gradient(currentColor, currentColor) 1px 1px / 75% calc(100% - 2px) no-repeat;
-}
-
-.battery::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    right: -3px;
-    width: 1.5px;
-    height: 4px;
-    border-radius: 0 1px 1px 0;
-    background: color-mix(in srgb, currentColor 45%, transparent);
 }
 
 /* The bar of the home indicator in the color of the text, over the page at the bottom */

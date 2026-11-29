@@ -63,19 +63,7 @@ export function IPhoneStandIns(): React.ReactElement {
     }, []);
     return (
         <>
-            <div className={styles.status_bar} aria-hidden="true">
-                <span className={styles.clock}>9:41</span>
-                <span className={styles.island} />
-                <span className={styles.indicators}>
-                    <span className={styles.signal}>
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                    </span>
-                    <span className={styles.battery} />
-                </span>
-            </div>
+            <div className={styles.status_bar} aria-hidden="true" />
             <div className={styles.home_indicator} aria-hidden="true" />
         </>
     );

@@ -112,8 +112,6 @@
     --chrome_bg_80: hsl(var(--neutral_hue), calc(12% * var(--neutral_tint)), 24%);
     --chrome_bg_100: hsl(var(--neutral_hue), calc(12% * var(--neutral_tint)), 16%);
     --chrome_bg_active: hsla(var(--neutral_hue), calc(24% * var(--neutral_tint)), 80%, 0.2);
-    /* The Dynamic Island of the iPhone stand-in over the chrome (window_layout.module.css), black like the hardware */
-    --chrome_island: #000;
     --background: radial-gradient(circle at 50% 50%, var(--chrome_bg_80) 20%, transparent 80%),
         conic-gradient(
             from 45deg at 50% 50%,
