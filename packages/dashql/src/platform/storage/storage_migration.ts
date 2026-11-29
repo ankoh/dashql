@@ -4,7 +4,7 @@ import { claimWorkbookFolder, NATIVE_FILE_SYSTEM } from '../native_fs.js';
 import { getOPFSRoot } from '../opfs_root.js';
 import { createStorageRoot } from './storage_root.js';
 import { NativeStorageBackend } from './native_storage_backend.js';
-import { OPFS_MANIFEST_LOCK } from './opfs_storage_backend.js';
+import { OPFS_MANIFEST_LOCK, withLock } from './opfs_storage_backend.js';
 
 // The migrations of the storage are steps of the core (`workbook_format::storage_migration`), see
 // docs/design/storage_layout.md. The platform gives them the origin private file system and the native workbook folders
@@ -12,12 +12,6 @@ import { OPFS_MANIFEST_LOCK } from './opfs_storage_backend.js';
 
 /// What a storage migration changed
 export type StorageMigrationSummary = core.StorageMigrationOutcome;
-
-/// Run an operation while holding the manifest lock, which the tabs of an origin share
-export async function withManifestLock<T>(fn: () => Promise<T>): Promise<T> {
-    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-    return locks != null ? await locks.request(OPFS_MANIFEST_LOCK, fn) : await fn();
-}
 
 /// A native workbook folder that the manifest registers, claimed for the app. Null outside of the desktop app and for a
 /// missing folder.
@@ -40,5 +34,5 @@ export async function migrateStorage(
     const instance = await setupCore('storage_migration');
     const storageRoot = createStorageRoot(root ?? await getOPFSRoot(), nativePath => nativeWorkbookFolder(nativePath, instance));
     const log: core.RuntimePlatform['log'] = (level, message, details, target) => logger[level](message, Object.fromEntries(details), target);
-    return await withManifestLock(() => instance.migrateStorage(storageRoot, log));
+    return await withLock(OPFS_MANIFEST_LOCK, () => instance.migrateStorage(storageRoot, log));
 }

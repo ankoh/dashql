@@ -1,7 +1,7 @@
 import type * as core from '../../core/index.js';
 import { isNotFound } from './directory_files.js';
 import { STORAGE_MANIFEST_FILE } from './storage_backend.js';
-import { withManifestLock } from './storage_migration.js';
+import { OPFS_MANIFEST_LOCK, withLock } from './opfs_storage_backend.js';
 
 // The handoff of the storage root from the Electron app to the Tauri app (docs/wip/tauri_migration.md, phase 3).
 // Electron keeps the root in the origin private file system of Chromium, which WebKit can't read: the Electron app copies
@@ -130,7 +130,7 @@ export async function importStorageHandoff(
     reader: HandoffReader,
     chunkBytes = HANDOFF_CHUNK_BYTES,
 ): Promise<core.HandoffImportPlan | null> {
-    return await withManifestLock(() => importLocked(dashql, root, reader, chunkBytes));
+    return await withLock(OPFS_MANIFEST_LOCK, () => importLocked(dashql, root, reader, chunkBytes));
 }
 
 async function importLocked(
