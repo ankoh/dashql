@@ -287,6 +287,27 @@ describe('the bridge of the Tauri host', () => {
         ]);
     });
 
+    it('sends a reply to a call only once the host took the one before', async () => {
+        const tauri = fakeTauri(() => null);
+        const pending: Array<() => void> = [];
+        const invoke = tauri.internals.invoke;
+        tauri.internals.invoke = async (command, args) => {
+            const value = await invoke(command, args);
+            if (args.op === 'agent.reply') await new Promise<void>(resolve => pending.push(resolve));
+            return value;
+        };
+        const agent = createTauriBridge(tauri.internals).agent!;
+        const replies = () => tauri.calls.filter(call => call.args.op === 'agent.reply').map(call => call.args.args);
+        agent.reply({ callId: 3, out: 'o' });
+        agent.reply({ callId: 3, exit: 0 });
+        await settle();
+        expect(replies()).toEqual([[{ callId: 3, out: 'o' }]]);
+        pending.shift()!();
+        await settle();
+        expect(replies()).toEqual([[{ callId: 3, out: 'o' }], [{ callId: 3, exit: 0 }]]);
+        pending.shift()!();
+    });
+
     it('gives each op that attaches events a Channel of its own', async () => {
         const tauri = fakeTauri(op => (op === 'deepLinks.attach' ? [] : null));
         const bridge = createTauriBridge(tauri.internals);

@@ -216,6 +216,8 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch, me
         attachAgent().catch((error: unknown) => console.error('The host will not report the agents', error));
         return stop;
     };
+    // The replies to the calls of the agents, in the order the page gave them
+    let replies: Promise<void> = Promise.resolve();
     const agent: DashQLAgentBridge = {
         info: async () => (await call('agent.info')) as Awaited<ReturnType<DashQLAgentBridge['info']>>,
         ask: async request => {
@@ -241,8 +243,12 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch, me
         onCallCancel: listener => listenAgent(event => {
             if (event.type === 'agentCallCancel') listener(event.callId);
         }),
+        // One reply after the other: the invokes of an async command run as tasks of their own, an exit that overtook the
+        // text of its call ended the call before the text arrived, the host dropped the text
         reply: reply => {
-            call('agent.reply', [reply]).catch((error: unknown) => {
+            replies = replies.then(async () => {
+                await call('agent.reply', [reply]);
+            }).catch((error: unknown) => {
                 console.error('The host missed the answer of a call', error);
             });
         },
