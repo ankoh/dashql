@@ -1,8 +1,8 @@
 //! The edition of the app: DashQL, or DashQL Dev, the app of the channel dev. dev is a pointer that can move to any
 //! commit, so DashQL Dev follows its feed also to an older version (src/updates.rs). That is only safe on a storage of
-//! its own: DashQL Dev is an app of its own, with its own bundle (`app.dashql.dev`, scripts/package_macos.sh), its own
-//! port and with it its own origin and storage, its own data folder and its own scheme of deep links. Both editions run
-//! side by side.
+//! its own: DashQL Dev is an app of its own, with its own bundle (`app.dashql.dev`, scripts/package_macos.sh and
+//! package_ios.sh), its own port and with it its own origin and storage, its own data folder and its own scheme of deep
+//! links. Both editions run side by side.
 //!
 //! The edition follows from the channel of the version in the bundle, the first prerelease identifier
 //! (bazel/versioning.bzl): `0.0.21-dev.125.gabc1234` is DashQL Dev. The bare binary of Bazel has no bundle and is DashQL.
@@ -53,7 +53,7 @@ impl Edition {
         }
     }
 
-    /// The scheme of the deep links, `CFBundleURLSchemes` of scripts/package_macos.sh
+    /// The scheme of the deep links, `CFBundleURLSchemes` of scripts/package_macos.sh and package_ios.sh
     pub fn deep_link_scheme(self) -> &'static str {
         match self {
             Edition::Regular => "dashql",

@@ -1,0 +1,53 @@
+name: 'Import a signing identity'
+description: >-
+  Import the p12 of a certificate into a keychain of the run, which codesign uses without asking, and output its identity.
+  The job deletes the keychain at its end: security delete-keychain "${DASHQL_SIGNING_KEYCHAIN}"
+
+inputs:
+  certificate:
+    description: 'The p12 of the certificate and its key, base64 (OpenSSL -legacy format, docs/misc/ios_signing.md)'
+    required: true
+  password:
+    description: 'The password of the p12'
+    required: true
+  kind:
+    description: 'The kind of the identity: Developer ID Application, or Apple Distribution'
+    required: true
+
+outputs:
+  identity:
+    description: 'The name of the identity, e.g. "Apple Distribution: Andre Kohn (E9YN7S4RE7)"'
+    value: ${{ steps.import.outputs.identity }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Import the certificate
+      id: import
+      shell: bash
+      env:
+        CERTIFICATE_BASE64: ${{ inputs.certificate }}
+        CERTIFICATE_PASSWORD: ${{ inputs.password }}
+        KIND: ${{ inputs.kind }}
+      run: |
+        set -euo pipefail
+        KEYCHAIN="${RUNNER_TEMP}/dashql-signing.keychain-db"
+        KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+        CERTIFICATE="${RUNNER_TEMP}/signing.p12"
+        printf '%s' "${CERTIFICATE_BASE64}" | base64 --decode > "${CERTIFICATE}"
+        security create-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
+        echo "DASHQL_SIGNING_KEYCHAIN=${KEYCHAIN}" >> "${GITHUB_ENV}"
+        security set-keychain-settings -lut 21600 "${KEYCHAIN}"
+        security unlock-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
+        security import "${CERTIFICATE}" -k "${KEYCHAIN}" -P "${CERTIFICATE_PASSWORD}" -T /usr/bin/codesign
+        rm "${CERTIFICATE}"
+        # codesign uses the key without asking
+        security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}" > /dev/null
+        # The keychain of the run first, the others stay searchable
+        security list-keychains -d user -s "${KEYCHAIN}" $(security list-keychains -d user | tr -d '"')
+        IDENTITY="$(security find-identity -v -p codesigning "${KEYCHAIN}" | awk -F'"' -v kind="${KIND}: " 'index($2, kind) == 1 { print $2; exit }')"
+        if [[ -z "${IDENTITY}" ]]; then
+            echo "the certificate has no ${KIND} identity" >&2
+            exit 1
+        fi
+        echo "identity=${IDENTITY}" >> "${GITHUB_OUTPUT}"

@@ -1,17 +1,54 @@
 ## iOS Signing
 
-The portal steps that let CI upload the iOS app of the Tauri host to TestFlight. The bundle id is `app.dashql`
-(`packages/dashql-tauri/tauri.conf.json`), the secrets follow the names of the macOS ones (`docs/misc/build_signing.md`).
-The provisioning profile (step 3) is built from the App ID and the certificate, so steps 1 and 2 come first. No
-registered devices and no development profile are needed: those only install builds on a phone without TestFlight.
+CI signs the iOS app of the Tauri host and uploads it to TestFlight: DashQL from `main` (channel latest), DashQL Dev
+from `dev`. They are two apps, as on macOS (`packages/dashql-tauri/src/edition.rs`), so both run side by side on one
+phone with their own storage, port and URL scheme:
 
-1. **App ID.** developer.apple.com/account → Certificates, IDs & Profiles → Identifiers. An App ID isn't tied to a
-   platform: if `app.dashql` is listed, it covers iOS. Otherwise + → App IDs → App, description DashQL, explicit bundle
-   ID `app.dashql`. Increased Memory Limit stays off: it raises the limit of the app's process, while the limit that
-   matters is the one of the WebContent process (E6 of `docs/reports/tauri_results.md`). Enabling it later means
-   generating the profile of step 3 again.
-2. **Apple Distribution certificate.** An existing one with its private key (e.g. one that Xcode made) covers iOS and
-   the Mac App Store: export it as a p12. Otherwise, in a scratch directory:
+| Edition    | Branch | Bundle id        | App record | Profile                  | Icon                                       |
+| ---------- | ------ | ---------------- | ---------- | ------------------------ | ------------------------------------------ |
+| DashQL     | main   | `app.dashql`     | DashQL     | DashQL iOS App Store     | `misc/logo-dashql-glyphs/app_icon_ios_main` |
+| DashQL Dev | dev    | `app.dashql.dev` | DashQL Dev | DashQL Dev iOS App Store | `misc/logo-dashql-glyphs/app_icon_ios_dev`  |
+
+Both are set up (2026-11-29, team E9YN7S4RE7). Both apps have the internal TestFlight groups Default and Salesforce
+with access to all builds: every processed build reaches their testers without a review. A tester has to be in a group
+of the app to get its builds.
+
+### How CI builds and uploads
+
+- `ios` of `.github/workflows/build_trusted.yml` imports the p12 into a keychain of the run
+  (`.github/actions/import-signing-identity`), picks the profile of the edition and runs
+  `//packages/dashql-tauri:ios_package` (`scripts/package_ios.sh`): the bundle without an Xcode project, the icon
+  compiled by actool, `ITSAppUsesNonExemptEncryption = false`, a `PrivacyInfo.xcprivacy`, signed for the App Store.
+- The build number (`CFBundleVersion`) has to grow per app. `main` takes the commit count, `dev` the run number of
+  `on_push_dev.yml`, since dev can move back to an older commit. `.<attempt>` follows, so a re-run of all jobs uploads
+  a build of its own.
+- `testflight` of `.github/workflows/publish.yml` uploads the `.ipa` with `xcrun altool --upload-app` and the App
+  Store Connect key of the `MACOS_STORE_*` secrets, only for the tip of the branch.
+
+### Secrets
+
+| Secret                             | Content                                                                 |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `IOS_DISTRIBUTION_BASE64`          | the p12 of the Apple Distribution certificate and its key, base64       |
+| `IOS_DISTRIBUTION_SECRET`          | the password of the p12                                                 |
+| `IOS_APP_STORE_PROFILE_BASE64`     | the profile DashQL iOS App Store, base64                                |
+| `IOS_APP_STORE_PROFILE_DEV_BASE64` | the profile DashQL Dev iOS App Store, base64                            |
+| `MACOS_STORE_*`                    | the App Store Connect API key, shared with notarization (build_signing) |
+
+The p12 has to be in the format of OpenSSL's `-legacy`: `security import` on the runner rejects the AES of OpenSSL 3's
+default. The certificate and both profiles expire on 2027-11-28.
+
+### Renewing, or setting up from scratch
+
+The profile is made from the App ID and the certificate, so those come first. No registered devices and no development
+profile are needed: those only install builds on a phone without TestFlight. Every step but the app record and the
+agreements can go through the App Store Connect API with the `MACOS_STORE_*` key as well.
+
+1. **App ID.** developer.apple.com/account → Certificates, IDs & Profiles → Identifiers: `app.dashql` (Universal, it
+   also has Sign in with Apple for the Services ID `app.dashql.account`) and `app.dashql.dev` (iOS). Increased Memory
+   Limit stays off: it raises the limit of the app's process, while the limit that matters is the one of the WebContent
+   process (E6 of `docs/reports/tauri_results.md`).
+2. **Apple Distribution certificate.** One covers both apps. In a scratch directory:
 
    ```
    mkdir -p ~/dashql-ios-signing && cd ~/dashql-ios-signing
@@ -23,51 +60,37 @@ registered devices and no development profile are needed: those only install bui
 
    ```
    openssl x509 -inform DER -in distribution.cer -out dist.pem
-   openssl pkcs12 -export -inkey dist.key -in dist.pem -out dist.p12   # asks for the export password
+   openssl pkcs12 -export -legacy -inkey dist.key -in dist.pem -out dist-legacy.p12   # asks for the export password
    ```
 
-   With OpenSSL 3 (Homebrew) instead of the LibreSSL of macOS, the last command needs `-legacy`, or `security import`
-   on the CI runner rejects the file.
-3. **App Store provisioning profile.** Profiles → + → Distribution → App Store Connect (not Mac App Store Connect),
-   the App ID `app.dashql`, the certificate of step 2, the name DashQL iOS App Store. Check the download with:
+   The LibreSSL of macOS has no `-legacy` and writes that format anyway.
+3. **App Store profiles.** Profiles → + → Distribution → App Store Connect (not Mac App Store Connect), one per App ID
+   with the certificate of step 2, named as in the table. Check a download with:
 
    ```
    security cms -D -i DashQL_iOS_App_Store.mobileprovision | plutil -p - | grep -E '"Name"|application-identifier|ExpirationDate'
    ```
 
-   The certificate and the profile expire after a year. A renewed certificate or a changed capability needs a new
-   profile.
-4. **App record.** appstoreconnect.apple.com → Apps. An existing record of `app.dashql` gets Add Platform → iOS.
-   Otherwise + → New App: platform iOS, a name that is unique across the store, the primary language, the bundle ID
-   `app.dashql` (listed once step 1 is done), any SKU (e.g. `dashql`), full user access.
+   A renewed certificate or a changed capability needs new profiles.
+4. **App records.** appstoreconnect.apple.com → Apps → + → New App, platform iOS, the bundle ID of step 1 (listed once
+   it exists), the SKU = the bundle id. The API can't create app records.
 5. **Role of the API key.** Users and Access → Integrations → App Store Connect API → Team Keys, the row of
-   `MACOS_STORE_KEY_ID`. App Manager or Admin can manage TestFlight. A Developer key can't manage the TestFlight groups,
-   and a `.p8` can't be downloaded again: the fix is a new key with App Manager and new values for all three
-   `MACOS_STORE_*` secrets, which notarization uses too.
+   `MACOS_STORE_KEY_ID`: App Manager or Admin, to upload and manage TestFlight. A `.p8` can't be downloaded again: a new
+   key means new values for all three `MACOS_STORE_*` secrets.
 6. **Agreements.** App Store Connect → Business: the Free Apps agreement is Active. A banner on
    developer.apple.com/account may ask for a new Program License Agreement, which only the Account Holder can accept;
    until then uploads fail with an unclear error.
-7. **TestFlight.** The TestFlight tab of the app:
-   - Internal Testing → + → a group such as Team with automatic distribution: every processed build reaches its testers
-     without review. Testers are App Store Connect users, up to 100.
-   - Test Information: beta description, feedback email, privacy policy URL. Contact details for Beta App Review are
-     only needed for external testers.
-   - App Privacy (App Store tab): the privacy policy URL and the questionnaire on data collection, which external
-     testing waits for.
-8. **Secrets.** Then keep `dist.key` and `dist.p12` in the password manager and delete `~/dashql-ios-signing`: the
+7. **TestFlight.** The internal groups above, and the Test Information (beta description, feedback email). External
+   testers would also need the App Privacy questionnaire and a Beta App Review.
+8. **Secrets.** Keep `dist.key` and `dist-legacy.p12` in the password manager and delete `~/dashql-ios-signing`: the
    portal never sees the private key, a lost key means a new certificate.
 
    ```
-   base64 -i dist.p12 | gh secret set IOS_DISTRIBUTION_BASE64
-   gh secret set IOS_DISTRIBUTION_SECRET          # the password of the p12
-   base64 -i DashQL_iOS_App_Store.mobileprovision | gh secret set IOS_APP_STORE_PROFILE_BASE64
+   cd ~/dashql-ios-signing
+   base64 -w0 dist-legacy.p12 | gh secret set IOS_DISTRIBUTION_BASE64 -R ankoh/dashql
+   gh secret set IOS_DISTRIBUTION_SECRET -R ankoh/dashql    # prompts for the password, in a terminal of its own
+   base64 -w0 DashQL_iOS_App_Store.mobileprovision | gh secret set IOS_APP_STORE_PROFILE_BASE64 -R ankoh/dashql
+   base64 -w0 DashQL_Dev_iOS_App_Store.mobileprovision | gh secret set IOS_APP_STORE_PROFILE_DEV_BASE64 -R ankoh/dashql
    ```
 
-### Open in the repo
-
-- `ITSAppUsesNonExemptEncryption = false` in the Info.plist of the iOS app, without it every build waits at "Missing
-  Compliance", and a `PrivacyInfo.xcprivacy`.
-- The build number from the commit count.
-- A macos-26 job that imports the p12 into a temporary keychain as the macOS job does, installs the profile and uploads
-  with `xcrun altool --upload-app -t ios`.
-- The app icon (1024×1024, no alpha), on both platforms.
+   On macOS, `base64 -i <file>` in place of `base64 -w0 <file>`.

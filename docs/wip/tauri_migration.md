@@ -340,14 +340,16 @@ the notice of the web, with its link to the download for macOS. Salesforce OAuth
 
 Open:
 
-- **TestFlight:** the portal steps of [../misc/ios_signing.md](../misc/ios_signing.md), then a CI job that signs the
-  bundle and uploads it with an App Store Connect key.
+- **TestFlight, wired but not run yet:** the portal and the secrets are done, `ios` of build_trusted.yml builds
+  `:ios_package` (scripts/package_ios.sh, DashQL from main, DashQL Dev from dev) and `testflight` of publish.yml uploads
+  it ([../misc/ios_signing.md](../misc/ios_signing.md)). Written on Linux: the first runs on dev test the device
+  build, the bundle without Xcode, the signature and the validation of App Store Connect.
 - **CI:** the smoke and reload tests in the simulator on main and nightly.
-- **Needs a real iPhone** (none was available for the experiments). Check these by hand before the first TestFlight
-  build and record them in the results report:
+- **Needs a real iPhone** (none was available for the experiments). The internal TestFlight builds are the way onto a
+  phone, there is no development profile. Check these by hand on the first one and record them in the results report:
   - which ATS keys are needed (none in the simulator);
   - the listener while suspended;
-  - two apps on one port;
+  - DashQL and DashQL Dev side by side (ports 47823 and 47824);
   - memory on the smallest supported device;
   - whether iOS shows the local network prompt.
 - A note on the memory that stopped engines keep in the web process (E6), for the user to pass on to hyperdb-wasm.

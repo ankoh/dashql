@@ -77,6 +77,9 @@ when they run, not when they are built: use `bazel run`. The macOS packages of E
 terminal. `:app_ios_sim` builds the app for the simulator in a configuration of its own, so it keeps the macOS
 outputs: building with `--platforms=//bazel/platforms:aarch64_ios_sim` writes to the same output folder as macOS and
 discards the analysis cache.
+`:app_ios` is the same for devices. `bazel run --config=release //packages/dashql-tauri:ios_package -- --build-number <n>
+--profile <p> --identity <i>` signs the `.ipa` for TestFlight into `dist/ios/`, DashQL or DashQL Dev by the channel of
+the version (docs/misc/ios_signing.md).
 
 ### Build Configs
 

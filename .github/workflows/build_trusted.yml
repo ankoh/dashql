@@ -371,37 +371,18 @@ jobs:
                   bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
 
             - name: Import the Developer ID certificate
+              id: identity
               if: inputs.signed
-              shell: bash
-              env:
-                  CSC_LINK: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_BASE64 }}
-                  CSC_KEY_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_SECRET }}
-              run: |
-                  set -euo pipefail
-                  KEYCHAIN="${RUNNER_TEMP}/dashql-signing.keychain-db"
-                  KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
-                  CERTIFICATE="${RUNNER_TEMP}/developer_id.p12"
-                  printf '%s' "${CSC_LINK}" | base64 --decode > "${CERTIFICATE}"
-                  security create-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
-                  security set-keychain-settings -lut 21600 "${KEYCHAIN}"
-                  security unlock-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
-                  security import "${CERTIFICATE}" -k "${KEYCHAIN}" -P "${CSC_KEY_PASSWORD}" -T /usr/bin/codesign
-                  rm "${CERTIFICATE}"
-                  # codesign uses the key without asking
-                  security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}" > /dev/null
-                  # The keychain of the run first, the others stay searchable
-                  security list-keychains -d user -s "${KEYCHAIN}" $(security list-keychains -d user | tr -d '"')
-                  IDENTITY="$(security find-identity -v -p codesigning "${KEYCHAIN}" | awk -F'"' '/Developer ID Application/ { print $2; exit }')"
-                  if [[ -z "${IDENTITY}" ]]; then
-                      echo "the certificate of MACOS_DEVELOPER_ID_APPLICATION_BASE64 has no Developer ID Application identity" >&2
-                      exit 1
-                  fi
-                  echo "CSC_NAME=${IDENTITY}" >> "${GITHUB_ENV}"
-                  echo "DASHQL_SIGNING_KEYCHAIN=${KEYCHAIN}" >> "${GITHUB_ENV}"
+              uses: ./.github/actions/import-signing-identity
+              with:
+                  certificate: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_BASE64 }}
+                  password: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_SECRET }}
+                  kind: Developer ID Application
 
             - name: Build the Tauri package
               shell: bash
               env:
+                  CSC_NAME: ${{ steps.identity.outputs.identity }}
                   APPLE_API_ISSUER: ${{ inputs.signed && secrets.MACOS_STORE_ISSUER_ID || '' }}
                   APPLE_API_KEY_ID: ${{ inputs.signed && secrets.MACOS_STORE_KEY_ID || '' }}
                   APPLE_API_KEY_CONTENT: ${{ inputs.signed && secrets.MACOS_STORE_KEY || '' }}
@@ -449,6 +430,80 @@ jobs:
                   ./dist/tauri/*.app.tar.gz
                   ./dist/tauri/*.app.tar.gz.sig
                   ./dist/tauri/latest.json
+                if-no-files-found: error
+                retention-days: 7
+
+    # The .ipa for TestFlight, which publish.yml uploads: DashQL from main (channel latest), DashQL Dev from dev
+    # (scripts/package_ios.sh, docs/misc/ios_signing.md). Stable releases have no iOS build yet
+    ios:
+        name: iOS
+        if: inputs.signed && (inputs.npm_tag == 'latest' || inputs.npm_tag == 'dev')
+        runs-on: macos-26
+        needs: [version, core_wasm_release]
+        env:
+            DASHQL_GIT_DESCRIBE: ${{ needs.version.outputs.describe }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  submodules: 'recursive'
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit || github.sha }}
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Import the Apple Distribution certificate
+              id: identity
+              uses: ./.github/actions/import-signing-identity
+              with:
+                  certificate: ${{ secrets.IOS_DISTRIBUTION_BASE64 }}
+                  password: ${{ secrets.IOS_DISTRIBUTION_SECRET }}
+                  kind: Apple Distribution
+
+            - name: Build the iOS package
+              shell: bash
+              env:
+                  CHANNEL: ${{ inputs.npm_tag }}
+                  IDENTITY: ${{ steps.identity.outputs.identity }}
+                  PROFILE_MAIN: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+                  PROFILE_DEV: ${{ secrets.IOS_APP_STORE_PROFILE_DEV_BASE64 }}
+                  RUN_NUMBER: ${{ github.run_number }}
+                  RUN_ATTEMPT: ${{ github.run_attempt }}
+              run: |
+                  set -euo pipefail
+                  # The App Store profile of the edition, and a build number above the last upload of its app: main
+                  # counts its commits, dev can move back to an older commit and counts the runs of on_push_dev.yml.
+                  # The attempt makes a re-run of all jobs a build of its own
+                  PROFILE="${RUNNER_TEMP}/app_store.mobileprovision"
+                  if [[ "${CHANNEL}" == "dev" ]]; then
+                      printf '%s' "${PROFILE_DEV}" | base64 --decode > "${PROFILE}"
+                      BUILD_NUMBER="${RUN_NUMBER}.${RUN_ATTEMPT}"
+                  else
+                      printf '%s' "${PROFILE_MAIN}" | base64 --decode > "${PROFILE}"
+                      BUILD_NUMBER="$(git rev-list --count HEAD).${RUN_ATTEMPT}"
+                  fi
+                  bazel run --config=release //packages/dashql-tauri:ios_package -- \
+                      --build-number "${BUILD_NUMBER}" \
+                      --profile "${PROFILE}" \
+                      --identity "${IDENTITY}"
+
+            - name: Remove the keychain
+              if: always()
+              shell: bash
+              run: |
+                  if [[ -n "${DASHQL_SIGNING_KEYCHAIN:-}" ]]; then
+                      security delete-keychain "${DASHQL_SIGNING_KEYCHAIN}"
+                  fi
+
+            - name: Upload the iOS package
+              uses: actions/upload-artifact@v7
+              with:
+                name: dashql_ios
+                path: ./dist/ios/*.ipa
                 if-no-files-found: error
                 retention-days: 7
 

@@ -240,6 +240,42 @@ jobs:
                       --keep-latest 10 \
                       --keep-dev 10
 
+    # The .ipa of the build to TestFlight: DashQL from latest, DashQL Dev from dev (the ios job of build_trusted.yml).
+    # The internal groups of the apps get every build without a review, docs/misc/ios_signing.md
+    testflight:
+        name: TestFlight
+        needs: [tip]
+        if: needs.tip.outputs.publish == 'true' && (inputs.channel == 'latest' || inputs.channel == 'dev')
+        runs-on: macos-26
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  name: dashql_ios
+                  path: ${{ runner.temp }}/artifacts/ios
+
+            - name: Upload to App Store Connect
+              shell: bash
+              env:
+                  APPLE_API_ISSUER: ${{ secrets.MACOS_STORE_ISSUER_ID }}
+                  APPLE_API_KEY_ID: ${{ secrets.MACOS_STORE_KEY_ID }}
+                  APPLE_API_KEY_CONTENT: ${{ secrets.MACOS_STORE_KEY }}
+              run: |
+                  set -euo pipefail
+                  IPAS=("${{ runner.temp }}"/artifacts/ios/*.ipa)
+                  if [[ ${#IPAS[@]} -ne 1 || ! -f "${IPAS[0]}" ]]; then
+                      printf 'expected one .ipa, found: %s\n' "${IPAS[*]}" >&2
+                      exit 1
+                  fi
+                  # altool reads the key of --apiKey from ~/.appstoreconnect/private_keys
+                  KEYS="${HOME}/.appstoreconnect/private_keys"
+                  mkdir -p "${KEYS}"
+                  printf '%s' "${APPLE_API_KEY_CONTENT}" > "${KEYS}/AuthKey_${APPLE_API_KEY_ID}.p8"
+                  xcrun altool --upload-app --type ios --file "${IPAS[0]}" \
+                      --apiKey "${APPLE_API_KEY_ID}" --apiIssuer "${APPLE_API_ISSUER}"
+                  rm -rf "${KEYS}"
+
     pages_deploy:
         name: dashql.app
         needs: [tip]
