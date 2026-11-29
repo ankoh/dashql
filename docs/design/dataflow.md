@@ -111,8 +111,9 @@ dataflow snapshots use them, the app reads them from the module (`DashQLDataflow
   layout of the full boxes, a dense layout is the same wherever the boxes were and is never written back.
 
 A layout that starts from where an earlier one put every box reproduces it, positions and routes. The dataflow
-snapshots lay out their boxes like the first render of the canvas: `@flow` tags are the positions and sizes, a
-visualized terminal statement gets its chart.
+snapshots lay out their boxes like the first render of the canvas: `@flow` tags are the positions and sizes, and the
+statement of the visualization of a script gets its chart, the visualization that the views of the app show
+(`workbook::compile_script_visualization` of the runtime, `visualizeQuery` of the annotations of a script).
 
 `routing::route_edges` (core-js `DashQLDataflow.routeDataflowEdges`) routes edges around boxes at any position with
 the vendored ortho-router (`ortho_router`): orthogonal routes with few bends, `edge_box_gap` to the boxes, routes that

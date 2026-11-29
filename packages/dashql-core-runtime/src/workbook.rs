@@ -253,6 +253,27 @@ fn execution_compilation_config(dialect: FormattingDialect) -> FormattingConfigT
     config
 }
 
+/// Compile the visualization of an analyzed script in the dialect of its connection: its last statement is a query
+/// with a renderer tag (`@vis`) that compiles without errors. The views of the app and the boxes of the dataflow
+/// snapshots show it.
+pub fn compile_script_visualization(
+    script: &mut Script,
+    catalog: &Catalog,
+    dialect: FormattingDialect,
+) -> Option<ScriptVisualization> {
+    let compiled = dashql_core::compiler::compile(script, catalog, &execution_compilation_config(dialect));
+    let valid = compiled.errors.as_ref().is_none_or(Vec::is_empty)
+        && compiled.kind == ScriptCompilationStatementKind::VISUALIZE;
+    match (valid, compiled.sql, compiled.visualization) {
+        (true, Some(sql), Some(visualization)) if !sql.is_empty() => Some(ScriptVisualization {
+            sql,
+            statement_id: compiled.terminal_statement_id,
+            visualization: *visualization,
+        }),
+        _ => None,
+    }
+}
+
 /// The editor session of a script. The workbook shares it with the runs of the workbook, which check that a script
 /// keeps its session, and with the read-only handles of the host, which read the session but never change it. Calls
 /// into the workbook never overlap, a borrow ends with the call that took it.
@@ -518,18 +539,8 @@ impl WorkbookScript {
     fn compile_visualization(&mut self) {
         let available = self.editor_update.as_ref().is_some_and(|update| update.analysis_available);
         let visualization = if available {
-            let config = execution_compilation_config(self.connection.dialect());
-            let compiled = self.session.borrow_mut().compile_query(&self.connection.catalog.borrow(), &config);
-            let valid = compiled.errors.as_ref().is_none_or(Vec::is_empty)
-                && compiled.kind == ScriptCompilationStatementKind::VISUALIZE;
-            match (valid, compiled.sql, compiled.visualization) {
-                (true, Some(sql), Some(visualization)) if !sql.is_empty() => Some(ScriptVisualization {
-                    sql,
-                    statement_id: compiled.terminal_statement_id,
-                    visualization: *visualization,
-                }),
-                _ => None,
-            }
+            let (mut session, catalog) = (self.session.borrow_mut(), self.connection.catalog.borrow());
+            compile_script_visualization(session.script_mut(), &catalog, self.connection.dialect())
         } else {
             None
         };

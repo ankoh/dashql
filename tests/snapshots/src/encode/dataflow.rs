@@ -2,14 +2,18 @@
 //! canvas, for sessions described like the planner snapshots.
 //!
 //! The boxes are laid out like the app lays them out on its first render: a script with a `@flow` tag is laid out
-//! from its position and the chart of a visualized terminal statement follows its row. The inputs follow the scripts
-//! as boxes of one row, the attachments follow the inputs the same way. A fixture with `dense`, the width of a narrow
-//! canvas, lays the boxes out as the tiles of the dense layout whose rows fit that width.
+//! from its position and the chart of its visualization follows its row, the visualization that the views of the app
+//! show (`compile_script_visualization`). The inputs follow the scripts as boxes of one row, the attachments follow
+//! the inputs the same way. A fixture with `dense`, the width of a narrow canvas, lays the boxes out as the tiles of
+//! the dense layout whose rows fit that width.
 
 use super::planner::{prepare_fixture, Fixture};
 use super::{location_text, Map};
 use crate::ryml::Node;
+use dashql_buffers::formatting::FormattingDialect;
+use dashql_core::script::Script;
 use dashql_core_runtime::planner::dataflow::{derive_session_dataflow, Dataflow, DataflowEdgeKind};
+use dashql_core_runtime::workbook::compile_script_visualization;
 use dashql_dataflow::layout::{
     compute_dataflow_layout_with_routes, compute_dense_dataflow_layout_with_routes, dense_columns_for_width,
     DataflowEdgeRoute, DataflowLayoutBox, DataflowLayoutConfig, DataflowLayoutEdge,
@@ -37,27 +41,22 @@ fn layout_box(dataflow: &Dataflow, kind: DataflowEdgeKind, script: u32) -> u32 {
     }
 }
 
-/// Lay out the boxes of the scripts of a dataflow, then the boxes of its inputs, with the routes of the edges. With
-/// the width of a narrow canvas the boxes are the tiles of the dense layout.
+/// Lay out the boxes of the scripts of a dataflow with the statements whose charts follow their rows, then the boxes
+/// of its inputs, with the routes of the edges. With the width of a narrow canvas the boxes are the tiles of the dense
+/// layout.
 fn layout(
     dataflow: &Dataflow,
-    scripts: &[&dashql_core::script::Script],
+    scripts: &[&Script],
+    charts: &[Option<u32>],
     dense: Option<f64>,
 ) -> (Vec<(f64, f64, f64, f64)>, Vec<DataflowEdgeRoute>) {
     let boxes: Vec<DataflowLayoutBox> = dataflow
         .scripts
         .iter()
         .zip(scripts)
-        .map(|(script, input)| {
-            let analyzed = input.analyzed.as_ref();
-            let flow = analyzed.and_then(|a| a.flow);
-            let terminal = script.statements.len().checked_sub(1).map(|t| t as u32);
-            let chart_statement = analyzed
-                .filter(|_| script.analyzed)
-                .and_then(|a| {
-                    a.visualization_specs.iter().find(|v| v.renderer.is_some() && v.ast_statement_id == terminal)
-                })
-                .and(terminal);
+        .zip(charts)
+        .map(|((script, input), &chart_statement)| {
+            let flow = input.analyzed.as_ref().and_then(|a| a.flow);
             DataflowLayoutBox {
                 statements: script.statements.len() as u32,
                 chart_statement,
@@ -84,7 +83,6 @@ fn layout(
             to_box: e.to.script,
             to_statement: e.to.statement,
         })
-        .filter(|e| e.from_box != e.to_box)
         .collect();
     let config = DataflowLayoutConfig::default();
     let (geometry, routes) = match dense {
@@ -99,12 +97,28 @@ fn layout(
 
 /// Derive the dataflow of a fixture and encode it as a styled tree
 pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<Node, String> {
-    let prepared = prepare_fixture(fixture)?;
+    let mut prepared = prepare_fixture(fixture)?;
     let dataflow = prepared.with_request(None, derive_session_dataflow);
+    // The chart of an analyzed script is the one of its visualization, the views of the app show it
+    let charts: Vec<Option<u32>> = prepared
+        .scripts
+        .iter_mut()
+        .zip(&dataflow.scripts)
+        .map(|((script, connection), derived)| {
+            let dialect = if prepared.connections[*connection].trino {
+                FormattingDialect::TRINO
+            } else {
+                FormattingDialect::HYPER
+            };
+            let catalog = &prepared.catalogs[*connection];
+            let visualization = derived.analyzed.then(|| compile_script_visualization(script, catalog, dialect));
+            visualization.flatten().map(|v| v.statement_id).filter(|&s| (s as usize) < derived.statements.len())
+        })
+        .collect();
     let names = &prepared.names;
     let port = |script: u32, statement: u32| format!("{}.{statement}", names[script as usize]);
-    let inputs: Vec<&dashql_core::script::Script> = prepared.scripts.iter().map(|(s, _)| s).collect();
-    let (boxes, routes) = layout(&dataflow, &inputs, dense);
+    let inputs: Vec<&Script> = prepared.scripts.iter().map(|(s, _)| s).collect();
+    let (boxes, routes) = layout(&dataflow, &inputs, &charts, dense);
 
     let scripts = dataflow
         .scripts
