@@ -93,11 +93,7 @@ export function installDragRegions(document: Document, call: (op: string) => Pro
 /// One op of the host
 type HostCall = (op: string, args?: unknown[]) => Promise<unknown>;
 
-/// The bridge over the internals of Tauri
-export function createTauriBridge(internals: TauriInternals, fetchBytes: typeof fetch = (input, init) => fetch(input, init)): DashQLHostBridge {
-    return createTauriHost(internals, fetchBytes).bridge;
-}
-
+/// The bridge over the internals of Tauri, and its call of one op
 function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): { bridge: DashQLHostBridge; call: HostCall } {
     const listeners = new Set<(event: TauriHostEvent) => void>();
     const deliver = (message: unknown) => {
@@ -151,7 +147,9 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
         if (json.error !== undefined) throw new Error(`${op}: ${json.error}`);
         return { value: json.ok, bytes: answer.bytes };
     };
-    const fs = (op: string) => async (...args: unknown[]) => await call(`fs.${op}`, args);
+    // The ops of the file system without bytes, they answer with JSON
+    const fsOps = ['exists', 'fileStamp', 'listFiles', 'mkdir', 'readDir', 'readTextFile', 'remove', 'rename', 'stat', 'writeTextFile'];
+    const fs = Object.fromEntries(fsOps.map(op => [op, async (...args: unknown[]) => await call(`fs.${op}`, args)])) as unknown as DashQLHostBridge['fs'];
     // The host asks before the window closes and before the app quits, and waits for the answer at most 5 s
     let flushHandler: (() => Promise<void>) | null = null;
     let flushAttached = false;
@@ -208,7 +206,7 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
         info: async () => (await call('agent.info')) as Awaited<ReturnType<DashQLAgentBridge['info']>>,
         ask: async request => {
             await attachAgent();
-            await call('agent.ask', [{ workbookId: request.workbookId, harness: request.harness, prompt: request.prompt }]);
+            await call('agent.ask', [request]);
         },
         stop: async workbookId => {
             await call('agent.stop', [workbookId]);
@@ -230,7 +228,7 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
             if (event.type === 'agentCallCancel') listener(event.callId);
         }),
         reply: reply => {
-            call('agent.reply', [{ callId: reply.callId, out: reply.out, err: reply.err, exit: reply.exit }]).catch((error: unknown) => {
+            call('agent.reply', [reply]).catch((error: unknown) => {
                 console.error('The host missed the answer of a call', error);
             });
         },
@@ -246,20 +244,11 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
         claimWorkbookFolder: async path => (await call('claimWorkbookFolder', [path])) as boolean,
         confirm: async options => (await call('confirm', [options])) as boolean,
         fs: {
-            exists: fs('exists') as DashQLHostBridge['fs']['exists'],
-            fileStamp: fs('fileStamp') as DashQLHostBridge['fs']['fileStamp'],
-            listFiles: fs('listFiles') as DashQLHostBridge['fs']['listFiles'],
-            mkdir: fs('mkdir') as DashQLHostBridge['fs']['mkdir'],
-            readDir: fs('readDir') as DashQLHostBridge['fs']['readDir'],
+            ...fs,
             readFile: async path => (await callBytes('fs.readFile', [path])).bytes,
-            readTextFile: fs('readTextFile') as DashQLHostBridge['fs']['readTextFile'],
-            remove: fs('remove') as DashQLHostBridge['fs']['remove'],
-            rename: fs('rename') as DashQLHostBridge['fs']['rename'],
-            stat: fs('stat') as DashQLHostBridge['fs']['stat'],
             writeFile: async (path, data) => {
                 await callBytes('fs.writeFile', [path], data);
             },
-            writeTextFile: fs('writeTextFile') as DashQLHostBridge['fs']['writeTextFile'],
         },
         // The storage that the Electron app handed off, src/handoff.rs of the host
         handoffImport: {

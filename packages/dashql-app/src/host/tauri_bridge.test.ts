@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
     ChannelReceiver,
-    createTauriBridge,
     decodeFrame,
     encodeFrame,
     installDragRegions,
@@ -32,6 +31,13 @@ function fakeTauri(answer: (op: string, args: unknown[]) => unknown) {
         callbacks.get(Number(String(call.args.onEvent).replace('__CHANNEL__:', '')))!(data);
     };
     return { internals, calls, push };
+}
+
+/// The bridge that the Tauri internals install in a scope of the page
+function createTauriBridge(internals: TauriInternals, fetchBytes: typeof fetch = (input, init) => fetch(input, init)): DashQLHostBridge {
+    const scope = { __TAURI_INTERNALS__: internals, fetch: fetchBytes } as unknown as typeof globalThis;
+    installTauriBridge(scope);
+    return scope.dashqlHost!;
 }
 
 /// The promises that are due have run
@@ -275,7 +281,7 @@ describe('the bridge of the Tauri host', () => {
         expect(await agent.writeFile({ workbookId: 'w1', kind: 'chart', name: 'a.svg', data: new Uint8Array([1, 2]) })).toBe('charts/a.svg');
         expect(files).toEqual([{ json: { op: 'agent.writeFile', args: [{ workbookId: 'w1', kind: 'chart', name: 'a.svg' }] }, bytes: [1, 2] }]);
         expect(ops().slice(4)).toEqual([
-            ['agent.reply', [{ callId: 3, out: 'o', err: undefined, exit: 0 }]],
+            ['agent.reply', [{ callId: 3, out: 'o', exit: 0 }]],
             ['host.bytes', []],
         ]);
     });
