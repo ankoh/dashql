@@ -177,9 +177,15 @@ builds a commit that is already tagged, its publish uploads nothing and leaves t
 
 `pack vacuum` removes expired versions (`--keep-stable 100 --keep-latest 10`), but never one that a file below
 `channels/` points to (`latest-mac.yml`, `handoff-mac.yml`, `latest.json`, the metadata): it reads them first, and a
-file it can't read stops it before it deletes anything. The pinned versions come on top of the ones kept. The updater reads the feed of its
-channel (`src/update_feed.ts`), downloads only on request, installs on quit, and can switch between stable
-and latest. Integrity relies on electron-updater's SHA-512 manifest and Apple code signing.
+file it can't read stops it before it deletes anything. The pinned versions come on top of the ones kept.
+
+The updater (`src/updater.ts`) reads the feed of its channel (`src/update_feed.ts`), downloads only on request, and can
+switch between stable and latest. Before each check it asks for `handoff-mac.yml` beside `latest-mac.yml` with a HEAD
+request; if the file is there, it reads that manifest instead, whose update is the Tauri app
+(`docs/wip/tauri_migration.md`, phase 3). An update installs when the app quits, a handoff update never: only the
+Relaunch of the version overlay installs it, after the page copied the storage. While an update downloads or is
+downloaded, a check returns its status and configures no other feed, and a second download fails. Integrity relies on
+electron-updater's SHA-512 manifest and Apple code signing.
 
 The latest channel used to be called `canary`, and installed apps from that time have its feed URL compiled in. They
 update through it to a build that reads `channels/latest`. URL Rewrite rules of the `dashql.app` zone keep the old URLs

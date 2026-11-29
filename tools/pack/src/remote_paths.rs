@@ -37,8 +37,9 @@ pub fn electron_handoff_manifest(channel: &str, arch: &str) -> String {
     format!("channels/{}/macos/{}/handoff-mac.yml", channel, arch)
 }
 
-/// The oldest system of the Tauri host, macOS 26 (LSMinimumSystemVersion of tauri.conf.json), as electron-updater
-/// compares it: with the version of the Darwin kernel, `os.release()`, macOS 26 is Darwin 25
+/// The oldest system of the Tauri host, macOS 26 (LSMinimumSystemVersion of the Info.plist that
+/// packages/dashql-tauri/scripts/package_macos.sh writes), as electron-updater compares it: with the version of the
+/// Darwin kernel, `os.release()`, macOS 26 is Darwin 25
 pub const HANDOFF_MINIMUM_SYSTEM_VERSION: &str = "25.0.0";
 
 /// The feed of the updater of the Tauri host, `feed_url` of packages/dashql-tauri/src/updates.rs
