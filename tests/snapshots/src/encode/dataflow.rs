@@ -2,10 +2,9 @@
 //! canvas, for sessions described like the planner snapshots.
 //!
 //! The boxes are laid out like the app lays them out on its first render: a script with a `@flow` tag is laid out
-//! from its position, the chart of a visualized terminal statement follows its row, and the scripts of `collapsed`
-//! are collapsed to their headers. The inputs follow the scripts as boxes of one row, the attachments follow the
-//! inputs the same way. A fixture with `dense`, the width of a narrow canvas, lays the boxes out as the tiles of the
-//! dense layout whose rows fit that width.
+//! from its position and the chart of a visualized terminal statement follows its row. The inputs follow the scripts
+//! as boxes of one row, the attachments follow the inputs the same way. A fixture with `dense`, the width of a narrow
+//! canvas, lays the boxes out as the tiles of the dense layout whose rows fit that width.
 
 use super::planner::{prepare_fixture, Fixture};
 use super::{location_text, Map};
@@ -19,26 +18,13 @@ use yaml_rust2::Yaml;
 
 /// Derive the dataflow of a fixture and encode it
 pub fn encode_fixture(fixture: &Yaml) -> Result<Yaml, String> {
-    let collapsed: Vec<String> =
-        fixture["collapsed"].as_vec().into_iter().flatten().filter_map(|n| n.as_str().map(str::to_string)).collect();
     let dense = fixture["dense"].as_i64().map(|w| w as f64).or_else(|| fixture["dense"].as_f64());
-    encode_dataflow_fixture(&Fixture::from_yaml(fixture), &collapsed, dense).map(|node| node.to_yaml())
+    encode_dataflow_fixture(&Fixture::from_yaml(fixture), dense).map(|node| node.to_yaml())
 }
 
 /// The width of the narrow canvas of a template fixture whose boxes are laid out densely
 pub fn dense_of(fixture: &Node) -> Option<f64> {
     fixture.get("dense").and_then(Node::val).and_then(|v| v.parse().ok())
-}
-
-/// The scripts of a template fixture whose boxes are collapsed
-pub fn collapsed_of(fixture: &Node) -> Vec<String> {
-    fixture
-        .get("collapsed")
-        .map(Node::children)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|n| n.val().map(str::to_string))
-        .collect()
 }
 
 /// The box of an edge source or target in the layout: the scripts, then the inputs, then the attachments
@@ -56,20 +42,18 @@ fn layout_box(dataflow: &Dataflow, kind: DataflowEdgeKind, script: u32) -> u32 {
 fn layout(
     dataflow: &Dataflow,
     scripts: &[&dashql_core::script::Script],
-    collapsed: &[bool],
     dense: Option<f64>,
 ) -> (Vec<(f64, f64, f64, f64)>, Vec<DataflowEdgeRoute>) {
     let boxes: Vec<DataflowLayoutBox> = dataflow
         .scripts
         .iter()
         .zip(scripts)
-        .zip(collapsed)
-        .map(|((script, input), &collapsed)| {
+        .map(|(script, input)| {
             let analyzed = input.analyzed.as_ref();
             let flow = analyzed.and_then(|a| a.flow);
             let terminal = script.statements.len().checked_sub(1).map(|t| t as u32);
             let chart_statement = analyzed
-                .filter(|_| script.analyzed && !collapsed)
+                .filter(|_| script.analyzed)
                 .and_then(|a| {
                     a.visualization_specs.iter().find(|v| v.renderer.is_some() && v.ast_statement_id == terminal)
                 })
@@ -77,7 +61,6 @@ fn layout(
             DataflowLayoutBox {
                 statements: script.statements.len() as u32,
                 chart_statement,
-                collapsed,
                 width: flow.and_then(|f| f.width).map(f64::from),
                 chart_height: flow.and_then(|f| f.height).map(f64::from),
                 input: false,
@@ -115,17 +98,13 @@ fn layout(
 }
 
 /// Derive the dataflow of a fixture and encode it as a styled tree
-pub fn encode_dataflow_fixture(fixture: &Fixture, collapsed: &[String], dense: Option<f64>) -> Result<Node, String> {
+pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<Node, String> {
     let prepared = prepare_fixture(fixture)?;
-    if let Some(unknown) = collapsed.iter().find(|c| !prepared.names.contains(c)) {
-        return Err(format!("unknown collapsed dataflow script {unknown}"));
-    }
     let dataflow = prepared.with_request(None, derive_session_dataflow);
     let names = &prepared.names;
     let port = |script: u32, statement: u32| format!("{}.{statement}", names[script as usize]);
     let inputs: Vec<&dashql_core::script::Script> = prepared.scripts.iter().map(|(s, _)| s).collect();
-    let is_collapsed: Vec<bool> = names.iter().map(|n| collapsed.contains(n)).collect();
-    let (boxes, routes) = layout(&dataflow, &inputs, &is_collapsed, dense);
+    let (boxes, routes) = layout(&dataflow, &inputs, dense);
 
     let scripts = dataflow
         .scripts

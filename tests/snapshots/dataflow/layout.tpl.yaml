@@ -163,20 +163,6 @@ dataflow-snapshots:
         input: |
           select 6;
 
-  # A collapsed box is its header, edges attach to it
-  - name: LayoutCollapsed
-    collapsed: [schema]
-    scripts:
-      - name: schema
-        input: |
-          create table a (x int);
-          create table b (x int);
-          create table c (x int);
-          create table t (x int);
-      - name: report
-        input: |
-          select x from t;
-
   # Boxes with @flow tags stay, a consumer without one goes right of its producers
   - name: LayoutRightOfFixedProducers
     scripts:
@@ -450,22 +436,6 @@ dataflow-snapshots:
         input: |
           select x from b;
 
-  # A collapsed box in the middle of a chain: edges into and out of it attach to its header
-  - name: LayoutCollapsedInChain
-    collapsed: [middle]
-    scripts:
-      - name: schema
-        input: |
-          create table t (x int);
-      - name: middle
-        input: |
-          insert into t values (1);
-          insert into t values (2);
-          create table u as select x from t;
-      - name: report
-        input: |
-          select x from u;
-
   # A cycle whose boxes have positions keeps them, the edges are routed between them
   - name: LayoutCycleWithPositions
     scripts:
@@ -656,21 +626,6 @@ dataflow-snapshots:
       - name: consumer
         input: |
           select x from t;
-
-  # A collapsed box has no chart, it is the header of a box without one
-  - name: LayoutCollapsedChart
-    collapsed: [chart]
-    scripts:
-      - name: base
-        input: |
-          create table t (x int);
-      - name: chart
-        input: |
-          /** @vis table */
-          select x from t;
-      - name: after
-        input: |
-          select * from :chart;
 
   # A chart in the middle of a chain: its consumer is level with its row, not with its chart
   - name: LayoutChartInChain

@@ -150,7 +150,6 @@ impl DataflowLayout {
         &mut self,
         statements: u32,
         chart_statement: i32,
-        collapsed: bool,
         width: f64,
         chart_height: f64,
         input: bool,
@@ -162,7 +161,6 @@ impl DataflowLayout {
         self.boxes.push(dashql_dataflow::layout::DataflowLayoutBox {
             statements,
             chart_statement: u32::try_from(chart_statement).ok(),
-            collapsed,
             width: (width > 0.0).then_some(width),
             chart_height: (chart_height > 0.0).then_some(chart_height),
             input,

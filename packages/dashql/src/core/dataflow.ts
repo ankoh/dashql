@@ -13,7 +13,7 @@ export interface DataflowLayoutConfig {
     chartBoxWidth: number;
     /// The width of the box of an input or an attachment
     inputBoxWidth: number;
-    /// The height of the header of a box, a collapsed box is its header
+    /// The height of the header of a box
     headerHeight: number;
     rowHeight: number;
     /// The space between the header, the rows and the bottom of a box
@@ -54,7 +54,6 @@ export interface DataflowLayoutBox {
     statements: number;
     /// The statement whose chart follows its row
     chartStatement?: number | null;
-    collapsed?: boolean;
     /// The width of the box, the width of the config if absent, the chart box width with a chart
     width?: number | null;
     /// The height of the chart of the box, the chart height of the config if absent
@@ -102,7 +101,7 @@ export interface DataflowBoxGeometry {
     y: number;
     width: number;
     height: number;
-    /// The top of every statement row, relative to the box. The rows of a collapsed box are its header.
+    /// The top of every statement row, relative to the box
     rows: number[];
 }
 
@@ -195,7 +194,6 @@ export class DashQLDataflow {
                 layout.addBox(
                     box.statements,
                     box.chartStatement ?? -1,
-                    box.collapsed ?? false,
                     box.width ?? 0,
                     box.chartHeight ?? 0,
                     box.input ?? false,

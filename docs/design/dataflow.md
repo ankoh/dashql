@@ -41,13 +41,11 @@ which the scan references stand for, are no dataflow. A relation that a statemen
 creates it in session order has no edge, a run would read it before it is written.
 
 The snapshots in `tests/snapshots/dataflow/` have cases of their own, they describe a session like the planner snapshots
-(`connections`, `catalog`, `scripts`, `stale-prepend`, `attachments`, `collapsed` for the scripts whose boxes are
-collapsed, and `dense` with the width of a narrow canvas for the dense layout, see Layout; `targets` and
-`materialized` are ignored) and
-expect the statements of every script, the box of every script on the canvas (`box: [x, y, width, height]`, see
-Layout), the inputs with their type, value and box, the attachments with their file and box, and the edges, an input
-edge from `":min"`, an attachment edge from its file, an edge between boxes with its `route`
-(`bazel run //tests/snapshots/dataflow:update`).
+(`connections`, `catalog`, `scripts`, `stale-prepend`, `attachments`, and `dense` with the width of a narrow canvas
+for the dense layout, see Layout; `targets` and `materialized` are ignored) and expect the statements of every script,
+the box of every script on the canvas (`box: [x, y, width, height]`, see Layout), the inputs with their type, value
+and box, the attachments with their file and box, and the edges, an input edge from `":min"`, an attachment edge from
+its file, an edge between boxes with its `route` (`bazel run //tests/snapshots/dataflow:update`).
 
 ## Layout
 
@@ -67,8 +65,7 @@ dataflow snapshots use them, the app reads them from the module (`DashQLDataflow
 - **Inside a box** the statements are stacked in script order below a header. The box of an input is one row below
   its header, 200px wide, a box with a chart (a Vega-Lite chart, a table or markdown) is 480px wide, so that the
   chart is wider than high, the other boxes are 280px wide. Every statement is a row of the same height, and the
-  chart of a visualized statement follows its row. A collapsed box is its header. The script fixes the geometry of
-  its box.
+  chart of a visualized statement follows its row. The script fixes the geometry of its box.
 - **Between boxes** every box is a node of ELK with a port per connected statement row, inputs on its left border and
   outputs on its right border at the centers of the rows, so the node placement lines up the rows at both ends of an
   edge where it can. Edges are routed orthogonally, edges out of one port share their first segments (merged edges).

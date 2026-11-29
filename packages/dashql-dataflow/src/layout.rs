@@ -30,7 +30,7 @@ pub struct DataflowLayoutConfig {
     pub chart_box_width: f64,
     /// The width of the box of an input or an attachment
     pub input_box_width: f64,
-    /// The height of the header of a box, a collapsed box is its header
+    /// The height of the header of a box
     pub header_height: f64,
     /// The height of a statement row
     pub row_height: f64,
@@ -112,8 +112,6 @@ pub struct DataflowLayoutBox {
     pub statements: u32,
     /// The statement whose chart follows its row
     pub chart_statement: Option<u32>,
-    /// Is the box collapsed to its header?
-    pub collapsed: bool,
     /// The width of the box, the width of the config if absent, the chart box width with a chart
     pub width: Option<f64>,
     /// The height of the chart, the chart height of the config if absent
@@ -142,7 +140,7 @@ pub struct DataflowBoxGeometry {
     pub y: f64,
     pub width: f64,
     pub height: f64,
-    /// The top of every statement row, relative to the box. The rows of a collapsed box are its header.
+    /// The top of every statement row, relative to the box
     pub rows: Vec<f64>,
 }
 
@@ -150,8 +148,8 @@ impl DataflowBoxGeometry {
     /// The vertical center of the row of a statement, relative to the box
     pub(crate) fn port(&self, statement: u32, config: &DataflowLayoutConfig) -> f64 {
         match self.rows.get(statement as usize) {
-            Some(&top) if self.height > config.header_height => top + config.row_height / 2.0,
-            _ => config.header_height / 2.0,
+            Some(&top) => top + config.row_height / 2.0,
+            None => config.header_height / 2.0,
         }
     }
 }
@@ -171,7 +169,7 @@ fn box_geometry(b: &DataflowLayoutBox, config: &DataflowLayoutConfig) -> Dataflo
         config.box_width
     };
     let mut geometry = DataflowBoxGeometry { width: b.width.unwrap_or(default_width), ..Default::default() };
-    if b.collapsed || b.statements == 0 {
+    if b.statements == 0 {
         geometry.rows = vec![0.0; b.statements as usize];
         geometry.height = config.header_height;
         return geometry;
@@ -919,11 +917,6 @@ mod tests {
         let sized = box_geometry(&sized, &config);
         assert_eq!(sized.width, 400.0);
         assert_eq!(sized.rows, vec![first, first + config.row_height + config.row_padding + 96.0]);
-        let collapsed =
-            box_geometry(&DataflowLayoutBox { statements: 2, collapsed: true, ..Default::default() }, &config);
-        // A collapsed box is its header, its edges meet the middle of it
-        assert_eq!(collapsed.height, config.header_height);
-        assert_eq!(collapsed.port(1, &config), config.header_height / 2.0);
     }
 
     #[test]
