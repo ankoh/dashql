@@ -37,7 +37,7 @@ import { EmbeddedDatabaseProvider, type EmbeddedDatabaseOptions } from '../host/
 import { NativeWorkbookSync } from '../workbook/persistence/native_workbook_sync_react.js';
 import { isDesktopHost } from '@akohn/dashql-react/dom/app_host';
 import { WorkbookImportProvider } from '../workbook/persistence/workbook_import_provider.js';
-import { resizeContentForKeyboard } from './viewport_keyboard.js';
+import { insetContentForKeyboard, resizeContentForKeyboard } from './viewport_keyboard.js';
 
 import '@akohn/dashql-react/fonts/fonts.css';
 import '@akohn/dashql-react/styles/colors.css';
@@ -141,8 +141,8 @@ function logRecoverableReactError(error: unknown, errorInfo: React.ErrorInfo) {
 // `?perf` records the perf marks from the start, see "Perf marks" in docs/design/dashql_runtime.md
 if (new URLSearchParams(window.location.search).has('perf')) perfMarks.setEnabled(true);
 
-// The keyboard of a touch screen resizes the content, where the engine knows how
-resizeContentForKeyboard(document, navigator);
+// The keyboard of a touch screen resizes the content, the page measures the keyboard where the engine doesn't
+if (!resizeContentForKeyboard(document, navigator)) insetContentForKeyboard(window);
 
 const element = document.getElementById('root');
 const root = createRoot(element!, {

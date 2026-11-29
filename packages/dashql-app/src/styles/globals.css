@@ -53,10 +53,11 @@ html {
     padding: 0;
     margin: 0;
 }
+/* The body ends above the keyboard of iOS, which covers the window instead of shrinking it (viewport_keyboard.ts) */
 body {
     position: relative;
     width: 100%;
-    height: 100%;
+    height: calc(100% - var(--keyboard_inset, 0px));
     padding: 0;
     margin: 0;
     overflow: hidden;
