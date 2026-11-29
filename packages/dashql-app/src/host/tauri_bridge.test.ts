@@ -224,8 +224,7 @@ describe('the bridge of the Tauri host', () => {
         const seen: unknown[] = [];
         const stop = updates.onStatus(status => seen.push(status));
         updates.onStatus(() => {});
-        expect(await updates.check('latest')).toEqual({ status: 'available', channel: 'latest', version: '2.0.0-dev.1' });
-        await updates.check();
+        expect(await updates.check()).toEqual({ status: 'available', channel: 'latest', version: '2.0.0-dev.1' });
         await updates.download('latest');
         await updates.install();
         tauri.push('updates.attach', { index: 0, message: { type: 'updateStatus', status: { status: 'checking', channel: 'stable' } } });
@@ -236,7 +235,6 @@ describe('the bridge of the Tauri host', () => {
         // The host hears once that the page listens
         expect(tauri.calls.map(call => [call.args.op, call.args.args])).toEqual([
             ['updates.attach', []],
-            ['updates.check', ['latest']],
             ['updates.check', []],
             ['updates.download', ['latest']],
             ['updates.install', []],

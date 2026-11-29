@@ -107,7 +107,7 @@ export const NativeVersionCheck: React.FC<Props> = ({children}) => {
             loadReleaseManifest('latest', DASHQL_LATEST_RELEASE_MANIFEST, logger)
                 .then(value => setLatestRelease({type: RESULT_OK, value}))
                 .catch(error => setLatestRelease({type: RESULT_ERROR, error})),
-            bridge.check(activeChannel)
+            bridge.check()
                 .then(applyStatus)
                 .catch(error => applyStatus({status: 'error', channel: activeChannel, message: String(error)})),
         ]);

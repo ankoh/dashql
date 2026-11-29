@@ -42,7 +42,8 @@ interface DashQLHostBridge {
     /// Follow the color scheme of the app in the native window: its background while loading and its controls
     setColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>;
     updates?: {
-        check(channel?: DashQLUpdateChannel): Promise<DashQLHostUpdateStatus>;
+        /// Check the channel of the installed app
+        check(): Promise<DashQLHostUpdateStatus>;
         download(channel: DashQLUpdateChannel): Promise<void>;
         getStatus(): Promise<DashQLHostUpdateStatus>;
         install(): Promise<void>;

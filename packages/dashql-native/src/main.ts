@@ -688,10 +688,9 @@ if (!hasSingleInstanceLock) {
         if (!isTrustedRenderer(event.senderFrame?.url)) throw new Error("Rejected update request from an untrusted frame");
         return updater?.getStatus() ?? {status: "disabled"};
     });
-    ipcMain.handle("dashql:check-for-updates", async (event, channel?: "latest" | "stable") => {
+    ipcMain.handle("dashql:check-for-updates", async (event) => {
         if (!isTrustedRenderer(event.senderFrame?.url)) throw new Error("Rejected update request from an untrusted frame");
-        if (channel !== undefined && channel !== "latest" && channel !== "stable") throw new Error("Rejected invalid update channel");
-        return await updater?.check(channel) ?? {status: "disabled"};
+        return await updater?.check() ?? {status: "disabled"};
     });
     ipcMain.handle("dashql:download-update", async (event, channel: unknown) => {
         if (!isTrustedRenderer(event.senderFrame?.url)) throw new Error("Rejected update request from an untrusted frame");

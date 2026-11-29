@@ -283,7 +283,7 @@ function createTauriHost(internals: TauriInternals, fetchBytes: typeof fetch): {
             await call('setColorScheme', [scheme]);
         },
         updates: {
-            check: async channel => (await call('updates.check', channel === undefined ? [] : [channel])) as DashQLHostUpdateStatus,
+            check: async () => (await call('updates.check')) as DashQLHostUpdateStatus,
             download: async channel => {
                 await call('updates.download', [channel]);
             },

@@ -80,7 +80,7 @@ contextBridge.exposeInMainWorld("dashqlHost", {
         close: async (loopbackId) => await ipcRenderer.invoke("dashql:oauth-loopback-close", loopbackId),
     },
     updates: {
-        check: async (channel) => await ipcRenderer.invoke("dashql:check-for-updates", channel),
+        check: async () => await ipcRenderer.invoke("dashql:check-for-updates"),
         download: async (channel) => await ipcRenderer.invoke("dashql:download-update", channel),
         getStatus: async () => await ipcRenderer.invoke("dashql:update-status"),
         install: async () => await ipcRenderer.invoke("dashql:install-update"),

@@ -14,7 +14,8 @@ export type UpdateStatus =
     | {status: "error"; channel: UpdateChannel; message: string};
 
 export interface ElectronUpdater {
-    check(channel?: UpdateChannel): Promise<UpdateStatus>;
+    /// Check the feed of the installed channel
+    check(): Promise<UpdateStatus>;
     download(channel: UpdateChannel): Promise<void>;
     getStatus(): UpdateStatus;
     install(): void;
@@ -114,11 +115,11 @@ export function createElectronUpdater(
     autoUpdater.on("error", (error) => publish({status: "error", channel: configuredChannel, message: error.message}));
 
     return {
-        async check(channel = installedChannel) {
+        async check() {
             if (!process.env.DASHQL_ENABLE_DEV_UPDATES && !autoUpdater.isUpdaterActive()) {
                 return publish({status: "disabled"});
             }
-            await checkFeed(channel);
+            await checkFeed(installedChannel);
             return status;
         },
         async download(channel) {
