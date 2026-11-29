@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
     <title>DashQL DEV</title>
-    <!-- Glyph paths and badge colors from app_icons_mac_dev_512.svg, without the macOS mask or shadow. -->
+    <!-- Glyph paths and badge colors of the macOS artwork, app_icons_mac_dev.afdesign, without the macOS mask or shadow. -->
     <rect width="1024" height="1024" fill="#24292e"/>
     <g transform="translate(-28 -28) scale(3.6)" fill="#fff">
         <path transform="translate(-12.5 25)" d="M172.074,147.868C172.322,149.108 173.41,150 174.674,150C186.679,150 244.855,150 259.266,150C260.06,150 260.813,149.644 261.316,149.029C261.82,148.415 262.021,147.607 261.866,146.828C259.99,137.448 254.5,110.001 252.926,102.132C252.678,100.892 251.59,100 250.326,100C243.36,100 221.64,100 214.674,100C213.41,100 212.322,99.108 212.074,97.868C210.437,89.683 204.563,60.317 202.926,52.132C202.678,50.892 201.59,50 200.326,50L155.734,50C154.94,50 154.187,50.356 153.684,50.971C153.18,51.585 152.979,52.393 153.134,53.172C156.209,68.543 169.515,135.077 172.074,147.868Z"/>

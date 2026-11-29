@@ -1,38 +1,36 @@
 # App icons
 
-`app_icons_mac_512.svg` and `app_icons_mac_dev_512.svg` are the macOS artwork: an inset, rounded background and a
-shadow. The iOS variants, `app_icons_ios_1024.svg` and `app_icons_ios_dev_1024.svg`, retain their white glyph paths and
-colors but use an opaque, full-bleed 1024px square. iOS applies its own mask and shadow.
+The icons are checked in as the files that the packages take, no build renders them:
 
-Both iOS variants keep the glyph centered at (512, 512), scaled to about 716px wide and 540px high. The DEV badge
-preserves the source's relative size, vertical alignment, rounded path and text alignment. Only the badge shifts
-left, aligning its right edge with the l and overlapping the q. It ends at about (870, 854), inside the system's
-corner mask. Its Roboto Mono Bold lettering is outlined, not dependent on an installed font.
+| File | Icon |
+| --- | --- |
+| `app_icons_mac.icns` | DashQL on macOS, the Electron and the Tauri packages (`:icon_icns_source`) |
+| `app_icons_mac_dev.icns` | DashQL Dev on macOS, the DEV-badged icon (`:icon_icns_dev`) |
+| `app_icons_mac.iconset/icon_512x512.png` | The window icon of the Tauri host (`:icon_png_source`) |
+| `app_icons_ios.xcassets` | DashQL on iOS, an asset catalog with one 1024px PNG (`:icon_ios_catalog`, `:icon_ios_main`) |
+| `app_icons_ios_dev.xcassets` | DashQL Dev on iOS (`:icon_ios_catalog_dev`, `:icon_ios_dev`) |
 
-Build both iOS asset catalogs:
-
-```sh
-bazel build //misc/logo-dashql-glyphs:icon_ios_catalog //misc/logo-dashql-glyphs:icon_ios_catalog_dev
-```
-
-The outputs are `bazel-bin/misc/logo-dashql-glyphs/{ios,ios_dev}.xcassets`, each with
-`AppIcon.appiconset/icon-1024.png` and a `Contents.json` for a universal iOS icon. The pinned Chromium of the browser
-tests rasterizes the SVGs into RGB PNGs with no alpha channel; Xcode's `actool` produces the sizes and plist entries
-for iPhone and iPad in `:app_icon_ios_sim`. The simulator launcher copies these resources into the app and merges the
-icon entries into its Info.plist before signing.
-
-The simulator app is DashQL and compiles the regular catalog. The packages of the Tauri host pick the DEV artwork
-by the channel of the version, as they pick the name DashQL Dev: `:icon_icns_dev` on macOS, the DEV catalog on iOS.
-The Electron packages use the regular `app_icons_mac.icns`. The tests:
+The `.icns` files are made from the iconsets beside them (`app_icons_mac.iconset`, `app_icons_mac_dev.iconset`), the
+`.afdesign` files are the artwork. To change a macOS icon, export its iconset, bring each PNG to the size of its name
+(some exports round a pixel outward, `sips --resampleHeightWidth`) and convert it on a Mac:
 
 ```sh
-bazel test //misc/logo-dashql-glyphs:app_icon_ios_test //misc/logo-dashql-glyphs:app_icon_ios_sim_test
+iconutil --convert icns app_icons_mac_dev.iconset --output app_icons_mac_dev.icns
 ```
 
-Device packaging uses `:icon_ios_main` and `:icon_ios_dev` in `:ios_package`. These targets copy the regular and DEV
-catalog PNGs to `bazel-bin/misc/logo-dashql-glyphs/testflight_icon_{main,dev}.png`, so TestFlight and the simulator
-share the same SVG artwork. The device packager selects the edition by the channel of the version; its signing and
-TestFlight delivery are documented in `docs/misc/ios_signing.md`.
+The iOS PNGs are `app_icons_ios_1024.svg` and `app_icons_ios_dev_1024.svg`, rendered at 1024x1024: opaque RGB without
+an alpha channel, full bleed, iOS applies its own mask and shadow. They keep the white glyph of the macOS artwork,
+centered at (512, 512) and about 716px wide and 540px high. The DEV badge keeps its size, rounded path and alignment
+from the macOS artwork and moves left, its right edge on the l, overlapping the q; it ends at about (870, 854), inside
+the corner mask of the system. Its Roboto Mono Bold lettering is outlined, it needs no installed font. To change an iOS
+icon, render the SVG to `AppIcon.appiconset/icon-1024.png` of its catalog with any renderer that keeps it opaque.
 
-The tests check the supplied glyph geometry, full-bleed colors, RGB PNG format, badge placement, byte-for-byte
-matching TestFlight PNGs, compiled simulator resources and plist merge.
+The packages of the Tauri host pick the DEV icon by the channel of the version, as they pick the name DashQL Dev: the
+macOS package (`packages/dashql-tauri/scripts/package_macos.sh`) and the device package for TestFlight (`:ios_package`,
+`scripts/package_ios.sh`, `docs/misc/ios_signing.md`). The simulator app is DashQL and compiles the regular catalog:
+`actool` makes the sizes and plist entries for iPhone and iPad in `:app_icon_ios_sim`, and the simulator launcher copies
+these resources into the app and merges the icon entries into its Info.plist before signing. Its test, on the Mac:
+
+```sh
+bazel test //misc/logo-dashql-glyphs:app_icon_ios_sim_test
+```

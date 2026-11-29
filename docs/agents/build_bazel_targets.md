@@ -74,9 +74,8 @@ when they run, not when they are built: use `bazel run`. The macOS packages of E
 `dist/electron/<arch>/`, the universal one of Tauri in `dist/tauri/`.
 
 The Electron packages use the regular application icon. The Tauri package picks it by the channel of the version: a
-version of the channel dev is DashQL Dev with the DEV-badged icon from
-`misc/logo-dashql-glyphs/app_icons_mac_dev.iconset`, every other one DashQL with the regular icon;
-`//misc/logo-dashql-glyphs:app_icon_test` checks both icons.
+version of the channel dev is DashQL Dev with the DEV-badged icon `misc/logo-dashql-glyphs/app_icons_mac_dev.icns`,
+every other one DashQL with the regular icon.
 
 `bazel run //packages/dashql-tauri:run_ios_sim` runs the Tauri app in the iOS simulator, with its output in the
 terminal. `:app_ios_sim` builds the app for the simulator in a configuration of its own, so it keeps the macOS
@@ -86,11 +85,11 @@ discards the analysis cache.
 --profile <p> --identity <i>` signs the `.ipa` for TestFlight into `dist/ios/`, DashQL or DashQL Dev by the channel of
 the version (docs/misc/ios_signing.md).
 
-The simulator runs DashQL with the iOS-specific, full-bleed icon from `misc/logo-dashql-glyphs/app_icons_ios_1024.svg`.
-`//misc/logo-dashql-glyphs:icon_ios_catalog` and `:icon_ios_catalog_dev` build the 1024px RGB PNGs and asset catalogs.
-Device packaging's `:icon_ios_main` and `:icon_ios_dev` copy the PNGs from these catalogs for TestFlight.
-`:app_icon_ios_test` checks both artwork variants and identical device PNGs; `:app_icon_ios_sim_test` checks Xcode's
-compiled icon resources and the plist merge. See that folder's README.
+The simulator runs DashQL with the iOS-specific, full-bleed icon of the asset catalog
+`misc/logo-dashql-glyphs/app_icons_ios.xcassets` (`//misc/logo-dashql-glyphs:icon_ios_catalog`), the device package
+takes the PNG of the catalog of its edition (`:icon_ios_main`, `:icon_ios_dev`). The icons are checked in, no build
+renders them; `:app_icon_ios_sim_test` checks Xcode's compiled icon resources and the plist merge. See that folder's
+README.
 
 ### Build Configs
 

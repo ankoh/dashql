@@ -156,8 +156,7 @@ delete.
 
 The Electron packages use `app_icons_mac.icns` (`//misc/logo-dashql-glyphs:icon_icns_source`): Electron has no
 channel dev. The macOS package of Tauri picks the icon by the channel of the version, as the name and the bundle id:
-DashQL Dev gets the DEV-badged icon (`:icon_icns_dev`), generated from `app_icons_mac_dev.iconset` with macOS
-`iconutil`, after normalizing build copies to their named pixel sizes (some design exports round a pixel outward).
+DashQL Dev gets the DEV-badged icon `app_icons_mac_dev.icns` (`:icon_icns_dev`), checked in as the regular one.
 Tauri's embedded window icon is the regular PNG of `app_icons_mac.iconset`; the macOS application icon comes from the
 packaged `.icns`.
 

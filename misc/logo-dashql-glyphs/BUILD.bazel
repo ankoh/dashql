@@ -1,6 +1,5 @@
-load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_run_binary", "js_test")
+load("@aspect_bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
-load("//bazel:eslint.bzl", "eslint_test")
 
 filegroup(
     name = "icon_icns_source",
@@ -13,28 +12,10 @@ filegroup(
 
 # The DEV-badged icon of DashQL Dev, the edition of the channel dev, which the macOS package of the Tauri host picks by
 # the channel of the version (packages/dashql-tauri/scripts/package_macos.sh)
-genrule(
+filegroup(
     name = "icon_icns_dev",
-    srcs = ["generate_icns.sh"] + glob(["app_icons_mac_dev.iconset/*.png"]),
-    outs = ["app_icons_mac_dev.icns"],
-    cmd = '/bin/bash "$(location generate_icns.sh)" "$$(dirname "$(location app_icons_mac_dev.iconset/icon_16x16.png)")" "$@"',
-    target_compatible_with = ["@platforms//os:macos"],
+    srcs = ["app_icons_mac_dev.icns"],
     visibility = ["//packages/dashql-tauri:__pkg__"],
-)
-
-sh_test(
-    name = "app_icon_test",
-    size = "small",
-    srcs = ["app_icon_test.sh"],
-    args = [
-        "$(location :icon_icns_source)",
-        "$(location :icon_icns_dev)",
-    ],
-    data = [
-        ":icon_icns_dev",
-        ":icon_icns_source",
-    ],
-    target_compatible_with = ["@platforms//os:macos"],
 )
 
 # The window icon of the Tauri host, `bundle.icon` of packages/dashql-tauri/tauri.conf.json
@@ -44,49 +25,28 @@ filegroup(
     visibility = ["//packages/dashql-tauri:__pkg__"],
 )
 
-# TestFlight consumes the same 1024px RGB PNGs as the simulator catalogs (scripts/package_ios.sh).
+# The asset catalogs of DashQL and DashQL Dev, as folders: the simulator compiles the one of DashQL (:app_icon_ios_sim)
 [
-    genrule(
+    copy_to_directory(
+        name = "icon_ios_catalog" + suffix,
+        srcs = glob(["app_icons_ios%s.xcassets/**" % suffix]),
+        out = "ios%s.xcassets" % suffix,
+        replace_prefixes = {"app_icons_ios%s.xcassets/" % suffix: ""},
+    )
+    for suffix in ["", "_dev"]
+]
+
+# The 1024px PNGs of the catalogs for TestFlight (packages/dashql-tauri/scripts/package_ios.sh)
+[
+    filegroup(
         name = "icon_ios_" + edition,
-        srcs = [":icon_ios_catalog" + suffix],
-        outs = ["testflight_icon_%s.png" % edition],
-        cmd = 'cp "$(location :icon_ios_catalog' + suffix + ')/AppIcon.appiconset/icon-1024.png" "$@"',
+        srcs = ["app_icons_ios%s.xcassets/AppIcon.appiconset/icon-1024.png" % suffix],
         visibility = ["//packages/dashql-tauri:__pkg__"],
     )
     for edition, suffix in [
         ("main", ""),
         ("dev", "_dev"),
     ]
-]
-
-# Use the pinned browser already used by the app tests, not a designer's installed SVG renderer or fonts.
-js_binary(
-    name = "generate_ios_icons",
-    entry_point = "generate_ios_icons.mjs",
-    data = [
-        "//:node_modules/playwright-core",
-        "@playwright_chromium//:chromium",
-        "@playwright_chromium//:runtime",
-    ],
-    env = {"DASHQL_BROWSER_EXECUTABLE": "$(rootpath @playwright_chromium//:chromium)"},
-    no_copy_to_bin = [
-        "@playwright_chromium//:chromium",
-        "@playwright_chromium//:runtime",
-    ],
-)
-
-[
-    js_run_binary(
-        name = "icon_ios_catalog" + suffix,
-        srcs = ["app_icons_ios" + suffix + "_1024.svg"],
-        args = [
-            "$(location app_icons_ios" + suffix + "_1024.svg)",
-            "misc/logo-dashql-glyphs/ios" + suffix + ".xcassets",
-        ],
-        out_dirs = ["ios" + suffix + ".xcassets"],
-        tool = ":generate_ios_icons",
-    )
-    for suffix in ["", "_dev"]
 ]
 
 # Compile on the Mac for the simulator, whose app is DashQL (packages/dashql-tauri/scripts/ios_sim.sh); actool emits
@@ -103,40 +63,6 @@ genrule(
     visibility = ["//packages/dashql-tauri:__pkg__"],
 )
 
-js_test(
-    name = "app_icon_ios_test",
-    size = "small",
-    entry_point = "app_icon_ios_test.mjs",
-    args = [
-        "$(rootpath :icon_ios_catalog)",
-        "$(rootpath :icon_ios_catalog_dev)",
-        "$(rootpath app_icons_mac_512.svg)",
-        "$(rootpath app_icons_mac_dev_512.svg)",
-        "$(rootpath app_icons_ios_1024.svg)",
-        "$(rootpath app_icons_ios_dev_1024.svg)",
-        "$(rootpath :icon_ios_main)",
-        "$(rootpath :icon_ios_dev)",
-    ],
-    data = [
-        ":icon_ios_catalog",
-        ":icon_ios_catalog_dev",
-        ":icon_ios_main",
-        ":icon_ios_dev",
-        "app_icons_mac_512.svg",
-        "app_icons_mac_dev_512.svg",
-        "app_icons_ios_1024.svg",
-        "app_icons_ios_dev_1024.svg",
-        "//:node_modules/playwright-core",
-        "@playwright_chromium//:chromium",
-        "@playwright_chromium//:runtime",
-    ],
-    env = {"DASHQL_BROWSER_EXECUTABLE": "$(rootpath @playwright_chromium//:chromium)"},
-    no_copy_to_bin = [
-        "@playwright_chromium//:chromium",
-        "@playwright_chromium//:runtime",
-    ],
-)
-
 sh_test(
     name = "app_icon_ios_sim_test",
     size = "small",
@@ -145,5 +71,3 @@ sh_test(
     data = [":app_icon_ios_sim"],
     target_compatible_with = ["@platforms//os:macos"],
 )
-
-eslint_test()
