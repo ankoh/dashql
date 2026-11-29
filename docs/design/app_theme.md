@@ -52,7 +52,7 @@ deliberately, with a role that other stylesheets can share. The groups:
 | Stage | `--stage_background` and its parts | The backdrop of pages with a lot of empty space |
 | Shell | `--shell_bg`, `--shell_header_bg`, `--shell_divider`, `--shell_edge`, `--shell_hover`, `--shell_focus`, `--shell_fg`, `--shell_fg_muted`, `--shell_fg_subtle`, `--shell_cursor` | The shell on the dark backdrop, the same in both schemes |
 | Charts | `--chart_color_1..8` | Categorical series, the first one is a single series |
-| Code | `--code_*` | The editors and code views, the Xcode palettes of `@akohn/dashql-react/theme/xcode_palette` |
+| Code | `--code_*` | The editors and code views, the Xcode palettes of `packages/dashql-react/src/theme/xcode_palettes.json` |
 | Agent | `--agent_gradient_1..3`, `--agent_accent`, `--agent_accent_text`, `--agent_fg` | The agent, Wobble and its question |
 
 Focus rings are off unless a component asks for one: `styles/globals.css` (and `embed/embed.css`) drops the outline
@@ -69,8 +69,8 @@ transparent)` for the inserted statements of a diff.
 - No colors of the palette (`--base_color_*`), no greys of their own (`hsl(var(--neutral_hue), …)`), and no
   `light-dark()`: the theme decides what a role looks like in each scheme.
 - No color custom properties of their own. A custom property that switches per variant may alias theme tokens.
-- The test `src/styles/theme.test.ts` checks every stylesheet of the app. It also checks that the `--code_*` tokens
-  match the Xcode palettes that the website uses.
+- The test `src/styles/theme.test.ts` checks every stylesheet of the app, `src/theme/xcode_palette.test.ts` of
+  `@akohn/dashql-react` that the `--code_*` tokens match the Xcode palettes that the website uses.
 
 ## Color scheme
 

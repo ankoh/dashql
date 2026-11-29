@@ -19,9 +19,6 @@
     "./components/query_profile/query_profile_view.module.css": {
       "@akohn/source": "./src/components/query_profile/query_profile_view.module.css"
     },
-    "./components/query_result/cell_detail_overlay.module.css": {
-      "@akohn/source": "./src/components/query_result/cell_detail_overlay.module.css"
-    },
     "./brand/brand": {
       "@akohn/source": "./src/brand/brand.ts",
       "types": "./dist/brand/brand.d.ts",
@@ -431,11 +428,6 @@
       "@akohn/source": "./src/theme/color_scheme.ts",
       "types": "./dist/theme/color_scheme.d.ts",
       "import": "./dist/theme/color_scheme.js"
-    },
-    "./theme/xcode_palette": {
-      "@akohn/source": "./src/theme/xcode_palette.ts",
-      "types": "./dist/theme/xcode_palette.d.ts",
-      "import": "./dist/theme/xcode_palette.js"
     },
     "./utils/owned": {
       "@akohn/source": "./src/utils/owned.ts",

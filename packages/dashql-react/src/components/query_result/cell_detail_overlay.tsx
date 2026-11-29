@@ -235,10 +235,10 @@ function CellDetailOverlayInner(props: CellDetailOverlayProps) {
             maxHeight={OverlaySize.XL}
             expanded={expanded}
         >
-            <div className={styles.modal} data-expanded={expanded || undefined}>
+            <div className={styles.modal} data-testid="cell-detail" data-expanded={expanded || undefined}>
                 <div className={styles.main}>
                     <div className={styles.header}>
-                        <span className={styles.header_title}>
+                        <span className={styles.header_title} data-testid="cell-detail-title">
                             <span className={styles.header_title_label}>row</span>
                             <span className={styles.header_title_equal}>=</span>
                             <span className={styles.header_title_index}>{props.dataRow}</span>
@@ -272,7 +272,7 @@ function CellDetailOverlayInner(props: CellDetailOverlayProps) {
                             </SegmentedControl>
                         )}
                     </div>
-                    <div className={`${styles.body} ${selectedFormat === FormatMode.Structured ? styles.body_padded : ''}`}>
+                    <div className={`${styles.body} ${selectedFormat === FormatMode.Structured ? styles.body_padded : ''}`} data-testid="cell-detail-body">
                         {selectedFormat === FormatMode.Raw && (
                             <div className={styles.codemirror_container}>{props.rawView(rawText)}</div>
                         )}
@@ -291,7 +291,7 @@ function CellDetailOverlayInner(props: CellDetailOverlayProps) {
                                 engine: detectPlanEngine(formats.plan) ?? dashql.buffers.profile.ProfileEngine.HYPER,
                                 planText: formats.plan,
                                 className: styles.plan_container,
-                                fallback: <div className={styles.plan_error}>Could not render plan</div>,
+                                fallback: <div className={styles.plan_error} data-testid="cell-detail-plan-error">Could not render plan</div>,
                             })
                         )}
                     </div>

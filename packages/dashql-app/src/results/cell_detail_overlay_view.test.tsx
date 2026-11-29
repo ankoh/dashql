@@ -4,7 +4,6 @@ import { EditorView } from '@codemirror/view';
 import { act } from '@akohn/dashql-react/testing/react_act';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import * as styles from '@akohn/dashql-react/components/query_result/cell_detail_overlay.module.css';
 import { DashQLCoreProvider } from '../host/core_provider.js';
 import { LoggerProvider } from '../host/logger_provider.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
@@ -68,16 +67,18 @@ describe('CellDetailOverlay', () => {
         return overlay;
     }
 
-    const modal = () => document.querySelector<HTMLElement>(`.${styles.modal}`);
+    const modal = () => document.querySelector<HTMLElement>('[data-testid="cell-detail"]');
+    const body = () => modal()!.querySelector<HTMLElement>('[data-testid="cell-detail-body"]')!;
+    const planError = () => body().querySelector('[data-testid="cell-detail-plan-error"]');
     const button = (label: string) => modal()!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-    const title = () => modal()!.querySelector(`.${styles.header_title}`)!.textContent;
+    const title = () => modal()!.querySelector('[data-testid="cell-detail-title"]')!.textContent;
     const formatButtons = () => Array.from(modal()!.querySelectorAll<HTMLButtonElement>(`[aria-label="Format mode"] button`));
     const formats = () => formatButtons().map(b => b.textContent);
     const selectedFormat = () => formatButtons().find(b => b.getAttribute('aria-current') === 'true')?.textContent ?? null;
     const selectFormat = (label: string) => act(() => formatButtons().find(b => b.textContent === label)!.click());
     /// The text of the CodeMirror view in the body
     const editorText = () => {
-        const editor = modal()!.querySelector<HTMLElement>(`.${styles.body} .cm-editor`);
+        const editor = body().querySelector<HTMLElement>('.cm-editor');
         return editor == null ? null : EditorView.findFromDOM(editor)!.state.doc.toString();
     };
     /// Wait until the CodeMirror view shows the text, it receives the text in an effect after it was created
@@ -144,8 +145,7 @@ describe('CellDetailOverlay', () => {
         await render(props({ formattedValue: '{"id": 7, "tags": ["a", "b"]}' }));
         expect(formats()).toEqual(['Raw', 'Structured']);
         expect(selectedFormat()).toBe('Structured');
-        expect(modal()!.querySelector(`.${styles.body}`)!.classList.contains(styles.body_padded)).toBe(true);
-        expect(modal()!.querySelector(`.${styles.structured_view}`)!.textContent).toContain('tags');
+        expect(body().textContent).toContain('tags');
         expect(editorText()).toBeNull();
 
         selectFormat('Raw');
@@ -184,13 +184,14 @@ describe('CellDetailOverlay', () => {
         await render(props({ formattedValue: PLAN }));
         expect(formats()).toEqual(['Raw', 'Structured', 'Plan']);
         expect(selectedFormat()).toBe('Plan');
-        const plan = () => modal()!.querySelector(`.${styles.plan_container}`);
-        await vi.waitFor(() => expect(plan()?.childElementCount).toBeGreaterThan(0));
-        expect(modal()!.querySelector(`.${styles.plan_error}`)).toBeNull();
+        // The viewport of the query profile
+        const plan = () => body().querySelector('[role="region"]');
+        await vi.waitFor(() => expect(plan()).not.toBeNull());
+        expect(planError()).toBeNull();
 
         selectFormat('Structured');
         expect(plan()).toBeNull();
-        expect(modal()!.querySelector(`.${styles.structured_view}`)!.textContent).toContain('tablescan');
+        expect(body().textContent).toContain('tablescan');
         root!.unmount();
         root = null;
 
@@ -198,7 +199,7 @@ describe('CellDetailOverlay', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
         await render(props({ formattedValue: '{"operator": 1}' }));
         expect(selectedFormat()).toBe('Plan');
-        await vi.waitFor(() => expect(modal()!.querySelector(`.${styles.plan_error}`)?.textContent).toBe('Could not render plan'));
+        await vi.waitFor(() => expect(planError()?.textContent).toBe('Could not render plan'));
         expect(warn).toHaveBeenCalled();
     });
 
