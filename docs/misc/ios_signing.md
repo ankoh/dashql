@@ -24,8 +24,8 @@ of the app to get its builds.
   `//packages/dashql-tauri:ios_package` (`scripts/package_ios.sh`): the bundle without an Xcode project, the icon
   compiled by actool, `ITSAppUsesNonExemptEncryption = false`, a `PrivacyInfo.xcprivacy`, signed for the App Store.
 - The build number (`CFBundleVersion`) has to grow per app. `main` takes the commit count, `dev` the run number of
-  `on_push_dev.yml`, since dev can move back to an older commit. `.<attempt>` follows, so a re-run of all jobs uploads
-  a build of its own.
+  `on_push_dev.yml`, since dev can move back to an older commit. A re-run appends `.<attempt>`, so it uploads a build of
+  its own above the first (`9865.2` above `9865`).
 - `testflight` of `.github/workflows/publish.yml` uploads the `.ipa` with `xcrun altool --upload-app` and the App
   Store Connect key of the `MACOS_STORE_*` secrets, only for the tip of the branch.
 
