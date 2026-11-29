@@ -21,11 +21,11 @@ tests rasterizes the SVGs into RGB PNGs with no alpha channel; Xcode's `actool` 
 for iPhone and iPad in `:app_icon_ios_sim`. The simulator launcher copies these resources into the app and merges the
 icon entries into its Info.plist before signing.
 
-`:app_icon_ios` and the desktop `:app_icon_icns` select DEV artwork only with `--define=dashql_channel=dev`.
-Unspecified, latest and stable channels use regular artwork. For example:
+The simulator app is DashQL and compiles the regular catalog. The packages of the Tauri host pick the DEV artwork
+by the channel of the version, as they pick the name DashQL Dev: `:icon_icns_dev` on macOS, the DEV catalog on iOS.
+The Electron packages use the regular `app_icons_mac.icns`. The tests:
 
 ```sh
-bazel run //packages/dashql-tauri:run_ios_sim --define=dashql_channel=dev
 bazel test //misc/logo-dashql-glyphs:app_icon_ios_test //misc/logo-dashql-glyphs:app_icon_ios_sim_test
 ```
 
@@ -34,5 +34,5 @@ catalog PNGs to `bazel-bin/misc/logo-dashql-glyphs/testflight_icon_{main,dev}.pn
 share the same SVG artwork. The device packager selects the edition by the channel of the version; its signing and
 TestFlight delivery are documented in `docs/misc/ios_signing.md`.
 
-The tests check the supplied glyph geometry, full-bleed colors, RGB PNG format, badge placement, selected channel,
-byte-for-byte matching TestFlight PNGs, compiled simulator resources and plist merge.
+The tests check the supplied glyph geometry, full-bleed colors, RGB PNG format, badge placement, byte-for-byte
+matching TestFlight PNGs, compiled simulator resources and plist merge.

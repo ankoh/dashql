@@ -4,8 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
-const [regular, dev, selected, macSource, macDevSource, iosSource, iosDevSource, mainPng, devPng, channel] = process.argv.slice(2);
-assert.equal(selected, channel === 'dev' ? dev : regular);
+const [regular, dev, macSource, macDevSource, iosSource, iosDevSource, mainPng, devPng] = process.argv.slice(2);
 
 const browser = await chromium.launch({ executablePath: path.resolve(process.env.DASHQL_BROWSER_EXECUTABLE) });
 try {

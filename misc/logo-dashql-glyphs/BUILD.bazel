@@ -11,30 +11,15 @@ filegroup(
     ],
 )
 
-# Only the dev channel carries the badge; latest is a regular DashQL release.
-config_setting(
-    name = "dev_channel",
-    define_values = {"dashql_channel": "dev"},
-)
-
+# The DEV-badged icon of DashQL Dev, the edition of the channel dev, which the macOS package of the Tauri host picks by
+# the channel of the version (packages/dashql-tauri/scripts/package_macos.sh)
 genrule(
     name = "icon_icns_dev",
     srcs = ["generate_icns.sh"] + glob(["app_icons_mac_dev.iconset/*.png"]),
     outs = ["app_icons_mac_dev.icns"],
     cmd = '/bin/bash "$(location generate_icns.sh)" "$$(dirname "$(location app_icons_mac_dev.iconset/icon_16x16.png)")" "$@"',
     target_compatible_with = ["@platforms//os:macos"],
-)
-
-alias(
-    name = "app_icon_icns",
-    actual = select({
-        ":dev_channel": ":icon_icns_dev",
-        "//conditions:default": ":icon_icns_source",
-    }),
-    visibility = [
-        "//packages/dashql-native:__pkg__",
-        "//packages/dashql-tauri:__pkg__",
-    ],
+    visibility = ["//packages/dashql-tauri:__pkg__"],
 )
 
 sh_test(
@@ -42,12 +27,13 @@ sh_test(
     size = "small",
     srcs = ["app_icon_test.sh"],
     args = [
-        "$(location :app_icon_icns)",
-    ] + select({
-        ":dev_channel": ["app_icons_mac_dev.icns"],
-        "//conditions:default": ["app_icons_mac.icns"],
-    }),
-    data = [":app_icon_icns"],
+        "$(location :icon_icns_source)",
+        "$(location :icon_icns_dev)",
+    ],
+    data = [
+        ":icon_icns_dev",
+        ":icon_icns_source",
+    ],
     target_compatible_with = ["@platforms//os:macos"],
 )
 
@@ -103,23 +89,16 @@ js_binary(
     for suffix in ["", "_dev"]
 ]
 
-alias(
-    name = "app_icon_ios",
-    actual = select({
-        ":dev_channel": ":icon_ios_catalog_dev",
-        "//conditions:default": ":icon_ios_catalog",
-    }),
-)
-
-# Compile on the Mac for the simulator; actool emits the icon resources and the plist entries that name them.
+# Compile on the Mac for the simulator, whose app is DashQL (packages/dashql-tauri/scripts/ios_sim.sh); actool emits
+# the icon resources and the plist entries that name them.
 genrule(
     name = "app_icon_ios_sim",
     srcs = [
-        ":app_icon_ios",
+        ":icon_ios_catalog",
         "compile_ios_icons.sh",
     ],
     outs = ["app_icon_ios_sim.tar"],
-    cmd = '/bin/bash "$(location compile_ios_icons.sh)" "$(location :app_icon_ios)" "$@"',
+    cmd = '/bin/bash "$(location compile_ios_icons.sh)" "$(location :icon_ios_catalog)" "$@"',
     target_compatible_with = ["@platforms//os:macos"],
     visibility = ["//packages/dashql-tauri:__pkg__"],
 )
@@ -131,21 +110,16 @@ js_test(
     args = [
         "$(rootpath :icon_ios_catalog)",
         "$(rootpath :icon_ios_catalog_dev)",
-        "$(rootpath :app_icon_ios)",
         "$(rootpath app_icons_mac_512.svg)",
         "$(rootpath app_icons_mac_dev_512.svg)",
         "$(rootpath app_icons_ios_1024.svg)",
         "$(rootpath app_icons_ios_dev_1024.svg)",
         "$(rootpath :icon_ios_main)",
         "$(rootpath :icon_ios_dev)",
-    ] + select({
-        ":dev_channel": ["dev"],
-        "//conditions:default": ["regular"],
-    }),
+    ],
     data = [
         ":icon_ios_catalog",
         ":icon_ios_catalog_dev",
-        ":app_icon_ios",
         ":icon_ios_main",
         ":icon_ios_dev",
         "app_icons_mac_512.svg",

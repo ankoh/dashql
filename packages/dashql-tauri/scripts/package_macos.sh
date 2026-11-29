@@ -5,8 +5,8 @@
 #
 # - DashQL.app: the binary of both architectures (lipo in BUILD.bazel), the Info.plist with the version (DashQLVersion,
 #   src/system.rs) and the scheme `dashql`, the renderer, the icon, the `dashql` command of the agents. A version of the
-#   channel dev is DashQL Dev.app instead (src/edition.rs): the bundle `app.dashql.dev` and the scheme `dashql-dev`,
-#   an app of its own beside DashQL.
+#   channel dev is DashQL Dev.app instead (src/edition.rs): the bundle `app.dashql.dev`, the scheme `dashql-dev` and the
+#   DEV-badged icon, an app of its own beside DashQL.
 # - Signed with the Developer ID of CSC_NAME and notarized with APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER,
 #   as the Electron package (docs/misc/build_signing.md). Without CSC_NAME it is signed ad hoc and not notarized.
 # - DashQL-<version>-universal.dmg to download, .zip for Squirrel.Mac (the handoff from Electron, phase 3) and
@@ -17,12 +17,13 @@ set -euo pipefail
 
 RUNFILES_ROOT="${RUNFILES_DIR:-$0.runfiles}"
 WORKSPACE_ROOT="${RUNFILES_ROOT}/_main"
-USAGE="usage: package_macos.sh <universal app> <rlocation of version.env> <universal dashql> <sign_update> <icon>"
+USAGE="usage: package_macos.sh <universal app> <rlocation of version.env> <universal dashql> <sign_update> <icon> <icon of dev>"
 APP_BINARY="${1:?${USAGE}}"
 VERSION_ENV="${RUNFILES_ROOT}/${2:?${USAGE}}"
 DASHQL_CLI="${3:?${USAGE}}"
 SIGN_UPDATE="${4:?${USAGE}}"
-ICON="${5:?${USAGE}}"
+ICON_MAIN="${5:?${USAGE}}"
+ICON_DEV="${6:?${USAGE}}"
 # The entry of the feed, FEED_TARGET of src/updates.rs
 FEED_TARGET="darwin-universal"
 
@@ -45,10 +46,12 @@ if [[ "${CHANNEL}" == "dev" ]]; then
     APP_NAME="DashQL Dev"
     BUNDLE_ID="app.dashql.dev"
     URL_SCHEME="dashql-dev"
+    ICON="${ICON_DEV}"
 else
     APP_NAME="DashQL"
     BUNDLE_ID="app.dashql"
     URL_SCHEME="dashql"
+    ICON="${ICON_MAIN}"
 fi
 NAME="DashQL-${VERSION}-universal"
 

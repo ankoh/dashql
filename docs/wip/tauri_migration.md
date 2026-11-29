@@ -104,8 +104,8 @@ Rules of the work:
   and iOS doesn't zoom into a focused editor. Xcode 27 has no Simulator.app;
   its simulators show in DeviceHub.app.
   The simulator bundle includes `AppIcon`: full-bleed iOS artwork derived from the macOS SVGs in
-  `misc/logo-dashql-glyphs`, rasterized with the pinned browser and compiled with `actool` for iPhone and iPad. Only
-  `--define=dashql_channel=dev` selects the DEV badge; latest, stable and the default use regular artwork.
+  `misc/logo-dashql-glyphs`, rasterized with the pinned browser and compiled with `actool` for iPhone and iPad. The
+  simulator app is DashQL with the regular artwork; the device package takes the DEV badge for a version of dev.
 
 ## Why, in short
 

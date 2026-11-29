@@ -154,12 +154,12 @@ delete.
 - The fuse `runAsNode` is off (`electronFuses` of `electron-builder.yml`).
 - Only macOS is packaged.
 
-Both desktop packagers use `//misc/logo-dashql-glyphs:app_icon_icns`. It selects the existing `app_icons_mac.icns`
-for latest, stable and builds without a channel. `--define=dashql_channel=dev` selects the DEV-badged icon, generated
-from `app_icons_mac_dev.iconset` with macOS `iconutil`, after normalizing build copies to their named pixel sizes
-(some design exports round a pixel outward). CI passes the channel from `npm_tag` when packaging both
-Electron architectures and Tauri; a `-dev.*` version on latest does not select the DEV icon. Tauri's embedded window
-icon stays the regular PNG of `app_icons_mac.iconset`; the macOS application icon comes from the packaged `.icns`.
+The Electron packages use `app_icons_mac.icns` (`//misc/logo-dashql-glyphs:icon_icns_source`): Electron has no
+channel dev. The macOS package of Tauri picks the icon by the channel of the version, as the name and the bundle id:
+DashQL Dev gets the DEV-badged icon (`:icon_icns_dev`), generated from `app_icons_mac_dev.iconset` with macOS
+`iconutil`, after normalizing build copies to their named pixel sizes (some design exports round a pixel outward).
+Tauri's embedded window icon is the regular PNG of `app_icons_mac.iconset`; the macOS application icon comes from the
+packaged `.icns`.
 
 ## Signing and Notarization
 
