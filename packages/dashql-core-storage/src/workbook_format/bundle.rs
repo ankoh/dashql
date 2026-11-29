@@ -374,48 +374,24 @@ pub fn filter_invalid_workbook_catalogs(
     (filtered, invalid)
 }
 
-/// The options of a write of a bundle
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct WorkbookBundleWriteOptions {
-    /// The id of the written workbook, the id of the bundle without one
-    pub target_workbook_id: Option<String>,
-    /// The target didn't exist before the write, a failed write may remove it
-    pub target_is_fresh: bool,
-}
-
-/// What the host writes for a bundle, in order: the workbook file, the scripts of the bundle, its attachments. If a
-/// write fails and `rollback_on_failure` is set, the host deletes the workbook and keeps the error of the write.
-#[derive(Debug, Clone, PartialEq)]
-pub struct WorkbookBundleWrite {
-    /// The id of the written workbook
-    pub workbook_id: String,
-    /// The workbook file
-    pub workbook: WorkbookData,
-    /// Delete the workbook when a write fails
-    pub rollback_on_failure: bool,
-}
-
-/// Check a bundle and prepare its write. Nothing is written for a bundle that fails.
+/// Check a bundle and prepare its write as workbook `target`: the workbook file that the host writes, then the scripts
+/// of the bundle and its attachments. Nothing is written for a bundle that fails.
 pub fn prepare_workbook_bundle_write<B>(
     bundle: &WorkbookBundle<B>,
     backend: StorageType,
-    options: &WorkbookBundleWriteOptions,
-) -> Result<WorkbookBundleWrite> {
+    target: &str,
+) -> Result<WorkbookData> {
     if let Err(error) = validate_workbook_data(&bundle.workbook) {
         return Err(Error::invalid_argument(format!("Invalid source workbook: {}", error.describe())));
     }
-    let workbook_id = options.target_workbook_id.clone().unwrap_or_else(|| bundle.workbook.workbook_id.clone());
-    if !is_valid_uuid(&workbook_id) {
-        return Err(Error::invalid_argument(format!("Invalid target workbook id: {workbook_id}")));
-    }
-    if options.target_is_fresh && options.target_workbook_id.is_none() {
-        return Err(Error::invalid_argument("targetIsFresh requires an explicit targetWorkbookId"));
+    if !is_valid_uuid(target) {
+        return Err(Error::invalid_argument(format!("Invalid target workbook id: {target}")));
     }
     check_workbook_bundle(bundle, "Invalid source workbook")?;
     let names: Vec<String> = bundle.scripts.iter().map(|script| script.name.clone()).collect();
     let data_names: Vec<String> = bundle.data.iter().map(|file| file.name.clone()).collect();
     let mut workbook = WorkbookData {
-        workbook_id: workbook_id.clone(),
+        workbook_id: target.to_string(),
         scripts: reconcile_workbook_scripts(&bundle.workbook.scripts, &names, first_connection_id(&bundle.workbook))
             .scripts,
         attachments: workbook_attachments(&data_names),
@@ -427,7 +403,7 @@ pub fn prepare_workbook_bundle_write<B>(
         workbook.storage_type = None;
         workbook.native_path = None;
     }
-    Ok(WorkbookBundleWrite { workbook_id, workbook, rollback_on_failure: options.target_is_fresh })
+    Ok(workbook)
 }
 
 /// The catalog files that seed a connection from a bundle, as (file name, text). A connection that has a catalog

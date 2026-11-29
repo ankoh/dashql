@@ -29,7 +29,7 @@ use dashql_core_storage::workbook_format::bundle::{
     assemble_workbook_bundle, catalog_seed_files, check_workbook_bundle, describe_workbook_bundle_difference,
     filter_invalid_workbook_catalogs, prepare_workbook_bundle_write, read_workbook_bundle, read_workbook_bundle_head,
     reconcile_stored_workbook_files, rename_bundle_catalogs, DataFileData, ScriptData, WorkbookBundle,
-    WorkbookBundleResult, WorkbookBundleWriteOptions,
+    WorkbookBundleResult,
 };
 use dashql_core_storage::workbook_format::connection_import::{
     apply_connection_import_plan, connection_refs_changed, plan_connection_import, ConnectionImportChoice,
@@ -743,7 +743,7 @@ impl Imports {
         };
         let files = HostFiles::new(self.platform.clone());
         let bundle = read_stored_bundle(&self.platform, writer.storage.stamps(), &files, &workbook_id, false).await?;
-        writer.write_bundle(&bundle, &workbook_id, false, false).await?;
+        writer.write_bundle(&bundle, &workbook_id, false).await?;
         if let Err(error) = writer.verify(&bundle, &workbook_id).await {
             return Err(HostError::new(format!("{}, the workbook keeps its files in OPFS", error.message())));
         }
@@ -1252,42 +1252,31 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// Write a bundle as workbook `target`: the workbook file, the scripts, the attachments. A write of a fresh target
-    /// deletes the target when it fails.
+    /// Write a bundle as workbook `target`: the workbook file, the scripts, the attachments. The callers delete a
+    /// target that was new when the write fails.
     async fn write_bundle(
         &self,
         bundle: &WorkbookBundle<HostFile>,
         target: &str,
-        fresh: bool,
         report: bool,
     ) -> Result<(), HostError> {
-        let options =
-            WorkbookBundleWriteOptions { target_workbook_id: Some(target.to_string()), target_is_fresh: fresh };
-        let write = prepare_workbook_bundle_write(bundle, StorageType::Opfs, &options).map_err(format_error)?;
-        let written = async {
-            let workbook = JsonValue(write.workbook.to_json()).to_js().map_err(|e| HostError::new(e.to_string()))?;
-            self.storage("saveWorkbook", &[text(&write.workbook_id), workbook]).await?;
-            if report {
-                self.steps.report("scripts", None);
-            }
-            for script in &bundle.scripts {
-                self.storage("saveScript", &[text(&write.workbook_id), text(&script.name), text(&script.sql)]).await?;
-            }
-            if report {
-                self.steps.report("attachments", None);
-            }
-            for file in &bundle.data {
-                let content = self.platform.handle(file.bytes.handle);
-                self.storage("saveDataFile", &[text(&write.workbook_id), text(&file.name), content]).await?;
-            }
-            Ok::<(), HostError>(())
+        let workbook = prepare_workbook_bundle_write(bundle, StorageType::Opfs, target).map_err(format_error)?;
+        let workbook = JsonValue(workbook.to_json()).to_js().map_err(|e| HostError::new(e.to_string()))?;
+        self.storage("saveWorkbook", &[text(target), workbook]).await?;
+        if report {
+            self.steps.report("scripts", None);
         }
-        .await;
-        if written.is_err() && write.rollback_on_failure {
-            // The error of the write is kept when the rollback fails as well
-            let _ = self.storage("deleteWorkbook", &[text(&write.workbook_id)]).await;
+        for script in &bundle.scripts {
+            self.storage("saveScript", &[text(target), text(&script.name), text(&script.sql)]).await?;
         }
-        written
+        if report {
+            self.steps.report("attachments", None);
+        }
+        for file in &bundle.data {
+            let content = self.platform.handle(file.bytes.handle);
+            self.storage("saveDataFile", &[text(target), text(&file.name), content]).await?;
+        }
+        Ok(())
     }
 
     /// Verify that the storage holds the scripts, the attachments (by their sizes) and the workbook file of a bundle
@@ -1373,7 +1362,7 @@ impl Writer<'_> {
             )));
         }
         let written = async {
-            self.write_bundle(bundle, target, true, true).await?;
+            self.write_bundle(bundle, target, true).await?;
             self.verify(bundle, target).await
         }
         .await;
@@ -1417,7 +1406,7 @@ impl Writer<'_> {
         let mut copied = false;
         let mut swapped = false;
         let replaced = async {
-            self.write_bundle(bundle, &staging, true, false).await?;
+            self.write_bundle(bundle, &staging, false).await?;
             self.verify(bundle, &staging).await?;
             if !old_native {
                 copied = true;
@@ -1428,7 +1417,7 @@ impl Writer<'_> {
             self.storage("upsertWorkbookEntry", &[entry]).await?;
             swapped = true;
             self.storage("deleteWorkbookFiles", &[text(target)]).await?;
-            self.write_bundle(bundle, target, false, false).await?;
+            self.write_bundle(bundle, target, false).await?;
             self.verify(bundle, target).await
         }
         .await;

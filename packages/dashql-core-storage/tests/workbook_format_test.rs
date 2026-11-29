@@ -793,28 +793,24 @@ fn prepares_the_write_of_a_bundle() {
         vec![DataFileData { name: "d.parquet".into(), bytes: vec![1] }],
     );
     let target = "99999999-8888-4777-8666-555555555555";
-    let options = WorkbookBundleWriteOptions { target_workbook_id: Some(target.into()), target_is_fresh: true };
-    let write = prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &options).unwrap();
-    assert_eq!(write.workbook_id, target);
-    assert_eq!(write.workbook.workbook_id, target);
-    assert_eq!(write.workbook.name.as_deref(), Some(" Sales "));
-    assert_eq!(write.workbook.workbook_path, None);
-    assert!(write.rollback_on_failure);
-    assert_eq!(write.workbook.scripts, vec![script("01_query.sql", TEST_CONNECTION_ID)]);
-    let fresh_without_target = WorkbookBundleWriteOptions { target_is_fresh: true, ..Default::default() };
-    assert!(prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &fresh_without_target)
+    let workbook = prepare_workbook_bundle_write(&bundle, StorageType::Opfs, target).unwrap();
+    assert_eq!(workbook.workbook_id, target);
+    assert_eq!(workbook.name.as_deref(), Some(" Sales "));
+    assert_eq!(workbook.workbook_path, None);
+    assert_eq!(workbook.scripts, vec![script("01_query.sql", TEST_CONNECTION_ID)]);
+    assert!(prepare_workbook_bundle_write(&bundle, StorageType::Opfs, "x")
         .unwrap_err()
         .message
-        .contains("targetIsFresh"));
+        .contains("Invalid target workbook id"));
     let mut v1 = bundle.clone();
     v1.workbook.format_version = 1;
-    assert!(prepare_workbook_bundle_write(&v1, StorageType::Opfs, &options)
+    assert!(prepare_workbook_bundle_write(&v1, StorageType::Opfs, target)
         .unwrap_err()
         .message
         .contains("Unsupported workbook format version"));
     let mut csv = bundle.clone();
     csv.data[0].name = "x.csv".into();
-    assert!(prepare_workbook_bundle_write(&csv, StorageType::Opfs, &options).is_err());
+    assert!(prepare_workbook_bundle_write(&csv, StorageType::Opfs, target).is_err());
 }
 
 #[test]
@@ -1286,26 +1282,26 @@ fn rejects_file_names_of_the_rows_that_could_escape_their_folder_or_collide() {
 
 #[test]
 fn checks_the_file_names_of_a_bundle_before_it_is_written() {
-    let options = WorkbookBundleWriteOptions::default();
+    let target = tables_bundle().workbook.workbook_id;
     for name in ["../x.sql", "a/b.sql", "x.txt", "dashql-draft.sql", "/x.sql", "..\\x.sql"] {
         let mut bundle = tables_bundle();
         bundle.scripts[0].name = name.into();
-        let error = prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &options).unwrap_err();
+        let error = prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &target).unwrap_err();
         assert!(error.message.contains("invalid script name"), "{name}: {}", error.message);
     }
     let mut bundle = tables_bundle();
     bundle.scripts[0].name = "A.sql".into();
-    assert!(prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &options)
+    assert!(prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &target)
         .unwrap_err()
         .message
         .contains("duplicate script a.sql"));
     let mut bundle = tables_bundle();
     bundle.catalogs[0].connection_id = "../escape".into();
-    assert!(prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &options)
+    assert!(prepare_workbook_bundle_write(&bundle, StorageType::Opfs, &target)
         .unwrap_err()
         .message
         .contains("invalid connection id"));
-    assert!(prepare_workbook_bundle_write(&tables_bundle(), StorageType::Opfs, &options).is_ok());
+    assert!(prepare_workbook_bundle_write(&tables_bundle(), StorageType::Opfs, &target).is_ok());
 }
 
 #[test]
