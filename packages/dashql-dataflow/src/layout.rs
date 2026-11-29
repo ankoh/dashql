@@ -308,20 +308,36 @@ pub fn compute_dense_dataflow_layout_with_routes(
 ) -> (Vec<DataflowBoxGeometry>, Vec<DataflowEdgeRoute>) {
     let mut geometry: Vec<DataflowBoxGeometry> = boxes.iter().map(|b| tile_geometry(b, config)).collect();
     let edges = box_edges(edges, boxes.len());
+    let rows = (config.dense_columns, config.dense_box_gap);
+    let routes = arrange_from_scratch(boxes, &edges, config, &mut geometry, Mode::Dense, config.dense_layer_gap, rows);
+    (geometry, routes)
+}
+
+/// ELK arranges the connected boxes from scratch, the boxes without edges go into rows of `per_row`, `gap` apart,
+/// `below` under the connected boxes
+fn arrange_from_scratch(
+    boxes: &[DataflowLayoutBox],
+    edges: &[DataflowLayoutEdge],
+    config: &DataflowLayoutConfig,
+    geometry: &mut [DataflowBoxGeometry],
+    mode: Mode,
+    below: f64,
+    (per_row, gap): (usize, f64),
+) -> Vec<DataflowEdgeRoute> {
     let count = geometry.len();
     let linked: BTreeSet<usize> = edges.iter().flat_map(|e| [e.from_box as usize, e.to_box as usize]).collect();
     let connected: Vec<usize> = (0..count).filter(|b| linked.contains(b)).collect();
     let routes = if connected.is_empty() {
         Vec::new()
     } else {
-        elk(boxes, &edges, config, &mut geometry, &connected, &vec![None; count], Mode::Dense)
+        elk(boxes, edges, config, geometry, &connected, &vec![None; count], mode)
     };
-    let left = geometry_of(&geometry, &connected).map(|g| g.x).fold(f64::INFINITY, f64::min);
-    let bottom = geometry_of(&geometry, &connected).map(|g| g.y + g.height).fold(f64::NEG_INFINITY, f64::max);
-    let corner = if left.is_finite() { (left, bottom + config.dense_layer_gap) } else { (0.0, 0.0) };
+    let left = geometry_of(geometry, &connected).map(|g| g.x).fold(f64::INFINITY, f64::min);
+    let bottom = geometry_of(geometry, &connected).map(|g| g.y + g.height).fold(f64::NEG_INFINITY, f64::max);
+    let corner = if left.is_finite() { (left, bottom + below) } else { (0.0, 0.0) };
     let isolated: Vec<usize> = (0..count).filter(|b| !linked.contains(b)).collect();
-    place_in_rows(&isolated, corner, (config.dense_columns, config.dense_box_gap), &mut geometry);
-    (geometry, routes)
+    place_in_rows(&isolated, corner, (per_row, gap), geometry);
+    routes
 }
 
 /// The tiles that fit side by side into a width of the canvas, at least one
@@ -417,25 +433,14 @@ fn arrange(
     config: &DataflowLayoutConfig,
     geometry: &mut [DataflowBoxGeometry],
 ) -> Vec<DataflowEdgeRoute> {
+    if !boxes.iter().any(|b| b.hint.is_some()) {
+        let rows = (config.isolated_per_row, config.box_gap);
+        return arrange_from_scratch(boxes, edges, config, geometry, Mode::Arrange, config.box_gap * 2.0, rows);
+    }
     let count = geometry.len();
     let hint = |b: usize| boxes.get(b).and_then(|x| x.hint);
     let dropped = |b: usize| boxes.get(b).is_some_and(|x| x.dropped);
     let linked: BTreeSet<usize> = edges.iter().flat_map(|e| [e.from_box as usize, e.to_box as usize]).collect();
-    if !boxes.iter().any(|b| b.hint.is_some()) {
-        // ELK packs the connected boxes, the boxes without edges go into rows below them
-        let connected: Vec<usize> = (0..count).filter(|b| linked.contains(b)).collect();
-        let routes = if connected.is_empty() {
-            Vec::new()
-        } else {
-            elk(boxes, edges, config, geometry, &connected, &vec![None; count], Mode::Arrange)
-        };
-        let left = geometry_of(geometry, &connected).map(|g| g.x).fold(f64::INFINITY, f64::min);
-        let bottom = geometry_of(geometry, &connected).map(|g| g.y + g.height).fold(f64::NEG_INFINITY, f64::max);
-        let corner = if left.is_finite() { (left, bottom + config.box_gap * 2.0) } else { (0.0, 0.0) };
-        let isolated: Vec<usize> = (0..count).filter(|b| !linked.contains(b)).collect();
-        place_in_rows(&isolated, corner, (config.isolated_per_row, config.box_gap), geometry);
-        return routes;
-    }
     // Interactive: every connected part on its own, so that moving a box in one part leaves the others alone
     let mut routes = Vec::new();
     let mut fresh: Vec<Vec<usize>> = Vec::new();

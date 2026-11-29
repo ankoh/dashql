@@ -175,8 +175,8 @@ impl DataflowLayout {
     /// tiles as fit the width of the canvas (`layout::dense_columns_for_width`), as many as the config says without a
     /// positive width.
     #[wasm_bindgen(js_name = setDense)]
-    pub fn set_dense(&mut self, dense: bool, width: f64) {
-        self.dense = dense;
+    pub fn set_dense(&mut self, width: f64) {
+        self.dense = true;
         if width > 0.0 {
             self.config.dense_columns = dashql_dataflow::layout::dense_columns_for_width(width, &self.config);
         }

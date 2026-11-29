@@ -190,7 +190,7 @@ export class DashQLDataflow {
     private layOut(boxes: DataflowLayoutBox[], edges: DataflowLayoutEdge[], options: DataflowLayoutOptions): { boxes: DataflowBoxGeometry[]; routes: DataflowLayoutRoute[] } {
         const layout = new this.bindings.DataflowLayout();
         try {
-            if (options.dense) layout.setDense(true, options.width ?? 0);
+            if (options.dense) layout.setDense(options.width ?? 0);
             for (const box of boxes) {
                 layout.addBox(
                     box.statements,
