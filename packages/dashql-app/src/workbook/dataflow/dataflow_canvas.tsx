@@ -179,8 +179,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     // Is the canvas zoomed out so far that the boxes are drawn as tiles?
     const [zoomedOut, setZoomedOut] = React.useState(false);
     const tiled = dense || zoomedOut;
-    // Is the sheet of the selection open (a tap on a tile of the dense layout opens it), and the script whose result
-    // shows over the page
+    // Is the sheet of the selection open (a tap on a tile opens it), and the script whose result shows over the page
     const [sheetOpen, setSheetOpen] = React.useState(false);
     const [resultOf, setResultOf] = React.useState<number | null>(null);
 
@@ -472,9 +471,13 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         if (drag != null && drag.pointerId === event.pointerId) {
             dragRef.current = null;
             setDrag(null);
-            // A release without a move selects the box
-            if (commit && drag.position == null) setSelection({ node: drag.node, statementId: null });
-            else if (commit) commitLayout({ node: drag.node, position: drag.position, size: null });
+            // A release without a move selects the box, a tap on a tile also opens the sheet of the selection
+            if (commit && drag.position == null) {
+                setSelection({ node: drag.node, statementId: null });
+                if (tiled) setSheetOpen(true);
+            } else if (commit) {
+                commitLayout({ node: drag.node, position: drag.position, size: null });
+            }
         }
         const resize = resizeRef.current;
         if (resize != null && resize.pointerId === event.pointerId) {
@@ -622,11 +625,11 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     );
     // The inputs as the feed and the dashboard show them, with their warnings
     const workbookInputs = derived?.inputs ?? NO_INPUTS;
-    // A tap on a tile selects it, on the dense layout it also opens the sheet of the selection. The sheet is modal, the
-    // selection changes only from within it while it is open.
+    // A tap on a tile selects it and opens the sheet of the selection, on a narrow canvas and on a zoomed out one. The
+    // sheet is modal, the selection changes only from within it while it is open.
     const selectTile = (node: DataflowNode) => {
         setSelection({ node, statementId: null });
-        if (dense) setSheetOpen(true);
+        setSheetOpen(true);
     };
     const sheetNode = selection?.node ?? null;
     return (
@@ -820,7 +823,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                 <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Zoom out" onClick={() => zoomBy(0.8)}><ZoomOutIcon size={12} /></IconButton>
                 <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Fit dataflow" onClick={() => fit(true)}><FitIcon size={12} /></IconButton>
             </ButtonGroup>
-            {dense && sheetOpen && sheetNode != null && (
+            {tiled && sheetOpen && sheetNode != null && (
                 <DataflowSheet
                     node={sheetNode}
                     scene={scene}

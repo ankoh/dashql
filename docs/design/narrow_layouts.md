@@ -137,8 +137,8 @@ text stays 12px on the screen, and a tile renders no rows or renderers. A canvas
 not the window's) shows the dense layout of `dashql-dataflow`: tiles of one size from top to bottom, rows of at most as
 many tiles as fit the width, fitted at a scale of at least 0.75. The dense layout ignores the `@flow` positions and
 never writes them. A tap or click on a box focuses its lineage on every width: what it reads and what reads it, through
-other boxes too, in the accent color, with the rest faded. On a compact canvas the tap also opens a sheet with the
-status, the boxes it reads and that read it (a tap moves there), and Edit, Run and Result. The editor dialog of a
+other boxes too, in the accent color, with the rest faded. A tap on a tile, of a compact canvas or of a zoomed out one,
+also opens a sheet with the status, the boxes it reads and that read it (a tap moves there), and Edit, Run and Result. The editor dialog of a
 script fills a compact window, as does any expanded overlay. The settings of a connection, anchored to its button on a wider window,
 fill a compact window the same way (`ConnectionSettingsOverlay`): their form stacks its fields in one column, an
 argument of Hyper with its value below its name. `dataflow.md` describes the layout and the canvas.

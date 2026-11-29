@@ -234,6 +234,14 @@ describe('DataflowCanvas', () => {
         const scale = Number(container.querySelector<HTMLElement>('[data-dataflow-scene]')!.style.getPropertyValue('--dataflow_zoom'));
         expect(scale).toBeLessThan(0.6);
         expect(Number.parseFloat(getComputedStyle(tile.querySelector('text')!).fontSize)).toBeCloseTo(12 / scale, 0);
+        // A tap on a tile selects it and opens its sheet, like on a narrow canvas
+        const pointer = (type: string) => new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+        act(() => { tile.dispatchEvent(pointer('pointerdown')); });
+        act(() => { tile.dispatchEvent(pointer('pointerup')); });
+        expect(tile.getAttribute('data-selected')).toBe('true');
+        expect(document.querySelector('[data-testid="dataflow-node-sheet"]')!.textContent).toContain('schema');
+        act(() => document.querySelector<HTMLButtonElement>('[data-testid="sheet-close"]')!.click());
+        expect(document.querySelector('[data-testid="dataflow-node-sheet"]')).toBeNull();
         wheel(-200);
         expect(container.querySelector('[data-dataflow-tiles]')).toBeNull();
         expect(box('report.sql')).not.toBeNull();
@@ -297,7 +305,7 @@ describe('DataflowCanvas', () => {
         expect(sheet()).toBeNull();
     });
 
-    it('shows no sheet on a wide canvas, a click on a box focuses its lineage', () => {
+    it('shows no sheet for a click on a box, it focuses the lineage of the box', () => {
         render();
         drag('report.sql', 0, 0);
         expect(box('report.sql').getAttribute('data-selected')).toBe('true');

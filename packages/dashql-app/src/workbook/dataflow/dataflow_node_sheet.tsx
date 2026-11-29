@@ -6,8 +6,9 @@ import type { DataflowNode } from './dataflow_scene.js';
 import type { DataflowTileStatus } from './dataflow_tile.js';
 import * as styles from './dataflow_node_sheet.module.css';
 
-// The sheet of a tapped box of a narrow dataflow canvas (docs/design/dataflow.md): what the box is, what it reads and
-// what reads it, and what can be done with it. A tap on a neighbor moves the selection and the sheet there.
+// The sheet of a tapped tile of the dataflow canvas, narrow or zoomed out (docs/design/dataflow.md): what the box is,
+// what it reads and what reads it, and what can be done with it. A tap on a neighbor moves the selection and the sheet
+// there.
 
 /// The words of a status
 const STATUS_TEXT: Record<DataflowTileStatus, string> = {
