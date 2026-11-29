@@ -1,14 +1,25 @@
 name: 'Setup Ubuntu mirror'
-description: 'Replace unstable Azure Ubuntu package mirrors with the Ubuntu archive'
+description: 'Fall back from the Azure Ubuntu mirror to the Ubuntu archive and kernel.org'
 
 runs:
   using: 'composite'
   steps:
-    - name: Switch off unstable Azure Ubuntu mirror
+    - name: Fall back from the Azure Ubuntu mirror
       shell: bash
       run: |
+        # apt fails over between the entries of the mirror list, in the order of their
+        # priority. The Azure mirror is the closest but has been stuck before, the Ubuntu
+        # archive has been unreachable from the runners, kernel.org depends on neither.
+        if [[ -f /etc/apt/apt-mirrors.txt ]]; then
+          printf '%s\tpriority:%s\n' \
+            http://azure.archive.ubuntu.com/ubuntu/ 1 \
+            https://archive.ubuntu.com/ubuntu/ 2 \
+            https://mirrors.edge.kernel.org/ubuntu/ 3 \
+            | sudo tee /etc/apt/apt-mirrors.txt
+        fi
+
+        # Sources that name a mirror directly have no failover, they get the archive.
         for source in \
-          /etc/apt/apt-mirrors.txt \
           /etc/apt/sources.list \
           /etc/apt/sources.list.d/*.list \
           /etc/apt/sources.list.d/*.sources; do
@@ -20,7 +31,7 @@ runs:
         done
 
         if sudo grep -R -E 'https?://azure\.archive\.ubuntu\.com/ubuntu/' \
-          /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
+          /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
           echo 'Azure Ubuntu mirror is still configured' >&2
           exit 1
         fi
