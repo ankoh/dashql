@@ -592,6 +592,13 @@ impl ScriptSession {
         self.inner.borrow().catalog_entry_id()
     }
 
+    /// The packed `SessionInputs` of the script as the only script of a session (`session_inputs`), none if its
+    /// analysis lags behind its text
+    #[wasm_bindgen(js_name = collectInputs)]
+    pub fn collect_inputs(&self) -> Vec<u8> {
+        pack_inputs(&[self.inner.borrow().script()])
+    }
+
     pub fn text(&self) -> String {
         self.inner.borrow().text()
     }
@@ -1165,165 +1172,6 @@ impl WorkbookScriptSession {
     }
 }
 
-/// A request to plan the scripts of a session across connections (`planner::SessionPlanRequest`)
-#[wasm_bindgen]
-pub struct SessionPlanRequest {
-    /// The connections: the host id, whether it is the LOCAL connection, its catalog, its formatting dialect and
-    /// the database and schema of relations without those names
-    connections: Vec<(String, bool, SharedCatalog, u8, String, String)>,
-    /// The scripts in session order: the name, the connection index, the session and the name of the file of a
-    /// materialized result
-    scripts: Vec<(String, u32, Rc<RefCell<CoreScriptSession>>, Option<String>)>,
-    /// The target scripts, the whole session if absent
-    targets: Option<Vec<u32>>,
-    /// The scripts whose materialized results the host provides
-    materialized: Vec<u32>,
-    /// The directory the host mounts materialized results in
-    mount_prefix: String,
-    /// The attachments: the name, the file name, the stamp of the file and its columns if the host read them
-    attachments: Vec<(String, String, String, Option<Vec<std::sync::Arc<str>>>)>,
-    /// The directory the host mounts the attachments in
-    attachment_prefix: String,
-}
-
-#[wasm_bindgen]
-impl SessionPlanRequest {
-    #[wasm_bindgen(constructor)]
-    pub fn new() -> SessionPlanRequest {
-        SessionPlanRequest {
-            connections: Vec::new(),
-            scripts: Vec::new(),
-            targets: None,
-            materialized: Vec::new(),
-            mount_prefix: String::new(),
-            attachments: Vec::new(),
-            attachment_prefix: String::new(),
-        }
-    }
-
-    /// Add a connection, returns its index
-    #[wasm_bindgen(js_name = addConnection)]
-    pub fn add_connection(
-        &mut self,
-        id: String,
-        local: bool,
-        catalog: &Catalog,
-        dialect: u8,
-        default_database: String,
-        default_schema: String,
-    ) -> u32 {
-        self.connections.push((id, local, catalog.inner.clone(), dialect, default_database, default_schema));
-        (self.connections.len() - 1) as u32
-    }
-
-    /// Add a script in session order, returns its index. A materialized result of the script is written to
-    /// `materialization_file` below the mount prefix, `s<index>.parquet` if absent.
-    #[wasm_bindgen(js_name = addScript)]
-    pub fn add_script(
-        &mut self,
-        name: String,
-        connection: u32,
-        session: &ScriptSession,
-        materialization_file: Option<String>,
-    ) -> u32 {
-        self.scripts.push((name, connection, session.inner.clone(), materialization_file));
-        (self.scripts.len() - 1) as u32
-    }
-
-    /// Add an attachment, a Parquet file of the session that the table parameter `:name` reads, returns its index. The
-    /// stamp changes when the file changes, e.g. its size and modification time. The columns are absent if the host
-    /// didn't read them yet.
-    #[wasm_bindgen(js_name = addAttachment)]
-    pub fn add_attachment(&mut self, name: String, file: String, stamp: String, columns: Option<Vec<String>>) -> u32 {
-        let columns = columns.map(|columns| columns.into_iter().map(std::sync::Arc::from).collect());
-        self.attachments.push((name, file, stamp, columns));
-        (self.attachments.len() - 1) as u32
-    }
-
-    /// Plan the target scripts and what they need instead of the whole session
-    #[wasm_bindgen(js_name = setTargets)]
-    pub fn set_targets(&mut self, targets: Vec<u32>) {
-        self.targets = Some(targets);
-    }
-
-    /// The scripts whose materialized results the host provides
-    #[wasm_bindgen(js_name = setMaterialized)]
-    pub fn set_materialized(&mut self, materialized: Vec<u32>) {
-        self.materialized = materialized;
-    }
-
-    /// The directory the host mounts materialized results in
-    #[wasm_bindgen(js_name = setMountPrefix)]
-    pub fn set_mount_prefix(&mut self, prefix: String) {
-        self.mount_prefix = prefix;
-    }
-
-    /// The directory the host mounts the attachments in
-    #[wasm_bindgen(js_name = setAttachmentPrefix)]
-    pub fn set_attachment_prefix(&mut self, prefix: String) {
-        self.attachment_prefix = prefix;
-    }
-}
-
-impl Default for SessionPlanRequest {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Borrow the catalogs and sessions of a request and pass the core request to `f`
-fn with_session_plan_request<R>(
-    request: &SessionPlanRequest,
-    f: impl FnOnce(&dashql_core_runtime::planner::SessionPlanRequest, &[std::cell::Ref<CoreScriptSession>]) -> R,
-) -> R {
-    use dashql_core_runtime::planner::{
-        ConnectionKind, PlanScope, PlannerAttachment, PlannerConnection, PlannerScript,
-    };
-    let catalogs: Vec<_> = request.connections.iter().map(|(_, _, catalog, _, _, _)| catalog.borrow()).collect();
-    let sessions: Vec<_> = request.scripts.iter().map(|(_, _, session, _)| session.borrow()).collect();
-    let connections: Vec<_> = request
-        .connections
-        .iter()
-        .zip(&catalogs)
-        .map(|((id, local, _, dialect, default_database, default_schema), catalog)| PlannerConnection {
-            id,
-            kind: if *local { ConnectionKind::Local } else { ConnectionKind::Remote },
-            catalog,
-            dialect: dashql_buffers::formatting::FormattingDialect(*dialect),
-            default_database,
-            default_schema,
-        })
-        .collect();
-    let scripts: Vec<_> = request
-        .scripts
-        .iter()
-        .zip(&sessions)
-        .map(|((name, connection, _, file), session)| PlannerScript {
-            script: session.script(),
-            name,
-            connection: *connection,
-            materialization_file: file.as_deref(),
-            current_by_own_publish: false,
-        })
-        .collect();
-    let attachments: Vec<_> =
-        request.attachments.iter().map(|(name, file, stamp, _)| PlannerAttachment { name, file, stamp }).collect();
-    let scope = match &request.targets {
-        Some(targets) => PlanScope::Targets(targets),
-        None => PlanScope::Session,
-    };
-    let core = dashql_core_runtime::planner::SessionPlanRequest {
-        connections: &connections,
-        scripts: &scripts,
-        scope,
-        materialized: &request.materialized,
-        mount_prefix: &request.mount_prefix,
-        attachments: &attachments,
-        attachment_prefix: &request.attachment_prefix,
-    };
-    f(&core, &sessions)
-}
-
 /// The packed `ScriptReferenceCheck` of the derived view of a workbook, the text spans in the offset unit of the
 /// session of each script. A script whose references have no errors carries neither its text version nor the spans of
 /// its references: the editors show only the errors of references, in the text that was checked, so typing in such a
@@ -1576,17 +1424,10 @@ pub fn text_change(from: &str, to: &str) -> Result<tsify::Ts<runtime::workbooks:
     views::to_js(&runtime::workbooks::view::WorkbookTextChange::from(&change))
 }
 
-/// Collect the inputs of the scripts of a session (`session_inputs::collect_session_inputs`), returns the packed
-/// `SessionInputs`. Ignores the targets, the materialized scripts and the mount prefix.
-#[wasm_bindgen(js_name = collectSessionInputs)]
-pub fn collect_session_inputs(request: &SessionPlanRequest) -> Vec<u8> {
-    with_session_plan_request(request, |core, _| pack_inputs(core))
-}
-
-/// The packed `SessionInputs` of a plan request
-pub(crate) fn pack_inputs(core: &dashql_core_runtime::planner::SessionPlanRequest) -> Vec<u8> {
+/// The packed `SessionInputs` of scripts in session order
+pub(crate) fn pack_inputs(scripts: &[&CoreScript]) -> Vec<u8> {
     {
-        let inputs = dashql_core_runtime::planner::session_inputs::collect_session_inputs(core);
+        let inputs = dashql_core_runtime::planner::session_inputs::collect_session_inputs(scripts);
         let mut out = dashql_buffers::execution::SessionInputsT::default();
         out.inputs = Some(inputs.inputs.iter().map(pack_session_input).collect());
         finish!(out)

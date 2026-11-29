@@ -150,14 +150,6 @@ describe('DashQL planner', () => {
         return session;
     }
 
-    /// Collect the inputs of scripts of one catalog as the session of one connection
-    function collect(catalog: dashql.DashQLCatalog, sessions: readonly dashql.DashQLScriptSession[]) {
-        return dql!.collectSessionInputs({
-            connections: [{ id: 'c', local: false, catalog }],
-            scripts: sessions.map(session => ({ name: '', connection: 0, session })),
-        });
-    }
-
     it('projects the columns of the result of a session', () => {
         const catalog = dql!.createCatalog();
         try {
@@ -178,21 +170,17 @@ describe('DashQL planner', () => {
         try {
             const a = prepare(catalog, "/* @param :min = 10\n   @param :span = interval '3' day */\nselect * from (select 1 as x) t where x > :min::int and now() - :span < now()");
             const b = prepare(catalog, "select :min, :region where :flag");
-            const request = {
-                connections: [{ id: 'c', local: false, catalog }],
-                scripts: [
-                    { name: 'a', connection: 0, session: a },
-                    { name: 'b', connection: 0, session: b },
-                ],
-            };
-            const inputs = dql!.collectSessionInputs(request).unpack() as execution.SessionInputsT;
-            expect(inputs.inputs.map(i => [i.name, i.literal, i.value, i.typeSource, i.sqlType?.sql])).toEqual([
+            const inputs = (session: dashql.DashQLScriptSession) => (session.collectInputs().unpack() as execution.SessionInputsT).inputs;
+            expect(inputs(a).map(i => [i.name, i.literal, i.value, i.typeSource, i.sqlType?.sql])).toEqual([
                 ['min', '10', '10', execution.SessionInputTypeSource.CAST, 'integer'],
                 ['span', "interval '3' day", '3 day', execution.SessionInputTypeSource.LITERAL, 'interval'],
-                ['region', null, null, execution.SessionInputTypeSource.NONE, 'text'],
-                ['flag', null, null, execution.SessionInputTypeSource.NONE, 'text'],
             ]);
-            expect(inputs.inputs[0].consumers.map(c => [c.script, c.statement])).toEqual([[0, 0], [1, 0]]);
+            expect(inputs(a)[0].consumers.map(c => [c.script, c.statement])).toEqual([[0, 0]]);
+            expect(inputs(b).map(i => [i.name, i.literal, i.typeSource, i.sqlType?.sql])).toEqual([
+                ['min', null, execution.SessionInputTypeSource.NONE, 'text'],
+                ['region', null, execution.SessionInputTypeSource.NONE, 'text'],
+                ['flag', null, execution.SessionInputTypeSource.NONE, 'text'],
+            ]);
             expect(b.rewriteParamTag('min', '20')).toBe('/** @param :min = 20 */\nselect :min, :region where :flag');
             expect(() => b.rewriteParamTag('min', 'now()')).toThrow();
             expect(a.removeParamTag('span')).toBe('/** @param :min = 10 */\nselect * from (select 1 as x) t where x > :min::int and now() - :span < now()');
@@ -226,46 +214,6 @@ describe('DashQL planner', () => {
             session.destroy();
         } finally {
             catalog.destroy();
-        }
-    });
-
-    it('rejects foreign, destroyed, null, and non-session inputs before entering native code', () => {
-        const catalog = dql!.createCatalog();
-        const session = prepare(catalog, 'select 1');
-        const other = new dashql.DashQL(dql!.bindings);
-        expect(other).not.toBe(dql);
-        const foreign = other.createScriptSession(other.createCatalog());
-        const collectSessionInputs = vi.spyOn(dql!.bindings, 'collectSessionInputs');
-        try {
-            expect(() => collect(catalog, [session, foreign])).toThrow('different DashQL instance');
-            expect(() => collect(other.createCatalog(), [session])).toThrow('different DashQL instance');
-            session.destroy();
-            expect(() => collect(catalog, [session])).toThrow(dashql.NULL_POINTER_EXCEPTION);
-            for (const input of [null, undefined, {}, [null], [undefined], [{}], new Array(1)]) {
-                expect(() => dql!.collectSessionInputs({ connections: [{ id: 'c', local: false, catalog }], scripts: input as unknown as dashql.SessionPlanRequest['scripts'] })).toThrow(TypeError);
-            }
-            expect(collectSessionInputs).not.toHaveBeenCalled();
-        } finally {
-            collectSessionInputs.mockRestore();
-            other.resetUnsafe();
-        }
-    });
-
-    it('frees the native request when collecting throws', () => {
-        const catalog = dql!.createCatalog();
-        const session = prepare(catalog, 'select 1');
-        const baseline = dql!.registeredMemory.size;
-        const collectSessionInputs = vi.spyOn(dql!.bindings, 'collectSessionInputs').mockImplementation(() => {
-            throw new Error('test failure');
-        });
-        const free = vi.spyOn(dql!.bindings.SessionPlanRequest.prototype, 'free');
-        try {
-            expect(() => collect(catalog, [session])).toThrow('test failure');
-            expect(free).toHaveBeenCalledTimes(1);
-            expect(dql!.registeredMemory.size).toBe(baseline);
-        } finally {
-            collectSessionInputs.mockRestore();
-            free.mockRestore();
         }
     });
 });

@@ -456,7 +456,7 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
         diagnostics: Vec::new(),
         tolerant,
         partial: false,
-        inputs: collect_session_inputs(request),
+        inputs: collect_session_inputs(&request.scripts.iter().map(|s| s.script).collect::<Vec<_>>()),
         spans: Vec::new(),
         inherited: BTreeSet::new(),
     };

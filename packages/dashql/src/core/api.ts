@@ -17,8 +17,6 @@ export type DashQLBindings = Pick<
     | 'ScriptBatch'
     | 'ScriptSession'
     | 'QueryProfile'
-    | 'SessionPlanRequest'
-    | 'collectSessionInputs'
     | 'inputLiteral'
     | 'textChange'
     | 'quoteIdentifier'
@@ -46,45 +44,6 @@ export interface DataflowPlacement {
     height?: number | null;
 }
 
-/// A connection of a session plan
-export interface SessionPlanConnection {
-    /// The connection id of the host
-    id: string;
-    /// Is the connection the embedded Hyper, which scans the materialized results of other connections?
-    local: boolean;
-    /// The SQL dialect of the connection, the values of inputs are printed in it. Hyper if absent.
-    dialect?: buffers.formatting.FormattingDialect;
-    /// The catalog of the connection, its scripts are analyzed with it
-    catalog: DashQLCatalog;
-    /// The database and schema of relations without those names, `create table t` and `db.schema.t` are one relation
-    defaults?: CatalogNameDefaults;
-}
-
-/// A script of a session plan
-export interface SessionPlanScript {
-    /// The script name, `foo` for `foo.sql`, that table parameters reference
-    name: string;
-    /// The connection index
-    connection: number;
-    /// The script session
-    session: DashQLScriptSession;
-    /// The name of the Parquet file of a materialized result of the script below the mount prefix, `s<index>.parquet`
-    /// if absent
-    materializationFile?: string;
-}
-
-/// An attachment of a session, a Parquet file that the table parameter `:name` reads
-export interface SessionPlanAttachment {
-    /// The name, `foo` for `foo.parquet`
-    name: string;
-    /// The file name below the attachment prefix
-    file: string;
-    /// Changes when the file changes, e.g. its size and modification time
-    stamp: string;
-    /// The columns of the file, absent if the host didn't read them yet
-    columns?: string[] | null;
-}
-
 /// Tables of a descriptor entry that a connection reported anew
 export interface CatalogTableUpdate {
     /// The databases that the tables describe in full, their other tables are gone
@@ -94,24 +53,6 @@ export interface CatalogTableUpdate {
     relations?: buffers.analyzer.QualifiedTableNameT[];
     /// The tables
     tables: buffers.analyzer.TableT[];
-}
-
-/// A request to plan the scripts of a session
-export interface SessionPlanRequest {
-    /// The connections
-    connections: SessionPlanConnection[];
-    /// The scripts in session order
-    scripts: SessionPlanScript[];
-    /// The target scripts, the plan covers the whole session without them
-    targets?: number[];
-    /// The scripts whose materialized results the host provides
-    materialized?: number[];
-    /// The directory the host mounts materialized results in, e.g. the stored results at `/mnt/external/results/<id>`
-    mountPrefix?: string;
-    /// The attachments of the session
-    attachments?: SessionPlanAttachment[];
-    /// The directory the host mounts the attachments in, e.g. `/mnt/external/attachments/<session>`
-    attachmentPrefix?: string;
 }
 
 /// A listener for panics of the core
@@ -301,53 +242,6 @@ export class DashQL {
     ): DashQLScriptSession {
         const native = new this.bindings.ScriptSession(catalog.ptr.assertNotNull(), offsetUnit);
         return new DashQLScriptSession(new Ptr(SCRIPT_SESSION_TYPE, this, native));
-    }
-
-    /// Build the native request of a session plan, the caller frees it
-    private buildSessionPlanRequest(request: SessionPlanRequest): InstanceType<DashQLBindings['SessionPlanRequest']> {
-        const native = new this.bindings.SessionPlanRequest();
-        try {
-            for (const connection of request.connections) {
-                if (connection.catalog.ptr.api !== this) {
-                    throw new Error('planner catalog belongs to a different DashQL instance');
-                }
-                native.addConnection(connection.id, connection.local, connection.catalog.ptr.assertNotNull(), connection.dialect ?? buffers.formatting.FormattingDialect.HYPER, connection.defaults?.databaseName ?? '', connection.defaults?.schemaName ?? '');
-            }
-            for (const script of request.scripts) {
-                if (!(script.session instanceof DashQLScriptSession)) {
-                    throw new TypeError('planner script must be a DashQLScriptSession');
-                }
-                if (script.session.ptr.api !== this) {
-                    throw new Error('planner session belongs to a different DashQL instance');
-                }
-                native.addScript(script.name, script.connection, script.session.ptr.assertNotNull(), script.materializationFile);
-            }
-            if (request.targets != null) {
-                native.setTargets(Uint32Array.from(request.targets));
-            }
-            native.setMaterialized(Uint32Array.from(request.materialized ?? []));
-            native.setMountPrefix(request.mountPrefix ?? '');
-            native.setAttachmentPrefix(request.attachmentPrefix ?? '');
-            for (const attachment of request.attachments ?? []) {
-                native.addAttachment(attachment.name, attachment.file, attachment.stamp, attachment.columns ?? undefined);
-            }
-            return native;
-        } catch (e) {
-            native.free();
-            throw e;
-        }
-    }
-
-    /// Collect the inputs of the scripts of a session, the named scalar parameters and their values, see
-    /// docs/design/workbook_inputs.md. Takes every analysis that is current with the text of its script. Ignores the
-    /// targets, the materialized scripts and the mount prefix.
-    public collectSessionInputs(request: SessionPlanRequest): FlatBufferPtr<buffers.execution.SessionInputs> {
-        const native = this.buildSessionPlanRequest(request);
-        try {
-            return new FlatBufferPtr(SESSION_INPUTS_TYPE, this, this.bindings.collectSessionInputs(native), () => new buffers.execution.SessionInputs());
-        } finally {
-            native.free();
-        }
     }
 
     /// The literal of the value of an input control in the Hyper dialect, the value of an `@param` tag: a number,
@@ -667,14 +561,6 @@ type NativeScript = glue.Script;
 type NativeCatalog = glue.Catalog;
 type NativeQueryProfile = glue.QueryProfile;
 
-/// The names that qualify the relations of unqualified statements, they depend on the connection
-export interface CatalogNameDefaults {
-    /// The database of relations without a database name
-    databaseName: string;
-    /// The schema of relations without a schema name
-    schemaName: string;
-}
-
 /// What a session reads of its script: the text, the completion, the compilation, the formatting and the texts of
 /// rewrites. A session of a script of a workbook reads only (`DashQLWorkbookScriptSession`), a session of its own
 /// changes too (`DashQLScriptSession`).
@@ -879,6 +765,13 @@ export class DashQLScriptSession extends DashQLScriptSessionReader<NativeScriptS
 
     public constructor(ptr: Ptr<typeof SCRIPT_SESSION_TYPE, NativeScriptSession>) {
         super(ptr);
+    }
+
+    /// Collect the inputs of the script as the only script of a session, the named scalar parameters and their values,
+    /// see docs/design/workbook_inputs.md. None if the analysis lags behind the text.
+    public collectInputs(): FlatBufferPtr<buffers.execution.SessionInputs> {
+        const bytes = this.ptr.assertNotNull().collectInputs();
+        return new FlatBufferPtr(SESSION_INPUTS_TYPE, this.ptr.api, bytes, () => new buffers.execution.SessionInputs());
     }
 
     public replaceText(expectedTextVersion: bigint, text: string): buffers.editor.EditorUpdateT {

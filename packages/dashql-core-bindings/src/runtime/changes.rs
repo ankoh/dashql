@@ -316,7 +316,7 @@ fn derive_buffers(workbook: &Workbook) -> (Rc<DerivedParts>, u64) {
         [
             crate::pack_reference_check(request, sessions),
             crate::pack_dataflow(request, sessions),
-            crate::pack_inputs(request),
+            crate::pack_inputs(&request.scripts.iter().map(|s| s.script).collect::<Vec<_>>()),
         ]
     });
     let scripts = workbook.scripts();

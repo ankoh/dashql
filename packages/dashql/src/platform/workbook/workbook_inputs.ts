@@ -79,13 +79,9 @@ export function readWorkbookInputs(collected: core.buffers.execution.SessionInpu
 }
 
 /// The inputs of the draft of a composer, a script session that is no workbook script: nothing consumes them yet
-export function collectDraftInputs(instance: core.DashQL, draft: core.DashQLScriptSession, catalog: core.DashQLCatalog): WorkbookInput[] {
+export function collectDraftInputs(_instance: core.DashQL, draft: core.DashQLScriptSession, _catalog: core.DashQLCatalog): WorkbookInput[] {
     try {
-        const request = {
-            connections: [{ id: 'draft', local: false, catalog }],
-            scripts: [{ name: 'draft', connection: 0, session: draft }],
-        };
-        return readWorkbookInputs(instance.collectSessionInputs(request).unpack() as core.buffers.execution.SessionInputsT, []);
+        return readWorkbookInputs(draft.collectInputs().unpack() as core.buffers.execution.SessionInputsT, []);
     } catch (e) {
         console.warn('cannot collect the inputs of the draft', e);
         return NO_INPUTS;

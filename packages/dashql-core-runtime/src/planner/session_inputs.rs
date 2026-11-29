@@ -13,9 +13,10 @@
 //! The planner binds the literal in the dialect of the connection of the statement, `INTERVAL '3' DAY` on Trino. A
 //! literal that the dialect can't express and an input without a value are errors of the plan.
 
-use crate::planner::{Prepared, SessionPlanRequest};
+use crate::planner::Prepared;
 use dashql_buffers::formatting::FormattingDialect;
 use dashql_core::analyzer::{AnalyzedScript, ParameterKind, SqlType, SqlTypeKind};
+use dashql_core::script::Script;
 use dashql_core::sql_literal::SqlLiteral;
 use dashql_parser::parser::context::resolve_text_span;
 use dashql_parser::span::TextSpan;
@@ -36,7 +37,7 @@ pub enum InputTypeSource {
 /// A statement that uses an input
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct InputConsumer {
-    /// The script index of the request
+    /// The index of the script in session order
     pub script: u32,
     /// The statement
     pub statement: u32,
@@ -80,17 +81,17 @@ impl SessionInputs {
     }
 }
 
-/// Collect the inputs of the scripts of a session that have a current analysis
-pub fn collect_session_inputs(request: &SessionPlanRequest) -> SessionInputs {
-    crate::perf_marks::measure("planner:inputs", || collect_inputs(request))
+/// Collect the inputs of the scripts of a session that have a current analysis, the scripts in session order
+pub fn collect_session_inputs(scripts: &[&Script]) -> SessionInputs {
+    crate::perf_marks::measure("planner:inputs", || collect_inputs(scripts))
 }
 
 /// See `collect_session_inputs`
-fn collect_inputs(request: &SessionPlanRequest) -> SessionInputs {
+fn collect_inputs(scripts: &[&Script]) -> SessionInputs {
     let mut inputs: Vec<SessionInput> = Vec::new();
     let mut index: BTreeMap<Arc<str>, usize> = BTreeMap::new();
-    for (si, script) in request.scripts.iter().enumerate() {
-        let Some(p) = Prepared::lenient(script.script) else { continue };
+    for (si, script) in scripts.iter().enumerate() {
+        let Some(p) = Prepared::lenient(script) else { continue };
         for parameter in &p.analyzed.parameters {
             let (ParameterKind::Scalar, Some(name)) = (parameter.kind, &parameter.name) else { continue };
             // Positional parameters are no inputs
@@ -133,8 +134,8 @@ fn collect_inputs(request: &SessionPlanRequest) -> SessionInputs {
         }
     }
     // The values, the first tag with a value in session order
-    for script in request.scripts {
-        let Some(p) = Prepared::lenient(script.script) else { continue };
+    for script in scripts {
+        let Some(p) = Prepared::lenient(script) else { continue };
         for tag in &p.analyzed.param_values {
             if let (Some(input), Some(literal)) = (index.get(&tag.name).and_then(|&i| inputs.get_mut(i)), &tag.literal)
             {
