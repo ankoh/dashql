@@ -359,8 +359,8 @@ export function useComputeDatabase(): EmbeddedComputeDatabase | null {
 /// The run of a workbook from its `run` slice. `busy` while the whole workbook runs, `runActive` while any run holds
 /// the workbook, a run of the workbook or of one of its scripts: the workbook starts no other run then. A run reads the
 /// stored results and the results of the queries with the compute database, a run is `ready` once the compute database
-/// of the runtime is (`useComputeReady`).
-export function useWorkbookExecution(workbookId: string) {
+/// of the runtime is (`useComputeReady`). Without a workbook nothing runs.
+export function useWorkbookExecution(workbookId: string | null) {
     const runtime = React.useContext(RUNTIME_CTX);
     const run = useView('run', workbookId);
     const ready = useComputeReady();
@@ -374,7 +374,7 @@ export function useWorkbookExecution(workbookId: string) {
             ready,
             runActive: busy || held,
             start: (options?: WorkbookExecutionOptions) => {
-                if (runtime == null) return;
+                if (runtime == null || workbookId == null) return;
                 // A failed statement and a failed plan show on their scripts, a run that fails otherwise shows as an error
                 const failed = (error: unknown) => runtime.logger.error('The run of the workbook failed', { workbookId, error: stringifyError(error) }, 'workbook_execution');
                 runtime.runWorkbook(workbookId, {
@@ -385,7 +385,7 @@ export function useWorkbookExecution(workbookId: string) {
                     if (failure != null && failure.kind === 'error' && failure.queryId == null) failed(result.error);
                 }, failed);
             },
-            stop: () => runtime?.stopRun(workbookId),
+            stop: () => { if (workbookId != null) runtime?.stopRun(workbookId); },
         };
     }, [state, held, runtime, workbookId, ready]);
 }

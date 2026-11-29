@@ -197,6 +197,12 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         () => consoleScriptFile == null ? null : { index: consoleScriptIndex, fileName: consoleScriptFile },
         [consoleScriptIndex, consoleScriptFile],
     );
+    // The keys of SQL of the console run its script like Execute of the bar
+    const { start: startExecution } = execution;
+    const runConsoleScript = React.useMemo(
+        () => executionTarget == null ? undefined : () => startExecution({ targets: [executionTarget.index] }),
+        [executionTarget, startExecution],
+    );
     const feedActive = viewShown && activeView === WorkbookViewMode.Feed;
     // The prompt floats over the views of the workbook and creates scripts in every one of them. It docks below the
     // scripts of the feed and floats over the other views.
@@ -366,6 +372,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                                 scriptConnections,
                                 connection: props.connection,
                                 draftRenameRef,
+                                onRun: runConsoleScript,
                             })
                         )}
                         {viewShown && activeView === WorkbookViewMode.Dashboard && (

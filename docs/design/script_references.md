@@ -150,7 +150,7 @@ target of its own: what a target needs never runs it, a target of its connection
 as always. A relation edge starts at the latest writer of a relation, so the walk goes on through such a script along
 that relation only: it stays back, the scripts before it that create or write the relation run, and the target reads
 what they wrote last. The relations that only its own statements read are not needed. A run of the workbook
-with targets (`targets` of `runWorkbook`, Execute of the console) runs the same targets, a run of the whole workbook
+with targets (`targets` of `runWorkbook`; Execute, Run of the keys of SQL and Ctrl+E in the console) runs the same targets, a run of the whole workbook
 targets every script and runs on past the scripts that fail to plan. A change of inputs runs the scripts that it
 affects with the queries they read, not the writers before them. A script that reads nothing of another script is a
 plan of its own statements. The statements run in their order and keep their SQL whatever their kind,

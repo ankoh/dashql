@@ -41,6 +41,8 @@ export interface WorkbookConsoleProps {
     connection: ConnectionState | null;
     /// Renames the references in the draft of the composer, for renamed attachments
     draftRenameRef?: React.RefObject<RenameDraftReferences | null>;
+    /// Run the active script with what it needs, like Execute of the bar. The keys of SQL have no Run without it.
+    onRun?: () => void;
 }
 
 /// The console of a workbook: a tab per script, the active tab is the selected script of the workbook. The editor of
@@ -115,7 +117,7 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
             )}
             results={() => model != null && <ConsoleResults model={model} />}
             keyBar={() => scriptKey != null && (
-                <SqlKeyBar editor={editorView} onRun={readOnly || model == null ? undefined : () => void model.run()} />
+                <SqlKeyBar editor={editorView} onRun={readOnly ? undefined : props.onRun} />
             )}
             sidebar={() => (
                 <>

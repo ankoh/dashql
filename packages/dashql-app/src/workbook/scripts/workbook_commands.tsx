@@ -7,7 +7,7 @@ import { useScriptSelection } from './script_selection.js';
 import type { ScriptRef } from '@akohn/dashql/platform/workbook/script_types';
 import { useLogger } from '../../host/logger_provider.js';
 import { useRouteContext } from '../../app/router.js';
-import { useConnectionViews, useOptionalRuntime, useScriptRun, useWorkbook } from '@akohn/dashql-react/hooks';
+import { useConnectionViews, useOptionalRuntime, useScriptRun, useWorkbook, useWorkbookExecution } from '@akohn/dashql-react/hooks';
 import { connectionHealthKey, WorkbookConnectionAttentionContext, useWorkbookConnectionAttention } from '../connections/workbook_connection_attention.js';
 import { WorkbookViewMode, useWorkbookViewMode } from '../workbook_view_mode.js';
 
@@ -41,6 +41,7 @@ export interface WorkbookCommandsDependencies {
     useWorkbookViewMode: typeof useWorkbookViewMode;
     useScriptReader: typeof useScriptReader;
     useScriptRun: typeof useScriptRun;
+    useWorkbookExecution: typeof useWorkbookExecution;
 }
 
 /// Read a script of the last flush without subscribing to it
@@ -69,7 +70,7 @@ function useConnectionsOfWorkbook(workbookId: string | null): ConnectionState[] 
 
 const DEFAULT_DEPENDENCIES: WorkbookCommandsDependencies = {
     useWorkbook, useConnectionsOfWorkbook, useConnectionReader,
-    useRefreshCatalog, useLogger, useWorkbookViewMode, useScriptReader, useScriptRun,
+    useRefreshCatalog, useLogger, useWorkbookViewMode, useScriptReader, useScriptRun, useWorkbookExecution,
 };
 
 export const WorkbookCommands: React.FC<Props> = (props: Props) => {
@@ -85,16 +86,18 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
     const refreshCatalog = dependencies.useRefreshCatalog();
     const readScript = dependencies.useScriptReader();
     const runScript = dependencies.useScriptRun();
+    const execution = dependencies.useWorkbookExecution(workbookScripts?.workbookId ?? null);
     const selection = useScriptSelection();
 
     // The workbook and the connection change with the workbook and with every query event. Read them through a ref to
     // keep the key handlers stable.
-    const latest = React.useRef({ workbookScripts, connectionAttention, refreshCatalog, viewMode, workbookId: route.workbookId, readConnection, readScript, runScript });
-    latest.current = { workbookScripts, connectionAttention, refreshCatalog, viewMode, workbookId: route.workbookId, readConnection, readScript, runScript };
+    const latest = React.useRef({ workbookScripts, connectionAttention, refreshCatalog, viewMode, workbookId: route.workbookId, readConnection, readScript, runScript, execution });
+    latest.current = { workbookScripts, connectionAttention, refreshCatalog, viewMode, workbookId: route.workbookId, readConnection, readScript, runScript, execution };
 
-    // Ctrl+E runs the selected script
+    // Ctrl+E runs the selected script: the feed runs the script, the console its script with what it needs like Execute
+    // of the bar
     const executeQuery = React.useCallback(async () => {
-        const { workbookScripts, connectionAttention, viewMode, workbookId, readConnection, readScript, runScript } = latest.current;
+        const { workbookScripts, connectionAttention, viewMode, workbookId, readConnection, readScript, runScript, execution } = latest.current;
         if (workbookScripts == null) {
             logger.warn("Workbook is null", {});
             return;
@@ -105,8 +108,15 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
             viewMode: viewMode.toString(),
             focusedFile: selected?.fileName ?? '',
         }, LOG_CTX);
+        if (viewMode === WorkbookViewMode.Console) {
+            // The run of the workbook that targets the script, the core refuses it while the workbook is busy
+            const index = selected == null ? -1 : workbookScripts.scriptKeys.indexOf(selected.scriptId);
+            if (index < 0) logger.warn("Ignoring Ctrl+E because no committed script is selected", { workbookId }, LOG_CTX);
+            else execution.start({ targets: [index] });
+            return;
+        }
         if (viewMode !== WorkbookViewMode.Feed) {
-            logger.warn("Ignoring Ctrl+E outside workbook view", { workbookId }, LOG_CTX);
+            logger.warn("Ignoring Ctrl+E outside the feed and the console", { workbookId }, LOG_CTX);
             return;
         }
         const { scriptData, scriptConnection } = selectedScriptConnection(workbookScripts, selected, readConnection, readScript);

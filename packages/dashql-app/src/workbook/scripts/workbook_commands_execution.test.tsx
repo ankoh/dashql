@@ -24,15 +24,18 @@ describe('global workbook execution feedback', () => {
     };
     const script = { scriptKey: 1, connectionId: 'main', annotations: {}, analysisOutdated: false };
     const runScript = vi.fn();
+    const startExecution = vi.fn();
+    let viewMode = WorkbookViewMode.Feed;
     const dependencies = {
         useWorkbook: () => workbookScripts,
         useConnectionsOfWorkbook: (workbookId: string) => { resolveMain(workbookId); return connection == null ? null : [connection]; },
         useConnectionReader: () => (connectionId: string) => connectionId === 'main' ? connection : null,
         useRefreshCatalog: () => vi.fn(),
         useLogger: () => ({ info: vi.fn(), warn: vi.fn(), debug: vi.fn() }),
-        useWorkbookViewMode: () => ({ mode: WorkbookViewMode.Feed, setMode: vi.fn() }),
+        useWorkbookViewMode: () => ({ mode: viewMode, setMode: vi.fn() }),
         useScriptReader: () => (scriptKey: number) => scriptKey === 1 ? script : null,
         useScriptRun: () => runScript,
+        useWorkbookExecution: () => ({ start: startExecution }),
     } as unknown as WorkbookCommandsDependencies;
     function Probe() {
         attention = React.useContext(WorkbookConnectionAttentionContext);
@@ -45,6 +48,8 @@ describe('global workbook execution feedback', () => {
     beforeEach(() => {
         connection = null;
         runScript.mockReset();
+        startExecution.mockReset();
+        viewMode = WorkbookViewMode.Feed;
         resolveMain.mockReset();
         container = document.createElement('div');
         document.body.appendChild(container);
@@ -71,5 +76,13 @@ describe('global workbook execution feedback', () => {
         shortcut();
         expect(runScript).toHaveBeenCalledWith('workbook', 1);
         expect(attention?.active).toBe(false);
+    });
+
+    it('runs the script of the console with what it needs, like Execute of the bar', () => {
+        viewMode = WorkbookViewMode.Console;
+        render();
+        shortcut();
+        expect(startExecution).toHaveBeenCalledWith({ targets: [0] });
+        expect(runScript).not.toHaveBeenCalled();
     });
 });

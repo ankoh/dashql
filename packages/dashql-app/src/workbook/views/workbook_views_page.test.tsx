@@ -217,6 +217,12 @@ describe('WorkbookViewsPage', () => {
         expect(runWorkbook).toHaveBeenCalledWith(WORKBOOK, { inputs: undefined, targets: [0] });
         await act(async () => captured.runtime.stopRun(WORKBOOK));
         await vi.waitFor(() => expect(container.querySelector('[data-testid="execution-status"]')?.getAttribute('data-phase')).toBe('cancelled'));
+        // Run of the keys of SQL of the console makes the same run
+        runWorkbook.mockClear();
+        await act(async () => slots.console?.onRun?.());
+        expect(runWorkbook).toHaveBeenCalledWith(WORKBOOK, { inputs: undefined, targets: [0] });
+        await act(async () => captured.runtime.stopRun(WORKBOOK));
+        await vi.waitFor(() => expect(container.querySelector('[data-testid="execution-status"]')?.getAttribute('data-phase')).toBe('cancelled'));
         // The other views execute the whole workbook
         await setMode(WorkbookViewMode.Feed);
         expect(container.querySelector('[data-testid="execute-all"]')?.textContent).toBe('Execute All');
