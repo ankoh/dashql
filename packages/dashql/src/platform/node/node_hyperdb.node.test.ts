@@ -1,5 +1,4 @@
 import * as arrow from 'apache-arrow';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -107,7 +106,9 @@ describe('the embedded Hyper of Node', { timeout: 30_000 }, () => {
 
     it('removes the instance folders of processes that are gone and keeps those of living ones', async () => {
         const root = tempRoot();
-        const gone = spawnSync(process.execPath, ['-e', '']).pid!;
+        // Above the largest pid_max of Linux (2^22) and the pids of macOS: no process has it, a pid of an ended process
+        // could be taken again
+        const gone = 2 ** 22 + 1;
         const stale = '6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f';
         const living = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
         for (const [id, pid] of [[stale, gone], [living, process.pid]] as const) {
