@@ -10,8 +10,8 @@ import { EdgeSession, EngineEndedError, EngineOpenError, NoStatementError, Sessi
 
 const MAIN = fileURLToPath(new URL('../../dist/cli/main.js', import.meta.url));
 
-/// A query that runs for seconds, long enough to cancel
-const SLOW_QUERY = 'select count(*) from generate_series(1, 2000000) a, generate_series(1, 2000) b';
+/// A query that runs for hours: a call with it ends in a test only when the engine stopped it
+const SLOW_QUERY = 'select count(*) from generate_series(1, 2000000) a, generate_series(1, 2000000) b';
 /// A query that runs for a fraction of a second, long enough for other calls to queue up behind it
 const MEDIUM_QUERY = 'select count(*) from generate_series(1, 200000) a, generate_series(1, 2000) b';
 
@@ -104,7 +104,6 @@ describe('EdgeSession', () => {
     it('cancels a running statement and skips the rest of the call', async () => {
         const session = await open();
         const cancel = new AbortController();
-        const begin = Date.now();
         const { running, started } = runSlow(session, { signal: cancel.signal }, " select 'after' as rest");
         await started;
         cancel.abort();
@@ -113,7 +112,6 @@ describe('EdgeSession', () => {
         expect(result.cancelled).toBe(true);
         expect(result.stdout).not.toContain('after');
         expect(result.stderr).toContain('cancelled');
-        expect(Date.now() - begin).toBeLessThan(10_000);
         // The session goes on
         expect((await session.run('select 1 as a')).failed).toBeNull();
     });
