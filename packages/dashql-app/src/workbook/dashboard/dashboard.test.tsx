@@ -9,7 +9,7 @@ import { StorageProvider } from '../../storage/storage_provider.js';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_execution_state';
-import { flushContinuousUpdates } from '@akohn/dashql-react/testing/react_act';
+import { flushContinuousUpdates, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { DashboardCardDependencies } from './dashboard_card.js';
 import { Dashboard, revealScrollTop, type DashboardDependencies, type DashboardRevealRequest } from './dashboard.js';
@@ -246,8 +246,7 @@ describe('Dashboard', () => {
         const moved = script(3, '3_trend.sql', { vis: { renderer: 'vegalite', spec: { row: 3, column: 0, width: 6, height: 3 } }, latestQueryId: 30 });
         render(workbook(SETUP, SALES, moved));
         // The layout follows the text in an effect
-        await act(() => flushContinuousUpdates());
-        expect(cards('Visualizations')).toEqual([2, 3]);
+        await waitForRender(() => expect(cards('Visualizations')).toEqual([2, 3]));
         expect(card(3).style.gridRow).toBe('4 / span 3');
 
         // Without visualizations, the section is gone
