@@ -363,9 +363,12 @@ async function testAppFeedScrollPosition(page, navigate) {
         };
         // The wheel of the test scrolls a few frames later. The cards in the viewport may still change after the run
         // succeeded, e.g. a result that shows its panel: a card that grows in the viewport moves the rows below it,
-        // no scrolling does. The scrolling starts once the scroll offset and the rows stayed for 10 frames and 500ms.
+        // no scrolling does. The scrolling starts once the scroll offset and the rows stayed for 10 frames and 500ms,
+        // a feed that still changes after 60s fails with its layout.
         const layout = () => JSON.stringify([list.scrollTop, [...measure().rows]]);
+        const deadline = performance.now() + 60_000;
         for (let stable = 0, since = performance.now(), shown = layout(); stable < 10 || performance.now() - since < 500; ++stable) {
+            if (performance.now() > deadline) throw new Error(`The feed kept changing its layout for 60s after the run, the last: ${shown}`);
             await nextFrame();
             const next = layout();
             if (next !== shown) {
