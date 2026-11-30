@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_host::harness::{resolve_login_shell_path, resolve_program, spawn_harness, HarnessSpawn, RunOutcome};
 use agent_host::readers::ReaderSink;
@@ -25,10 +25,18 @@ fn temp_dir() -> PathBuf {
     dir.canonicalize().unwrap()
 }
 
+/// An executable script. A child writes it: a file that this process held open for writing would be open in the
+/// children that other test threads fork until they exec, and an exec of the script would fail with ETXTBSY
 fn script(dir: &Path, name: &str, text: &str) -> PathBuf {
     let file = dir.join(name);
-    std::fs::write(&file, text).unwrap();
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut writer = std::process::Command::new("/bin/sh")
+        .args(["-c", "cat > \"$0\" && chmod 755 \"$0\""])
+        .arg(&file)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    writer.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+    assert!(writer.wait().unwrap().success(), "cannot write {}", file.display());
     file
 }
 
@@ -68,7 +76,7 @@ async fn post(url: &str, token: &str, path: &str, body: &str) -> (u16, String) {
 #[derive(Default)]
 struct TestHandler {
     calls: Mutex<Vec<CallRequest>>,
-    aborted: Mutex<Vec<String>>,
+    aborted: tokio::sync::watch::Sender<Vec<String>>,
     this: Mutex<Weak<TestHandler>>,
 }
 
@@ -83,7 +91,7 @@ impl CallHandler for TestHandler {
             let this = self.this.lock().unwrap().clone();
             tokio::spawn(async move {
                 if writer.aborted().await {
-                    this.upgrade().unwrap().aborted.lock().unwrap().push(call.command);
+                    this.upgrade().unwrap().aborted.send_modify(|aborted| aborted.push(call.command));
                 }
             });
             return;
@@ -173,13 +181,13 @@ async fn the_server_runs_one_call_at_a_time_and_aborts_a_call_whose_command_went
     assert!(text.contains("one at a time"), "{text}");
     let _ = waiting.flush();
     drop(waiting);
-    for _ in 0..100 {
-        if !handler.aborted.lock().unwrap().is_empty() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    assert_eq!(*handler.aborted.lock().unwrap(), vec!["wait".to_string()]);
+    let mut aborted = handler.aborted.subscribe();
+    let aborted = tokio::time::timeout(Duration::from_secs(30), aborted.wait_for(|aborted| !aborted.is_empty()))
+        .await
+        .expect("the call was not aborted")
+        .unwrap()
+        .clone();
+    assert_eq!(aborted, vec!["wait".to_string()]);
     assert_eq!(post(&server.url, &server.token, "/v1/call", r#"{"workbookId":"w1","command":"scripts"}"#).await.0, 200);
 }
 
@@ -317,18 +325,30 @@ async fn stop_kills_the_process_group_with_the_commands_of_the_agent() {
     );
     let harness = run(Harness::Opencode, program, &dir, Recorded::default());
     let pid_file = dir.join("child.pid");
-    for _ in 0..100 {
-        if std::fs::read_to_string(&pid_file).is_ok_and(|pid| pid.ends_with('\n')) {
-            break;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let child = loop {
+        match std::fs::read_to_string(&pid_file) {
+            Ok(pid) if pid.ends_with('\n') => break pid.trim().to_string(),
+            _ => assert!(Instant::now() < deadline, "the command of the agent didn't start"),
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    let child: i32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    };
+    assert!(runs(&child));
     harness.stop();
     assert!(harness.done().await.stopped);
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let alive = std::process::Command::new("/bin/kill").args(["-0", &child.to_string()]).status().unwrap().success();
-    assert!(!alive, "the command of the agent still runs");
+    // The killed command is an orphan, a zombie until whoever adopted it reaps it
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while runs(&child) {
+        assert!(Instant::now() < deadline, "the command of the agent still runs");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Whether the process runs: it exists and is no zombie
+fn runs(pid: &str) -> bool {
+    let state = std::process::Command::new("/bin/ps").args(["-o", "stat=", "-p", pid]).output().unwrap();
+    let state = String::from_utf8_lossy(&state.stdout);
+    !state.trim().is_empty() && !state.trim().starts_with('Z')
 }
 
 // The host
@@ -409,6 +429,11 @@ impl Setup {
 }
 
 fn setup() -> Setup {
+    setup_searching("/usr/bin:/bin")
+}
+
+/// A host that searches the harnesses in a folder with the fake Claude Code, then in `system_path`
+fn setup_searching(system_path: &str) -> Setup {
     let dir = temp_dir();
     let bin = dir.join("harnesses");
     std::fs::create_dir(&bin).unwrap();
@@ -421,7 +446,7 @@ fn setup() -> Setup {
             ("PATH".to_string(), "/usr/bin:/bin".to_string()),
             ("HOME".to_string(), dir.display().to_string()),
         ]),
-        search_path: Some(format!("{}:/usr/bin:/bin", bin.display())),
+        search_path: Some(format!("{}:{system_path}", bin.display())),
         kill_grace: Duration::from_millis(200),
     });
     let page = FakePage::new(Some(host.clone()));
@@ -430,7 +455,8 @@ fn setup() -> Setup {
 
 #[tokio::test]
 async fn the_host_tells_which_harnesses_the_machine_has() {
-    let setup = setup();
+    // Not on the PATH of the machine, which may have the other harnesses
+    let setup = setup_searching("");
     assert_eq!(
         setup.host.info().await,
         json!({ "harnesses": [
@@ -527,7 +553,7 @@ async fn a_page_that_went_away_stops_its_questions() {
 
 #[tokio::test]
 async fn the_host_refuses_unknown_workbooks_and_harnesses_and_harnesses_that_the_machine_lacks() {
-    let setup = setup();
+    let setup = setup_searching("");
     let (host, page) = (&setup.host, setup.page());
     assert!(host.ask(setup.question("../x", "claude", "x"), page.clone()).await.unwrap_err().contains("workbook id"));
     assert!(host.ask(setup.question("w1", "sh", "x"), page.clone()).await.unwrap_err().contains("Unknown harness"));
