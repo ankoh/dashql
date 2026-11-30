@@ -208,7 +208,8 @@ export class EdgeSession {
             child.on('message', onMessage);
         });
         child.on('message', (message: EngineMessage) => session.onMessage(message));
-        child.on('exit', (code, signal) => session.onExit(code, signal));
+        // `close` comes after the IPC channel closed, after the last messages of the engine; `exit` may come before them
+        child.on('close', (code, signal) => session.onExit(code, signal));
         child.send({ type: 'open', database, workDirectory: options.workDirectory, settings: options.settings ?? {} } satisfies EngineRequest);
         try {
             await opened;
@@ -311,7 +312,7 @@ export class EdgeSession {
             }
             // An engine that doesn't close within 10 seconds is killed
             const kill = setTimeout(() => child.kill('SIGKILL'), 10_000);
-            child.once('exit', () => {
+            child.once('close', () => {
                 clearTimeout(kill);
                 this.release();
                 resolve();
