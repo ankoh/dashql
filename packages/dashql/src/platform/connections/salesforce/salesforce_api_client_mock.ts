@@ -45,8 +45,65 @@ function dataCloudJwt(access: connection.SalesforceDataCloudAccessToken): string
     return `${encodePart(access.jwt?.header ?? { alg: 'none' })}.${encodePart(payload)}.mock`;
 }
 
+/// The SQL of a query of the Hyper of Data Cloud, the field `sql` of its JSON body, null without one
+function querySql(init?: RequestInit): string | null {
+    if (typeof init?.body !== 'string') return null;
+    try {
+        const sql = (JSON.parse(init.body) as { sql?: unknown }).sql;
+        return typeof sql === 'string' ? sql : null;
+    } catch {
+        return null;
+    }
+}
+
+/// A column of strings. Not inferred by `tableFromArrays`: the builders of apache-arrow evaluate generated code, which
+/// the Content-Security-Policy of the app forbids.
+function utf8Column(values: string[]): arrow.Vector<arrow.Utf8> {
+    const encoder = new TextEncoder();
+    const encoded = values.map(value => encoder.encode(value));
+    const valueOffsets = new Int32Array(values.length + 1);
+    encoded.forEach((bytes, index) => { valueOffsets[index + 1] = valueOffsets[index] + bytes.length; });
+    const data = new Uint8Array(valueOffsets[values.length]);
+    encoded.forEach((bytes, index) => data.set(bytes, valueOffsets[index]));
+    return arrow.makeVector(arrow.makeData({ type: new arrow.Utf8(), length: values.length, nullCount: 0, valueOffsets, data }));
+}
+
+/// The result of a query of the Hyper of Data Cloud. The catalog of a Database.com connection reads the relations of
+/// its Hyper Cloud database from `_hyper_catalog`: the entities of the metadata of the config, as tables of the schema
+/// `public`. Its functions from `pg_proc`: none. Every other query returns one row.
+function queryAnswer(mock: SalesforceConnectorMockConfig, sql: string | null): arrow.Table {
+    if (sql?.includes('_hyper_catalog')) {
+        const columns = mock.dataCloudMetadata.metadata.flatMap(entity => (entity.fields ?? []).map((field, index) => ({
+            table: entity.name,
+            column: field.name,
+            position: index + 1,
+            type: field.type,
+        })));
+        return new arrow.Table({
+            schema_name: utf8Column(columns.map(() => 'public')),
+            table_name: utf8Column(columns.map(column => column.table)),
+            column_name: utf8Column(columns.map(column => column.column)),
+            ordinal_position: arrow.makeVector(Int32Array.from(columns.map(column => column.position))),
+            data_type: utf8Column(columns.map(column => column.type)),
+        });
+    }
+    if (sql?.includes('pg_proc')) {
+        return new arrow.Table({ function_schema: utf8Column([]), function_name: utf8Column([]) });
+    }
+    return arrow.tableFromArrays({ healthy: Int32Array.from([1]) });
+}
+
+/// A result of the Hyper of Data Cloud, its status says that the result is complete
+function arrowAnswer(table: arrow.Table): HttpFetchResult {
+    const status = { queryId: 'mock', completionStatus: 'FINISHED', chunkCount: 1, rowCount: table.numRows };
+    return new Response(arrow.tableToIPC(table, 'stream') as Uint8Array<ArrayBuffer>, {
+        status: 200,
+        headers: { 'content-type': 'application/vnd.apache.arrow.stream', 'x-hyperdb-status': JSON.stringify(status) },
+    });
+}
+
 /// Answer a request of the setup or of the catalog loader from the mock, null for a request that isn't one of them
-export function answerSalesforceMock(mock: SalesforceConnectorMockConfig, input: URL | Request | string): HttpFetchResult | null {
+export function answerSalesforceMock(mock: SalesforceConnectorMockConfig, input: URL | Request | string, init?: RequestInit): HttpFetchResult | null {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     if (url.pathname === '/services/oauth2/token') {
         return json({ ...snakeCase(mock.coreAccess), instance_url: mock.coreAccess.instanceUrl ?? url.origin });
@@ -64,13 +121,7 @@ export function answerSalesforceMock(mock: SalesforceConnectorMockConfig, input:
         });
     }
     if (url.pathname === '/api/v3/query') {
-        // Every query of the Hyper of Data Cloud returns one row, its status says that the result is complete
-        const table = arrow.tableFromArrays({ healthy: Int32Array.from([1]) });
-        const status = { queryId: 'mock', completionStatus: 'FINISHED', chunkCount: 1, rowCount: 1 };
-        return new Response(arrow.tableToIPC(table, 'stream') as Uint8Array<ArrayBuffer>, {
-            status: 200,
-            headers: { 'content-type': 'application/vnd.apache.arrow.stream', 'x-hyperdb-status': JSON.stringify(status) },
-        });
+        return arrowAnswer(queryAnswer(mock, querySql(init)));
     }
     if (url.pathname.endsWith('/ssot/metadata')) {
         // The entities of every type come with the first one
@@ -85,7 +136,7 @@ export function mockSalesforceHttp(mock: () => SalesforceConnectorMockConfig | n
     return {
         fetch: async (input, init) => {
             const config = mock();
-            const answer = config == null ? null : answerSalesforceMock(config, input);
+            const answer = config == null ? null : answerSalesforceMock(config, input, init);
             return answer ?? await http.fetch(input, init);
         },
     };

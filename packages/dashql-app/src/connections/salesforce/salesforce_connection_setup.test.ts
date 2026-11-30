@@ -180,4 +180,30 @@ describe('the mock of Salesforce of the config', () => {
         expect(runtime.module.revealConnectionSecrets('salesforce')).toMatchObject({ coreAccessToken: null, dataCloudAccessToken: null });
         runtime.destroy();
     });
+
+    // The catalog of a Database.com connection reads the `_hyper_catalog` of its Hyper Cloud database and `pg_proc`
+    it('loads the catalog of a Database.com connection from the metadata of the config', async () => {
+        const offline = { fetch: vi.fn(() => Promise.reject(new Error('no network'))) };
+        const flow = { authorizeWithRedirectPage: vi.fn(), authorizeWithLoopback: vi.fn() } as unknown as AppOAuthFlow;
+        const runtime = createRuntime({
+            logger: new TestLogger(),
+            scheduler: TASK_UPDATE_SCHEDULER,
+            core: dql,
+            http: mockSalesforceHttp(() => MOCK, offline),
+            oauthFlow: mockSalesforceOAuthFlow(() => MOCK, flow),
+        });
+        runtime.module.runCatalogLoader(false);
+        const params = { instanceUrl: 'https://mock.my.salesforce.com', appConsumerKey: 'key', appConsumerSecret: '', login: '' } as connection.SalesforceConnectionParams;
+        const connector = CONNECTOR_INFOS[ConnectorType.DBCOM];
+        runtime.createConnection({ connectorType: ConnectorType.DBCOM, setupParams: params, params: connectionParamsOf(connector, params) }, 'dbcom');
+        expect(await runtime.setupConnection('dbcom', { oauthRedirect: 'https://dashql.app/oauth.html' })).toMatchObject({ status: 'succeeded' });
+        expect(offline.fetch).not.toHaveBeenCalled();
+
+        runtime.module.runCatalogLoader(true);
+        await vi.waitFor(() => expect(runtime.connection('dbcom')!.catalogUpdates.tasksFinished.length).toBeGreaterThan(0));
+        expect(JSON.stringify(runtime.connection('dbcom')!.catalogUpdates.tasksFinished.flatMap(task => task.error ?? []))).toBe('[]');
+        // The entity of the metadata is a table of the attached database
+        expect(runtime.catalogRelationsFile('dbcom')).toContain('Account__dlm');
+        runtime.destroy();
+    });
 });
