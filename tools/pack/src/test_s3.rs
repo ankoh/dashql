@@ -7,10 +7,7 @@ use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::remote_access::RemoteAccess;
-
-/// Held by the tests that read or change the R2 variables of the environment
-pub static ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+use crate::remote_access::{Env, RemoteAccess};
 
 /// A request the server received
 #[derive(Clone, Debug)]
@@ -83,6 +80,15 @@ impl FakeS3 {
 
     pub fn endpoint(&self) -> String {
         self.endpoint.clone()
+    }
+
+    /// An environment with the R2 variables that point to this server
+    pub fn env(&self) -> Env {
+        Env::from([
+            ("DASHQL_GET_R2_ENDPOINT".to_string(), self.endpoint()),
+            ("DASHQL_GET_R2_ACCESS_KEY_ID".to_string(), "key".to_string()),
+            ("DASHQL_GET_R2_SECRET_ACCESS_KEY".to_string(), "secret".to_string()),
+        ])
     }
 
     pub fn client(&self) -> aws_sdk_s3::Client {

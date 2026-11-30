@@ -48,8 +48,8 @@ async fn main() -> Result<()> {
     let args = Cli::try_parse()?;
 
     match args.command {
-        CliCommand::Publish(args) => publish(args).await?,
-        CliCommand::Vacuum(args) => vacuum(args).await?,
+        CliCommand::Publish(args) => publish(args, &env::vars().collect()).await?,
+        CliCommand::Vacuum(args) => vacuum(args, &env::vars().collect()).await?,
         CliCommand::CoverageBadge(args) => coverage_badge(args)?,
     };
     Ok(())

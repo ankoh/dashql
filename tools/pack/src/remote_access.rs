@@ -1,5 +1,8 @@
-use anyhow::Result;
-use std::env;
+use anyhow::{anyhow, Result};
+use std::collections::HashMap;
+
+/// The variables of the environment of the process, which the commands get as a parameter
+pub type Env = HashMap<String, String>;
 
 /// The R2 credentials of the release bucket, read from the environment
 pub struct RemoteAccess {
@@ -12,19 +15,18 @@ pub struct RemoteAccess {
 }
 
 impl RemoteAccess {
-    pub fn from_env() -> Result<RemoteAccess> {
-        let r2_endpoint = env::var("DASHQL_GET_R2_ENDPOINT")
-            .map_err(|e| anyhow::anyhow!("failed to access environment variable DASHQL_GET_R2_ENDPOINT: {}", e))?;
-        let r2_access_key_id = env::var("DASHQL_GET_R2_ACCESS_KEY_ID")
-            .map_err(|e| anyhow::anyhow!("failed to access environment variable DASHQL_GET_R2_ACCESS_KEY_ID: {}", e))?;
-        let r2_secret_access_key = env::var("DASHQL_GET_R2_SECRET_ACCESS_KEY").map_err(|e| {
-            anyhow::anyhow!("failed to access environment variable DASHQL_GET_R2_SECRET_ACCESS_KEY: {}", e)
-        })?;
-        // Interestingly, doing the is_empty check results in unreachable warnings
-        assert!(!r2_endpoint.is_empty());
-        assert!(!r2_access_key_id.is_empty());
-        assert!(!r2_secret_access_key.is_empty());
-        Ok(RemoteAccess { r2_endpoint, r2_access_key_id, r2_secret_access_key })
+    pub fn from_env(env: &Env) -> Result<RemoteAccess> {
+        let var = |name: &str| {
+            env.get(name)
+                .filter(|value| !value.is_empty())
+                .cloned()
+                .ok_or_else(|| anyhow!("the environment variable {name} is not set"))
+        };
+        Ok(RemoteAccess {
+            r2_endpoint: var("DASHQL_GET_R2_ENDPOINT")?,
+            r2_access_key_id: var("DASHQL_GET_R2_ACCESS_KEY_ID")?,
+            r2_secret_access_key: var("DASHQL_GET_R2_SECRET_ACCESS_KEY")?,
+        })
     }
 
     /// Build the client of the release bucket

@@ -4,7 +4,7 @@ use semver::Version;
 use std::collections::{BTreeSet, HashMap};
 
 use crate::release_version::{channel_of, ReleaseChannel};
-use crate::remote_access::RemoteAccess;
+use crate::remote_access::{Env, RemoteAccess};
 
 /// Delete all but the most recently published release versions of each channel from R2
 #[derive(Parser, Debug)]
@@ -57,14 +57,15 @@ fn retained_versions(mut versions: Vec<Published>, keep: usize) -> (Vec<Version>
     (kept.to_vec(), deleted.to_vec())
 }
 
-pub async fn vacuum(args: VacuumArgs) -> Result<()> {
+/// Vacuum with the R2 credentials of `env`
+pub async fn vacuum(args: VacuumArgs, env: &Env) -> Result<()> {
     // Is a dry-run?
     if args.dry_run {
         log::info!("DRY RUN, no persistent changes will be made");
     }
 
     // Check R2 credentials
-    let remote_access = RemoteAccess::from_env()?;
+    let remote_access = RemoteAccess::from_env(env)?;
     log::info!("r2 bucket: **** (from environment)");
     log::info!("r2 access key id: **** (from environment)");
     log::info!("r2 secret access key: **** (from environment)");
@@ -183,10 +184,7 @@ pub(crate) async fn vacuum_bucket(client: &aws_sdk_s3::Client, args: &VacuumArgs
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_s3::{FakeS3, ENV_LOCK};
-
-    const R2_ENV: [&str; 3] =
-        ["DASHQL_GET_R2_ENDPOINT", "DASHQL_GET_R2_ACCESS_KEY_ID", "DASHQL_GET_R2_SECRET_ACCESS_KEY"];
+    use crate::test_s3::FakeS3;
 
     fn keys(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| value.to_string()).collect()
@@ -489,25 +487,17 @@ mod tests {
 
     #[tokio::test]
     async fn the_command_reads_the_bucket_from_the_environment() {
-        let _guard = ENV_LOCK.lock().await;
         let s3 = FakeS3::start().await;
         s3.put_objects(objects_of(&["1.0.0", "2.0.0"]));
-        std::env::set_var(R2_ENV[0], s3.endpoint());
-        std::env::set_var(R2_ENV[1], "key");
-        std::env::set_var(R2_ENV[2], "secret");
-        vacuum(args(0, 1, false)).await.unwrap();
+        vacuum(args(0, 1, false), &s3.env()).await.unwrap();
         assert_eq!(s3.object_keys(), sorted(objects_of(&["2.0.0"])));
-        vacuum(args(0, 0, true)).await.unwrap();
+        vacuum(args(0, 0, true), &s3.env()).await.unwrap();
         assert_eq!(s3.object_keys(), sorted(objects_of(&["2.0.0"])));
     }
 
     #[tokio::test]
     async fn the_command_needs_credentials() {
-        let _guard = ENV_LOCK.lock().await;
-        for name in R2_ENV {
-            std::env::remove_var(name);
-        }
-        let error = vacuum(args(0, 0, false)).await.unwrap_err();
+        let error = vacuum(args(0, 0, false), &Env::new()).await.unwrap_err();
         assert!(error.to_string().contains("DASHQL_GET_R2_ENDPOINT"), "{error}");
     }
 }

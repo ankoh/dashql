@@ -2,7 +2,7 @@ use crate::{
     git_info::collect_git_info,
     release::{ElectronArtifacts, Release, ReleaseArgs, TauriArtifacts},
     release_version::{build_release_version, channel_of, read_manifest_version, ReleaseChannel},
-    remote_access::RemoteAccess,
+    remote_access::{Env, RemoteAccess},
 };
 
 use anyhow::{anyhow, Result};
@@ -60,7 +60,8 @@ pub struct PublishArgs {
     tauri_handoff: bool,
 }
 
-pub async fn publish(args: PublishArgs) -> Result<()> {
+/// Publish with the R2 credentials of `env`
+pub async fn publish(args: PublishArgs, env: &Env) -> Result<()> {
     // Is a dry-run?
     if args.dry_run {
         log::info!("DRY RUN, no persistent changes will be made");
@@ -124,7 +125,7 @@ pub async fn publish(args: PublishArgs) -> Result<()> {
     .await?;
 
     // Check R2 credentials
-    let remote_access = RemoteAccess::from_env()?;
+    let remote_access = RemoteAccess::from_env(env)?;
     log::info!("r2 bucket: **** (from environment)");
     log::info!("r2 access key id: **** (from environment)");
     log::info!("r2 secret access key: **** (from environment)");
@@ -180,7 +181,7 @@ fn read_tauri_feed_version(feed: &std::path::Path) -> Result<Version> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_s3::{git_repository, FakeS3, TempDir, ENV_LOCK};
+    use crate::test_s3::{git_repository, FakeS3, TempDir};
 
     /// The arguments of the publish workflow for a repository and its artifacts
     fn args(source: &TempDir, artifacts: &TempDir, version: &str, channel: &str, extra: &[String]) -> PublishArgs {
@@ -209,20 +210,12 @@ mod tests {
         PublishArgs::try_parse_from(argv).unwrap()
     }
 
-    fn point_to(s3: &FakeS3) {
-        std::env::set_var("DASHQL_GET_R2_ENDPOINT", s3.endpoint());
-        std::env::set_var("DASHQL_GET_R2_ACCESS_KEY_ID", "key");
-        std::env::set_var("DASHQL_GET_R2_SECRET_ACCESS_KEY", "secret");
-    }
-
     #[tokio::test]
     async fn publishes_a_stable_release_to_the_stable_channel_only() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 0);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
-        publish(args(&source, &artifacts, "1.2.3", "stable", &[])).await.unwrap();
+        publish(args(&source, &artifacts, "1.2.3", "stable", &[]), &s3.env()).await.unwrap();
         let pointer: serde_json::Value = serde_json::from_slice(&s3.object("stable.json").unwrap()).unwrap();
         assert_eq!(pointer["version"], "1.2.3");
         assert_eq!(s3.object("latest.json"), None);
@@ -230,12 +223,10 @@ mod tests {
 
     #[tokio::test]
     async fn publishes_a_prerelease_to_the_latest_channel_only() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 2);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
-        publish(args(&source, &artifacts, "1.2.4-latest.2.gabc", "latest", &[])).await.unwrap();
+        publish(args(&source, &artifacts, "1.2.4-latest.2.gabc", "latest", &[]), &s3.env()).await.unwrap();
         let pointer: serde_json::Value = serde_json::from_slice(&s3.object("latest.json").unwrap()).unwrap();
         assert_eq!(pointer["version"], "1.2.4-latest.2.gabc");
         assert_eq!(s3.object("stable.json"), None);
@@ -243,12 +234,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_tag_pushed_after_the_build_does_not_change_the_release() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 0);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
-        publish(args(&source, &artifacts, "1.2.3-latest.7.gabc", "latest", &[])).await.unwrap();
+        publish(args(&source, &artifacts, "1.2.3-latest.7.gabc", "latest", &[]), &s3.env()).await.unwrap();
         let pointer: serde_json::Value = serde_json::from_slice(&s3.object("latest.json").unwrap()).unwrap();
         assert_eq!(pointer["version"], "1.2.3-latest.7.gabc");
         assert_eq!(s3.object("stable.json"), None);
@@ -257,18 +246,16 @@ mod tests {
 
     #[tokio::test]
     async fn refuses_a_version_of_another_channel() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 2);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
         for (version, channel) in [
             ("1.2.4-latest.2.gabc", "stable"),
             ("1.2.4-dev.2.gabc", "latest"),
             ("1.2.3", "latest"),
             ("1.2.4-latest.2.gabc", "dev"),
         ] {
-            let error = publish(args(&source, &artifacts, version, channel, &[])).await.unwrap_err();
+            let error = publish(args(&source, &artifacts, version, channel, &[]), &s3.env()).await.unwrap_err();
             assert!(error.to_string().contains("refusing to publish"), "{version} to {channel}: {error}");
         }
         assert!(s3.requests().is_empty());
@@ -278,20 +265,18 @@ mod tests {
     async fn refuses_a_release_without_artifacts() {
         let source = TempDir::new();
         let argv = ["publish", "--channel", "dev", "--source-dir", &source.path().display().to_string()];
-        let error = publish(PublishArgs::try_parse_from(argv).unwrap()).await.unwrap_err();
+        let error = publish(PublishArgs::try_parse_from(argv).unwrap(), &Env::new()).await.unwrap_err();
         assert!(error.to_string().contains("needs the artifacts of Electron or of the Tauri host"), "{error}");
     }
 
     #[tokio::test]
     async fn refuses_artifacts_of_different_versions() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 2);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
         let args = args(&source, &artifacts, "1.2.4-latest.2.gabc", "latest", &[]);
         artifacts.write("x64.yml", b"version: 1.2.4-latest.1.gabc\npath: DashQL.zip\n");
-        let error = publish(args).await.unwrap_err();
+        let error = publish(args, &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("differ in their version"), "{error}");
         assert!(s3.requests().is_empty());
     }
@@ -312,13 +297,11 @@ mod tests {
 
     #[tokio::test]
     async fn publishes_the_tauri_host_beside_electron() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 0);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
         let tauri = tauri_args(&artifacts, "1.2.3");
-        publish(args(&source, &artifacts, "1.2.3", "stable", &tauri)).await.unwrap();
+        publish(args(&source, &artifacts, "1.2.3", "stable", &tauri), &s3.env()).await.unwrap();
         let feed: serde_json::Value =
             serde_json::from_slice(&s3.object("channels/stable/macos/latest.json").unwrap()).unwrap();
         assert_eq!(
@@ -343,12 +326,10 @@ mod tests {
 
     #[tokio::test]
     async fn publishes_the_tauri_host_alone_to_the_dev_channel() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 2);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
-        publish(dev_args(&source, &artifacts, "1.2.4-dev.2.gabc")).await.unwrap();
+        publish(dev_args(&source, &artifacts, "1.2.4-dev.2.gabc"), &s3.env()).await.unwrap();
         let feed: serde_json::Value =
             serde_json::from_slice(&s3.object("channels/dev/macos/latest.json").unwrap()).unwrap();
         assert_eq!(feed["version"], "1.2.4-dev.2.gabc");
@@ -361,36 +342,32 @@ mod tests {
 
     #[tokio::test]
     async fn refuses_electron_and_the_handoff_on_the_dev_channel() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 2);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
         let version = "1.2.4-dev.2.gabc";
         let tauri = tauri_args(&artifacts, version);
-        let error = publish(args(&source, &artifacts, version, "dev", &tauri)).await.unwrap_err();
+        let error = publish(args(&source, &artifacts, version, "dev", &tauri), &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("Tauri host only"), "{error}");
         let mut handoff = dev_args(&source, &artifacts, version);
         handoff.tauri_handoff = true;
-        let error = publish(handoff).await.unwrap_err();
+        let error = publish(handoff, &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("Tauri host only"), "{error}");
         assert!(s3.requests().is_empty());
     }
 
     #[tokio::test]
     async fn the_channels_of_electron_need_all_of_its_artifacts() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 0);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
         let mut tauri_only = dev_args(&source, &artifacts, "1.2.3");
         tauri_only.channel = ReleaseChannel::Stable;
-        let error = publish(tauri_only).await.unwrap_err();
+        let error = publish(tauri_only, &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("needs the artifacts of Electron"), "{error}");
         let mut partial = args(&source, &artifacts, "1.2.3", "stable", &[]);
         partial.macos_x64_zip_blockmap_path = None;
-        let error = publish(partial).await.unwrap_err();
+        let error = publish(partial, &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("every artifact of Electron or none"), "{error}");
         assert!(s3.requests().is_empty());
     }
@@ -421,34 +398,30 @@ mod tests {
 
     #[tokio::test]
     async fn a_dry_run_uploads_nothing() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 0);
         let s3 = FakeS3::start().await;
-        point_to(&s3);
-        publish(args(&source, &artifacts, "1.2.3", "stable", &["--dry-run".to_string()])).await.unwrap();
+        publish(args(&source, &artifacts, "1.2.3", "stable", &["--dry-run".to_string()]), &s3.env()).await.unwrap();
         assert!(s3.requests().is_empty());
     }
 
     #[tokio::test]
     async fn stops_before_uploading_without_a_repository() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         let s3 = FakeS3::start().await;
-        point_to(&s3);
-        assert!(publish(args(&source, &artifacts, "1.2.3", "stable", &[])).await.is_err());
+        assert!(publish(args(&source, &artifacts, "1.2.3", "stable", &[]), &s3.env()).await.is_err());
         assert!(s3.requests().is_empty());
     }
 
     #[tokio::test]
     async fn needs_credentials() {
-        let _guard = ENV_LOCK.lock().await;
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 0);
-        std::env::remove_var("DASHQL_GET_R2_SECRET_ACCESS_KEY");
-        std::env::set_var("DASHQL_GET_R2_ENDPOINT", "http://127.0.0.1:1");
-        std::env::set_var("DASHQL_GET_R2_ACCESS_KEY_ID", "key");
-        let error = publish(args(&source, &artifacts, "1.2.3", "stable", &[])).await.unwrap_err();
+        let env = Env::from([
+            ("DASHQL_GET_R2_ENDPOINT".to_string(), "http://127.0.0.1:1".to_string()),
+            ("DASHQL_GET_R2_ACCESS_KEY_ID".to_string(), "key".to_string()),
+        ]);
+        let error = publish(args(&source, &artifacts, "1.2.3", "stable", &[]), &env).await.unwrap_err();
         assert!(error.to_string().contains("DASHQL_GET_R2_SECRET_ACCESS_KEY"), "{error}");
     }
 }
