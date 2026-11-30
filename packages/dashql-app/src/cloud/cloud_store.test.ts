@@ -105,6 +105,14 @@ async function testTables(): Promise<WorkbookTables> {
 }
 
 /// Does a table of the schema of DashQL exist?
+/// Wait until the clock is past the current millisecond. The engine stamps `ready_at` with now(), which is Date.now()
+/// in hyperdb-wasm, and orders two versions that turned ready in the same millisecond by their random ids, so a version
+/// that has to be the later one turns ready after this.
+async function nextMillisecond(): Promise<void> {
+    const start = Date.now();
+    while (Date.now() <= start) await new Promise(resolve => setTimeout(resolve, 1));
+}
+
 async function tableExists(tableName: string): Promise<boolean> {
     try {
         await connection.query(`SELECT count(*) FROM "${CLOUD_DATABASE}"."dashql"."${tableName}"`);
@@ -298,6 +306,7 @@ describe('cloud store', () => {
         const first = await publishCloudWorkbook(dql, query, database, await testTables());
         const updated = await testTables();
         updated[SCRIPTS_TABLE][0].text = 'select 2';
+        await nextMillisecond();
         const second = await publishCloudWorkbook(dql, query, database, updated, { workbookId: first.workbookId });
         expect(second.workbookId).toBe(first.workbookId);
         expect(second.version).toBe(2);
@@ -323,6 +332,7 @@ describe('cloud store', () => {
             if (other == null && sql.startsWith('UPDATE') && sql.includes("'ready'")) {
                 other = publishCloudWorkbook(dql, query, database, await testTables(), { workbookId: first.workbookId });
                 await other;
+                await nextMillisecond();
             }
             return await query(sql, signal);
         };
@@ -438,6 +448,7 @@ describe('cloud store', () => {
         expect(await searchWorkbooks(' ')).toHaveLength(2);
         // Only the latest version counts
         const renamed = await testTables();
+        await nextMillisecond();
         await publishCloudWorkbook(dql, query, database, renamed, { workbookId: first.workbookId });
         expect(await searchWorkbooks('orders')).toEqual([]);
     });
