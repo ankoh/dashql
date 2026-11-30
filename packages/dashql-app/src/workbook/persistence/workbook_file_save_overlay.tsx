@@ -57,6 +57,16 @@ function queryResultsHint(counts: ExportedResults | null): string {
     return `${cached}Results contain query data.`;
 }
 
+/// A packed archive and what it was packed of
+interface PackedFile {
+    file: Blob;
+    workbookScripts: WorkbookScripts;
+    connections: ReturnType<typeof useConnectionViews>;
+    withCatalog: boolean;
+    withLoginHint: boolean;
+    preserveUUIDs: boolean;
+}
+
 interface Props {
     className?: string;
     isOpen: boolean;
@@ -103,7 +113,7 @@ export const WorkbookFileSaveOverlay: React.FC<Props> = (props: Props) => {
     // changed in the meantime is ignored.
     const { withCatalog, withLoginHint, preserveUUIDs, withQueryResults } = settings;
     const connections = useConnectionViews(props.workbookScripts?.connectionIds);
-    const [file, setFile] = React.useState<Blob | null>(null);
+    const [packed, setPacked] = React.useState<PackedFile | null>(null);
     const [packError, setPackError] = React.useState<string | null>(null);
     React.useEffect(() => {
         if (!props.isOpen) {
@@ -114,20 +124,28 @@ export const WorkbookFileSaveOverlay: React.FC<Props> = (props: Props) => {
             return;
         }
         let cancelled = false;
-        setFile(null);
         setPackError(null);
         packAndCompressFile(runtime, workbookScripts.workbookId, { withCatalog, withLoginHint, preserveUUIDs }, false, logger)
             .then(file => {
-                if (!cancelled) setFile(file);
+                if (!cancelled) setPacked({ file, workbookScripts, connections, withCatalog, withLoginHint, preserveUUIDs });
             })
             .catch(error => {
                 if (cancelled) return;
                 logger?.warn('Packing a workbook file failed', { workbookId: workbookScripts.workbookId, error: stringifyError(error) }, LOG_CTX);
-                setFile(null);
                 setPackError(`The export failed: ${stringifyError(error)}`);
             });
         return () => { cancelled = true; };
     }, [connections, withCatalog, withLoginHint, preserveUUIDs, props.workbookScripts, props.isOpen, runtime, logger]);
+    // The file of the current workbook and settings, derived during render so that the render of a change disables the
+    // save at once. The file of the settings before stays until the effect packed the new one, a click would save it.
+    const file = packed != null
+        && packed.workbookScripts === props.workbookScripts
+        && packed.connections === connections
+        && packed.withCatalog === withCatalog
+        && packed.withLoginHint === withLoginHint
+        && packed.preserveUUIDs === preserveUUIDs
+        ? packed.file
+        : null;
 
     const hasLoginHint = React.useMemo(
         () => runtime != null && (connections ?? []).some(connection => connectionParamsHaveLoginHint(runtime.core, getConnectionSetupParams(connection))),
