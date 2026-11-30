@@ -139,7 +139,8 @@ describe('VegaLiteView', () => {
                 await Promise.resolve();
             });
             await rowsRead(container);
-            expect(observers).toHaveLength(1);
+            // The observer comes from a passive effect, which can run in a task after the commit of the rows
+            await waitForRender(() => expect(observers).toHaveLength(1));
             const observer = observers[0];
             expect(observer.observed).toHaveLength(1);
             expect(container.contains(observer.observed[0])).toBe(true);
