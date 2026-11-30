@@ -5,10 +5,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EmbeddedDatabaseProvider } from '../../host/embedded_database_provider.js';
-import { HyperDB, type HyperDBClient } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
-import { HyperDB as HyperDBEngine } from 'hyperdb-wasm';
+import type { HyperDB } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import { LoggerProvider } from '../../host/logger_provider.js';
-import { getTestHyperDBClient, testDatabasePath } from '../../tests/hyperdb_test_client.js';
+import { createTestHyperDB, withoutTermination } from '../../tests/hyperdb_test_client.js';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { buildSnippetRegistry, getBundledSnippets, type SnippetRegistry } from './snippet_registry.js';
 import { PREVIEW_WIDTH_MIN, SnippetsOverlay } from './snippets_overlay.js';
@@ -38,8 +37,11 @@ describe('SnippetsOverlay', () => {
     let bundled: SnippetRegistry;
     let container: HTMLDivElement;
     let root: Root;
-    let client: HyperDBClient;
-    let sharedClient = false;
+    // The snippet database of the file, created once, the searches of the tests only query it
+    let database: HyperDB;
+    let disposeDatabase: (() => Promise<void>) | null = null;
+    // The provider terminates its database when it unmounts, the view of the file's database ignores that
+    let setupDatabase: () => Promise<HyperDB>;
     const onApply = vi.fn();
 
     beforeAll(async () => {
@@ -56,11 +58,14 @@ describe('SnippetsOverlay', () => {
         });
         expect(registry.errors).toEqual([]);
         bundled = getBundledSnippets(core);
-        ({ client, shared: sharedClient } = await getTestHyperDBClient());
+        ({ database, dispose: disposeDatabase } = await createTestHyperDB('dashql-snippets-overlay'));
+        // One view for all renders, the search keeps its connection per database instance
+        const view = withoutTermination(database);
+        setupDatabase = async () => view;
     }, 60_000);
 
     afterAll(async () => {
-        if (!sharedClient) await client?.terminate();
+        await disposeDatabase?.();
     });
 
     beforeEach(() => {
@@ -83,11 +88,6 @@ describe('SnippetsOverlay', () => {
             </LoggerProvider>,
         ));
     }
-    // The provider terminates its database when it unmounts, every render gets a database of its own
-    const setupDatabase = async () => await HyperDB.create(new HyperDBEngine(client), {
-        snippetsDatabasePath: await testDatabasePath(`dashql-snippets-overlay-${crypto.randomUUID()}.hyper`),
-        terminateEngine: false,
-    });
     function renderWithDatabase(connectorType: ConnectorType): void {
         act(() => root.render(
             <LoggerProvider>
