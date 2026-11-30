@@ -44,7 +44,8 @@ async function run(): Promise<void> {
         script.onerror = () => reject(new Error(`Failed to load Mocha from ${mochaUrl}`));
         document.head.append(script);
     });
-    globals.mocha.setup({ ui: 'bdd', timeout: 60_000, checkLeaks: false, reporter: function SilentReporter() {} });
+    // A .only of a file would run it alone and pass the run
+    globals.mocha.setup({ ui: 'bdd', timeout: 60_000, checkLeaks: false, forbidOnly: true, reporter: function SilentReporter() {} });
     const { setTestFile } = await import('./vitest_compat.js');
     // Fixtures may reuse a runtime, but the production factory never reads test globals.
     const { DashQL } = await import('./inputs/src/core/api.js');
@@ -83,12 +84,29 @@ async function run(): Promise<void> {
     if (files.length === 0) throw new Error('No core browser test files found');
     await new Promise<void>(resolve => {
         const runner = globals.mocha.run(resolve);
+        // An uncaught error fails the file that runs, below. Mocha fails the current test, and aborts the run when it
+        // already passed, so the files after it wouldn't run.
+        window.onerror = null;
+        let runningFile: FileResult | null = null;
+        const failRunningFile = (error: unknown) => {
+            if (!runningFile) return;
+            const during = summary.activeTest == null ? 'between its tests' : `while "${summary.activeTest}" ran`;
+            runningFile.tests.push({ titlePath: [`Uncaught error ${during}`], status: 'failed', error: serializeError(error) });
+            summary.failed++;
+        };
+        window.addEventListener('error', event => failRunningFile(event.error ?? new Error(event.message)));
+        window.addEventListener('unhandledrejection', event => failRunningFile(event.reason));
         runner.on('test', test => {
             globals.__DASHQL_BROWSER_TESTS__.activeTest = test.titlePath().join(' > ');
         });
+        runner.on('test end', () => {
+            globals.__DASHQL_BROWSER_TESTS__.activeTest = undefined;
+        });
         runner.on('suite', suite => {
             const result = results.get(suite.__dashqlFile ?? '');
-            if (result) result.started = performance.now();
+            if (!result) return;
+            result.started = performance.now();
+            runningFile = result;
         });
         for (const [event, status] of [['pass', 'passed'], ['fail', 'failed'], ['pending', 'skipped']] as const) {
             runner.on(event, (test, error) => {

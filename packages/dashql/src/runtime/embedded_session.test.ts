@@ -106,7 +106,7 @@ describe('a session on a connection to the embedded Hyper', () => {
         expect(runtime.connection('shell')!.details.channel).toEqual(expect.any(Number));
         expect([...runtime.store.all('connection').keys()]).toEqual(['shell']);
         // The connection comes online without a description, the catalog loader describes it in full
-        await vi.waitFor(() => expect(tables()).toContain('shell_kept(a)'), { timeout: 4000 });
+        await vi.waitFor(() => expect(tables()).toContain('shell_kept(a)'));
         await run('drop table shell_kept');
     });
 });

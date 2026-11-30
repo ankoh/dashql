@@ -190,6 +190,7 @@ typescript_bin.tsc_test(
 _VITEST_DATA = _SOURCES + [
     "package.json",
     "test/setup_node.mjs",
+    "test/setup_wait_for.mjs",
     "vitest.config.mjs",
     "//:node_modules/vitest",
 ] + _TEST_DEPENDENCIES
@@ -210,7 +211,8 @@ vitest_bin.vitest_test(
     data = _VITEST_DATA,
 )
 
-# The tests of the runtime in Node, without those that need a browser (*.browser.test.ts), e.g. a Web Worker
+# The tests of the runtime in Node, without those that need a browser (*.browser.test.ts), e.g. a Web Worker. Three
+# files at a time, each with an embedded Hyper of its own; VITEST_MAX_WORKERS overrides it
 vitest_bin.vitest_test(
     name = "test_runtime_node",
     size = "medium",
@@ -220,12 +222,13 @@ vitest_bin.vitest_test(
         "vitest.config.mjs",
         "--project",
         "runtime",
+        "--maxWorkers=3",
     ],
     chdir = package_name(),
     data = _VITEST_DATA,
 )
 
-# The tests of the platform in Node, without those that need a browser (*.browser.test.ts)
+# The tests of the platform in Node, without those that need a browser (*.browser.test.ts), three files at a time
 vitest_bin.vitest_test(
     name = "test_platform_node",
     size = "medium",
@@ -235,6 +238,7 @@ vitest_bin.vitest_test(
         "vitest.config.mjs",
         "--project",
         "platform",
+        "--maxWorkers=3",
     ],
     chdir = package_name(),
     data = _VITEST_DATA,

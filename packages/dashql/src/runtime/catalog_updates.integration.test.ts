@@ -43,7 +43,7 @@ describe('the catalog of a connection follows statements', () => {
     const settled = () => vi.waitFor(() => {
         const updates = runtime.connection('connection')!.catalogUpdates;
         expect([updates.touchedRelations, updates.tasksRunning]).toEqual([[], []]);
-    }, { timeout: 4000 });
+    });
     /// Run a statement with the query executor of the runtime: it tells the connection about the relations that the
     /// statement touched, also after a failure, and the catalog loader asks the connection about them
     const execute = async (statement: string) => {

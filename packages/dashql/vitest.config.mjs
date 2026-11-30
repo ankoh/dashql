@@ -6,6 +6,9 @@ import path from 'node:path';
 
 const root = import.meta.dirname;
 
+/// vi.waitFor of the tests, the one of the browser tests with a timeout of 10s (test/setup_wait_for.mjs)
+const SETUP_WAIT_FOR = path.join(root, 'test/setup_wait_for.mjs');
+
 /// The tests of the runtime and of the platform: every test file gets a root folder, the embedded Hyper and the specs of
 /// the extensions (test/setup_node.mjs). The first test of a file that opens a HyperDB starts the engine within its own
 /// timeout, which takes seconds on a loaded host, hence the timeouts of the bindings.
@@ -16,7 +19,7 @@ function runtimeProject(name) {
             name,
             include: [`src/${name}/**/*.test.ts`],
             exclude: ['src/**/*.browser.test.ts'],
-            setupFiles: [path.join(root, 'test/setup_node.mjs')],
+            setupFiles: [SETUP_WAIT_FOR, path.join(root, 'test/setup_node.mjs')],
             hookTimeout: 30000,
             testTimeout: 30000,
         },
@@ -43,6 +46,7 @@ function coreProject(name, wasm) {
             environment: 'node',
             globals: true,
             include: ['src/core/**/*.test.ts'],
+            setupFiles: [SETUP_WAIT_FOR],
             hookTimeout: 30000,
             testTimeout: 30000,
         },
@@ -54,6 +58,8 @@ export default {
         alias: aliases('dashql-wasm'),
     },
     test: {
+        // A .only of a file would run it alone and pass the run
+        allowOnly: false,
         environment: 'node',
         globals: true,
         projects: [

@@ -43,8 +43,10 @@ try {
     const query = new URLSearchParams();
     if (process.argv[3]) query.set('file', process.argv[3]);
     await page.goto(`http://127.0.0.1:${server.address().port}/tests.html?${query}`, { waitUntil: 'domcontentloaded' });
-    // Accept terminal states immediately: small filtered suites can finish before the first poll.
+    // Accept terminal states immediately: small filtered suites can finish before the first poll. Poll with a timer,
+    // animation frames can stop on a page in the background.
     await page.waitForFunction(() => ['passed', 'failed'].includes(globalThis.__DASHQL_BROWSER_TESTS__?.status), null, {
+        polling: 100,
         timeout: Number.parseInt(process.env.DASHQL_BROWSER_TEST_TIMEOUT ?? '600000', 10),
     });
     const summary = await page.evaluate(() => globalThis.__DASHQL_BROWSER_TESTS__);
@@ -55,14 +57,18 @@ try {
             console.error(`${file.file}: ${test.titlePath.join(' > ')}\n${test.error?.stack ?? test.error?.message ?? 'Failed'}`);
         }
     }
-    if (summary.status !== 'passed' || errors.length > 0) process.exitCode = 1;
+    if (summary.status !== 'passed') process.exitCode = 1;
 } catch (error) {
     console.error(error);
     if (page) console.error(await page.evaluate(() => globalThis.__DASHQL_BROWSER_TESTS__));
     process.exitCode = 1;
 } finally {
-    if (errors.length > 0) console.error(errors.join('\n'));
     await browser?.close();
     server.closeAllConnections();
     await new Promise(resolveClosed => server.close(resolveClosed));
+}
+// The errors of the page until the browser closed, also those after the tests ended
+if (errors.length > 0) {
+    console.error(errors.join('\n'));
+    process.exitCode = 1;
 }

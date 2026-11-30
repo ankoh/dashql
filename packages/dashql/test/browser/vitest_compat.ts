@@ -95,17 +95,24 @@ const it = Object.assign(
     },
 );
 const test = it;
-/// Call the callback until it doesn't throw, its last error after the timeout, as vi.waitFor of Vitest
+/// Call the callback until it doesn't throw or reject, its last error after the timeout (10s by default, the waits of
+/// the tests take seconds on a loaded host), as vi.waitFor of Vitest. The timeout counts the time the page could run: a
+/// stalled event loop delays the waits, but the code under test needs its own timer turns after the stall, so a wait
+/// counts at most its delay and 50ms. Without an interval the retries start at once and back off.
 async function waitFor<T>(callback: () => T | Promise<T>, options: number | { timeout?: number; interval?: number } = {}): Promise<T> {
-    const { timeout = 1000, interval = 50 } = typeof options === 'number' ? { timeout: options } : options;
-    const deadline = Date.now() + timeout;
+    const { interval, timeout = 10_000 } = typeof options === 'number' ? { interval: undefined, timeout: options } : options;
+    let delay = interval ?? 0;
+    let elapsed = 0;
     for (;;) {
         try {
             return await callback();
         } catch (error) {
-            if (Date.now() >= deadline) throw error;
+            if (elapsed >= timeout) throw error;
         }
-        await new Promise(resolve => setTimeout(resolve, interval));
+        const waitStart = performance.now();
+        await new Promise(resolve => setTimeout(resolve, delay));
+        elapsed += Math.min(performance.now() - waitStart, delay + 50);
+        if (interval == null) delay = Math.min(Math.max(delay * 2, 1), 10);
     }
 }
 const vi = { clearAllMocks, fn, resetAllMocks, restoreAllMocks, spyOn, waitFor };
