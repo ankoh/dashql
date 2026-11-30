@@ -384,7 +384,9 @@ describe('the workbooks of the runtime', () => {
         show(b, false);
         rt.flush();
         expect([a, b, c].map(outdated)).toEqual([false, true, true]);
-        await vi.waitFor(() => {
+        // The pause ends before every attempt, the analysis waits for it
+        await vi.waitFor(async () => {
+            await rt.clock.elapse();
             rt.flush();
             expect(outdated(b)).toBe(false);
         });

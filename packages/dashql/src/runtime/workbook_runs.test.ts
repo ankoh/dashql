@@ -475,7 +475,13 @@ describe('the runs of scripts of the runtime', () => {
             return core.store.get('script', key)!;
         };
         const run = (fileName: string, refresh = false) => core.runScript(workbook.workbookId, script(fileName).scriptKey, { refresh });
-        return { rt, core, connectionId, workbookId: workbook.workbookId, statements, executeQuery, script, run, cache };
+        /// Wait until a check holds, the pauses of the runtime end before every attempt: the lookup of the stored results
+        /// waits for the changes to pause, again when it found the workbook busy, and what an edit derives waits too
+        const settled = (check: () => void) => vi.waitFor(async () => {
+            await rt.clock.elapse();
+            check();
+        });
+        return { rt, core, connectionId, workbookId: workbook.workbookId, statements, executeQuery, script, run, cache, settled };
     }
 
     it('runs a script with the scripts it references and shows its result on the script', async () => {
@@ -647,9 +653,9 @@ describe('the runs of scripts of the runtime', () => {
         const [key] = await f.core.module.resultKeys(f.workbookId);
         const [name] = f.cache!.names(f.workbookId);
         // The runtime looks the results up once the run wrote its result
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).toEqual({ name, key, writtenAt: expect.any(Number), current: true }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toEqual({ name, key, writtenAt: expect.any(Number), current: true }));
         edit(f.rt, f.workbookId, f.script('foo.sql').scriptKey, 8, '2');
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).toMatchObject({ name, key, current: false }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ name, key, current: false }));
     });
 
     it('keeps the stored result of a script current while another script of the workbook can\'t be planned', async () => {
@@ -659,14 +665,14 @@ describe('the runs of scripts of the runtime', () => {
         await f.core.module.flushResultWrites();
         const [key] = await f.core.module.resultKeys(f.workbookId);
         expect(key).not.toBeNull();
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).toMatchObject({ key, current: true }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ key, current: true }));
     });
 
     it('outdates the stored results downstream of a refreshed script and runs them again', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select a from :foo;']], { cache: true });
         expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
         await f.core.module.flushResultWrites();
-        await vi.waitFor(() => {
+        await f.settled(() => {
             expect(f.script('foo.sql').storedResult).toMatchObject({ current: true });
             expect(f.script('bar.sql').storedResult).toMatchObject({ current: true });
         });
@@ -677,14 +683,14 @@ describe('the runs of scripts of the runtime', () => {
         // A refresh of foo writes a new result of foo, the result of bar was computed from the old one
         await f.run('foo.sql', true);
         await f.core.module.flushResultWrites();
-        await vi.waitFor(() => expect(f.script('bar.sql').storedResult).toMatchObject({ current: false }));
+        await f.settled(() => expect(f.script('bar.sql').storedResult).toMatchObject({ current: false }));
         expect(f.script('foo.sql').storedResult).toMatchObject({ current: true });
         // The next run of the workbook reuses foo and runs bar
         const refreshed = f.executeQuery.mock.calls.length;
         expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
         expect(f.statements.slice(refreshed)).toEqual([expect.stringContaining('select a from foo')]);
         await f.core.module.flushResultWrites();
-        await vi.waitFor(() => expect(f.script('bar.sql').storedResult).toMatchObject({ current: true }));
+        await f.settled(() => expect(f.script('bar.sql').storedResult).toMatchObject({ current: true }));
     });
 
     it('lets the steps of a run wait for the frame, its start and its end go out at once', async () => {
@@ -722,7 +728,7 @@ describe('the runs of scripts of the runtime', () => {
         const other = f.rt.addWorkbook(f.connectionId, [['foo.sql', 'select 1 as a;']], { name: 'other' });
         await f.run('foo.sql');
         await f.core.module.flushResultWrites();
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).not.toBeNull());
+        await f.settled(() => expect(f.script('foo.sql').storedResult).not.toBeNull());
         await f.rt.clock.elapse();
         f.core.flush();
         const [same] = other.scriptKeys;
@@ -748,13 +754,13 @@ describe('the runs of scripts of the runtime', () => {
         await vi.waitFor(() => expect(f.core.store.get('run', f.workbookId)).toMatchObject({
             held: null, state: { phase: 'succeeded', busy: false, completedScripts: 2, totalScripts: 2, skippedScripts: 0 },
         }));
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).toMatchObject({ name, current: false }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ name, current: false }));
         // Showing it again reads nothing, a run computes the result of the outdated key anew
         f.core.showWorkbook(f.workbookId);
         await f.run('foo.sql');
         expect(f.executeQuery).toHaveBeenCalledOnce();
         await f.core.module.flushResultWrites();
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).toMatchObject({ current: true }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ current: true }));
         expect(f.cache!.names(f.workbookId)).toHaveLength(1);
     });
 
@@ -836,7 +842,7 @@ describe('the runs of scripts of the runtime', () => {
         const other = f.rt.addWorkbook(f.connectionId, [['bar.sql', 'select 2 as b;']], { name: 'other' });
         await f.run('foo.sql');
         await f.core.module.flushResultWrites();
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).not.toBeNull());
+        await f.settled(() => expect(f.script('foo.sql').storedResult).not.toBeNull());
         await f.rt.clock.elapse();
         f.cache!.files.mockClear();
         const foo = f.script('foo.sql').scriptKey;
@@ -846,10 +852,10 @@ describe('the runs of scripts of the runtime', () => {
         // Typing looks up the scripts of the typed workbook once, the other workbook keeps its results
         for (const [offset, text] of [[8, '2'], [9, '3']] as const) edit(f.rt, f.workbookId, foo, offset, text);
         await f.rt.clock.elapse();
-        await vi.waitFor(() => expect(f.cache!.files.mock.calls.length).toBeGreaterThan(0));
+        await f.settled(() => expect(f.cache!.files.mock.calls.length).toBeGreaterThan(0));
         expect(f.cache!.files.mock.calls.map(([workbookId]) => workbookId)).not.toContain(other.workbookId);
         // The stored results that the lookup showed change nothing that its keys come from
-        await vi.waitFor(() => expect(f.script('foo.sql').storedResult).toMatchObject({ current: false }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ current: false }));
         f.cache!.files.mockClear();
         await f.rt.clock.elapse();
         await f.rt.clock.elapse();
