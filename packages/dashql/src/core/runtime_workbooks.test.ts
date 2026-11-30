@@ -118,8 +118,9 @@ describe('The workbooks of the runtime', () => {
         await runtime.storage({ kind: 'flush' });
         expect(storage.workbooks.get('w')).not.toHaveProperty('defaultView');
 
-        // A failed action leaves the workbook as it was
-        expect(runtime.dispatch({ workbook: 'w' }, { kind: 'setScriptText', value: { scriptKey: 999, text: 'x' } }).changed).toBe(false);
+        // A failed action leaves the workbook as it was. The keys count up across the files that share the core module, no
+        // script has the largest one.
+        expect(runtime.dispatch({ workbook: 'w' }, { kind: 'setScriptText', value: { scriptKey: 0xffff_ffff, text: 'x' } }).changed).toBe(false);
         expect(runtime.dispatch({ workbook: 'gone' }, { kind: 'deleteScript', value: { fileName: 'alpha.sql' } }).ok).toBe(false);
 
         // The derived view checks the references and derives the dataflow and the inputs
