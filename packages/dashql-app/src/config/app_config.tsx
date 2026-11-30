@@ -6,7 +6,11 @@ import { Logger, stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { createTrace } from '@akohn/dashql/platform/logger/trace_context';
 import type { AppSettings } from './app_settings.js';
 
-const CONFIG_URL = new URL('../../static/config.json', import.meta.url);
+/// The config of the deployment, static/config.json next to the app: Pages serves it at /static/config.json, the native
+/// bundle next to its index.html (the relative base of its build, its routes live in the hash). Not
+/// `new URL(path, import.meta.url)`: Vite would inline the file of the build as a data URL, and the file of the
+/// deployment, which changes without a build (docs/misc/deploy_cloudflare_pages.md), would never be read.
+export const CONFIG_URL = new URL(`${import.meta.env.BASE_URL}static/config.json`, globalThis.document?.baseURI ?? 'http://localhost/');
 
 export type { AppSettings } from './app_settings.js';
 

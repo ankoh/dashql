@@ -3,7 +3,7 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettingsSync, useAppSettingsReady } from './app_settings_sync.js';
-import { AppConfigProvider, useAppConfig, useAppReconfigure, type AppConfig } from './app_config.js';
+import { AppConfigProvider, CONFIG_URL, useAppConfig, useAppReconfigure, type AppConfig } from './app_config.js';
 import { FlavorProvider, useAppFlavor } from './flavor_provider.js';
 import { DASHQL_FLAVOR, DBCOM_FLAVOR, type AppFlavor } from './flavors.js';
 import { LoggerProvider, useLogger } from '../host/logger_provider.js';
@@ -81,7 +81,7 @@ describe('AppSettingsSync', () => {
         await vi.waitFor(() => expect(ready).toBe(true));
         expect(config!.settings?.keywordCase).toBe('upper');
         // The settings of config.json that the stored ones leave out stay
-        const downloaded = await (await fetch(new URL('../../static/config.json', import.meta.url) as unknown as string)).json() as AppConfig;
+        const downloaded = await (await fetch(CONFIG_URL)).json() as AppConfig;
         for (const [key, value] of Object.entries(downloaded.settings ?? {})) {
             if (!(key in stored)) expect(config!.settings).toHaveProperty(key, value);
         }
