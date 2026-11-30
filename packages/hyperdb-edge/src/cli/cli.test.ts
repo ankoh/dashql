@@ -14,15 +14,35 @@ interface Run {
     stderr: string;
 }
 
+/// How long a run may take. A run that starts the engine compiles hyperdb-wasm, ~3 s on an idle machine and more than
+/// 20 s on a loaded one
+const RUN_TIMEOUT_MS = 50_000;
+
+/// The timeout of a test with `runs` runs that start the engine, above the deadlines of its runs
+function within(runs: number): number {
+    return runs * RUN_TIMEOUT_MS + 10_000;
+}
+
+/// Run the command, kill it and fail with the command once RUN_TIMEOUT_MS passed: no run outlives its test
 function edge(args: string[], options: { cwd: string; stdin?: string }): Promise<Run> {
     return new Promise((resolve, reject) => {
         const child = spawn(process.execPath, [MAIN, ...args], { cwd: options.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+        const deadline = setTimeout(() => {
+            child.kill('SIGKILL');
+            reject(new Error(`hyperdb-edge ${args.join(' ')} did not end within ${RUN_TIMEOUT_MS} ms`));
+        }, RUN_TIMEOUT_MS);
         let stdout = '';
         let stderr = '';
         child.stdout.setEncoding('utf8').on('data', chunk => (stdout += chunk));
         child.stderr.setEncoding('utf8').on('data', chunk => (stderr += chunk));
-        child.on('error', reject);
-        child.on('close', code => resolve({ code, stdout, stderr }));
+        child.on('error', error => {
+            clearTimeout(deadline);
+            reject(error);
+        });
+        child.on('close', code => {
+            clearTimeout(deadline);
+            resolve({ code, stdout, stderr });
+        });
         child.stdin.end(options.stdin ?? '');
     });
 }
@@ -87,7 +107,7 @@ describe('describe', () => {
         const files = await edge(['describe', 'files'], { cwd });
         expect(files.code).toBe(0);
         expect(files.stdout).toMatch(/^# files/);
-    });
+    }, within(2));
 
     it('fails with 2 on an unknown topic and lists the topics', async () => {
         const run = await edge(['describe', 'tables'], { cwd });
@@ -115,20 +135,19 @@ describe('run', () => {
     });
 
     it('keeps the log line and the warnings of the engine out of the output', async () => {
-        // Harnesses show stdout and stderr to the model, both hold only what hyperdb-edge says
-        for (let i = 0; i < 3; ++i) {
-            const run = await edge(['run', '--db', 'quiet.hyper', '-c', 'create table if not exists t(a int); insert into t values (1)'], { cwd });
-            expect(run.code).toBe(0);
-            expect(run.stderr).toBe('');
-        }
-        const run = await edge(['run', '--format', 'json', '-c', 'select 42 as answer'], { cwd });
+        // Harnesses show stdout and stderr to the model, both hold only what hyperdb-edge says: when the run creates
+        // the database and when the next one opens it again
+        const create = await edge(['run', '--db', 'quiet.hyper', '-c', 'create table t(a int); insert into t values (1)'], { cwd });
+        expect(create.code).toBe(0);
+        expect(create.stderr).toBe('');
+        const run = await edge(['run', '--db', 'quiet.hyper', '--format', 'json', '-c', 'select count(*) as n from t'], { cwd });
         expect(run.code).toBe(0);
         expect(run.stdout).not.toContain('LogFile');
         expect(run.stderr).toBe('');
         const lines = run.stdout.trimEnd().split('\n');
         expect(lines).toHaveLength(1);
-        expect(JSON.parse(lines[0])).toMatchObject({ statement: 1, kind: 'SELECT', rows: [[42]] });
-    });
+        expect(JSON.parse(lines[0])).toMatchObject({ statement: 1, kind: 'SELECT', rows: [[1]] });
+    }, within(2));
 
     it('prints one line of JSON per statement', async () => {
         const run = await edge(
@@ -172,7 +191,7 @@ describe('run', () => {
         const viaFile = await edge(['run', '-f', '-'], { cwd, stdin: 'select 8 as eight' });
         expect(viaFile.code).toBe(0);
         expect(viaFile.stdout).toContain('8');
-    });
+    }, within(2));
 
     it('fails with 2 on a file that does not exist', async () => {
         const run = await edge(['run', '-f', 'missing.sql'], { cwd });
@@ -240,7 +259,7 @@ describe('run with a database', () => {
         const read = await edge(['run', '--db', 'sales.hyper', '--format', 'json', '-c', 'select sum(amount) as total from sales'], { cwd });
         expect(read.code).toBe(0);
         expect(JSON.parse(read.stdout).rows).toEqual([[30]]);
-    });
+    }, within(2));
 
     it('removes its lock file when it is done', async () => {
         const run = await edge(['run', '--db', 'sales.hyper', '-c', 'select 1'], { cwd });
@@ -293,5 +312,5 @@ describe('files of the working folder', () => {
         const read = await edge(['run', '--format', 'json', '-c', "select count(*) as n from external('/mnt/external/work/five.parquet')"], { cwd });
         expect(read.code).toBe(0);
         expect(JSON.parse(read.stdout).rows).toEqual([[5]]);
-    });
+    }, within(2));
 });
