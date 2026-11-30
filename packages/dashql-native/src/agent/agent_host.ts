@@ -191,6 +191,8 @@ export class AgentHost {
             // The page opened the turn when it asked, the events of the harness follow
             started = true;
             let newSession: string | null = null;
+            // The writes of the sessions one after the other, the turn ends after them: the next question resumes
+            let sessionWrites = Promise.resolve();
             const env = {...(this.#options.env ?? process.env), PATH: [path.join(folder, "bin"), searchPath].filter(part => part.length > 0).join(path.delimiter)};
             turn.run = spawnHarness({
                 harness,
@@ -209,11 +211,14 @@ export class AgentHost {
                         if (!SESSION_ID.test(id) || id === newSession) return;
                         newSession = id;
                         // Kept at once, a stopped turn leaves a conversation as well
-                        void this.#writeSession(folder, harness, id).catch(error => console.error("Failed to keep the session of the agent", error));
+                        sessionWrites = sessionWrites
+                            .then(() => this.#writeSession(folder, harness, id))
+                            .catch(error => console.error("Failed to keep the session of the agent", error));
                     },
                 },
             });
             void turn.run.done.then(async (outcome) => {
+                await sessionWrites;
                 // A session that could not be resumed is gone, the next question starts a new one
                 if (outcome.error !== null && !outcome.stopped && session !== null && newSession === null) {
                     await this.#writeSession(folder, harness, null).catch(() => {});
