@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, flushContinuousUpdates } from '@akohn/dashql-react/testing/react_act';
+import { act, flushContinuousUpdates, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,20 +63,6 @@ describe('HttpRequestViewer', () => {
         act(() => root.unmount());
         container.remove();
     });
-
-    /// Wait for a rendered state under the fake clock. React renders the state of a promise callback in a task of its
-    /// scheduler, which runs on messages and not on the clock, so this counts messages. vi.waitFor needs real timers.
-    async function untilRendered(rendered: () => void): Promise<void> {
-        for (let turn = 1; ; ++turn) {
-            await flushContinuousUpdates();
-            try {
-                rendered();
-                return;
-            } catch (error) {
-                if (turn >= 1000) throw error;
-            }
-        }
-    }
 
     function render(requestLog: HttpRequestLog | null = log) {
         act(() => root.render(<HttpRequestViewer onClose={onClose} log={requestLog} />));
@@ -185,14 +171,14 @@ describe('HttpRequestViewer', () => {
         expect(writeText.mock.calls[0][0]).toContain('Bearer secret');
         // Copying does not open the details
         expect(selected()).toBe(-1);
-        await untilRendered(() => expect(icon()).toMatch(/#check_16$/));
+        await waitForRender(() => expect(icon()).toMatch(/#check_16$/));
         // The check mark stays until its time has passed
         act(() => { vi.advanceTimersByTime(COPIED_CONFIRMATION_MS - 1); });
         await flushContinuousUpdates();
         expect(icon()).toMatch(/#check_16$/);
         // It goes back to the copy icon after that time. An effect starts the timer after the render, it may start
         // only now.
-        await untilRendered(() => {
+        await waitForRender(() => {
             act(() => { vi.advanceTimersByTime(COPIED_CONFIRMATION_MS); });
             expect(icon()).toMatch(/#copy_16$/);
         });

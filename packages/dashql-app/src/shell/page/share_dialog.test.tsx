@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as dashql from '@akohn/dashql';
 
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { EditorView } from '@codemirror/view';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,12 +51,7 @@ function copyButton(): HTMLButtonElement {
 
 /// Wait for the debounced, asynchronous URL update until the shown URL satisfies the predicate
 async function waitForUrl(predicate: (url: string) => boolean) {
-    await vi.waitFor(async () => {
-        await act(async () => {
-            await new Promise(resolve => setTimeout(resolve, 50));
-        });
-        expect(predicate(shownUrl())).toBe(true);
-    }, { timeout: 5_000, interval: 0 });
+    await waitForRender(() => expect(predicate(shownUrl())).toBe(true));
 }
 
 describe('Share dialog', () => {
