@@ -206,7 +206,8 @@ describe('useSkippedRunAttention', () => {
         ));
         // A run that settled before the page mounted points at nothing
         render('succeeded', 2);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // The effects of the render have run
+        await act(async () => {});
         expect(attention.request).not.toHaveBeenCalled();
         render('running', 2);
         expect(attention.request).not.toHaveBeenCalled();

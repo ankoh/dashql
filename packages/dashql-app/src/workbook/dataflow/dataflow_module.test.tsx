@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-import { useDataflowModule, type DataflowModule } from './dataflow_module.js';
+import { loadDataflowModule, useDataflowModule, type DataflowModule } from './dataflow_module.js';
 
 describe('useDataflowModule', () => {
     function renderHook() {
@@ -32,7 +32,8 @@ describe('useDataflowModule', () => {
     it('ignores a load that completes after unmounting', async () => {
         const { states, root } = renderHook();
         act(() => root.unmount());
-        await new Promise(resolve => setTimeout(resolve, 50));
+        // The load of the hook completes with the shared load, React then commits nothing more
+        await act(async () => { await loadDataflowModule(); });
         expect(states.every(state => state.layout == null)).toBe(true);
     });
 });

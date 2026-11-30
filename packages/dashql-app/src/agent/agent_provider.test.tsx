@@ -151,8 +151,8 @@ describe('the agents of the desktop app', () => {
         act(() => session!.onReset());
         expect(session).toBeNull();
         expect(bridge.forget).toHaveBeenCalledExactlyOnceWith(workbookId);
-        // The conversation that was forgotten is not kept again
-        await new Promise(resolve => setTimeout(resolve, 400));
+        // The conversation that was forgotten is not kept again. Unmounting keeps what waits for its keep at once.
+        act(() => root.unmount());
         expect(bridge.writeConversation).not.toHaveBeenCalled();
     });
 

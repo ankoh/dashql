@@ -187,8 +187,9 @@ describe('HttpRequestViewer', () => {
         // A clipboard that refuses keeps the icon
         writeText.mockRejectedValueOnce(new Error('denied'));
         await act(async () => copy().click());
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
         expect(writeText).toHaveBeenCalledTimes(2);
+        // The handler of the viewer runs before this one, registered on the refusal after it
+        await act(async () => { await writeText.mock.results[1].value.catch(() => {}); });
         expect(icon()).toMatch(/#copy_16$/);
     });
 });
