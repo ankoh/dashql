@@ -1,5 +1,5 @@
 import type * as arrow from 'apache-arrow';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { EmbeddedComputeDatabase, EmbeddedConnection } from '@akohn/dashql/platform/embedded_database';
 import { setupWebHyperDB } from '../../host/hyperdb/hyperdb_provider_web.js';
@@ -27,6 +27,10 @@ describe('Stock Analysis SQL in HyperDB WASM', () => {
         database = await setupWebHyperDB('stock_analysis_sql_test', new TestLogger());
         conn = await database.connect({ defaultDatabase: 'hyper' });
         await conn.execute(SCHEMA_SQL);
+    });
+    // The queries count the ticks in windows that end at now() of the engine, Date.now() in hyperdb-wasm. Every test
+    // stamps the ticks right before its query, so the time of the tests before it doesn't move a tick out of a window.
+    beforeEach(async () => {
         now = Date.now();
         const ticks: Tick[] = [
             { symbol: 'AAA', ts: now - 120_000, price: 10, size: 1, bid: 9.9, ask: 10.1 },
@@ -36,6 +40,7 @@ describe('Stock Analysis SQL in HyperDB WASM', () => {
             // Older than the board, it only counts for the size of the table
             { symbol: 'BBB', ts: now - 25 * 3600_000, price: 100, size: 1, bid: null, ask: null },
         ];
+        await conn.execute('delete from ticks');
         await conn.execute(insertTicksSql(ticks));
     });
     afterAll(async () => {
