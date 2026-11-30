@@ -7,7 +7,9 @@
 //    module that the package doesn't export doesn't resolve.
 // 3. tsc type checks the page against the declarations of dist/, without skipping them.
 // 4. Vite bundles the page like a host without Bazel: the classes of the components are in the stylesheet, the atlas
-//    of the icons is a file of its own and the page refers to it.
+//    of the icons is a file of its own and the page refers to it. A module that imports others on demand (the Vega
+//    modules) bundles too: dist/ keeps its dynamic imports plain, without a preload helper of its own build that would
+//    collide with the one of the host.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
@@ -160,7 +162,12 @@ createRoot(document.getElementById('root')!).render(<Button leadingVisual={Play}
     run([tsc, '--project', join(consumer, 'tsconfig.json')]);
 
     // 4. Bundled by Vite
-    await writeFile(join(consumer, 'index.html'), '<!doctype html><div id="root"></div><script type="module" src="./page.tsx"></script>\n');
+    assert.ok(paths.every(path => !path.includes('preload-helper')), 'dist/ ships no preload helper of Vite');
+    await writeFile(join(consumer, 'charts.mjs'), `
+import { checkVegaLiteSpec } from '@akohn/dashql-react/vegalite/vegalite_check';
+globalThis.checkVegaLiteSpec = checkVegaLiteSpec;
+`);
+    await writeFile(join(consumer, 'index.html'), '<!doctype html><div id="root"></div><script type="module" src="./page.tsx"></script><script type="module" src="./charts.mjs"></script>\n');
     await writeFile(join(consumer, 'bundle.mjs'), `
 import { build } from ${JSON.stringify(require.resolve('vite'))};
 await build({
@@ -168,7 +175,8 @@ await build({
     root: ${JSON.stringify(consumer)},
     logLevel: 'warn',
     oxc: { jsx: { runtime: 'automatic' } },
-    build: { outDir: 'out', minify: false },
+    // The page links neither Vega nor @akohn/dashql, their imports stay imports
+    build: { outDir: 'out', minify: false, rolldownOptions: { external: id => id.startsWith('vega-') || id.startsWith('@akohn/dashql/') } },
 });
 `);
     run([join(consumer, 'bundle.mjs')]);
@@ -181,6 +189,7 @@ await build({
     assert.ok(!code.includes('data:image/svg+xml'), 'the atlas is no data URL');
     const styles = (await Promise.all(assets.filter(file => file.endsWith('.css')).map(file => readFile(join(consumer, 'out/assets', file), 'utf8')))).join('\n');
     assert.match(styles, /\.dashql_button_[\w-]{6}\b/);
+    assert.match(code, /import\(\s*["']vega-embed["']\s*\)/, 'the Vega modules load on demand');
     console.log('Archive, metadata, rendering in Node, declarations and the bundle of a host passed');
 } finally {
     await rm(consumer, { recursive: true, force: true });

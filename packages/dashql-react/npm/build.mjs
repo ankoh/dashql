@@ -49,6 +49,9 @@ await build({
         },
     },
     build: {
+        // A library: the dynamic imports stay plain imports. A build of an app wraps them in the preload helper of Vite,
+        // dist/ would ship it, and the bundler of a host would declare its own `__vitePreload` in the same module.
+        lib: { entry: modules, formats: ['es'], cssFileName: 'style' },
         outDir: DIST,
         emptyOutDir: false,
         target: 'es2022',
@@ -57,7 +60,6 @@ await build({
         cssCodeSplit: false,
         copyPublicDir: false,
         rolldownOptions: {
-            input: modules,
             // Packages, the atlas among them, stay imports
             external: id => !id.startsWith('.') && !path.isAbsolute(id) && !id.startsWith('\0'),
             preserveEntrySignatures: 'strict',
