@@ -27,10 +27,14 @@
 }
 
 .grabber {
+    grid-row: 1;
     display: none;
 }
 
+/* Each part keeps its row: the hidden grabber leaves its row empty, without a row of its own the header would fall into
+   that row of no height and the body would cover it */
 .header {
+    grid-row: 2;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -52,6 +56,7 @@
 }
 
 .body {
+    grid-row: 3;
     min-height: 0;
     overflow: auto;
     padding: 8px 16px 16px;

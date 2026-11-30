@@ -36,4 +36,18 @@ describe('Sheet', () => {
         act(() => dialog()!.querySelector<HTMLButtonElement>('[data-testid="sheet-close"]')!.click());
         expect(onClose).toHaveBeenCalledOnce();
     });
+
+    // The grabber shows on a compact window only, the header and the body keep their rows without it
+    it('shows its content below its header', () => {
+        root.render(
+            <Sheet title="Lineage" onClose={vi.fn()} data-testid="sheet">
+                <p data-testid="content">East</p>
+            </Sheet>,
+        );
+        const sheet = dialog()!;
+        const header = sheet.querySelector('header')!.getBoundingClientRect();
+        const content = sheet.querySelector('[data-testid="content"]')!.getBoundingClientRect();
+        expect(header.height).toBeGreaterThan(0);
+        expect(content.top).toBeGreaterThanOrEqual(header.bottom);
+    });
 });
