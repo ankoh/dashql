@@ -250,8 +250,6 @@ describe('CellDetailOverlay', () => {
 
     it('copies the raw text', async () => {
         const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
-        // Other tests of the frame may have replaced the clipboard with a mock already
-        writeText.mockClear();
         await render(props({ structuredValue: [1n, 2n] }));
         await act(async () => { button('Copy raw output').click(); });
         expect(writeText).toHaveBeenCalledExactlyOnceWith(JSON.stringify(['1n', '2n'], null, 2));
