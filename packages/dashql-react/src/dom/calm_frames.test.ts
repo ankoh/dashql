@@ -114,13 +114,15 @@ describe('transitionsEnd', () => {
         parent.appendChild(child);
         document.body.appendChild(parent);
         try {
-            child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 80 });
+            // Longer than any stall of the test, the test ends it
+            const transition = child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 60_000 });
             // An endless animation is not waited for
             parent.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 1000, iterations: Infinity });
             let ended = false;
             const end = transitionsEnd(parent).then(() => { ended = true; });
             await sleep(20);
             expect(ended).toBe(false);
+            transition.finish();
             await end;
             expect(child.getAnimations()).toEqual([]);
         } finally {
