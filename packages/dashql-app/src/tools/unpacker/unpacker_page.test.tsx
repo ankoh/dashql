@@ -108,7 +108,7 @@ describe('UnpackerPage', () => {
         await toggle('workbook_scripts.parquet');
         expect(card('workbook_scripts.parquet')!.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
         await act(async () => {
-            await vi.waitFor(() => expect(cells('workbook_scripts.parquet')).toContain('select 42 as answer'), { timeout: 10_000 });
+            await vi.waitFor(() => expect(cells('workbook_scripts.parquet')).toContain('select 42 as answer'));
         });
         expect(card('workbook_scripts.parquet')!.textContent).toContain('2 rows, 3 columns');
         expect(cells('workbook_scripts.parquet')).toContain('orders.sql');

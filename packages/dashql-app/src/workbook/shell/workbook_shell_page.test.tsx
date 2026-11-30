@@ -34,7 +34,6 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
-const WAIT = { timeout: 8000 };
 const WORKBOOK_ID = 'workbook';
 const MAIN = 'main';
 const OTHER = 'other';
@@ -210,7 +209,7 @@ describe('WorkbookShellPage', () => {
         container.remove();
         document.getElementById('__dashqlPortalRoot__')?.remove();
         // Shells that a page loaded and no longer needs are destroyed once their load ends, the spies count them
-        await vi.waitFor(() => expect(created.filter(shell => !destroyed.has(shell))).toEqual([]), WAIT);
+        await vi.waitFor(() => expect(created.filter(shell => !destroyed.has(shell))).toEqual([]));
         vi.unstubAllGlobals();
         vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
         vi.restoreAllMocks();
@@ -291,8 +290,8 @@ describe('WorkbookShellPage', () => {
     async function open(connections: TestShellConnection[] = [createConnection(MAIN)], props: PageProps = {}, prompt = 'hyper#2> ') {
         render(props);
         await act(async () => api.setConnections(connections));
-        await vi.waitFor(() => expect(screen()).toContain(prompt), WAIT);
-        await vi.waitFor(() => expect(status()).toBeNull(), WAIT);
+        await vi.waitFor(() => expect(screen()).toContain(prompt));
+        await vi.waitFor(() => expect(status()).toBeNull());
     }
 
     /// Type into the prompt, one character after another
@@ -314,7 +313,7 @@ describe('WorkbookShellPage', () => {
 
     /// Click an element of the page or its dialogs once it is there
     async function click(selector: string) {
-        await vi.waitFor(() => expect(document.querySelector(selector)).not.toBeNull(), WAIT);
+        await vi.waitFor(() => expect(document.querySelector(selector)).not.toBeNull());
         act(() => document.querySelector<HTMLElement>(selector)!.click());
     }
 
@@ -340,14 +339,14 @@ describe('WorkbookShellPage', () => {
             expect(input()).toBeNull();
             expect(DashQLShell.create).not.toHaveBeenCalled();
             await act(async () => api.setConnections([createConnection(MAIN)]));
-            await vi.waitFor(() => expect(screen()).toContain('hyper#2> '), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('hyper#2> '));
         });
 
         it('reports a shell that cannot load', async () => {
             vi.mocked(DashQLShell.create).mockRejectedValueOnce(new Error('shell is broken'));
             render();
             await act(async () => api.setConnections([createConnection(MAIN)]));
-            await vi.waitFor(() => expect(status()).toContain('Failed to load shell: shell is broken'), WAIT);
+            await vi.waitFor(() => expect(status()).toContain('Failed to load shell: shell is broken'));
             // There is no prompt without a shell
             expect(input()).toBeNull();
         });
@@ -362,11 +361,11 @@ describe('WorkbookShellPage', () => {
             });
             render();
             await act(async () => api.setConnections([createConnection(MAIN)]));
-            await vi.waitFor(() => expect(DashQLShell.create).toHaveBeenCalled(), WAIT);
+            await vi.waitFor(() => expect(DashQLShell.create).toHaveBeenCalled());
             act(() => root.render(<div />));
             finish();
-            await vi.waitFor(() => expect(created).toHaveLength(1), WAIT);
-            await vi.waitFor(() => expect(destroyed.has(created[0])).toBe(true), WAIT);
+            await vi.waitFor(() => expect(created).toHaveLength(1));
+            await vi.waitFor(() => expect(destroyed.has(created[0])).toBe(true));
         });
     });
 
@@ -374,7 +373,7 @@ describe('WorkbookShellPage', () => {
         it('runs a query on its connection and prints a status line', async () => {
             await open();
             run('select 42 as answer;');
-            await vi.waitFor(() => expect(screen()).toContain('1 row'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('1 row'));
             expect(execute).toHaveBeenCalledTimes(1);
             const [connectionId, args] = execute.mock.calls[0] as [string, { query: string; metadata: { workbookId: string } }];
             expect(connectionId).toBe(MAIN);
@@ -386,9 +385,9 @@ describe('WorkbookShellPage', () => {
             execute.mockImplementationOnce(() => [nextQueryId++, Promise.reject(new Error('table is gone'))]);
             await open();
             run('select 1;');
-            await vi.waitFor(() => expect(screen()).toContain('table is gone'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('table is gone'));
             run('select 42 as answer;');
-            await vi.waitFor(() => expect(screen()).toContain('1 row'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('1 row'));
             expect(execute).toHaveBeenCalledTimes(2);
         });
 
@@ -409,7 +408,7 @@ describe('WorkbookShellPage', () => {
             await open([connection]);
 
             const queryId = await showResult(table);
-            await vi.waitFor(() => expect(overlay()).not.toBeNull(), WAIT);
+            await vi.waitFor(() => expect(overlay()).not.toBeNull());
             expect(screen()).toContain('1 row');
             expect(api.computations()).toContain(queryId);
 
@@ -418,13 +417,13 @@ describe('WorkbookShellPage', () => {
             expect(api.computations()).toContain(queryId);
 
             run('.last');
-            await vi.waitFor(() => expect(overlay()?.getAttribute('data-query-id')).toBe(String(queryId)), WAIT);
+            await vi.waitFor(() => expect(overlay()?.getAttribute('data-query-id')).toBe(String(queryId)));
         });
 
         it('has no result to show with .last before the first query', async () => {
             await open();
             run('.last');
-            await vi.waitFor(() => expect(screen()).toContain('No result to show'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('No result to show'));
             expect(overlay()).toBeNull();
         });
 
@@ -436,16 +435,16 @@ describe('WorkbookShellPage', () => {
 
             resultFails = true;
             const failed = await showResult(table);
-            await vi.waitFor(() => expect(screen()).toContain('Failed to show the result: boom'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('Failed to show the result: boom'));
             expect(overlay()).toBeNull();
-            await vi.waitFor(() => expect(api.computations()).not.toContain(failed), WAIT);
+            await vi.waitFor(() => expect(api.computations()).not.toContain(failed));
             run('.last');
-            await vi.waitFor(() => expect(screen()).toContain('No result to show'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('No result to show'));
 
             // The next result opens again
             resultFails = false;
             await showResult(table);
-            await vi.waitFor(() => expect(overlay()).not.toBeNull(), WAIT);
+            await vi.waitFor(() => expect(overlay()).not.toBeNull());
         });
 
         it('releases the shown result when another one replaces it', async () => {
@@ -454,9 +453,9 @@ describe('WorkbookShellPage', () => {
             await open([connection]);
 
             const first = await showResult(table);
-            await vi.waitFor(() => expect(overlay()).not.toBeNull(), WAIT);
+            await vi.waitFor(() => expect(overlay()).not.toBeNull());
             const second = await showResult(table);
-            await vi.waitFor(() => expect(api.computations()).not.toContain(first), WAIT);
+            await vi.waitFor(() => expect(api.computations()).not.toContain(first));
             expect(api.computations()).toContain(second);
         });
     });
@@ -466,13 +465,13 @@ describe('WorkbookShellPage', () => {
             await open();
             expect(api.mode()).toBe(WorkbookViewMode.Dashboard);
             press('d', { ctrlKey: true });
-            await vi.waitFor(() => expect(api.mode()).toBe(WorkbookViewMode.Feed), WAIT);
+            await vi.waitFor(() => expect(api.mode()).toBe(WorkbookViewMode.Feed));
         });
 
         it('offers .fs only for a connection on the embedded database', async () => {
             await open();
             run('.help');
-            await vi.waitFor(() => expect(screen()).toContain('.last'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('.last'));
             expect(screen()).toContain('.examples');
             expect(screen()).not.toContain('.fs');
         });
@@ -482,7 +481,7 @@ describe('WorkbookShellPage', () => {
             database = {} as EmbeddedComputeDatabase;
             await open([createConnection(MAIN, { setupParams: { protocol: 'WASM' } })]);
             run('.help');
-            await vi.waitFor(() => expect(screen()).toContain('.fs'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('.fs'));
             expect(dispose).not.toHaveBeenCalled();
             act(() => root.render(<div />));
             expect(dispose).toHaveBeenCalled();
@@ -492,16 +491,16 @@ describe('WorkbookShellPage', () => {
             const submit = vi.spyOn(DashQLShell.prototype, 'submit');
             await open();
             run('.examples');
-            await vi.waitFor(() => expect(document.querySelector('[data-testid="snippets-overlay"]')).not.toBeNull(), WAIT);
+            await vi.waitFor(() => expect(document.querySelector('[data-testid="snippets-overlay"]')).not.toBeNull());
             await click('[data-testid="snippet"]');
             await click('[data-testid="snippet-apply"]');
-            await vi.waitFor(() => expect(document.querySelector('[data-testid="snippets-overlay"]')).toBeNull(), WAIT);
+            await vi.waitFor(() => expect(document.querySelector('[data-testid="snippets-overlay"]')).toBeNull());
             await act(async () => { await submit.mock.results[0]?.value; });
-            await vi.waitFor(() => expect(promptText()).not.toBe(''), WAIT);
+            await vi.waitFor(() => expect(promptText()).not.toBe(''));
             // Inserting never runs a statement
             expect(execute).not.toHaveBeenCalled();
             press('Enter');
-            await vi.waitFor(() => expect(execute).toHaveBeenCalled(), WAIT);
+            await vi.waitFor(() => expect(execute).toHaveBeenCalled());
         });
 
         it('leaves the prompt empty when the snippets are closed', async () => {
@@ -515,7 +514,7 @@ describe('WorkbookShellPage', () => {
             await new Promise(resolve => setTimeout(resolve, 50));
             expect(execute).not.toHaveBeenCalled();
             run('select 42 as answer;');
-            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1), WAIT);
+            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
         });
     });
 
@@ -523,10 +522,10 @@ describe('WorkbookShellPage', () => {
         it('completes names of the catalog', async () => {
             await open([createConnection(MAIN, { relationsSql: 'create table orders (id integer);' })]);
             type('select * from ord');
-            await vi.waitFor(() => expect(completionNames()).toContain('orders'), WAIT);
+            await vi.waitFor(() => expect(completionNames()).toContain('orders'));
             for (let i = 0; i < completionNames().indexOf('orders'); ++i) press('ArrowDown');
             press('Tab');
-            await vi.waitFor(() => expect(screen()).toContain('orders'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('orders'));
         });
 
         it('runs on the catalog of its connection', async () => {
@@ -539,7 +538,7 @@ describe('WorkbookShellPage', () => {
             const connection = createConnection(MAIN, { relationsSql: 'create table orders (id integer);' });
             await open([connection]);
             render({ closed: true });
-            await vi.waitFor(() => expect(destroyed.has(created[0])).toBe(true), WAIT);
+            await vi.waitFor(() => expect(destroyed.has(created[0])).toBe(true));
             connection.write(catalog => loadRelations(catalog, 'create table items (id integer);'));
         });
 
@@ -549,24 +548,24 @@ describe('WorkbookShellPage', () => {
             connection.write(catalog => loadRelations(catalog, 'create table items (id integer);'));
             type('select * from ite');
             press('Tab');
-            await vi.waitFor(() => expect(screen()).toContain('items'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('items'));
             expect(created).toHaveLength(1);
         });
 
         it('keeps the history when the shell is replaced', async () => {
             await open([createConnection(MAIN), createConnection(OTHER)]);
             run('select 42 as answer;');
-            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1), WAIT);
-            await vi.waitFor(() => expect(screen()).toContain('1 row'), WAIT);
+            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+            await vi.waitFor(() => expect(screen()).toContain('1 row'));
 
             render({ connectionId: OTHER });
-            await vi.waitFor(() => expect(created).toHaveLength(2), WAIT);
-            await vi.waitFor(() => expect(destroyed.has(created[0])).toBe(true), WAIT);
+            await vi.waitFor(() => expect(created).toHaveLength(2));
+            await vi.waitFor(() => expect(destroyed.has(created[0])).toBe(true));
             expect(destroyed.has(created[1])).toBe(false);
-            await vi.waitFor(() => expect(status()).toBeNull(), WAIT);
+            await vi.waitFor(() => expect(status()).toBeNull());
 
             press('ArrowUp');
-            await vi.waitFor(() => expect(promptText()).toBe('select 42 as answer;'), WAIT);
+            await vi.waitFor(() => expect(promptText()).toBe('select 42 as answer;'));
             // The feed stays
             expect(screen()).toContain('1 row');
         });
@@ -576,7 +575,7 @@ describe('WorkbookShellPage', () => {
             execute.mockImplementationOnce(() => [nextQueryId++, new Promise<arrow.Table>(resolve => { finish = resolve; })]);
             await open();
             run('select 42 as answer;');
-            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1), WAIT);
+            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
             render({ workbookName: 'Renamed workbook', ordinal: 1 });
             await new Promise(resolve => setTimeout(resolve, 200));
@@ -584,7 +583,7 @@ describe('WorkbookShellPage', () => {
             expect(destroyed.has(created[0])).toBe(false);
 
             finish(tableFromArrays({ answer: [42] }));
-            await vi.waitFor(() => expect(screen()).toContain('1 row'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('1 row'));
             expect(cancel).not.toHaveBeenCalled();
         });
 
@@ -592,30 +591,30 @@ describe('WorkbookShellPage', () => {
             await open([createConnection(MAIN), createConnection(OTHER)]);
             render({ ordinal: 1 });
             render({ connectionId: OTHER, ordinal: 1 });
-            await vi.waitFor(() => expect(created).toHaveLength(2), WAIT);
-            await vi.waitFor(() => expect(status()).toBeNull(), WAIT);
-            await vi.waitFor(() => expect(screen()).toContain('hyper#1> '), WAIT);
+            await vi.waitFor(() => expect(created).toHaveLength(2));
+            await vi.waitFor(() => expect(status()).toBeNull());
+            await vi.waitFor(() => expect(screen()).toContain('hyper#1> '));
         });
 
         it('destroys a shell that is out of date when it finishes loading', async () => {
             await open([createConnection(MAIN), createConnection(OTHER)]);
             render({ connectionId: OTHER, ordinal: 1 });
             render({ ordinal: 3 });
-            await vi.waitFor(() => expect(status()).toBeNull(), WAIT);
-            await vi.waitFor(() => expect(created.length).toBeGreaterThanOrEqual(2), WAIT);
-            await vi.waitFor(() => expect(screen()).toContain('hyper#3> '), WAIT);
+            await vi.waitFor(() => expect(status()).toBeNull());
+            await vi.waitFor(() => expect(created.length).toBeGreaterThanOrEqual(2));
+            await vi.waitFor(() => expect(screen()).toContain('hyper#3> '));
         });
 
         it('prints a shell that failed to load into the feed it keeps', async () => {
             await open([createConnection(MAIN), createConnection(OTHER)]);
             vi.mocked(DashQLShell.create).mockRejectedValueOnce(new Error('shell is broken'));
             render({ connectionId: OTHER });
-            await vi.waitFor(() => expect(screen()).toContain('Failed to load shell: shell is broken'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('Failed to load shell: shell is broken'));
             // The feed gets the message right away, the status line with the next render
-            await vi.waitFor(() => expect(status()).toContain('shell is broken'), WAIT);
+            await vi.waitFor(() => expect(status()).toContain('shell is broken'));
             // The shell that is there still runs queries
             run('select 42 as answer;');
-            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1), WAIT);
+            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
         });
 
         it('closes the result when the connection changes', async () => {
@@ -625,37 +624,37 @@ describe('WorkbookShellPage', () => {
             const queryId = finishedQuery(api.runtime, MAIN);
             execute.mockImplementationOnce(() => [queryId, Promise.resolve(table)]);
             run('select * from t;');
-            await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull(), WAIT);
+            await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
 
             render({ connectionId: OTHER });
-            await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull(), WAIT);
-            await vi.waitFor(() => expect(status()).toBeNull(), WAIT);
-            await vi.waitFor(() => expect(created.length).toBeGreaterThanOrEqual(2), WAIT);
+            await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+            await vi.waitFor(() => expect(status()).toBeNull());
+            await vi.waitFor(() => expect(created.length).toBeGreaterThanOrEqual(2));
             run('select 42 as answer;');
-            await vi.waitFor(() => expect(execute.mock.calls[execute.mock.calls.length - 1]?.[0]).toBe(OTHER), WAIT);
+            await vi.waitFor(() => expect(execute.mock.calls[execute.mock.calls.length - 1]?.[0]).toBe(OTHER));
         });
 
         it('applies the keyword case of the settings', async () => {
             await open();
             type('sel');
             press('Tab');
-            await vi.waitFor(() => expect(screen()).toContain('select'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('select'));
             press('c', { ctrlKey: true });
             act(() => api.reconfigure({ keywordCase: 'upper' } as AppConfig['settings']));
             type('sel');
             press('Tab');
-            await vi.waitFor(() => expect(screen()).toContain('SELECT'), WAIT);
+            await vi.waitFor(() => expect(screen()).toContain('SELECT'));
         });
 
         it('focuses the prompt when it becomes active', async () => {
             await open();
-            await vi.waitFor(() => expect(document.activeElement).toBe(input()), WAIT);
+            await vi.waitFor(() => expect(document.activeElement).toBe(input()));
             input()!.blur();
             render({ active: false });
             await new Promise(resolve => setTimeout(resolve, 50));
             expect(document.activeElement).not.toBe(input());
             render({ active: true });
-            await vi.waitFor(() => expect(document.activeElement).toBe(input()), WAIT);
+            await vi.waitFor(() => expect(document.activeElement).toBe(input()));
         });
 
         it('leaves the focus alone when a shell of a hidden page starts', async () => {

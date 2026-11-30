@@ -161,7 +161,7 @@ describe('StorageWriterView', () => {
             [`${TEST_WORKBOOK_ID}/scripts/02.sql`, stats(2000)],
             [`${TEST_WORKBOOK_ID}/scripts/03.sql`, stats(3000)],
         ])));
-        await vi.waitFor(() => expect(keys()[2]?.[1]).toBe('scripts/01.sql'), { timeout: 3000 });
+        await vi.waitFor(() => expect(keys()[2]?.[1]).toBe('scripts/01.sql'));
         expect(selected()).toBe(0);
         expect(document.body.textContent).toContain('1970-01-01T00:00:02.000Z');
 

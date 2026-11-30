@@ -50,7 +50,7 @@ const steps = () => [...root.container.querySelectorAll<HTMLElement>('[data-test
 const stepDetails = () => [...root.container.querySelectorAll<HTMLElement>('[data-testid="cloud-installer-step"]')]
     .map(step => step.title);
 const runButton = () => root.container.querySelector<HTMLButtonElement>('[data-testid="cloud-installer-run"]');
-const settled = async (state: string) => await vi.waitFor(() => expect(installer().dataset.state).toBe(state), { timeout: 10_000 });
+const settled = async (state: string) => await vi.waitFor(() => expect(installer().dataset.state).toBe(state));
 
 async function render(props: Partial<React.ComponentProps<typeof CloudInstaller>> = {}) {
     await root.render(<CloudInstaller query={query} {...props} />);
@@ -103,7 +103,7 @@ describe('cloud installer', () => {
         await render({ options: { migrations: NEWER } });
         await settled('outdated');
         await act(async () => runButton()!.click());
-        await vi.waitFor(() => expect(runButton()?.textContent).toBe('Try Again'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(runButton()?.textContent).toBe('Try Again'));
         expect(root.container.querySelector('[role="alert"]')!.textContent).toBe('permission denied for table workbook_scripts');
         expect(steps().map(([status]) => status)).toEqual(['failed']);
 

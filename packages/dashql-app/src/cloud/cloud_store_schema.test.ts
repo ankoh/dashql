@@ -255,7 +255,7 @@ describe('cloud store schema', () => {
         const progress: CloudInstallProgress[] = [];
         const waiting = installCloudStore(clients[1], { migrations: [...CLOUD_MIGRATIONS, adding('a')], lockPollMs: 10, onProgress: step => progress.push(step) });
         // The installer reads the store before it waits, on a loaded machine that takes longer than a few polls
-        await vi.waitFor(() => expect(progress).toEqual([{ type: 'waiting' }]), { timeout: 10_000 });
+        await vi.waitFor(() => expect(progress).toEqual([{ type: 'waiting' }]));
         await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = NULL, lock_expires_at = NULL`);
         expect((await waiting).version).toBe(KNOWN + 1);
         expect(progress).toEqual([{ type: 'waiting' }, { type: 'migrating', version: KNOWN + 1 }, { type: 'migrated', version: KNOWN + 1 }]);

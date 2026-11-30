@@ -23,7 +23,7 @@ describe('useDataflowModule', () => {
     it('loads the module', async () => {
         const { states, root } = renderHook();
         await act(async () => {
-            await vi.waitFor(() => expect(states[states.length - 1].layout).not.toBeNull(), { timeout: 10_000 });
+            await vi.waitFor(() => expect(states[states.length - 1].layout).not.toBeNull());
         });
         expect(states[states.length - 1].error).toBeNull();
         act(() => root.unmount());

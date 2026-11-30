@@ -196,7 +196,7 @@ describe('CloudOverviewPage', () => {
         await publish('Gamma', quarter.folderId, 'select needle from haystack');
         await renderCloud(ConnectionHealth.ONLINE);
 
-        await vi.waitFor(() => expect(find('cloud-fact-workbooks')?.textContent).toBe('3'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(find('cloud-fact-workbooks')?.textContent).toBe('3'));
         expect(find('cloud-fact-folders')!.textContent).toBe('2');
         expect(find('cloud-fact-versions')!.textContent).toBe('3');
         expect(find('cloud-fact-version')!.textContent).toBe(String(CLOUD_MIGRATIONS.length));
@@ -239,7 +239,7 @@ describe('CloudOverviewPage', () => {
         await publish('Last');
         await renderCloud(ConnectionHealth.ONLINE);
 
-        await vi.waitFor(() => expect(findAll('cloud-folder-entry')).toHaveLength(CLOUD_PAGE_SIZE), { timeout: 10_000 });
+        await vi.waitFor(() => expect(findAll('cloud-folder-entry')).toHaveLength(CLOUD_PAGE_SIZE));
         expect(find('cloud-fact-folders')!.textContent).toBe(String(count));
         // The next page is read on request, or when the end of the list comes into view
         await vi.waitFor(() => expect(findAll('cloud-folder-entry').length === count || find('cloud-load-more') != null).toBe(true));
@@ -255,7 +255,7 @@ describe('CloudOverviewPage', () => {
         await installCloudStore(query);
         const reports = await createCloudFolder(query, 'Reports', null);
         await renderCloud(ConnectionHealth.ONLINE);
-        await vi.waitFor(() => expect(entryNames()).toEqual(['Reports']), { timeout: 10_000 });
+        await vi.waitFor(() => expect(entryNames()).toEqual(['Reports']));
         await click(findAll('cloud-folder-entry')[0].querySelector<HTMLElement>('[data-testid="cloud-entry-name"]'));
         await vi.waitFor(() => expect(path()).toEqual(['Trial Wasm', 'Reports']));
 

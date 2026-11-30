@@ -207,9 +207,9 @@ describe('cloud setup page', () => {
 
         await act(async () => button('cloud-setup-login-button')!.click());
         expect(logins).toEqual(['server']);
-        await vi.waitFor(() => expect(installerState()).toBe('missing'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(installerState()).toBe('missing'));
         await act(async () => button('cloud-installer-run')!.click());
-        await vi.waitFor(() => expect(installerState()).toBe('current'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(installerState()).toBe('current'));
         await vi.waitFor(() => expect(root.container.querySelector('[data-testid="cloud-setup-workbooks"]')?.textContent).toBe('0 workbooks'));
         expect(clouds!.clouds[0].installation?.state).toBe('current');
         expect(clouds!.clouds[0].stats).toEqual({ workbooks: 0, folders: 0, versions: 0, lastPublishedAt: null });
@@ -225,7 +225,7 @@ describe('cloud setup page', () => {
         await prepare([hyperConnection('server', ConnectionHealth.ONLINE)], 'server');
         const onDone = vi.fn();
         await root.render(tree(<Page initial="server" startup onDone={onDone} />));
-        await vi.waitFor(() => expect(onDone).toHaveBeenCalledOnce(), { timeout: 10_000 });
+        await vi.waitFor(() => expect(onDone).toHaveBeenCalledOnce());
         await vi.waitFor(() => expect(clouds!.clouds[0].stats?.folders).toBe(1));
     });
 
@@ -253,18 +253,18 @@ describe('cloud setup page', () => {
         await connection.execute(`UPDATE "${CLOUD_DATABASE}"."dashql"."workbook_folders" SET deleted_at = now() - INTERVAL '31 days' WHERE folder_id = '${old.folderId}'`);
         await prepare([hyperConnection('server', ConnectionHealth.ONLINE)], 'server');
         await root.render(tree(<Page initial="server" startup={false} onDone={() => {}} />));
-        await vi.waitFor(() => expect(installerState()).toBe('current'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(installerState()).toBe('current'));
         const summary = () => root.container.querySelector('[data-testid="cloud-cleanup-summary"]')?.textContent;
         expect(summary()).toBe('Removes what was deleted more than 30 days ago');
 
         await act(async () => button('cloud-cleanup-run')!.click());
-        await vi.waitFor(() => expect(summary()).toBe('Removed 1 folder'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(summary()).toBe('Removed 1 folder'));
         // After the statements of the page, the session runs one at a time
         const [, read] = execute('server', { query: `SELECT CAST(folder_id AS text) AS folder_id FROM "${CLOUD_DATABASE}"."dashql"."workbook_folders"` } as never);
         const folders = (await read)!;
         expect([...folders].map(row => String(row.folder_id))).toEqual([kept.folderId]);
         await act(async () => button('cloud-cleanup-run')!.click());
-        await vi.waitFor(() => expect(summary()).toBe('Nothing to remove'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(summary()).toBe('Nothing to remove'));
     });
 
     it('describes what a cleanup did', () => {
@@ -280,9 +280,9 @@ describe('cloud setup page', () => {
         await prepare([hyperConnection('trial', ConnectionHealth.NOT_STARTED, true)], 'trial');
         await root.render(tree(<Page initial="trial" startup={false} onDone={() => {}} />));
         await vi.waitFor(() => expect(logins).toEqual(['trial']));
-        await vi.waitFor(() => expect(installerState()).toBe('missing'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(installerState()).toBe('missing'));
         await act(async () => button('cloud-installer-run')!.click());
-        await vi.waitFor(() => expect(installerState()).toBe('current'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(installerState()).toBe('current'));
         await statements;
         expect(Number((await localCloud.query(`SELECT version FROM "dashql"."dashql"."cloud_store"`)).get(0)!.version)).toBe(CLOUD_MIGRATIONS.length);
         await localCloud.execute(`DROP SCHEMA "dashql"."dashql" CASCADE`);
@@ -351,10 +351,10 @@ describe('cloud setup page', () => {
         await vi.waitFor(() => expect(page()?.dataset.step).toBe('login'));
 
         await act(async () => button('cloud-setup-login-button')!.click());
-        await vi.waitFor(() => expect(installerState()).toBe('missing'), { timeout: 10_000 });
+        await vi.waitFor(() => expect(installerState()).toBe('missing'));
         await act(async () => button('cloud-installer-run')!.click());
         // Once the tables are current the workbench shows
-        await vi.waitFor(() => expect(button('workbench')).not.toBeNull(), { timeout: 10_000 });
+        await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
         expect(page()).toBeNull();
     });
 });
