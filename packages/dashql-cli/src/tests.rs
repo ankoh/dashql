@@ -180,9 +180,8 @@ fn prints_the_message_of_an_answer_that_is_not_200() {
 
 #[test]
 fn tells_when_dashql_does_not_run() {
-    // A port that nothing listens on
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let output = run_with(&["--session", &session_file(port), "scripts"], "", true);
+    // Port 1 is privileged and outside the ephemeral range: no test server can get it
+    let output = run_with(&["--session", &session_file(1), "scripts"], "", true);
     assert_eq!(output.code, EXIT_USAGE);
     assert!(output.stderr.starts_with("error: DashQL is not running"), "{}", output.stderr);
 }
