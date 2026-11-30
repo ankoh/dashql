@@ -30,7 +30,10 @@ affect them. The two consumer smoke tests verify explicit `wasmBinary` initializ
 and real worker `processBatch` results.
 
 Each file runs serially with fresh Mocha hooks. The test entry point compiles Wasm once, overrides `DashQL.create` only
-in the test page to share one runtime, and resets that runtime between files. The production factory reads no test
+in the test page to share one runtime, and resets that runtime between files (`resetUnsafe`: it destroys the native
+objects and forgets the panic of the core). What lives in the module survives the reset: the statics of the Rust crates
+(the ids of the entries of workbooks, `ENTRY_IDS`, and their revisions, `next_revision`) and their thread locals, so a
+test compares ids and revisions with each other, never with fixed numbers. The production factory reads no test
 globals. `DASHQL_PRECOMPILED` holds the bytes of the Wasm that the tests pass to `DashQL.create`. Hook
 failures, import failures, empty suites, and browser console errors all fail the Bazel test.
 

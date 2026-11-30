@@ -204,10 +204,11 @@ export class DashQL {
         this.registeredMemoryRefs.delete(ptr);
         this.registeredMemoryCleanup.unregister(ref);
     }
-    /// Destroy all native objects of this instance.
+    /// Destroy all native objects of this instance and forget the panic of the core, which a test fakes.
     /// Test-only teardown helper; JS objects that still reference them become null pointers.
     /// Objects are freed in reverse registration order, scripts before their catalogs.
     public resetUnsafe() {
+        corePanicMessage = null;
         const entries = Array.from(this.registeredMemory);
         for (let i = entries.length - 1; i >= 0; --i) {
             try {
