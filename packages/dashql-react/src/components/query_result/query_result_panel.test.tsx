@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '../../testing/react_act.js';
+import { act, waitForRender } from '../../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,9 +62,8 @@ describe('QueryResultPanel', () => {
         act(() => root.render(<Panel query={query} />));
         const before = lastView().maxRows!;
         host.style.height = '200px';
-        // The resize observer reports the new height in a later frame
-        await act(async () => { await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
-        expect(lastView().maxRows!).toBeLessThan(before);
+        // The resize observer reports the new height in a later frame, the panel renders it in a task of the Scheduler
+        await waitForRender(() => expect(lastView().maxRows!).toBeLessThan(before));
     });
 
     it('opens the full table from the header', () => {
