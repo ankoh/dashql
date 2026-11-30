@@ -204,7 +204,8 @@ async fn flushes_a_batch_after_the_batch_timeout() {
     connection.write_head("200 OK", &[]).await;
     connection.write_chunk("partial").await;
 
-    let response = read_stream(&id, "5000", "100", "1000000").await;
+    // The batch window counts from the start of the read, the chunk must reach the proxy within it
+    let response = read_stream(&id, "5000", "2000", "1000000").await;
     assert_eq!(header(&response, "dashql-batch-event"), Some("FlushAfterTimeout"));
     assert_eq!(response.body(), b"partial");
 }
@@ -226,7 +227,8 @@ async fn keeps_the_status_when_the_body_is_slower_than_the_read_timeout() {
     let (_, mut connection) = requests.recv().await.unwrap();
     connection.write_head("503 Service Unavailable", &[("x-hyperdb-status", "busy")]).await;
 
-    let first = read_stream(&id, "200", "50", "1000").await;
+    // The status must reach the proxy within the read timeout, the body comes after the batch window
+    let first = read_stream(&id, "4000", "1000", "1000").await;
     assert_eq!(header(&first, "dashql-error"), None, "{first:?}");
     assert_eq!(first.status(), 503);
     assert_eq!(header(&first, "dashql-response-started"), Some("true"));
@@ -275,10 +277,8 @@ async fn keeps_every_value_of_a_repeated_response_header() {
 
 #[tokio::test]
 async fn reports_a_remote_that_cannot_be_reached() {
-    // Bind and close to get a port that nobody listens on
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    drop(listener);
+    // Port 1 is privileged and outside the ephemeral range, no server of a test gets it
+    let address: SocketAddr = "127.0.0.1:1".parse().unwrap();
     let id = stream_id(&start_stream(address, "GET", "/", "", &[], &[]).await);
     let response = read_stream(&id, "5000", "5000", "1000").await;
     assert_eq!(error_message(&response), "http request failed");
@@ -339,7 +339,7 @@ async fn deleting_a_stream_cancels_a_body_in_progress() {
     let (_, mut connection) = requests.recv().await.unwrap();
     connection.write_head("200 OK", &[]).await;
     connection.write_chunk("partial").await;
-    assert_eq!(read_stream(&id, "5000", "100", "1000000").await.body(), b"partial");
+    assert_eq!(read_stream(&id, "5000", "2000", "1000000").await.body(), b"partial");
 
     route_proxy_request(request("DELETE", &format!("/http/stream/{id}"), &[], &[])).await;
     tokio::time::timeout(GUARD, connection.closed()).await.expect("the proxy keeps the connection open");

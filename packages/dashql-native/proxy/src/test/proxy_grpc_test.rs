@@ -94,11 +94,9 @@ async fn rejects_an_invalid_endpoint() {
 
 #[tokio::test]
 async fn reports_an_endpoint_that_cannot_be_reached() {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = format!("http://{}", listener.local_addr().unwrap());
-    drop(listener);
+    // Port 1 is privileged and outside the ephemeral range, no server of a test gets it
     let response =
-        route_proxy_request(request("POST", "/grpc/channels", &[("dashql-endpoint", endpoint.as_str())], &[])).await;
+        route_proxy_request(request("POST", "/grpc/channels", &[("dashql-endpoint", "http://127.0.0.1:1")], &[])).await;
     assert_eq!(error(&response)["message"], "connecting to gRPC endpoint failed");
 }
 
