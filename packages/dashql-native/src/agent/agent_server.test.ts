@@ -12,13 +12,13 @@ afterEach(async () => {
 });
 
 /// A handler that answers every call of the workbook w1 with its command, and holds the call of `wait`
-function handler(calls: AgentCallRequest[], aborted: string[] = []): AgentCallHandler {
+function handler(calls: AgentCallRequest[], aborted: (command: string) => void = () => {}): AgentCallHandler {
     return {
         accepts: workbookId => workbookId === "w1",
         call: (call, write, signal) => {
             calls.push(call);
             if (call.command === "wait") {
-                signal.addEventListener("abort", () => aborted.push(call.command));
+                signal.addEventListener("abort", () => aborted(call.command));
                 return;
             }
             write({out: `${call.command} ${JSON.stringify(call.args)}\n`});
@@ -68,8 +68,9 @@ describe("the agent server", () => {
     });
 
     test("runs one call at a time per workbook and aborts a call whose command went away", async () => {
-        const aborted: string[] = [];
-        server = await AgentServer.start(handler([], aborted));
+        let abort: (command: string) => void = () => {};
+        const aborted = new Promise<string>(resolve => { abort = resolve; });
+        server = await AgentServer.start(handler([], abort));
         const body = JSON.stringify({workbookId: "w1", command: "wait"});
         const waiting = request(`${server.url}/v1/call`, {method: "POST", headers: {"authorization": `Bearer ${server.token}`, "content-type": "application/json"}});
         const responded = new Promise<void>(resolve => waiting.on("response", () => resolve()));
@@ -80,8 +81,7 @@ describe("the agent server", () => {
         expect(busy.status).toBe(409);
         expect(busy.text).toMatch(/one at a time/);
         waiting.destroy();
-        for (let i = 0; i < 50 && aborted.length === 0; ++i) await new Promise(resolve => setTimeout(resolve, 20));
-        expect(aborted).toEqual(["wait"]);
+        expect(await aborted).toBe("wait");
         expect((await post({workbookId: "w1", command: "scripts"})).status).toBe(200);
     });
 });

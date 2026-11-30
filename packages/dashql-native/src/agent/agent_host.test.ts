@@ -91,7 +91,8 @@ afterEach(async () => {
     host = null;
 });
 
-function setup() {
+/// A host that searches the harnesses in a folder with the fake Claude Code, then on `systemPath`
+function setup(systemPath = ["/usr/bin", "/bin"]) {
     const dir = tempDir();
     const bin = path.join(dir, "harnesses");
     const root = path.join(dir, "agent");
@@ -101,7 +102,7 @@ function setup() {
         root,
         dashqlBinary: fakeDashQL(dir),
         env: {PATH: "/usr/bin:/bin", HOME: dir},
-        searchPath: [bin, "/usr/bin", "/bin"].join(path.delimiter),
+        searchPath: [bin, ...systemPath].join(path.delimiter),
         killGraceMs: 200,
     });
     const page = new FakePage();
@@ -111,7 +112,8 @@ function setup() {
 
 describe("the agent host", () => {
     test("tells which harnesses the machine has", async () => {
-        const {host} = setup();
+        // Not on the PATH of the machine, which may have the other harnesses
+        const {host} = setup([]);
         expect(await host.info()).toEqual({harnesses: [
             {id: "claude", available: true},
             {id: "codex", available: false},
@@ -178,7 +180,7 @@ describe("the agent host", () => {
     });
 
     test("refuses unknown workbooks, harnesses and harnesses that the machine lacks", async () => {
-        const {host, page} = setup();
+        const {host, page} = setup([]);
         await expect(host.ask({workbookId: "../x", harness: "claude", prompt: "x"}, page)).rejects.toThrow(/workbook id/);
         await expect(host.ask({workbookId: "w1", harness: "sh" as "claude", prompt: "x"}, page)).rejects.toThrow(/Unknown harness/);
         await expect(host.ask({workbookId: "w1", harness: "codex", prompt: "x"}, page)).rejects.toThrow(/codex is not installed/);

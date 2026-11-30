@@ -56,7 +56,7 @@ ts_project(
 
 vitest_bin.vitest_test(
     name = "test",
-    size = "small",
+    size = "medium",
     args = ["run", "--config", "vitest.config.ts"],
     chdir = "packages/dashql-native",
     data = [

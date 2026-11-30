@@ -1,4 +1,5 @@
-import {chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
+import {chmodSync, mkdtempSync, readFileSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import path from "node:path";
 
@@ -16,6 +17,35 @@ function script(dir: string, name: string, text: string): string {
     writeFileSync(file, text);
     chmodSync(file, 0o755);
     return file;
+}
+
+/// Whether the process runs: it exists and is no zombie, which a killed orphan stays until it is reaped
+function runs(pid: number): boolean {
+    const state = spawnSync("/bin/ps", ["-o", "stat=", "-p", String(pid)], {encoding: "utf8"}).stdout.trim();
+    return state.length > 0 && !state.startsWith("Z");
+}
+
+/// Poll `ready` until it holds, fail with `message` at the deadline
+async function poll(ready: () => boolean, message: string, timeoutMs = 20000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    while (!ready()) {
+        if (Date.now() > deadline) throw new Error(message);
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+}
+
+/// The text of a file once it ends with a newline, its writer may still write
+async function written(file: string): Promise<string> {
+    let text = "";
+    await poll(() => {
+        try {
+            text = readFileSync(file, "utf8");
+        } catch {
+            return false;
+        }
+        return text.endsWith("\n");
+    }, `${file} was not written`);
+    return text;
 }
 
 describe("the arguments of a harness", () => {
@@ -68,7 +98,7 @@ test("the PATH falls back to the process when a background command of the login 
     const dir = tempDir();
     const shell = script(dir, "shell", "#!/bin/sh\nsleep 20 &\nexit 0\n");
     expect(await resolveLoginShellPath({SHELL: shell, PATH: "/usr/bin"})).toBe("/usr/bin");
-}, 15000);
+});
 
 describe("a run of a harness", () => {
     test("reads the lines of the harness and ends with its outcome", async () => {
@@ -119,13 +149,11 @@ sh -c 'trap "" TERM; echo $$ > child.pid; while true; do sleep 1; done' &
 while true; do sleep 1; done
 `);
         const run = spawnHarness({harness: "opencode", program, args: [], cwd: dir, env: {PATH: "/usr/bin:/bin"}, killGraceMs: 200, sink: {tool: () => {}, say: () => {}, session: () => {}}});
-        const pidFile = path.join(dir, "child.pid");
-        for (let i = 0; i < 100 && !existsSync(pidFile); ++i) await new Promise(resolve => setTimeout(resolve, 50));
-        const child = Number(readFileSync(pidFile, "utf8"));
+        const child = Number(await written(path.join(dir, "child.pid")));
+        expect(runs(child)).toBe(true);
         run.stop();
         const outcome = await run.done;
         expect(outcome.stopped).toBe(true);
-        await new Promise(resolve => setTimeout(resolve, 100));
-        expect(() => process.kill(child, 0)).toThrow();
+        await poll(() => !runs(child), "the command of the agent still runs");
     });
 });
