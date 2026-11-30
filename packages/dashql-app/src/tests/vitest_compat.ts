@@ -1,4 +1,4 @@
-import { install, type Clock } from '@sinonjs/fake-timers';
+import { install, type Clock, type FakeMethod } from '@sinonjs/fake-timers';
 import {
     ASYMMETRIC_MATCHERS_OBJECT,
     ChaiStyleAssertions,
@@ -181,6 +181,18 @@ const afterEach = ((test: TestFunction) => currentContext().afterEach(test)) as 
 let clock: Clock | null = null;
 const originalGlobals = new Map<string, PropertyDescriptor | undefined>();
 
+// The timers of the page, also while a test fakes them
+const realSetTimeout = globalThis.setTimeout.bind(globalThis);
+const realNow = performance.now.bind(performance);
+
+/// The own properties of navigator, a test defines e.g. navigator.clipboard for itself
+const originalNavigatorProperties = new Set(Object.getOwnPropertyNames(navigator));
+/// The elements of the frame page, a file leaves none of its own in the body
+const originalBodyChildren = new Set(document.body.children);
+/// The containers that a page creates once and keeps, the portal root of the app (components/portal.tsx) and the tooltip
+/// of Vega. They are removed at the end of a file without failing it, an overlay left in the portal root fails it.
+const SHARED_CONTAINER_IDS = new Set(['__dashqlPortalRoot__', 'vg-tooltip-element']);
+
 /// The stubs of the top level of the test files.
 /// Vitest isolates the globals of a test file, here the files share a frame and all load before the first test runs.
 /// So the stubs of a file wait for its tests, otherwise the last file that loads would decide for all of them.
@@ -214,33 +226,85 @@ function unstubAllGlobals(): void {
 /// The tests of a file start, its top level stubs apply until the file ends
 export function beginTestFile(file: string): void {
     testsStarted = true;
+    globalThis.__DASHQL_CURRENT_TEST_FILE__ = file;
     for (const [name, value] of topLevelStubs.get(file) ?? []) applyStub(name, value);
 }
 
-/// The tests of a file ended, the next file starts with the original globals
-export function endTestFile(): void {
+/// The tests of a file ended, the next file starts with the globals, the timers, the spies, the storage and the body of
+/// the frame. Returns the error of the elements that the file left in the body, which it removes.
+export function endTestFile(): Error | null {
+    restoreRealTimers();
+    restoreAllMocks();
     unstubAllGlobals();
+    for (const name of Object.getOwnPropertyNames(navigator)) {
+        if (!originalNavigatorProperties.has(name)) delete (navigator as unknown as Record<string, unknown>)[name];
+    }
+    localStorage.clear();
+    sessionStorage.clear();
+    const added = [...document.body.children].filter(child => !originalBodyChildren.has(child));
+    for (const child of added) child.remove();
+    const leftovers = added.filter(child => !SHARED_CONTAINER_IDS.has(child.id) || (child.id === '__dashqlPortalRoot__' && child.childElementCount > 0));
+    if (leftovers.length === 0) return null;
+    const elements = leftovers.map(child => child.outerHTML.slice(0, 120)).join('\n');
+    return new Error(`The file left ${leftovers.length} elements in the body, unmount its roots and remove their containers:\n${elements}`);
 }
 
-async function waitFor(assertion: () => unknown, options?: { interval?: number; timeout?: number }): Promise<void> {
+/// How long vi.waitFor waits by default. The conditions of the tests wait for workers, Hyper and OPFS, which take
+/// seconds on a loaded host; a condition that holds returns at once.
+const WAIT_FOR_TIMEOUT = 10_000;
+
+/// Call the callback until it doesn't throw or reject, its last error after the timeout, as vi.waitFor of Vitest.
+/// The timeout counts the time the page could run: a stalled event loop (a loaded host, a GC pause) delays the waits,
+/// but the code under test needs its own timer turns after the stall, so a wait counts at most its delay and 50ms. It
+/// waits on the timers of the page; under fake timers, like vi.waitFor, every check advances the fake clock by the
+/// interval.
+async function waitFor<T>(callback: () => T | Promise<T>, options: number | { interval?: number; timeout?: number } = {}): Promise<T> {
+    const { interval, timeout = WAIT_FOR_TIMEOUT } = typeof options === 'number' ? { interval: undefined, timeout: options } : options;
     // Most conditions hold after a few event loop turns, so without an interval the retries start at once and back off
-    let delay = options?.interval ?? 0;
-    const timeout = options?.timeout ?? 1000;
+    let delay = interval ?? 0;
     let elapsed = 0;
     for (;;) {
+        clock?.tick(interval ?? 50);
         try {
-            await assertion();
-            return;
+            return await callback();
         } catch (error) {
             if (elapsed >= timeout) throw error;
         }
-        const waitStart = performance.now();
-        await new Promise(resolve => setTimeout(resolve, delay));
-        // The timeout counts the time the page could run. A stalled event loop (a loaded machine, a GC pause) delays the
-        // waits, but the code under test needs its own timer turns after the stall, so a wait is charged at most this much.
-        elapsed += Math.min(performance.now() - waitStart, delay + 50);
-        if (options?.interval == null) delay = Math.min(Math.max(delay * 2, 1), 10);
+        const waitStart = realNow();
+        await new Promise(resolve => realSetTimeout(resolve, delay));
+        elapsed += Math.min(realNow() - waitStart, delay + 50);
+        if (interval == null) delay = Math.min(Math.max(delay * 2, 1), 10);
     }
+}
+
+/// The options of vi.useFakeTimers
+interface FakeTimerOptions {
+    now?: number | Date;
+    toFake?: FakeMethod[];
+    toNotFake?: FakeMethod[];
+    loopLimit?: number;
+    shouldAdvanceTime?: boolean;
+    advanceTimeDelta?: number;
+}
+
+/// Fake the timers like vi.useFakeTimers: all but queueMicrotask and nextTick unless the options name them, the clock
+/// starts at the current time. The promises of React and of the tests run on microtasks.
+function useFakeTimers(options: FakeTimerOptions = {}): typeof vi {
+    clock?.uninstall();
+    const { toFake, toNotFake, ...rest } = options;
+    clock = install({
+        now: Date.now(),
+        ...rest,
+        ...toFake ? { toFake } : { toNotFake: [...toNotFake ?? [], 'queueMicrotask', 'nextTick'] },
+        ignoreMissingTimers: true,
+    });
+    return vi;
+}
+
+function restoreRealTimers(): typeof vi {
+    clock?.uninstall();
+    clock = null;
+    return vi;
 }
 
 function unsupportedModuleMocking(): never {
@@ -265,16 +329,9 @@ const vi = {
     spyOn,
     stubGlobal,
     unstubAllGlobals,
-    useFakeTimers: () => {
-        clock?.uninstall();
-        clock = install();
-        return vi;
-    },
-    useRealTimers: () => {
-        clock?.uninstall();
-        clock = null;
-        return vi;
-    },
+    isFakeTimers: () => clock != null,
+    useFakeTimers,
+    useRealTimers: restoreRealTimers,
     waitFor,
 };
 

@@ -97,6 +97,8 @@ async function run(): Promise<void> {
         mocha.setup({
             checkLeaks: false,
             failZero: true,
+            // A .only of a file would run it alone and pass the run
+            forbidOnly: true,
             reporter: BrowserBridgeReporter,
             timeout: 60_000,
             ui: 'bdd',
@@ -119,7 +121,12 @@ async function run(): Promise<void> {
                 }
             }
         }
-        await new Promise<void>(resolve => mocha.run(resolve));
+        await new Promise<void>(resolve => {
+            mocha.run(resolve);
+            // The reporter fails the file of an uncaught error. Mocha fails the current test, and aborts the run when it
+            // already passed, so the files after it wouldn't run.
+            window.onerror = null;
+        });
         await disposeHyperDBPool();
         send({ type: 'run-end' });
     } catch (error) {
@@ -129,13 +136,15 @@ async function run(): Promise<void> {
         } catch {
             // Preserve the original runner failure.
         }
+        // The error once, e.g. an engine that didn't start, the other files point to it
         const serialized = serializeError(error);
-        for (const file of files) {
+        files.forEach((file, index) => {
+            const message = `The test frame failed before the tests ran, see the error of ${files[0]}`;
             send({
                 type: 'file-end',
-                result: { duration: 0, error: serialized, file, status: 'failed', tests: [] },
+                result: { duration: 0, error: index === 0 ? serialized : { message, name: 'Error', stack: null }, file, status: 'failed', tests: [] },
             });
-        }
+        });
         send({ type: 'run-end' });
     }
 
@@ -147,6 +156,11 @@ async function run(): Promise<void> {
         const failed = new Set<string>();
         const started = new Set<string>();
         const reported = new Set<string>();
+        /// The errors of a file besides those of its tests: uncaught errors, what it left behind
+        const fileErrors = new Map<string, SerializedTestError[]>();
+        /// The file that runs, or ran last, and the test or hook that runs. An error before the first file fails the first.
+        let runningFile: string | null = null;
+        let runningTest: string | null = null;
         forEachTest(test => {
             const file = testFile(test);
             const index = totals.get(file) ?? 0;
@@ -158,14 +172,20 @@ async function run(): Promise<void> {
             const file = suite.__dashqlFile;
             if (!file || started.has(file)) return;
             started.add(file);
+            runningFile = file;
             vitestCompat.beginTestFile(file);
             fileStartedAt.set(file, performance.now());
             send({ type: 'file-start', file });
         });
+        runner.on(events.EVENT_HOOK_BEGIN, hook => { runningTest = hook.titlePath().join(' > '); });
+        runner.on(events.EVENT_HOOK_END, () => { runningTest = null; });
+        runner.on(events.EVENT_TEST_END, () => { runningTest = null; });
         runner.on(events.EVENT_TEST_BEGIN, test => {
             const file = testFile(test);
+            runningTest = test.titlePath().join(' > ');
             if (!started.has(file)) {
                 started.add(file);
+                runningFile = file;
                 fileStartedAt.set(file, performance.now());
                 send({ type: 'file-start', file });
             }
@@ -190,28 +210,62 @@ async function run(): Promise<void> {
             const file = suite.__dashqlFile;
             if (file) {
                 globalThis.__DASHQL_TEST_RESET_CORE_INSTANCE__?.();
-                vitestCompat.endTestFile();
+                const leftovers = vitestCompat.endTestFile();
+                if (leftovers) addFileError(file, leftovers);
                 reportFile(file);
             }
         });
+
+        // An error that nothing caught or a rejection that nothing handled fails the file that runs, or that ran last if
+        // it arrives between two files. The driver sees it as an error of the page too, without the file.
+        window.addEventListener('error', event => {
+            // The browsers report a resize that a ResizeObserver callback causes in the same frame, which is none
+            if (event.message === 'ResizeObserver loop completed with undelivered notifications.') return;
+            failRunningFile(event.error ?? new Error(event.message));
+        });
+        window.addEventListener('unhandledrejection', event => failRunningFile(event.reason));
         runner.on(events.EVENT_RUN_END, () => {
             for (const file of files) reportFile(file);
         });
+
+        function addFileError(file: string, error: unknown): void {
+            fileErrors.set(file, [...fileErrors.get(file) ?? [], serializeError(error)]);
+        }
+
+        function failRunningFile(error: unknown): void {
+            const file = runningFile ?? files[0];
+            const serialized = serializeError(error);
+            const during = runningTest == null ? 'between its tests' : `while "${runningTest}" ran`;
+            addFileError(file, { ...serialized, message: `Uncaught ${serialized.message}, ${during}` });
+            // A file that ended already is reported again
+            if (reported.delete(file)) reportFile(file);
+        }
 
         function reportFile(file: string): void {
             if (reported.has(file)) return;
             reported.add(file);
             const values = [...(tests.get(file)?.values() ?? [])];
-            const error = importFailures.get(file) ?? null;
+            const total = totals.get(file) ?? 0;
+            const errors = [...fileErrors.get(file) ?? []];
+            const importFailure = importFailures.get(file);
+            if (importFailure) errors.unshift(importFailure);
+            else if (total === 0) errors.push(serializeError(new Error(`No tests registered for ${file}`)));
+            // The run ended before the tests of the file ran, or a hook failed before them
+            else if (values.length < total && !failed.has(file)) {
+                errors.push(serializeError(new Error(`${values.length} of the ${total} tests of ${file} ran`)));
+            }
             const startedAt = fileStartedAt.get(file);
-            const hasTests = (totals.get(file) ?? 0) > 0;
             send({
                 type: 'file-end',
                 result: {
                     duration: startedAt == null ? 0 : performance.now() - startedAt,
-                    error: error ?? (hasTests ? null : serializeError(new Error(`No tests registered for ${file}`))),
+                    error: errors.length === 0 ? null : {
+                        message: errors.map(error => error.message).join('\n\n'),
+                        name: errors[0].name,
+                        stack: errors.map(error => error.stack ?? `${error.name}: ${error.message}`).join('\n\n'),
+                    },
                     file,
-                    status: error == null && hasTests && !failed.has(file) ? 'passed' : 'failed',
+                    status: errors.length === 0 && !failed.has(file) ? 'passed' : 'failed',
                     tests: values,
                 },
             });
