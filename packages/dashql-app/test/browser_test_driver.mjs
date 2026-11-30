@@ -31,6 +31,12 @@ if (!(Number.isInteger(partitionIndex) && Number.isInteger(partitionCount) && pa
     throw new Error(`DASHQL_BROWSER_TEST_PARTITION is not index/count: ${partition}`);
 }
 if (partitionCount > 1 && (requestedFile || collectCoverage)) throw new Error('A single test file and coverage run the whole suite');
+// The test files are split into a fixed number of shards, a shard runs on a fresh load of a page. So the files that
+// share a page are the same on every host, whatever its cores and the part of CI, and a failure names its shard:
+// tests.html?autorun&shard=index/count runs it again. The pages run the shards of the part one after the other.
+const SHARDS = 4;
+if (partitionCount > SHARDS) throw new Error(`DASHQL_BROWSER_TEST_PARTITION splits ${SHARDS} shards at most: ${partition}`);
+const partShards = Array.from({ length: SHARDS }, (_, shard) => shard).filter(shard => shard % partitionCount === partitionIndex);
 // With several shards, the page tests run next to them, half as many at once: at most six pages, the cpu tag of the
 // suites in BUILD.bazel. A single shard (a runner of CI with four cores, coverage) runs them one by one after it, two
 // pages on four cores timed tests out.
@@ -58,14 +64,18 @@ async function newContext(options = {}) {
     return context;
 }
 
-/// Run the test files of a shard on a page of its own
-async function runShard(shard) {
+/// Run shards of the test files on a page of its own, one after the other, or all files on one load without shards
+async function runShards(shards) {
     const page = await (await newContext()).newPage();
     const browserErrors = [];
+    // The shard that the page runs, named in its errors. A page that loads the next shard leaves the last one, the
+    // errors of its teardown are none, as when its context closes.
+    let label = '';
+    let leaving = false;
     page.on('console', message => {
-        if (message.type() === 'error' && !isBenignConsoleError(message.text())) browserErrors.push(message.text());
+        if (!leaving && message.type() === 'error' && !isBenignConsoleError(message.text())) browserErrors.push(`${label}${message.text()}`);
     });
-    page.on('pageerror', error => { if (!isBenignPageError(error)) browserErrors.push(formatPageError(error)); });
+    page.on('pageerror', error => { if (!leaving && !isBenignPageError(error)) browserErrors.push(`${label}${formatPageError(error)}`); });
     // Precise coverage keeps the counters of the scripts of every test frame alive until we take them at the end
     const profiler = collectCoverage ? await page.context().newCDPSession(page) : null;
     if (profiler) {
@@ -73,12 +83,38 @@ async function runShard(shard) {
         await profiler.send('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
     }
 
-    const query = new URLSearchParams({ autorun: '1' });
-    if (requestedFile) query.set('file', requestedFile);
-    // The shards of all parts, every part takes shardCount of them
-    const allShards = partitionCount * shardCount;
-    if (allShards > 1) query.set('shard', `${partitionIndex * shardCount + shard}/${allShards}`);
-    await page.goto(`${server.url}/tests.html?${query}`, { waitUntil: 'domcontentloaded' });
+    const summaries = [];
+    for (const shard of shards) {
+        const query = new URLSearchParams({ autorun: '1' });
+        if (requestedFile) query.set('file', requestedFile);
+        if (shard != null) query.set('shard', `${shard}/${SHARDS}`);
+        leaving = summaries.length > 0;
+        await page.goto(`${server.url}/tests.html?${query}`, { waitUntil: 'domcontentloaded' });
+        leaving = false;
+        label = shard == null ? '' : `[shard ${shard}/${SHARDS}] `;
+        const summary = await waitForSummary(page, browserErrors);
+        summaries.push({ ...summary, files: summary.files.map(file => ({ ...file, shard: shard == null ? null : `${shard}/${SHARDS}` })) });
+    }
+    let scriptCoverages = [];
+    if (profiler) {
+        const { result } = await profiler.send('Profiler.takePreciseCoverage');
+        await profiler.send('Profiler.stopPreciseCoverage');
+        scriptCoverages = result;
+    }
+    const sum = key => summaries.reduce((total, summary) => total + summary[key], 0);
+    const summary = {
+        failed: sum('failed'),
+        files: summaries.flatMap(summary => summary.files),
+        passed: sum('passed'),
+        skipped: sum('skipped'),
+        status: summaries.every(summary => summary.status === 'passed') ? 'passed' : 'failed',
+        total: sum('total'),
+    };
+    return { browserErrors, scriptCoverages, summary };
+}
+
+/// Wait for the summary of the tests page that loaded
+async function waitForSummary(page, browserErrors) {
     // Poll with a timer, animation frames can stop on a page in the background
     const polling = 100;
     try {
@@ -105,26 +141,26 @@ async function runShard(shard) {
         if (browserErrors.length > 0) console.error(`\nBrowser errors:\n${browserErrors.join('\n')}`);
         throw error;
     }
-    const summary = await page.evaluate(() => globalThis.__DASHQL_BROWSER_TESTS__);
-    let scriptCoverages = [];
-    if (profiler) {
-        const { result } = await profiler.send('Profiler.takePreciseCoverage');
-        await profiler.send('Profiler.stopPreciseCoverage');
-        scriptCoverages = result;
-    }
-    return { browserErrors, scriptCoverages, summary };
+    return await page.evaluate(() => globalThis.__DASHQL_BROWSER_TESTS__);
 }
 
+// The errors of the pages of the shards, read after their contexts closed: an error that comes after the tests ended
+// fails the run too
+let shardBrowserErrors;
 try {
     const startedAt = performance.now();
-    const runShards = async () => pageTestsOnly ? [] : await Promise.all(Array.from({ length: shardCount }, (_, shard) => runShard(shard)));
+    // Page p runs the shards p, p + shardCount, ... of the part; a single file and coverage run on one load
+    const pageShards = requestedFile || collectCoverage
+        ? [[null]]
+        : Array.from({ length: Math.min(shardCount, partShards.length) }, (_, page) => partShards.filter((_, index) => index % shardCount === page));
+    const runAllShards = async () => pageTestsOnly ? [] : await Promise.all(pageShards.map(shards => runShards(shards)));
     // A run of a single test file leaves out the pages
     const runPages = async () => requestedFile
         ? { durations: {}, failures: [], scriptCoverages: [] }
         : await runPageTests(newContext, server.url, { collectCoverage, concurrency: pageTestConcurrency, outputs, partitionIndex, partitionCount });
     const [shards, pages] = pageTestsAlongside
-        ? await Promise.all([runShards(), runPages()])
-        : [await runShards(), await runPages()];
+        ? await Promise.all([runAllShards(), runPages()])
+        : [await runAllShards(), await runPages()];
     if (collectCoverage) {
         const coverage = mapCoverage(root, [...shards.flatMap(shard => shard.scriptCoverages), ...pages.scriptCoverages]);
         const coverageSummary = toSummary(coverage);
@@ -146,7 +182,7 @@ try {
         pageSeconds: pages.durations,
         total: sum('total'),
     };
-    const browserErrors = shards.flatMap(shard => shard.browserErrors);
+    shardBrowserErrors = shards.map(shard => shard.browserErrors);
     if (outputs) writeFileSync(join(outputs, 'browser_test_summary.json'), JSON.stringify(summary, null, 2));
 
     // V8 stacks start with the error message, Firefox stacks only list frames.
@@ -157,20 +193,25 @@ try {
         return error.stack.startsWith(header) ? error.stack : `${header}\n${error.stack}`;
     };
     const failures = summary.files.flatMap(file => {
-        const fileFailure = file.error ? [`${file.file}\n${formatError(file.error)}`] : [];
+        const name = file.shard == null ? file.file : `${file.file} (shard ${file.shard})`;
+        const fileFailure = file.error ? [`${name}\n${formatError(file.error)}`] : [];
         const testFailures = file.tests
             .filter(test => test.status === 'failed')
-            .map(test => `${file.file}: ${test.titlePath.join(' > ')}\n${formatError(test.error)}`);
+            .map(test => `${name}: ${test.titlePath.join(' > ')}\n${formatError(test.error)}`);
         return [...fileFailure, ...testFailures];
     });
 
     console.log(`${summary.files.length} files, ${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped in ${(summary.duration / 1000).toFixed(2)}s${partitionCount > 1 ? ` in part ${partition}` : ''} on ${shardCount} ${shardCount === 1 ? 'page' : 'pages'} and ${pageTestConcurrency} for the page tests`);
     if (failures.length > 0) console.error(`\n${failures.join('\n\n')}`);
-    if (browserErrors.length > 0) console.error(`\nBrowser errors:\n${browserErrors.join('\n')}`);
     if (pages.failures.length > 0) console.error(`\nPage tests:\n${pages.failures.join('\n\n')}`);
-    if (summary.status !== 'passed' || browserErrors.length > 0) process.exitCode = 1;
+    if (summary.status !== 'passed') process.exitCode = 1;
 } finally {
     await Promise.all(contexts.map(context => context.close()));
     await browser?.close();
     await server.close();
+}
+const browserErrors = shardBrowserErrors.flat();
+if (browserErrors.length > 0) {
+    console.error(`\nBrowser errors:\n${browserErrors.join('\n')}`);
+    process.exitCode = 1;
 }

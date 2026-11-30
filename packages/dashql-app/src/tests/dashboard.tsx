@@ -156,31 +156,6 @@ function TestDashboard(): React.ReactElement {
         else runFiles(BROWSER_TEST_FILES);
     }, []);
 
-    React.useEffect(() => {
-        if (!state.running) return;
-        const timeout = window.setTimeout(() => {
-            setState(current => {
-                const files = new Map(current.files);
-                for (const file of current.requestedFiles) {
-                    const result = files.get(file);
-                    if (!result || result.status === 'passed' || result.status === 'failed') continue;
-                    files.set(file, {
-                        ...result,
-                        duration: 600_000,
-                        error: {
-                            message: 'Browser test run did not finish within 10 minutes',
-                            name: 'TimeoutError',
-                            stack: null,
-                        },
-                        status: 'failed',
-                    });
-                }
-                return { ...current, activeFile: null, files, running: false };
-            });
-        }, 600_000);
-        return () => window.clearTimeout(timeout);
-    }, [state.running, state.generation]);
-
     function runFiles(files: string[]): void {
         setState(current => {
             const next = new Map(current.files);

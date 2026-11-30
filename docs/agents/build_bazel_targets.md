@@ -209,11 +209,15 @@ bazel run //:trino [-- --port 8080]
 
 ### Browser Tests
 
-`test_chromium`, `test_firefox` and `test_webkit` split the test files over several browser pages that run at the same time, one page
-per four cores and at most four. Every page has its own browser context and Hyper. `coverage_chromium` stays on one page.
-`getBrowserTestShard` in `packages/dashql-app/src/tests/test_modules.ts` picks the files of a page, so a test can run
-after any other test file: tests have to clean up the globals they set. Its `SLOW_TEST_FILE_SECONDS` balance the pages,
-refresh them from `browser_test_summary.json` in the test outputs when a file gets much slower. With several pages, the
+`test_chromium`, `test_firefox` and `test_webkit` split the test files into four shards, the same on every host, and
+run them on several browser pages at the same time, one page per four cores and at most four. A page loads its shards one
+after the other, every page has its own browser context and Hyper. A failure names its shard, `tests.html?autorun&shard=1/4`
+runs it again. `coverage_chromium` runs all files on one page. `getBrowserTestShard` in
+`packages/dashql-app/src/tests/test_modules.ts` picks the files of a shard, so a test can run after any other test file:
+at the end of a file the frame uninstalls fake timers, restores spies, removes the stubbed globals and the properties a
+test defined on `navigator`, and clears the storage, and a file that leaves elements in the body fails. Its
+`SLOW_TEST_FILE_SECONDS` balance the shards, refresh them from `browser_test_summary.json` in the test outputs when a file
+gets much slower. With several pages, the
 page tests (below) run next to them, half as many at once. A suite claims twelve cores (the `cpu:12` tag of
 `BROWSER_TEST_TAGS` in its `BUILD.bazel`), so two suites don't share a host with sixteen; Bazel runs it alone on a smaller
 host. A CI runner with four cores runs one page at a time, then the page tests one by one: two pages on four cores timed
