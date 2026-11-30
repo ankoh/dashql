@@ -6,6 +6,18 @@ import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import { encodeWorkbookAppEvent } from '../../tests/mocks/app_events.js';
 
 describe('PlatformEventListener clipboard events', () => {
+    /// The listeners of a test, disposed after it also when it fails, a listener left behind gets the pastes of the
+    /// files after it
+    const listeners: PlatformEventListener[] = [];
+    function createListener(): PlatformEventListener {
+        const listener = new PlatformEventListener(new TestLogger());
+        listeners.push(listener);
+        return listener;
+    }
+    afterEach(() => {
+        for (const listener of listeners.splice(0)) listener.dispose();
+    });
+
     function paste(text: string) {
         const preventDefault = vi.fn();
         const stopPropagation = vi.fn();
@@ -45,7 +57,7 @@ describe('PlatformEventListener clipboard events', () => {
     });
 
     it('dispatches a workbook setup event from a pasted app URL', async () => {
-        const listener = new PlatformEventListener(new TestLogger());
+        const listener = createListener();
         const setupEvents: SetupEventVariant[] = [];
         listener.subscribeSetupEvents(event => setupEvents.push(event));
         await listener.setup();
@@ -60,11 +72,10 @@ describe('PlatformEventListener clipboard events', () => {
         }]);
         expect(preventDefault).toHaveBeenCalledOnce();
         expect(stopPropagation).toHaveBeenCalledOnce();
-        listener.dispose();
     });
 
     it('dispatches the workbook ZIP of a pasted link that carries it in the zip parameter', async () => {
-        const listener = new PlatformEventListener(new TestLogger());
+        const listener = createListener();
         const setupEvents: SetupEventVariant[] = [];
         listener.subscribeSetupEvents(event => setupEvents.push(event));
         await listener.setup();
@@ -74,11 +85,10 @@ describe('PlatformEventListener clipboard events', () => {
 
         expect(setupEvents).toEqual([{ type: SETUP_WORKBOOK, value: new Uint8Array([80, 75, 3, 4]) }]);
         expect(preventDefault).toHaveBeenCalledOnce();
-        listener.dispose();
     });
 
     it('hands a pasted link with an invalid workbook ZIP to the fallback subscribers', async () => {
-        const listener = new PlatformEventListener(new TestLogger());
+        const listener = createListener();
         const setupEvents: SetupEventVariant[] = [];
         const fallbackPastes: string[] = [];
         listener.subscribeSetupEvents(event => setupEvents.push(event));
@@ -89,11 +99,10 @@ describe('PlatformEventListener clipboard events', () => {
 
         expect(setupEvents).toEqual([]);
         expect(fallbackPastes).toEqual(['https://dashql.app/?zip=not*base64']);
-        listener.dispose();
     });
 
     it('dispatches unhandled pasted text to fallback subscribers without trimming it', async () => {
-        const listener = new PlatformEventListener(new TestLogger());
+        const listener = createListener();
         const fallbackPastes: string[] = [];
         const handler = (text: string) => fallbackPastes.push(text);
         const unsubscribe = listener.subscribeFallbackPasteEvents(handler);
@@ -108,13 +117,12 @@ describe('PlatformEventListener clipboard events', () => {
         unsubscribe();
         paste('ignored');
         expect(fallbackPastes).toHaveLength(1);
-        listener.dispose();
     });
 
     it('sets up global listeners once and removes them on dispose', async () => {
         const add = vi.spyOn(document, 'addEventListener');
         const remove = vi.spyOn(document, 'removeEventListener');
-        const listener = new PlatformEventListener(new TestLogger());
+        const listener = createListener();
         await listener.setup();
         await listener.setup();
         expect(add.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(1);
@@ -127,7 +135,7 @@ describe('PlatformEventListener clipboard events', () => {
     });
 
     it('delivers a setup event that arrived before the subscriber and stops after the unsubscribe', () => {
-        const listener = new PlatformEventListener(new TestLogger());
+        const listener = createListener();
         listener.dispatchWorkbookUrl('https://example.com/a.json');
         const setupEvents: SetupEventVariant[] = [];
         const unsubscribe = listener.subscribeSetupEvents(event => setupEvents.push(event));
