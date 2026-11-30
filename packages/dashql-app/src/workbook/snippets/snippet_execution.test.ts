@@ -10,10 +10,20 @@ import { HyperDB, type HyperDBClient, type HyperDBConnection } from '@akohn/dash
 import { HyperDB as HyperDBEngine } from 'hyperdb-wasm';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { SNIPPET_DATASETS_FOLDER } from './snippet.js';
-import { getBundledSnippets, snippetText } from './snippet_registry.js';
+import { bundledSnippetFiles, getBundledSnippets, snippetText, type SnippetRegistry } from './snippet_registry.js';
 import { quoteIdentifier } from '@akohn/dashql/platform/utils/sql_quote';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
+
+/// The root folder of the Hyper snippets
+const HYPER_ROOT = 'hyper/';
+
+/// The ids of the bundled Hyper snippets but the datasets, from their paths, the tests are registered before the core
+/// that parses them is there
+const RECIPE_IDS = Object.keys(bundledSnippetFiles())
+    .filter(path => path.startsWith(HYPER_ROOT) && !path.startsWith(`${HYPER_ROOT}${SNIPPET_DATASETS_FOLDER}/`))
+    .map(path => path.slice(HYPER_ROOT.length, -'.sql'.length))
+    .sort();
 
 describe('Snippet execution', () => {
     let core: dashql.DashQL;
@@ -21,6 +31,8 @@ describe('Snippet execution', () => {
     let sharedClient = false;
     let database: HyperDB | null = null;
     let connection: HyperDBConnection | null = null;
+    let registry: SnippetRegistry;
+    let runtime: ReturnType<typeof createRuntime> | null = null;
 
     beforeAll(async () => {
         core = await dashql.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED });
@@ -32,9 +44,13 @@ describe('Snippet execution', () => {
             terminateEngine: false,
         });
         connection = await database.connect();
+        registry = getBundledSnippets(core);
+        // The tasks of the analysis run in the core
+        runtime = createRuntime({ logger: new TestLogger(), scheduler: TASK_UPDATE_SCHEDULER, core, computeDatabase: async () => database! });
     }, 60_000);
 
     afterAll(async () => {
+        await runtime?.destroy();
         // The last detach writes every table of the database, the results of all snippets and their analyses. They can go
         // first. Only for speed, a table that stays behind is written.
         const tables = await connection?.query(`
@@ -50,26 +66,21 @@ describe('Snippet execution', () => {
         if (!sharedClient) await client?.terminate();
     });
 
-    // The datasets load data over the network, the other snippets bring their own data.
-    // Like the query executor, every result is then analyzed in the compute database.
-    it('runs every Hyper snippet with its own data in Hyper', async () => {
-        const registry = getBundledSnippets(core);
+    it('has a test for every Hyper snippet', () => {
+        expect(RECIPE_IDS.length).toBeGreaterThan(0);
         const recipes = registry.snippets.filter(snippet => snippet.category !== SNIPPET_DATASETS_FOLDER
             && snippet.connectors.includes(ConnectorType.HYPER));
-        expect(recipes.length).toBeGreaterThan(0);
-        const logger = new TestLogger();
-        // The tasks of the analysis run in the core
-        const runtime = createRuntime({ logger, scheduler: TASK_UPDATE_SCHEDULER, core, computeDatabase: async () => database! });
-        for (const [index, recipe] of recipes.entries()) {
-            const text = snippetText(recipe, ConnectorType.HYPER);
-            const result = await connection!.query(text).catch((error: unknown) => {
-                throw new Error(`snippet ${recipe.id} failed: ${String(error)}`);
-            });
-            expect(result.numRows, recipe.id).toBeGreaterThan(0);
-            await runtime.analyzeTable(index, result).catch((error: unknown) => {
-                throw new Error(`snippet ${recipe.id} failed in compute: ${String(error)}`);
-            });
-        }
-        await runtime.destroy();
-    }, 60_000);
+        expect(recipes.map(recipe => recipe.id).sort()).toEqual(RECIPE_IDS);
+    });
+
+    // The datasets load data over the network, the other snippets bring their own data.
+    // Like the query executor, every result is then analyzed in the compute database.
+    for (const [index, id] of RECIPE_IDS.entries()) {
+        it(`runs the Hyper snippet ${id} with its own data in Hyper`, async () => {
+            const text = snippetText(registry.byId.get(id)!, ConnectorType.HYPER);
+            const result = await connection!.query(text);
+            expect(result.numRows).toBeGreaterThan(0);
+            await runtime!.analyzeTable(index, result);
+        });
+    }
 });
