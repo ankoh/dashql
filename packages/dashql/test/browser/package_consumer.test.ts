@@ -33,9 +33,12 @@ describe('Published browser consumer', () => {
         }
     });
 
-    it('loads the default emitted Wasm URL and processes batches through the compiled browser-worker entry', async () => {
+    // The page instantiates the module of the bundled package once, with the options of the first create of the file,
+    // so a create without options here would load nothing. The worker loads in a realm of its own: it fetches the Wasm
+    // that the package emitted next to its glue, the page's core is the reference of its results.
+    it('fetches the emitted Wasm in the compiled browser-worker entry and processes batches there', async () => {
         const worker = createBatchWorker();
-        const core = await DashQL.create();
+        const core = await DashQL.create({ wasmBinary: await loadWasm() });
         try {
             await worker.initialize();
             expect(worker.isInitialized).toBe(true);
