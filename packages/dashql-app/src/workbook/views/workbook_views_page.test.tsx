@@ -270,13 +270,13 @@ describe('WorkbookViewsPage', () => {
         const frameRoot: Root = createRoot(host);
         // The page in the frame has a runtime of its own
         const frameCaptured = {} as Captured;
-        const render = (page: React.ReactNode) => act(async () => {
-            frameRoot.render(app(frameCaptured, page));
-            await new Promise(resolve => setTimeout(resolve, 50));
-        });
+        // The async act commits what the render scheduled
+        const render = (page: React.ReactNode) => act(async () => { frameRoot.render(app(frameCaptured, page)); });
         try {
             await render(null);
             await seed(frameCaptured.runtime);
+            // The frame loads the fonts of the copied styles on first use and lays out with others meanwhile
+            await Promise.all(Array.from(frameDocument.fonts, face => face.load()));
             const page = () => (
                 <Page workbookScripts={frameCaptured.runtime.store.get('workbook', WORKBOOK)!} connection={frameCaptured.runtime.connection('main')} />
             );
@@ -291,13 +291,18 @@ describe('WorkbookViewsPage', () => {
                 for (const width of [320, 375, 800, 1024, 1440]) {
                     frame.style.width = `${width}px`;
                     await render(page());
+                    // A compact frame switches the views in the tab bar at the bottom, the header keeps Execute All
+                    const compact = width < 840;
+                    const selectors = [busy ? '[data-testid="stop-execution"]' : '[data-testid="execute-all"]'];
+                    if (!compact) selectors.push('[data-testid="workbook-view-switch"]');
+                    // The header and the tab bar hold their controls before they are measured
+                    await waitForRender(() => {
+                        for (const selector of [...selectors, '[data-testid="workbook-tab-bar"]']) expect(host.querySelector(selector), selector).not.toBeNull();
+                    });
                     const header = host.querySelector('header')!;
                     const bounds = header.getBoundingClientRect();
                     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
-                    // A compact frame switches the views in the tab bar at the bottom, the header keeps Execute All
-                    const compact = width < 840;
-                    const controls = [host.querySelector(busy ? '[data-testid="stop-execution"]' : '[data-testid="execute-all"]')!];
-                    if (!compact) controls.push(host.querySelector('[data-testid="workbook-view-switch"]')!);
+                    const controls = selectors.map(selector => host.querySelector(selector)!);
                     for (const control of controls) {
                         const rect = control.getBoundingClientRect();
                         expect(rect.width).toBeGreaterThan(0);
