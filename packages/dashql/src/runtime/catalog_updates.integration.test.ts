@@ -111,8 +111,10 @@ describe('the catalog of a connection follows statements', () => {
     });
 
     it('reads only what a statement touched and never everything', async () => {
+        const before = tables();
+        queries.length = 0;
         await run('create table it_orders (id bigint, amount double precision)');
-        expect(tables()).toEqual(['public.it_orders(id, amount)']);
+        expect(tables().filter(table => !before.includes(table))).toEqual(['public.it_orders(id, amount)']);
         await run('create table it_others (x int)');
         // Every query asks about the touched relations only
         expect(queries.every(query => query.includes('it_orders') || query.includes('it_others'))).toBe(true);
@@ -122,20 +124,22 @@ describe('the catalog of a connection follows statements', () => {
     });
 
     it('reports what the database has, not what a statement says', async () => {
-        await run('create table if not exists it_orders (other int)');
-        expect(tables()).toContain('public.it_orders(id, amount)');
+        await run('create table it_reported (id bigint, amount double precision)');
+        await run('create table if not exists it_reported (other int)');
+        expect(tables()).toContain('public.it_reported(id, amount)');
     });
 
     it('follows an ALTER of every kind', async () => {
-        await run('alter table it_orders add column note text');
-        expect(tables()).toContain('public.it_orders(id, amount, note)');
-        await run('alter table it_orders rename column note to comment');
-        expect(tables()).toContain('public.it_orders(id, amount, comment)');
-        await run('alter table it_orders drop column comment');
-        expect(tables()).toContain('public.it_orders(id, amount)');
-        await run('alter table it_orders rename to it_sales');
+        await run('create table it_altered (id bigint, amount double precision)');
+        await run('alter table it_altered add column note text');
+        expect(tables()).toContain('public.it_altered(id, amount, note)');
+        await run('alter table it_altered rename column note to comment');
+        expect(tables()).toContain('public.it_altered(id, amount, comment)');
+        await run('alter table it_altered drop column comment');
+        expect(tables()).toContain('public.it_altered(id, amount)');
+        await run('alter table it_altered rename to it_sales');
         expect(tables()).toContain('public.it_sales(id, amount)');
-        expect(tables().some(table => table.includes('it_orders'))).toBe(false);
+        expect(tables().some(table => table.includes('it_altered'))).toBe(false);
     });
 
     it('follows temporary tables', async () => {
