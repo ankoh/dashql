@@ -95,10 +95,11 @@ rust_test(
 )
 
 # Formats every script of the parser snapshots without syntax errors and the Hyper cases of the parser: the formatter
-# must be able to represent every node and its output must parse again.
+# must be able to represent every node and its output must parse again. Medium: the roundtrip of every snapshot takes
+# ~10 s in fastbuild on an idle machine, several times that under load.
 rust_test(
     name = "formatter_roundtrip_test",
-    size = "small",
+    size = "medium",
     srcs = ["tests/formatter_roundtrip.rs"],
     # The test reads the Hyper cases of the parser as a module of its own
     compile_data = ["//packages/dashql-parser:src/parser/hyper_cases.rs"],
