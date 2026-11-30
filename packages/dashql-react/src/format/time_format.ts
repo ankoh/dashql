@@ -1,13 +1,12 @@
 import * as React from 'react';
 
 /**
- * Format a timestamp as relative time (e.g., "2 hours ago", "Yesterday")
+ * Format a timestamp as relative time (e.g., "2 hours ago", "Yesterday"), relative to now
  */
-export function formatRelativeTime(date: Date | string | null | undefined): string {
+export function formatRelativeTime(date: Date | string | null | undefined, now: Date = new Date()): string {
     if (!date) return 'Never';
 
     const timestamp = date instanceof Date ? date : new Date(date);
-    const now = new Date();
     const diffMs = now.getTime() - timestamp.getTime();
     const diffSec = Math.floor(diffMs / 1000);
     const diffMin = Math.floor(diffSec / 60);

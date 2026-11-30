@@ -5,6 +5,7 @@ import { formatRelativeTime } from './time_format.js';
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+const NOW = new Date('2026-06-15T12:00:00Z');
 
 describe('formatRelativeTime', () => {
     it.each([
@@ -23,11 +24,11 @@ describe('formatRelativeTime', () => {
         [365 * DAY, '1 year ago'],
         [800 * DAY, '2 years ago'],
     ])('formats %d seconds ago as %s', (secondsAgo, text) => {
-        expect(formatRelativeTime(new Date(Date.now() - secondsAgo * 1000 - 500))).toBe(text);
+        expect(formatRelativeTime(new Date(NOW.getTime() - secondsAgo * 1000 - 500), NOW)).toBe(text);
     });
 
     it('reads timestamps and formats missing ones as never', () => {
-        expect(formatRelativeTime(new Date(Date.now() - 2 * HOUR * 1000).toISOString())).toBe('2 hours ago');
+        expect(formatRelativeTime(new Date(NOW.getTime() - 2 * HOUR * 1000).toISOString(), NOW)).toBe('2 hours ago');
         expect(formatRelativeTime(null)).toBe('Never');
         expect(formatRelativeTime(undefined)).toBe('Never');
     });
