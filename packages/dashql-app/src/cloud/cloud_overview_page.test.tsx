@@ -240,7 +240,8 @@ describe('CloudOverviewPage', () => {
         await renderCloud(ConnectionHealth.ONLINE);
 
         await vi.waitFor(() => expect(findAll('cloud-folder-entry')).toHaveLength(CLOUD_PAGE_SIZE));
-        expect(find('cloud-fact-folders')!.textContent).toBe(String(count));
+        // The counts of the cloud come from a query of their own
+        await vi.waitFor(() => expect(find('cloud-fact-folders')?.textContent).toBe(String(count)));
         // The next page is read on request, or when the end of the list comes into view
         await vi.waitFor(() => expect(findAll('cloud-folder-entry').length === count || find('cloud-load-more') != null).toBe(true));
         if (find('cloud-load-more') != null) await click(find('cloud-load-more'));

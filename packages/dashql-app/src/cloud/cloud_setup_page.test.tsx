@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -89,12 +89,27 @@ describe('cloud setup page', () => {
     let clouds: CloudsApi | null;
     let logins: string[];
 
+    /// The count that the last render of the tree showed, and the update of it
+    let renderedCount = 0;
+    let setCount: (count: number) => void = () => {};
+
     function Capture() {
         appRuntime = useRuntime();
         config = useAppConfig();
         reconfigure = useAppReconfigure();
         clouds = useClouds();
+        const [count, setCountState] = React.useState(0);
+        renderedCount = count;
+        setCount = setCountState;
         return null;
+    }
+
+    /// Wait until the updates that are pending now have rendered. An update outside of act and events gets the default
+    /// lane, it renders with the earlier updates of the default lane or after them, e.g. those of the effects of a render.
+    async function renderPending() {
+        const next = renderedCount + 1;
+        setCount(next);
+        await waitForRender(() => expect(renderedCount).toBe(next));
     }
 
     // A connection of the embedded Hyper runs one statement at a time, the app opens a session per statement
@@ -106,18 +121,14 @@ describe('cloud setup page', () => {
         return [0, result];
     };
 
-    const setHealth = async (connectionId: string, health: ConnectionHealth) => await act(async () => {
-        await setTestConnectionHealth(appRuntime!, connectionId, health);
-    });
-
-    /// Logging in brings the connection online
+    /// Logging in brings the connection online, the page renders it later
     const dependencies: CloudSetupPageDependencies = {
         useCloudLogin: (connectionId: string | null) => ({
             available: true,
             cancel: () => {},
             login: async () => {
                 logins.push(connectionId!);
-                await setHealth(connectionId!, ConnectionHealth.ONLINE);
+                await setTestConnectionHealth(appRuntime!, connectionId!, ConnectionHealth.ONLINE);
             },
         }),
         CompactNavBar: () => null,
@@ -311,7 +322,8 @@ describe('cloud setup page', () => {
         await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)], 'server');
         await root.render(tree(<Gate />));
         await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
-        await act(async () => { await Promise.resolve(); });
+        // The start of the app decides in an effect, what it decided has rendered
+        await renderPending();
         expect(page()).toBeNull();
         expect(logins).toEqual([]);
     });
@@ -324,7 +336,7 @@ describe('cloud setup page', () => {
         await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: false } }));
         await root.render(tree(<Gate />));
         await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
-        await act(async () => { await Promise.resolve(); });
+        await renderPending();
         expect(page()).toBeNull();
         expect(clouds!.clouds).toEqual([]);
     });
@@ -346,6 +358,7 @@ describe('cloud setup page', () => {
         await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)], 'server');
         await root.render(tree(<Gate />));
         // The page waits for the setup of the app
+        await renderPending();
         expect(page()).toBeNull();
         await act(async () => finishSetup());
         await vi.waitFor(() => expect(page()?.dataset.step).toBe('login'));
