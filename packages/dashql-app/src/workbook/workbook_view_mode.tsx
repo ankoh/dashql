@@ -82,11 +82,6 @@ export function workbookViewNavigation(
     };
 }
 
-/// Is a view mode part of the URL?
-function inSearch(mode: WorkbookViewMode): boolean {
-    return VIEW_NAMES.some(view => view.mode === mode);
-}
-
 /// The view mode of the workbook. The console, the dashboard and the dataflow are part of the URL, the shell is a state
 /// of the app that a view in the URL closes.
 export const WorkbookViewModeProvider: React.FC<React.PropsWithChildren> = (props: React.PropsWithChildren) => {
@@ -95,7 +90,7 @@ export const WorkbookViewModeProvider: React.FC<React.PropsWithChildren> = (prop
 
     const [shellOpen, setShellOpen] = React.useState(false);
     const requested = workbookViewModeFromSearch(location.search);
-    const mode = inSearch(requested) ? requested : shellOpen ? WorkbookViewMode.Shell : WorkbookViewMode.Feed;
+    const mode = requested !== WorkbookViewMode.Feed ? requested : shellOpen ? WorkbookViewMode.Shell : WorkbookViewMode.Feed;
     const setMode = React.useCallback((next: WorkbookViewMode) => {
         setShellOpen(next === WorkbookViewMode.Shell);
         const navigation = workbookViewNavigation(location, next);
@@ -112,7 +107,7 @@ export const WorkbookViewModeProvider: React.FC<React.PropsWithChildren> = (prop
         const parameter = new URLSearchParams(location.search).get('view');
         if (parameter == null) return;
         // An unknown view falls back to the feed, also in the URL, a known one closes the shell
-        if (!inSearch(workbookViewModeFromSearch(location.search))) {
+        if (workbookViewModeFromSearch(location.search) === WorkbookViewMode.Feed) {
             showWorkbookInUrl();
         } else {
             setShellOpen(false);

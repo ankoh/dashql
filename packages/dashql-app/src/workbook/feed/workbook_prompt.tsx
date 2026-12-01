@@ -319,7 +319,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
 
     // While the user writes, Wobble watches the caret of the composer
     const composerCaret = React.useCallback(() => {
-        const head = composerView?.state?.selection?.main.head;
+        const head = composerView?.state.selection.main.head;
         if (composerView == null || head == null || !composerView.hasFocus) return null;
         const coords = composerView.coordsAtPos(head);
         return coords == null ? null : { x: coords.left, y: (coords.top + coords.bottom) / 2 };
@@ -328,7 +328,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     const lastComposerInput = React.useRef<number | null>(null);
     React.useEffect(() => {
         const dom = composerView?.contentDOM;
-        if (dom == null || typeof dom.addEventListener !== 'function') return;
+        if (dom == null) return;
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete' || event.key === 'Enter') {
                 lastComposerInput.current = performance.now();

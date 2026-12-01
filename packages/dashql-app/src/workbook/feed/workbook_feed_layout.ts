@@ -58,18 +58,14 @@ export class FeedRowHeightCache {
         }
     }
 
-    /// Set the height of the prompt over the bottom of the feed, returns whether it changed
-    setBottomInset(inset: number): boolean {
-        if (inset === this.bottomInset) return false;
+    /// Set the height of the prompt over the bottom of the feed
+    setBottomInset(inset: number): void {
         this.bottomInset = inset;
-        return true;
     }
 
-    /// Set the height of the inputs above the first script, returns whether it changed
-    setTopInset(inset: number): boolean {
-        if (inset === this.topInset) return false;
+    /// Set the height of the inputs above the first script
+    setTopInset(inset: number): void {
         this.topInset = inset;
-        return true;
     }
 
     private updateEstimateCorrection() {

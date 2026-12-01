@@ -141,7 +141,6 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
     ), [props.workbookId, scriptKey, handleParameterClick]);
     const resultPanel = React.useCallback((slot: ScriptResultSlot) => query == null ? null : (
         <FeedEntryFooter
-            workbookId={props.workbookId}
             model={query}
             visualizeQuery={visualizeQuery}
             selectedTab={slot.selectedTab}
@@ -151,7 +150,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
             onShowMoreRows={slot.onShowMoreRows}
             onShowFewerRows={slot.onShowFewerRows}
         />
-    ), [props.workbookId, query, visualizeQuery]);
+    ), [query, visualizeQuery]);
     const resultTable = React.useCallback((slot: ScriptResultTableSlot) => query == null ? null
         : slot.kind === 'chart' && visualizeQuery != null
             ? <ChartFocusOverlay scriptName={slot.scriptName} model={query} visualizeQuery={visualizeQuery} onClose={slot.onClose} />

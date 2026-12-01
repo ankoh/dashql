@@ -49,7 +49,6 @@ const FooterWithTabs: React.FC<{ model: QueryModel; visualizeQuery: ResolvedVisu
         <>
             <FeedEntryTabStrip tabs={tabs} />
             <FeedEntryFooter
-                workbookId="workbook"
                 model={model}
                 visualizeQuery={visualizeQuery}
                 selectedTab={tabs.selectedTab}
@@ -109,7 +108,6 @@ describe('FeedEntryFooter', () => {
             <StandaloneRuntime>
                 <HostProvider value={{ setupCore: null, downloadFile: download }}>
                     <FeedEntryFooter
-                        workbookId="workbook"
                         model={model}
                         visualizeQuery={null}
                         selectedTab={FeedEntryTab.Table}
@@ -194,7 +192,7 @@ describe('FeedEntryFooter', () => {
             return (
                 <>
                     <FeedEntryTabStrip tabs={tabs} />
-                    <FeedEntryFooter workbookId="workbook" model={model} visualizeQuery={null} selectedTab={tabs.selectedTab} />
+                    <FeedEntryFooter model={model} visualizeQuery={null} selectedTab={tabs.selectedTab} />
                 </>
             );
         };
@@ -225,7 +223,7 @@ describe('FeedEntryFooter', () => {
         } as unknown as QueryExecutionState;
         act(() => root.render(
             <RuntimeContextProvider value={testRuntime(core)}>
-                <FeedEntryFooter workbookId="workbook" model={fakeQueryModel(queryState)} visualizeQuery={null} selectedTab={FeedEntryTab.Progress} />
+                <FeedEntryFooter model={fakeQueryModel(queryState)} visualizeQuery={null} selectedTab={FeedEntryTab.Progress} />
             </RuntimeContextProvider>,
         ));
         const profile = container.querySelector<HTMLElement>('[data-testid="query-progress-profile"]');

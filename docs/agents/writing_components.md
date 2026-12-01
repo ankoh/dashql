@@ -140,7 +140,6 @@ expect(model.run).toHaveBeenCalledOnce();
 The feed card with its header (`FeedEntryHeader`), the cards and the overlays of the dashboard and the views of a result
 are written this way. The boxes of the dataflow and the editor dialog show the same header, `ScriptEntryHeader`
 resolves its model and adds rename, delete and the connection of the script. Parts of the header still read the
-runtime below it: the connection picker. The injectable `ScriptCardDependencies` replace only the parts that need a real
-script session or editor in a test (formatting, diagnostics, statistics, the chart builder), none of them reads the
-runtime. Models for connections and workbooks
-follow the same pattern.
+runtime below it: the connection picker. The injectable `FeedEntryHeaderDependencies` of the card replace only the
+parts that need a real script session or editor in a test (formatting, diagnostics, statistics, the chart builder),
+none of them reads the runtime. Models for connections and workbooks follow the same pattern.

@@ -101,11 +101,6 @@ export interface ScriptResultTableSlot {
     onClose: () => void;
 }
 
-/// The parts of the card that need a real script session or editor, a test may replace them. None reads the runtime.
-export type ScriptCardDependencies = FeedEntryHeaderDependencies;
-
-export const DEFAULT_SCRIPT_CARD_DEPENDENCIES: ScriptCardDependencies = DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES;
-
 export interface ScriptCardProps {
     model: ScriptModel;
     /// The connection the script runs on, null while it is not registered
@@ -119,7 +114,7 @@ export interface ScriptCardProps {
     editor: (slot: ScriptEditorSlot) => React.ReactNode;
     resultPanel: (slot: ScriptResultSlot) => React.ReactNode;
     resultTable: (slot: ScriptResultTableSlot) => React.ReactNode;
-    dependencies?: ScriptCardDependencies;
+    dependencies?: FeedEntryHeaderDependencies;
 }
 
 const CheckIcon: Icon = SymbolIcon('check_16');
@@ -132,7 +127,7 @@ const FOLDED_SQL_LINES = 4;
 
 export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCardProps) => {
     const { model, connection, position, display, result, feed } = props;
-    const dependencies = props.dependencies ?? DEFAULT_SCRIPT_CARD_DEPENDENCIES;
+    const dependencies = props.dependencies ?? DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES;
     const script = model.script;
     const scriptKey = script.scriptKey;
     const fileName = script.fileName;

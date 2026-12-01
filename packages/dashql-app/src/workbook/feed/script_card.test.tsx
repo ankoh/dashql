@@ -13,25 +13,26 @@ import type { ScriptConnectionView } from '../scripts/script_connection_picker.j
 import { fakeQueryModel, fakeScript, fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import {
-    ScriptCard, type ScriptCardDependencies, type ScriptCardProps, type ScriptFeedCommands, type ScriptResultSlot,
+    ScriptCard, type ScriptCardProps, type ScriptFeedCommands, type ScriptResultSlot,
 } from './script_card.js';
+import type { FeedEntryHeaderDependencies } from './feed_entry_header.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 // The card renders a model, the tests hand it a plain one. The parts that need a real script session are replaced.
 const formatScriptEditor = vi.fn();
-const DEPENDENCIES: ScriptCardDependencies = {
+const DEPENDENCIES: FeedEntryHeaderDependencies = {
     ScriptDiagnosticsButton: () => <button>diagnostics</button>,
     ScriptStatisticsBar: () => <div data-testid="script-statistics" />,
     ChartBuilderOverlay: () => null,
     isScriptFormattable: () => true,
-    formatScriptEditor: (...args: Parameters<ScriptCardDependencies['formatScriptEditor']>) => {
+    formatScriptEditor: (...args: Parameters<FeedEntryHeaderDependencies['formatScriptEditor']>) => {
         formatScriptEditor(...args);
         args[3]('SELECT 1;');
         return true;
     },
-} as unknown as ScriptCardDependencies;
+} as unknown as FeedEntryHeaderDependencies;
 
 /// A connection of the card, Trino by default
 function connection(health = ConnectionHealth.ONLINE, label = 'Trino', detail = ''): ScriptConnectionView {

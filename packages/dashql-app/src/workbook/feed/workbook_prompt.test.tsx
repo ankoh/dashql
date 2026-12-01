@@ -91,7 +91,8 @@ describe('Workbook prompt', () => {
     function fakeView(text: string, hasFocus = true) {
         return {
             hasFocus,
-            state: { doc: { toString: () => text, length: text.length } },
+            state: { doc: { toString: () => text, length: text.length }, selection: { main: { head: text.length } } },
+            coordsAtPos: () => null,
             dispatch: vi.fn(),
             focus: vi.fn(),
         };

@@ -36,7 +36,6 @@ export function ConsoleResults(props: Props): React.ReactElement {
             <div ref={panelRef} className={styles.panel}>
                 {query != null && panelHeight > 0 && (
                     <FeedEntryFooter
-                        workbookId={model.workbookId}
                         model={query}
                         visualizeQuery={visualizeQuery}
                         selectedTab={tabs.selectedTab}

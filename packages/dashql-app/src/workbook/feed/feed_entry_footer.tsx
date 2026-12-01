@@ -181,7 +181,6 @@ export const FeedEntryTabStrip: React.FC<FeedEntryTabStripProps> = ({ tabs, expa
 };
 
 interface FeedEntryFooterProps {
-    workbookId: string;
     /// The latest query of the script
     model: QueryModel | null;
     visualizeQuery: ResolvedVisualizeQuery | null;

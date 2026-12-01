@@ -36,8 +36,7 @@ describe('FeedRowHeightCache', () => {
             { scriptId: 1, estimatedHeight: 122 },
             { scriptId: 2, estimatedHeight: 202 },
         ]);
-        expect(heights.setBottomInset(90)).toBe(true);
-        expect(heights.setBottomInset(90)).toBe(false);
+        heights.setBottomInset(90);
 
         expect([0, 1].map(index => heights.getRowHeight(index))).toEqual([TOP + 122 + GAP, 202 + END + 90]);
         expect(heights.getAverageRowHeight()).toBe((TOP + 122 + GAP + 202 + END + 90) / 2);
@@ -50,8 +49,7 @@ describe('FeedRowHeightCache', () => {
             { scriptId: 1, estimatedHeight: 122 },
             { scriptId: 2, estimatedHeight: 202 },
         ]);
-        expect(heights.setTopInset(54)).toBe(true);
-        expect(heights.setTopInset(54)).toBe(false);
+        heights.setTopInset(54);
 
         // The head of the feed and the gap below its label
         const head = 54 + LABEL_GAP;
