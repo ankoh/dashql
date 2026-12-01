@@ -3,16 +3,10 @@
 
 use serde_json::Value;
 
-use super::details::{
-    replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError, SalesforceOAuthParams,
-    Timestamp,
-};
+use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError};
 use super::params::{string_field, JsonObject};
 use super::{ConnectionEffect, ConnectionHealth, ConnectionState, ConnectionStatus};
 use crate::salesforce::SharedSalesforceChannel;
-
-/// How long an OAuth flow of Salesforce is valid
-const OAUTH_FLOW_LIFETIME_MS: Timestamp = 2.0 * 60.0 * 60.0 * 1000.0;
 
 /// An action of the setup of a Salesforce connection
 #[derive(Debug, Clone, PartialEq)]
@@ -33,8 +27,8 @@ pub enum SalesforceAction {
     OAuthWebWindowOpened,
     /// The login window was closed
     OAuthWebWindowClosed,
-    /// The code of the core login arrived at a time, the setup exchanges it
-    ReceivedCoreAuthCode { created_at: String },
+    /// The code of the core login arrived, the setup exchanges it
+    ReceivedCoreAuthCode,
     /// The core access token was requested
     RequestingCoreAuthToken,
     /// The core access token arrived, the setup keeps it until the channel takes it
@@ -68,7 +62,7 @@ impl SalesforceAction {
             SalesforceAction::GeneratedPkceChallenge => (ConnectionStatus::PkceGenerated, Connecting),
             SalesforceAction::OAuthNativeLinkOpened => (ConnectionStatus::WaitingForOAuthCodeViaLink, Connecting),
             SalesforceAction::OAuthWebWindowOpened => (ConnectionStatus::WaitingForOAuthCodeViaWindow, Connecting),
-            SalesforceAction::ReceivedCoreAuthCode { .. } => (ConnectionStatus::OAuthCodeReceived, Connecting),
+            SalesforceAction::ReceivedCoreAuthCode => (ConnectionStatus::OAuthCodeReceived, Connecting),
             SalesforceAction::RequestingCoreAuthToken => (ConnectionStatus::AccessTokenRequested, Connecting),
             SalesforceAction::ReceivedCoreAuthToken => (ConnectionStatus::CoreAccessTokenReceived, Connecting),
             SalesforceAction::RequestingDataCloudAccessToken => (ConnectionStatus::DataCloudTokenRequested, Connecting),
@@ -84,20 +78,8 @@ impl SalesforceAction {
 
 /// Apply an action of the setup to a Salesforce connection. The caller checked that the connection is one of
 /// Salesforce or Database.com.
-pub(super) fn reduce(
-    state: &mut ConnectionState,
-    action: SalesforceAction,
-    now: Timestamp,
-    effects: &mut Vec<ConnectionEffect>,
-) {
-    let ConnectionDetails {
-        setup_timings: timings,
-        setup_params,
-        channel_error,
-        health_check_error,
-        channel,
-        connector,
-    } = &mut state.details;
+pub(super) fn reduce(state: &mut ConnectionState, action: SalesforceAction, effects: &mut Vec<ConnectionEffect>) {
+    let ConnectionDetails { setup_params, channel_error, health_check_error, channel, connector } = &mut state.details;
     let (ConnectorDetails::SalesforceDataCloud(salesforce) | ConnectorDetails::Dbcom(salesforce)) = connector else {
         return;
     };
@@ -107,47 +89,31 @@ pub(super) fn reduce(
     }
     match action {
         SalesforceAction::SetupStarted { params } => {
-            timings.auth_started_at = Some(now);
-            let oauth_params = SalesforceOAuthParams {
-                instance_url: string_field(&params, "instanceUrl").unwrap_or("").to_string(),
-                app_consumer_key: string_field(&params, "appConsumerKey").unwrap_or("").to_string(),
-                requested_at: now,
-                expires_at: now + OAUTH_FLOW_LIFETIME_MS,
-            };
             *setup_params = Some(params);
             salesforce.setup_error = None;
             *channel_error = None;
             *health_check_error = None;
-            salesforce.oauth_state.get_or_insert_with(Default::default).oauth_params = Some(oauth_params);
+            salesforce.oauth_state.get_or_insert_with(Default::default);
             replace_channel(channel, None, effects);
         }
-        SalesforceAction::SetupCancelled(error) => {
-            timings.auth_cancelled_at = Some(now);
+        SalesforceAction::SetupCancelled(error) | SalesforceAction::SetupFailed(error) => {
             salesforce.setup_error = Some(error);
             replace_channel(channel, None, effects);
         }
-        SalesforceAction::SetupFailed(error) => {
-            timings.auth_failed_at = Some(now);
-            salesforce.setup_error = Some(error);
-            replace_channel(channel, None, effects);
-        }
-        SalesforceAction::GeneratingPkceChallenge => {
-            timings.pkce_gen_started_at = Some(now);
-            replace_channel(channel, None, effects);
+        SalesforceAction::GeneratingPkceChallenge | SalesforceAction::ChannelSetupStarted => {
+            replace_channel(channel, None, effects)
         }
         SalesforceAction::GeneratedPkceChallenge => {
-            timings.pkce_gen_finished_at = Some(now);
             salesforce.oauth_state.get_or_insert_with(Default::default).pkce_generated = true;
         }
-        SalesforceAction::OAuthNativeLinkOpened => timings.opened_native_auth_link_at = Some(now),
-        SalesforceAction::OAuthWebWindowOpened => timings.opened_web_auth_window_at = Some(now),
-        SalesforceAction::OAuthWebWindowClosed => timings.closed_web_auth_window_at = Some(now),
-        SalesforceAction::ReceivedCoreAuthCode { created_at } => {
-            timings.oauth_code_received_at = Some(now);
-            salesforce.oauth_state.get_or_insert_with(Default::default).core_auth_code_received_at = Some(created_at);
-        }
-        SalesforceAction::RequestingCoreAuthToken => timings.core_access_token_requested_at = Some(now),
-        SalesforceAction::ReceivedCoreAuthToken => timings.core_access_token_received_at = Some(now),
+        SalesforceAction::OAuthNativeLinkOpened
+        | SalesforceAction::OAuthWebWindowOpened
+        | SalesforceAction::OAuthWebWindowClosed
+        | SalesforceAction::ReceivedCoreAuthCode
+        | SalesforceAction::RequestingCoreAuthToken
+        | SalesforceAction::ReceivedCoreAuthToken
+        | SalesforceAction::RequestingDataCloudAccessToken
+        | SalesforceAction::ReceivedDataCloudAccessToken => {}
         SalesforceAction::ReceivedCoreUserInfo { preferred_username, email } => {
             // The account becomes the login hint of the next connects and of shared links and files
             let account = preferred_username.or(email).filter(|account| !account.is_empty());
@@ -156,24 +122,11 @@ pub(super) fn reduce(
                 params.insert("login".to_string(), Value::String(login));
             }
         }
-        SalesforceAction::RequestingDataCloudAccessToken => timings.data_cloud_access_token_requested_at = Some(now),
-        SalesforceAction::ReceivedDataCloudAccessToken => timings.data_cloud_access_token_received_at = Some(now),
-        SalesforceAction::ChannelSetupStarted => {
-            timings.channel_setup_started_at = Some(now);
-            replace_channel(channel, None, effects);
-        }
-        SalesforceAction::ChannelSetupCancelled(error) => {
-            timings.channel_setup_cancelled_at = Some(now);
-            *channel_error = Some(error);
-            replace_channel(channel, None, effects);
-        }
-        SalesforceAction::ChannelSetupFailed(error) => {
-            timings.channel_setup_failed_at = Some(now);
+        SalesforceAction::ChannelSetupCancelled(error) | SalesforceAction::ChannelSetupFailed(error) => {
             *channel_error = Some(error);
             replace_channel(channel, None, effects);
         }
         SalesforceAction::ChannelReady(ready) => {
-            timings.channel_ready_at = Some(now);
             replace_channel(channel, Some(ConnectionChannel::Salesforce(ready)), effects);
         }
     }

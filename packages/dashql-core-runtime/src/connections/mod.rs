@@ -38,8 +38,7 @@ pub use catalog_updates::{
 };
 pub use details::{
     CatalogNameDefaults, ChannelId, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError,
-    OAuthPkceChallenge, SalesforceDetails, SalesforceOAuthParams, SalesforceOAuthState, SetupTimings, Timestamp,
-    TrinoDetails, TrinoOAuthState,
+    OAuthPkceChallenge, SalesforceDetails, SalesforceOAuthState, Timestamp, TrinoDetails, TrinoOAuthState,
 };
 pub use hyper::HyperAction;
 pub(crate) use params::object;
@@ -540,7 +539,7 @@ impl ConnectionState {
             | ConnectionAction::HealthCheckSucceeded
             | ConnectionAction::Hyper(_)
             | ConnectionAction::Trino(_)
-            | ConnectionAction::Salesforce(_)) => self.apply_setup(action, now, &mut outcome)?,
+            | ConnectionAction::Salesforce(_)) => self.apply_setup(action, &mut outcome)?,
         }
         if outcome.changed {
             self.revision = next_revision();
@@ -572,7 +571,7 @@ impl ConnectionState {
 
     /// Apply a step of the setup: a health check or an action of the connector. A setup that brings the connection
     /// online makes its params the params of the connection.
-    fn apply_setup(&mut self, action: ConnectionAction, now: Timestamp, outcome: &mut ConnectionOutcome) -> Result<()> {
+    fn apply_setup(&mut self, action: ConnectionAction, outcome: &mut ConnectionOutcome) -> Result<()> {
         let connector = self.connector_type();
         let foreign = match &action {
             ConnectionAction::Hyper(_) => connector != ConnectorType::Hyper,
@@ -614,27 +613,23 @@ impl ConnectionState {
             ConnectionAction::HealthCheckStarted => {
                 self.status = ConnectionStatus::HealthCheckStarted;
                 self.health = ConnectionHealth::Connecting;
-                self.details.setup_timings.health_check_started_at = Some(now);
             }
             ConnectionAction::HealthCheckFailed(error) => {
                 self.status = ConnectionStatus::HealthCheckFailed;
                 self.health = ConnectionHealth::Failed;
-                self.details.setup_timings.health_check_failed_at = Some(now);
                 self.details.health_check_error = Some(error);
             }
             ConnectionAction::HealthCheckCancelled => {
                 self.status = ConnectionStatus::HealthCheckCancelled;
                 self.health = ConnectionHealth::Cancelled;
-                self.details.setup_timings.health_check_cancelled_at = Some(now);
             }
             ConnectionAction::HealthCheckSucceeded => {
                 self.status = ConnectionStatus::HealthCheckSucceeded;
                 self.health = ConnectionHealth::Online;
-                self.details.setup_timings.health_check_succeeded_at = Some(now);
             }
-            ConnectionAction::Hyper(action) => hyper::reduce(self, action, now, &mut outcome.effects),
-            ConnectionAction::Trino(action) => trino::reduce(self, action, now, &mut outcome.effects),
-            ConnectionAction::Salesforce(action) => salesforce::reduce(self, action, now, &mut outcome.effects),
+            ConnectionAction::Hyper(action) => hyper::reduce(self, action, &mut outcome.effects),
+            ConnectionAction::Trino(action) => trino::reduce(self, action, &mut outcome.effects),
+            ConnectionAction::Salesforce(action) => salesforce::reduce(self, action, &mut outcome.effects),
             _ => {}
         }
         self.setup_attempt_params = attempt_params;

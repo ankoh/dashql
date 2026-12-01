@@ -16,7 +16,6 @@ use crate::host::{HostError, LogLevel};
 use crate::http::url::form_encode;
 use crate::http::{CancellationToken, FetchOutcome};
 use crate::salesforce::OAuthFlowEvent;
-use crate::time::iso_timestamp;
 use crate::trino::protocol::{read_token_response, token_request, TrinoAuthType, TrinoChannel, TrinoOAuthParams};
 use crate::trino::SharedTrinoChannel;
 
@@ -115,7 +114,7 @@ pub async fn setup_trino<H: SetupHost>(
     let Some(code) = callback.code.filter(|code| !code.is_empty()) else {
         return Err(fail("No authorization code received".into(), Default::default(), None));
     };
-    dispatch(TrinoAction::ReceivedOAuthCode { created_at: iso_timestamp(host.now() as i64) });
+    dispatch(TrinoAction::ReceivedOAuthCode);
 
     // The access token for the code
     dispatch(TrinoAction::RequestingAccessToken);

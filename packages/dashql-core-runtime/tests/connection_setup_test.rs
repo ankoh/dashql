@@ -285,7 +285,7 @@ fn step_name(action: &ConnectionAction) -> String {
                 TrinoAction::GeneratingPkceChallenge => "GENERATING_PKCE_CHALLENGE",
                 TrinoAction::GeneratedPkceChallenge => "GENERATED_PKCE_CHALLENGE",
                 TrinoAction::OAuthBrowserOpened => "OAUTH_BROWSER_OPENED",
-                TrinoAction::ReceivedOAuthCode { .. } => "RECEIVED_OAUTH_CODE",
+                TrinoAction::ReceivedOAuthCode => "RECEIVED_OAUTH_CODE",
                 TrinoAction::RequestingAccessToken => "REQUESTING_ACCESS_TOKEN",
                 TrinoAction::ReceivedAccessToken => "RECEIVED_ACCESS_TOKEN",
                 TrinoAction::ChannelSetupStarted { .. } => "TRINO_CHANNEL_SETUP_STARTED",
@@ -590,14 +590,13 @@ fn trino_oauth_takes_the_default_redirect_and_scopes_and_hands_the_token_to_the_
     }
     // The token request names the redirect of the authorization
     assert_eq!(query_param(&format!("?{body}"), "redirect_uri"), Some(redirect), "{body}");
-    // The connection learns when the code arrived, the code stays with the setup
+    // The code stays with the setup
     let mut connection = ConnectionState::from_params("c1", ConnectionParams::new(ConnectorType::Trino, params), 0.0);
     for action in host.dispatched.borrow().iter() {
         connection.apply(action.clone(), 1000.0).unwrap();
     }
     let oauth = connection.details().trino().and_then(|trino| trino.oauth_state.clone());
     assert_eq!(oauth.as_ref().map(|state| state.pkce_generated), Some(true));
-    assert_eq!(oauth.and_then(|state| state.auth_code_received_at).as_deref(), Some("1970-01-01T00:00:05.000Z"));
     assert_eq!(connection.health(), ConnectionHealth::Connecting);
     // The channel of the connection is the one owner of the token
     let Some(ConnectionChannel::Trino(shared)) = connection.details().channel.clone() else {

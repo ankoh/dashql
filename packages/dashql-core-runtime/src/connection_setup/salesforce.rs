@@ -27,7 +27,6 @@ use crate::salesforce::{
     SalesforceConnectionParams, SalesforceCoreUserInfo, SalesforceOAuthConfig, SalesforceTokens,
     SharedSalesforceChannel,
 };
-use crate::time::iso_timestamp;
 
 /// The target of the log messages of the setup
 const LOG_TARGET: &str = "salesforce_setup";
@@ -52,7 +51,7 @@ pub fn login_step_name(action: &ConnectionAction) -> Option<&'static str> {
         SalesforceAction::OAuthNativeLinkOpened => "OAUTH_NATIVE_LINK_OPENED",
         SalesforceAction::OAuthWebWindowOpened => "OAUTH_WEB_WINDOW_OPENED",
         SalesforceAction::OAuthWebWindowClosed => "OAUTH_WEB_WINDOW_CLOSED",
-        SalesforceAction::ReceivedCoreAuthCode { .. } => "RECEIVED_CORE_AUTH_CODE",
+        SalesforceAction::ReceivedCoreAuthCode => "RECEIVED_CORE_AUTH_CODE",
         SalesforceAction::RequestingCoreAuthToken => "REQUESTING_CORE_AUTH_TOKEN",
         SalesforceAction::ReceivedCoreAuthToken => "RECEIVED_CORE_AUTH_TOKEN",
         SalesforceAction::ReceivedCoreUserInfo { .. } => "RECEIVED_CORE_USER_INFO",
@@ -193,7 +192,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     };
 
     // The core token for the code
-    dispatch(SalesforceAction::ReceivedCoreAuthCode { created_at: iso_timestamp(now as i64) });
+    dispatch(SalesforceAction::ReceivedCoreAuthCode);
     dispatch(SalesforceAction::RequestingCoreAuthToken);
     let request = core_access_token_request(&config, &sf_params, &code, &pkce.verifier);
     let response = match cancellable(&cancellation, host.fetch(request.clone(), &cancellation)).await {

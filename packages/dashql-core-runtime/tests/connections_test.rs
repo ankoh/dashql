@@ -527,7 +527,6 @@ fn an_embedded_hyper_is_online_with_its_channel_and_commits_the_params_of_the_se
     assert_eq!(connection.health(), ConnectionHealth::Online);
     assert!(connection.active());
     assert_eq!(connection.details().channel, Some(ConnectionChannel::Host(1)));
-    assert_eq!(connection.details().setup_timings.channel_ready_at, Some(NOW));
     // The raw form rows stay in the draft, which the setup settled
     assert_eq!(connection.params(), &hyper_params("a"));
     assert_eq!(connection.params_draft(), None);
@@ -553,7 +552,6 @@ fn a_hyper_server_waits_for_the_health_check() {
     assert_eq!(connection.params(), &ConnectionParams::default_for(ConnectorType::Hyper));
     apply(&mut connection, ConnectionAction::HealthCheckStarted);
     assert_eq!(connection.status(), ConnectionStatus::HealthCheckStarted);
-    assert_eq!(connection.details().setup_timings.health_check_started_at, Some(NOW));
     apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
     assert_eq!(connection.status(), ConnectionStatus::HealthCheckSucceeded);
     assert_eq!(connection.health(), ConnectionHealth::Online);
@@ -636,7 +634,6 @@ fn discarding_the_draft_drops_the_errors_unless_the_connection_is_connecting() {
     apply(&mut connection, ConnectionAction::HealthCheckFailed(error("down")));
     assert_eq!(connection.status(), ConnectionStatus::HealthCheckFailed);
     assert_eq!(connection.details().health_check_error, Some(error("down")));
-    assert_eq!(connection.details().setup_timings.health_check_failed_at, Some(NOW));
 
     apply(&mut connection, ConnectionAction::HealthCheckStarted);
     assert!(!connection.apply(ConnectionAction::DiscardDraft, NOW).unwrap().changed);
@@ -644,7 +641,6 @@ fn discarding_the_draft_drops_the_errors_unless_the_connection_is_connecting() {
 
     apply(&mut connection, ConnectionAction::HealthCheckCancelled);
     assert_eq!(connection.health(), ConnectionHealth::Cancelled);
-    assert_eq!(connection.details().setup_timings.health_check_cancelled_at, Some(NOW));
     apply(&mut connection, ConnectionAction::DiscardDraft);
     assert_eq!(connection.params_draft(), None);
     assert_eq!(connection.details().health_check_error, None);
@@ -664,7 +660,6 @@ fn reset_closes_the_channel_and_keeps_the_setup_params() {
     let effects = apply(&mut connection, ConnectionAction::Reset);
     assert_eq!(effects.last(), Some(&ConnectionEffect::Close { handle: 5 }));
     assert!(connection.details().channel.is_none());
-    assert_eq!(connection.details().setup_timings, SetupTimings::default());
     assert_eq!(connection.details().setup_params, Some(hyper_params("a").params));
     // A connection that was online stays active
     assert!(connection.active());
@@ -751,12 +746,6 @@ fn trino_session_defaults_need_a_catalog() {
 
 // Trino
 
-type Timing = fn(&SetupTimings) -> Option<Timestamp>;
-
-fn timing(timing: Timing) -> Timing {
-    timing
-}
-
 /// The ready step of a Trino setup with a channel of the params
 fn trino_ready() -> TrinoAction {
     let trino = dashql_core_runtime::trino::SharedTrinoChannel::new(
@@ -775,83 +764,34 @@ fn trino() -> ConnectionState {
     connection(ConnectionParams::new(ConnectorType::Trino, trino_params()))
 }
 
-/// When the code of a flow arrived
-const CODE_RECEIVED_AT: &str = "2026-01-01T00:00:00.000Z";
-
 fn trino_oauth(connection: &ConnectionState) -> Option<&TrinoOAuthState> {
     connection.details().trino().unwrap().oauth_state.as_ref()
 }
 
 #[test]
-fn trino_actions_set_the_status_health_and_timing() {
+fn trino_actions_set_the_status_and_health() {
     use ConnectionHealth as H;
     use ConnectionStatus as S;
-    let cases: Vec<(TrinoAction, S, H, Timing)> = vec![
-        (
-            TrinoAction::OAuthStarted { params: trino_params() },
-            S::AuthStarted,
-            H::Connecting,
-            timing(|t| t.oauth_started_at),
-        ),
-        (TrinoAction::OAuthCancelled(error("boom")), S::AuthCancelled, H::Cancelled, timing(|t| t.oauth_cancelled_at)),
-        (TrinoAction::OAuthFailed(error("boom")), S::AuthFailed, H::Failed, timing(|t| t.oauth_failed_at)),
-        (
-            TrinoAction::GeneratingPkceChallenge,
-            S::PkceGenerationStarted,
-            H::Connecting,
-            timing(|t| t.pkce_gen_started_at),
-        ),
-        (TrinoAction::GeneratedPkceChallenge, S::PkceGenerated, H::Connecting, timing(|t| t.pkce_gen_finished_at)),
-        (
-            TrinoAction::OAuthBrowserOpened,
-            S::WaitingForOAuthCodeViaLink,
-            H::Connecting,
-            timing(|t| t.oauth_browser_opened_at),
-        ),
-        (
-            TrinoAction::ReceivedOAuthCode { created_at: CODE_RECEIVED_AT.into() },
-            S::OAuthCodeReceived,
-            H::Connecting,
-            timing(|t| t.oauth_code_received_at),
-        ),
-        (
-            TrinoAction::RequestingAccessToken,
-            S::AccessTokenRequested,
-            H::Connecting,
-            timing(|t| t.access_token_requested_at),
-        ),
-        (
-            TrinoAction::ReceivedAccessToken,
-            S::AccessTokenReceived,
-            H::Connecting,
-            timing(|t| t.access_token_received_at),
-        ),
-        (
-            TrinoAction::ChannelSetupStarted { params: trino_params() },
-            S::ChannelSetupStarted,
-            H::Connecting,
-            timing(|t| t.channel_setup_started_at),
-        ),
-        (
-            TrinoAction::ChannelSetupCancelled(error("boom")),
-            S::ChannelSetupCancelled,
-            H::Cancelled,
-            timing(|t| t.channel_setup_cancelled_at),
-        ),
-        (
-            TrinoAction::ChannelSetupFailed(error("boom")),
-            S::ChannelSetupFailed,
-            H::Failed,
-            timing(|t| t.channel_setup_failed_at),
-        ),
-        (trino_ready(), S::ChannelReady, H::Connecting, timing(|t| t.channel_ready_at)),
+    let cases: Vec<(TrinoAction, S, H)> = vec![
+        (TrinoAction::OAuthStarted { params: trino_params() }, S::AuthStarted, H::Connecting),
+        (TrinoAction::OAuthCancelled(error("boom")), S::AuthCancelled, H::Cancelled),
+        (TrinoAction::OAuthFailed(error("boom")), S::AuthFailed, H::Failed),
+        (TrinoAction::GeneratingPkceChallenge, S::PkceGenerationStarted, H::Connecting),
+        (TrinoAction::GeneratedPkceChallenge, S::PkceGenerated, H::Connecting),
+        (TrinoAction::OAuthBrowserOpened, S::WaitingForOAuthCodeViaLink, H::Connecting),
+        (TrinoAction::ReceivedOAuthCode, S::OAuthCodeReceived, H::Connecting),
+        (TrinoAction::RequestingAccessToken, S::AccessTokenRequested, H::Connecting),
+        (TrinoAction::ReceivedAccessToken, S::AccessTokenReceived, H::Connecting),
+        (TrinoAction::ChannelSetupStarted { params: trino_params() }, S::ChannelSetupStarted, H::Connecting),
+        (TrinoAction::ChannelSetupCancelled(error("boom")), S::ChannelSetupCancelled, H::Cancelled),
+        (TrinoAction::ChannelSetupFailed(error("boom")), S::ChannelSetupFailed, H::Failed),
+        (trino_ready(), S::ChannelReady, H::Connecting),
     ];
-    for (action, status, health, timing) in cases {
+    for (action, status, health) in cases {
         let mut connection = trino();
         apply(&mut connection, ConnectionAction::Trino(action.clone()));
         assert_eq!(connection.status(), status, "{action:?}");
         assert_eq!(connection.health(), health, "{action:?}");
-        assert_eq!(timing(&connection.details().setup_timings), Some(NOW), "{action:?}");
     }
 }
 
@@ -861,16 +801,13 @@ fn trino_collects_the_oauth_state_of_the_steps() {
     for action in [
         TrinoAction::OAuthStarted { params: trino_params() },
         TrinoAction::GeneratedPkceChallenge,
-        TrinoAction::ReceivedOAuthCode { created_at: CODE_RECEIVED_AT.into() },
+        TrinoAction::ReceivedOAuthCode,
         TrinoAction::ReceivedAccessToken,
     ] {
         apply(&mut connection, ConnectionAction::Trino(action));
     }
     // The verifier, the code and the token never reach the connection
-    assert_eq!(
-        trino_oauth(&connection),
-        Some(&TrinoOAuthState { pkce_generated: true, auth_code_received_at: Some(CODE_RECEIVED_AT.into()) })
-    );
+    assert_eq!(trino_oauth(&connection), Some(&TrinoOAuthState { pkce_generated: true }));
 }
 
 #[test]
@@ -968,7 +905,6 @@ fn a_reset_or_delete_ignores_the_late_steps_of_the_setup() {
             (connection.status(), connection.health()),
             (ConnectionStatus::NotStarted, ConnectionHealth::NotStarted)
         );
-        assert_eq!(connection.details().setup_timings, SetupTimings::default());
     }
 }
 
@@ -1119,75 +1055,34 @@ fn salesforce_channel() -> dashql_core_runtime::salesforce::SharedSalesforceChan
 }
 
 #[test]
-fn salesforce_actions_set_the_status_health_and_timing() {
+fn salesforce_actions_set_the_status_and_health() {
     use ConnectionHealth as H;
     use ConnectionStatus as S;
     use SalesforceAction as A;
-    let cases: Vec<(SalesforceAction, S, H, Timing)> = vec![
-        (A::SetupStarted { params: salesforce_params() }, S::AuthStarted, H::Connecting, timing(|t| t.auth_started_at)),
-        (A::SetupCancelled(error("boom")), S::AuthCancelled, H::Cancelled, timing(|t| t.auth_cancelled_at)),
-        (A::SetupFailed(error("boom")), S::AuthFailed, H::Failed, timing(|t| t.auth_failed_at)),
-        (A::GeneratingPkceChallenge, S::PkceGenerationStarted, H::Connecting, timing(|t| t.pkce_gen_started_at)),
-        (A::GeneratedPkceChallenge, S::PkceGenerated, H::Connecting, timing(|t| t.pkce_gen_finished_at)),
-        (
-            A::OAuthNativeLinkOpened,
-            S::WaitingForOAuthCodeViaLink,
-            H::Connecting,
-            timing(|t| t.opened_native_auth_link_at),
-        ),
-        (
-            A::OAuthWebWindowOpened,
-            S::WaitingForOAuthCodeViaWindow,
-            H::Connecting,
-            timing(|t| t.opened_web_auth_window_at),
-        ),
-        (A::OAuthWebWindowClosed, S::NotStarted, H::NotStarted, timing(|t| t.closed_web_auth_window_at)),
-        (
-            A::ReceivedCoreAuthCode { created_at: CODE_RECEIVED_AT.into() },
-            S::OAuthCodeReceived,
-            H::Connecting,
-            timing(|t| t.oauth_code_received_at),
-        ),
-        (
-            A::RequestingCoreAuthToken,
-            S::AccessTokenRequested,
-            H::Connecting,
-            timing(|t| t.core_access_token_requested_at),
-        ),
-        (
-            A::ReceivedCoreAuthToken,
-            S::CoreAccessTokenReceived,
-            H::Connecting,
-            timing(|t| t.core_access_token_received_at),
-        ),
-        (
-            A::RequestingDataCloudAccessToken,
-            S::DataCloudTokenRequested,
-            H::Connecting,
-            timing(|t| t.data_cloud_access_token_requested_at),
-        ),
-        (
-            A::ReceivedDataCloudAccessToken,
-            S::DataCloudTokenReceived,
-            H::Connecting,
-            timing(|t| t.data_cloud_access_token_received_at),
-        ),
-        (A::ChannelSetupStarted, S::ChannelSetupStarted, H::Connecting, timing(|t| t.channel_setup_started_at)),
-        (
-            A::ChannelSetupCancelled(error("boom")),
-            S::ChannelSetupCancelled,
-            H::Cancelled,
-            timing(|t| t.channel_setup_cancelled_at),
-        ),
-        (A::ChannelSetupFailed(error("boom")), S::ChannelSetupFailed, H::Failed, timing(|t| t.channel_setup_failed_at)),
-        (A::ChannelReady(salesforce_channel()), S::ChannelReady, H::Connecting, timing(|t| t.channel_ready_at)),
+    let cases: Vec<(SalesforceAction, S, H)> = vec![
+        (A::SetupStarted { params: salesforce_params() }, S::AuthStarted, H::Connecting),
+        (A::SetupCancelled(error("boom")), S::AuthCancelled, H::Cancelled),
+        (A::SetupFailed(error("boom")), S::AuthFailed, H::Failed),
+        (A::GeneratingPkceChallenge, S::PkceGenerationStarted, H::Connecting),
+        (A::GeneratedPkceChallenge, S::PkceGenerated, H::Connecting),
+        (A::OAuthNativeLinkOpened, S::WaitingForOAuthCodeViaLink, H::Connecting),
+        (A::OAuthWebWindowOpened, S::WaitingForOAuthCodeViaWindow, H::Connecting),
+        (A::OAuthWebWindowClosed, S::NotStarted, H::NotStarted),
+        (A::ReceivedCoreAuthCode, S::OAuthCodeReceived, H::Connecting),
+        (A::RequestingCoreAuthToken, S::AccessTokenRequested, H::Connecting),
+        (A::ReceivedCoreAuthToken, S::CoreAccessTokenReceived, H::Connecting),
+        (A::RequestingDataCloudAccessToken, S::DataCloudTokenRequested, H::Connecting),
+        (A::ReceivedDataCloudAccessToken, S::DataCloudTokenReceived, H::Connecting),
+        (A::ChannelSetupStarted, S::ChannelSetupStarted, H::Connecting),
+        (A::ChannelSetupCancelled(error("boom")), S::ChannelSetupCancelled, H::Cancelled),
+        (A::ChannelSetupFailed(error("boom")), S::ChannelSetupFailed, H::Failed),
+        (A::ChannelReady(salesforce_channel()), S::ChannelReady, H::Connecting),
     ];
-    for (action, status, health, timing) in cases {
+    for (action, status, health) in cases {
         let mut connection = salesforce();
         apply(&mut connection, ConnectionAction::Salesforce(action.clone()));
         assert_eq!(connection.status(), status, "{action:?}");
         assert_eq!(connection.health(), health, "{action:?}");
-        assert_eq!(timing(&connection.details().setup_timings), Some(NOW), "{action:?}");
     }
 }
 
@@ -1198,18 +1093,11 @@ fn salesforce_collects_the_oauth_state_of_the_steps() {
         &mut connection,
         ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: salesforce_params() }),
     );
-    let oauth_params =
-        connection.details().salesforce().unwrap().oauth_state.as_ref().unwrap().oauth_params.clone().unwrap();
-    assert_eq!(oauth_params.instance_url, "https://example.my.salesforce.com");
-    assert_eq!(oauth_params.app_consumer_key, "consumer-key");
-    assert_eq!(
-        oauth_params.expires_at - oauth_params.requested_at,
-        dashql_core_runtime::salesforce::auth::OAUTH_FLOW_LIFETIME_MS as f64
-    );
+    assert_eq!(connection.details().salesforce().unwrap().oauth_state, Some(SalesforceOAuthState::default()));
 
     for action in [
         SalesforceAction::GeneratedPkceChallenge,
-        SalesforceAction::ReceivedCoreAuthCode { created_at: CODE_RECEIVED_AT.into() },
+        SalesforceAction::ReceivedCoreAuthCode,
         SalesforceAction::ReceivedCoreAuthToken,
         SalesforceAction::ReceivedDataCloudAccessToken,
     ] {
@@ -1218,11 +1106,7 @@ fn salesforce_collects_the_oauth_state_of_the_steps() {
     // The verifier, the code and the tokens never reach the connection, the channel brings the tokens
     assert_eq!(
         connection.details().salesforce().unwrap().oauth_state,
-        Some(SalesforceOAuthState {
-            oauth_params: Some(oauth_params),
-            pkce_generated: true,
-            core_auth_code_received_at: Some(CODE_RECEIVED_AT.into()),
-        })
+        Some(SalesforceOAuthState { pkce_generated: true })
     );
     assert!(connection.details().channel.is_none());
 }
@@ -1261,12 +1145,7 @@ fn salesforce_reset_and_delete_close_the_channel_and_clear_the_setup() {
             ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: salesforce_params() }),
         );
         apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::GeneratedPkceChallenge));
-        apply(
-            &mut connection,
-            ConnectionAction::Salesforce(SalesforceAction::ReceivedCoreAuthCode {
-                created_at: CODE_RECEIVED_AT.into(),
-            }),
-        );
+        apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::ReceivedCoreAuthCode));
         apply(&mut connection, user_info(Some("user@example.com"), None));
         apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::SetupFailed(error("boom"))));
         apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::ChannelReady(salesforce_channel())));
@@ -1275,7 +1154,6 @@ fn salesforce_reset_and_delete_close_the_channel_and_clear_the_setup() {
         // The channel goes with its tokens, the OAuth flow is forgotten
         apply(&mut connection, stop);
         assert!(connection.details().channel.is_none());
-        assert_eq!(connection.details().setup_timings, SetupTimings::default());
         let salesforce = connection.details().salesforce().unwrap();
         assert_eq!(salesforce.setup_error, None);
         assert_eq!(salesforce.oauth_state, None);

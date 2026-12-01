@@ -1,7 +1,7 @@
 //! The details of a connection: how far its setup got, its errors and its channel.
 //!
-//! Every connector keeps the setup timings, the params of the setup, the errors of the channel and the health check
-//! and the channel. Trino and Salesforce add their OAuth state.
+//! Every connector keeps the params of the setup, the errors of the channel and the health check and the channel.
+//! Trino and Salesforce add their OAuth state.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -36,41 +36,6 @@ impl DetailedError {
     }
 }
 
-/// When the steps of the setup of a connection happened. A connector sets only the timings of its steps.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SetupTimings {
-    pub channel_setup_started_at: Option<Timestamp>,
-    pub channel_setup_cancelled_at: Option<Timestamp>,
-    pub channel_setup_failed_at: Option<Timestamp>,
-    pub channel_ready_at: Option<Timestamp>,
-    pub health_check_started_at: Option<Timestamp>,
-    pub health_check_cancelled_at: Option<Timestamp>,
-    pub health_check_failed_at: Option<Timestamp>,
-    pub health_check_succeeded_at: Option<Timestamp>,
-    /// Salesforce
-    pub auth_started_at: Option<Timestamp>,
-    pub auth_cancelled_at: Option<Timestamp>,
-    pub auth_failed_at: Option<Timestamp>,
-    pub opened_native_auth_link_at: Option<Timestamp>,
-    pub opened_web_auth_window_at: Option<Timestamp>,
-    pub closed_web_auth_window_at: Option<Timestamp>,
-    pub core_access_token_requested_at: Option<Timestamp>,
-    pub core_access_token_received_at: Option<Timestamp>,
-    pub data_cloud_access_token_requested_at: Option<Timestamp>,
-    pub data_cloud_access_token_received_at: Option<Timestamp>,
-    /// Trino
-    pub oauth_started_at: Option<Timestamp>,
-    pub oauth_cancelled_at: Option<Timestamp>,
-    pub oauth_failed_at: Option<Timestamp>,
-    pub oauth_browser_opened_at: Option<Timestamp>,
-    pub access_token_requested_at: Option<Timestamp>,
-    pub access_token_received_at: Option<Timestamp>,
-    /// Trino and Salesforce
-    pub pkce_gen_started_at: Option<Timestamp>,
-    pub pkce_gen_finished_at: Option<Timestamp>,
-    pub oauth_code_received_at: Option<Timestamp>,
-}
-
 /// The PKCE challenge of an OAuth flow. The setup that generated it keeps it, the connection only learns that it was
 /// generated.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -87,33 +52,14 @@ pub struct OAuthPkceChallenge {
 pub struct TrinoOAuthState {
     /// Was the PKCE challenge generated?
     pub pkce_generated: bool,
-    /// When the code of the authorization server arrived
-    pub auth_code_received_at: Option<String>,
-}
-
-/// The parameters of the OAuth flow of a Salesforce connection
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SalesforceOAuthParams {
-    /// The instance
-    pub instance_url: String,
-    /// The connected app
-    pub app_consumer_key: String,
-    /// When the flow was requested
-    pub requested_at: Timestamp,
-    /// When the flow expires, two hours after the request
-    pub expires_at: Timestamp,
 }
 
 /// The OAuth flow of a Salesforce connection. The PKCE verifier and the code stay with the setup that exchanges them,
 /// the tokens with the channel.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SalesforceOAuthState {
-    /// The parameters of the flow
-    pub oauth_params: Option<SalesforceOAuthParams>,
     /// Was the PKCE challenge generated?
     pub pkce_generated: bool,
-    /// When the code of the core login arrived
-    pub core_auth_code_received_at: Option<String>,
 }
 
 /// The details of a Trino connection
@@ -218,8 +164,6 @@ pub struct CatalogNameDefaults {
 /// The details of a connection
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConnectionDetails {
-    /// When the steps of the setup happened
-    pub setup_timings: SetupTimings,
     /// The params of the connector that the setup uses, the params of the connector without the field around them
     pub setup_params: Option<JsonObject>,
     /// The error of the channel setup
@@ -242,7 +186,6 @@ impl ConnectionDetails {
             ConnectorType::Dbcom => ConnectorDetails::Dbcom(SalesforceDetails::default()),
         };
         Self {
-            setup_timings: SetupTimings::default(),
             setup_params: Some(params.params.clone()),
             channel_error: None,
             health_check_error: None,
@@ -328,11 +271,10 @@ impl ConnectionDetails {
         cleared
     }
 
-    /// Reset the setup of a connection that is reset or deleted: close the channel, forget the timings, the errors,
-    /// the OAuth flows and the account of a login. The setup params stay.
+    /// Reset the setup of a connection that is reset or deleted: close the channel, forget the errors, the OAuth flows
+    /// and the account of a login. The setup params stay.
     pub(crate) fn reset(&mut self, effects: &mut Vec<ConnectionEffect>) {
         replace_channel(&mut self.channel, None, effects);
-        self.setup_timings = SetupTimings::default();
         self.channel_error = None;
         self.health_check_error = None;
         match &mut self.connector {
