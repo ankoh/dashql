@@ -9,7 +9,7 @@ import { ButtonGroup } from '@akohn/dashql-react/components/button_group';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
-import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_execution_state';
+import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import type { StorageReader } from '../../storage/storage_provider.js';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
@@ -63,13 +63,22 @@ export interface ScriptCardDisplay extends FeedEntryHeaderDisplay {
     active: boolean;
 }
 
-/// The result of the card, folded by the feed. A query without a result folds by itself, until the user unfolds it or
-/// the next query starts.
+/// The result of the card, folded by the feed (`resultExpanded`)
 export interface ScriptResultFold {
     expanded: boolean;
-    toggle(scriptKey: number): void;
-    autoCollapse(scriptKey: number, queryId: number): void;
-    resetAutoCollapsed(scriptKey: number, queryId: number | null): void;
+    toggle(): void;
+}
+
+/// What the user did with the fold of a result: null folded it, a query id unfolded the result of that query that had
+/// folded by itself, undefined did nothing
+export type ScriptResultToggle = number | null | undefined;
+
+/// Is the result of a query expanded? A query without a result folds by itself, until the user unfolds it or the next
+/// query starts. A result that the user folded stays folded across the runs.
+export function resultExpanded(toggle: ScriptResultToggle, query: QueryExecutionState | null): boolean {
+    if (toggle === null) return false;
+    if (query == null || toggle === query.queryId) return true;
+    return query.status !== QueryExecutionStatus.SUCCEEDED || query.resultTable !== null;
 }
 
 /// The slot of the editor of the script
@@ -237,7 +246,6 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
                     scriptName={displayName}
                     query={model.query}
                     visualizeQuery={script.annotations.visualizeQuery ?? null}
-                    latestQueryId={script.latestQueryId ?? null}
                     storedResult={script.storedResult ?? null}
                     online={online}
                     runActive={model.runActive}
@@ -262,7 +270,6 @@ interface ScriptCardResultProps {
     /// The latest query of the script, null before its first run
     query: QueryModel | null;
     visualizeQuery: ScriptModel['script']['annotations']['visualizeQuery'];
-    latestQueryId: number | null;
     /// The stored result of the script in the results of the workbook, null without one
     storedResult: ScriptModel['script']['storedResult'];
     /// Is the connection of the script online?
@@ -283,15 +290,6 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     const entryStatus = deriveEntryStatus(query);
     // The result tabs live in the status bar, their panel below it
     const resultTabs = useFeedEntryTabs(props.query, props.visualizeQuery);
-    const { autoCollapse, resetAutoCollapsed } = result;
-    const { latestQueryId } = props;
-    React.useEffect(() => {
-        if (query?.status !== QueryExecutionStatus.SUCCEEDED || query.resultTable !== null) {
-            resetAutoCollapsed(scriptKey, query?.queryId ?? latestQueryId);
-            return;
-        }
-        autoCollapse(scriptKey, query.queryId);
-    }, [autoCollapse, resetAutoCollapsed, latestQueryId, query, scriptKey]);
     // The full result table or the chart opens in a card over the feed
     const [overlay, setOverlay] = React.useState<'table' | 'chart' | null>(null);
     if (!props.active && overlay != null) setOverlay(null);
@@ -348,7 +346,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                 status={entryStatus}
                 onToggleExpanded={() => {
                     showFewerRows();
-                    result.toggle(scriptKey);
+                    result.toggle();
                 }}
                 expanded={result.expanded}
                 controls={resultContentId}
@@ -356,7 +354,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                 tabs={<FeedEntryTabStrip tabs={resultTabs} expanded={result.expanded} onSelect={() => {
                     showFewerRows();
                     // Picking a tab of a folded result shows it
-                    if (!result.expanded) result.toggle(scriptKey);
+                    if (!result.expanded) result.toggle();
                 }} />}
                 actions={
                     <>

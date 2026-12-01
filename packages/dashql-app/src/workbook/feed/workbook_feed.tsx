@@ -38,7 +38,7 @@ import { useStorageReader } from '../../storage/storage_provider.js';
 import { FEED_GAP, REVEAL_MARGIN, useWorkbookFeedLayout } from './workbook_feed_layout.js';
 import { revealShift } from '../../utils/reveal.js';
 import { ScriptFeedRow, type ScriptFeedRowProps } from './workbook_feed_row.js';
-import type { ScriptFeedCommands } from './script_card.js';
+import type { ScriptFeedCommands, ScriptResultToggle } from './script_card.js';
 import { getKeywordCase } from '../scripts/script_format.js';
 import { reorderFeedEntries } from './workbook_feed_drag.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
@@ -252,9 +252,8 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
 
     const pendingCreatedScriptKeyRef = React.useRef<number | null>(null);
     const editorViewsRef = React.useRef(new Map<number, EditorView>());
-    // Presence means collapsed. A query id marks an automatic no-result collapse; null marks a
-    // manual collapse, which must not be reset when a later query starts.
-    const [collapsedResults, setCollapsedResults] = React.useState<ReadonlyMap<number, number | null>>(() => new Map());
+    // What the user did with the folds of the results, see `resultExpanded`
+    const [resultToggles, setResultToggles] = React.useState<ReadonlyMap<number, ScriptResultToggle>>(() => new Map());
 
     const selection = useScriptSelection();
     const handleFocus = React.useCallback((fileName: string) => {
@@ -306,28 +305,13 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const handleRejectDiff = React.useCallback((scriptKey: number) => {
         modifyWorkbookScripts({ kind: 'rejectPendingDiff', value: { scriptKey } });
     }, [modifyWorkbookScripts]);
-    const handleToggleResultExpanded = React.useCallback((scriptKey: number) => {
-        setCollapsedResults(current => {
+    // A fold of the user stays across the runs, an unfold holds for the query that it shows
+    const handleToggleResult = React.useCallback((scriptKey: number, expanded: boolean, queryId: number | null) => {
+        setResultToggles(current => {
             const next = new Map(current);
-            if (next.has(scriptKey)) next.delete(scriptKey);
-            else next.set(scriptKey, null);
-            return next;
-        });
-    }, []);
-    const handleAutoCollapseResult = React.useCallback((scriptKey: number, queryId: number) => {
-        setCollapsedResults(current => {
-            if (current.has(scriptKey)) return current;
-            const next = new Map(current);
-            next.set(scriptKey, queryId);
-            return next;
-        });
-    }, []);
-    const handleResetAutoCollapsedResult = React.useCallback((scriptKey: number, queryId: number | null) => {
-        setCollapsedResults(current => {
-            const autoCollapsedQueryId = current.get(scriptKey);
-            if (autoCollapsedQueryId == null || autoCollapsedQueryId === queryId) return current;
-            const next = new Map(current);
-            next.delete(scriptKey);
+            if (expanded) next.set(scriptKey, null);
+            else if (queryId != null) next.set(scriptKey, queryId);
+            else next.delete(scriptKey);
             return next;
         });
     }, []);
@@ -580,11 +564,6 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         editorView: handleEditorView,
         editSql: setSqlEditorKey,
     }), [handleCreate, handleFocus, handleDelete, handleRename, pickScriptConnection, handleMoveUp, handleMoveDown, handleTargetScript, handleEditorView]);
-    const fold = React.useMemo(() => ({
-        toggle: handleToggleResultExpanded,
-        autoCollapse: handleAutoCollapseResult,
-        resetAutoCollapsed: handleResetAutoCollapsedResult,
-    }), [handleToggleResultExpanded, handleAutoCollapseResult, handleResetAutoCollapsedResult]);
     const rowProps = React.useMemo<ScriptFeedRowProps>(() => ({
         workbookId,
         connections: scriptConnections,
@@ -594,12 +573,12 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         formattingDebugMode,
         keywordCase,
         active: rowsActive,
-        collapsedResults,
-        fold,
+        resultToggles,
+        toggleResult: handleToggleResult,
         feed: feedCommands,
         onParameterClick: handleParameterClick,
         topInset,
-    }), [workbookId, entries, rowsActive, scriptConnections, storageReader, scriptDebugMode, formattingDebugMode, keywordCase, collapsedResults, fold, feedCommands, handleParameterClick, topInset]);
+    }), [workbookId, entries, rowsActive, scriptConnections, storageReader, scriptDebugMode, formattingDebugMode, keywordCase, resultToggles, handleToggleResult, feedCommands, handleParameterClick, topInset]);
 
     const getScrollElement = React.useCallback(() => feedLayout.listRef.current?.element ?? null, [feedLayout.listRef]);
     // The sortable items keep their identity with the entries, every row reads them

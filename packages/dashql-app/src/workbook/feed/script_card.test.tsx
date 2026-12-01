@@ -13,7 +13,7 @@ import type { ScriptConnectionView } from '../scripts/script_connection_picker.j
 import { fakeQueryModel, fakeScript, fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import {
-    ScriptCard, type ScriptCardProps, type ScriptFeedCommands, type ScriptResultSlot,
+    ScriptCard, resultExpanded, type ScriptCardProps, type ScriptFeedCommands, type ScriptResultSlot,
 } from './script_card.js';
 import type { FeedEntryHeaderDependencies } from './feed_entry_header.js';
 
@@ -52,7 +52,7 @@ function feedCommands(): { [K in keyof ScriptFeedCommands]: ReturnType<typeof vi
 /// The props of a card of the script `01_alpha.sql`, the first of two scripts
 function cardProps(model: ScriptModel = fakeScriptModel({ script: fakeScript(1, '01_alpha.sql') })) {
     const feed = feedCommands();
-    const result = { expanded: true, toggle: vi.fn(), autoCollapse: vi.fn(), resetAutoCollapsed: vi.fn() };
+    const result = { expanded: true, toggle: vi.fn() };
     const props: ScriptCardProps = {
         model,
         connection: null,
@@ -257,7 +257,7 @@ describe('the card of a script', () => {
         expect(moreRows()).toBe('false');
         click('more-rows');
         act(() => container.querySelector<HTMLButtonElement>('button[aria-controls="feed-result-1"]')!.click());
-        expect(result.toggle).toHaveBeenCalledWith(1);
+        expect(result.toggle).toHaveBeenCalledOnce();
         expect(moreRows()).toBe('false');
 
         // The rows are those of a query, the next query shows its first rows
@@ -280,13 +280,23 @@ describe('the card of a script', () => {
         expect([mode, debugMode]).toEqual([dashql.buffers.formatting.FormattingMode.PRETTY, true]);
     });
 
-    it('folds the result with the status bar and folds a result without rows by itself', () => {
+    it('folds the result with the status bar', () => {
         const script = fakeScript(1, '01_alpha.sql', 'SELECT 1', { latestQueryId: 42 } as never);
-        const { props, result } = cardProps(fakeScriptModel({ script, query: fakeQueryModel(succeeded(42, { resultTable: null } as never)) }));
-        render({ ...props, connection: connection() });
-        expect(result.autoCollapse).toHaveBeenCalledWith(1, 42);
+        const { props, result } = cardProps(fakeScriptModel({ script, query: fakeQueryModel(succeeded(42)) }));
         render({ ...props, connection: connection(), result: { ...result, expanded: false } });
         expect(container.querySelector<HTMLElement>('#feed-result-1')!.hidden).toBe(true);
+    });
+
+    it('folds a result without rows by itself until the user unfolds it or the next query starts', () => {
+        const empty = succeeded(42, { resultTable: null } as never);
+        expect(resultExpanded(undefined, null)).toBe(true);
+        expect(resultExpanded(undefined, succeeded(42))).toBe(true);
+        expect(resultExpanded(undefined, empty)).toBe(false);
+        // The user unfolded the result of this query
+        expect(resultExpanded(42, empty)).toBe(true);
+        expect(resultExpanded(42, succeeded(43, { resultTable: null } as never))).toBe(false);
+        // The user folded the result, it stays folded across the runs
+        expect(resultExpanded(null, succeeded(43))).toBe(false);
     });
 
     it('offers snippets next to the delete button unless a rewrite is pending, a snippet replaces the text', () => {

@@ -23,7 +23,7 @@ import { ChartFocusOverlay } from '../../results/chart_focus_overlay.js';
 import { FeedEntryFooter } from './feed_entry_footer.js';
 import {
     ScriptCard, type ScriptCardDisplay, type ScriptCardPosition, type ScriptEditorSlot, type ScriptFeedCommands,
-    type ScriptResultFold, type ScriptResultSlot, type ScriptResultTableSlot,
+    resultExpanded, type ScriptResultFold, type ScriptResultSlot, type ScriptResultTableSlot, type ScriptResultToggle,
 } from './script_card.js';
 import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { useIsScriptSelected } from '../scripts/script_selection.js';
@@ -44,10 +44,10 @@ export interface ScriptFeedRowProps {
     formattingDebugMode: boolean;
     keywordCase: dashql.buffers.formatting.KeywordCase;
     active: boolean;
-    /// The folded results by script key, see `ScriptResultFold`
-    collapsedResults: ReadonlyMap<number, number | null>;
-    /// Fold the results, the rest of `ScriptResultFold`
-    fold: Omit<ScriptResultFold, 'expanded'>;
+    /// What the user did with the folds of the results by script key, see `resultExpanded`
+    resultToggles: ReadonlyMap<number, ScriptResultToggle>;
+    /// Fold or unfold the result of a script that shows its query
+    toggleResult: (scriptKey: number, expanded: boolean, queryId: number | null) => void;
     /// The commands of the feed
     feed: ScriptFeedCommands;
     /// A click on a named parameter in the editor of a script
@@ -116,10 +116,16 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
         keywordCase: props.keywordCase,
         references,
     }), [focused, props.active, props.scriptDebugMode, props.formattingDebugMode, props.keywordCase, references]);
-    const expanded = scriptKey == null || !props.collapsedResults.has(scriptKey);
-    const result = React.useMemo<ScriptResultFold>(() => ({ ...props.fold, expanded }), [props.fold, expanded]);
     // The parts of the card that read the runtime
     const query = model?.query ?? null;
+    const queryState = query?.query ?? null;
+    const queryId = queryState?.queryId ?? null;
+    const expanded = scriptKey == null || resultExpanded(props.resultToggles.get(scriptKey), queryState);
+    const { toggleResult } = props;
+    const result = React.useMemo<ScriptResultFold>(() => ({
+        expanded,
+        toggle: () => { if (scriptKey != null) toggleResult(scriptKey, expanded, queryId); },
+    }), [toggleResult, scriptKey, expanded, queryId]);
     const visualizeQuery = model?.script.annotations.visualizeQuery ?? null;
     const { onParameterClick } = props;
     const handleParameterClick = React.useCallback((click: DashQLParameterClick, view: EditorView) => {
