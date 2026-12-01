@@ -739,6 +739,40 @@ describe('QueryProfileView fragment progress', () => {
         expect(container.querySelector<HTMLButtonElement>('[data-testid="plan-annotation-estimates"]')?.getAttribute('aria-current')).toEqual('true');
     });
 
+    it('shows the status of an operator, else the status of its fragment, and the status of the pipelines', () => {
+        const statusScene: ProfileScene = {
+            ...progressScene,
+            operators: progressScene.operators.map(operator => ({ ...operator, fragment: operator.id < 2 ? 0 : 1 })),
+            pipelines: [
+                { id: 0, operatorIds: [0, 1], path: 'M 41 41 L 161 41' },
+                { id: 1, operatorIds: [2], path: 'M 281 41 L 281 41' },
+            ],
+        };
+        const statusDependencies: QueryProfileViewDependencies = { ...dependencies, materializeProfileScene: () => statusScene };
+        const operatorStatus = (id: number) => container.querySelector(`[data-plan-operator-id="${id}"] [data-status]`)?.getAttribute('data-status');
+        // The pipelines are the paths of their own, apart from the edges
+        const pipelineStatuses = () => [...container.querySelectorAll('path[d="M 41 41 L 161 41"], path[d="M 281 41 L 281 41"]')]
+            .map(path => path.getAttribute('data-status'));
+
+        const running = new ProfileExecutionState(null, [
+            fragment(view.ProfileExecutionStatus.RUNNING, 4, 8),
+        ], [{ status: view.ProfileExecutionStatus.RUNNING, stats: new view.ProfileStatsT() }], [], [
+            { status: view.ProfileExecutionStatus.SUCCEEDED, stats: new view.ProfileStatsT() },
+        ]);
+        act(() => root.render(<QueryProfileView plan={plan} execution={running} showProgress dependencies={statusDependencies} />));
+        expect([0, 1, 2].map(operatorStatus)).toEqual([
+            `${view.ProfileExecutionStatus.SUCCEEDED}`,
+            `${view.ProfileExecutionStatus.RUNNING}`,
+            `${view.ProfileExecutionStatus.UNKNOWN}`,
+        ]);
+        expect(pipelineStatuses()).toEqual([`${view.ProfileExecutionStatus.RUNNING}`, null]);
+
+        // A new state replaces the statuses of the last one
+        act(() => root.render(<QueryProfileView plan={plan} execution={ProfileExecutionState.EMPTY} showProgress dependencies={statusDependencies} />));
+        expect([0, 1, 2].map(operatorStatus)).toEqual(Array(3).fill(`${view.ProfileExecutionStatus.UNKNOWN}`));
+        expect(pipelineStatuses()).toEqual([null, null]);
+    });
+
     it('keeps the color of every fragment whatever its status, grey until colored', () => {
         const execution = new ProfileExecutionState(null, [
             fragment(view.ProfileExecutionStatus.SUCCEEDED, 8, 8),

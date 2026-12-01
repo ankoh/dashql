@@ -13,7 +13,6 @@ import { OverlaySize } from '../overlay.js';
 import { SymbolIcon } from '../symbol_icon.js';
 import { computeProfileFitTransform, ProfileFitBounds } from './profile_fit.js';
 import { createProfileLayoutConfig, PROFILE_OPERATOR_ANNOTATION_WIDTH } from '@akohn/dashql/platform/query/profile_layout_config';
-import { ProfileExecutionController } from './profile_execution_controller.js';
 import { isStatReported, ProfileExecutionState, type ProfileEntityState } from '@akohn/dashql/platform/query/profile_execution_state';
 import { formatCompactBytes, formatCompactCount, formatElapsed, stat, workOf } from '../../format/query_progress_format.js';
 import { findProfileOperatorInDirection } from './profile_navigation.js';
@@ -89,7 +88,7 @@ const PROFILE_ANNOTATION_MODES: readonly { mode: ProfileAnnotationMode; label: s
 ];
 /// The border of the memory annotation of an operator that spilled to disk
 const SPILLED_BADGE_BORDER = 'var(--color_attention_fg)';
-/// The status icons of an operator in a 16x16 box, the status of the operator picks one (see the controller).
+/// The status icons of an operator in a 16x16 box, the status of the operator picks one (see the styles).
 /// The icons look like the status indicators of the app: a dot while pending, a spinner or the progress while
 /// running, a check, a cross. The check, the cross and the slash are cut out of their circles, they need the
 /// even-odd rule.
@@ -181,6 +180,14 @@ export function formatFragmentMetrics(state: ProfileEntityState | null | undefin
 function operatorProgress(execution: ProfileExecutionState, fragment: number): number | null {
     const percent = fragmentProgress(execution, fragment)?.percent ?? null;
     return percent == null || percent === 0 ? null : percent;
+}
+
+/// The status of an operator, the status of its fragment if it has none of its own: Trino reports operators of finished
+/// stages only
+function operatorStatus(execution: ProfileExecutionState, operator: ProfileSceneOperator): dashql.buffers.profile.ProfileExecutionStatus {
+    const unknown = dashql.buffers.profile.ProfileExecutionStatus.UNKNOWN;
+    const own = execution.operators[operator.id]?.status ?? unknown;
+    return own !== unknown ? own : execution.fragments[operator.fragment]?.status ?? unknown;
 }
 
 /// The status of a fragment as attribute value for the contour, undefined without execution state
@@ -319,9 +326,6 @@ export function placeOperatorAnnotation(
 
 export function QueryProfileView({ plan, execution = ProfileExecutionState.EMPTY, showProgress = false, autoFocus = false, fill = false, onRotate, dependencies = DEFAULT_DEPENDENCIES }: QueryProfileViewProps) {
     const scene = React.useMemo(() => dependencies.materializeProfileScene(plan), [dependencies, plan]);
-    const controllerRef = React.useRef<ProfileExecutionController | null>(null);
-    controllerRef.current ??= new ProfileExecutionController();
-    const controller = controllerRef.current;
     const viewportRef = React.useRef<HTMLDivElement | null>(null);
     const svgRef = React.useRef<SVGSVGElement | null>(null);
     const sceneRef = React.useRef<SVGGElement | null>(null);
@@ -506,11 +510,6 @@ export function QueryProfileView({ plan, execution = ProfileExecutionState.EMPTY
         }
         return descriptions;
     }, [scene.crossEdges, scene.operators]);
-
-    React.useLayoutEffect(() => {
-        controller.reset(scene.operators.length, scene.pipelines.length);
-        controller.applyState(execution, scene.operators.map(operator => operator.fragment));
-    }, [controller, scene, execution]);
 
     React.useLayoutEffect(() => {
         if (autoFocus) viewportRef.current?.focus();
@@ -765,7 +764,7 @@ export function QueryProfileView({ plan, execution = ProfileExecutionState.EMPTY
                         {scene.pipelines.map(pipeline => (
                             <path
                                 key={pipeline.id}
-                                ref={path => controller.registerPipeline(pipeline.id, path)}
+                                data-status={execution.pipelines[pipeline.id]?.status}
                                 className={styles.pipeline}
                                 d={pipeline.path}
                                 aria-hidden="true"
@@ -827,7 +826,7 @@ export function QueryProfileView({ plan, execution = ProfileExecutionState.EMPTY
                                 highlightedOutputPort={highlightedOutputPortOperatorIds.has(operator.id)}
                                 highlightedInputPort={highlightedInputPortOperatorIds.has(operator.id)}
                                 expanded={inspectorOpen && selection?.operator.id === operator.id}
-                                controller={controller}
+                                status={operatorStatus(execution, operator)}
                                 relationshipDescription={crossEdgeDescriptions.get(operator.id) ?? ''}
                                 setAnchor={setOperatorAnchor}
                                 onFocus={onFocusOperator}
@@ -971,7 +970,8 @@ const ProfileOperatorNode = React.memo(function ProfileOperatorNode(props: {
     highlightedOutputPort: boolean;
     highlightedInputPort: boolean;
     expanded: boolean;
-    controller: ProfileExecutionController;
+    /// The status that the status icon shows
+    status: dashql.buffers.profile.ProfileExecutionStatus;
     relationshipDescription: string;
     setAnchor: (operatorId: number, anchor: SVGGElement | null) => void;
     onFocus: (operator: ProfileSceneOperator, anchor: SVGGElement) => void;
@@ -1021,7 +1021,7 @@ const ProfileOperatorNode = React.memo(function ProfileOperatorNode(props: {
             />
             {props.showStatus && (
                 <g
-                    ref={slot => props.controller.registerOperator(operator.id, slot)}
+                    data-status={props.status}
                     className={styles.status}
                     transform={`translate(${input.nodePaddingLeft}, ${(input.nodeHeight - STATUS_ICON_SIZE) / 2})`}
                     aria-hidden="true"
