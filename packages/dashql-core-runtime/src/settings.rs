@@ -7,7 +7,7 @@ use crate::query::INTERNAL_QUERY_HISTORY_LIMIT;
 use crate::visible_scripts::BACKGROUND_ANALYSIS_DELAY_MS;
 use dashql_core::capabilities::Capabilities;
 
-/// The heartbeat of the catalog loader by default
+/// How often the catalog loader logs an update that still runs, by default
 pub const CATALOG_HEARTBEAT_MS: f64 = 5000.0;
 
 /// The settings of a runtime, `Host::settings`
@@ -16,7 +16,7 @@ pub struct RuntimeSettings {
     /// The pause after the last change before the shown scripts that are not selected are analyzed, the derived view
     /// of the workbook moves and the stored results are looked up
     pub background_analysis_delay_ms: f64,
-    /// How often the catalog loader looks at the connections without being asked
+    /// How often the catalog loader logs an update that still runs
     pub catalog_heartbeat_ms: f64,
     /// The read timeout of the metadata queries of the catalog loader that have one
     pub catalog_query_timeout_ms: u32,

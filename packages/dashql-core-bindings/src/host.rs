@@ -80,7 +80,7 @@ export interface RuntimePlatform {
 export interface RuntimeSettings {
     /** The pause after the last change before the shown scripts that are not selected are analyzed, 150 by default */
     backgroundAnalysisDelayMs?: number;
-    /** How often the catalog loader looks at the connections without being asked, 5000 by default */
+    /** How often the catalog loader logs an update that still runs, 5000 by default */
     catalogHeartbeatMs?: number;
     /** The read timeout of the metadata queries of the catalog loader that have one, 60000 by default */
     catalogQueryTimeoutMs?: number;
