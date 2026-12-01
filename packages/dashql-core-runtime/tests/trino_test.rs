@@ -316,6 +316,9 @@ fn encodes_and_decodes_base64_like_btoa_and_atob() {
     assert_eq!(base64_decode(" AQ I= \n"), Some(vec![1, 2]));
     assert_eq!(base64_decode("A"), None);
     assert_eq!(base64_decode("A*=="), None);
+    // Like atob: the bits after the last byte are dropped, padding is all or nothing
+    assert_eq!(base64_decode("AR=="), Some(vec![1]));
+    assert_eq!(base64_decode("AQ="), None);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
