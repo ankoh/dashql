@@ -79,6 +79,8 @@ describe('findOPFSCleanupCandidates', () => {
             'cache',
             'connections/c2',
             'exports/e1',
+            // The files of the shell imports of an earlier version
+            'imported',
             `instances/${CLOSED}`,
             'logs',
             'notebooks',

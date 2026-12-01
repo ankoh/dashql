@@ -11,7 +11,6 @@ import {
 import { OPFS_MANIFEST_LOCK, OPFS_WORKBOOK_TREE_LOCK } from '@akohn/dashql/platform/storage/opfs_storage_backend';
 import { type WorkbookEntry, STORAGE_WORKBOOK_TREE_FOLDER, flattenWorkbookTree, readWorkbookTree } from '@akohn/dashql/platform/storage/workbook_tree';
 import type * as core from '@akohn/dashql';
-import { SHELL_FILES_DIRECTORY } from '../host/hyperdb/hyperdb_opfs.js';
 import {
     HYPER_INSTANCE_LOCK_PREFIX,
     HYPER_INSTANCES_DIRECTORY,
@@ -152,7 +151,6 @@ export async function findOPFSCleanupCandidates(
                 add([name], true, 'Query result cache of an earlier version');
                 break;
             case STORAGE_SHELL_FOLDER:
-            case SHELL_FILES_DIRECTORY:
             case STORAGE_WORKBOOK_TREE_FOLDER:
             // The databases of clouds keep published workbooks, they go with the connection of their local cloud
             case HYPER_CLOUDS_DIRECTORY:
