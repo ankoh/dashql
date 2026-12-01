@@ -15,7 +15,7 @@ use arrow_schema::{DataType, Field, Schema, SchemaRef};
 use serde_json::{json, Value};
 
 use dashql_buffers::profile as fb;
-use dashql_core_runtime::connections::{ConnectorType, DetailedError, TrinoSessionDefaults};
+use dashql_core_runtime::connections::{DetailedError, TrinoSessionDefaults};
 use dashql_core_runtime::executor::connectors::{BACKEND_CANCEL_TIMEOUT_MS, TRINO_TOKEN_REFRESH_TIMEOUT_MS};
 use dashql_core_runtime::executor::ipc::{read_stream, write_stream};
 use dashql_core_runtime::executor::{
