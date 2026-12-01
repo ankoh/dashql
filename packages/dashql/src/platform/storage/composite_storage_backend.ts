@@ -324,26 +324,11 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
         await this.backendFor(workbookId).saveGitignore?.(workbookId, text);
     }
 
+    /// Delete a workbook: its files in the origin private file system and its registry entry. The files of a native
+    /// workbook stay in the folder of the user, only the mirror of its attachments in the origin private file system
+    /// goes.
     async deleteWorkbook(workbookId: string): Promise<void> {
-        const loc = this.locationOf(workbookId);
-        if (loc.type === StorageBackendType.Native) {
-            // Native: the files live in a user-owned folder on disk, so we never delete them —
-            // deleting just unregisters the workbook by dropping the registry entry kept in OPFS.
-            //
-            // We deliberately do NOT route through `backendFor` here. The native backend's
-            // `deleteWorkbook` is a no-op, but resolving it would `initialize()` the directory, which
-            // re-creates it via `mkdir`. For a workbook whose folder was moved/deleted on disk (the
-            // exact case that makes it deletable-because-invalid) that would either resurrect an empty
-            // folder or throw before we ever dropped the stale registry entry — leaving it to error
-            // again on the next launch. Dropping the entry is all that's needed and can't fail on a
-            // missing folder.
-            await this.opfs.removeWorkbookEntry(workbookId);
-            // Native files remain user-owned, but their OPFS attachment mirror belongs to DashQL.
-            await this.opfs.deleteWorkbookFiles(workbookId);
-        } else {
-            // OPFS deletes files and removes the registry entry in one step.
-            await this.opfs.deleteWorkbook(workbookId);
-        }
+        await this.opfs.deleteWorkbook(workbookId);
         this.forgetWorkbook(workbookId);
     }
 

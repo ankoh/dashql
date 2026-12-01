@@ -4,8 +4,6 @@ import type * as core from '../../core/index.js';
 
 import { joinPath, type FileStamp, type FileSystem } from '../file_system.js';
 
-/// The draft script of an older layout, no script of the workbook
-
 /// A file of a workbook folder with its stamp
 export type NamedFileStamp = FileStamp & { name: string };
 
