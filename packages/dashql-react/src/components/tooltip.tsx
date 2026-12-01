@@ -140,12 +140,7 @@ export function Tooltip(props: TooltipProps): React.ReactElement {
                         },
                         onFocus: (event: React.FocusEvent) => {
                             // only show tooltip on :focus-visible, not on :focus
-                            try {
-                                if (!event.target.matches(':focus-visible')) return
-                            } catch {
-                                // jsdom (jest) does not support `:focus-visible` yet and would throw an error
-                                // https://github.com/jsdom/jsdom/issues/3426
-                            }
+                            if (!event.target.matches(':focus-visible')) return
                             openTooltip()
                             child.props?.onFocus?.(event)
                         },
