@@ -70,12 +70,16 @@ interface Captured {
     runtime: Runtime;
     viewMode: WorkbookViewModeContextValue;
     config: AppConfig | null;
+    /// A state of the test that it changes in a transition
+    transitions: number;
+    setTransitions: (next: number) => void;
 }
 
 function Capture(props: { into: Captured }) {
     props.into.runtime = useRuntime();
     props.into.viewMode = useWorkbookViewMode();
     props.into.config = useAppConfig();
+    [props.into.transitions, props.into.setTransitions] = React.useState(0);
     return null;
 }
 
@@ -137,8 +141,14 @@ describe('WorkbookViewsPage', () => {
         act(() => captured.viewMode.setMode(next));
         await expectMode(next);
     };
-    /// Render what is pending, e.g. a navigation that would change the view mode
-    const settle = () => waitForRender(() => { });
+    /// Render what is pending, e.g. a navigation that would change the view mode. The router navigates in a transition,
+    /// React renders the pending transitions together: once a transition of the test commits, a navigation that was
+    /// pending before it has committed too.
+    const settle = async () => {
+        const next = captured.transitions + 1;
+        act(() => React.startTransition(() => captured.setTransitions(next)));
+        await waitForRender(() => expect(captured.transitions).toBe(next));
+    };
     const show = (page: React.ReactNode) => root.render(app(captured, page));
     /// The buttons of the connections in the bar by their health
     const barConnections = () => [...container.querySelectorAll<HTMLElement>('[data-testid="workbook-connection"]')].map(button => button.dataset.health);
@@ -676,9 +686,8 @@ describe('WorkbookViewsPage', () => {
         });
         act(() => handle.focus());
         press(' ', 'Space');
-        // The sensor listens to the keys of the drag after a timeout
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
-        expect(handle.getAttribute('aria-pressed')).toBe('true');
+        // The sensor listens to the keys of the drag after a timeout, a wait for a render waits for a later timer
+        await waitForRender(() => expect(handle.getAttribute('aria-pressed')).toBe('true'));
         press('ArrowRight', 'ArrowRight');
         await settle();
         expect(mode()).toBe(WorkbookViewMode.Dashboard);

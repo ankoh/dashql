@@ -40,6 +40,8 @@ describe('WorkbookPage view transitions', () => {
     let navigate: ReturnType<typeof useRouterNavigate>;
     let feedMounts: number;
     let feedUnmounts: number;
+    let transitions: number;
+    let setTransitions: (next: number) => void;
 
     /// Capture what is committed, not what is rendered. The router navigates in a transition, which React renders
     /// in slices: a check between two slices would see the location of this component and the page of the old one.
@@ -48,18 +50,31 @@ describe('WorkbookPage view transitions', () => {
         const renderedLocation = useLocation();
         const renderedViewMode = useWorkbookViewMode();
         const renderedNavigate = useRouterNavigate();
+        const [renderedTransitions, setRenderedTransitions] = React.useState(0);
+        // The setter of a state stays the same
+        setTransitions = setRenderedTransitions;
         React.useLayoutEffect(() => {
             runtime = renderedRuntime;
             location = renderedLocation;
             viewMode = renderedViewMode;
             navigate = renderedNavigate;
+            transitions = renderedTransitions;
         });
         return null;
     }
 
-    /// The views page of the workbook, counts its mounts
+    /// Render what is pending, e.g. a navigation of an effect. The router navigates in a transition, React renders the
+    /// pending transitions together: once a transition of the test commits, a navigation that was pending before it,
+    /// or that the effects of the last commit started, has committed too.
+    async function settle() {
+        const next = transitions + 1;
+        act(() => React.startTransition(() => setTransitions(next)));
+        await waitForRender(() => expect(transitions).toBe(next));
+    }
+
+    /// The views page of the workbook, counts its mounts in the commit that mounts it
     function Feed() {
-        React.useEffect(() => {
+        React.useLayoutEffect(() => {
             feedMounts += 1;
             return () => { feedUnmounts += 1; };
         }, []);
@@ -211,6 +226,7 @@ describe('WorkbookPage view transitions', () => {
         // The user picks another view, the workbook stays in it
         setMode(WorkbookViewMode.Feed);
         await waitForRender(() => expect(location.search).toBe(''));
+        await settle();
         expect(viewMode.mode).toBe(WorkbookViewMode.Feed);
         // Another workbook opens in its own default view
         act(() => navigate({ type: SELECT_WORKBOOK, value: NEXT }));
@@ -254,6 +270,8 @@ describe('WorkbookPage view transitions', () => {
         setMode(WorkbookViewMode.Shell);
         act(() => navigate({ type: SELECT_WORKBOOK, value: NEXT }));
         await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT)));
+        // The default view of the workbook would show in a navigation of an effect
+        await settle();
         expect(viewMode.mode).toBe(WorkbookViewMode.Shell);
     });
 });

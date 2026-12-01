@@ -205,9 +205,8 @@ describe('useSkippedRunAttention', () => {
             </WorkbookConnectionAttentionContext.Provider>,
         ));
         // A run that settled before the page mounted points at nothing
+        // The effects of a render in act run before it returns
         render('succeeded', 2);
-        // The effects of the render have run
-        await act(async () => {});
         expect(attention.request).not.toHaveBeenCalled();
         render('running', 2);
         expect(attention.request).not.toHaveBeenCalled();

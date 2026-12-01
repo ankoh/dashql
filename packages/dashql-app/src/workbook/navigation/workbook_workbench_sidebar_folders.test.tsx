@@ -165,8 +165,10 @@ describe('WorkbookWorkbenchSidebar folders', () => {
 
         // A second click, on the name of the open workbook, lists its scripts
         render(CLIENT_WORKBOOK, onOpenScript);
+        await app.settle();
         const opened = app.location.key;
         act(() => toggle.click());
+        await app.settle();
         expect(app.location.key).toBe(opened);
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
         expect(rows()).toEqual(['0:clients', '1:acme', '2:Acme report', '1:Client', '2:orders', '2:revenue', '0:Root']);
@@ -176,15 +178,19 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         act(() => revenue.querySelector<HTMLButtonElement>('button')!.click());
         // The script is selected
         expect(scriptSelectionOf(app.runtime).store.current.get(CLIENT_WORKBOOK)).toBe(workbooks().get(CLIENT_WORKBOOK)!.scriptRefs['revenue.sql'].scriptId);
-        await waitForRender(() => expect(app.location.pathname).toBe(workbookPath(CLIENT_WORKBOOK)));
+        // The workbook opens again, at the location of a new navigation
+        await waitForRender(() => expect(app.location.key).not.toBe(opened));
+        expect(app.location.pathname).toBe(workbookPath(CLIENT_WORKBOOK));
         expect(onOpenScript).toHaveBeenCalledWith(CLIENT_WORKBOOK, 'revenue.sql');
 
         // Further clicks on the name of the open workbook hide and show its scripts again, without a rename
+        await app.settle();
         const selected = app.location.key;
         act(() => toggle.click());
         expect(rows()).not.toContain('2:orders');
         act(() => toggle.click());
         expect(rows()).toEqual(['0:clients', '1:acme', '2:Acme report', '1:Client', '2:orders', '2:revenue', '0:Root']);
+        await app.settle();
         expect(app.location.key).toBe(selected);
         expect(container().querySelector('input[aria-label="Workbook name"]')).toBeNull();
     });

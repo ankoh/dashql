@@ -111,8 +111,9 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         const location = app.location.key;
         act(() => menuItem('hyper-server', 'settings')!.click());
         expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.HYPER].names.displayLong);
-        // The sidebar asks for no completion, the settings of a connection that is online already stay open
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+        // The sidebar asks for no completion, the settings of a connection that is online already stay open. They
+        // close in an effect of the render, the page would leave the workbook in a navigation.
+        await app.settle();
         expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.HYPER].names.displayLong);
         expect(app.location.key).toBe(location);
     });

@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation, type Location } from 'react-router-dom';
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { StorageBackend } from '@akohn/dashql/platform/storage/storage_backend';
 import { useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
@@ -23,8 +24,21 @@ export class SidebarTestApp {
     runtime!: Runtime;
     /// The location of the router, set by every render
     location!: Location;
+    /// A state of the test that it changes in a transition
+    transitions = 0;
+    setTransitions!: (next: number) => void;
 
     constructor(private readonly backend: StorageBackend) { }
+
+    /// Render what is pending, e.g. a navigation. The router navigates in a transition, React renders the pending
+    /// transitions together: once a transition of the test commits, a navigation that was pending before it has too.
+    async settle(): Promise<void> {
+        const next = this.transitions + 1;
+        act(() => React.startTransition(() => this.setTransitions(next)));
+        await waitForRender(() => {
+            if (this.transitions !== next) throw new Error('the transition of the test is pending');
+        });
+    }
 
     /// Show the sidebar on the workbook of the page, or only the providers without a workbook
     render(workbookId: string | null, props: SidebarProps = {}): void {
@@ -55,6 +69,7 @@ export class SidebarTestApp {
 function Capture(props: { app: SidebarTestApp }) {
     props.app.runtime = useRuntime();
     props.app.location = useLocation();
+    [props.app.transitions, props.app.setTransitions] = React.useState(0);
     return null;
 }
 
