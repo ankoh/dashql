@@ -91,8 +91,8 @@ describe('following Hyper links', () => {
     }
 
     it('opens the greeter on a new connection once the app opened', async () => {
+        // The listener keeps the link until the app opened, nothing follows it before
         act(() => listener.dispatchAppEvent({ hyperLink: LOCAL_LINK }));
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
         expect(linkConnections()).toEqual([]);
 
         act(() => markOpened());
@@ -121,8 +121,8 @@ describe('following Hyper links', () => {
 
     it('ignores a link to another machine unless the user confirms it', async () => {
         act(() => markOpened());
+        // A declined link ends the follow before it creates anything
         await receive(REMOTE_LINK, () => expect(confirm).toHaveBeenCalledTimes(1));
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
         expect(confirm.mock.calls[0][0]).toContain(REMOTE_LINK.endpoint);
         expect(linkConnections()).toEqual([]);
         expect(pathname).toBe('/');

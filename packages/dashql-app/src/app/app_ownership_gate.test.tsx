@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,17 +28,6 @@ function findUseHereButton(container: HTMLElement): HTMLButtonElement {
 /// Does the tab show that the app is open elsewhere?
 function showsElsewhere(container: HTMLElement): boolean {
     return container.querySelector('[data-testid="app-elsewhere"]') != null;
-}
-
-/// Flush React updates until the condition holds
-async function actUntil(condition: () => boolean, timeoutMs = 5_000): Promise<void> {
-    const deadline = performance.now() + timeoutMs;
-    while (!condition()) {
-        if (performance.now() > deadline) {
-            throw new Error('Timed out waiting for the condition');
-        }
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-    }
 }
 
 describe('AppOwnershipGate', () => {
@@ -82,18 +71,18 @@ describe('AppOwnershipGate', () => {
         const events: string[] = [];
 
         const a = openTab('a', names, async () => { events.push('a stopped'); });
-        await actUntil(() => a.textContent === 'app a');
+        await waitForRender(() => expect(a.textContent).toBe('app a'));
         const b = openTab('b', names, async () => { events.push('b stopped'); });
-        await actUntil(() => showsElsewhere(b));
+        await waitForRender(() => expect(showsElsewhere(b)).toBe(true));
 
         await act(async () => findUseHereButton(b).click());
-        await actUntil(() => b.textContent === 'app b');
+        await waitForRender(() => expect(b.textContent).toBe('app b'));
         expect(showsElsewhere(a)).toBe(true);
         expect(events).toEqual(['a stopped']);
 
         // The first tab takes the app back
         await act(async () => findUseHereButton(a).click());
-        await actUntil(() => a.textContent === 'app a');
+        await waitForRender(() => expect(a.textContent).toBe('app a'));
         expect(showsElsewhere(b)).toBe(true);
         expect(events).toEqual(['a stopped', 'b stopped']);
     });
@@ -129,7 +118,7 @@ describe('AppOwnershipGate', () => {
             act(() => root.unmount());
             container.remove();
         });
-        await actUntil(() => restart != null);
+        await waitForRender(() => expect(restart).not.toBeNull());
 
         await act(async () => { await restart!(); });
         expect(events).toEqual(['stopped', 'left']);
