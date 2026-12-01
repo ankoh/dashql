@@ -45,11 +45,14 @@ export interface NativeWorkbookRegistry {
 
 /// `storage` of the platform over a storage backend: the reads and writes of the storage writer and of the restore
 export function createRuntimeStorage(backend: StorageBackend, attachments: AttachmentMounts): core.RuntimeStorage {
-    const registry = (): WorkbookRegistryBackend => {
-        if (!isWorkbookRegistryBackend(backend)) throw new Error('the storage backend does not own a workbook registry');
-        return backend;
-    };
+    // The storage of the app owns the registry of the workbooks and the connections, and registers native workbook
+    // folders; a storage of a single folder does neither
     const owner = isWorkbookRegistryBackend(backend) ? backend : null;
+    const registry = (): WorkbookRegistryBackend => {
+        if (owner == null) throw new Error('the storage backend does not own a workbook registry');
+        return owner;
+    };
+    const native = backend as Partial<NativeWorkbookRegistry>;
     return {
         loadWorkbook: async workbookId => backend.loadWorkbook(workbookId),
         // The runtime passes the stamps that the writes expect and records the stamps they return
@@ -77,16 +80,14 @@ export function createRuntimeStorage(backend: StorageBackend, attachments: Attac
         upsertWorkbookEntry: async entry => registry().upsertWorkbookEntry(entry as WorkbookEntry),
         deleteWorkbookFiles: async workbookId => registry().deleteWorkbookFiles(workbookId),
         registerNativeWorkbook: async (dir, workbookId) => {
-            const native = backend as Partial<NativeWorkbookRegistry>;
             if (typeof native.registerNativeWorkbook !== 'function') throw new Error('the storage registers no native workbook folders');
             await native.registerNativeWorkbook(dir, workbookId);
         },
         // A storage of a single folder is that folder, the storage of the desktop app keeps native workbooks in theirs
         workbookFolder: workbookId => backend instanceof NativeStorageBackend
             ? backend
-            : (backend as Partial<NativeWorkbookRegistry>).nativeWorkbookFolder?.(workbookId) ?? null,
+            : native.nativeWorkbookFolder?.(workbookId) ?? null,
         folderStorage: dir => {
-            const native = backend as Partial<NativeWorkbookRegistry>;
             if (typeof native.nativeFolder !== 'function') throw new Error('the storage keeps no native workbook folders');
             return createRuntimeStorage(native.nativeFolder(dir), attachments);
         },
