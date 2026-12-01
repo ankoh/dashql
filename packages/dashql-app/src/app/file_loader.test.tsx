@@ -113,10 +113,11 @@ describe('FileLoader', () => {
 
         await act(async () => button(container, 'workbook-import-confirm')!.click());
 
-        await vi.waitFor(() => expect(state.commitImport).toHaveBeenCalledOnce());
+        // The workbook opens once the commit resolved
+        await vi.waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+        expect(state.commitImport).toHaveBeenCalledOnce();
         expect(state.commitImport).toHaveBeenCalledWith(prepared(PREVIEW), null, { onProgress: expect.any(Function) });
         expect(state.navigate).toHaveBeenCalledOnce();
-        expect(onDone).toHaveBeenCalledOnce();
     });
 
     it('reads a dropped file in place', async () => {
@@ -268,8 +269,8 @@ describe('FileLoader', () => {
         expect(container.querySelector('[data-testid="workbook-import-step-results"]')?.textContent).toContain('2 of 2');
 
         await act(async () => finish('imported-workbook'));
-        // All results are in the workbook, it opens right away
-        expect(state.navigate).toHaveBeenCalledOnce();
+        // All results are in the workbook, it opens once the commit resolved
+        await vi.waitFor(() => expect(state.navigate).toHaveBeenCalledOnce());
     });
 
     it('keeps the card open when query results were not added', async () => {

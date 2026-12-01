@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as core from '@akohn/dashql';
 
 import { useHyperLinks } from './hyper_links.js';
+import type { RouteContext } from './router.js';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 
 import { getHyperLinkTabState } from '../connections/hyper/hyper_link.js';
@@ -33,6 +34,7 @@ describe('following Hyper links', () => {
     let connections!: ReadonlyMap<string, ConnectionState>;
     let workbooks!: ReadonlyMap<string, WorkbookScripts>;
     let pathname = '/';
+    let routeContext: RouteContext | null = null;
     let markOpened!: () => void;
     let confirm: ReturnType<typeof vi.fn>;
 
@@ -43,7 +45,9 @@ describe('following Hyper links', () => {
         listener = usePlatformEventListener();
         connections = useConnections();
         workbooks = useWorkbooks();
-        pathname = useLocation().pathname;
+        const location = useLocation();
+        pathname = location.pathname;
+        routeContext = location.state as RouteContext | null;
         return null;
     }
 
@@ -102,6 +106,8 @@ describe('following Hyper links', () => {
             .map(([workbookId]) => workbookId);
         expect(workbookIds.length).toBe(1);
         expect(workbooks.get(workbookIds[0])!.ephemeral).toBe(true);
+        // The router opens the greeter in a transition, at the root
+        await waitForRender(() => expect(routeContext?.workbookId).toBe(workbookIds[0]));
         expect(pathname).toBe('/');
         // A loopback link needs no confirmation
         expect(confirm).not.toHaveBeenCalled();
@@ -124,10 +130,15 @@ describe('following Hyper links', () => {
         confirm.mockReturnValue(true);
         await receive(REMOTE_LINK, () => expect(workbooks.size).toBe(1));
         expect(linkConnections().map(connection => connection.params)).toMatchObject([{ hyper: { endpoint: REMOTE_LINK.endpoint } }]);
+        // The router opens the greeter in a transition, a link follows the workbook that the route shows
+        const [connection] = linkConnections();
+        const [greeterId] = [...workbooks.entries()]
+            .filter(([, scripts]) => scripts.connectionIds.includes(connection.connectionId))
+            .map(([workbookId]) => workbookId);
+        await waitForRender(() => expect(routeContext?.workbookId).toBe(greeterId));
         const workbookPathname = pathname;
 
         // A link to another port may reuse the connection of the earlier link, which then moves to the new endpoint
-        const [connection] = linkConnections();
         confirm.mockClear();
         await receive(MOVED_LINK, () => expect(getHyperLinkTabState().tokens[connection.connectionId]).toBe('moved'));
         expect(confirm.mock.calls.map(call => call[0])).toEqual([

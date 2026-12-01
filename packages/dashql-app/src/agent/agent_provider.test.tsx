@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
@@ -181,6 +181,6 @@ describe('the agents of the desktop app', () => {
         expect(bridge.ask).toHaveBeenCalledOnce();
         // A refused question fails its own turn
         await act(async () => refuse(new Error('Codex is not installed')));
-        expect(session?.turns.map(turn => [turn.question, turn.status, turn.error])).toEqual([['q1', null, 'Codex is not installed']]);
+        await waitForRender(() => expect(session?.turns.map(turn => [turn.question, turn.status, turn.error])).toEqual([['q1', null, 'Codex is not installed']]));
     });
 });

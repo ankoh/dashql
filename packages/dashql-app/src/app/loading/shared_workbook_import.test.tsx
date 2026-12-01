@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -83,9 +83,9 @@ describe('the import of a shared workbook', () => {
             act(() => renderWith('hidden'));
             act(() => renderWith('visible'));
             await vi.waitFor(() => expect(signals).toHaveLength(1));
-            await new Promise(resolve => setTimeout(resolve, 10));
+            // The load sets the state of the card in the effect that consumes the link, a later render shows it
+            await waitForRender(() => expect(showsCard).toBe(true));
             expect(signals[0].aborted).toBe(false);
-            expect(showsCard).toBe(true);
             act(() => root.unmount());
             await vi.waitFor(() => expect(signals[0].aborted).toBe(true));
         } finally {
