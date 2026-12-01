@@ -2,9 +2,9 @@
 
 use arrow_array::RecordBatch;
 
-use super::columns::{batches_with_rows, Integers, Strings};
+use super::information_schema::catalog_tables_of_columns;
 use super::sql::{quote_identifier, relation_filter};
-use super::tables::{catalog_tables_of_schema, CatalogTable, ColumnMetadata, Groups, SchemaTables};
+use super::tables::CatalogTable;
 use super::{CatalogLoadError, CatalogQuery};
 use crate::connections::RelationName;
 use crate::query::QueryType;
@@ -70,33 +70,5 @@ pub fn catalog_tables_from_pg_attribute(
     batches: &[RecordBatch],
     database_name: &str,
 ) -> Result<Vec<CatalogTable>, CatalogLoadError> {
-    let mut schemas: Groups<String, SchemaTables> = Groups::new();
-    for batch in batches_with_rows(batches) {
-        let table_schemas = Strings::of(batch, "table_schema")?;
-        let table_names = Strings::of(batch, "table_name")?;
-        let column_names = Strings::of(batch, "column_name")?;
-        let ordinal_positions = Integers::of(batch, "ordinal_position")?;
-        let data_types = Strings::of(batch, "data_type")?;
-        for row in 0..batch.num_rows() {
-            let (Some(schema), Some(table), Some(column)) =
-                (table_schemas.get(row), table_names.get(row), column_names.get(row))
-            else {
-                continue;
-            };
-            if schema.is_empty() || table.is_empty() || column.is_empty() {
-                continue;
-            }
-            let columns = schemas.entry(&schema.to_string()).entry(&table.to_string());
-            columns.push(ColumnMetadata {
-                name: column.to_string(),
-                ordinal_position: ordinal_positions.get(row).unwrap_or(columns.len() as i64),
-                data_type: data_types.get(row).map(str::to_string),
-            });
-        }
-    }
-    let mut tables = Vec::new();
-    for (schema, schema_tables) in schemas.into_entries() {
-        tables.extend(catalog_tables_of_schema(database_name, &schema, schema_tables.into_entries()));
-    }
-    Ok(tables)
+    catalog_tables_of_columns(batches, Some(database_name))
 }

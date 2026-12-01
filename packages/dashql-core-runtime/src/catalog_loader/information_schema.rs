@@ -88,17 +88,28 @@ pub fn relation_scopes(relations: &[RelationName]) -> Vec<InformationSchemaScope
 /// The tables of the rows of the `information_schema`, grouped by catalog, schema and table. Rows without a name are
 /// skipped.
 pub fn catalog_tables_from_information_schema(batches: &[RecordBatch]) -> Result<Vec<CatalogTable>, CatalogLoadError> {
+    catalog_tables_of_columns(batches, None)
+}
+
+/// The tables of rows of columns (`table_schema`, `table_name`, `column_name`, `ordinal_position` and `data_type`),
+/// grouped by catalog, schema and table. The catalog of a row is its `table_catalog`, or the database of all rows.
+/// Rows without a name are skipped.
+pub(crate) fn catalog_tables_of_columns(
+    batches: &[RecordBatch],
+    database_name: Option<&str>,
+) -> Result<Vec<CatalogTable>, CatalogLoadError> {
     let mut catalogs: Groups<String, Groups<String, SchemaTables>> = Groups::new();
     for batch in batches_with_rows(batches) {
-        let table_catalogs = Strings::of(batch, "table_catalog")?;
+        let table_catalogs = if database_name.is_none() { Some(Strings::of(batch, "table_catalog")?) } else { None };
         let table_schemas = Strings::of(batch, "table_schema")?;
         let table_names = Strings::of(batch, "table_name")?;
         let column_names = Strings::of(batch, "column_name")?;
         let ordinal_positions = Integers::of(batch, "ordinal_position")?;
         let data_types = Strings::of(batch, "data_type")?;
         for row in 0..batch.num_rows() {
+            let catalog = table_catalogs.as_ref().map_or(database_name, |catalogs| catalogs.get(row));
             let (Some(catalog), Some(schema), Some(table), Some(column)) =
-                (table_catalogs.get(row), table_schemas.get(row), table_names.get(row), column_names.get(row))
+                (catalog, table_schemas.get(row), table_names.get(row), column_names.get(row))
             else {
                 continue;
             };
