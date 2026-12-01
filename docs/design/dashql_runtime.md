@@ -563,8 +563,10 @@ Hyper with `startNodeHyperEngine` and passes them in the options of the runtime.
   `useNodeRoot` of `platform/node/node_hyperdb.ts` hands the modules that keep files `NodeDirectoryHandle`s over
   `node:fs` (`platform/node/node_directory_handle.ts`) through `setOPFSRootProvider`, and the Node build of
   `hyperdb-wasm` mounts the root at `/mnt/fs` like OPFS. Instance folders are held by a pid file in Node
-  (`node_instance_locks.ts`) and by a Web Lock in the browser. Where Node has no Web Locks, `node_locks.ts` stands in
-  with locks of the process: a root that two processes use at once is not protected.
+  (`node_instance_locks.ts`) and by a Web Lock in the browser. The Web Locks of Node (`navigator.locks`, Node 24.5
+  and later) hold within one process: a root that two processes use at once is not protected. Only the setup of the
+  tests in Node installs `node_locks.ts`, locks of the process with the same reach, where `navigator.locks` is
+  missing.
 - **The embedded Hyper in Node.** `hyperdb-wasm` is a wasm32 build with a shared 32-bit memory and Wasm exceptions
   with `exnref`; up to 0.0.27499 it was a wasm64 build with 64-bit memory and tables, which JavaScriptCore can't run.
   Node 24.15 and later run it without flags; earlier Node 24 releases need exnref, which `checkWasmFeatures` of
