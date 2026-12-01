@@ -100,11 +100,13 @@ whether a cancel stops the run of the workbook or the query of a script, is a co
    thin container: hand the component a fake model instead, and keep `dependencies` for heavy leaf parts that a test
    can't run, e.g. the embedding of Vega or the layout of a plan. Test a new operation of a model on a runtime, e.g. `models/script_model.test.tsx` of
    `@akohn/dashql-react` with `createTestRuntime` of `@akohn/dashql/runtime/testing/test_runtime`.
-   Render with `act` of `@akohn/dashql-react/testing/react_act`: the async `act` returns once React has committed
-   every update and run every effect that it scheduled, the sync one renders only the updates of its callback. Work
-   outside React (a promise, a timer, a worker, Hyper) needs `waitForRender(() => expect(...))`, or `vi.waitFor` (10s
-   by default) for a condition that isn't rendered. Unmount the roots and remove their containers in the test: a file
-   that leaves elements in the body fails.
+   Render with `act` of `@akohn/dashql-react/testing/react_act`: sync or async, it renders only the sync lane, the
+   updates of its callback and of the discrete events it dispatches (click, input, keydown), and the effects of that
+   commit. Everything else renders later, in a task of React: an update after an await (also inside an async `act`),
+   the update of an effect, a transition, a continuous event, and work outside React (a promise, a timer, a worker,
+   Hyper). Check it with `waitForRender(() => expect(...))` on a state that the old render can't satisfy, or
+   `vi.waitFor` (10s by default) for a condition that isn't rendered. Unmount the roots and remove their containers in
+   the test: a file that leaves elements in the body fails.
 5. **Connect it** in the parent: the parent resolves the model with the hook and renders the slots, e.g.
    `ScriptFeedRow` of `workbook/feed/workbook_feed_row.tsx`. A container that would only resolve a model and pass it
    on is no container: the parent uses the component directly.
