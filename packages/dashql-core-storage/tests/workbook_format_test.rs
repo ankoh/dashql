@@ -814,6 +814,21 @@ fn prepares_the_write_of_a_bundle() {
 }
 
 #[test]
+fn reads_the_files_of_a_stored_bundle_in_natural_order() {
+    let data = |name: &str| DataFileData { name: name.into(), bytes: vec![1] };
+    let bundle: WorkbookBundle<Vec<u8>> = read_workbook_bundle(
+        &test_workbook(json!({})),
+        vec![ScriptData::new("10_b.sql", "SELECT 10"), ScriptData::new("2_a.sql", "SELECT 2")],
+        vec![],
+        vec![data("q10.parquet"), data("Q2.parquet")],
+    );
+    let scripts: Vec<&str> = bundle.scripts.iter().map(|script| script.name.as_str()).collect();
+    assert_eq!(scripts, ["2_a.sql", "10_b.sql"]);
+    let files: Vec<&str> = bundle.data.iter().map(|file| file.name.as_str()).collect();
+    assert_eq!(files, ["Q2.parquet", "q10.parquet"]);
+}
+
+#[test]
 fn seeds_only_connections_without_a_catalog() {
     let catalog = WorkbookBundleCatalog {
         connection_id: TEST_CONNECTION_ID.into(),

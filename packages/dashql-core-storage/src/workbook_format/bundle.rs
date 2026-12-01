@@ -10,6 +10,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use dashql_core::error::{Error, Result};
+use dashql_core_runtime::natural::sort_naturally;
 use dashql_parser::parser::parse;
 use dashql_parser::scanner::scan;
 
@@ -135,13 +136,16 @@ pub fn assemble_workbook_bundle<B>(
 }
 
 /// The bundle of a stored workbook: its workbook file with sanitized file lists, its scripts, the catalogs of its
-/// connections (when an export asks for them) and its attachments
+/// connections (when an export asks for them) and its attachments. The storage lists the files in any order, the
+/// scripts and the attachments of the bundle are in natural order.
 pub fn read_workbook_bundle<B>(
     stored: &WorkbookData,
-    scripts: Vec<ScriptData>,
+    mut scripts: Vec<ScriptData>,
     catalogs: Vec<WorkbookBundleCatalog>,
-    data: Vec<DataFileData<B>>,
+    mut data: Vec<DataFileData<B>>,
 ) -> WorkbookBundle<B> {
+    sort_naturally(&mut scripts, |script| script.name.as_str());
+    sort_naturally(&mut data, |file| file.name.as_str());
     let (workbook, _) = with_sanitized_files(stored);
     assemble_workbook_bundle(workbook, catalogs, scripts, data)
 }

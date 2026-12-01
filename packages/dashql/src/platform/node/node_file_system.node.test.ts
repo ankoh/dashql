@@ -46,9 +46,9 @@ describe('a workbook folder on the file system of Node', () => {
 
         const reader = new NativeStorageBackend(dir, NODE_FILE_SYSTEM, dql);
         expect(await reader.loadWorkbook(TEST_WORKBOOK_ID)).toEqual(testWorkbook());
-        expect(await reader.loadScripts(TEST_WORKBOOK_ID)).toEqual([
-            { name: '2_second.sql', sql: 'select 2' },
+        expect((await reader.loadScripts(TEST_WORKBOOK_ID)).sort((a, b) => a.name.localeCompare(b.name))).toEqual([
             { name: '10_tenth.sql', sql: 'select 10' },
+            { name: '2_second.sql', sql: 'select 2' },
         ]);
     });
 

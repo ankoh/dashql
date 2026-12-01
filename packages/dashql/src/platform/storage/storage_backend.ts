@@ -89,8 +89,8 @@ export interface StorageBackend {
     /// Write the `.gitignore` of the folder of a workbook
     saveGitignore?(workbookId: string, text: string): Promise<void>;
 
-    /// Load the workbook's flat, naturally ordered script files. The order of the feed is the order
-    /// of the scripts in the workbook file.
+    /// Load the workbook's flat script files, in any order: the core orders them. The order of the feed is the order of
+    /// the scripts in the workbook file.
     loadScripts(workbookId: string): Promise<ScriptData[]>;
     /// Save a workbook script
     saveScript(workbookId: string, scriptName: string, sql: string, expected?: ExpectedStamp): Promise<FileStamp | null | void>;

@@ -73,11 +73,6 @@ export class NativeStorageBackend implements StorageBackend {
         }
     }
 
-    /// Natural sort for strings with numeric components (e.g., "page-1" < "page-2" < "page-10")
-    private naturalSort(a: string, b: string): number {
-        return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-    }
-
     // ---- Registry-level operations (owned by OPFS; inert here) -------------------------------
 
     async listWorkbooks(): Promise<WorkbookEntry[]> {
@@ -155,7 +150,7 @@ export class NativeStorageBackend implements StorageBackend {
         // folder can be re-loaded later (and so we never destroy data the user put there).
     }
 
-    /// The script files of the folder in natural order. A folder in `scripts/`, the draft script of an older layout and
+    /// The script files of the folder. A folder in `scripts/`, the draft script of an older layout and
     /// other files are no scripts of the workbook, they are left alone.
     async loadScripts(_workbookId: string): Promise<ScriptData[]> {
         const scriptsDir = await this.abs(STORAGE_SCRIPTS_FOLDER);
@@ -171,7 +166,6 @@ export class NativeStorageBackend implements StorageBackend {
             const sql = await this.fs.readTextFile(await this.abs(`${STORAGE_SCRIPTS_FOLDER}/${entry.name}`));
             scripts.push({ name: entry.name, sql });
         }
-        scripts.sort((a, b) => this.naturalSort(a.name, b.name));
         return scripts;
     }
 
@@ -253,7 +247,7 @@ export class NativeStorageBackend implements StorageBackend {
                 if (stamp != null) files.push({ name: entry.name, sizeBytes: stamp.size, mtimeMs: stamp.mtimeMs });
             }
         }
-        return files.sort((a, b) => this.naturalSort(a.name, b.name));
+        return files;
     }
 
     async loadDataFile(_workbookId: string, name: string): Promise<Uint8Array> {

@@ -22,15 +22,16 @@ describe('NativeStorageBackend V2 flat storage', () => {
         await backend.initialize();
     });
 
-    it('round-trips manifest and naturally ordered flat scripts', async () => {
+    it('round-trips manifest and flat scripts', async () => {
         await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '10_last.sql', 'SELECT 10');
         await backend.saveScript(TEST_WORKBOOK_ID, '2_first.sql', 'SELECT 2');
 
         expect(await backend.loadWorkbook(TEST_WORKBOOK_ID)).toEqual(testWorkbook());
-        expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([
-            { name: '2_first.sql', sql: 'SELECT 2' },
+        // The storage lists the scripts in any order, the core orders them
+        expect((await backend.loadScripts(TEST_WORKBOOK_ID)).sort((a, b) => a.name.localeCompare(b.name))).toEqual([
             { name: '10_last.sql', sql: 'SELECT 10' },
+            { name: '2_first.sql', sql: 'SELECT 2' },
         ]);
         // The order lives in the workbook file, the backend writes no index
         expect(fsStore.files.has(`${DIR}/dashql-session-index.json`)).toBe(false);
@@ -83,12 +84,13 @@ describe('NativeStorageBackend V2 flat storage', () => {
         await backend.deleteWorkbook(TEST_WORKBOOK_ID);
         expect(fsStore.files).toEqual(before);
     });
-    it('preserves binary data through CRUD and lists naturally sorted names', async () => {
+    it('preserves binary data through CRUD and lists the attachments', async () => {
         const bytes = new Uint8Array([0, 255, 128, 195, 40]);
         await backend.saveDataFile(TEST_WORKBOOK_ID, '10_payload.parquet', bytes);
         await backend.saveDataFile(TEST_WORKBOOK_ID, '2_payload.parquet', new Uint8Array());
-        expect((await backend.listDataFiles(TEST_WORKBOOK_ID)).map(({ name, sizeBytes }) => ({ name, sizeBytes }))).toEqual([
-            { name: '2_payload.parquet', sizeBytes: 0 }, { name: '10_payload.parquet', sizeBytes: 5 },
+        expect((await backend.listDataFiles(TEST_WORKBOOK_ID)).map(({ name, sizeBytes }) => ({ name, sizeBytes }))
+            .sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+            { name: '10_payload.parquet', sizeBytes: 5 }, { name: '2_payload.parquet', sizeBytes: 0 },
         ]);
         await backend.renameDataFile(TEST_WORKBOOK_ID, '10_payload.parquet', '1_renamed.parquet');
         expect(await backend.loadDataFile(TEST_WORKBOOK_ID, '1_renamed.parquet')).toEqual(bytes);

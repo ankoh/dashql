@@ -28,9 +28,10 @@ describe('OPFSStorageBackend V2 flat storage', () => {
         await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '10_last.sql', 'SELECT 10');
         await backend.saveScript(TEST_WORKBOOK_ID, '2_first.sql', 'SELECT 2');
-        expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([
-            { name: '2_first.sql', sql: 'SELECT 2' },
+        // The storage lists the scripts in any order, the core orders them
+        expect((await backend.loadScripts(TEST_WORKBOOK_ID)).sort((a, b) => a.name.localeCompare(b.name))).toEqual([
             { name: '10_last.sql', sql: 'SELECT 10' },
+            { name: '2_first.sql', sql: 'SELECT 2' },
         ]);
         expect(files.has(`workbooks/${TEST_WORKBOOK_ID}/dashql-session-index.json`)).toBe(false);
         // A write of the workbook file leaves the workbook tree alone, the composite backend registers a new workbook

@@ -22,6 +22,7 @@ use dashql_core_runtime::connections::label::{connection_params_label_of_value, 
 use dashql_core_runtime::connections::sharing::descriptor_of_params;
 use dashql_core_runtime::handles::Handle;
 use dashql_core_runtime::host::{HostError, LogLevel};
+use dashql_core_runtime::natural::natural_compare;
 use dashql_core_runtime::workbook_run::result_key::UNMATCHED_RESULT_KEY;
 use dashql_core_runtime::workbook_run::ResultKey;
 use dashql_core_storage::storage::{HoldReason, WriteError, WriteOutcome, WriteTask};
@@ -1327,7 +1328,8 @@ impl Writer<'_> {
 
     /// Verify that the storage holds the scripts, the attachments (by their sizes) and the workbook file of a bundle
     async fn verify(&self, source: &WorkbookBundle<HostFile>, target: &str) -> Result<(), HostError> {
-        let by_name = |a: &str, b: &str| a.cmp(b);
+        // Both sides in the natural order of the names, the order of a stored bundle
+        let by_name = natural_compare;
         let sized = |data: &[DataFileData<HostFile>]| -> Vec<DataFileData<u64>> {
             let mut data: Vec<DataFileData<u64>> =
                 data.iter().map(|file| DataFileData { name: file.name.clone(), bytes: file.bytes.size }).collect();

@@ -104,11 +104,6 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         return `${STORAGE_WORKBOOKS_FOLDER}/${workbookId}`;
     }
 
-    /// Natural sort for strings with numeric components (e.g., "page-1" < "page-2" < "page-10")
-    private naturalSort(a: string, b: string): number {
-        return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-    }
-
     /// The workbooks of the workbook tree, in the order of the sidebar
     async listWorkbooks(): Promise<WorkbookEntry[]> {
         return flattenWorkbookTree(await this.loadWorkbookTree());
@@ -214,7 +209,6 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
                 scripts.push({ name, sql: await file.text() });
             }
         }
-        scripts.sort((a, b) => this.naturalSort(a.name, b.name));
         return scripts;
     }
 
@@ -289,7 +283,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
             const file = await (handle as FileSystemFileHandle).getFile();
             files.push({ name, sizeBytes: file.size, mtimeMs: file.lastModified });
         }
-        return files.sort((a, b) => this.naturalSort(a.name, b.name));
+        return files;
     }
 
     async loadDataFile(workbookId: string, name: string): Promise<Uint8Array> {
