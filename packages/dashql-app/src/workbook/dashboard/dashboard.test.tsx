@@ -12,7 +12,7 @@ import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_executi
 import { waitForRender } from '@akohn/dashql-react/testing/react_act';
 import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { DashboardCardDependencies } from './dashboard_card.js';
-import { Dashboard, revealScrollTop, type DashboardDependencies, type DashboardRevealRequest } from './dashboard.js';
+import { Dashboard, type DashboardDependencies, type DashboardRevealRequest } from './dashboard.js';
 import { DASHBOARD_COLLAPSED_WIDTH, DASHBOARD_GRID_GAP, DASHBOARD_ROW_HEIGHT } from './dashboard_layout.js';
 import { markdownTemplate } from './dashboard_source.js';
 import { queryModelOf, resultTableOf, WithResultTables } from '../../tests/result_tables.js';
@@ -237,17 +237,6 @@ describe('Dashboard', () => {
         } finally {
             globalThis.matchMedia = reducedMotion;
         }
-    });
-
-    it('scrolls as little as possible to show a card between the insets', () => {
-        // Shows already
-        expect(revealScrollTop(0, 500, 100, 100, 16, 80)).toBeNull();
-        // Below the space, its bottom ends above the inset at the bottom
-        expect(revealScrollTop(0, 500, 600, 100, 16, 80)).toBe(600 + 100 - 420);
-        // Above the space, its top ends below the inset at the top
-        expect(revealScrollTop(400, 500, 300, 100, 16, 80)).toBe(284);
-        // Higher than the space, its top shows
-        expect(revealScrollTop(0, 500, 600, 1000, 16, 80)).toBe(584);
     });
 
     it('shows an empty state without scripts', () => {

@@ -35,7 +35,8 @@ import { useLastFocusedEditor } from '../editor/editor_focus.js';
 import { DashQLProcessorPlugin, type DashQLParameterClick } from '../editor/dashql_processor.js';
 import { type KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
 import { useStorageReader } from '../../storage/storage_provider.js';
-import { FEED_GAP, revealScrollOffset, useWorkbookFeedLayout } from './workbook_feed_layout.js';
+import { FEED_GAP, REVEAL_MARGIN, useWorkbookFeedLayout } from './workbook_feed_layout.js';
+import { revealShift } from '../../utils/reveal.js';
 import { ScriptFeedRow, type ScriptFeedRowProps } from './workbook_feed_row.js';
 import type { ScriptFeedCommands } from './script_card.js';
 import { getKeywordCase } from '../scripts/script_format.js';
@@ -444,8 +445,11 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
                 top = cardTop + result.getBoundingClientRect().top - item.getBoundingClientRect().top;
             }
         }
-        const offset = revealScrollOffset(top, bottom, element.scrollTop, viewportHeight);
-        if (offset != null) element.scrollTo({ top: offset });
+        // The span keeps a margin, but none above the start of the list. A span taller than the viewport shows its
+        // start, the agent's script reads from the top. A shift below a pixel is rounding.
+        const spanTop = Math.max(0, top - REVEAL_MARGIN);
+        const shift = revealShift(spanTop, bottom + REVEAL_MARGIN - spanTop, element.scrollTop, element.scrollTop + viewportHeight);
+        if (Math.abs(shift) >= 1) element.scrollTo({ top: element.scrollTop - shift });
     }, [entries, feedListRef, getEntrySpan, bottomInset]);
 
     // The feed follows the agent of a session to the scripts it edits and runs for a question, also while the agent

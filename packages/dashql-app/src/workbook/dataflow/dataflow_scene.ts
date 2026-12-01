@@ -1,6 +1,7 @@
 import type * as core from '@akohn/dashql';
 
 import { DataflowEdgeKind, type DataflowGraph, type DataflowInput, type DataflowPort, type DataflowScript, type DataflowStatement } from './dataflow_graph.js';
+import { revealShift } from '../../utils/reveal.js';
 
 /// The space between an edge inside a box and the left border of the box, per statement that it spans
 const INTERNAL_EDGE_GUTTER = 3;
@@ -553,14 +554,6 @@ export function fitDataflowScene(bounds: Rect, viewportWidth: number, viewportHe
     const x = Math.max(padding, (viewportWidth - bounds.width * scale) / 2) - bounds.x * scale;
     const y = Math.max(padding, (viewportHeight - bounds.height * scale) / 2) - bounds.y * scale;
     return { x, y, scale };
-}
-
-/// The shift along one axis that moves a span into the space between `low` and `high`, as little as possible. A span
-/// larger than the space shows its start.
-function revealShift(start: number, size: number, low: number, high: number): number {
-    if (start >= low && start + size <= high) return 0;
-    if (start < low || size > high - low) return low - start;
-    return high - (start + size);
 }
 
 /// The translation of the canvas that shows a box in the viewport at the same scale, moving the canvas as little as

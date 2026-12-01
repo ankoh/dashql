@@ -33,6 +33,7 @@ import * as styles from './dashboard.module.css';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { DashboardArrange, type DashboardArrangeChange } from './dashboard_arrange.js';
+import { revealShift } from '../../utils/reveal.js';
 
 const GRID_GAP = DASHBOARD_GRID_GAP;
 
@@ -95,17 +96,6 @@ export interface DashboardRevealRequest {
 
 /// The space above the cards that a revealed card keeps
 const REVEAL_TOP_INSET = 16;
-
-/// The scroll position that shows an item of a scrolled list between the insets, moving as little as possible, or null
-/// when the item shows already. An item higher than the space shows its top. `itemTop` counts from the top of the
-/// scrolled content.
-export function revealScrollTop(scrollTop: number, viewportHeight: number, itemTop: number, itemHeight: number, insetTop: number, insetBottom: number): number | null {
-    const low = scrollTop + insetTop;
-    const high = scrollTop + viewportHeight - insetBottom;
-    if (itemTop >= low && itemTop + itemHeight <= high) return null;
-    if (itemTop < low || itemHeight > high - low) return itemTop - insetTop;
-    return itemTop + itemHeight - (viewportHeight - insetBottom);
-}
 
 /// Every script of the workbook is a card, in the order of the workbook
 function readScripts(workbookScripts: WorkbookScripts, scripts: ScriptDataMap): ScriptData[] {
@@ -304,10 +294,11 @@ export function Dashboard(props: Props): React.ReactElement {
         const scrollRect = scroll.getBoundingClientRect();
         const cardRect = card.getBoundingClientRect();
         const insetBottom = Number.parseFloat(getComputedStyle(scroll).paddingBottom) || 0;
-        const top = revealScrollTop(scroll.scrollTop, scroll.clientHeight, cardRect.top - scrollRect.top + scroll.scrollTop, cardRect.height, REVEAL_TOP_INSET, insetBottom);
-        if (top == null) return;
+        // The card shows between the insets, moving as little as possible. A card higher than the space shows its top.
+        const shift = revealShift(cardRect.top - scrollRect.top, cardRect.height, REVEAL_TOP_INSET, scroll.clientHeight - insetBottom);
+        if (shift === 0) return;
         const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-        scroll.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
+        scroll.scrollTo({ top: scroll.scrollTop - shift, behavior: reducedMotion ? 'auto' : 'smooth' });
     }, [revealRequest, layout]);
 
     const placementById = new Map(layout.map(item => [item.id, item]));

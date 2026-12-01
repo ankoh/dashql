@@ -159,16 +159,6 @@ export class FeedRowHeightCache {
 /// The space kept around a revealed script
 export const REVEAL_MARGIN = 16;
 
-/// The scroll offset that brings a span of the list into view, null if it is in view already.
-/// A span taller than the viewport shows its start, the agent's script reads from the top.
-export function revealScrollOffset(spanTop: number, spanBottom: number, scrollTop: number, viewportHeight: number): number | null {
-    const top = Math.max(0, spanTop - REVEAL_MARGIN);
-    const bottom = spanBottom + REVEAL_MARGIN;
-    if (top >= scrollTop && bottom <= scrollTop + viewportHeight) return null;
-    const target = bottom - top > viewportHeight || top < scrollTop ? top : bottom - viewportHeight;
-    return Math.abs(target - scrollTop) < 1 ? null : target;
-}
-
 /// The layout of the feed. `bottomInset` is the height of the prompt that floats over the bottom of the feed, `topInset`
 /// the height of the inputs above the first script.
 export function useWorkbookFeedLayout(entries: FeedLayoutEntry[], bottomInset = 0, topInset = 0) {

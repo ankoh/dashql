@@ -6,8 +6,6 @@ import {
     FEED_LABEL_GAP as LABEL_GAP,
     FEED_TOP_PADDING as TOP,
     FeedRowHeightCache,
-    REVEAL_MARGIN,
-    revealScrollOffset,
 } from './workbook_feed_layout.js';
 
 describe('FeedRowHeightCache', () => {
@@ -166,24 +164,5 @@ describe('FeedRowHeightCache', () => {
         expect([0, 1, 2].map(index => heights.getRowOffset(index))).toEqual([0, first, first + second]);
         expect(heights.getEntrySpan(0)).toEqual([TOP, TOP + 137]);
         expect(heights.getEntrySpan(1)).toEqual([first, first + 202 + 15]);
-    });
-});
-
-describe('revealScrollOffset', () => {
-    it('keeps a span that is in view', () => {
-        expect(revealScrollOffset(100, 200, 50, 300)).toBeNull();
-    });
-
-    it('scrolls up to a span above the viewport', () => {
-        expect(revealScrollOffset(100, 200, 400, 300)).toBe(100 - REVEAL_MARGIN);
-    });
-
-    it('scrolls a span below the viewport just above the composer', () => {
-        expect(revealScrollOffset(500, 600, 0, 300)).toBe(600 + REVEAL_MARGIN - 300);
-    });
-
-    it('shows the start of a span taller than the viewport', () => {
-        expect(revealScrollOffset(500, 1200, 0, 300)).toBe(500 - REVEAL_MARGIN);
-        expect(revealScrollOffset(500, 1200, 500 - REVEAL_MARGIN, 300)).toBeNull();
     });
 });
