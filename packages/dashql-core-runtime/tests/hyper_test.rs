@@ -1081,7 +1081,7 @@ fn the_cloud_databases_of_the_embedded_hyper() {
     assert_eq!(options.default_database, None);
     assert_eq!(
         options.attached_databases,
-        vec![EmbeddedAttachedDatabase { path: "clouds/local.hyper".to_string(), alias: "dashql".to_string() }]
+        vec![CloudDatabase { path: "clouds/local.hyper".to_string(), alias: "dashql".to_string() }]
     );
     let options = embedded_session_options(None).unwrap();
     assert_eq!(options.default_database.as_deref(), Some("hyper"));
