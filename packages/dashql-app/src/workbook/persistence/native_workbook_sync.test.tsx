@@ -494,10 +494,12 @@ describe('NativeWorkbookSync', () => {
             await seedFolder();
             await renderApp();
             const stamp = vi.spyOn(backend.nativeWorkbookFolder(WORKBOOK_ID)!, 'stampFolder');
+            const check = vi.spyOn(api.runtime, 'checkWorkbookFolders');
             act(() => root!.unmount());
             root = null;
+            // A focus asks the runtime for the check right away, the stamp of the folder follows from it
             window.dispatchEvent(new Event('focus'));
-            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(check).not.toHaveBeenCalled();
             expect(stamp).not.toHaveBeenCalled();
         });
     });

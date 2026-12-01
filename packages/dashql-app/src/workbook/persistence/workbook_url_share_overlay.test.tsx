@@ -17,7 +17,7 @@ import { EmbeddedDatabaseProvider } from '../../host/embedded_database_provider.
 import { DashQLCoreProvider } from '../../host/core_provider.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import * as core from '@akohn/dashql';
-import type { Runtime } from '@akohn/dashql/runtime';
+import { Runtime } from '@akohn/dashql/runtime';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { addTestConnections } from '../../tests/test_connections.js';
 
@@ -146,8 +146,10 @@ describe('WorkbookURLShareOverlay', () => {
     });
 
     it('shares nothing for an unknown workbook or a closed overlay', async () => {
+        const exportLink = vi.spyOn(Runtime.prototype, 'exportLink');
         await render({ workbookId: 'unknown' });
-        await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+        // The overlay asks for the link in an effect of its render, without a workbook it asks for none
+        expect(exportLink).not.toHaveBeenCalled();
         expect(urlInput()!.value).toBe('');
         expect(copyButton().disabled).toBe(true);
         expect(document.body.textContent).toContain('0 characters');

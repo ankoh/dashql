@@ -1,7 +1,7 @@
 import * as arrow from 'apache-arrow';
 import * as dashql from '@akohn/dashql';
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { EditorView } from '@codemirror/view';
@@ -511,10 +511,10 @@ describe('WorkbookShellPage', () => {
             await act(async () => { await submit.mock.results[0]?.value; });
             expect(promptText()).toBe('');
             press('Enter');
-            await new Promise(resolve => setTimeout(resolve, 50));
-            expect(execute).not.toHaveBeenCalled();
             run('select 42 as answer;');
+            // The shell runs its lines in order, the empty line ran nothing before the query
             await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+            expect((execute.mock.calls[0] as [string, { query: string }])[1].query).toContain('select 42 as answer');
         });
     });
 
@@ -578,13 +578,15 @@ describe('WorkbookShellPage', () => {
             await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
             render({ workbookName: 'Renamed workbook', ordinal: 1 });
-            await new Promise(resolve => setTimeout(resolve, 200));
-            expect(created).toHaveLength(1);
+            // The page asks for a new shell in an effect of the render, the names ask for none
+            expect(DashQLShell.create).toHaveBeenCalledTimes(1);
             expect(destroyed.has(created[0])).toBe(false);
 
             finish(tableFromArrays({ answer: [42] }));
             await vi.waitFor(() => expect(screen()).toContain('1 row'));
             expect(cancel).not.toHaveBeenCalled();
+            expect(created).toHaveLength(1);
+            expect(destroyed.has(created[0])).toBe(false);
         });
 
         it('takes the prompt of a new ordinal with the next shell', async () => {
@@ -650,8 +652,8 @@ describe('WorkbookShellPage', () => {
             await open();
             await vi.waitFor(() => expect(document.activeElement).toBe(input()));
             input()!.blur();
+            // The page focuses the prompt in an effect of the render
             render({ active: false });
-            await new Promise(resolve => setTimeout(resolve, 50));
             expect(document.activeElement).not.toBe(input());
             render({ active: true });
             await vi.waitFor(() => expect(document.activeElement).toBe(input()));
@@ -662,7 +664,9 @@ describe('WorkbookShellPage', () => {
             document.body.appendChild(outside);
             outside.focus();
             await open([createConnection(MAIN)], { active: false });
-            await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 50)));
+            // The prompt would take the focus in an effect of the render that mounts its editor, the label of the
+            // input is set in another effect of that render
+            await waitForRender(() => expect(input()?.getAttribute('aria-label')).toBe(`${page()!.getAttribute('aria-label')} input`));
             expect(document.activeElement).toBe(outside);
             outside.remove();
         });
