@@ -980,6 +980,22 @@ fn hyper_connects_the_channel_of_its_protocol() {
 }
 
 #[test]
+fn hyper_without_a_protocol_connects_the_embedded_hyper_and_is_online() {
+    let host = Rc::new(FakeHost::default());
+    let mut params = hyper_params("WASM");
+    params.remove("protocol");
+    block_on(setup_hyper(host.clone(), params, CancellationToken::new())).unwrap();
+    assert_eq!(host.hyper_channels.borrow()[0].kind, HyperChannelKind::Embedded);
+    let mut connection = ConnectionState::from_params("c", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
+    let ready = HyperAction::ChannelReady {
+        channel: ConnectionChannel::Host(9),
+        params: host.params("hyper:HYPER_CHANNEL_READY"),
+    };
+    connection.apply(ConnectionAction::Hyper(ready), 0.0).unwrap();
+    assert_eq!(connection.health(), ConnectionHealth::Online);
+}
+
+#[test]
 fn hyper_over_http_is_a_channel_of_the_connection_with_the_metadata_as_headers() {
     let host = Rc::new(FakeHost::default());
     block_on(setup_hyper(host.clone(), hyper_params("V3_HTTP"), CancellationToken::new())).unwrap();

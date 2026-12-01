@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::channel::attached_databases;
+use super::channel::{attached_databases, HyperProtocol};
 use crate::connections::{ConnectionParams, ConnectorType, JsonObject};
 
 /// The OPFS folder of the databases that the embedded Hyper attaches, next to the instance folders and never cleaned
@@ -21,7 +21,7 @@ pub const LOCAL_CLOUD_DATABASE_ALIAS: &str = "dashql";
 pub fn local_cloud_params() -> ConnectionParams {
     let database = serde_json::json!({ "path": LOCAL_CLOUD_DATABASE_PATH, "alias": LOCAL_CLOUD_DATABASE_ALIAS });
     let mut params = JsonObject::new();
-    params.insert("protocol".into(), Value::String("WASM".into()));
+    params.insert("protocol".into(), Value::String(HyperProtocol::Wasm.name().into()));
     params.insert("attachedDatabases".into(), Value::Array(vec![database]));
     ConnectionParams::new(ConnectorType::Hyper, params)
 }
@@ -39,13 +39,9 @@ pub struct CloudDatabase {
 /// is a connection of its own, not the embedded Hyper of the app. The embedded Hyper ignores its other attached
 /// databases.
 pub fn embedded_cloud_databases(hyper: Option<&JsonObject>) -> Vec<CloudDatabase> {
-    let Some(hyper) = hyper else {
+    let Some(hyper) = hyper.filter(|hyper| HyperProtocol::of_params(Some(hyper)) == HyperProtocol::Wasm) else {
         return Vec::new();
     };
-    let protocol = hyper.get("protocol").filter(|protocol| !protocol.is_null());
-    if protocol.is_some_and(|protocol| protocol.as_str() != Some("WASM")) {
-        return Vec::new();
-    }
     let prefix = format!("{HYPER_CLOUDS_DIRECTORY}/");
     attached_databases(hyper)
         .into_iter()

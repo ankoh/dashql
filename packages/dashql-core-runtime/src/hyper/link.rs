@@ -6,6 +6,7 @@
 
 use serde_json::{json, Value};
 
+use super::channel::HyperProtocol;
 use crate::connections::{ConnectionParams, ConnectionState, ConnectorType, JsonObject};
 use crate::http::Url;
 
@@ -53,7 +54,7 @@ pub fn hyper_link_confirmation(target: &HyperLinkTarget) -> Option<String> {
 /// The params of the channel to the Hyper of a link: its HTTP API with the token of the link
 pub fn hyper_link_channel_params(params: &JsonObject, token: &str) -> JsonObject {
     let mut channel = params.clone();
-    channel.insert("protocol".to_string(), json!("V3_HTTP"));
+    channel.insert("protocol".to_string(), json!(HyperProtocol::V3Http.name()));
     let mut metadata = JsonObject::new();
     metadata.insert("x-hyperdb-workload".to_string(), json!("dashql"));
     if let Some(Value::Object(own)) = params.get("metadata") {
@@ -69,13 +70,13 @@ pub fn hyper_link_channel_params(params: &JsonObject, token: &str) -> JsonObject
 /// Does a connection speak to the Hyper of a link?
 pub fn is_hyper_link_params(params: &ConnectionParams) -> bool {
     params.connector == ConnectorType::Hyper
-        && params.params.get("protocol").and_then(Value::as_str) == Some("V3_HTTP_LINK")
+        && HyperProtocol::of_params(Some(&params.params)) == HyperProtocol::V3HttpLink
 }
 
 /// The params of a new connection to the Hyper of a link, its token is never stored
 pub fn create_hyper_link_connection_params(endpoint: &str) -> ConnectionParams {
     let params = json!({
-        "protocol": "V3_HTTP_LINK",
+        "protocol": HyperProtocol::V3HttpLink.name(),
         "endpoint": endpoint,
         "tls": { "clientKeyPath": "", "clientCertPath": "", "caCertsPath": "" },
     });

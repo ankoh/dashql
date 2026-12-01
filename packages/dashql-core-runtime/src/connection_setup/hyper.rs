@@ -15,7 +15,7 @@ use crate::connections::{ConnectionAction, ConnectionChannel, DetailedError, Hyp
 use crate::host::LogLevel;
 use crate::http::CancellationToken;
 use crate::hyper::link::hyper_link_channel_params;
-use crate::hyper::{HyperChannelContext, HyperHttpChannel};
+use crate::hyper::{HyperChannelContext, HyperHttpChannel, HyperProtocol};
 
 /// The message of a link whose token the page doesn't hold
 pub const MISSING_LINK_TOKEN_MESSAGE: &str =
@@ -52,16 +52,15 @@ pub struct HyperChannelRequest {
 
 /// The channel of the params of a connection, the token of a link if the page holds one
 pub fn hyper_channel_request(params: &JsonObject, link_token: Option<&str>) -> Result<HyperChannelRequest, String> {
-    let protocol = params.get("protocol").and_then(Value::as_str).unwrap_or("");
-    match protocol {
-        "WASM" => Ok(HyperChannelRequest { kind: HyperChannelKind::Embedded, params: params.clone() }),
-        "V3_HTTP_LINK" => {
+    match HyperProtocol::of_params(Some(params)) {
+        HyperProtocol::Wasm => Ok(HyperChannelRequest { kind: HyperChannelKind::Embedded, params: params.clone() }),
+        HyperProtocol::V3HttpLink => {
             let token =
                 link_token.filter(|token| !token.is_empty()).ok_or_else(|| MISSING_LINK_TOKEN_MESSAGE.to_string())?;
             Ok(HyperChannelRequest { kind: HyperChannelKind::Http, params: hyper_link_channel_params(params, token) })
         }
-        "V3_HTTP" => Ok(HyperChannelRequest { kind: HyperChannelKind::Http, params: params.clone() }),
-        _ => Ok(HyperChannelRequest { kind: HyperChannelKind::Grpc, params: params.clone() }),
+        HyperProtocol::V3Http => Ok(HyperChannelRequest { kind: HyperChannelKind::Http, params: params.clone() }),
+        HyperProtocol::V3Grpc => Ok(HyperChannelRequest { kind: HyperChannelKind::Grpc, params: params.clone() }),
     }
 }
 

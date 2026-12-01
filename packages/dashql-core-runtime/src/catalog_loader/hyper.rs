@@ -10,7 +10,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use arrow_array::RecordBatch;
 use dashql_core::catalog::{Catalog, CatalogLayer};
-use serde_json::Value;
 
 use super::batch::{publish_prepared, CatalogBatch, CatalogBatchEntry, PreparedDescriptor};
 use super::columns::{batches_with_rows, row_count, Integers, Strings};
@@ -26,7 +25,7 @@ use super::{
     CatalogEntries, CatalogLoadError, CatalogQuery, ConnectorCatalogUpdate, ConnectorStep, Publication, QueryAnswer,
 };
 use crate::connections::{JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME};
-use crate::hyper::{attached_databases, AttachedDatabase};
+use crate::hyper::{attached_databases, AttachedDatabase, HyperProtocol};
 use crate::query::QueryType;
 use crate::salesforce::SalesforceConnectionParams;
 
@@ -224,8 +223,7 @@ impl HyperCatalogUpdate {
         relations: Option<Vec<RelationName>>,
         now: Timestamp,
     ) -> Self {
-        // Without a protocol the connection is the embedded Hyper
-        let live = !matches!(setup_params.get("protocol").and_then(Value::as_str), None | Some("WASM"));
+        let live = HyperProtocol::of_params(Some(setup_params)) != HyperProtocol::Wasm;
         Self::new(&attached_databases(setup_params), live, entries, relations, now)
     }
 

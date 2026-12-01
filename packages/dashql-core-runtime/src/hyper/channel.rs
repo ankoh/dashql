@@ -30,27 +30,18 @@ pub enum HyperProtocol {
 }
 
 impl HyperProtocol {
-    /// The protocol of its name, none for an unknown one
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "WASM" => Some(HyperProtocol::Wasm),
-            "V3_GRPC" => Some(HyperProtocol::V3Grpc),
-            "V3_HTTP" => Some(HyperProtocol::V3Http),
-            "V3_HTTP_LINK" => Some(HyperProtocol::V3HttpLink),
-            _ => None,
+    /// The protocol of the params of a Hyper connection: the embedded Hyper without one, gRPC for an unknown one, the
+    /// channel that the setup connects
+    pub fn of_params(params: Option<&JsonObject>) -> Self {
+        match params.and_then(|params| params.get("protocol")).and_then(Value::as_str) {
+            None | Some("WASM") => HyperProtocol::Wasm,
+            Some("V3_HTTP") => HyperProtocol::V3Http,
+            Some("V3_HTTP_LINK") => HyperProtocol::V3HttpLink,
+            Some(_) => HyperProtocol::V3Grpc,
         }
     }
 
-    /// The protocol of the params of a Hyper connection, the embedded Hyper without one
-    pub fn of_params(params: Option<&JsonObject>) -> Option<Self> {
-        match params.and_then(|params| params.get("protocol")) {
-            None | Some(Value::Null) => Some(HyperProtocol::Wasm),
-            Some(Value::String(name)) => Self::from_name(name),
-            Some(_) => None,
-        }
-    }
-
-    /// The name of the protocol
+    /// The name of the protocol in the params
     pub fn name(self) -> &'static str {
         match self {
             HyperProtocol::Wasm => "WASM",
@@ -58,11 +49,6 @@ impl HyperProtocol {
             HyperProtocol::V3Http => "V3_HTTP",
             HyperProtocol::V3HttpLink => "V3_HTTP_LINK",
         }
-    }
-
-    /// Does the module speak the protocol, or does a channel of the host?
-    pub fn is_http(self) -> bool {
-        matches!(self, HyperProtocol::V3Http | HyperProtocol::V3HttpLink)
     }
 }
 

@@ -11,6 +11,7 @@ use std::collections::HashSet;
 use super::params::string_field;
 use super::{ConnectionHealth, ConnectionState, ConnectorType};
 use crate::hyper::link::hyper_link_token_fingerprint;
+use crate::hyper::HyperProtocol;
 
 /// What the opening of a workbook does with a connection of it
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,10 +39,10 @@ impl OpenSetups {
     /// Consider a connection of a workbook that the app opens, with the token of the link that the tab holds for it
     pub fn consider(&mut self, connection: &ConnectionState, link_token: Option<&str>) -> OpenSetup {
         let params = connection.params();
-        let hyper = params.connector == ConnectorType::Hyper;
-        let protocol = if hyper { string_field(&params.params, "protocol") } else { None };
+        let protocol =
+            (params.connector == ConnectorType::Hyper).then(|| HyperProtocol::of_params(Some(&params.params)));
         // The connection to the Hyper of a link connects once per link, without the token of a link it waits for one
-        let linked = protocol == Some("V3_HTTP_LINK");
+        let linked = protocol == Some(HyperProtocol::V3HttpLink);
         let key = match (linked, link_token) {
             (true, None) => return OpenSetup::Skip,
             (true, Some(token)) => {
@@ -54,7 +55,9 @@ impl OpenSetups {
         if !self.considered.insert(key) {
             return OpenSetup::Skip;
         }
-        if connection.params_draft().is_some() || !hyper || (protocol != Some("WASM") && !linked) {
+        if connection.params_draft().is_some()
+            || !matches!(protocol, Some(HyperProtocol::Wasm | HyperProtocol::V3HttpLink))
+        {
             return OpenSetup::Skip;
         }
         match (connection.health(), linked) {

@@ -6,6 +6,7 @@
 use serde_json::Value;
 
 use crate::connections::{ConnectionParams, ConnectorType};
+use crate::hyper::HyperProtocol;
 use crate::names::{find_script_file, script_name_of};
 
 /// The scripts that a run reports
@@ -45,9 +46,9 @@ pub fn run_connection_label(params: &ConnectionParams) -> String {
     let endpoint = || params.params.get("endpoint").and_then(Value::as_str).unwrap_or("").to_string();
     match params.connector {
         ConnectorType::Trino => format!("trino {}", endpoint()),
-        ConnectorType::Hyper => match params.params.get("protocol").and_then(Value::as_str) {
-            Some("WASM") | None => "the embedded hyper".to_string(),
-            Some(_) => format!("hyper {}", endpoint()).trim().to_string(),
+        ConnectorType::Hyper => match HyperProtocol::of_params(Some(&params.params)) {
+            HyperProtocol::Wasm => "the embedded hyper".to_string(),
+            _ => format!("hyper {}", endpoint()).trim().to_string(),
         },
         ConnectorType::SalesforceDataCloud => "salesforce".to_string(),
         ConnectorType::Dbcom => "dbcom".to_string(),

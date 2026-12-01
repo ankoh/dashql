@@ -2,21 +2,17 @@
 
 use serde_json::Value;
 
-use super::params::string_field;
 use super::{ConnectionParams, ConnectionState, ConnectorType, SALESFORCE_CATALOG_DATABASE};
 use crate::hyper::local_cloud::{embedded_cloud_databases, LOCAL_CLOUD_DATABASE_ALIAS, LOCAL_CLOUD_DATABASE_PATH};
-
-/// The protocol of the setup params of a Hyper connection, the embedded Hyper without one
-fn hyper_protocol(connection: &ConnectionState) -> &str {
-    connection.details().setup_params.as_ref().and_then(|params| string_field(params, "protocol")).unwrap_or("WASM")
-}
+use crate::hyper::HyperProtocol;
 
 /// Is the connection the embedded Hyper of the app? A connection of the embedded Hyper that attaches a database of the
 /// clouds folder, the local cloud, is a connection of its own like one to a server.
 pub fn is_hyper_wasm_connection(connection: &ConnectionState) -> bool {
+    let setup_params = connection.details().setup_params.as_ref();
     connection.connector_type() == ConnectorType::Hyper
-        && hyper_protocol(connection) == "WASM"
-        && embedded_cloud_databases(connection.details().setup_params.as_ref()).is_empty()
+        && HyperProtocol::of_params(setup_params) == HyperProtocol::Wasm
+        && embedded_cloud_databases(setup_params).is_empty()
 }
 
 /// Is a connection a local cloud: a connection of the embedded Hyper that attaches the database of the local cloud?
@@ -35,7 +31,8 @@ pub fn is_cloud_capable(params: &ConnectionParams) -> bool {
     match params.connector {
         ConnectorType::Dbcom => true,
         ConnectorType::Hyper => {
-            matches!(string_field(&params.params, "protocol"), Some("V3_GRPC" | "V3_HTTP")) || is_local_cloud(params)
+            matches!(HyperProtocol::of_params(Some(&params.params)), HyperProtocol::V3Grpc | HyperProtocol::V3Http)
+                || is_local_cloud(params)
         }
         ConnectorType::SalesforceDataCloud | ConnectorType::Trino => false,
     }

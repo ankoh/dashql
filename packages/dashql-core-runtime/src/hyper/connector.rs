@@ -11,9 +11,7 @@ use crate::connections::{
     object, CatalogNameDefaults, ConnectionDetails, ConnectorType, JsonObject, RelationName, Timestamp,
     DEFAULT_DATABASE_NAME, HYPER_DEFAULT_SCHEMA,
 };
-
-/// The protocol of the embedded Hyper
-pub const EMBEDDED_PROTOCOL: &str = "WASM";
+use crate::hyper::HyperProtocol;
 
 /// The Hyper connector
 pub struct HyperConnector;
@@ -21,12 +19,9 @@ pub struct HyperConnector;
 /// The Hyper connector of the runtime
 pub static HYPER: HyperConnector = HyperConnector;
 
-/// Do params name a Hyper server rather than the embedded Hyper? Params without a protocol are the embedded Hyper.
+/// Do params name a Hyper server rather than the embedded Hyper?
 fn is_server(params: Option<&JsonObject>) -> bool {
-    params
-        .and_then(|params| params.get("protocol"))
-        .and_then(Value::as_str)
-        .is_some_and(|protocol| protocol != EMBEDDED_PROTOCOL)
+    HyperProtocol::of_params(params) != HyperProtocol::Wasm
 }
 
 impl Connector for HyperConnector {
@@ -44,7 +39,7 @@ impl Connector for HyperConnector {
 
     fn default_params(&self) -> JsonObject {
         object(json!({
-            "protocol": EMBEDDED_PROTOCOL,
+            "protocol": HyperProtocol::Wasm.name(),
             "endpoint": "",
             "tls": { "clientKeyPath": "", "clientCertPath": "", "caCertsPath": "" },
         }))
@@ -65,7 +60,7 @@ impl Connector for HyperConnector {
 
     /// The embedded Hyper starts with a new database, its catalog is neither written nor restored
     fn catalog_is_durable(&self, params: &JsonObject) -> bool {
-        params.get("protocol").and_then(Value::as_str) != Some(EMBEDDED_PROTOCOL)
+        is_server(Some(params))
     }
 
     /// Arbitrary headers and query parameters may carry credentials under any name, they go with the paths of TLS
@@ -76,15 +71,11 @@ impl Connector for HyperConnector {
     }
 
     fn label_detail(&self, setup_params: Option<&JsonObject>) -> &'static str {
-        match setup_params
-            .and_then(|params| params.get("protocol"))
-            .and_then(Value::as_str)
-            .unwrap_or(EMBEDDED_PROTOCOL)
-        {
-            "V3_GRPC" => "gRPC",
-            "V3_HTTP" => "Http",
-            "V3_HTTP_LINK" => "Link",
-            _ => "Wasm",
+        match HyperProtocol::of_params(setup_params) {
+            HyperProtocol::Wasm => "Wasm",
+            HyperProtocol::V3Grpc => "gRPC",
+            HyperProtocol::V3Http => "Http",
+            HyperProtocol::V3HttpLink => "Link",
         }
     }
 

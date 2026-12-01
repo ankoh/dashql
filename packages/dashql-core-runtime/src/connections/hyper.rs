@@ -3,8 +3,9 @@
 use super::details::{
     replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError, SetupTimings, Timestamp,
 };
-use super::params::{string_field, JsonObject};
+use super::params::JsonObject;
 use super::{ConnectionEffect, ConnectionHealth, ConnectionState, ConnectionStatus};
+use crate::hyper::HyperProtocol;
 
 /// An action of the setup of a Hyper connection
 #[derive(Debug, Clone, PartialEq)]
@@ -60,7 +61,7 @@ pub(super) fn reduce(
         }
         HyperAction::ChannelReady { channel, params } => {
             state.status = ConnectionStatus::ChannelReady;
-            state.health = if string_field(&params, "protocol") == Some("WASM") {
+            state.health = if HyperProtocol::of_params(Some(&params)) == HyperProtocol::Wasm {
                 ConnectionHealth::Online
             } else {
                 ConnectionHealth::Connecting

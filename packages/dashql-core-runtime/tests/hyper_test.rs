@@ -1105,10 +1105,26 @@ fn the_descriptor_of_the_hyper_connector() {
 
 #[test]
 fn the_channel_kind_of_a_protocol() {
-    assert_eq!(HyperProtocol::of_params(None), Some(HyperProtocol::Wasm));
-    assert_eq!(HyperProtocol::of_params(Some(&object(json!({ "protocol": "V3_GRPC" })))), Some(HyperProtocol::V3Grpc));
-    assert!(HyperProtocol::V3HttpLink.is_http() && !HyperProtocol::V3Grpc.is_http());
-    assert_eq!(HyperProtocol::of_params(Some(&object(json!({ "protocol": "SMOKE" })))), None);
+    assert_eq!(HyperProtocol::of_params(None), HyperProtocol::Wasm);
+    assert_eq!(HyperProtocol::of_params(Some(&object(json!({ "protocol": null })))), HyperProtocol::Wasm);
+    assert_eq!(HyperProtocol::of_params(Some(&object(json!({ "protocol": "V3_GRPC" })))), HyperProtocol::V3Grpc);
+    assert_eq!(
+        HyperProtocol::of_params(Some(&object(json!({ "protocol": "V3_HTTP_LINK" })))),
+        HyperProtocol::V3HttpLink
+    );
+    // The setup connects an unknown protocol over gRPC
+    assert_eq!(HyperProtocol::of_params(Some(&object(json!({ "protocol": "SMOKE" })))), HyperProtocol::V3Grpc);
+}
+
+#[test]
+fn params_without_a_protocol_are_the_embedded_hyper() {
+    let params = object(json!({ "endpoint": "" }));
+    let hyper = ConnectorType::Hyper.connector();
+    assert!(!hyper.catalog_is_durable(&params));
+    assert_eq!(hyper.max_concurrent_queries(Some(&params)), 1);
+    assert_eq!(hyper.label_detail(Some(&params)), "Wasm");
+    assert_eq!(hyper.label_location(&params), None);
+    assert!(reads_attachments(&ConnectionDetails::new(&ConnectionParams::new(ConnectorType::Hyper, params))));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

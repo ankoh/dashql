@@ -9,6 +9,7 @@ use crate::workbook_format::json::is_truthy;
 use dashql_core_runtime::connections::sharing::descriptor_of_params;
 use dashql_core_runtime::connections::ConnectorType;
 use dashql_core_runtime::hyper::local_cloud::embedded_cloud_databases;
+use dashql_core_runtime::hyper::HyperProtocol;
 
 /// Is a string a UUID of any version, in the canonical 8-4-4-4-12 hex shape? Case doesn't matter.
 pub fn is_valid_uuid(value: &str) -> bool {
@@ -141,8 +142,8 @@ pub fn is_local_hyper_wasm_params(params: &Value) -> bool {
     let Some(hyper) = params.as_object().and_then(|object| object.get("hyper")) else {
         return false;
     };
-    let protocol = hyper.get("protocol").filter(|p| !p.is_null());
-    protocol.is_none_or(|p| p.as_str() == Some("WASM")) && embedded_cloud_databases(hyper.as_object()).is_empty()
+    let hyper = hyper.as_object();
+    HyperProtocol::of_params(hyper) == HyperProtocol::Wasm && embedded_cloud_databases(hyper).is_empty()
 }
 
 /// A workbook that failed its validation and was refused a load. It holds what the workbench needs to show and delete

@@ -377,6 +377,8 @@ describe('the runs of workbooks of the runtime', () => {
 
     it('waits for a connection that is connecting, a change of inputs starts once it is online', async () => {
         const f = fixtures[0];
+        // A server waits for the probe of its health check, the embedded Hyper is online once its channel is ready
+        f.database.protocol = 'V3_GRPC';
         f.database.health = ConnectionHealth.CONNECTING;
         await openWorkbook();
         expect((await current.start()).outcome.refused).toBe(`the connection ${f.database.connectionId} is connecting`);
