@@ -1,0 +1,51 @@
+/* The attachments at the head of the feed: a section of their own, the cards scroll sideways */
+.row_section {
+    align-self: flex-start;
+    max-width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--color_border);
+    border-radius: var(--border_radius);
+    background-color: var(--color_bg_card);
+}
+
+.row_drawer {
+    height: 84px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    box-sizing: border-box;
+}
+
+.row_cards {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px;
+}
+
+.row_error {
+    padding: 8px 10px;
+    color: var(--color_danger_fg);
+    font-size: var(--font_size_compact);
+}
+
+/* The attachments in the sidebar of the console, the cards in a column */
+.column {
+    padding: 12px;
+}
+
+.column_cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.column_error {
+    margin-top: 8px;
+    color: var(--color_danger_fg);
+    font-size: var(--font_size_small);
+}

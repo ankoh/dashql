@@ -1,5 +1,4 @@
 import * as React from 'react';
-import type * as dashql from '@akohn/dashql';
 import * as styles from './workbook_feed.module.css';
 
 
@@ -26,27 +25,25 @@ import {
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { deleteScript, useScriptSelection } from '../scripts/script_selection.js';
-import { getScriptRefs, type ModifyWorkbookScripts, type WorkbookDerived, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { getScriptRefs, type ModifyWorkbookScripts, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { createScriptAction } from '../scripts/script_creation.js';
-import { useOptionalRuntime, useRuntime, useViewReader, useViewSelector } from '@akohn/dashql-react/hooks';
+import { useOptionalRuntime, useRuntime, useViewReader } from '@akohn/dashql-react/hooks';
 import type { Runtime } from '@akohn/dashql/runtime';
-import { renameAttachment, type RenameDraftReferences } from '../attachment_rename.js';
+import type { RenameDraftReferences } from '../attachment_rename.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
-import { insertMentionAtCursor, useLastFocusedEditor } from '../editor/editor_focus.js';
+import { useLastFocusedEditor } from '../editor/editor_focus.js';
 import { DashQLProcessorPlugin, type DashQLParameterClick } from '../editor/dashql_processor.js';
 import { type KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
 import { useStorageReader } from '../../storage/storage_provider.js';
-import { quoteIdentifier as quoteSqlIdentifier } from '@akohn/dashql/platform/utils/sql_quote';
-import { useLogger } from '../../host/logger_provider.js';
 import { FEED_GAP, revealScrollOffset, useWorkbookFeedLayout } from './workbook_feed_layout.js';
 import { ScriptFeedRow, type ScriptFeedRowProps } from './workbook_feed_row.js';
 import type { ScriptFeedCommands } from './script_card.js';
 import { getKeywordCase } from '../scripts/script_format.js';
 import { reorderFeedEntries } from './workbook_feed_drag.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
-import { WorkbookDataCard } from './workbook_data_card.js';
+import { insertTableParameter, WorkbookAttachments } from './workbook_attachments.js';
 import { WorkbookInputStrip } from '../inputs/workbook_input_strip.js';
-import { StageLabel, StageSection } from '../stage_section.js';
+import { StageLabel } from '../stage_section.js';
 import { WorkbookInputOverlay, type WorkbookInputOverlayTarget } from '../inputs/workbook_input_overlay.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
 import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
@@ -109,14 +106,12 @@ export interface WorkbookFeedRevealRequest {
 
 export interface WorkbookFeedDependencies {
     useStorageReader: typeof useStorageReader;
-    /// The commands of the runtime that attach and detach files
-    useAttachmentCommands: () => Pick<Runtime, 'attachFiles' | 'detachFile'>;
+    /// The command of the runtime that attaches files
+    useAttachmentCommands: () => Pick<Runtime, 'attachFiles'>;
     usePickScriptConnection: typeof usePickScriptConnection;
     useKeyEvents: typeof useKeyEvents;
     /// Reads the scripts in the handlers, the feed doesn't render with their keystrokes
     useViewReader: typeof useViewReader;
-    /// Selects the attachments that collide with the scripts from the derived view of the workbook
-    useViewSelector: typeof useViewSelector;
     ScriptFeedRow: typeof ScriptFeedRow;
 }
 
@@ -126,20 +121,14 @@ const DEFAULT_DEPENDENCIES: WorkbookFeedDependencies = {
     usePickScriptConnection,
     useKeyEvents,
     useViewReader,
-    useViewSelector,
     ScriptFeedRow,
 };
 
-const LOG_CTX = 'workbook_feed';
-const NO_ATTACHMENTS: readonly dashql.WorkbookAttachmentView[] = [];
-const NO_FILE_NAMES: readonly string[] = [];
 const OVERSCAN_ROW_COUNT = 16;
 const FEED_ENTRY_CHROME_HEIGHT = 50;
 const FEED_EDITOR_LINE_HEIGHT = 18;
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const DRAG_MODIFIERS = [restrictToVerticalAxis];
-/// The attachments whose table parameter has the name of a script, they keep their identity while they are the same
-const selectCollidingAttachments = (derived: WorkbookDerived | null) => derived?.collidingAttachments ?? NO_FILE_NAMES;
 
 /// The views of the connections that the scripts run on.
 /// The map keeps its identity while the shown fields are unchanged, the memoized feed rows depend on it.
@@ -171,7 +160,6 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const { modifyWorkbookScripts, draftRenameRef } = props;
     const config = useAppConfig();
-    const logger = useLogger();
     const scriptDebugMode = config?.settings?.scriptDebugMode ?? false;
     const formattingDebugMode = config?.settings?.formattingDebugMode ?? false;
     const attachmentsVisible = config?.settings?.experimental_file_attachments === true;
@@ -207,11 +195,6 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const attachmentCommands = dependencies.useAttachmentCommands();
     const workbookId = props.workbookScripts.workbookId;
     const [attachmentError, setAttachmentError] = React.useState<string | null>(null);
-    // The view of the workbook lists its attachments, a changed attachment is listed again
-    const attachments = props.workbookScripts.attachments ?? NO_ATTACHMENTS;
-    // The attachments whose table parameter has the name of a script, the runtime derives them again when an analysis
-    // changes. The rows and the editors read the checked references of their scripts.
-    const collidingAttachments = dependencies.useViewSelector('workbookDerived', workbookId, selectCollidingAttachments);
     // A read-only workbook adds no scripts and no attachments
     const readOnly = useWorkbookReadOnly();
     const attachmentsEnabled = !readOnly && (props.conn?.readsAttachments ?? false);
@@ -359,8 +342,8 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         if (view != null && view !== promptRef?.current?.view) {
             const scriptKey = view.state.field(DashQLProcessorPlugin, false)?.scriptKey;
             const target = scriptKey != null ? readView('script', scriptKey) : null;
-            if (target != null && target.fileName !== fileName) {
-                insertMentionAtCursor(view, `:${runtime?.core?.quoteIdentifier(name) ?? quoteSqlIdentifier(name)}`);
+            if (target != null && target.fileName !== fileName && runtime != null) {
+                insertTableParameter(view, runtime.core, name);
                 return;
             }
         }
@@ -368,15 +351,6 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     }, [lastFocusedEditor, promptRef, runtime, readView]);
     const handleTargetScript = React.useCallback((fileName: string) => handleMention(scriptDisplayName(fileName), fileName), [handleMention]);
     const handleMentionAttachment = React.useCallback((name: string) => handleMention(name, null), [handleMention]);
-    // An attachment renames like a script, the scripts and the draft that read it follow
-    const handleRenameAttachment = React.useCallback((fileName: string, name: string) => {
-        if (runtime == null) return;
-        void renameAttachment(runtime, latest.current.workbookScripts, fileName, name, draftRenameRef?.current)
-            .catch(e => {
-                setAttachmentError('Renaming attachment failed');
-                logger.error('Renaming workbook attachment failed', { workbookId, error: stringifyError(e) }, LOG_CTX);
-            });
-    }, [runtime, draftRenameRef, logger, workbookId]);
 
     // The feed stays mounted (just hidden) while another view, e.g. a connection overview, is open, so its global
     // key handlers would otherwise keep firing behind the overlay. Gate them all on the active flag.
@@ -631,25 +605,9 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     // the first script, where they scroll away with the scripts
     const feedHead = (scriptsLabel: boolean) => (
         <>
-            {/* The section appears with the first attachment, a file dropped on the page or picked in its menu */}
-            {attachmentsVisible && attachments.length > 0 && (
-                <StageSection label="Attachments" testId="workbook-attachments">
-                    <div className={styles.feed_data_section}>
-                        <div className={styles.feed_data_drawer}>
-                            <div className={styles.feed_data_cards}>
-                                {attachments.map(attachment => (
-                                    <WorkbookDataCard key={`${workbookId}/${attachment.fileName}`} workbookId={workbookId}
-                                        attachment={attachment} conn={props.conn} storageReader={storageReader}
-                                        onRemove={() => attachmentCommands.detachFile(workbookId, attachment.fileName)}
-                                        onMention={handleMentionAttachment}
-                                        onRename={name => handleRenameAttachment(attachment.fileName, name)}
-                                        collides={collidingAttachments.includes(attachment.fileName)} />
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                    {attachmentError != null && <div className={styles.feed_data_error} role="alert">{attachmentError}</div>}
-                </StageSection>
+            {attachmentsVisible && (
+                <WorkbookAttachments workbookScripts={props.workbookScripts} connection={props.conn}
+                    draftRenameRef={draftRenameRef} onMention={handleMentionAttachment} error={attachmentError} />
             )}
             <WorkbookInputStrip workbookId={workbookId} modifyWorkbookScripts={modifyWorkbookScripts} />
             {/* The scripts follow below the head, the first row of the list leaves the space below the label */}

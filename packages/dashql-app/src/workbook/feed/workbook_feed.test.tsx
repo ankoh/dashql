@@ -22,7 +22,7 @@ import { FEED_GAP, REVEAL_MARGIN, feedTopSpace } from './workbook_feed_layout.js
 import type { WorkbookPromptFeed } from './workbook_prompt.js';
 import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookDerived, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { EditorView } from '@codemirror/view';
-import { RuntimeContextProvider, useViewReader, useViewSelector, type ViewReader } from '@akohn/dashql-react/hooks';
+import { RuntimeContextProvider, useViewReader, type ViewReader } from '@akohn/dashql-react/hooks';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
@@ -232,7 +232,6 @@ describe('Workbook feed', () => {
     const storageReader = { backend: {} } as unknown as ReturnType<WorkbookFeedDependencies['useStorageReader']>;
     const attachmentCommands = {
         attachFiles: vi.fn(async (_workbookId: string, files: readonly { name: string }[]) => ({ attached: files.map(file => ({ name: file.name, fileName: file.name })), refused: [] as string[] })),
-        detachFile: vi.fn(async () => {}),
     };
     const feedDependencies: WorkbookFeedDependencies = {
         useStorageReader: () => storageReader,
@@ -240,7 +239,6 @@ describe('Workbook feed', () => {
         usePickScriptConnection: () => vi.fn(),
         useKeyEvents: handlers => { feedState.keyHandlers = handlers; },
         useViewReader: () => readFeedView,
-        useViewSelector: ((kind: string, id: string, select: (view: unknown) => unknown) => select(readFeedView(kind as 'workbookDerived', id))) as WorkbookFeedDependencies['useViewSelector'],
         ScriptFeedRow: (props: RowProps) => {
             feedState.rowProps = props;
             const entry = props.entries[props.index];
@@ -620,11 +618,11 @@ describe('Workbook feed on a runtime', () => {
             useScriptModel, useSortable, translateTransform: CSS.Translate.toString, ScriptCard: CountingCard as unknown as ScriptFeedRowDependencies['ScriptCard'],
         };
         const storageReader = { backend: {} } as unknown as ReturnType<WorkbookFeedDependencies['useStorageReader']>;
-        const attachmentCommands = { attachFiles: vi.fn(), detachFile: vi.fn() } as unknown as ReturnType<WorkbookFeedDependencies['useAttachmentCommands']>;
+        const attachmentCommands = { attachFiles: vi.fn() } as unknown as ReturnType<WorkbookFeedDependencies['useAttachmentCommands']>;
         const dependencies: WorkbookFeedDependencies = {
             useStorageReader: () => storageReader,
             useAttachmentCommands: () => attachmentCommands,
-            usePickScriptConnection, useKeyEvents, useViewReader, useViewSelector,
+            usePickScriptConnection, useKeyEvents, useViewReader,
             ScriptFeedRow: props => <ScriptFeedRow {...props} dependencies={rowDependencies} />,
         };
         const modify: ModifyWorkbookScripts = action => rt.dispatch({ workbook: workbook.workbookId }, action);

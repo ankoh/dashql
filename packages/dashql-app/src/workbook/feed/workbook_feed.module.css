@@ -70,35 +70,7 @@
     align-self: flex-start;
 }
 
-/* The attachments in their section, the cards scroll sideways */
-.feed_data_section {
-    align-self: flex-start;
-    max-width: 100%;
-    box-sizing: border-box;
-    border: 1px solid var(--color_border);
-    border-radius: var(--border_radius);
-    background-color: var(--color_bg_card);
-}
-
-.feed_data_drawer {
-    height: 84px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    box-sizing: border-box;
-}
-
-.feed_data_cards {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    gap: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 2px;
-}
-
+/* A card of an attachment (workbook_data_card.tsx) */
 .feed_data_card {
     width: 320px;
     min-width: 320px;
@@ -192,12 +164,6 @@
 
 .feed_list_container[hidden] {
     display: none;
-}
-
-.feed_data_error {
-    padding: 8px 10px;
-    color: var(--color_danger_fg);
-    font-size: var(--font_size_compact);
 }
 
 /* A row of the feed, the card of a script and the space below it */

@@ -36,20 +36,7 @@
     line-height: 1.45;
 }
 
-/* The sections of the sidebar */
-.inputs,
-.attachments {
+/* The parameters in the sidebar, padded like the attachments (workbook_attachments.module.css) */
+.inputs {
     padding: 12px;
-}
-
-.attachment_cards {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.attachment_error {
-    margin-top: 8px;
-    color: var(--color_danger_fg);
-    font-size: var(--font_size_small);
 }
