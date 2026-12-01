@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type * as core from '@akohn/dashql';
-import { act, flushContinuousUpdates } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScriptDataMap, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
@@ -155,21 +155,20 @@ describe('DataflowCanvas', () => {
         const hit = report.querySelector('rect')!;
         // React derives enter and leave from the out event of the element the pointer leaves. A pointer event is
         // continuous, React renders its update in a task of its own.
-        const move = async (from: Element, to: Element) => act(async () => {
+        const move = (from: Element, to: Element) => act(() => {
             from.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerId: 1, relatedTarget: to }));
-            await flushContinuousUpdates();
         });
-        await move(svg, hit);
+        move(svg, hit);
+        await waitForRender(() => expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(1));
         const highlights = [...container.querySelectorAll('[data-dataflow-edge-highlight]')];
-        expect(highlights.length).toBe(1);
         expect(report.compareDocumentPosition(highlights[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(container.querySelector('[data-dataflow-highlight-layer] [data-dataflow-badge]')?.getAttribute('data-highlighted')).toBe('true');
         // The ports are drawn on top of the highlighted edges
         const port = ports('report.sql').querySelector('[data-dataflow-port="input"]')!;
         expect(port.getAttribute('data-highlighted')).toBe('true');
         expect(highlights[0].compareDocumentPosition(port) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        await move(hit, svg);
-        expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(0);
+        move(hit, svg);
+        await waitForRender(() => expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(0));
         expect(container.querySelectorAll('[data-dataflow-badge]').length).toBe(1);
     });
 

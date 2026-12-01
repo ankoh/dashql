@@ -9,7 +9,7 @@ import { StorageProvider } from '../../storage/storage_provider.js';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_execution_state';
-import { flushContinuousUpdates, waitForRender } from '@akohn/dashql-react/testing/react_act';
+import { waitForRender } from '@akohn/dashql-react/testing/react_act';
 import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { DashboardCardDependencies } from './dashboard_card.js';
 import { Dashboard, revealScrollTop, type DashboardDependencies, type DashboardRevealRequest } from './dashboard.js';
@@ -188,6 +188,29 @@ describe('Dashboard', () => {
     const testId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
     const actions = () => modify.mock.calls.map(([action]) => action);
     const resizeHandle = (key: number) => card(key).querySelector<HTMLButtonElement>('button[aria-label^="Resize"]')!;
+
+    /// Drag a card with the keyboard. The keyboard sensor of dnd-kit listens for the steps from a timer after the pick
+    /// up, and a step starts from the rect of the card that the previous step rendered: wait for each of them.
+    const keyboardDrag = (key: number) => {
+        const press = (target: EventTarget, code: string) => act(() => {
+            target.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true }));
+        });
+        return {
+            key: press,
+            pickUp: async () => {
+                const handle = card(key).querySelector<HTMLButtonElement>(`button[aria-label^="Move "]`)!;
+                handle.focus();
+                press(handle, 'Space');
+                // The dragged card is lifted above the others
+                await waitForRender(() => expect(card(key).style.zIndex).toBe('2'));
+            },
+            step: async (code: string) => {
+                const before = card(key).style.transform;
+                press(document, code);
+                await waitForRender(() => expect(card(key).style.transform).not.toBe(before));
+            },
+        };
+    };
 
     it('scrolls a requested card into view once, clear of the prompt over the bottom', () => {
         const reducedMotion = globalThis.matchMedia;
@@ -386,57 +409,43 @@ describe('Dashboard', () => {
         const rowStep = DASHBOARD_ROW_HEIGHT + DASHBOARD_GRID_GAP;
         const label = () => resizeHandle(2).getAttribute('aria-label');
 
-        // Moving the pointer previews the size, a cancel restores it and writes nothing
+        // Moving the pointer previews the size, a cancel restores it and writes nothing. A pointer move is continuous,
+        // React renders its update in a task of its own.
         pointer(resizeHandle(2), 'pointerdown', 0, 0);
         pointer(window, 'pointermove', 0, 2 * rowStep);
-        await act(() => flushContinuousUpdates());
-        expect(label()).toBe('Resize 2_sales. Current size 6 columns by 5 rows');
+        await waitForRender(() => expect(label()).toBe('Resize 2_sales. Current size 6 columns by 5 rows'));
         // Moves within the snapped size change nothing
         pointer(window, 'pointermove', 0, 2 * rowStep + 5);
         pointer(window, 'pointercancel', 0, 0);
-        await act(() => flushContinuousUpdates());
-        expect(label()).toBe('Resize 2_sales. Current size 6 columns by 3 rows');
+        await waitForRender(() => expect(label()).toBe('Resize 2_sales. Current size 6 columns by 3 rows'));
         expect(modify).not.toHaveBeenCalled();
 
         // Releasing the pointer writes the size
         pointer(resizeHandle(2), 'pointerdown', 0, 0);
         pointer(window, 'pointermove', 0, rowStep);
         pointer(window, 'pointerup', 0, rowStep);
-        await act(() => flushContinuousUpdates());
-        expect(label()).toBe('Resize 2_sales. Current size 6 columns by 4 rows');
-        expect(actions()).toEqual([{ kind: 'setScriptText', value: { scriptKey: 2, text: 'board 0 0 6 6 4', withDiff: false } }]);
+        await waitForRender(() => {
+            expect(label()).toBe('Resize 2_sales. Current size 6 columns by 4 rows');
+            expect(actions()).toEqual([{ kind: 'setScriptText', value: { scriptKey: 2, text: 'board 0 0 6 6 4', withDiff: false } }]);
+        });
     });
 
     it('moves a card with the keyboard and announces its new place', async () => {
         // The keyboard sensor scrolls instead of moving a card past the middle of the viewport, keep the board on top
         Object.assign(container.style, { position: 'fixed', top: '0', left: '0' });
         render(workbook(SALES, TREND));
-        const handle = card(3).querySelector<HTMLButtonElement>('button[aria-label="Move 3_trend"]')!;
-        const key = (target: EventTarget, code: string) => act(() => {
-            target.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true }));
-        });
-        const frame = () => act(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
-        handle.focus();
-        key(handle, 'Space');
-        await frame();
+        const { pickUp, step, key } = keyboardDrag(3);
+        await pickUp();
         // A step moves the trend by a row or a column, keys without a direction do nothing
-        key(document, 'ArrowDown');
-        await frame();
-        key(document, 'ArrowRight');
-        await frame();
-        key(document, 'ArrowRight');
-        await frame();
-        key(document, 'ArrowLeft');
-        await frame();
-        key(document, 'ArrowUp');
-        await frame();
-        key(document, 'ArrowDown');
-        await frame();
+        await step('ArrowDown');
+        await step('ArrowRight');
+        await step('ArrowRight');
+        await step('ArrowLeft');
+        await step('ArrowUp');
+        await step('ArrowDown');
         key(document, 'KeyA');
-        await frame();
         key(document, 'Space');
-        await frame();
-        expect(container.querySelector('[role="status"]')!.textContent).toBe('3_trend.sql moved to row 2, column 2');
+        await waitForRender(() => expect(container.querySelector('[role="status"]')!.textContent).toBe('3_trend.sql moved to row 2, column 2'));
         expect(card(3).style.gridRow).toBe('2 / span 3');
         expect(card(3).style.gridColumn).toBe('2 / span 6');
         // The sales make room for the trend
@@ -448,19 +457,11 @@ describe('Dashboard', () => {
         Object.assign(container.style, { position: 'fixed', top: '0', left: '0' });
         render(workbook());
         render(workbook(SALES, TREND));
-        const handle = card(3).querySelector<HTMLButtonElement>('button[aria-label="Move 3_trend"]')!;
-        const key = (target: EventTarget, code: string) => act(() => {
-            target.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true }));
-        });
-        const frame = () => act(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
-        handle.focus();
-        key(handle, 'Space');
-        await frame();
+        const { pickUp, step, key } = keyboardDrag(3);
+        await pickUp();
         // A step moves the card by one column of the measured grid
-        key(document, 'ArrowRight');
-        await frame();
+        await step('ArrowRight');
         key(document, 'Space');
-        await frame();
-        expect(card(3).style.gridColumn).toBe('2 / span 6');
+        await waitForRender(() => expect(card(3).style.gridColumn).toBe('2 / span 6'));
     });
 });
