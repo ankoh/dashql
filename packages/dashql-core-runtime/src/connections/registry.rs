@@ -188,10 +188,6 @@ impl Default for ConnectionRegistry {
 }
 
 impl ConnectionRegistry {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// The connections of a runtime whose histories keep a number of finished internal queries
     pub fn with_history_limit(history_limit: usize) -> Self {
         Self { connections: Vec::new(), last_query_id: 0, references: Vec::new(), history_limit }
@@ -214,11 +210,6 @@ impl ConnectionRegistry {
     /// A connection by id
     pub fn get(&self, connection_id: &str) -> Option<&FollowedConnection> {
         self.connections.iter().find(|(id, _)| id == connection_id).map(|(_, connection)| connection)
-    }
-
-    /// The ids of the connections in the order of registration
-    pub fn ids(&self) -> Vec<&str> {
-        self.connections.iter().map(|(id, _)| id.as_str()).collect()
     }
 
     /// The connections in the order of registration
@@ -434,12 +425,12 @@ mod tests {
 
     #[test]
     fn keeps_the_order_and_says_which_connections_workbooks_use() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         registry.insert(connection("a", ConnectorType::Trino, true)).unwrap();
         registry.insert(connection("b", ConnectorType::Hyper, false)).unwrap();
         registry.insert(connection("c", ConnectorType::Trino, false)).unwrap();
         assert!(registry.insert(connection("a", ConnectorType::Trino, false)).is_err());
-        assert_eq!(registry.ids(), ["a", "b", "c"]);
+        assert_eq!(registry.connections().map(|(id, _)| id).collect::<Vec<_>>(), ["a", "b", "c"]);
         let list = registry.list().unwrap();
         assert_eq!(
             list.iter().map(|c| (c.active, c.used)).collect::<Vec<_>>(),
@@ -453,7 +444,7 @@ mod tests {
 
     #[test]
     fn refuses_to_delete_what_workbooks_use() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         registry.insert(trino("t")).unwrap();
         registry.insert(connection("h", ConnectorType::Hyper, false)).unwrap();
         registry.set_references(vec![("t".to_string(), vec!["w".to_string()])]);
@@ -463,13 +454,13 @@ mod tests {
         let outcome = registry.apply("t", ConnectionAction::Delete, 0.0).unwrap();
         assert!(outcome.deleted && outcome.changed);
         assert!(registry.get("t").is_none());
-        assert_eq!(registry.ids(), ["h"]);
+        assert_eq!(registry.connections().map(|(id, _)| id).collect::<Vec<_>>(), ["h"]);
         assert!(registry.apply("t", ConnectionAction::Reset, 0.0).is_err());
     }
 
     #[test]
     fn says_which_workbooks_keep_a_connection_from_being_deleted() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         registry.insert(trino("t")).unwrap();
         registry.insert(connection("h", ConnectorType::Hyper, false)).unwrap();
         let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
@@ -503,7 +494,7 @@ mod tests {
 
     #[test]
     fn a_reset_stops_the_queries_of_the_connection() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         registry.insert(trino("t")).unwrap();
         let owner = "t";
         let first = registry.next_query_id();
@@ -557,7 +548,7 @@ mod tests {
 
     #[test]
     fn finds_the_queries_of_a_workbook_on_every_connection_the_active_ones_first() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         registry.insert(trino("a")).unwrap();
         registry.insert(trino("b")).unwrap();
         let finished = start_query(&mut registry, "a", Some("w"), true);
@@ -576,7 +567,7 @@ mod tests {
 
     #[test]
     fn a_replacement_replaces_the_registered_connections_other_than_the_target() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         for id in ["a", "b", "t"] {
             registry.insert(trino(id)).unwrap();
         }
@@ -589,7 +580,7 @@ mod tests {
 
     #[test]
     fn a_replaced_connection_is_dead_once_no_workbook_uses_it_and_every_file_was_written() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         for id in ["a", "b", "t"] {
             registry.insert(trino(id)).unwrap();
         }
@@ -622,7 +613,7 @@ mod tests {
 
     #[test]
     fn an_interrupted_replacement_continues_with_the_workbooks_of_the_target() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         for id in ["a", "t"] {
             registry.insert(trino(id)).unwrap();
         }
@@ -636,7 +627,7 @@ mod tests {
 
     #[test]
     fn an_action_on_a_connection_whose_queries_are_in_use_changes_nothing() {
-        let mut registry = ConnectionRegistry::new();
+        let mut registry = ConnectionRegistry::default();
         registry.insert(trino("a")).unwrap();
         let connection = registry.get("a").unwrap().clone();
         let (revision, epoch) = (connection.state.borrow().revision(), connection.state.borrow().setup_epoch());

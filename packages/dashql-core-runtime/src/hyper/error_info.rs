@@ -59,19 +59,6 @@ pub struct HyperErrorInfo {
 }
 
 impl HyperErrorInfo {
-    /// An error with only a message
-    pub fn from_message(message: &str) -> Self {
-        Self {
-            primary_message: message.to_string(),
-            sqlstate: None,
-            customer_hint: None,
-            customer_detail: None,
-            system_detail: None,
-            position: None,
-            error_source: HyperErrorSource::Unknown,
-        }
-    }
-
     /// The populated fields as key-value pairs for the log and the viewer of error details. The system detail is
     /// included, the logs stay with the client.
     pub fn key_values(&self) -> Vec<(String, String)> {

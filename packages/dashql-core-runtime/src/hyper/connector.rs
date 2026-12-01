@@ -8,8 +8,8 @@ use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
-    object, CatalogNameDefaults, ConnectionDetails, ConnectorType, JsonObject, RelationName, Timestamp,
-    DEFAULT_DATABASE_NAME, HYPER_DEFAULT_SCHEMA,
+    object, CatalogNameDefaults, ConnectionDetails, JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME,
+    HYPER_DEFAULT_SCHEMA,
 };
 use crate::hyper::HyperProtocol;
 
@@ -25,10 +25,6 @@ fn is_server(params: Option<&JsonObject>) -> bool {
 }
 
 impl Connector for HyperConnector {
-    fn connector_type(&self) -> ConnectorType {
-        ConnectorType::Hyper
-    }
-
     fn params_key(&self) -> &'static str {
         "hyper"
     }

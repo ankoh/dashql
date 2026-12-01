@@ -7,8 +7,7 @@ use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
-    object, trino_session_defaults, CatalogNameDefaults, ConnectionDetails, ConnectorType, JsonObject, RelationName,
-    Timestamp,
+    object, trino_session_defaults, CatalogNameDefaults, ConnectionDetails, JsonObject, RelationName, Timestamp,
 };
 use crate::js::is_truthy;
 
@@ -19,10 +18,6 @@ pub struct TrinoConnector;
 pub static TRINO: TrinoConnector = TrinoConnector;
 
 impl Connector for TrinoConnector {
-    fn connector_type(&self) -> ConnectorType {
-        ConnectorType::Trino
-    }
-
     fn params_key(&self) -> &'static str {
         "trino"
     }

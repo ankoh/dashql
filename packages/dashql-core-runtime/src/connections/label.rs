@@ -99,11 +99,6 @@ pub fn label_parts(
     ConnectionLabelParts { name, connector: connector.to_string(), detail: detail.to_string() }
 }
 
-/// The label of a connection as plain text, e.g. `Hyper #2 Wasm`
-pub fn connection_label(connection: &ConnectionState, ordinal: Option<u32>) -> String {
-    connection_label_parts(connection, ordinal).text()
-}
-
 /// A label for connection params, e.g. while the connection isn't restored. It names the connector and the location
 /// of the database that the params describe.
 pub fn connection_params_label(params: &ConnectionParams) -> String {

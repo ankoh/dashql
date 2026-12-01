@@ -31,10 +31,6 @@ impl SalesforceConnector {
 }
 
 impl Connector for SalesforceConnector {
-    fn connector_type(&self) -> ConnectorType {
-        self.connector_type
-    }
-
     fn params_key(&self) -> &'static str {
         if self.is_dbcom() {
             "dbcom"

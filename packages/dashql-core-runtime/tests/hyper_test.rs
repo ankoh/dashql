@@ -907,13 +907,26 @@ fn reads_error_info_in_snake_case_and_stops_at_the_search_depth() {
     assert_eq!(read_error_response(&shallow, 500).unwrap().message, "deep enough");
 }
 
+/// An error with only a message
+fn message_only() -> HyperErrorInfo {
+    HyperErrorInfo {
+        primary_message: "m".to_string(),
+        sqlstate: None,
+        customer_hint: None,
+        customer_detail: None,
+        system_detail: None,
+        position: None,
+        error_source: HyperErrorSource::Unknown,
+    }
+}
+
 #[test]
 fn key_values_include_only_populated_fields() {
     let info = HyperErrorInfo {
         sqlstate: Some("42601".to_string()),
         error_source: HyperErrorSource::User,
         position: Some(HyperTextPosition { begin_character_offset: 1, end_character_offset: 2 }),
-        ..HyperErrorInfo::from_message("m")
+        ..message_only()
     };
     assert_eq!(
         info.key_values(),
@@ -923,7 +936,7 @@ fn key_values_include_only_populated_fields() {
             ("position".to_string(), "1..2".to_string()),
         ]
     );
-    assert!(HyperErrorInfo::from_message("m").key_values().is_empty());
+    assert!(message_only().key_values().is_empty());
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1022,19 +1035,10 @@ fn moves_the_connection_of_the_latest_link_if_the_user_reuses_it() {
     let link = target("http://127.0.0.1:2222", "second");
     let connections = [linked("first", "http://127.0.0.1:1111"), linked("latest", "http://127.0.0.1:3333")];
     let binding = bind_hyper_link(&link, &connections, Some("latest"));
-    let HyperLinkBinding::AskToReuse { connection_id, params, .. } = binding.clone() else {
-        panic!("expected a question")
-    };
+    let HyperLinkBinding::AskToReuse { connection_id, params, create } = binding else { panic!("expected a question") };
     assert_eq!(connection_id, "latest");
     assert_eq!(params, create_hyper_link_connection_params(&link.endpoint));
-    assert_eq!(
-        binding.answer(true).clone(),
-        HyperLinkBinding::AskToReuse {
-            connection_id,
-            params,
-            create: create_hyper_link_connection_params(&link.endpoint)
-        }
-    );
+    assert_eq!(create, create_hyper_link_connection_params(&link.endpoint));
     // Without a recent connection, the latest one
     let HyperLinkBinding::AskToReuse { connection_id, .. } = bind_hyper_link(&link, &connections, Some("unknown"))
     else {
@@ -1046,8 +1050,9 @@ fn moves_the_connection_of_the_latest_link_if_the_user_reuses_it() {
 #[test]
 fn creates_another_connection_if_the_user_declines_or_if_there_is_none() {
     let link = target("http://127.0.0.1:2222", "second");
-    let declined = bind_hyper_link(&link, &[linked("first", "http://127.0.0.1:1111")], None).answer(false);
-    let HyperLinkBinding::Create { params } = declined else { panic!("expected a new connection") };
+    // Declining the question creates the connection of the question
+    let asked = bind_hyper_link(&link, &[linked("first", "http://127.0.0.1:1111")], None);
+    let HyperLinkBinding::AskToReuse { create: params, .. } = asked else { panic!("expected a question") };
     assert!(is_hyper_link_params(&params));
     assert!(!params.to_json().contains(&link.token));
     let embedded = ConnectionState::from_params("embedded", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
@@ -1205,8 +1210,8 @@ fn clouds_among_connection_params() {
 #[test]
 fn labels_of_connections() {
     let mut hyper = ConnectionState::from_params("h", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
-    assert_eq!(connection_label(&hyper, None), "Hyper Wasm");
-    assert_eq!(connection_label(&hyper, Some(2)), "Hyper #2 Wasm");
+    assert_eq!(connection_label_parts(&hyper, None).text(), "Hyper Wasm");
+    assert_eq!(connection_label_parts(&hyper, Some(2)).text(), "Hyper #2 Wasm");
     assert!(is_hyper_wasm_connection(&hyper) && supports_connection_overview(&hyper));
     hyper.apply(ConnectionAction::Rename("Mine".to_string()), 0.0).unwrap();
     assert_eq!(
@@ -1215,7 +1220,7 @@ fn labels_of_connections() {
     );
 
     let link = linked("l", "http://127.0.0.1:1");
-    assert_eq!(connection_label(&link, None), "Hyper Link");
+    assert_eq!(connection_label_parts(&link, None).text(), "Hyper Link");
     assert!(!is_hyper_wasm_connection(&link));
     let cloud = ConnectionParams::new(
         ConnectorType::Hyper,
@@ -1230,7 +1235,7 @@ fn labels_of_connections() {
         0.0
     )));
     let trino = ConnectionState::from_params("t", ConnectionParams::default_for(ConnectorType::Trino), 0.0);
-    assert_eq!(connection_label(&trino, None), "Trino Http");
+    assert_eq!(connection_label_parts(&trino, None).text(), "Trino Http");
     assert!(!supports_connection_overview(&trino));
 }
 

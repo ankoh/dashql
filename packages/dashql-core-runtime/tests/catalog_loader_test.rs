@@ -22,7 +22,7 @@ use dashql_core_runtime::catalog_loader::pg_attribute::{
 };
 use dashql_core_runtime::catalog_loader::pg_proc::{catalog_sql_from_pg_proc, pg_proc_query};
 use dashql_core_runtime::catalog_loader::prefetched_hyper_functions::{
-    qualify_prefetched_hyper_functions, PREFETCHED_HYPER_FUNCTIONS_SQL,
+    bundled_hyper_functions, PREFETCHED_HYPER_FUNCTIONS_SQL,
 };
 use dashql_core_runtime::catalog_loader::salesforce::catalog_tables_from_salesforce_metadata;
 use dashql_core_runtime::catalog_loader::scheduler::TOUCHED_RETRY_DELAY_MS;
@@ -357,21 +357,20 @@ fn column(name: &str, ordinal_position: i64, data_type: Option<&str>) -> ColumnM
 #[test]
 fn creates_tables_with_sorted_and_quoted_columns() {
     let sql = create_table_sql(
-        Some("db"),
-        Some("schema"),
+        "db",
+        "schema",
         "users",
         &[column("name", 1, Some("varchar")), column("id", 0, Some("integer")), column("email", 2, None)],
     );
     assert_eq!(sql, "CREATE TABLE \"db\".\"schema\".\"users\" (\n    \"id\" \"integer\",\n    \"name\" \"varchar\",\n    \"email\" \"unknown\"\n);");
     let sql = create_table_sql(
-        Some("db"),
-        Some("s"),
+        "db",
+        "s",
         "u",
         &[column("user id", 0, Some("integer")), column("user\"name", 1, Some("varchar"))],
     );
     assert!(sql.contains("\"user id\" \"integer\""));
     assert!(sql.contains("\"user\"\"name\" \"varchar\""));
-    assert_eq!(create_table_sql(None, None, "t", &[]), "CREATE TABLE \"t\" (\n\n);");
 }
 
 #[test]
@@ -947,16 +946,13 @@ fn loads_the_bundled_function_catalog_as_a_descriptor() {
 }
 
 #[test]
-fn qualifies_the_bundled_functions_for_a_database() {
+fn heads_the_bundled_functions_as_a_function_script() {
     // 2026-08-30T12:34:56.789Z
-    let sql = qualify_prefetched_hyper_functions("hyper", 1_788_093_296_789.0);
+    let sql = bundled_hyper_functions(1_788_093_296_789.0);
     assert!(sql.starts_with("-- DashQL Connection Functions."));
     assert!(sql.contains("-- Catalog Source: Bundled Hyper function catalog"));
     assert!(sql.contains("-- Last Refresh: 2026-08-30T12:34:56.789Z"));
     assert!(sql.contains("CREATE FUNCTION \"hyper\".\"pg_catalog\".\"abs\"() RETURNS any;"));
-    let sql = qualify_prefetched_hyper_functions("my\"db", NOW);
-    assert!(sql.contains("CREATE FUNCTION \"my\"\"db\".\"pg_catalog\".\"abs\"() RETURNS any;"));
-    assert!(!sql.contains("\"hyper\".\"pg_catalog\""));
 }
 
 #[test]

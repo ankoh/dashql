@@ -14,9 +14,6 @@ use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
 
 /// A connector of the runtime
 pub trait Connector: Sync {
-    /// The type of the connector
-    fn connector_type(&self) -> ConnectorType;
-
     /// The field of the connection params that holds the params of the connector
     fn params_key(&self) -> &'static str;
 
@@ -98,11 +95,8 @@ mod tests {
     use crate::connections::CONNECTOR_TYPES;
 
     #[test]
-    fn every_connector_answers_for_its_type_with_a_key_and_a_name_of_its_own() {
+    fn every_connector_has_a_key_and_a_name_of_its_own() {
         let connectors: Vec<&dyn Connector> = CONNECTOR_TYPES.iter().map(|connector| connector.connector()).collect();
-        for (connector_type, connector) in CONNECTOR_TYPES.iter().zip(&connectors) {
-            assert_eq!(connector.connector_type(), *connector_type);
-        }
         let mut keys: Vec<&str> = connectors.iter().map(|connector| connector.params_key()).collect();
         let mut names: Vec<&str> = connectors.iter().map(|connector| connector.display_name()).collect();
         keys.sort_unstable();

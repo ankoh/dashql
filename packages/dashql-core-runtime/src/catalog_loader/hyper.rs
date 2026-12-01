@@ -15,7 +15,7 @@ use super::batch::{publish_prepared, CatalogBatch, CatalogBatchEntry, PreparedDe
 use super::columns::{batches_with_rows, row_count, Integers, Strings};
 use super::pg_attribute::{catalog_tables_from_pg_attribute, pg_attribute_query, PgAttributeScope};
 use super::pg_proc::{catalog_sql_from_pg_proc, pg_proc_query};
-use super::prefetched_hyper_functions::qualify_prefetched_hyper_functions;
+use super::prefetched_hyper_functions::bundled_hyper_functions;
 use super::sql::{function_script_header, quote_identifier, relation_filter, HYPER_PG_PROC_SOURCE};
 use super::tables::{
     catalog_tables_of_schema, pack_catalog_descriptor_of_tables, pack_catalog_table_update, CatalogTable,
@@ -346,7 +346,7 @@ impl HyperCatalogUpdate {
             self.phase = Phase::Functions;
             return Ok(());
         }
-        let text = qualify_prefetched_hyper_functions(DEFAULT_DATABASE_NAME, self.updated_at);
+        let text = bundled_hyper_functions(self.updated_at);
         self.batch_functions(text, true)
     }
 

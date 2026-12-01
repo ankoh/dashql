@@ -95,16 +95,6 @@ pub enum HyperLinkBinding {
     Create { params: ConnectionParams },
 }
 
-impl HyperLinkBinding {
-    /// The binding once the user answered whether to reuse the connection of an earlier link
-    pub fn answer(self, reuse: bool) -> HyperLinkBinding {
-        match self {
-            HyperLinkBinding::AskToReuse { create, .. } if !reuse => HyperLinkBinding::Create { params: create },
-            binding => binding,
-        }
-    }
-}
-
 /// Bind a link to a connection. A connection to the endpoint of the link is reused. Otherwise the user may reuse the
 /// connection of the recent or latest link. Declining creates a new connection, so the app can speak to several
 /// Hyper of links at once.

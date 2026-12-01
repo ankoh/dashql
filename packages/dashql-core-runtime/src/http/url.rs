@@ -264,10 +264,6 @@ impl Url {
     pub fn host(&self) -> &str {
         &self.host
     }
-    /// The port, none for the default port of the scheme
-    pub fn port(&self) -> Option<u16> {
-        self.port
-    }
     /// Does the URL carry a user or a password?
     pub fn has_credentials(&self) -> bool {
         self.userinfo.is_some()
@@ -362,28 +358,6 @@ pub fn encode_uri_component(text: &str) -> String {
         }
     }
     out
-}
-
-/// Decode the percent-encoding of a text like `decodeURIComponent`, none if a sequence is malformed or isn't UTF-8
-pub fn decode_uri_component(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while let Some(&byte) = bytes.get(index) {
-        if byte == b'%' {
-            let hex = bytes.get(index + 1..index + 3)?;
-            if !hex.iter().all(u8::is_ascii_hexdigit) {
-                return None;
-            }
-            let hex = std::str::from_utf8(hex).ok()?;
-            decoded.push(u8::from_str_radix(hex, 16).ok()?);
-            index += 3;
-        } else {
-            decoded.push(byte);
-            index += 1;
-        }
-    }
-    String::from_utf8(decoded).ok()
 }
 
 /// Encode one name or value of `application/x-www-form-urlencoded`, as `URLSearchParams` does
@@ -490,7 +464,7 @@ mod tests {
         assert_eq!(parse("https://hyper.example:443/some/path?x=1").unwrap().origin(), "https://hyper.example");
         assert_eq!(parse("http://127.0.0.1:7484").unwrap().origin(), "http://127.0.0.1:7484");
         let ipv6 = parse("https://[::1]:7484/").unwrap();
-        assert_eq!((ipv6.host(), ipv6.port()), ("[::1]", Some(7484)));
+        assert_eq!((ipv6.host(), ipv6.port), ("[::1]", Some(7484)));
         assert_eq!(parse("http://[::1]").unwrap().host(), "[::1]");
         assert_eq!(parse("grpc://Hyper.Example:7483").unwrap().origin(), "grpc://hyper.example:7483");
         assert_eq!(parse("wss://u@hyper.example:443").unwrap().origin(), "wss://hyper.example");
@@ -521,9 +495,6 @@ mod tests {
             form_encode([("dataspace", "Marketing Space"), ("a[b]", "ü")]),
             "dataspace=Marketing+Space&a%5Bb%5D=%C3%BC"
         );
-        assert_eq!(decode_uri_component("a%20b%2Fc").as_deref(), Some("a b/c"));
-        assert_eq!(decode_uri_component("%zz"), None);
-        assert_eq!(decode_uri_component("%C3"), None);
     }
 
     #[test]

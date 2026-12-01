@@ -200,17 +200,14 @@ pub fn catalog_tables_of_descriptor(descriptor: Option<&CatalogDescriptorT>) -> 
         .collect()
 }
 
-/// A `CREATE TABLE` of a table, a table without a schema is named by its name only
+/// A `CREATE TABLE` of a table
 pub fn create_table_sql(
-    database_name: Option<&str>,
-    schema_name: Option<&str>,
+    database_name: &str,
+    schema_name: &str,
     table_name: &str,
     columns: &[ColumnMetadata],
 ) -> String {
-    let name = match schema_name {
-        Some(schema_name) => qualified_table_name(database_name, schema_name, table_name),
-        None => quote_identifier(table_name),
-    };
+    let name = qualified_table_name(Some(database_name), schema_name, table_name);
     let mut sorted: Vec<&ColumnMetadata> = columns.iter().collect();
     sorted.sort_by_key(|column| column.ordinal_position);
     let columns: Vec<String> = sorted
@@ -226,9 +223,7 @@ pub fn create_table_sql(
 pub fn catalog_tables_sql(tables: &[CatalogTable]) -> String {
     let statements: Vec<String> = tables
         .iter()
-        .map(|table| {
-            create_table_sql(Some(&table.database_name), Some(&table.schema_name), &table.table_name, &table.columns)
-        })
+        .map(|table| create_table_sql(&table.database_name, &table.schema_name, &table.table_name, &table.columns))
         .collect();
     statements.join("\n\n")
 }
