@@ -26,13 +26,6 @@ pub struct CatalogBatchEntry {
     pub functions_complete: bool,
 }
 
-/// What a descriptor of a batch declares
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct CatalogBatchCounts {
-    pub tables: usize,
-    pub functions: usize,
-}
-
 /// A descriptor of a batch, checked and ready to publish
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedDescriptor {
@@ -40,8 +33,6 @@ pub struct PreparedDescriptor {
     pub entry_id: CatalogEntryId,
     /// The descriptor
     pub descriptor: Vec<u8>,
-    /// What it declares
-    pub counts: CatalogBatchCounts,
 }
 
 /// A catalog batch
@@ -88,14 +79,11 @@ impl CatalogBatch {
                 }
                 let read = flatbuffers::root::<CatalogDescriptor>(&descriptor)
                     .map_err(|_| CatalogLoadError::failed("Catalog batch returned an invalid descriptor"))?;
-                let counts = CatalogBatchCounts {
-                    tables: read.tables().map_or(0, |tables| tables.len()),
-                    functions: read.function_declarations().map_or(0, |functions| functions.len()),
-                };
-                if entry.require_functions && counts.functions == 0 {
+                if entry.require_functions && read.function_declarations().is_none_or(|functions| functions.is_empty())
+                {
                     return Err(CatalogLoadError::failed("Hyper function catalog is empty"));
                 }
-                Ok(PreparedDescriptor { entry_id: entry.entry_id, descriptor, counts })
+                Ok(PreparedDescriptor { entry_id: entry.entry_id, descriptor })
             })
             .collect()
     }
@@ -112,14 +100,6 @@ pub fn publish_prepared(catalog: &mut Catalog, prepared: &[PreparedDescriptor]) 
 
 /// Process and publish a batch right away, e.g. the catalog files of a restored connection. The scripts of the entries
 /// get their texts from the caller once this succeeded.
-pub fn publish_catalog_batch_sync(
-    catalog: &mut Catalog,
-    batch: &CatalogBatch,
-) -> Result<Vec<CatalogBatchCounts>, CatalogLoadError> {
-    if batch.entries.is_empty() {
-        return Ok(Vec::new());
-    }
-    let prepared = batch.prepare()?;
-    publish_prepared(catalog, &prepared)?;
-    Ok(prepared.iter().map(|prepared| prepared.counts).collect())
+pub fn publish_catalog_batch_sync(catalog: &mut Catalog, batch: &CatalogBatch) -> Result<(), CatalogLoadError> {
+    publish_prepared(catalog, &batch.prepare()?)
 }

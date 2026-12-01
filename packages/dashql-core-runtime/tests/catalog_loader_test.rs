@@ -915,8 +915,9 @@ fn publish_functions(catalog: &mut Catalog, entry_id: CatalogEntryId, sql: &str)
         require_functions: true,
         functions_complete: false,
     }]);
-    let counts = publish_catalog_batch_sync(catalog, &batch)?;
-    Ok(counts.first().map_or(0, |counts| counts.functions))
+    publish_catalog_batch_sync(catalog, &batch)?;
+    let descriptor = read_catalog_descriptor(catalog.descriptor_bytes(entry_id).unwrap_or_default())?;
+    Ok(descriptor.function_declarations.map_or(0, |functions| functions.len()))
 }
 
 #[test]
@@ -986,9 +987,11 @@ fn a_batch_publishes_a_descriptor_per_entry_and_refuses_invalid_sql() {
     let both = CatalogBatch::new(vec![entry(a, "create table a(x int);"), entry(b, "create table b(y int);")]);
     let broken = CatalogBatch::new(vec![entry(a, "create table a(x int);"), entry(b, "create tabel b(y int);")]);
     assert!(broken.prepare().unwrap_err().message().starts_with("Catalog contains invalid SQL"));
-    let counts = publish_catalog_batch_sync(&mut catalog, &both).unwrap();
-    assert_eq!(counts.iter().map(|c| c.tables).collect::<Vec<_>>(), [1, 1]);
-    assert!(catalog.descriptor_bytes(a).is_some() && catalog.descriptor_bytes(b).is_some());
+    publish_catalog_batch_sync(&mut catalog, &both).unwrap();
+    for entry in [a, b] {
+        let descriptor = read_catalog_descriptor(catalog.descriptor_bytes(entry).unwrap()).unwrap();
+        assert_eq!(descriptor.tables.map_or(0, |tables| tables.len()), 1);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
