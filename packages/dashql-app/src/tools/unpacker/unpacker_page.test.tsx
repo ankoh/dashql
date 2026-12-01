@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@akohn/dashql';
@@ -140,7 +140,8 @@ describe('UnpackerPage', () => {
         await act(async () => {
             await vi.waitFor(() => expect(computations()).toBe(0));
         });
-        expect(card('workbook_scripts.parquet')!.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
+        // The cards of the new file render once it is read
+        await waitForRender(() => expect(card('workbook_scripts.parquet')?.querySelector('button')?.getAttribute('aria-expanded')).toBe('false'));
     }, 30_000);
 
     it('reports a file that is no archive', async () => {
