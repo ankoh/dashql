@@ -365,6 +365,15 @@ function SalesforceLoginHistoryButton(props: SalesforceLoginHistoryButtonProps) 
     const [loading, setLoading] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
     const [deletingOrganizationId, setDeletingOrganizationId] = React.useState<string | null>(null);
+    // Every open loads the history again, it shows as loading from the render that opens it, not the old entries
+    const [shownOpen, setShownOpen] = React.useState(false);
+    if (shownOpen !== props.open) {
+        setShownOpen(props.open);
+        if (props.open) {
+            setLoading(true);
+            setError(null);
+        }
+    }
 
     useFocusTrap({
         containerRef: overlayRef as React.RefObject<HTMLElement>,

@@ -30,11 +30,15 @@ describe('shell filesystem dialogs', () => {
     let database: FakeDatabase;
     let command: DashQLShellCommand;
 
+    let setSettled: (count: number) => void;
+
     const Harness = () => {
         const registryRef = React.useRef(new ShellFileRegistry(new TestLogger(), database));
         const files = useShellFiles(registryRef);
         command = files.command;
-        return files.dialogs;
+        const [settled, setSettledState] = React.useState(0);
+        setSettled = setSettledState;
+        return <>{files.dialogs}<span data-testid="settled" data-count={settled} /></>;
     };
 
     beforeEach(() => {
@@ -77,6 +81,16 @@ describe('shell filesystem dialogs', () => {
     function mountButton(): HTMLButtonElement {
         return Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(item => item.textContent === 'Mount')!;
     }
+    /// Wait until React rendered the updates of the promise chains that the test started. The chains on settled
+    /// promises end before the next task, an update of the default lane then renders with the earlier ones of the root
+    /// or after them.
+    async function settled(): Promise<void> {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const count = () => Number(container.querySelector('[data-testid="settled"]')!.getAttribute('data-count'));
+        const next = count() + 1;
+        setSettled(next);
+        await waitForRender(() => expect(count()).toBe(next));
+    }
 
     it('keeps the mount dialog open when the folder picker is closed, closing it settles .fs', async () => {
         vi.stubGlobal('showDirectoryPicker', vi.fn().mockRejectedValue(new DOMException('The user aborted a request.', 'AbortError')));
@@ -87,7 +101,7 @@ describe('shell filesystem dialogs', () => {
 
         click(mountType('FolderREAD'));
         // The closed picker chose nothing, the dialog stays without an error
-        await waitForRender(() => { });
+        await settled();
         expect(dialogs()).toEqual(['Filesystem Mount']);
         expect(alerts()).toEqual([]);
 
@@ -127,10 +141,9 @@ describe('shell filesystem dialogs', () => {
         act(() => abort.abort());
         await waitForRender(() => expect(dialogs()).toEqual([]));
         await expect(fs).resolves.toBeUndefined();
-        // The next .fs opens the dialog again
-        await waitForRender(() => { });
+        // The next .fs opens the dialog again, once the ended mount renders
         const next = runFs();
-        expect(dialogs()).toEqual(['Filesystem']);
+        await waitForRender(() => expect(dialogs()).toEqual(['Filesystem']));
         click(button('Close filesystem'));
         await expect(next).resolves.toBeUndefined();
     });

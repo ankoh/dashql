@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -288,7 +288,7 @@ describe('useSalesforceLoginDialog', () => {
         const historyButton = historyToggle();
         await act(async () => historyButton.click());
 
-        expect(byTestId('salesforce-login-history-empty')).not.toBeNull();
+        await waitForRender(() => expect(byTestId('salesforce-login-history-empty')).not.toBeNull());
         expect(document.activeElement).toBe(byTestId('salesforce-login-history'));
         act(() => byTestId('salesforce-login-dialog')!.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
