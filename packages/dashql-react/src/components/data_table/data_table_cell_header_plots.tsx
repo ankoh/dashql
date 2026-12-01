@@ -160,7 +160,6 @@ function HeaderPlotsCellImpl(props: HeaderPlotsCellProps): React.ReactElement {
                                     [styles.plots_cell_rightmost]: isRightmost
                                 })}
                                 style={props.style}
-                                tableAggregation={tableAggregation}
                                 filteredColumnAggregation={filteredColumnAggregate}
                                 columnIndex={props.columnIndex}
                                 columnAggregate={columnAggregate.value}
@@ -175,7 +174,6 @@ function HeaderPlotsCellImpl(props: HeaderPlotsCellProps): React.ReactElement {
                                     [styles.plots_cell_rightmost]: isRightmost
                                 })}
                                 style={props.style}
-                                tableAggregation={tableAggregation}
                                 filteredColumnAggregation={filteredColumnAggregate}
                                 columnIndex={props.columnIndex}
                                 columnAggregate={columnAggregate.value}

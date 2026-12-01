@@ -97,7 +97,6 @@ describe('HistogramCell', () => {
     });
 
     interface RenderOptions {
-        table?: TableAggregation;
         column: OrdinalColumnAggregation;
         filtered?: WithFilterEpoch<ColumnAggregationVariant> | null;
         selection?: [number, number] | null;
@@ -109,7 +108,6 @@ describe('HistogramCell', () => {
             <HistogramCell
                 className="cell"
                 style={{ width: '200px', height: '80px' }}
-                tableAggregation={options.table ?? ROWS}
                 columnIndex={2}
                 columnAggregate={options.column}
                 filteredColumnAggregation={options.filtered ?? null}
@@ -228,7 +226,7 @@ describe('HistogramCell', () => {
         const binCount = 16;
         const table = tableAggregate(binCount, binCount, 160);
         const column = await aggregate(table, scoreColumn(binCount, false), bins([...Array(binCount).fill(1n), 0n]));
-        await render({ column, table });
+        await render({ column });
 
         const bars = barRects();
         expect(bars).toHaveLength(binCount);
@@ -245,7 +243,7 @@ describe('HistogramCell', () => {
         const binCount = 16;
         const table = tableAggregate(binCount, binCount, 160);
         const column = await aggregate(table, scoreColumn(binCount, false), bins([...Array(binCount).fill(1n), 0n]));
-        await render({ column, table });
+        await render({ column });
 
         // The handles of the brush reach out of the plot on the left
         const bars = barRects();
@@ -299,7 +297,7 @@ describe('HistogramCell', () => {
     it('leaves out the null bar of columns without nulls', async () => {
         const table = tableAggregate(8, 8, 40);
         const column = await aggregate(table, scoreColumn(4, false), bins([1n, 4n, 2n, 1n, 0n]));
-        await render({ column, table });
+        await render({ column });
 
         expect(nullBar()).toBeNull();
         expect(labels()).toEqual(['0', '30']);
@@ -319,10 +317,8 @@ describe('HistogramCell', () => {
         mouse('mouseup', bars[2].getBoundingClientRect().right + 1);
 
         expect(onFilter).toHaveBeenCalledOnce();
-        const [table, columnIndex, aggregate_, selection] = vi.mocked(onFilter).mock.calls[0];
-        expect(table).toBe(ROWS);
+        const [columnIndex, selection] = vi.mocked(onFilter).mock.calls[0];
         expect(columnIndex).toBe(2);
-        expect(aggregate_).toBe(column);
         expect(selectedBins(selection, 4)).toEqual([1, 2]);
     });
 
@@ -335,12 +331,12 @@ describe('HistogramCell', () => {
         mouse('mousemove', bars[0].getBoundingClientRect().right + 1);
         expect(onFilter).not.toHaveBeenCalled();
         await act(async () => { await vi.waitFor(() => expect(onFilter).toHaveBeenCalledOnce()); });
-        expect(selectedBins(vi.mocked(onFilter).mock.calls[0][3], 4)).toEqual([0]);
+        expect(selectedBins(vi.mocked(onFilter).mock.calls[0][1], 4)).toEqual([0]);
 
         mouse('mousemove', bars[3].getBoundingClientRect().right + 1);
         mouse('mouseup', bars[3].getBoundingClientRect().right + 1);
         expect(onFilter).toHaveBeenCalledTimes(2);
-        expect(selectedBins(vi.mocked(onFilter).mock.calls[1][3], 4)).toEqual([0, 1, 2, 3]);
+        expect(selectedBins(vi.mocked(onFilter).mock.calls[1][1], 4)).toEqual([0, 1, 2, 3]);
     });
 
     it('clears the filter when clicking the plot without brushing', async () => {
@@ -351,7 +347,7 @@ describe('HistogramCell', () => {
         mouse('mousedown', x);
         mouse('mouseup', x);
         expect(onFilter).toHaveBeenCalledOnce();
-        expect(onFilter).toHaveBeenCalledWith(ROWS, 2, column, null);
+        expect(onFilter).toHaveBeenCalledWith(2, null);
         // The click does not reach the cell
         act(() => { overlay().dispatchEvent(new MouseEvent('click', { bubbles: true })); });
         expect(onFilter).toHaveBeenCalledOnce();
@@ -382,7 +378,7 @@ describe('HistogramCell', () => {
         mouse('mousedown', bars[1].getBoundingClientRect().left - 1);
         mouse('mousemove', bars[2].getBoundingClientRect().right + 1);
         mouse('mouseup', bars[2].getBoundingClientRect().right + 1);
-        const selection = vi.mocked(onFilter).mock.calls[0][3]!;
+        const selection = vi.mocked(onFilter).mock.calls[0][1]!;
         const brushed = brushSelection().getBoundingClientRect();
 
         rerender({ ...options, selection });
@@ -398,7 +394,7 @@ describe('HistogramCell', () => {
 
         act(() => { cell().firstElementChild!.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
         expect(onFilter).toHaveBeenCalledOnce();
-        expect(onFilter).toHaveBeenCalledWith(ROWS, 2, column, null);
+        expect(onFilter).toHaveBeenCalledWith(2, null);
         expect(d3.brushSelection(brush())).toBeNull();
         expect(brushSelection().style.display).toBe('none');
     });

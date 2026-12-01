@@ -3,7 +3,7 @@ import * as d3 from 'd3';
 import * as styles from './histogram_cell.module.css';
 
 import { useObservedSize } from '../size_observer.js';
-import { ColumnAggregationVariant, OrdinalColumnAggregation, ORDINAL_COLUMN, TableAggregation, WithFilterEpoch } from '@akohn/dashql/platform/compute/computation_types';
+import { ColumnAggregationVariant, OrdinalColumnAggregation, ORDINAL_COLUMN, WithFilterEpoch } from '@akohn/dashql/platform/compute/computation_types';
 import { dataTypeToString } from '@akohn/dashql/platform/compute/arrow_formatter';
 import { COLUMN_SUMMARY_BASELINE_COLOR, getTotalBarColor, getFilteredBarColor } from './data_table_colors.js';
 import { HistogramBars, HistogramNullBar, NULL_SYMBOL } from './histogram_bars.js';
@@ -14,12 +14,11 @@ import { arePropsEqualWithStyle } from './memo_props.js';
 export { NULL_SYMBOL } from './histogram_bars.js';
 export { SettledBrushUpdates } from './histogram_brush.js';
 
-export type HistogramFilterCallback = (table: TableAggregation, columnId: number, column: OrdinalColumnAggregation, filter: [number, number] | null) => void;
+export type HistogramFilterCallback = (columnIndex: number, filter: [number, number] | null) => void;
 
 interface HistogramCellProps {
     className?: string;
     style?: React.CSSProperties;
-    tableAggregation: TableAggregation;
     columnIndex: number;
     columnAggregate: OrdinalColumnAggregation;
     filteredColumnAggregation: WithFilterEpoch<ColumnAggregationVariant> | null;
@@ -80,18 +79,18 @@ function HistogramCellImpl(props: HistogramCellProps): React.ReactElement {
     }, [histWidth, height, binCount, binCounts, countNull]);
 
     // Listen for brush events
-    const { onFilter, tableAggregation, columnIndex, columnAggregate } = props;
+    const { onFilter, columnIndex } = props;
     const onBrushUpdate = React.useCallback((e: d3.D3BrushEvent<unknown>) => {
         if (!onFilter) {
             return;
         }
         if (e.selection == null) {
-            onFilter(tableAggregation, columnIndex, columnAggregate, null);
+            onFilter(columnIndex, null);
             return;
         }
         const pixelSelection = e.selection as [number, number];
         if (pixelSelection[0] == pixelSelection[1]) {
-            onFilter(tableAggregation, columnIndex, columnAggregate, null);
+            onFilter(columnIndex, null);
             return;
         }
         // Bin i starts at binOffset + i * step, after the outer padding of the band scale
@@ -100,12 +99,12 @@ function HistogramCellImpl(props: HistogramCellProps): React.ReactElement {
         const fractionalBinStart = (pixelSelection[0] - binOffset) / step;
         const fractionalBinEnd = (pixelSelection[1] - binOffset) / step;
         const binSelection: [number, number] = [fractionalBinStart, fractionalBinEnd];
-        onFilter(tableAggregation, columnIndex, columnAggregate, binSelection);
-    }, [tableAggregation, columnAggregate, onFilter, columnIndex, histXScale]);
+        onFilter(columnIndex, binSelection);
+    }, [onFilter, columnIndex, histXScale]);
 
     const clearFilter = React.useCallback(() => {
-        onFilter(tableAggregation, columnIndex, columnAggregate, null);
-    }, [tableAggregation, columnIndex, columnAggregate, onFilter]);
+        onFilter(columnIndex, null);
+    }, [columnIndex, onFilter]);
 
     const brushSelection = React.useMemo<[number, number] | null>(() => {
         if (props.selection == null) {

@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as d3 from 'd3';
 import * as styles from './mostfrequent_cell.module.css';
 
-import { ColumnAggregationVariant, StringColumnAggregation, STRING_COLUMN, TableAggregation, WithFilterEpoch } from '@akohn/dashql/platform/compute/computation_types';
+import { ColumnAggregationVariant, StringColumnAggregation, STRING_COLUMN, WithFilterEpoch } from '@akohn/dashql/platform/compute/computation_types';
 import { dataTypeToString } from '@akohn/dashql/platform/compute/arrow_formatter';
 import { useObservedSize } from '../size_observer.js';
 import { NULL_SYMBOL } from './histogram_cell.js';
@@ -11,7 +11,7 @@ import { formatHistogramFocusDescription } from './histogram_label.js';
 import { arePropsEqualWithStyle } from './memo_props.js';
 
 /// Toggle a frequent value by its id, it joins the selection of the column or leaves it, null clears the selection
-export type MostFrequentValueFilterCallback = (table: TableAggregation, columnIndex: number, column: StringColumnAggregation, frequentValueId: number | null) => void;
+export type MostFrequentValueFilterCallback = (columnIndex: number, frequentValueId: number | null) => void;
 
 export const MAX_FOCUSED_VALUE_LENGTH = 100;
 
@@ -23,7 +23,6 @@ export function truncateFocusedValue(value: string): string {
 interface MostFrequentCellProps {
     className?: string;
     style?: React.CSSProperties;
-    tableAggregation: TableAggregation;
     columnIndex: number;
     columnAggregate: StringColumnAggregation;
     filteredColumnAggregation: WithFilterEpoch<ColumnAggregationVariant> | null;
@@ -135,13 +134,9 @@ function MostFrequentCellImpl(props: MostFrequentCellProps): React.ReactElement 
     }
 
     const onFilterRef = React.useRef(props.onFilter);
-    const tableAggregationRef = React.useRef(props.tableAggregation);
     const columnIndexRef = React.useRef(props.columnIndex);
-    const columnAggregateRef = React.useRef(props.columnAggregate);
     onFilterRef.current = props.onFilter;
-    tableAggregationRef.current = props.tableAggregation;
     columnIndexRef.current = props.columnIndex;
-    columnAggregateRef.current = props.columnAggregate;
 
     // The clicks of a frame report once: a clear replaces the clicks before it, the clicks after it all count
     const queueFilter = React.useCallback((valueId: number | null) => {
@@ -158,7 +153,7 @@ function MostFrequentCellImpl(props: MostFrequentCellProps): React.ReactElement 
             const filters = pendingFilters.current;
             pendingFilters.current = [];
             for (const valueId of filters) {
-                onFilterRef.current(tableAggregationRef.current, columnIndexRef.current, columnAggregateRef.current, valueId);
+                onFilterRef.current(columnIndexRef.current, valueId);
             }
         });
     }, []);

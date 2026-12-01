@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type * as core from '@akohn/dashql';
 
 import type { ComputationColumnGroup, ComputationView } from '@akohn/dashql';
-import { ORDINAL_COLUMN, ROWNUMBER_COLUMN, STRING_COLUMN, type TableAggregation } from '@akohn/dashql/platform/compute/computation_types';
+import { ORDINAL_COLUMN, ROWNUMBER_COLUMN, STRING_COLUMN } from '@akohn/dashql/platform/compute/computation_types';
 import { mockTableComputation, recordingDispatch, valueColumn } from '../../testing/computation_mocks.js';
 import { createTestRoot } from '../../testing/react_root.js';
 import type { DataTableLayout } from './data_table_layout.js';
@@ -44,9 +44,9 @@ describe('useCrossFilters', () => {
         const { dispatch, ofKind } = recordingDispatch();
         const hook = renderCrossFilters(dispatch);
         hook.render(tableState());
-        hook.current.controller!.histogramFilter({} as TableAggregation, 1, {} as never, [1, 2]);
-        hook.current.controller!.histogramFilter({} as TableAggregation, 2, {} as never, [1, 2]);
-        hook.current.controller!.histogramFilter({} as TableAggregation, 1, {} as never, null);
+        hook.current.controller!.histogramFilter(1, [1, 2]);
+        hook.current.controller!.histogramFilter(2, [1, 2]);
+        hook.current.controller!.histogramFilter(1, null);
         expect(ofKind('histogramFilter').map(action => action.value)).toEqual([
             { columnGroup: 1, selection: [1, 2] },
             { columnGroup: 1, selection: null },
@@ -57,10 +57,10 @@ describe('useCrossFilters', () => {
         const { dispatch, ofKind } = recordingDispatch();
         const hook = renderCrossFilters(dispatch);
         hook.render(tableState([{ kind: 'mostFrequent', column: 2, valueIds: [3, 7] }]));
-        hook.current.controller!.mostFrequentValueFilter({} as TableAggregation, 2, {} as never, 7);
-        hook.current.controller!.mostFrequentValueFilter({} as TableAggregation, 2, {} as never, 9);
-        hook.current.controller!.mostFrequentValueFilter({} as TableAggregation, 1, {} as never, 8);
-        hook.current.controller!.mostFrequentValueFilter({} as TableAggregation, 3, {} as never, 8);
+        hook.current.controller!.mostFrequentValueFilter(2, 7);
+        hook.current.controller!.mostFrequentValueFilter(2, 9);
+        hook.current.controller!.mostFrequentValueFilter(1, 8);
+        hook.current.controller!.mostFrequentValueFilter(3, 8);
         // The runtime decides the selection, the hook names the value
         expect(ofKind('mostFrequentValueFilter').map(action => action.value)).toEqual([
             { columnGroup: 2, valueId: 7 },

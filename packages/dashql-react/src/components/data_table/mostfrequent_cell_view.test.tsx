@@ -82,7 +82,6 @@ describe('MostFrequentCell', () => {
     });
 
     interface RenderOptions {
-        table?: TableAggregation;
         column: StringColumnAggregation;
         filtered?: WithFilterEpoch<ColumnAggregationVariant> | null;
         onFilter?: MostFrequentValueFilterCallback;
@@ -95,7 +94,6 @@ describe('MostFrequentCell', () => {
             <MostFrequentCell
                 className="cell"
                 style={{ width: '200px', height: '80px' }}
-                tableAggregation={options.table ?? ROWS}
                 columnIndex={3}
                 columnAggregate={options.column}
                 filteredColumnAggregation={options.filtered ?? null}
@@ -247,7 +245,7 @@ describe('MostFrequentCell', () => {
     it('truncates long values under the pointer', async () => {
         const long = 'x'.repeat(150);
         const column = await aggregate(tableAggregate(2, 2, 1), frequentValues([long], [1n], [2n]));
-        await render({ column, table: tableAggregate(2, 2, 1) });
+        await render({ column });
 
         hoverBar(0);
         await waitForRender(() => expect(axisLabels()).toEqual([truncateFocusedValue(long)]));
@@ -263,12 +261,12 @@ describe('MostFrequentCell', () => {
 
         // The click names the value by its id
         expect(onFilter).toHaveBeenCalledOnce();
-        expect(onFilter).toHaveBeenCalledWith(ROWS, 3, column, 2);
+        expect(onFilter).toHaveBeenCalledWith(3, 2);
 
         // The null value has an id too
         click(pointerTarget(), center(totalBars()[2]));
         await act(async () => { await nextFrame(); });
-        expect(onFilter).toHaveBeenLastCalledWith(ROWS, 3, column, 4);
+        expect(onFilter).toHaveBeenLastCalledWith(3, 4);
     });
 
     it('reports every click of a frame in its order, a clear replaces the clicks before it', async () => {
@@ -281,7 +279,7 @@ describe('MostFrequentCell', () => {
         click(pointerTarget(), center(totalBars()[3]));
         click(pointerTarget(), center(totalBars()[1]));
         await act(async () => { await nextFrame(); });
-        expect(vi.mocked(onFilter).mock.calls.map(call => call[3])).toEqual([null, 2, 3, 2]);
+        expect(vi.mocked(onFilter).mock.calls.map(call => call[1])).toEqual([null, 2, 3, 2]);
     });
 
     it('clears the filter when clicking outside of the bars', async () => {
@@ -291,7 +289,7 @@ describe('MostFrequentCell', () => {
         click(cell().firstElementChild!.firstElementChild!);
         await act(async () => { await nextFrame(); });
         expect(onFilter).toHaveBeenCalledOnce();
-        expect(onFilter).toHaveBeenCalledWith(ROWS, 3, column, null);
+        expect(onFilter).toHaveBeenCalledWith(3, null);
     });
 
     it('drops a pending filter when it unmounts', async () => {
@@ -317,7 +315,6 @@ describe('MostFrequentCell', () => {
             <MostFrequentCell
                 className="cell"
                 style={{ width: '200px', height: '80px' }}
-                tableAggregation={ROWS}
                 columnIndex={3}
                 columnAggregate={column}
                 filteredColumnAggregation={null}
@@ -326,7 +323,7 @@ describe('MostFrequentCell', () => {
         );
         await act(async () => { await nextFrame(); });
         expect(first).not.toHaveBeenCalled();
-        expect(second).toHaveBeenCalledWith(ROWS, 3, column, 1);
+        expect(second).toHaveBeenCalledWith(3, 1);
     });
 
     it('fills the bars with the share of the selected rows', async () => {
@@ -378,7 +375,7 @@ describe('MostFrequentCell', () => {
         // 40 distinct values, the 3 most frequent ones are shown
         const table = tableAggregate(100, 100, 40);
         const column = await aggregate(table, frequentValues(['a', 'b', 'c'], [1n, 2n, 3n], [10n, 5n, 5n]));
-        const { onFilter } = await render({ column, table });
+        const { onFilter } = await render({ column });
 
         const bars = totalBars();
         expect(bars).toHaveLength(3);
@@ -396,7 +393,7 @@ describe('MostFrequentCell', () => {
         await waitForRender(() => expect(header()).toBe('Text'));
         click(pointerTarget(), at);
         await act(async () => { await nextFrame(); });
-        expect(onFilter).toHaveBeenCalledWith(table, 3, column, null);
+        expect(onFilter).toHaveBeenCalledWith(3, null);
     });
 
     it('shows more values by the counts of the frequent values, not by the estimated distinct count', async () => {
@@ -405,13 +402,13 @@ describe('MostFrequentCell', () => {
         // The estimate says 3 distinct values, but the 3 values shown cover only 20 of 100 rows
         const under = tableAggregate(100, 100, 3);
         const fewer = await aggregate(under, frequentValues(['a', 'b', 'c'], [1n, 2n, 3n], [10n, 5n, 5n]));
-        await render({ column: fewer, table: under });
+        await render({ column: fewer });
         expect(fewer.analysis.hasMore).toBe(true);
         expect(moreButtons()).toHaveLength(1);
         // The estimate says 4 distinct values, but the 3 values shown cover every row
         const over = tableAggregate(20, 20, 4);
         const all = await aggregate(over, frequentValues(['a', 'b', 'c'], [1n, 2n, 3n], [10n, 5n, 5n]));
-        await render({ column: all, table: over });
+        await render({ column: all });
         expect(all.analysis.hasMore).toBe(false);
         expect(totalBars()).toHaveLength(3);
         expect(moreButtons()).toHaveLength(0);
@@ -420,7 +417,7 @@ describe('MostFrequentCell', () => {
     it('labels columns with distinct values', async () => {
         const table = tableAggregate(3, 3, 3);
         const column = await aggregate(table, frequentValues(['a', 'b', 'c'], [1n, 2n, 3n], [1n, 1n, 1n]));
-        await render({ column, table });
+        await render({ column });
 
         expect(column.analysis.isUnique).toBe(true);
         expect(cell().textContent).toContain('all distinct');
@@ -429,7 +426,7 @@ describe('MostFrequentCell', () => {
     it('shows an empty column without values', async () => {
         const table = tableAggregate(0, 0, 0);
         const column = await aggregate(table, frequentValues([], [], []));
-        const { onFilter } = await render({ column, table });
+        const { onFilter } = await render({ column });
 
         expect(totalBars()).toHaveLength(0);
         expect(axisLabels()).toEqual(['0%', '0%']);
@@ -437,6 +434,6 @@ describe('MostFrequentCell', () => {
         expect(header()).toBe('Text');
         click(pointerTarget());
         await act(async () => { await nextFrame(); });
-        expect(onFilter).toHaveBeenCalledWith(table, 3, column, null);
+        expect(onFilter).toHaveBeenCalledWith(3, null);
     });
 });

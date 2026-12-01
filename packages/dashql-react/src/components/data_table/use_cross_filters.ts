@@ -2,7 +2,7 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 
 import type { ComputationView } from '@akohn/dashql';
-import { ORDINAL_COLUMN, STRING_COLUMN, type OrdinalColumnAggregation, type StringColumnAggregation, type TableAggregation } from '@akohn/dashql/platform/compute/computation_types';
+import { ORDINAL_COLUMN, STRING_COLUMN } from '@akohn/dashql/platform/compute/computation_types';
 import { HistogramFilterCallback } from './histogram_cell.js';
 import { MostFrequentValueFilterCallback } from './mostfrequent_cell.js';
 import { DataTableLayout } from './data_table_layout.js';
@@ -39,7 +39,7 @@ export function useCrossFilters(
     gridLayoutRef.current = gridLayout;
     columnGroupsRef.current = computationState?.columnGroups ?? EMPTY_COLUMN_GROUPS;
 
-    const histogramFilter: HistogramFilterCallback = React.useCallback((_table: TableAggregation, columnIndex: number, _column: OrdinalColumnAggregation, brush: [number, number] | null) => {
+    const histogramFilter: HistogramFilterCallback = React.useCallback((columnIndex: number, brush: [number, number] | null) => {
         const columnGroupId = gridLayoutRef.current.columnGroupByColumnIndex[columnIndex];
         if (columnGroupsRef.current[columnGroupId]?.type !== ORDINAL_COLUMN) {
             return;
@@ -47,7 +47,7 @@ export function useCrossFilters(
         dispatchComputation({ kind: 'histogramFilter', value: { columnGroup: columnGroupId, selection: brush } });
     }, [dispatchComputation]);
 
-    const mostFrequentValueFilter: MostFrequentValueFilterCallback = React.useCallback((_table: TableAggregation, columnIndex: number, _column: StringColumnAggregation, frequentValueId: number | null) => {
+    const mostFrequentValueFilter: MostFrequentValueFilterCallback = React.useCallback((columnIndex: number, frequentValueId: number | null) => {
         const columnGroupId = gridLayoutRef.current.columnGroupByColumnIndex[columnIndex];
         const columnGroup = columnGroupsRef.current[columnGroupId];
         if (columnGroup?.type !== STRING_COLUMN || columnGroup.value.valueIdFieldName == null) {
