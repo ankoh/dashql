@@ -32,8 +32,6 @@ export interface ScriptEditorDialogProps {
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// Delete the script, the workbook deletes it by default. The dialog closes.
     onDelete?: (script: ScriptData) => void;
-    /// Open another script, e.g. one that the script references
-    onNavigateToScript?: (scriptKey: number) => void;
     onClose: () => void;
 }
 
@@ -159,7 +157,6 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                         scriptKey={scriptKey}
                         className={styles.editor}
                         setView={setEditorView}
-                        onNavigateToScript={props.onNavigateToScript}
                     />
                     {script.pendingDiff != null && (
                         <ButtonGroup className={styles.diff_actions} aria-label="Accept or reject the rewrite">

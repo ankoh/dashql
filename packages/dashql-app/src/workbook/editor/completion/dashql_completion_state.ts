@@ -30,8 +30,6 @@ export interface DashQLCompletionState {
     catalogObjectId: number;
     /// The patches to apply the catalog object
     catalogObjectPatch: CompletionPatch[];
-    /// Override cursor position after applying qualification/function-call patches.
-    catalogObjectCursorOffset: number | null;
     /// Did the user step through the list with the arrow keys or Ctrl-N and Ctrl-P? Enter accepts the selected
     /// candidate then. Unset until the first step, a new completion starts unset again.
     navigated?: boolean;

@@ -42,7 +42,6 @@ function completedScript(text: string, candidate: string | number, catalogObject
         candidatePatch: [],
         catalogObjectId,
         catalogObjectPatch: [],
-        catalogObjectCursorOffset: null,
     };
 }
 

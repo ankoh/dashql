@@ -106,7 +106,6 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
                     scriptKey={scriptKey}
                     className={styles.editor}
                     setView={setEditorView}
-                    onNavigateToScript={selectTab}
                 />
             )}
             results={() => model != null && <ConsoleResults model={model} />}

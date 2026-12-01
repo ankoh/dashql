@@ -170,15 +170,11 @@ function onTab(view: EditorView) {
         case DashQLCompletionStatus.SELECTED_CANDIDATE: {
             // Try to complete the catalog object
             if (processor.scriptCompletion.catalogObjectPatch.length > 0) {
-                const cursorOverride = processor.scriptCompletion.catalogObjectCursorOffset;
                 view.dispatch({
                     changes: applyCompletion(processor.scriptCompletion.catalogObjectPatch),
                     effects: DashQLCompletionSelectCatalogObjectEffect.of(null),
                     selection: {
-                        anchor: cursorOverride ?? updateCursorWithCompletion(
-                            processor.scriptCompletion.catalogObjectPatch,
-                            view.state.selection.main.anchor
-                        )
+                        anchor: updateCursorWithCompletion(processor.scriptCompletion.catalogObjectPatch, view.state.selection.main.anchor),
                     }
                 });
                 return true;

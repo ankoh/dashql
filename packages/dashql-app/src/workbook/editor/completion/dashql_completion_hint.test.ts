@@ -66,7 +66,6 @@ describe('Completion Hint', () => {
             candidatePatch: [],
             catalogObjectId: 0,
             catalogObjectPatch: [],
-            catalogObjectCursorOffset: null,
         };
         completionState = computePatches(completionState, textBuffer, text.length);
         const hints = deriveCompletionHints(completionState);
@@ -123,7 +122,6 @@ describe('Completion Hint', () => {
             candidatePatch: [],
             catalogObjectId: 0,
             catalogObjectPatch: [],
-            catalogObjectCursorOffset: null,
         };
         completionState = computePatches(completionState, textBuffer, text.length);
         const hints = deriveCompletionHints(completionState);

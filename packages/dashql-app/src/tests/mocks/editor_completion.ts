@@ -66,7 +66,6 @@ export function completionAtEnd(
         candidatePatch: [],
         catalogObjectId: 0,
         catalogObjectPatch: [],
-        catalogObjectCursorOffset: null,
     }, EditorState.create({ doc: text }).doc, text.length);
     return { ...state, scriptCompletion };
 }

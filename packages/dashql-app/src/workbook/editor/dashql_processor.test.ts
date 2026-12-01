@@ -596,7 +596,6 @@ describe('DashQL processor completion triggers', () => {
             candidatePatch: [],
             catalogObjectId: 0,
             catalogObjectPatch: [],
-            catalogObjectCursorOffset: null,
         }, EditorState.create({ doc: text }).doc, text.length);
         const updated = EditorState.create({ doc: text }).update({
             changes: applyCompletion(completionState.candidatePatch),
@@ -633,7 +632,6 @@ describe('DashQL processor completion triggers', () => {
             candidatePatch: [],
             catalogObjectId: 0,
             catalogObjectPatch: [],
-            catalogObjectCursorOffset: null,
         }, EditorState.create({ doc: text }).doc, text.length);
         expect(completionState.catalogObjectPatch).not.toHaveLength(0);
         const updated = EditorState.create({ doc: text }).update({
@@ -661,7 +659,6 @@ describe('DashQL processor completion triggers', () => {
             candidatePatch: [],
             catalogObjectId: 0,
             catalogObjectPatch: [],
-            catalogObjectCursorOffset: null,
         }, EditorState.create({ doc: text }).doc, cursor);
         const updated = EditorState.create({ doc: text }).update({
             changes: applyCompletion(completionState.candidatePatch),
@@ -1018,7 +1015,6 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
                 candidatePatch: [],
                 catalogObjectId: 0,
                 catalogObjectPatch: [],
-                catalogObjectCursorOffset: null,
             },
             scriptPendingDiff: null,
             onUpdate: () => {},

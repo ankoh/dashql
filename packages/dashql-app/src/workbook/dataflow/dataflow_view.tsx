@@ -70,7 +70,6 @@ function WorkbookDataflowView(props: DataflowViewProps): React.ReactElement {
                         modifyWorkbookScripts,
                         scriptKey: shown,
                         scriptConnections,
-                        onNavigateToScript: inspect,
                         onClose: close,
                     })}
                 </React.Fragment>

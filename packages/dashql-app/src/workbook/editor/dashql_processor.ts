@@ -6,7 +6,6 @@ import { EditorState, Facet, SelectionRange, StateField, StateEffect, StateEffec
 import { deriveFocusFromCompletionCandidates, deriveFocusFromEditorUpdate, SemanticUserFocus } from './semantic_focus.js';
 import { computePatches, UpdatePatchStartingFrom } from './completion/dashql_completion_patches.js';
 import { DashQLCompletionStatus, type DashQLCompletionState, type DashQLProcessorUpdateOut } from './completion/dashql_completion_state.js';
-import type { DashQLScriptKey } from '@akohn/dashql/platform/workbook/script_editor_state';
 
 export const DASHQL_COMPLETION_LIMIT = 10;
 const LOG_PREFIX = '[workbook-editor-debug]';
@@ -43,10 +42,6 @@ export type DashQLProcessorUpdateIn = DashQLProcessorUpdateOut & {
     /// the session again. Called during the update of the editor, the callee dispatches later.
     onStaleText?: () => void;
 
-    /// Resolve the editor workbook of a workbook script by its catalog entry id for code actions.
-    lookupScriptSession?: (scriptKey: DashQLScriptKey) => dashql.DashQLScriptSessionReader | null;
-    /// Navigate to a workbook script definition.
-    onNavigateToScript?: (scriptKey: DashQLScriptKey) => void;
     /// A click on a named parameter of the script, `:min` or `from :orders`, see `DashQLParameterClickPlugin`
     onParameterClick?: (click: DashQLParameterClick, view: EditorView) => void;
 
@@ -175,8 +170,6 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
 
             derivedFocus: null as SemanticUserFocus | null,
             keywordCase: dashql.buffers.formatting.KeywordCase.LOWER,
-            lookupScriptSession: undefined,
-            onNavigateToScript: undefined,
             onParameterClick: undefined,
 
             onUpdate: () => { },
@@ -367,7 +360,6 @@ function tryStartCompletion(state: DashQLProcessorState, prevState: DashQLProces
             candidatePatch: [],
             catalogObjectId: 0,
             catalogObjectPatch: [],
-            catalogObjectCursorOffset: null,
         };
         state.scriptCompletion = computePatches(state.scriptCompletion, text, cursor, UpdatePatchStartingFrom.Candidate);
     }
@@ -545,7 +537,6 @@ function updateCompletion(state: DashQLProcessorState, prevState: DashQLProcesso
                 status: DashQLCompletionStatus.SELECTED_CANDIDATE,
                 candidatePatch: [],
                 catalogObjectPatch: [],
-                catalogObjectCursorOffset: null,
             };
             state.scriptCompletion = computePatches(state.scriptCompletion, transaction.newDoc, transaction.newSelection.main.anchor, UpdatePatchStartingFrom.CatalogObject);
 
@@ -568,7 +559,6 @@ function updateCompletion(state: DashQLProcessorState, prevState: DashQLProcesso
                 status: DashQLCompletionStatus.SELECTED_CATALOG_OBJECT,
                 candidatePatch: [],
                 catalogObjectPatch: [],
-                catalogObjectCursorOffset: null,
             };
 
         }

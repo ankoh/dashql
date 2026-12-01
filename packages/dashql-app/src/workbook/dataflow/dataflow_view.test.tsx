@@ -51,9 +51,6 @@ describe('DataflowView', () => {
         expect(dialog?.scriptKey).toBe(2);
         // The commands of the workbook run the selected script
         expect(scriptSelectionOf(null).store.current.get('w')).toBe(2);
-        // A script that the dialog references opens in it
-        act(() => dialog!.onNavigateToScript!(1));
-        expect(dialog?.scriptKey).toBe(1);
         act(() => dialog!.onClose());
         expect(dialogShown()).toBe(false);
     });
