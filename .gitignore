@@ -26,6 +26,7 @@ yarn-error.log
 
 /.claude/settings.local.json
 /.claude/skills/kiss-review/reviewed.md
+/.claude/skills/flake-review/reviewed.md
 /.claude/worktrees
 /.cursor
 
