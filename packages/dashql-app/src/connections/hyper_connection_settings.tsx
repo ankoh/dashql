@@ -165,11 +165,6 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
         }
         setClientIdentityValidation({ type: VALIDATION_UNKNOWN, value: null });
 
-        // Only the desktop app speaks gRPC, the runtime speaks the HTTP API itself
-        if (isGrpc && !isNativeHost()) {
-            logger.error("Hyper connector is unavailable", {}, LOG_CTX);
-            return;
-        }
         // Is there a connection id?
         if (connectionState == null) {
             logger.warn("Connection state is null", {}, LOG_CTX);
