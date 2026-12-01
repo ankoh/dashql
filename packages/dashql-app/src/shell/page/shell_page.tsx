@@ -74,13 +74,12 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
     // The login reads the config when it runs, a config that arrives later must not tear down the shell
     const appConfigRef = React.useRef(appConfig);
     appConfigRef.current = appConfig;
-    const loginHistoryRef = React.useRef(new SalesforceLoginHistoryStore());
+    // The history of the logins, the dialog loads it again when its picker opens
+    const [loginHistory] = React.useState(() => new SalesforceLoginHistoryStore());
+    const loadHistory = React.useCallback(() => loginHistory.load(), [loginHistory]);
+    const deleteHistoryEntry = React.useCallback((organizationId: string) => loginHistory.delete(organizationId), [loginHistory]);
     const { onEngineVersion } = props;
-    const { controller: loginDialog, dialog } = useSalesforceLoginDialog({
-        nativeOAuth: desktop,
-        loadHistory: () => loginHistoryRef.current.load(),
-        deleteHistoryEntry: organizationId => loginHistoryRef.current.delete(organizationId),
-    });
+    const { controller: loginDialog, dialog } = useSalesforceLoginDialog({ nativeOAuth: desktop, loadHistory, deleteHistoryEntry });
     const { controller: formatDialog, dialog: formatterDialog } = useFormatDialog();
     const { controller: planDialog, dialog: queryPlanDialog } = usePlanDialog(appEvents);
     const { controller: shareDialog, dialog: shareScriptDialog } = useShareDialog();
@@ -198,7 +197,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                         ?? authentication.dataCloudAccessToken.jwt.payload.orgId;
                     if (organizationId) {
                         try {
-                            await loginHistoryRef.current.record({
+                            await loginHistory.record({
                                 organizationId,
                                 name: form.alias,
                                 instanceUrl: authentication.coreAccessToken.instanceUrl ?? form.instanceUrl,
@@ -308,7 +307,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
             // The connection stops after the shell, its channel closes the session
             void (fileRegistry?.dispose() ?? Promise.resolve()).finally(() => session?.close());
         };
-    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, httpClient, hyperDBSupportError, logger, loginDialog, planDialog, desktop, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
+    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, httpClient, hyperDBSupportError, logger, loginDialog, loginHistory, planDialog, desktop, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
 
     if (hyperDBSupportError != null) {
         return (

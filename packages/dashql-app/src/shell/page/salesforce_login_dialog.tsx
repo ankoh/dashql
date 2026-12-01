@@ -385,9 +385,8 @@ function SalesforceLoginHistoryButton(props: SalesforceLoginHistoryButtonProps) 
     const { open, loadHistory, onOpenChange, deleteHistoryEntry } = props;
     React.useEffect(() => {
         if (!open) return;
+        // The render that opened the picker shows it as loading
         let cancelled = false;
-        setLoading(true);
-        setError(null);
         void loadHistory().then(nextEntries => {
             if (!cancelled) setEntries(nextEntries);
         }).catch(loadError => {
