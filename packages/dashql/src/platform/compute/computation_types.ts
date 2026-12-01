@@ -2,7 +2,6 @@ import * as arrow from 'apache-arrow';
 import type * as core from '../../core/index.js';
 
 import { ArrowTableFormatter } from './arrow_formatter.js';
-import { parseDataSearchMatches } from './query_result_search_sql.js';
 import type { LoggerLike } from '../logger/logger.js';
 
 // The computation of a result as the app reads it: the view of the runtime (`ComputationView` of the module, see
@@ -252,6 +251,26 @@ export function resolveDataSearchMatches(
 }
 
 const EMPTY_MATCHES = new Map<number, number[]>();
+
+/// The matching columns by row number from 1 of the table of a data search: its row numbers (`row_idx`) and the indices
+/// of the matching columns
+function parseDataSearchMatches(table: arrow.Table): Map<number, number[]> {
+    const rowColumn = table.getChild('row_idx') ?? table.getChildAt(0);
+    const matchColumn = table.getChild('column_indices') ?? table.getChildAt(1);
+    const matches = new Map<number, number[]>();
+    if (rowColumn == null || matchColumn == null) {
+        return matches;
+    }
+    for (let i = 0; i < rowColumn.length; ++i) {
+        const rowIdx = Number(rowColumn.get(i));
+        const rawMatches = matchColumn.get(i);
+        const columnIndices = rawMatches == null
+            ? []
+            : Array.from(rawMatches as Iterable<unknown>, value => Number(value));
+        matches.set(rowIdx, columnIndices);
+    }
+    return matches;
+}
 
 /// The analysis of a histogram: the numbers of the runtime, the values formatted like the cells of the grid
 function ordinalAnalysis(
