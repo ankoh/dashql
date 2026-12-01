@@ -53,11 +53,11 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
     // A created script is selected, its editor takes the focus once it is there
     const focusScript = React.useRef<number | null>(null);
     const addTab = React.useCallback(() => {
-        const outcome = modifyWorkbookScripts(createScriptAction(workbookScripts, {}));
+        const outcome = modifyWorkbookScripts(createScriptAction({}));
         if (!outcome.ok || typeof outcome.id !== 'number') return;
         focusScript.current = outcome.id;
         selection.select(workbookId, outcome.id);
-    }, [modifyWorkbookScripts, workbookScripts, selection, workbookId]);
+    }, [modifyWorkbookScripts, selection, workbookId]);
 
     const model = useScriptModel(workbookId, selectedKey);
     const scriptKey = model?.script.scriptKey ?? null;

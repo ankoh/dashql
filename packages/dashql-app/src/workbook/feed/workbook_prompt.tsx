@@ -209,7 +209,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     const appendScript = React.useCallback((text: string) => {
         const prev = latest.current.workbookScripts;
         // The outcome names the created script by its key, it is selected
-        const outcome = modifyWorkbookScripts(createScriptAction(prev, { text }));
+        const outcome = modifyWorkbookScripts(createScriptAction({ text }));
         if (!outcome.ok || typeof outcome.id !== 'number') return null;
         feed.appended(outcome.id);
         selection.select(prev.workbookId, outcome.id);

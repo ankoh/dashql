@@ -499,7 +499,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const handleCreate = React.useCallback((index: number) => {
         const prev = latest.current.workbookScripts;
         // The outcome names the created script by its key, it is selected
-        const outcome = modifyWorkbookScripts(createScriptAction(prev, { index }));
+        const outcome = modifyWorkbookScripts(createScriptAction({ index }));
         if (!outcome.ok || typeof outcome.id !== 'number') return;
         const scriptKey = outcome.id;
         selection.select(prev.workbookId, scriptKey);

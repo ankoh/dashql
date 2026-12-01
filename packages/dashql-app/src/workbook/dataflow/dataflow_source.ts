@@ -1,6 +1,6 @@
 import type * as core from '@akohn/dashql';
 
-import type { ModifyWorkbookScripts, ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import type { ModifyWorkbookScripts, ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { createScriptAction } from '../scripts/script_creation.js';
 import { scriptDisplayName, type FlowPosition } from '@akohn/dashql/platform/workbook/script_types';
 
@@ -72,13 +72,12 @@ export function newFlowScriptText(position: { x: number; y: number } | null, pro
 /// Create a script: a query of the result of `producer` on its connection, or a query on the connection of the last
 /// script. A script without a position is placed by the layout, one that reads `producer` right of it.
 export function createFlowScript(
-    workbook: Pick<WorkbookScripts, 'scriptOrder'>,
     position: { x: number; y: number } | null,
     producer: ScriptData | null,
     quoteIdentifier: (name: string) => string,
     modifyWorkbookScripts: ModifyWorkbookScripts,
 ): ReturnType<ModifyWorkbookScripts> {
-    return modifyWorkbookScripts(createScriptAction(workbook, {
+    return modifyWorkbookScripts(createScriptAction({
         text: newFlowScriptText(position, producer, quoteIdentifier),
         connectionId: producer?.connectionId,
     }));

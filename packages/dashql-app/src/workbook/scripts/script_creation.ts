@@ -1,8 +1,7 @@
 import * as React from 'react';
 
 import { randomScriptName } from './script_name.js';
-import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
-import type { ScriptData, WorkbookAction, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import type { ScriptData, WorkbookAction } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
 import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
 
@@ -17,14 +16,13 @@ export interface NewScript {
 }
 
 /// The action that creates a script of a workbook. The base of its file name is random, the runtime makes it unique.
-export function createScriptAction(workbook: Pick<WorkbookScripts, 'scriptOrder'>, script: NewScript): WorkbookAction {
-    const base = randomScriptName(new Set(workbook.scriptOrder.map(scriptDisplayName)));
+export function createScriptAction(script: NewScript): WorkbookAction {
     return {
         kind: 'createScript',
         value: {
             index: script.index ?? undefined,
             text: script.text,
-            base,
+            base: randomScriptName(),
             ...(script.connectionId != null ? { connectionId: script.connectionId } : {}),
         },
     };

@@ -546,7 +546,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const coreInstance = useOptionalRuntime()?.core ?? core.DashQL.instantiated();
     const quoteIdentifier = React.useCallback((name: string) => coreInstance?.quoteIdentifier(name) ?? quoteSqlIdentifier(name), [coreInstance]);
     const createAt = React.useCallback((position: Position | null, producer: ScriptData | null) => {
-        const outcome = createFlowScript(workbookScripts, position, producer, quoteIdentifier, modifyWorkbookScripts);
+        const outcome = createFlowScript(position, producer, quoteIdentifier, modifyWorkbookScripts);
         // The created script is selected, the outcome names it by its key
         if (outcome.ok && typeof outcome.id === 'number') scriptSelection.select(workbookScripts.workbookId, outcome.id);
     }, [quoteIdentifier, modifyWorkbookScripts, workbookScripts, scriptSelection]);

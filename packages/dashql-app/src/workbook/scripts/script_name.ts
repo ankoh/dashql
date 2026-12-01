@@ -1,9 +1,9 @@
-/// Random two-word name generator for new scripts.
+/// Random two-word names for new scripts.
 ///
 /// Instead of naming every new script "script", we compose a memorable "<adjective>_<animal>" base
 /// (e.g. "brave_otter") in the spirit of whimsical generated names. The two curated
-/// word lists give ADJECTIVES.length * ANIMALS.length combinations, so collisions on a single page
-/// are rare; when one does occur the caller's uniqueScriptBase still disambiguates with a "-2" suffix.
+/// word lists give ADJECTIVES.length * ANIMALS.length combinations, so collisions in a workbook
+/// are rare; when one does occur the runtime makes the name unique with a "-2" suffix.
 
 const ADJECTIVES: readonly string[] = [
     'amber', 'ancient', 'autumn', 'azure', 'bold', 'brave', 'breezy', 'bright',
@@ -31,22 +31,12 @@ const ANIMALS: readonly string[] = [
     'wolf', 'wombat',
 ];
 
-/// How many random combinations to try before giving up on finding a collision-free one. With a few
-/// thousand combinations this practically never exhausts; the caller still de-duplicates afterwards.
-const MAX_ATTEMPTS = 32;
-
 function pick(list: readonly string[], rng: () => number): string {
     return list[Math.floor(rng() * list.length)];
 }
 
-/// Generate a random "<adjective>-<animal>" script base. If `taken` is given, retries a bounded number
-/// of times to avoid names already present; on exhaustion it returns a name regardless (the caller's
-/// uniqueScriptBase appends a numeric suffix to guarantee uniqueness). `rng` is injectable for tests.
-export function randomScriptName(taken?: ReadonlySet<string>, rng: () => number = Math.random): string {
-    let candidate = `${pick(ADJECTIVES, rng)}_${pick(ANIMALS, rng)}`;
-    if (!taken) return candidate;
-    for (let attempt = 0; taken.has(candidate) && attempt < MAX_ATTEMPTS; ++attempt) {
-        candidate = `${pick(ADJECTIVES, rng)}_${pick(ANIMALS, rng)}`;
-    }
-    return candidate;
+/// A random "<adjective>_<animal>" script base, the runtime makes it unique in its workbook. `rng` is injectable for
+/// tests.
+export function randomScriptName(rng: () => number = Math.random): string {
+    return `${pick(ADJECTIVES, rng)}_${pick(ANIMALS, rng)}`;
 }
