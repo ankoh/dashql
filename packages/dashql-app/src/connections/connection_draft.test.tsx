@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot } from 'react-dom/client';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as core from '@akohn/dashql';
@@ -90,15 +90,15 @@ describe('durable connection drafts', () => {
             expect(backend.workbooks.get(TEST_WORKBOOK_ID)?.connections.map(copy => copy.params)).toEqual([current.params]);
             await act(async () => edit('newer unfinished value'));
             await act(async () => dispatch(DISCARD_DRAFT));
-            await act(async () => { await new Promise<void>(resolve => setTimeout(resolve, 0)); });
-            expect(value).toBe('');
+            // The form takes the params once the discarded draft renders
+            await waitForRender(() => expect(value).toBe(''));
             await writer.flush();
             expect(globalDraft(backend)).toBeUndefined();
             expect(backend.connections?.map(entry => entry.id)).toEqual([TEST_CONNECTION_ID]);
-            await act(async () => { await Promise.resolve(); });
             // Nothing of the workbook waits, is held or failed
             expect(await writer.flushWorkbook(TEST_WORKBOOK_ID)).toBe(true);
-            expect(current.connectionHealth).toBe(ConnectionHealth.NOT_STARTED);
+            appRuntime.flush();
+            expect(appRuntime.connection(TEST_CONNECTION_ID)?.connectionHealth).toBe(ConnectionHealth.NOT_STARTED);
         } finally {
             act(() => root.unmount());
         }
@@ -111,8 +111,11 @@ describe('durable connection drafts', () => {
         let dispatch!: (action: core.ConnectionAction) => core.DispatchOutcome;
         let form!: HyperConnectionPageState;
         let writer!: StorageCommands;
+        // The draft of the connection that the form rendered with
+        let draft: ConnectionParams | undefined;
         function Harness() {
             appRuntime = useRuntime();
+            draft = (useConnection(TEST_CONNECTION_ID) as ConnectionState | null)?.paramsDraft ?? undefined;
             dispatch = useDispatch({ connection: TEST_CONNECTION_ID });
             [form, edit] = useConnectionDraftForm(TEST_CONNECTION_ID,
                 params => buildHyperConnectionPageState(params && 'hyper' in params ? params.hyper as Parameters<typeof buildHyperConnectionPageState>[0] : undefined),
@@ -129,7 +132,8 @@ describe('durable connection drafts', () => {
             });
             const rows = [{ key: '', value: 'unfinished' }, { key: '', value: '' }];
             await act(async () => edit(prev => ({ ...prev, endpoint: 'invalid', gRPCMetadata: rows })));
-            await act(async () => { await new Promise<void>(resolve => setTimeout(resolve, 0)); });
+            // The edit comes back as the draft of the connection, the form keeps its rows
+            await waitForRender(() => expect(draft).toBeDefined());
             expect(form.gRPCMetadata).toEqual(rows);
             expect(form.endpoint).toBe('invalid');
             await writer.flush();
@@ -141,9 +145,8 @@ describe('durable connection drafts', () => {
             expect(form.gRPCMetadata).toEqual(rows);
             expect(form.endpoint).toBe('invalid');
             await act(async () => dispatch(DISCARD_DRAFT));
-            await act(async () => { await new Promise<void>(resolve => setTimeout(resolve, 0)); });
+            await waitForRender(() => expect(form.endpoint).toBe(''));
             expect(form.gRPCMetadata).toEqual([]);
-            expect(form.endpoint).toBe('');
             await writer.flush();
             expect(globalDraft(backend)).toBeUndefined();
         } finally {
