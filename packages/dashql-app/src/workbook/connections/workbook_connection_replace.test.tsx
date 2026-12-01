@@ -7,6 +7,8 @@ import { EmbeddedDatabaseProvider } from '../../host/embedded_database_provider.
 import type { EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_database';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import { createQueryResponseStreamMetrics, QueryType, type QueryExecutionResponseStream } from '@akohn/dashql/platform/query/query_execution_state';
+import { createTestConnection } from '@akohn/dashql/runtime/testing/connection_fixtures';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useComputeReady, useConnections, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
 
@@ -16,7 +18,7 @@ import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import * as core from '@akohn/dashql';
 import { newConnectionFromParams, type ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
-import { useReplaceConnection } from './workbook_connection_replace.js';
+import { useReplaceConnections } from './workbook_connection_replace.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -43,7 +45,7 @@ function workbook(runtime: Runtime, on: ConnectionState): WorkbookScripts {
 }
 
 interface Api {
-    replace: ReturnType<typeof useReplaceConnection>;
+    replace: ReturnType<typeof useReplaceConnections>;
     writer: StorageCommands;
     connections: ReadonlyMap<string, ConnectionState>;
     workbooks: ReadonlyMap<string, WorkbookScripts>;
@@ -53,7 +55,7 @@ function Capture(props: { capture: (api: Api) => void }) {
     const connections = useConnections();
     const runtime = useRuntime();
     const workbooks = useWorkbooks();
-    const replace = useReplaceConnection();
+    const replace = useReplaceConnections();
     const writer = runtime.storage;
     const compute = useComputeReady();
     React.useEffect(() => {
@@ -67,7 +69,7 @@ function Capture(props: { capture: (api: Api) => void }) {
     return null;
 }
 
-describe('useReplaceConnection', () => {
+describe('useReplaceConnections', () => {
     let container: HTMLDivElement;
     let root: Root;
     let api: Api | null;
@@ -105,8 +107,8 @@ describe('useReplaceConnection', () => {
 
     it('rewrites the workbook files before it removes the replaced connection', async () => {
         let result!: Awaited<ReturnType<Api['replace']>>;
-        await act(async () => { result = await api!.replace('source', 'target'); });
-        expect(result).toEqual({ removed: true });
+        await act(async () => { result = await api!.replace(['source'], 'target'); });
+        expect(result).toEqual(['source']);
         await vi.waitFor(() => expect(api!.connections.has('source')).toBe(false));
         expect(api!.workbooks.get(WORKBOOK_ID)?.pendingConnectionId).toBe('target');
         // The workbook file names the target before the connection is gone
@@ -117,18 +119,122 @@ describe('useReplaceConnection', () => {
     it('keeps the replaced connection until the workbook files are written, a repeated replacement removes it', async () => {
         api!.writer.hold('pause', WORKBOOK_ID);
         let result!: Awaited<ReturnType<Api['replace']>>;
-        await act(async () => { result = await api!.replace('source', 'target'); });
+        await act(async () => { result = await api!.replace(['source'], 'target'); });
         // The workbook moved, its file still names the replaced connection
-        expect(result).toEqual({ removed: false });
+        expect(result).toEqual([]);
         expect(api!.connections.has('source')).toBe(true);
         expect(api!.workbooks.get(WORKBOOK_ID)?.pendingConnectionId).toBe('target');
         expect((await backend.loadWorkbook(WORKBOOK_ID)).connections.map(copy => copy.connectionId)).toEqual(['source']);
 
         // Once the workbook writes again, the replacement continues
         api!.writer.release('pause', WORKBOOK_ID);
-        await act(async () => { result = await api!.replace('source', 'target'); });
-        expect(result).toEqual({ removed: true });
+        await act(async () => { result = await api!.replace(['source'], 'target'); });
+        expect(result).toEqual(['source']);
         await vi.waitFor(() => expect(api!.connections.has('source')).toBe(false));
         expect((await backend.loadWorkbook(WORKBOOK_ID)).connections.map(copy => copy.connectionId)).toEqual(['target']);
+    });
+});
+
+/// A Hyper connection whose queries run until they are cancelled
+function runningConnection(connectionId: string) {
+    const stream: QueryExecutionResponseStream = {
+        cancel: vi.fn(async () => {}),
+        getMetrics: createQueryResponseStreamMetrics,
+        getSchema: async () => null,
+        // eslint-disable-next-line require-yield -- a stream that ends before its first batch
+        read: vi.fn<QueryExecutionResponseStream['read']>(async function* (abort) {
+            await new Promise(resolve => abort?.addEventListener('abort', resolve, { once: true }));
+            abort?.throwIfAborted();
+        }),
+    };
+    /// Create the connection in the runtime of the test
+    const database = async (runtime: Runtime) => {
+        const state: ConnectionState = await createTestConnection(runtime, {
+            connectionId,
+            params: { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams,
+            channel: { executeQuery: async () => stream, close: vi.fn() },
+        });
+        expect(state.connectionHealth).toBe(ConnectionHealth.ONLINE);
+    };
+    return { database, stream };
+}
+
+interface RunningApi {
+    execute: Runtime['execute'];
+    replace: ReturnType<typeof useReplaceConnections>;
+    connections: ReadonlyMap<string, ConnectionState>;
+}
+
+function CaptureRunning(props: { databases: ((runtime: Runtime) => Promise<void>)[]; capture: (api: RunningApi) => void }) {
+    const connections = useConnections();
+    const runtime = useRuntime();
+    const execute = runtime.execute.bind(runtime);
+    const replace = useReplaceConnections();
+    const compute = useComputeReady();
+    const [created, setCreated] = React.useState(false);
+    const createDatabases = React.useEffectEvent(async () => {
+        for (const create of props.databases) await create(runtime);
+    });
+    React.useEffect(() => {
+        void (async () => {
+            await createDatabases();
+            setCreated(true);
+        })();
+    }, [runtime]);
+    React.useLayoutEffect(() => {
+        if (compute && created) props.capture({ execute, replace, connections });
+    });
+    return null;
+}
+
+describe('useReplaceConnections of a connection with running queries', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+    let api: RunningApi | null;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+        api = null;
+    });
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    it('shuts a replaced connection down before deleting it with its folder', async () => {
+        const source = runningConnection('source');
+        const target = runningConnection('target');
+        const setupDatabase = async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase;
+        await act(async () => {
+            root.render(<LoggerProvider>
+                <StorageProvider backend={new WorkbookTestBackend()}>
+                    <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
+                        <TestRuntime>
+                            <CaptureRunning databases={[source.database, target.database]} capture={next => { api = next; }} />
+                        </TestRuntime>
+                    </EmbeddedDatabaseProvider>
+                </StorageProvider>
+            </LoggerProvider>);
+        });
+        await vi.waitFor(() => expect(api?.connections.has('source')).toBe(true));
+
+        const [, execution] = api!.execute('source', {
+            query: 'select 1',
+            metadata: { queryType: QueryType.USER_PROVIDED, title: null, description: null, issuer: null, userProvided: true },
+        });
+        // Catch the cancellation right away, a rejection without a handler fails the page in Firefox
+        const settled = execution.then(() => null, (error: unknown) => error);
+        await vi.waitFor(() => expect(source.stream.read).toHaveBeenCalledTimes(1));
+
+        await act(async () => {
+            await api!.replace(['source'], 'target');
+        });
+        // The running query was cancelled at the backend and settled before the connection went
+        expect(source.stream.cancel).toHaveBeenCalledTimes(1);
+        expect(await settled).toMatchObject({ name: 'AbortError' });
+        await vi.waitFor(() => expect(api!.connections.has('source')).toBe(false));
+        expect(api!.connections.has('target')).toBe(true);
     });
 });

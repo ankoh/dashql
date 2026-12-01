@@ -23,8 +23,7 @@ import { useLogger } from '../../host/logger_provider.js';
 import { useConnectionLabeler } from '../connections/connection_labels.js';
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 import { useDetachConnection } from '../connections/workbook_connection_detach.js';
-import { useMergeConnections } from '../connections/workbook_connection_merge.js';
-import { useReplaceConnection } from '../connections/workbook_connection_replace.js';
+import { useReplaceConnections } from '../connections/workbook_connection_replace.js';
 import { renderWorkbookName } from '../workbook_name.js';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
 import * as styles from './workbook_workbench_sidebar.module.css';
@@ -53,8 +52,7 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
     const cloudConnectionIds = useCloudConnectionIds();
     const setCloudConnection = useSetCloudConnection();
     const cloudEnabled = useCloudEnabled();
-    const mergeConnections = useMergeConnections();
-    const replaceConnection = useReplaceConnection();
+    const replaceConnections = useReplaceConnections();
     const detachConnectionFromWorkbooks = useDetachConnection();
     const shutDownAndDeleteConnection = useDeleteConnection();
     const modifyCurrentWorkbook = useDispatch({ workbook: workbookScripts.workbookId });
@@ -134,7 +132,7 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
             if (database == null || duplicates.length === 0) return;
             const what = duplicates.length === 1 ? 'its duplicate' : `its ${duplicates.length} duplicates`;
             if (!window.confirm(`Merge ${what} into the connection "${labelOf(database).text}"?`)) return;
-            mergeConnections(connectionId, duplicates.map(duplicate => duplicate.connectionId)).catch(error => {
+            replaceConnections(duplicates.map(duplicate => duplicate.connectionId), connectionId).catch(error => {
                 logger.warn('failed to merge connections', { connectionId, error: String(error) }, LOG_CTX);
             });
         },
@@ -143,16 +141,16 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
         replaceCandidates: connectionId => connectionReplaceCandidates(connections, connectionList, connectionId),
         // Replace a connection with another one in every workbook, the connection is removed afterwards
         replace: (connectionId, targetId) => {
-            replaceConnection(connectionId, targetId)
-                .then(({ removed }) => {
-                    if (!removed) logger.warn('the replaced connection is still in use', { connectionId, target: targetId }, LOG_CTX);
+            replaceConnections([connectionId], targetId)
+                .then(removed => {
+                    if (!removed.includes(connectionId)) logger.warn('the replaced connection is still in use', { connectionId, target: targetId }, LOG_CTX);
                 })
                 .catch(error => {
                     logger.warn('failed to replace the connection', { connectionId, target: targetId, error: String(error) }, LOG_CTX);
                 });
         },
         setCloud: cloudEnabled ? setCloudConnection : undefined,
-    }), [cloudEnabled, connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, mergeConnections, onOpenOverview, openSettings, replaceConnection, runtime, setCloudConnection, shutDownAndDeleteConnection, storageWriter]);
+    }), [cloudEnabled, connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, onOpenOverview, openSettings, replaceConnections, runtime, setCloudConnection, shutDownAndDeleteConnection, storageWriter]);
 
     return (
         <section className={styles.section} aria-labelledby="workbench-databases-heading">
