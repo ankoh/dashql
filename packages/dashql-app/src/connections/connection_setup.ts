@@ -1,7 +1,5 @@
 import * as React from 'react';
-import type * as core from '@akohn/dashql';
 
-import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { useSaveBeforeConnect } from './connection_persistence.js';
 import { useAppConfig } from '../config/app_config.js';
 import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
@@ -10,8 +8,8 @@ import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
 /// the mock of Salesforce that the config chose, its view shows how far the setup got, how it ended and whether one
 /// runs.
 export interface ConnectionSetup {
-    /// Set up the connection with the params, those of the connection without. Unsaved edits are saved first.
-    run: (params?: ConnectionParams) => Promise<void>;
+    /// Set up the connection with its saved params. Unsaved edits are saved first.
+    run: () => Promise<void>;
     /// Cancel the setup that runs, also one that the startup started
     cancel: () => void;
     /// Disconnect the connection
@@ -25,12 +23,11 @@ export function useConnectionSetup(connectionId: string | null): ConnectionSetup
     const forceRelogin = config?.settings?.forceReLogin ?? false;
     const oauthRedirect = config?.connectors?.salesforce?.auth?.oauthRedirect;
 
-    const run = React.useCallback(async (params?: ConnectionParams) => {
+    const run = React.useCallback(async () => {
         if (runtime == null || connectionId == null) return;
         // Connections are set up with saved settings, unsaved edits are saved first
         if (!await saveBeforeConnect()) return;
         await runtime.setupConnection(connectionId, {
-            params: params as unknown as core.JsonParams | undefined,
             forceRelogin,
             oauthRedirect: oauthRedirect ?? undefined,
         });

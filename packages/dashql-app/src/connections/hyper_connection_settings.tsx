@@ -141,7 +141,6 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
     }, [connectionState?.paramsDraft, pageState.protocol, pageState.endpoint, pageState.mTlsKeyPath, pageState.mTlsPubPath, pageState.mTlsCaPath]);
 
     // Helper to setup the connection
-    const setupParams = React.useMemo<connection.HyperConnectionParams>(() => buildHyperConnectionSetupParams(pageState), [pageState]);
     const setupConnection = async () => {
         const hasTlsPaths = Boolean(pageState.mTlsKeyPath || pageState.mTlsPubPath || pageState.mTlsCaPath);
         let isHttps = false;
@@ -178,7 +177,7 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
         }
 
         // The setup and the health check update the connection state with the failure details
-        await connectionSetup.run({ hyper: setupParams });
+        await connectionSetup.run();
     };
     const cancelSetup = connectionSetup.cancel;
     const resetSetup = connectionSetup.reset;

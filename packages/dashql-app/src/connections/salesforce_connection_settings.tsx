@@ -295,13 +295,6 @@ export const SalesforceConnectorSettings: React.FC<Props> = (props: Props) => {
         setAppConsumerValidation({ type: VALIDATION_UNKNOWN, value: null });
     }, [connectionState?.paramsDraft]);
 
-    const setupParams = React.useMemo<connection.SalesforceConnectionParams>(() => ({
-        instanceUrl: pageState.instanceUrl,
-        appConsumerKey: pageState.appConsumerKey,
-        appConsumerSecret: salesforceParams?.appConsumerSecret ?? '',
-        login: pageState.login,
-        ...(isDbcomConnector ? { databaseName: pageState.databaseName } : {}),
-    }), [pageState, salesforceParams?.appConsumerSecret, isDbcomConnector]);
     const setupConnection = async () => {
         let validationSucceeded = true;
         if (pageState.instanceUrl == "") {
@@ -318,7 +311,7 @@ export const SalesforceConnectorSettings: React.FC<Props> = (props: Props) => {
         }
         if (!validationSucceeded) return;
         // The setup updates the connection state with the failure details
-        await connectionSetup.run(connectionParamsOf(CONNECTOR_INFOS[props.connector], setupParams));
+        await connectionSetup.run();
     };
     const cancelSetup = connectionSetup.cancel;
     const resetSetup = connectionSetup.reset;

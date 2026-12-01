@@ -174,7 +174,7 @@ export const TrinoConnectorSettings: React.FC<Props> = (props: Props) => {
             logger.warn("Trino connection state is null", {}, LOG_CTX);
             return;
         }
-        await connectionSetup.run({ trino: pageState.newParams });
+        await connectionSetup.run();
     };
     const cancelSetup = connectionSetup.cancel;
     const resetSetup = connectionSetup.reset;

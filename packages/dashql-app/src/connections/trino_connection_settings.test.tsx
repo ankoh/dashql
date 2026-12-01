@@ -313,7 +313,10 @@ describe('TrinoConnectorSettings', () => {
         await vi.waitFor(() => expect(setup).toHaveBeenCalledOnce());
         const [connectionId, options] = setup.mock.calls[0];
         expect(connectionId).toBe(CONNECTION_ID);
-        const params = (options?.params as { trino: connection.TrinoConnectionParams }).trino;
+        // The runtime sets up the connection with its saved params, the settings save the draft first
+        expect(options?.params).toBeUndefined();
+        expect(current().paramsDraft).toBeNull();
+        const params = (current().params as { trino: connection.TrinoConnectionParams }).trino;
         expect(params.endpoint).toBe('http://edited:8080');
         expect(params.auth?.basic?.username).toBe('alice');
         expect(options?.forceRelogin).toBe(false);

@@ -87,11 +87,13 @@ describe('HyperConnectorSettings', () => {
         appRuntime.module.cancelSetup = cancel;
         return null;
     }
-    /// The params of a setup
+    /// The params of a setup: the runtime sets up the connection with its saved params, the settings save the draft first
     function setupParams(index = 0): connection.HyperConnectionParams {
         const [connectionId, options] = setup.mock.calls[index];
         expect(connectionId).toBe(CONNECTION_ID);
-        return (options?.params as { hyper: connection.HyperConnectionParams }).hyper;
+        expect(options?.params).toBeUndefined();
+        expect(current().paramsDraft).toBeNull();
+        return (current().params as { hyper: connection.HyperConnectionParams }).hyper;
     }
 
     interface RenderOptions {
