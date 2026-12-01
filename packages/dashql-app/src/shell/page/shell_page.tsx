@@ -22,7 +22,6 @@ import { useShellFiles } from '../terminal/filesystem_dialog.js';
 import { createDialogCommand } from './commands/dialog_command.js';
 import { useSalesforceLoginDialog } from './salesforce_login_dialog.js';
 import { AppOAuthFlow } from '../../oauth/app_oauth_flow.js';
-import { useHttpClient } from '../../host/http/http_client_provider.js';
 import { usePlatformEventListener } from '../../host/events/event_listener_provider.js';
 import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import { useAppConfig } from '../../config/app_config.js';
@@ -65,7 +64,6 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
     const setupEmbeddedDatabase = useEmbeddedDatabaseSetup();
     const shellHistory = useShellQueryHistory();
     const runtime = useRuntime();
-    const httpClient = useHttpClient();
     const appEvents = usePlatformEventListener();
     const desktop = isNativeHost();
     const appConfig = useAppConfig();
@@ -142,7 +140,6 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
             const loginCommand = createLoginCommand({
                 requestForm: loginDialog.request,
                 authenticate: async (form, signal, onProgress) => {
-                    if (!httpClient) throw new Error('HTTP client is not ready');
                     const oauthRedirect = appConfigRef.current?.connectors?.salesforce?.auth?.oauthRedirect;
                     if (!oauthRedirect) throw new Error('Salesforce OAuth redirect is not configured');
                     const params: connectionTypes.SalesforceConnectionParams = {
@@ -307,7 +304,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
             // The connection stops after the shell, its channel closes the session
             void (fileRegistry?.dispose() ?? Promise.resolve()).finally(() => session?.close());
         };
-    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, httpClient, hyperDBSupportError, logger, loginDialog, loginHistory, planDialog, desktop, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
+    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, hyperDBSupportError, logger, loginDialog, loginHistory, planDialog, desktop, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
 
     if (hyperDBSupportError != null) {
         return (

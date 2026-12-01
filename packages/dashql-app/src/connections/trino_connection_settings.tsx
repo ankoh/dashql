@@ -26,7 +26,6 @@ import { withTrinoCatalogFields } from '@akohn/dashql/platform/connections/trino
 const LOG_CTX = "trino_connector";
 
 interface PageState {
-    activeParams: connection.TrinoConnectionParams | null;
     newParams: connection.TrinoConnectionParams;
     newParamsMetadata: KeyValueListElement[];
 };
@@ -49,11 +48,9 @@ const DEFAULT_TRINO_PARAMS: connection.TrinoConnectionParams = {
 };
 
 export function buildPageStateFromParams(params: connection.TrinoConnectionParams | null | undefined): PageState {
-    const active = params ?? null;
     const newParams = params ? withTrinoCatalogFields(params) : DEFAULT_TRINO_PARAMS;
     const metadataData = newParams.metadata ?? {};
     return {
-        activeParams: active,
         newParams,
         newParamsMetadata: params?.draftRows?.metadata ?? Object.entries(metadataData).map(([k, v]) => ({ key: k, value: v ?? "" })),
     };
