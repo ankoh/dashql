@@ -1,9 +1,8 @@
 // The embedded Hyper of the app: `setupWebHyperDB` of @akohn/dashql with the files of hyperdb-wasm that the app serves,
 // and the engines that the browser tests share.
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
-import type { HyperDB, HyperDBClient } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
+import type { HyperDB } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import {
-    createWebHyperDBClientOptions as createClientOptions,
     setupWebHyperDB as setupWebHyperDBOf,
     type EmbeddedDatabaseOptions,
     type HyperDBWebAssets,
@@ -11,12 +10,6 @@ import {
 } from '@akohn/dashql/platform/hyperdb/hyperdb_web';
 
 declare global {
-    var __DASHQL_TEST_HYPERDB_CLIENT__: ((
-        onSetupProgress?: (progress: SetupProgress) => void,
-    ) => Promise<HyperDBClient>) | undefined;
-    var __DASHQL_TEST_HYPERDB_CLIENT_PROMISE__: Promise<HyperDBClient> | undefined;
-    var __DASHQL_TEST_HYPERDB_CLIENT_CREATIONS__: number | undefined;
-    var __DASHQL_TEST_HYPERDB_UNLOAD_INSTALLED__: boolean | undefined;
     var __DASHQL_TEST_HYPERDB_FACTORY__: ((
         context: string,
         logger: Logger,
@@ -36,11 +29,6 @@ export const HYPERDB_WEB_ASSETS: HyperDBWebAssets = {
     worker: new URL(workerUrl as string, import.meta.url),
     workerBridge: new URL(workerBridgeUrl as string, import.meta.url),
 };
-
-/// The worker options of a browser engine client of the app
-export function createWebHyperDBClientOptions(): ReturnType<typeof createClientOptions> {
-    return createClientOptions(HYPERDB_WEB_ASSETS);
-}
 
 /// Set up the embedded Hyper of the app, the one of the browser tests if they installed a factory
 export async function setupWebHyperDB(

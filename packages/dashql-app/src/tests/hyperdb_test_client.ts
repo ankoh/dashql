@@ -2,12 +2,18 @@ import { createBrowserClient } from 'hyperdb-wasm/raw';
 
 import { cleanupStaleHyperDBOPFSInstances, createHyperDBOPFSInstance } from '@akohn/dashql/platform/hyperdb/hyperdb_opfs_instance';
 import { OPFS_TESTS_FOLDER } from '@akohn/dashql/platform/opfs_root';
-import { createWebHyperDBClientOptions } from '../host/hyperdb/hyperdb_provider_web.js';
+import { HYPERDB_WEB_ASSETS } from '../host/hyperdb/hyperdb_provider_web.js';
+import { createWebHyperDBClientOptions } from '@akohn/dashql/platform/hyperdb/hyperdb_web';
 import { HYPERDB_WASM_ENGINE_SETTINGS } from '@akohn/dashql/platform/hyperdb/hyperdb_settings';
 import { HyperDB, type HyperDBClient, type HyperDBConnection, type HyperDBSettings } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import { HyperDB as HyperDBEngine } from 'hyperdb-wasm';
 import type { SetupProgress } from '../host/embedded_database_provider.js';
 import { openTestHyperDB } from '@akohn/dashql/platform/testing/test_hyperdb';
+
+declare global {
+    /// The engine client that the test dashboard shares with the frames of the test files
+    var __DASHQL_TEST_HYPERDB_CLIENT__: ((onSetupProgress?: (progress: SetupProgress) => void) => Promise<HyperDBClient>) | undefined;
+}
 
 /// Start an engine worker with the settings of the app, overridden by the given startup settings.
 /// Tests share the client between the frames of the test files, every frame wraps it in its own HyperDBEngine.
@@ -17,7 +23,7 @@ export async function createTestHyperDBClient(
     onSetupProgress?: (progress: SetupProgress) => void,
     settings: HyperDBSettings = {},
 ): Promise<HyperDBClient> {
-    const { revoke, ...options } = createWebHyperDBClientOptions();
+    const { revoke, ...options } = createWebHyperDBClientOptions(HYPERDB_WEB_ASSETS);
     let client: ReturnType<typeof createBrowserClient>;
     try {
         client = createBrowserClient({ ...options, storagePath: OPFS_TESTS_FOLDER, onSetupProgress });

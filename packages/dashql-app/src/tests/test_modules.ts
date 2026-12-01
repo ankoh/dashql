@@ -37,8 +37,6 @@ export const BROWSER_TEST_FILES = [
     ...DASHQL_REACT_TEST_KEYS.keys(),
 ].sort();
 
-export const BLOCKED_BROWSER_TEST_FILES: readonly string[] = [];
-
 /// The test files that take seconds in a run, from browser_test_summary.json of a run with two shards next to the page
 /// tests. A shard should get as much of them as of the many short files, they only balance the shards, so a stale number
 /// just makes a run a bit slower.

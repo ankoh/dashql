@@ -4,7 +4,6 @@ declare global {
     var DASHQL_PRECOMPILED: Promise<Uint8Array> | undefined;
     var __DASHQL_TEST_CORE_WASM_MODULE__: Promise<WebAssembly.Module> | undefined;
     var __DASHQL_TEST_DASHBOARD_CORE_INSTANCE__: Promise<DashQL> | undefined;
-    var __DASHQL_TEST_CORE_CREATIONS__: number | undefined;
     var __DASHQL_TEST_CORE_FACTORY__: ((options?: DashQLModuleOptions) => Promise<DashQL>) | undefined;
     var __DASHQL_TEST_RESET_CORE_INSTANCE__: (() => void) | undefined;
 }

@@ -23,7 +23,7 @@ import {
     type BrowserTestFrameEvent,
     type BrowserTestSummary,
 } from './protocol.js';
-import { BLOCKED_BROWSER_TEST_FILES, BROWSER_TEST_FILES, getBrowserTestShard } from './test_modules.js';
+import { BROWSER_TEST_FILES, getBrowserTestShard } from './test_modules.js';
 import styles from './dashboard.module.css';
 import '@akohn/dashql-react/fonts/fonts.css';
 import '@akohn/dashql-react/styles/colors.css';
@@ -32,6 +32,7 @@ import '../styles/globals.css';
 
 declare global {
     var __DASHQL_BROWSER_TESTS__: BrowserTestSummary;
+    var __DASHQL_TEST_HYPERDB_CLIENT_PROMISE__: Promise<HyperDBClient> | undefined;
 }
 
 const coreBytes = fetch(coreWasmUrl).then(response => response.bytes());
@@ -39,13 +40,11 @@ globalThis.DASHQL_PRECOMPILED = coreBytes;
 
 function getHyperDBClient(): Promise<HyperDBClient> {
     globalThis.__DASHQL_TEST_HYPERDB_CLIENT_PROMISE__ ??= (async () => {
-        const creation = (globalThis.__DASHQL_TEST_HYPERDB_CLIENT_CREATIONS__ ?? 0) + 1;
-        globalThis.__DASHQL_TEST_HYPERDB_CLIENT_CREATIONS__ = creation;
         try {
             return await createTestHyperDBClient();
         } catch (error) {
             const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-            const failure = new Error(`Shared HyperDB startup #${creation} failed: ${detail}`);
+            const failure = new Error(`Shared HyperDB startup failed: ${detail}`);
             if (error instanceof Error && error.stack) failure.stack = `${failure.stack}\nCaused by: ${error.stack}`;
             throw failure;
         }
@@ -55,18 +54,12 @@ function getHyperDBClient(): Promise<HyperDBClient> {
 
 globalThis.__DASHQL_TEST_HYPERDB_CLIENT__ = getHyperDBClient;
 const hyperDBClient = getHyperDBClient();
-globalThis.__DASHQL_TEST_DASHBOARD_CORE_INSTANCE__ ??= hyperDBClient.then(() => {
-    globalThis.__DASHQL_TEST_CORE_CREATIONS__ = (globalThis.__DASHQL_TEST_CORE_CREATIONS__ ?? 0) + 1;
-    return createPrecompiledTestCore(coreBytes);
-});
+globalThis.__DASHQL_TEST_DASHBOARD_CORE_INSTANCE__ ??= hyperDBClient.then(() => createPrecompiledTestCore(coreBytes));
 globalThis.__DASHQL_TEST_CORE_FACTORY__ = () => globalThis.__DASHQL_TEST_DASHBOARD_CORE_INSTANCE__!;
 
-if (!globalThis.__DASHQL_TEST_HYPERDB_UNLOAD_INSTALLED__) {
-    globalThis.__DASHQL_TEST_HYPERDB_UNLOAD_INSTALLED__ = true;
-    window.addEventListener('pagehide', event => {
-        if (!event.persisted) void globalThis.__DASHQL_TEST_HYPERDB_CLIENT_PROMISE__?.then(client => client.terminate());
-    });
-}
+window.addEventListener('pagehide', event => {
+    if (!event.persisted) void globalThis.__DASHQL_TEST_HYPERDB_CLIENT_PROMISE__?.then(client => client.terminate());
+});
 
 interface DashboardState {
     activeFile: string | null;
@@ -213,7 +206,6 @@ function TestDashboard(): React.ReactElement {
                     >
                         HyperDB {HYPERDB_WASM_VERSION}
                     </span>
-                    {BLOCKED_BROWSER_TEST_FILES.length > 0 && <span className={styles.badge}>{BLOCKED_BROWSER_TEST_FILES.length} blocked</span>}
                 </div>
             </div>
             <div className={styles.summary} aria-live="polite">
