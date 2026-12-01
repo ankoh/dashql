@@ -2,8 +2,8 @@ import * as React from 'react';
 
 import * as dashql from '@akohn/dashql';
 import { ProfileExecutionState } from '@akohn/dashql/platform/query/profile_execution_state';
-import { createProfileLayoutConfig, QueryProfileView } from './query_profile_view.js';
-import { rotateProfileLayoutOrientation } from '@akohn/dashql/platform/query/profile_layout_config';
+import { createProfileLayoutConfig, rotateProfileLayoutOrientation } from '@akohn/dashql/platform/query/profile_layout_config';
+import { QueryProfileView } from './query_profile_view.js';
 import { useHost } from '../../host.js';
 
 type ProfileEngine = dashql.buffers.profile.ProfileEngine;
