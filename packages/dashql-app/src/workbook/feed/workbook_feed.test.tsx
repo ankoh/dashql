@@ -24,7 +24,6 @@ import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookDerived,
 import type { EditorView } from '@codemirror/view';
 import { RuntimeContextProvider, useViewReader, type ViewReader } from '@akohn/dashql-react/hooks';
 import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { createTestRuntime, type TestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 import { useKeyEvents } from '@akohn/dashql-react/dom/key_events';
@@ -54,9 +53,6 @@ const dependencies: ScriptFeedRowDependencies = {
     useSortable: () => ({
         attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: state.sortableTransform, transition: undefined, isDragging: false,
     }),
-    translateTransform: (transform: { x: number; y: number } | null) => transform == null
-        ? undefined
-        : `translate3d(${transform.x}px, ${transform.y}px, 0)`,
     ScriptCard: (props: ScriptCardProps) => <article data-testid="script-cell" data-script={props.model.script.fileName} />,
 } as unknown as ScriptFeedRowDependencies;
 // The size observers report when a test asks them to, see `reportHeights`
@@ -615,7 +611,7 @@ describe('Workbook feed on a runtime', () => {
             return <article data-testid="script-cell" />;
         });
         const rowDependencies: ScriptFeedRowDependencies = {
-            useScriptModel, useSortable, translateTransform: CSS.Translate.toString, ScriptCard: CountingCard as unknown as ScriptFeedRowDependencies['ScriptCard'],
+            useScriptModel, useSortable, ScriptCard: CountingCard as unknown as ScriptFeedRowDependencies['ScriptCard'],
         };
         const storageReader = { backend: {} } as unknown as ReturnType<WorkbookFeedDependencies['useStorageReader']>;
         const attachmentCommands = { attachFiles: vi.fn() } as unknown as ReturnType<WorkbookFeedDependencies['useAttachmentCommands']>;

@@ -60,14 +60,12 @@ export interface ScriptFeedRowProps {
 export interface ScriptFeedRowDependencies {
     useScriptModel: typeof useScriptModel;
     useSortable: typeof useSortable;
-    translateTransform: typeof CSS.Translate.toString;
     ScriptCard: typeof ScriptCard;
 }
 
 const DEFAULT_SCRIPT_FEED_ROW_DEPENDENCIES: ScriptFeedRowDependencies = {
     useScriptModel,
     useSortable,
-    translateTransform: CSS.Translate.toString,
     ScriptCard,
 };
 
@@ -174,7 +172,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                 style={{
                     // dnd-kit may scale the active item toward a differently sized target row.
                     // Feed cards have variable heights, so scaling visibly squashes or stretches them.
-                    transform: dependencies.translateTransform(transform),
+                    transform: CSS.Translate.toString(transform),
                     transition,
                     zIndex: isDragging ? 1 : undefined,
                 }}
