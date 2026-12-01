@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, flushContinuousUpdates, waitForRender } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -172,16 +172,14 @@ describe('HttpRequestViewer', () => {
         // Copying does not open the details
         expect(selected()).toBe(-1);
         await waitForRender(() => expect(icon()).toMatch(/#check_16$/));
-        // The check mark stays until its time has passed
+        // An effect of that render starts the timer of the check mark. React runs the effects of a render before it
+        // starts the next one, the render of the same viewer starts the timer now.
+        render();
+        // The check mark stays until its time has passed, the timer updates the state within act
         act(() => { vi.advanceTimersByTime(COPIED_CONFIRMATION_MS - 1); });
-        await flushContinuousUpdates();
         expect(icon()).toMatch(/#check_16$/);
-        // It goes back to the copy icon after that time. An effect starts the timer after the render, it may start
-        // only now.
-        await waitForRender(() => {
-            act(() => { vi.advanceTimersByTime(COPIED_CONFIRMATION_MS); });
-            expect(icon()).toMatch(/#copy_16$/);
-        });
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(icon()).toMatch(/#copy_16$/);
         vi.useRealTimers();
 
         // A clipboard that refuses keeps the icon

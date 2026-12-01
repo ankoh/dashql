@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +7,7 @@ import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { DASHQL_VERSION } from '../../globals.js';
 import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
 import { NativeVersionCheck } from '../../host/version/native_version_check.js';
-import { useVersionCheck } from '../../host/version/version_check.js';
+import { useVersionCheck, type VersionCheckState } from '../../host/version/version_check.js';
 import { detectReleaseChannel, WebVersionCheck } from '../../host/version/web_version_check.js';
 import { VERSION_CHECK_INTERVAL_MS, VersionInfoOverlay } from './version_viewer.js';
 
@@ -30,20 +30,21 @@ function LoggerProbe(props: {onLogger: (logger: Logger) => void}) {
     return null;
 }
 
-function RefreshState(props: {onChange: (refreshing: boolean) => void}) {
-    const state = useVersionCheck().refresh;
-    const refreshing = state?.isRefreshing ?? false;
-    const onChange = React.useEffectEvent(props.onChange);
-    React.useEffect(() => onChange(refreshing), [refreshing]);
+function CheckState(props: {onRender: (state: VersionCheckState) => void}) {
+    props.onRender(useVersionCheck());
     return null;
 }
+
+/// The releases of a check, every check sets new ones for its channels
+const releases = (state: VersionCheckState | null) => [state?.stable.release, state?.latest.release, state?.dev.release];
 
 describe('VersionInfoOverlay', () => {
     let container: HTMLDivElement;
     let root: Root;
     let now: number;
     let fetchManifest: ReturnType<typeof vi.fn>;
-    let isRefreshing: boolean;
+    /// The version check that the last render showed
+    let shown: VersionCheckState | null;
     let logger: Logger;
 
     beforeEach(() => {
@@ -51,7 +52,7 @@ describe('VersionInfoOverlay', () => {
         document.body.appendChild(container);
         root = createRoot(container);
         now = 1000;
-        isRefreshing = false;
+        shown = null;
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         fetchManifest = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(manifest))));
         vi.stubGlobal('fetch', fetchManifest);
@@ -64,7 +65,9 @@ describe('VersionInfoOverlay', () => {
         vi.restoreAllMocks();
     });
 
-    async function render(open: boolean, native = false) {
+    /// Render the overlay, returns the check that showed before
+    async function render(open: boolean, native = false): Promise<VersionCheckState | null> {
+        const before = shown;
         const CheckProvider = native ? NativeVersionCheck : WebVersionCheck;
         await act(async () => {
             root.render(
@@ -72,29 +75,36 @@ describe('VersionInfoOverlay', () => {
                     <CheckProvider>
                         <>
                             <LoggerProbe onLogger={next => { logger = next; }} />
-                            <RefreshState onChange={refreshing => { isRefreshing = refreshing; }} />
+                            <CheckState onRender={state => { shown = state; }} />
                             <VersionInfoOverlay isOpen={open} onClose={() => {}} renderAnchor={renderAnchor} />
                         </>
                     </CheckProvider>
                 </LoggerProvider>,
             );
         });
+        return before;
     }
 
-    async function settleRefresh() {
-        await vi.waitFor(() => expect(isRefreshing).toBe(false));
+    /// Wait until the checks that started after the check that showed before have ended and rendered. A check sets
+    /// the releases of its channels in the task in which it ends, after it started refreshing, and the refresh ends
+    /// with the last check.
+    async function settleRefresh(before: VersionCheckState | null) {
+        await waitForRender(() => {
+            expect(shown?.refresh?.isRefreshing).toBe(false);
+            expect(releases(shown).some((release, i) => release != null && release !== releases(before)[i])).toBe(true);
+        });
     }
 
     it('checks on first open, then only after the check interval since the overlay last checked', async () => {
-        await render(false);
+        const initial = await render(false);
         // A check fetches the manifest of every channel
         const perCheck = fetchManifest.mock.calls.length;
         expect(perCheck).toBeGreaterThan(0);
-        await settleRefresh();
+        await settleRefresh(initial);
 
-        await render(true);
+        const closed = await render(true);
         expect(fetchManifest).toHaveBeenCalledTimes(2 * perCheck);
-        await settleRefresh();
+        await settleRefresh(closed);
 
         await render(false);
         now += VERSION_CHECK_INTERVAL_MS - 1;
@@ -108,8 +118,7 @@ describe('VersionInfoOverlay', () => {
     });
 
     it('shows a busy indicator until both channels finish and ignores overlapping clicks', async () => {
-        await render(false);
-        await settleRefresh();
+        await settleRefresh(await render(false));
         const perCheck = fetchManifest.mock.calls.length;
         let resolveStable!: (response: Response) => void;
         let resolveLatest!: (response: Response) => void;
@@ -119,23 +128,24 @@ describe('VersionInfoOverlay', () => {
 
         await render(true);
         const refreshButton = () => document.querySelector<HTMLButtonElement>('[data-testid="version-check-refresh"]');
-        expect(refreshButton()).not.toBeNull();
-        expect(refreshButton()!.getAttribute('aria-disabled'), 'busy while both channels load').toBe('true');
+        // The check of the overlay starts refreshing in an effect
+        await waitForRender(() => expect(refreshButton()?.getAttribute('aria-disabled'), 'busy while both channels load').toBe('true'));
         expect(fetchManifest).toHaveBeenCalledTimes(2 * perCheck);
 
         act(() => refreshButton()!.click());
         expect(fetchManifest).toHaveBeenCalledTimes(2 * perCheck);
 
+        const stableBefore = shown!.stable.release;
         await act(async () => resolveStable(new Response(JSON.stringify(manifest))));
+        await waitForRender(() => expect(shown!.stable.release).not.toBe(stableBefore));
         expect(refreshButton()!.getAttribute('aria-disabled'), 'still busy after stable resolves').toBe('true');
 
         await act(async () => resolveLatest(new Response(JSON.stringify(manifest))));
-        await settleRefresh();
-        expect(refreshButton()!.getAttribute('aria-disabled'), 'idle after the latest manifest resolves').not.toBe('true');
+        await waitForRender(() => expect(refreshButton()!.getAttribute('aria-disabled'), 'idle after the latest manifest resolves').not.toBe('true'));
+        const idle = shown;
         act(() => refreshButton()!.click());
-        await act(async () => {});
         expect(fetchManifest).toHaveBeenCalledTimes(3 * perCheck);
-        await settleRefresh();
+        await settleRefresh(idle);
         await render(false);
         await render(true);
         expect(fetchManifest).toHaveBeenCalledTimes(3 * perCheck);
@@ -152,16 +162,15 @@ describe('VersionInfoOverlay', () => {
             },
         });
 
-        await render(false, true);
-        await settleRefresh();
+        await settleRefresh(await render(false, true));
         expect(check).toHaveBeenCalledTimes(1);
         const perCheck = fetchManifest.mock.calls.length;
 
-        await render(true, true);
+        const closed = await render(true, true);
         expect(check).toHaveBeenCalledTimes(2);
         expect(fetchManifest).toHaveBeenCalledTimes(2 * perCheck);
 
-        await settleRefresh();
+        await settleRefresh(closed);
         await render(false, true);
         now += VERSION_CHECK_INTERVAL_MS;
         await render(true, true);
@@ -184,8 +193,7 @@ describe('VersionInfoOverlay', () => {
             },
         });
 
-        await render(true, true);
-        await settleRefresh();
+        await settleRefresh(await render(true, true));
         const install = () => Array.from(document.querySelectorAll('button')).find(candidate => candidate.textContent === 'Install');
         await vi.waitFor(() => expect(install()).toBeDefined());
         expect(container.ownerDocument.body.textContent).toContain('999.0.0');
@@ -207,8 +215,7 @@ describe('VersionInfoOverlay', () => {
             },
         });
 
-        await render(true, true);
-        await settleRefresh();
+        await settleRefresh(await render(true, true));
         const error = vi.spyOn(logger, 'error');
         const install = () => Array.from(document.querySelectorAll('button')).find(candidate => candidate.textContent === 'Install');
         await vi.waitFor(() => expect(install()).toBeDefined());
