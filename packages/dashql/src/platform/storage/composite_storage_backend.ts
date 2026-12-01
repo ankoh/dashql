@@ -308,7 +308,10 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     async saveWorkbookManifest(workbookId: string, data: WorkbookData, expected?: ExpectedStamp): Promise<FileStamp | null> {
         const backend = this.backendFor(workbookId);
         const stamp = await backend.saveWorkbookManifest(workbookId, data, expected) ?? null;
-        await this.registerSavedWorkbook(workbookId);
+        // The first write of a new workbook registers it at the end of the root, or where a move placed it before
+        if (!this.locations.has(workbookId)) {
+            await this.upsertWorkbookEntry({ path: workbookId, storageType: StorageBackendType.OPFS });
+        }
         return stamp;
     }
 
@@ -319,24 +322,6 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
 
     async saveGitignore(workbookId: string, text: string): Promise<void> {
         await this.backendFor(workbookId).saveGitignore?.(workbookId, text);
-    }
-
-    /// Keep the registry entry of a workbook whose workbook file was written in sync
-    private async registerSavedWorkbook(workbookId: string): Promise<void> {
-        const loc = this.locationOf(workbookId);
-        if (loc.type === StorageBackendType.Native && loc.nativePath) {
-            // The native backend does not touch the registry, so keep its OPFS entry in sync here.
-            await this.opfs.upsertWorkbookEntry({
-                path: workbookId,
-                storageType: StorageBackendType.Native,
-                nativePath: loc.nativePath,
-            });
-        } else {
-            // The OPFS backend registered the workbook, a new one at the end of the root. Mirror that in
-            // memory so getWorkbookOrder() includes it immediately, before the next app initialization.
-            this.locations.set(workbookId, loc);
-            this.applyTreeChange({ kind: 'upsert', entry: { path: workbookId, storageType: StorageBackendType.OPFS } });
-        }
     }
 
     async deleteWorkbook(workbookId: string): Promise<void> {

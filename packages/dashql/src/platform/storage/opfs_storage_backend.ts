@@ -135,11 +135,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         const writable = await metaFile.createWritable();
         await writable.write(JSON.stringify(data, null, 2));
         await writable.close();
-
-        await this.upsertWorkbookEntry({ path: workbookId, storageType: StorageBackendType.OPFS });
     }
-
-
 
     async deleteWorkbook(workbookId: string): Promise<void> {
         await this.deleteWorkbookFiles(workbookId);

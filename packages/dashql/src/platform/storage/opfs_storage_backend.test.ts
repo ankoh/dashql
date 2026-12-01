@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as core from '../../core/index.js';
 
 import { OPFSStorageBackend } from './opfs_storage_backend.js';
-import { STORAGE_MANIFEST_FILE } from './storage_backend.js';
+import { STORAGE_MANIFEST_FILE, StorageBackendType } from './storage_backend.js';
 import { TEST_WORKBOOK_ID, testWorkbook } from '../testing/workbook_test_backend.js';
 import { OPFSDirectoryMock } from '../testing/opfs_mock.js';
 
@@ -33,7 +33,8 @@ describe('OPFSStorageBackend V2 flat storage', () => {
             { name: '10_last.sql', sql: 'SELECT 10' },
         ]);
         expect(files.has(`workbooks/${TEST_WORKBOOK_ID}/dashql-session-index.json`)).toBe(false);
-        expect(await backend.listWorkbooks()).toEqual([{ path: TEST_WORKBOOK_ID, storageType: 'opfs' }]);
+        // A write of the workbook file leaves the workbook tree alone, the composite backend registers a new workbook
+        expect(await backend.listWorkbooks()).toEqual([]);
     });
 
     it('loads no scripts of a workbook without a folder', async () => {
@@ -70,6 +71,7 @@ describe('OPFSStorageBackend V2 flat storage', () => {
     });
     it('deletes the files of a workbook and keeps its results on request', async () => {
         await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.OPFS });
         await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
         await backend.saveDataFile(TEST_WORKBOOK_ID, 'a.parquet', new Uint8Array([1, 2, 3]));
         const result = `workbooks/${TEST_WORKBOOK_ID}/results/01_query.${'0'.repeat(64)}.${'0'.repeat(20)}.parquet`;
@@ -97,7 +99,7 @@ describe('OPFSStorageBackend V2 flat storage', () => {
     });
 
     it('registers new workbooks at the end of the root', async () => {
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.OPFS });
         expect(JSON.parse(files.get('workbooktree/dashql-folder.json') as string)).toEqual({
             workbooks: [{ path: TEST_WORKBOOK_ID, storageType: 'opfs' }],
         });
@@ -107,7 +109,7 @@ describe('OPFSStorageBackend V2 flat storage', () => {
 
     it('moves the workbooks within and across the folders of the workbook tree', async () => {
         const ids = ['a', 'b', 'c'].map(c => `${c.repeat(8)}-0000-4000-8000-000000000000`);
-        for (const id of ids) await backend.saveWorkbookManifest(id, testWorkbook({ workbookId: id }));
+        for (const id of ids) await backend.upsertWorkbookEntry({ path: id, storageType: StorageBackendType.OPFS });
         await backend.moveWorkbook(ids[2], [], 0);
         expect((await backend.listWorkbooks()).map(entry => entry.path)).toEqual([ids[2], ids[0], ids[1]]);
 
@@ -126,16 +128,16 @@ describe('OPFSStorageBackend V2 flat storage', () => {
         // The subfolders of a folder come before its workbooks
         expect((await backend.listWorkbooks()).map(entry => entry.path)).toEqual([ids[0], ids[1], ids[2]]);
 
-        // A workbook that is written again keeps its folder
-        await backend.saveWorkbookManifest(ids[0], testWorkbook({ workbookId: ids[0] }));
+        // A workbook that is registered again keeps its folder
+        await backend.upsertWorkbookEntry({ path: ids[0], storageType: StorageBackendType.OPFS });
         expect((await backend.loadWorkbookTree()).folders[0].folders[0].workbooks.map(entry => entry.path)).toEqual([ids[0]]);
         await expect(backend.moveWorkbook(ids[0], ['missing'], 0)).rejects.toThrow('There is no folder');
     });
 
-    it('places a new workbook in a folder before its first write', async () => {
+    it('places a new workbook in a folder before it is registered', async () => {
         await backend.createFolder(['drafts']);
         await backend.moveWorkbook(TEST_WORKBOOK_ID, ['drafts'], 0);
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.OPFS });
         const tree = await backend.loadWorkbookTree();
         expect(tree.folders.map(folder => [folder.name, folder.workbooks])).toEqual([
             ['drafts', [{ path: TEST_WORKBOOK_ID, storageType: 'opfs' }]],
@@ -156,7 +158,7 @@ describe('OPFSStorageBackend V2 flat storage', () => {
         await backend.createFolder(['clients']);
         await backend.createFolder(['clients', 'acme']);
         await backend.createFolder(['archive']);
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.OPFS });
         await backend.moveWorkbook(TEST_WORKBOOK_ID, ['clients', 'acme'], 0);
 
         await backend.moveFolder(['clients', 'acme'], ['clients'], 'Acme');
@@ -177,7 +179,7 @@ describe('OPFSStorageBackend V2 flat storage', () => {
 
     it('moves the workbooks of a deleted folder to its parent', async () => {
         const ids = ['a', 'b', 'c'].map(c => `${c.repeat(8)}-0000-4000-8000-000000000000`);
-        for (const id of ids) await backend.saveWorkbookManifest(id, testWorkbook({ workbookId: id }));
+        for (const id of ids) await backend.upsertWorkbookEntry({ path: id, storageType: StorageBackendType.OPFS });
         await backend.createFolder(['clients']);
         await backend.createFolder(['clients', 'acme']);
         await backend.moveWorkbook(ids[0], ['clients'], 0);

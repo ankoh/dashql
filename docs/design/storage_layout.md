@@ -78,8 +78,9 @@ storage backends of `@akohn/dashql` (`platform/storage/opfs_storage_backend.ts`,
 the directories and write the files.
 
 A storage without a workbook tree starts with the folder `My Workbooks`, an ordinary folder that the user may rename or
-delete. The tree is only created once, a deleted `My Workbooks` folder is not created again. New workbooks are
-registered at the end of the root, except for a workbook created from the menu of a folder.
+delete. The tree is only created once, a deleted `My Workbooks` folder is not created again. A new workbook is
+registered with the first write of its workbook file, at the end of the root, except for a workbook created from the
+menu of a folder; later writes leave the tree alone.
 
 - A workbook is in exactly one folder. Moving a workbook rewrites the folder files of its old and new folder, the new
   one first, so an interruption duplicates a workbook instead of losing it. A workbook that the tree lists twice
