@@ -1,6 +1,6 @@
 import * as dashql from './index.js';
 
-import { loadCoreWasm, testPlatform } from './test_fixture.js';
+import { loadCoreWasm, testPlatform } from './testing/test_fixture.js';
 
 let dql: dashql.DashQL;
 

@@ -1,5 +1,5 @@
 import * as flatbuffers from 'flatbuffers';
-import { loadCoreWasm } from './test_fixture.js';
+import { loadCoreWasm } from './testing/test_fixture.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import * as buffers from './buffers.js';

@@ -48,9 +48,6 @@
   "exclude": [
     "src/**/*.test.ts",
     "src/*/testing/**",
-    "src/*/node/**",
-    "src/core/test_fixture.ts",
-    "src/core/matchers.ts",
-    "src/core/rand.ts"
+    "src/*/node/**"
   ]
 }

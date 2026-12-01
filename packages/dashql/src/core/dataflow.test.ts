@@ -1,6 +1,6 @@
 import * as dashql from './index.js';
 
-import { loadDataflowWasm } from './test_fixture.js';
+import { loadDataflowWasm } from './testing/test_fixture.js';
 
 let layout: dashql.DashQLDataflow | null = null;
 beforeAll(async () => {

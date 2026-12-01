@@ -1,6 +1,6 @@
 import * as dashql from './index.js';
 
-import { loadCoreWasm } from './test_fixture.js';
+import { loadCoreWasm } from './testing/test_fixture.js';
 
 // The layouts of the formatter are tested by the snapshots of the core (tests/snapshots/formatter), these tests check
 // that the bindings pass the script, the catalog and the settings through

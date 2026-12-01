@@ -470,7 +470,7 @@ A new host call, e.g. `channel_cancel` of the executor:
    `executor/mod.rs`), with no `Send` bound, and its fake in the tests of the crate (`tests/executor_test.rs`).
 4. The implementation of the trait in the bindings over `JsPlatform` (`QueryHost` of `runtime/queries.rs`).
 5. The platform side in TypeScript: the member of the platform object that `Runtime.modulePlatform` builds
-   (`query/query_channels.ts`), and the fakes of the tests of the bindings (`core/test_fixture.ts`).
+   (`query/query_channels.ts`), and the fakes of the tests of the bindings (`core/testing/test_fixture.ts`).
 
 ## The rules
 

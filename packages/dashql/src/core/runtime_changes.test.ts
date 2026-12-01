@@ -2,7 +2,7 @@ import * as flatbuffers from 'flatbuffers';
 
 import * as dashql from './index.js';
 
-import { loadCoreWasm, MemoryStorage, testPlatform } from './test_fixture.js';
+import { loadCoreWasm, MemoryStorage, testPlatform } from './testing/test_fixture.js';
 
 // The changes of the runtime (`changes.rs` of the core module): the services mark the slices they change, the host takes
 // only the marked ones. These tests check that a slice whose view changed is always named by the changes, that a busy

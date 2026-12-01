@@ -334,9 +334,9 @@ runtime.dispatch<T extends Target>(target: T, action: ActionOf<T>): Settled
 A new action:
 
 1. A variant of the union of its target in `runtime/actions.rs`, with doc comments, they become the declarations.
-2. An arm in the dispatch of its target in `runtime.rs`: `dispatch_computation`, `dispatch_connection` (or
-   `dispatch_query` for the queries of its history), `dispatch_workbook`, which maps it to a `WorkbookAction` of
-   `workbook.rs` that `Workbooks::apply` settles, or `dispatch_app`. The matches are exhaustive.
+2. An arm in the dispatch of its target in `runtime.rs`: `dispatch_computation`, `dispatch_connection`,
+   `dispatch_workbook`, which maps it to a `WorkbookAction` of `workbook.rs` that `Workbooks::apply` settles, or
+   `dispatch_app`. The matches are exhaustive.
 3. Its outcome: `DispatchOutcome::changed(changed)`, `created(id)` or `failed(error)`. The service marks what it
    changed, a workbook action through `Workbooks::settle`.
 4. A test in the crate (`tests/workbook_test.rs` for a workbook) and a step in the property test of

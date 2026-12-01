@@ -1,5 +1,5 @@
 import * as dashql from './index.js';
-import { loadCoreWasm } from './test_fixture.js';
+import { loadCoreWasm } from './testing/test_fixture.js';
 
 let dql: dashql.DashQL | null = null;
 beforeAll(async () => {

@@ -1,7 +1,7 @@
 import { wasmUrl as coreWasmUrl } from '@akohn/dashql-wasm/dashql_core.js';
 import { wasmUrl as dataflowWasmUrl } from '@akohn/dashql-wasm/dashql_dataflow.js';
-import type { RuntimeOAuth, RuntimePlatform, RuntimeStorage } from './runtime.js';
-import { TestClock } from './testing/test_clock.js';
+import type { RuntimeOAuth, RuntimePlatform, RuntimeStorage } from '../runtime.js';
+import { TestClock } from './test_clock.js';
 
 let wasmBinary: Promise<Uint8Array> | undefined;
 

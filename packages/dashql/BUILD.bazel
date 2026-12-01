@@ -39,9 +39,6 @@ _MODULES = glob(
         "src/**/*.test.ts",
         "src/**/*_mock.ts",
         "src/*/testing/**",
-        "src/core/test_fixture.ts",
-        "src/core/matchers.ts",
-        "src/core/rand.ts",
     ],
 )
 

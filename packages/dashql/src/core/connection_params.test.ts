@@ -1,6 +1,6 @@
 import * as dashql from './index.js';
 
-import { loadCoreWasm } from './test_fixture.js';
+import { loadCoreWasm } from './testing/test_fixture.js';
 
 // The params of connections that leave the app: the core strips the secrets (`workbook_format::sharing` of the
 // runtime crate) and tells params apart that describe different connections.

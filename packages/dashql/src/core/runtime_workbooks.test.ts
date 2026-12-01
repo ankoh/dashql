@@ -2,7 +2,7 @@ import * as flatbuffers from 'flatbuffers';
 
 import * as dashql from './index.js';
 
-import { loadCoreWasm, MemoryStorage, testPlatform } from './test_fixture.js';
+import { loadCoreWasm, MemoryStorage, testPlatform } from './testing/test_fixture.js';
 
 let dql: dashql.DashQL | null = null;
 beforeAll(async () => {

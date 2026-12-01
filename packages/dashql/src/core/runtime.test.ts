@@ -1,6 +1,6 @@
 import * as dashql from './index.js';
 
-import { loadCoreWasm, NO_OAUTH } from './test_fixture.js';
+import { loadCoreWasm, NO_OAUTH } from './testing/test_fixture.js';
 
 let dql: dashql.DashQL | null = null;
 beforeAll(async () => {
