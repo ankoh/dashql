@@ -13,7 +13,6 @@ interface WorkbookImportConflictDialogBaseProps {
     workbookUuid: string;
     existingDisplayLocation: string;
     existingIsNative: boolean;
-    folderCount: number;
     scriptCount: number;
     busy: boolean;
     onReplace: () => void;
@@ -108,7 +107,6 @@ function CenteredConflictCard(props: CenteredWorkbookImportConflictDialogProps) 
             workbookUuid={props.workbookUuid}
             existingLocation={props.existingDisplayLocation}
             existingIsNative={props.existingIsNative}
-            folderCount={props.folderCount}
             scriptCount={props.scriptCount}
             busy={props.busy}
             onClose={props.onCancel}

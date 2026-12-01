@@ -10,7 +10,6 @@ import { useLogger } from '../../host/logger_provider.js';
 import type { WorkbookImportCardDependencies } from './workbook_import_card.js';
 import { WorkbookImportConflictDialog } from './workbook_import_conflict_dialog.js';
 import { WorkbookConnectionImportDialog } from './workbook_connection_import_dialog.js';
-import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { reloadPage } from '../../host/reload_page.js';
 
@@ -134,7 +133,8 @@ interface WorkbookImportContextValue {
 
 interface ConflictDialogState {
     preview: core.ImportPreview;
-    existingDisplayLocation: string;
+    /// The registered workbook that the import would replace
+    conflict: WorkbookImportConflict;
     presentation: ImportPresentation;
     busy: boolean;
     /// Run the import with the choice, null if the user cancelled it while choosing connections
@@ -284,7 +284,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
 
     const requestConflictChoice = React.useCallback((
         preview: core.ImportPreview,
-        existingDisplayLocation: string,
+        conflict: WorkbookImportConflict,
         presentation: ImportPresentation,
         run: (choice: ConflictChoice) => Promise<string | null>,
     ): Promise<string | null> => {
@@ -294,7 +294,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
                 resolve(null);
                 return;
             }
-            showDialog({ preview, existingDisplayLocation, presentation, busy: false, run, resolve });
+            showDialog({ preview, conflict, presentation, busy: false, run, resolve });
         });
     }, [logger, showDialog]);
 
@@ -318,7 +318,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
                 throw error;
             }
         }
-        const imported = await requestConflictChoice(preview, conflict.displayLocation, options.presentation, run);
+        const imported = await requestConflictChoice(preview, conflict, options.presentation, run);
         if (imported == null) dropImport(preview);
         return imported;
     }, [commitImport, dropImport, prepareImport, readImport, requestConflictChoice]);
@@ -383,10 +383,9 @@ function renderConflictDialog(
     const common = {
         workbookName: importedWorkbookName(dialog.preview),
         workbookUuid: importedWorkbook(dialog.preview).workbookId,
-        folderCount: 0,
         scriptCount: dialog.preview.scriptCount,
-        existingDisplayLocation: dialog.existingDisplayLocation,
-        existingIsNative: isNativeHost() && dialog.existingDisplayLocation.startsWith('fs://'),
+        existingDisplayLocation: dialog.conflict.displayLocation,
+        existingIsNative: dialog.conflict.isNative,
         busy: dialog.busy,
         onReplace: () => void handleChoice('replace'),
         onCreateNew: () => void handleChoice('create-new'),

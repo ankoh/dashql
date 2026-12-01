@@ -22,7 +22,6 @@ const DETAILS = {
     workbookUuid: '4f741f53-d76f-4a6d-b1d8-c22aa85bd449',
     existingDisplayLocation: 'Local workbooks / Sales',
     existingIsNative: false,
-    folderCount: 2,
     scriptCount: 4,
 };
 

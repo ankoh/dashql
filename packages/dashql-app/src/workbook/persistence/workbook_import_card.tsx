@@ -39,7 +39,6 @@ interface ConflictState {
     workbookUuid: string;
     existingLocation: string;
     existingIsNative: boolean;
-    folderCount: number;
     scriptCount: number;
     busy: boolean;
     onReplace(): void;
@@ -186,7 +185,7 @@ function ReadyCard({ state, dependencies }: { state: ReadyState; dependencies: W
         ? listedScriptCount > 0 ? `${loadedScriptCount} of ${listedScriptCount}` : String(loadedScriptCount)
         : String(loadedScriptCount);
     const displayedScriptCount = incomplete && listedScriptCount > 0 ? listedScriptCount : loadedScriptCount;
-    const scriptSummary = formatScriptSummary(scriptCount, displayedScriptCount, 0);
+    const scriptSummary = `${scriptCount} ${displayedScriptCount === 1 ? 'script' : 'scripts'}`;
     const hasConflict = state.conflictLocation != null;
     const actions = hasConflict ? (
         <>
@@ -376,7 +375,7 @@ function ConflictCard({ state, dependencies }: { state: ConflictState; dependenc
                 <WorkbookImportDetail label="Existing" mono>{state.existingLocation}</WorkbookImportDetail>
                 <WorkbookImportDetail label="UUID" mono>{state.workbookUuid}</WorkbookImportDetail>
                 <WorkbookImportDetail label="Name">{state.workbookName}</WorkbookImportDetail>
-                <WorkbookImportDetail label="Scripts">{formatScriptSummary(String(state.scriptCount), state.scriptCount, state.folderCount)}</WorkbookImportDetail>
+                <WorkbookImportDetail label="Scripts">{formatCount(state.scriptCount, 'script')}</WorkbookImportDetail>
             </WorkbookImportDetails>
         </CardShell>
     );
@@ -453,10 +452,6 @@ function WorkbookImportDetails(props: React.PropsWithChildren): React.ReactEleme
 
 function WorkbookImportDetail(props: { label: string; children: React.ReactNode; mono?: boolean }): React.ReactElement {
     return <><dt>{props.label}</dt><dd className={props.mono ? styles.mono : undefined}>{props.children}</dd></>;
-}
-
-function formatScriptSummary(count: string, numericCount: number, folderCount: number): string {
-    return `${count} ${numericCount === 1 ? 'script' : 'scripts'} in ${folderCount} ${folderCount === 1 ? 'folder' : 'folders'}`;
 }
 
 function formatCount(count: number, noun: string): string {
