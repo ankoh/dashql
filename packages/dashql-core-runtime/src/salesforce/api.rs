@@ -12,7 +12,7 @@ use super::types::*;
 use crate::http::url::form_encode;
 use crate::http::Url;
 use crate::http::{Headers, HttpMethod, HttpRequest, HttpResponse};
-use crate::salesforce::json::{js_number, js_string, js_truthy, to_json_text};
+use crate::js;
 use crate::time::iso_timestamp;
 
 /// The API version of the metadata
@@ -160,7 +160,7 @@ fn redact(value: &Value) -> Value {
 
 /// A response for a log, with credentials and identities redacted
 pub fn redact_token_diagnostics(value: &Value) -> String {
-    to_json_text(&redact(value))
+    serde_json::to_string(&redact(value)).unwrap_or_else(|_| "null".to_string())
 }
 
 /// A string field of a response
@@ -271,10 +271,10 @@ fn response_json(response: &HttpResponse) -> Result<Value, SalesforceError> {
 
 /// The message of a failed OAuth response, none if it succeeded
 fn oauth_failure(response: &HttpResponse, body: &Value, fallback: &str) -> Option<String> {
-    if response.is_success() && !js_truthy(body.get("error")) {
+    if response.is_success() && !body.get("error").is_some_and(js::is_truthy) {
         return None;
     }
-    let field = |key: &str| body.get(key).filter(|v| !v.is_null()).map(js_string);
+    let field = |key: &str| body.get(key).filter(|v| !v.is_null()).map(js::string);
     Some(
         field("error_description")
             .or_else(|| field("error"))
@@ -332,7 +332,7 @@ fn read_data_cloud_access_token(obj: &Value, now: f64) -> Result<SalesforceDataC
         Some(Value::String(token)) if !token.is_empty() => token.clone(),
         _ => return Err(SalesforceError::new("missing access_token")),
     };
-    if !js_truthy(obj.get("instance_url")) {
+    if !obj.get("instance_url").is_some_and(js::is_truthy) {
         return Err(SalesforceError::new("missing instance_url"));
     }
     let parts: Vec<&str> = raw.split('.').collect();
@@ -341,7 +341,7 @@ fn read_data_cloud_access_token(obj: &Value, now: f64) -> Result<SalesforceDataC
     };
     let header = decode_jwt_part(header)?;
     let mut payload = decode_jwt_part(payload)?;
-    let exp = payload.get("exp").filter(|e| !e.is_null()).map_or(f64::NAN, js_number) * 1000.0;
+    let exp = payload.get("exp").filter(|e| !e.is_null()).map_or(f64::NAN, js::number) * 1000.0;
     if !exp.is_finite() || exp.abs() > MAX_DATE_MS {
         return Err(SalesforceError::new("invalid Data Cloud JWT expiration"));
     }

@@ -5,12 +5,12 @@ use serde_json::{json, Value};
 use crate::catalog_loader::trino::TrinoCatalogUpdate;
 use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
 use crate::connections::connector::Connector;
-use crate::connections::is_truthy;
 use crate::connections::sharing::without;
 use crate::connections::{
     object, trino_session_defaults, CatalogNameDefaults, ConnectionDetails, ConnectorType, JsonObject, RelationName,
     Timestamp,
 };
+use crate::js::is_truthy;
 
 /// The Trino connector
 pub struct TrinoConnector;

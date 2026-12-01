@@ -3,6 +3,7 @@
 
 use serde_json::Value;
 
+use crate::js;
 use crate::query::progress::{HyperExecutionStats, HyperQueryStatus};
 use crate::query::{QueryExecutionMetrics, QueryExecutionProgress, Timestamp};
 
@@ -74,29 +75,10 @@ pub struct QueryStatus {
 fn read_number(value: Option<&Value>) -> Option<f64> {
     let number = match value? {
         Value::Number(number) => number.as_f64(),
-        Value::String(text) => parse_js_number(text),
+        Value::String(text) => Some(js::number_of_text(text)),
         _ => None,
     }?;
     number.is_finite().then_some(number)
-}
-
-/// A number of a string like `Number(text)`: blank is zero, otherwise a decimal or a hexadecimal, binary or octal
-/// integer
-fn parse_js_number(text: &str) -> Option<f64> {
-    let text = text.trim();
-    if text.is_empty() {
-        return Some(0.0);
-    }
-    for (prefix, radix) in [("0x", 16), ("0X", 16), ("0b", 2), ("0B", 2), ("0o", 8), ("0O", 8)] {
-        if let Some(digits) = text.strip_prefix(prefix) {
-            return u64::from_str_radix(digits, radix).ok().map(|value| value as f64);
-        }
-    }
-    // Rust accepts `inf` and `nan`, JavaScript only `Infinity`
-    if text.chars().any(|c| c.is_ascii_alphabetic() && !matches!(c, 'e' | 'E')) {
-        return None;
-    }
-    text.parse::<f64>().ok()
 }
 
 impl QueryStatus {
@@ -117,7 +99,7 @@ impl QueryStatus {
     /// `rowCount` as strings.
     pub fn read(raw: &Value) -> Self {
         let field = |name: &str| raw.get(name);
-        let stats = field("executionStats").filter(|stats| !is_falsy(stats));
+        let stats = field("executionStats").filter(|stats| js::is_truthy(stats));
         Self {
             query_id: field("queryId").and_then(Value::as_str).unwrap_or_default().to_string(),
             completion_status: field("completionStatus")
@@ -198,16 +180,5 @@ impl QueryStatus {
             }),
             profile_progress: None,
         }
-    }
-}
-
-/// Is a JSON value falsy in JavaScript?
-pub(crate) fn is_falsy(value: &Value) -> bool {
-    match value {
-        Value::Null => true,
-        Value::Bool(value) => !value,
-        Value::Number(number) => number.as_f64().is_none_or(|n| n == 0.0 || n.is_nan()),
-        Value::String(text) => text.is_empty(),
-        Value::Array(_) | Value::Object(_) => false,
     }
 }

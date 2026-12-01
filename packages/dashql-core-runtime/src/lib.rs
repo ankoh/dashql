@@ -30,6 +30,7 @@ pub mod handles;
 pub mod host;
 pub mod http;
 pub mod hyper;
+pub mod js;
 pub mod names;
 pub mod natural;
 pub mod perf_marks;

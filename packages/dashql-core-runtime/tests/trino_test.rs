@@ -20,9 +20,10 @@ use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sh
 use dashql_core_runtime::connections::{JsonObject, TrinoSessionDefaults};
 use dashql_core_runtime::http::base64::{base64_decode, base64_encode};
 use dashql_core_runtime::http::url::{form_encode, set_query_param};
+use dashql_core_runtime::js;
 use dashql_core_runtime::query::progress::EngineProgressPayload;
 use dashql_core_runtime::trino::arrow::{
-    js_number_string, parse_trino_timestamp_ms, parse_trino_type, rows_to_record_batch, TimeZoneOffsets,
+    parse_trino_timestamp_ms, parse_trino_type, rows_to_record_batch, TimeZoneOffsets,
 };
 use dashql_core_runtime::trino::descriptor::login_hint;
 use dashql_core_runtime::trino::protocol::{
@@ -574,7 +575,7 @@ fn writes_numbers_like_javascript() {
         (406_181.0111, "406181.0111"),
     ];
     for (number, text) in cases {
-        assert_eq!(js_number_string(number), text);
+        assert_eq!(js::number_string(number), text);
     }
 }
 

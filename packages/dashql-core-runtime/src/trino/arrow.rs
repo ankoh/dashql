@@ -22,6 +22,7 @@ use serde_json::Value;
 use super::error::{TrinoError, TrinoResult};
 use super::protocol::TrinoColumn;
 use crate::http::base64::base64_decode;
+use crate::js;
 use crate::time::{utc_ms, Millis, DAY_MS, MAX_DATE_MS};
 
 /// The offsets of named time zones, e.g. `Europe/Berlin`
@@ -189,7 +190,7 @@ fn column_array<'a>(
     cache: &mut ZoneOffsetCache,
 ) -> TrinoResult<ArrayRef> {
     let array: ArrayRef = match data_type {
-        DataType::Boolean => Arc::new(values.map(|v| v.map(js_truthy)).collect::<BooleanArray>()),
+        DataType::Boolean => Arc::new(values.map(|v| v.map(js::is_truthy)).collect::<BooleanArray>()),
         DataType::Int8 => Arc::new(
             values.map(|v| v.and_then(js_number).map(|n| js_to_int32(n) as i8)).collect::<PrimitiveArray<Int8Type>>(),
         ),
@@ -228,7 +229,7 @@ fn column_array<'a>(
                     let text = match v? {
                         Value::String(text) if text.is_empty() => return None,
                         Value::String(text) => text.clone(),
-                        other => js_string(other),
+                        other => js::string(other),
                     };
                     parse_trino_timestamp_ms_cached(&text, zones, cache)
                 })
@@ -251,7 +252,7 @@ fn column_array<'a>(
                 .map(|v| {
                     v.map(|value| match value {
                         Value::String(text) => text.clone(),
-                        other => js_string(other),
+                        other => js::string(other),
                     })
                 })
                 .collect::<StringArray>(),
@@ -260,63 +261,13 @@ fn column_array<'a>(
     Ok(array)
 }
 
-/// The truth of a value like `Boolean(value)`
-fn js_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().is_some_and(|n| n != 0.0 && !n.is_nan()),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
-}
-
-/// The number of a value like `Number(value)`, none for NaN and an empty string
+/// The number of a value like `Number(value)`, none for null, an empty string and NaN
 fn js_number(value: &Value) -> Option<f64> {
-    let number = match value {
-        Value::Null => return None,
-        Value::String(s) if s.is_empty() => return None,
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        Value::Number(n) => n.as_f64()?,
-        Value::String(s) => js_string_to_number(s),
-        Value::Array(_) | Value::Object(_) => f64::NAN,
-    };
-    (!number.is_nan()).then_some(number)
-}
-
-/// Is a character white space for `Number(text)`?
-fn is_js_whitespace(c: char) -> bool {
-    c.is_whitespace() || c == '\u{feff}'
-}
-
-/// The number of a string like `Number(text)`: decimal literals, `0x`, `0o` and `0b` integers and `Infinity`, an
-/// empty string is 0, anything else is NaN
-fn js_string_to_number(text: &str) -> f64 {
-    let text = text.trim_matches(is_js_whitespace);
-    if text.is_empty() {
-        return 0.0;
+    match value {
+        Value::Null => None,
+        Value::String(s) if s.is_empty() => None,
+        _ => Some(js::number(value)).filter(|number| !number.is_nan()),
     }
-    match text {
-        "Infinity" | "+Infinity" => return f64::INFINITY,
-        "-Infinity" => return f64::NEG_INFINITY,
-        _ => {}
-    }
-    for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
-        if let Some(digits) = text.strip_prefix(prefix) {
-            if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
-                return f64::NAN;
-            }
-            return digits
-                .chars()
-                .fold(0.0, |acc, c| acc * f64::from(radix) + f64::from(c.to_digit(radix).unwrap_or(0)));
-        }
-    }
-    // Rust also reads `inf` and `nan`, JavaScript doesn't
-    let decimal = text.bytes().all(|b| b.is_ascii_digit() || b"+-.eE".contains(&b));
-    if !decimal {
-        return f64::NAN;
-    }
-    text.parse::<f64>().unwrap_or(f64::NAN)
 }
 
 /// A number as a 32-bit integer like the `ToInt32` of JavaScript: truncated and wrapped, NaN and the infinities are 0
@@ -353,7 +304,7 @@ fn big_int(value: &Value) -> Option<i64> {
             if text.is_empty() {
                 return None;
             }
-            string_to_big_int(text.trim_matches(is_js_whitespace))
+            string_to_big_int(text.trim_matches(js::is_whitespace))
         }
         Value::Array(_) | Value::Object(_) => None,
     }
@@ -393,8 +344,8 @@ fn string_to_big_int(text: &str) -> Option<i64> {
 fn unscaled_decimal(value: &Value, scale: usize) -> Option<i128> {
     let text = match value {
         Value::String(text) if text.is_empty() => return None,
-        Value::String(text) => text.trim_matches(is_js_whitespace).to_string(),
-        other => js_string(other),
+        Value::String(text) => text.trim_matches(js::is_whitespace).to_string(),
+        other => js::string(other),
     };
     let (negative, unsigned) = match text.as_bytes().first() {
         Some(b'-') => (true, text.get(1..)?),
@@ -467,7 +418,7 @@ fn days_in_month(year: i64, month: i64) -> i64 {
 
 /// The leading integer of a text like `parseInt(text, 10)`, none for NaN
 fn parse_int_prefix(text: &str) -> Option<f64> {
-    let text = text.trim_start_matches(is_js_whitespace);
+    let text = text.trim_start_matches(js::is_whitespace);
     let (negative, rest) = match text.as_bytes().first() {
         Some(b'-') => (true, text.get(1..)?),
         Some(b'+') => (false, text.get(1..)?),
@@ -485,7 +436,7 @@ fn parse_int_prefix(text: &str) -> Option<f64> {
 fn time_ms(value: &Value) -> i32 {
     let text = match value {
         Value::String(text) => text.clone(),
-        other => js_string(other),
+        other => js::string(other),
     };
     let mut parts = text.split(':');
     let hours = parts.next().and_then(parse_int_prefix).unwrap_or(0.0);
@@ -616,100 +567,4 @@ fn zone_offset(zone: &str) -> Option<i64> {
     let hours: i64 = hours.parse().ok()?;
     let minutes: i64 = minutes.parse().ok()?;
     Some(sign * (hours * 60 + minutes) * 60_000)
-}
-
-/// The text of a value like `String(value)` of JavaScript, arrays and objects as `JSON.stringify` writes them
-pub fn js_string(value: &Value) -> String {
-    match value {
-        Value::Null => "null".into(),
-        Value::Bool(b) => b.to_string(),
-        Value::Number(n) => js_number_text(n),
-        Value::String(s) => s.clone(),
-        Value::Array(_) | Value::Object(_) => {
-            let mut out = String::new();
-            write_json(value, &mut out);
-            out
-        }
-    }
-}
-
-/// Write a value as JSON like `JSON.stringify`: numbers as JavaScript writes them, integers with all their digits
-fn write_json(value: &Value, out: &mut String) {
-    match value {
-        Value::Null => out.push_str("null"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Number(n) => out.push_str(&js_number_text(n)),
-        Value::String(s) => out.push_str(&serde_json::to_string(s).unwrap_or_default()),
-        Value::Array(items) => {
-            out.push('[');
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                write_json(item, out);
-            }
-            out.push(']');
-        }
-        Value::Object(fields) => {
-            out.push('{');
-            for (i, (key, item)) in fields.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                out.push_str(&serde_json::to_string(key).unwrap_or_default());
-                out.push(':');
-                write_json(item, out);
-            }
-            out.push('}');
-        }
-    }
-}
-
-/// The text of a JSON number: an integer with all its digits, a float as JavaScript writes it
-fn js_number_text(n: &serde_json::Number) -> String {
-    if n.is_i64() || n.is_u64() {
-        return n.to_string();
-    }
-    n.as_f64().map(js_number_string).unwrap_or_else(|| n.to_string())
-}
-
-/// A number as `Number.prototype.toString` writes it: the shortest digits that read back, with an exponent below
-/// 1e-6 and from 1e21
-pub fn js_number_string(number: f64) -> String {
-    if number.is_nan() {
-        return "NaN".into();
-    }
-    if number.is_infinite() {
-        return if number > 0.0 { "Infinity".into() } else { "-Infinity".into() };
-    }
-    if number == 0.0 {
-        return "0".into();
-    }
-    let sign = if number < 0.0 { "-" } else { "" };
-    // The shortest digits that read back, e.g. `1.2345e3`
-    let scientific = format!("{:e}", number.abs());
-    let Some((mantissa, exponent)) = scientific.split_once('e') else {
-        return scientific;
-    };
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let Ok(exponent) = exponent.parse::<i64>() else {
-        return scientific;
-    };
-    let k = digits.len() as i64;
-    // The value is 0.digits * 10^n
-    let n = exponent + 1;
-    let body = if k <= n && n <= 21 {
-        format!("{digits}{}", "0".repeat((n - k) as usize))
-    } else if 0 < n && n <= 21 {
-        let (whole, fraction) = digits.split_at(n as usize);
-        format!("{whole}.{fraction}")
-    } else if -6 < n && n <= 0 {
-        format!("0.{}{digits}", "0".repeat((-n) as usize))
-    } else {
-        let exponent_sign = if n > 0 { "+" } else { "-" };
-        let (first, rest) = digits.split_at(1);
-        let rest = if rest.is_empty() { String::new() } else { format!(".{rest}") };
-        format!("{first}{rest}e{exponent_sign}{}", (n - 1).abs())
-    };
-    format!("{sign}{body}")
 }

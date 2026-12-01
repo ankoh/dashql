@@ -3,7 +3,8 @@
 
 use serde_json::Value;
 
-pub use dashql_core_runtime::connections::{is_truthy, string_field, JsonObject};
+pub use dashql_core_runtime::connections::{string_field, JsonObject};
+pub use dashql_core_runtime::js::is_truthy;
 
 /// The text of a value as `JSON.stringify(value, null, 2)` writes it
 pub fn to_pretty_text(value: &Value) -> String {

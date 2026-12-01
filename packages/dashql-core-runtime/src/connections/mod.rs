@@ -43,7 +43,7 @@ pub use details::{
 pub use hyper::HyperAction;
 pub(crate) use params::object;
 pub use params::{
-    is_truthy, string_field, trino_session_defaults, ConnectionParams, ConnectorType, JsonObject, TrinoSessionDefaults,
+    string_field, trino_session_defaults, ConnectionParams, ConnectorType, JsonObject, TrinoSessionDefaults,
     CONNECTOR_TYPES, DEFAULT_DATABASE_NAME, HYPER_CLOUD_DEFAULT_DATABASE_NAME, HYPER_DEFAULT_SCHEMA,
     SALESFORCE_CATALOG_DATABASE, SALESFORCE_CATALOG_SCHEMA,
 };
