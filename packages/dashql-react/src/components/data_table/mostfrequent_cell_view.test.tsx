@@ -1,6 +1,6 @@
 import * as React from 'react';
 import * as arrow from 'apache-arrow';
-import { act, flushContinuousUpdates } from '../../testing/react_act.js';
+import { act, waitForRender } from '../../testing/react_act.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
@@ -104,7 +104,12 @@ describe('MostFrequentCell', () => {
         );
         root ??= createTestRoot();
         root.render(element);
-        await act(async () => { await nextFrame(); await nextFrame(); });
+        // The plot has the size of its container
+        await waitForRender(() => {
+            const bounds = svg().parentElement!.getBoundingClientRect();
+            expect(Number(svg().getAttribute('width'))).toBeCloseTo(bounds.width, 3);
+            expect(Number(svg().getAttribute('height'))).toBeCloseTo(bounds.height, 3);
+        });
         return { onFilter, rerender: (next: React.ReactElement) => root!.render(next) };
     }
 
@@ -127,12 +132,16 @@ describe('MostFrequentCell', () => {
         const bounds = rect.getBoundingClientRect();
         return { clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 };
     }
-    /// Move the pointer and wait until React rendered the update, it renders continuous events in a later task
-    async function pointer(type: 'pointerover' | 'pointermove' | 'pointerout', at: { clientX: number; clientY: number }) {
-        await act(async () => {
-            pointerTarget().dispatchEvent(new PointerEvent(type, { bubbles: true, ...at }));
-            await flushContinuousUpdates();
-        });
+    /// Move the pointer. React renders continuous events in a later task, wait for the state they render.
+    function pointer(type: 'pointerover' | 'pointermove' | 'pointerout', at: { clientX: number; clientY: number }) {
+        act(() => { pointerTarget().dispatchEvent(new PointerEvent(type, { bubbles: true, ...at })); });
+    }
+    /// Move the pointer onto the plot from outside, so that the value under it is a new state, also when it is the value
+    /// of the position before
+    async function pointerInto(at: { clientX: number; clientY: number }) {
+        pointer('pointerout', at);
+        await waitForRender(() => expect(header()).toBe('Text'));
+        pointer('pointermove', at);
     }
     function click(target: Element, at: { clientX: number; clientY: number } = center(target)) {
         act(() => { target.dispatchEvent(new MouseEvent('click', { bubbles: true, ...at })); });
@@ -182,27 +191,28 @@ describe('MostFrequentCell', () => {
         const column = await aggregate(ROWS, VALUES());
         await render({ column });
 
-        await hoverBar(0);
-        expect(header()).toBe('4 rows (40%)');
+        hoverBar(0);
+        await waitForRender(() => expect(header()).toBe('4 rows (40%)'));
         expect(axisLabels()).toEqual(['a']);
         expect((totalBars()[0] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_COLORS.totalBarFocused);
         // The focused cell lies above its neighbors
         expect(cell().style.zIndex).not.toBe('');
 
-        await hoverBar(3);
-        expect(header()).toBe('2 rows (20%)');
+        hoverBar(3);
+        await waitForRender(() => expect(header()).toBe('2 rows (20%)'));
         expect(axisLabels()).toEqual(['c']);
         expect((totalBars()[0] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_COLORS.totalBar);
         expect((totalBars()[3] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_COLORS.totalBarFocused);
 
         // The null value is shown as the null symbol
-        await hoverBar(2);
+        hoverBar(2);
+        // The header is the one of c, the label is new
+        await waitForRender(() => expect(axisLabels()).toEqual(['∅']));
         expect(header()).toBe('2 rows (20%)');
-        expect(axisLabels()).toEqual(['∅']);
         expect((totalBars()[2] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_NULL_COLORS.totalBarFocused);
 
-        await pointer('pointerout', center(totalBars()[2]));
-        expect(header()).toBe('Text');
+        pointer('pointerout', center(totalBars()[2]));
+        await waitForRender(() => expect(header()).toBe('Text'));
         expect(axisLabels()).toEqual(['40%', '20%']);
         expect(cell().style.zIndex).toBe('');
     });
@@ -215,10 +225,10 @@ describe('MostFrequentCell', () => {
         for (const [i, bar] of totalBars().entries()) {
             const bounds = bar.getBoundingClientRect();
             const clientY = bounds.top + bounds.height / 2;
-            await pointer('pointermove', { clientX: bounds.left + 0.5, clientY });
-            expect(axisLabels()).toEqual([expected[i]]);
-            await pointer('pointermove', { clientX: bounds.right - 0.5, clientY });
-            expect(axisLabels()).toEqual([expected[i]]);
+            await pointerInto({ clientX: bounds.left + 0.5, clientY });
+            await waitForRender(() => expect(axisLabels()).toEqual([expected[i]]));
+            await pointerInto({ clientX: bounds.right - 0.5, clientY });
+            await waitForRender(() => expect(axisLabels()).toEqual([expected[i]]));
         }
     });
 
@@ -226,10 +236,11 @@ describe('MostFrequentCell', () => {
         const column = await aggregate(ROWS, VALUES());
         await render({ column });
 
-        await hoverBar(1);
+        hoverBar(1);
+        await waitForRender(() => expect(header()).toBe('2 rows (20%)'));
         const bounds = pointerTarget().getBoundingClientRect();
-        await pointer('pointermove', { clientX: bounds.left - 2, clientY: bounds.top + 2 });
-        expect(header()).toBe('Text');
+        pointer('pointermove', { clientX: bounds.left - 2, clientY: bounds.top + 2 });
+        await waitForRender(() => expect(header()).toBe('Text'));
         expect(axisLabels()).toEqual(['40%', '20%']);
     });
 
@@ -238,8 +249,8 @@ describe('MostFrequentCell', () => {
         const column = await aggregate(tableAggregate(2, 2, 1), frequentValues([long], [1n], [2n]));
         await render({ column, table: tableAggregate(2, 2, 1) });
 
-        await hoverBar(0);
-        expect(axisLabels()).toEqual([truncateFocusedValue(long)]);
+        hoverBar(0);
+        await waitForRender(() => expect(axisLabels()).toEqual([truncateFocusedValue(long)]));
     });
 
     it('toggles the clicked value once per frame', async () => {
@@ -344,13 +355,13 @@ describe('MostFrequentCell', () => {
         expect((fill as SVGElement).style.fill).toBe(COLUMN_SUMMARY_COLORS.filteredBar);
 
         // The description counts the selected rows
-        await hoverBar(0);
-        expect(header()).toBe('2 rows (66.67%)');
+        hoverBar(0);
+        await waitForRender(() => expect(header()).toBe('2 rows (66.67%)'));
         expect((filteredBars(0)[1] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_COLORS.filteredBarFocused);
-        await hoverBar(1);
-        expect(header()).toBe('0 rows (0%)');
-        await hoverBar(3);
-        expect(header()).toBe('1 row (33.33%)');
+        hoverBar(1);
+        await waitForRender(() => expect(header()).toBe('0 rows (0%)'));
+        hoverBar(3);
+        await waitForRender(() => expect(header()).toBe('1 row (33.33%)'));
     });
 
     it('ignores filtered aggregates of other column types', async () => {
@@ -359,8 +370,8 @@ describe('MostFrequentCell', () => {
         await render({ column, filtered: other });
 
         expect((totalBars()[0] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_COLORS.totalBar);
-        await hoverBar(0);
-        expect(header()).toBe('4 rows (40%)');
+        hoverBar(0);
+        await waitForRender(() => expect(header()).toBe('4 rows (40%)'));
     });
 
     it('reserves space for more values than it shows', async () => {
@@ -378,9 +389,11 @@ describe('MostFrequentCell', () => {
         expect(axisLabels()).toEqual(['10%', '5%']);
 
         // Pointing at the more button describes no value, and clicking it clears the filter
+        hoverBar(0);
+        await waitForRender(() => expect(axisLabels()).toEqual(['a']));
         const at = { clientX: moreBounds.left + moreBounds.width / 2, clientY: moreBounds.top + moreBounds.height / 2 };
-        await pointer('pointermove', at);
-        expect(header()).toBe('Text');
+        pointer('pointermove', at);
+        await waitForRender(() => expect(header()).toBe('Text'));
         click(pointerTarget(), at);
         await act(async () => { await nextFrame(); });
         expect(onFilter).toHaveBeenCalledWith(table, 3, column, null);
@@ -420,7 +433,7 @@ describe('MostFrequentCell', () => {
 
         expect(totalBars()).toHaveLength(0);
         expect(axisLabels()).toEqual(['0%', '0%']);
-        await pointer('pointermove', center(pointerTarget()));
+        pointer('pointermove', center(pointerTarget()));
         expect(header()).toBe('Text');
         click(pointerTarget());
         await act(async () => { await nextFrame(); });

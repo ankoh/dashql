@@ -175,7 +175,8 @@ describe('DataTable', () => {
         const model = largeTable();
         await render(<DataTable model={model} columnHeader={TableColumnHeader.OnlyColumnName} fillHeight />);
         const rowNumber = () => root.container.querySelector<HTMLElement>('[data-testid="data-table-row-number"][data-visible-row="0"]');
-        await waitForRender(() => expect(rowNumber()).not.toBeNull());
+        // The row number shows once the window of the rows loaded, a click before would read the row on its own
+        await waitForRender(() => expect(rowNumber()?.textContent).toBe('1'));
         const sheet = () => document.querySelector('[data-testid="data-table-row-detail"]');
         const title = () => sheet()?.querySelector('h2')?.textContent;
         const next = () => document.querySelector<HTMLButtonElement>('[data-testid="data-table-row-next"]')!;
@@ -201,11 +202,13 @@ describe('DataTable', () => {
         // The next row is read too, the sheet closes before the read lands and stays closed
         act(() => next().click());
         expect(pending).toHaveLength(1);
+        const landed = read.mock.results.at(-1)!.value;
         act(() => document.querySelector<HTMLButtonElement>('[data-testid="sheet-close"]')!.click());
         expect(sheet()).toBeNull();
         act(() => pending.shift()!());
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-        expect(sheet()).toBeNull();
+        // Once the read landed, the update that it makes renders in a task of the Scheduler before the timer of the wait
+        await landed;
+        await waitForRender(() => expect(sheet()).toBeNull());
     });
 
     it('opens the detail of a cell in the slot of the host', async () => {

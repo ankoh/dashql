@@ -122,8 +122,9 @@ describe('HeaderPlotsCell', () => {
 
     async function render(props: HeaderPlotsCellProps) {
         root ??= createTestRoot();
+        // The plots measure their size in a layout effect and the request of a filtered aggregate is a passive effect,
+        // the render commits both
         root.render(<HeaderPlotsCell {...props} />);
-        await act(async () => { await nextFrame(); await nextFrame(); });
         return root.container.firstElementChild as HTMLElement;
     }
 

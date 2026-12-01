@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as arrow from 'apache-arrow';
 import * as d3 from 'd3';
-import { act, flushContinuousUpdates } from '../../testing/react_act.js';
+import { act, waitForRender } from '../../testing/react_act.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
@@ -83,8 +83,6 @@ const ROWS = tableAggregate(10, 8, 40);
 const SCORE = scoreColumn(4, true);
 const BINS = () => bins([1n, 4n, 2n, 1n, 2n]);
 
-const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-
 /// The bins of the selection of a histogram filter, the filter keeps the rows with selection[0] <= bin <= selection[1]
 function selectedBins(selection: [number, number] | null, binCount: number): number[] {
     if (selection == null) return [];
@@ -126,7 +124,13 @@ describe('HistogramCell', () => {
         const onFilter = options.onFilter ?? vi.fn();
         root ??= createTestRoot();
         root.render(element(options, onFilter));
-        await act(async () => { await nextFrame(); await nextFrame(); });
+        // The plot has the size of its container
+        await waitForRender(() => {
+            const svg = cell().querySelector('svg')!;
+            const bounds = svg.parentElement!.getBoundingClientRect();
+            expect(Number(svg.getAttribute('width'))).toBeCloseTo(bounds.width, 3);
+            expect(Number(svg.getAttribute('height'))).toBeCloseTo(bounds.height, 3);
+        });
         return { onFilter, rerender: (next: RenderOptions) => root!.render(element(next, onFilter)) };
     }
 
@@ -146,16 +150,20 @@ describe('HistogramCell', () => {
         const bounds = rect.getBoundingClientRect();
         return bounds.top + bounds.height / 2;
     }
-    /// Move the pointer and wait until React rendered the update, it renders continuous events in a later task
-    async function pointer(target: Element, type: 'pointerover' | 'pointermove' | 'pointerout', clientX: number) {
-        await act(async () => {
-            target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, clientY: centerY(overlay()) }));
-            await flushContinuousUpdates();
-        });
+    /// Move the pointer. React renders continuous events in a later task, wait for the state they render.
+    function pointer(target: Element, type: 'pointerover' | 'pointermove' | 'pointerout', clientX: number) {
+        act(() => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, clientY: centerY(overlay()) })); });
     }
-    async function hoverBin(bin: number) {
+    function hoverBin(bin: number) {
         const bounds = barRects()[bin].getBoundingClientRect();
-        await pointer(overlay(), 'pointermove', bounds.left + bounds.width / 2);
+        pointer(overlay(), 'pointermove', bounds.left + bounds.width / 2);
+    }
+    /// Move the pointer onto the plot from outside, so that the bin under it is a new state, also when it is the bin of
+    /// the position before
+    async function pointerInto(clientX: number, binCount: number) {
+        pointer(overlay(), 'pointerout', 0);
+        await waitForRender(() => expect(labels()).toEqual(['0', `${(binCount - 1) * 10}`]));
+        pointer(overlay(), 'pointermove', clientX);
     }
     /// Brush with the mouse, d3 listens for the moves and the release on the window
     function mouse(type: 'mousedown' | 'mousemove' | 'mouseup', clientX: number) {
@@ -194,8 +202,8 @@ describe('HistogramCell', () => {
         const column = await aggregate(ROWS, SCORE, BINS());
         await render({ column });
 
-        await hoverBin(1);
-        expect(header()).toBe('4 rows (40%)');
+        hoverBin(1);
+        await waitForRender(() => expect(header()).toBe('4 rows (40%)'));
         expect(labels()).toEqual(['10', '∅']);
         // The focused bar is drawn over the bar of the bin
         const focused = focusedBar()!;
@@ -204,12 +212,12 @@ describe('HistogramCell', () => {
         // The focused cell lies above its neighbors
         expect(cell().style.zIndex).not.toBe('');
 
-        await hoverBin(3);
-        expect(header()).toBe('1 row (10%)');
+        hoverBin(3);
+        await waitForRender(() => expect(header()).toBe('1 row (10%)'));
         expect(labels()).toEqual(['30', '∅']);
 
-        await pointer(overlay(), 'pointerout', 0);
-        expect(header()).toBe(TYPE);
+        pointer(overlay(), 'pointerout', 0);
+        await waitForRender(() => expect(header()).toBe(TYPE));
         expect(labels()).toEqual(['0', '30', '∅']);
         expect(focusedBar()).toBeNull();
         expect(cell().style.zIndex).toBe('');
@@ -227,8 +235,8 @@ describe('HistogramCell', () => {
         for (const [bin, bar] of bars.entries()) {
             const bounds = bar.getBoundingClientRect();
             for (const clientX of [bounds.left + 0.5, bounds.left + bounds.width / 2, bounds.right - 0.5]) {
-                await pointer(overlay(), 'pointermove', clientX);
-                expect({ bin, clientX, label: labels() }).toEqual({ bin, clientX, label: [`${bin * 10}`] });
+                await pointerInto(clientX, binCount);
+                await waitForRender(() => expect({ bin, clientX, label: labels() }).toEqual({ bin, clientX, label: [`${bin * 10}`] }));
             }
         }
     });
@@ -249,8 +257,8 @@ describe('HistogramCell', () => {
         for (const bin of [3, 8]) {
             const bounds = bars[bin].getBoundingClientRect();
             for (const clientX of [bounds.left + 0.5, bounds.right - 0.5]) {
-                await pointer(overlay(), 'pointermove', clientX);
-                expect({ bin, clientX, label: labels() }).toEqual({ bin, clientX, label: [`${bin * 10}`] });
+                await pointerInto(clientX, binCount);
+                await waitForRender(() => expect({ bin, clientX, label: labels() }).toEqual({ bin, clientX, label: [`${bin * 10}`] }));
             }
         }
     });
@@ -261,11 +269,11 @@ describe('HistogramCell', () => {
 
         const axis = plotPart('axis')!.querySelector('rect')!;
         const bounds = barRects()[2].getBoundingClientRect();
-        await pointer(axis, 'pointermove', bounds.left + bounds.width / 2);
-        expect(header()).toBe('2 rows (20%)');
+        pointer(axis, 'pointermove', bounds.left + bounds.width / 2);
+        await waitForRender(() => expect(header()).toBe('2 rows (20%)'));
         expect(labels()).toEqual(['20', '∅']);
-        await pointer(axis, 'pointerout', 0);
-        expect(header()).toBe(TYPE);
+        pointer(axis, 'pointerout', 0);
+        await waitForRender(() => expect(header()).toBe(TYPE));
     });
 
     it('describes the null values under the pointer', async () => {
@@ -273,16 +281,16 @@ describe('HistogramCell', () => {
         await render({ column });
 
         const bounds = nullBar()!.getBoundingClientRect();
-        await pointer(nullBar()!, 'pointerover', bounds.left + bounds.width / 2);
-        expect(header()).toBe('2 rows (20%)');
+        pointer(nullBar()!, 'pointerover', bounds.left + bounds.width / 2);
+        await waitForRender(() => expect(header()).toBe('2 rows (20%)'));
         expect((nullBar()! as SVGElement).style.fill).toBe(COLUMN_SUMMARY_NULL_COLORS.totalBarFocused);
         // The symbol of the null bar is highlighted, the axis labels stay
         expect(labels()).toEqual(['0', '30', '∅']);
         const symbol = Array.from(cell().querySelectorAll('span')).find(span => span.textContent === '∅')!;
         expect(symbol.className).not.toBe('');
 
-        await pointer(nullBar()!, 'pointerout', bounds.left + bounds.width / 2);
-        expect(header()).toBe(TYPE);
+        pointer(nullBar()!, 'pointerout', bounds.left + bounds.width / 2);
+        await waitForRender(() => expect(header()).toBe(TYPE));
         expect((nullBar()! as SVGElement).style.fill).toBe(COLUMN_SUMMARY_NULL_COLORS.totalBar);
         const plain = Array.from(cell().querySelectorAll('span')).find(span => span.textContent === '∅')!;
         expect(plain.className).toBe('');
@@ -412,19 +420,20 @@ describe('HistogramCell', () => {
         expect(heights[6]).toBeCloseTo(heights[2] / 2, 3);
         expect(heights[4]).toBe(0);
 
-        await hoverBin(1);
-        expect(header()).toBe('2 rows (50%)');
+        hoverBin(1);
+        await waitForRender(() => expect(header()).toBe('2 rows (50%)'));
         expect((barRects()[barRects().length - 1] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_COLORS.filteredBarFocused);
-        await hoverBin(3);
-        expect(header()).toBe('0 rows (0%)');
+        hoverBin(3);
+        await waitForRender(() => expect(header()).toBe('0 rows (0%)'));
 
         // The null bar shows the selected nulls
-        await pointer(overlay(), 'pointerout', 0);
+        pointer(overlay(), 'pointerout', 0);
+        await waitForRender(() => expect(header()).toBe(TYPE));
         const nullRects = plotPart('null')!.querySelectorAll(':scope > rect');
         expect(nullRects).toHaveLength(2);
         expect((nullRects[0] as SVGElement).style.fill).toBe(COLUMN_SUMMARY_NULL_COLORS.totalBarWithFilter);
         expect(nullRects[1].getBoundingClientRect().height).toBeCloseTo(nullRects[0].getBoundingClientRect().height / 2, 3);
-        await pointer(nullBar()!, 'pointerover', nullBar()!.getBoundingClientRect().left + 1);
-        expect(header()).toBe('1 row (25%)');
+        pointer(nullBar()!, 'pointerover', nullBar()!.getBoundingClientRect().left + 1);
+        await waitForRender(() => expect(header()).toBe('1 row (25%)'));
     });
 });
