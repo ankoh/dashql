@@ -19,7 +19,18 @@ describe('act of the tests', () => {
         container.remove();
     });
 
-    it('commits an update after an await and the updates of the effects that it causes', async () => {
+    it('renders a click and the update of its callback when it returns', () => {
+        function Counter(): React.ReactElement {
+            const [count, setCount] = React.useState(0);
+            return <button onClick={() => setCount(c => c + 1)}>{count}</button>;
+        }
+        act(() => root.render(<Counter />));
+        const button = container.querySelector('button')!;
+        act(() => { button.click(); });
+        expect(button.textContent).toBe('1');
+    });
+
+    it('waits for an update after an await and the updates of the effects that it causes', async () => {
         let setValue!: (value: number) => void;
         function Doubled(): React.ReactElement {
             const [value, set] = React.useState(0);
@@ -36,10 +47,10 @@ describe('act of the tests', () => {
             // Outside of an event and of flushSync, the update gets the default lane
             setValue(2);
         });
-        expect(container.textContent).toBe('2 4 8');
+        await waitForRender(() => expect(container.textContent).toBe('2 4 8'));
     });
 
-    it('commits a transition', async () => {
+    it('waits for a transition', async () => {
         let setValue!: (value: number) => void;
         function Value(): React.ReactElement {
             const [value, set] = React.useState(0);
@@ -47,8 +58,8 @@ describe('act of the tests', () => {
             return <span>{value}</span>;
         }
         act(() => root.render(<Value />));
-        await act(async () => React.startTransition(() => setValue(3)));
-        expect(container.textContent).toBe('3');
+        act(() => React.startTransition(() => setValue(3)));
+        await waitForRender(() => expect(container.textContent).toBe('3'));
     });
 
     it('waits for a rendered state under fake timers', async () => {

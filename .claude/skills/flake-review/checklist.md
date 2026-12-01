@@ -25,17 +25,19 @@ or environment that fails it; "uses setTimeout" alone is not a finding.
 
 ## React and the DOM
 
-- **`act`** (`packages/dashql-react/src/testing/react_act.ts`) is `flushSync`. The sync `act` renders only the sync
-  updates of its callback. The async `act` (`await act(async () => …)`) also drains React's Scheduler: updates after an
-  await, transitions and passive effects with their follow-up updates are committed when it returns. Work outside React
-  (a promise of a fake, a timer, a worker, Hyper, OPFS) is not: wait for rendered state with
-  `await waitForRender(() => expect(...))`. A check after a sync `act` that depends on a default-lane update races the
-  Scheduler task.
+- **`act`** (`packages/dashql-react/src/testing/react_act.ts`) is `flushSync`, sync or async, because production React
+  has no `act` and the tests use public React APIs only. It renders the sync lane: the updates of its callback before
+  any await, discrete events (click, input, keydown) it dispatches, and the passive effects of that commit. Everything
+  else renders in a later task of React's Scheduler: an update after an await, the update of an effect, a transition, a
+  deferred value, a continuous event (pointermove, pointerover), Suspense, work outside React (a promise of a fake, a
+  timer, a worker, Hyper, OPFS). Check those with `await waitForRender(() => expect(...))` on a state that the old
+  render can't satisfy. A check right after an `act` with no macrotask in between sees the sync lane every time; an
+  await on a worker, a timer or I/O between the trigger and the check lets the Scheduler run or not, by load.
 - **`act` called from app code or fakes** (a fake `login` that calls `act` in a click handler) overlaps the test's own
   act. Keep `act` in the test body.
 - **Passive effects** that attach an observer (`IntersectionObserver`, `ResizeObserver`), count mounts or set state
-  are committed by the async `act`, not by the sync one, nor by a frame or a sleep. Record what a check needs in a
-  `useLayoutEffect`, or wait with `waitForRender`.
+  after a non-sync render run in a Scheduler task, not within `act`, a frame or a sleep. Record what a check needs in
+  a `useLayoutEffect`, or wait with `waitForRender`.
 - **A wait that can pass on the old value**: waiting for "button enabled" when the button was enabled before the
   change, `isRefreshing === false` before the refresh started. Fix: wait for something only the new state has (the new
   URL differs from the previous one), or derive "is the result current" during render from the inputs it was made of
@@ -53,9 +55,9 @@ or environment that fails it; "uses setTimeout" alone is not a finding.
   Fix: a long duration, check, then `animation.finish()` and await the end.
 - **Negative checks after a sleep** ("nothing happened after 50 ms") never fail falsely but check nothing under load.
   Wait for a positive signal that the triggering work settled, then assert the negative: await the shared loader
-  promise, `await act(async () => {})` for React work, unmount the component (or call the API that flushes pending work)
-  to prove a debounced write doesn't happen, await the same rejected promise with your own `catch` to prove the
-  component handled it.
+  promise, wait for a rendered state that only the settled work shows, unmount the component (or call the API that
+  flushes pending work) to prove a debounced write doesn't happen, await the same rejected promise with your own
+  `catch` to prove the component handled it.
 
 ## Waiting
 
