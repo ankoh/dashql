@@ -334,15 +334,9 @@ impl ConnectionRegistry {
         self.get(connection_id).map(|connection| connection.queries.clone())
     }
 
-    /// Hand out the id of a new query
+    /// Hand out the id of a new query, or an id of the sequence of the queries without a query, e.g. for the
+    /// computation of a result that no query of the runtime produced
     pub fn next_query_id(&mut self) -> QueryId {
-        self.last_query_id += 1;
-        self.last_query_id
-    }
-
-    /// Hand out an id of the sequence of the queries without a query, e.g. for the computation of a result that no
-    /// query of the runtime produced
-    pub fn allocate_id(&mut self) -> QueryId {
         self.last_query_id += 1;
         self.last_query_id
     }

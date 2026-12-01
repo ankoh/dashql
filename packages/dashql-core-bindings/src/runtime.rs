@@ -1071,7 +1071,7 @@ impl Runtime {
     /// runtime produced. Fails while a task holds the registry.
     #[wasm_bindgen(js_name = allocateId)]
     pub fn allocate_id(&self) -> Result<f64, JsError> {
-        Ok(self.connections.registry.try_borrow_mut().map_err(|_| busy())?.allocate_id() as f64)
+        Ok(self.connections.registry.try_borrow_mut().map_err(|_| busy())?.next_query_id() as f64)
     }
 
     /// Cancel a query, resolves once it ended
