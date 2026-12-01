@@ -11,7 +11,7 @@ import { QueryExecutionStatus, queryIsDone } from '@akohn/dashql/platform/query/
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ButtonGroup } from '@akohn/dashql-react/components/button_group';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
-import { CheckIcon, EyeClosedIcon, GraphIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon, SyncIcon, TableIcon, ToolsIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { CheckIcon, EyeClosedIcon, GraphIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon, SyncIcon, TableIcon, ToolsIcon, XIcon, type Icon } from '@akohn/dashql-react/components/symbol_icon';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
@@ -27,6 +27,26 @@ import * as styles from './dashboard.module.css';
 const DragHandleIcon = SymbolIcon('drag_handle_16');
 const MarkdownIcon = SymbolIcon('mark_text_16');
 const KpiIcon = SymbolIcon('hash_16');
+
+/// A renderer of a card, a segment of its header and an item of its menu
+interface CardRenderer {
+    /// No renderer collapses the card to its script
+    renderer: DashboardRenderer | null;
+    label: string;
+    icon: Icon;
+    /// The suffix of the test id of the segment
+    testId: string;
+    description: string;
+}
+
+/// The renderers of a card in the order of its segments and of its menu
+const CARD_RENDERERS: CardRenderer[] = [
+    { renderer: 'table', label: 'Table', icon: TableIcon, testId: 'table', description: 'Show the result table' },
+    { renderer: 'vegalite', label: 'Chart', icon: GraphIcon, testId: 'chart', description: 'Build a chart' },
+    { renderer: 'markdown', label: 'Markdown', icon: MarkdownIcon, testId: 'markdown', description: 'Render every row as Markdown' },
+    { renderer: 'kpi', label: 'KPI', icon: KpiIcon, testId: 'kpi', description: 'Show the value of the last row over a chart of the rows' },
+    { renderer: null, label: 'Collapsed', icon: EyeClosedIcon, testId: 'collapsed', description: 'Show only the script, without a visualization' },
+];
 const MoreIcon = SymbolIcon('kebab_horizontal');
 const RenameIcon = SymbolIcon('pencil_16');
 const TrashIcon = SymbolIcon('trash_16');
@@ -168,20 +188,23 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
         : hasResult
             ? { label: `Refresh ${displayName}`, description: 'Refresh, skips cached results', icon: <SyncIcon size={12} />, onClick: () => void props.model.run({ refresh: true }) }
             : { label: `Run ${displayName}`, description: 'Run, may use cached results', icon: <PaperAirplaneIcon size={12} />, onClick: () => void props.model.run({ refresh: false }) };
-    const markdownDescription = template == null ? 'Run the script first' : 'Render every row as Markdown';
     // A table shows the header of the result over the rows that fit, a chart only the chart
     const body = collapsed ? null : visualizeQuery.renderer === 'table'
         ? <dependencies.QueryResultPanel model={model} onShowTable={() => props.onOpenTable(script.scriptKey)} />
         : <dependencies.VisualizationDispatch model={model} visualizeQuery={visualizeQuery} hideLegend={props.placement.width < 5} />;
 
-    // The renderers of a card in the order of its segments, the last one collapses the card to its script. A chart
-    // starts as a bar chart, the board opens its chart builder.
-    const renderers: (DashboardRenderer | null)[] = ['table', 'vegalite', 'markdown', 'kpi', null];
     const currentRenderer = visualizeQuery?.renderer ?? null;
     // A KPI card fills the whole card, its header shows over it while the card is hovered or focused
     const kpi = !collapsed && currentRenderer === 'kpi';
+    // Only a query is visualized, Markdown needs the columns of a result. The renderer that the card shows stays enabled.
+    const rendererDisabled = ({ renderer }: CardRenderer) => renderer != null && renderer !== currentRenderer
+        && (!visualizable || (renderer === 'markdown' && template == null));
+    const rendererDescription = ({ renderer, description }: CardRenderer) => renderer == null ? description
+        : !visualizable ? notVisualizable
+            : renderer === 'markdown' && template == null ? 'Run the script first' : description;
+    // A chart starts as a bar chart, the board opens its chart builder
     const switchRenderer = (index: number) => {
-        const renderer = renderers[index];
+        const renderer = CARD_RENDERERS[index].renderer;
         if (renderer === currentRenderer) return;
         if (renderer == null) props.onRemoveVisualization(script.scriptKey);
         else if (renderer === 'vegalite') props.onVisualize(script.scriptKey, 'vegalite', JSON.stringify(NEW_CHART_SPEC));
@@ -314,14 +337,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                                 scriptName={displayName}
                                 onRename={() => setRenaming(true)}
                                 onDelete={() => props.onDelete(script.scriptKey)}
-                                renderers={[
-                                    { label: 'Table', icon: <TableIcon size={16} />, disabled: !visualizable && currentRenderer !== 'table' },
-                                    { label: 'Chart', icon: <GraphIcon size={16} />, disabled: !visualizable && currentRenderer !== 'vegalite' },
-                                    { label: 'Markdown', icon: <MarkdownIcon size={16} />, disabled: (!visualizable || template == null) && currentRenderer !== 'markdown' },
-                                    { label: 'KPI', icon: <KpiIcon size={16} />, disabled: !visualizable && currentRenderer !== 'kpi' },
-                                    { label: 'Collapsed', icon: <EyeClosedIcon size={16} />, disabled: false },
-                                ]}
-                                selectedRenderer={renderers.indexOf(currentRenderer)}
+                                renderers={CARD_RENDERERS.map(r => ({ label: r.label, icon: <r.icon size={16} />, disabled: rendererDisabled(r) }))}
+                                selectedRenderer={CARD_RENDERERS.findIndex(r => r.renderer === currentRenderer)}
                                 onRenderer={switchRenderer}
                             />
                         </ButtonGroup>
@@ -331,45 +348,17 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                             size={SegmentedControlSize.Tiny}
                             onChange={switchRenderer}
                         >
-                            <SegmentedControl.IconButton
-                                aria-label="Table"
-                                description={visualizable ? 'Show the result table' : notVisualizable}
-                                icon={<TableIcon size={12} />}
-                                data-testid="dashboard-card-renderer-table"
-                                disabled={!visualizable && currentRenderer !== 'table'}
-                                selected={currentRenderer === 'table'}
-                            />
-                            <SegmentedControl.IconButton
-                                aria-label="Chart"
-                                description={visualizable ? 'Build a chart' : notVisualizable}
-                                icon={<GraphIcon size={12} />}
-                                data-testid="dashboard-card-renderer-chart"
-                                disabled={!visualizable && currentRenderer !== 'vegalite'}
-                                selected={currentRenderer === 'vegalite'}
-                            />
-                            <SegmentedControl.IconButton
-                                aria-label="Markdown"
-                                description={visualizable ? markdownDescription : notVisualizable}
-                                icon={<MarkdownIcon size={12} />}
-                                data-testid="dashboard-card-renderer-markdown"
-                                disabled={(!visualizable || template == null) && currentRenderer !== 'markdown'}
-                                selected={currentRenderer === 'markdown'}
-                            />
-                            <SegmentedControl.IconButton
-                                aria-label="KPI"
-                                description={visualizable ? 'Show the value of the last row over a chart of the rows' : notVisualizable}
-                                icon={<KpiIcon size={12} />}
-                                data-testid="dashboard-card-renderer-kpi"
-                                disabled={!visualizable && currentRenderer !== 'kpi'}
-                                selected={currentRenderer === 'kpi'}
-                            />
-                            <SegmentedControl.IconButton
-                                aria-label="Collapsed"
-                                description="Show only the script, without a visualization"
-                                icon={<EyeClosedIcon size={12} />}
-                                data-testid="dashboard-card-renderer-collapsed"
-                                selected={currentRenderer == null}
-                            />
+                            {CARD_RENDERERS.map(r => (
+                                <SegmentedControl.IconButton
+                                    key={r.label}
+                                    aria-label={r.label}
+                                    description={rendererDescription(r)}
+                                    icon={<r.icon size={12} />}
+                                    data-testid={`dashboard-card-renderer-${r.testId}`}
+                                    disabled={rendererDisabled(r)}
+                                    selected={currentRenderer === r.renderer}
+                                />
+                            ))}
                         </SegmentedControl>
                     </>
                 )}
