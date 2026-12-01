@@ -1,6 +1,6 @@
 import * as arrow from 'apache-arrow';
 import * as React from 'react';
-import { act } from '../../testing/react_act.js';
+import { act, waitForRender } from '../../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -97,7 +97,8 @@ describe('TableDetails', () => {
 
         // The table of the computation, Hyper copies its data frame into the file
         expect(exportParquet).toHaveBeenCalledWith(1);
-        expect(download).toHaveBeenCalledWith(parquet, 'query-result-42.parquet');
+        // The download follows the export after an await
+        await waitForRender(() => expect(download).toHaveBeenCalledWith(parquet, 'query-result-42.parquet'));
     });
 
     it('disables the download until the query succeeded', () => {
@@ -117,9 +118,10 @@ describe('TableDetails', () => {
         const button = downloadButton(container);
         await act(async () => button.click());
 
-        expect(logError).toHaveBeenCalledWith(expect.any(String), { error: 'Disk full' }, 'query_result_download');
+        // The click disabled the button in the sync render, the failure enables it again after the awaits
+        await waitForRender(() => expect(logError).toHaveBeenCalledWith(expect.any(String), { error: 'Disk full' }, 'query_result_download'));
         await vi.waitFor(() => expect(button.disabled).toBe(false));
         await act(async () => button.click());
-        expect(download).toHaveBeenCalledTimes(2);
+        await waitForRender(() => expect(download).toHaveBeenCalledTimes(2));
     });
 });

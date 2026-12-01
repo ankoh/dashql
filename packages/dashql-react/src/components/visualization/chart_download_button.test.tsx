@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '../../testing/react_act.js';
+import { act, waitForRender } from '../../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TopLevelSpec } from 'vega-lite';
@@ -39,7 +39,8 @@ describe('ChartDownloadButton', () => {
 
         await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="download-chart-png"]')!.click());
 
+        // The click reads the rows, renders the image and downloads it after awaits
+        await waitForRender(() => expect(download).toHaveBeenCalledWith(png, 'chart-42.png'));
         expect(renderVegaLitePng).toHaveBeenCalledWith(spec, [{ value: 10 }, { value: 20 }, { value: 30 }]);
-        expect(download).toHaveBeenCalledWith(png, 'chart-42.png');
     });
 });

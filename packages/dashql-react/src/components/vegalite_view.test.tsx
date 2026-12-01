@@ -20,11 +20,12 @@ const expressionInterpreter: typeof import('vega-interpreter').expressionInterpr
     handler: vi.fn(),
     encode: vi.fn(),
 };
+const loadVega = vi.fn(async () => ({
+    embed: vegaEmbed,
+    expressionInterpreter,
+}));
 const dependencies = {
-    loadVega: async () => ({
-        embed: vegaEmbed,
-        expressionInterpreter,
-    }),
+    loadVega,
     useNearViewport: () => true,
 } as VegaLiteViewDependencies;
 
@@ -44,6 +45,7 @@ describe('VegaLiteView', () => {
 
     beforeEach(() => {
         vegaEmbed.mockClear();
+        loadVega.mockClear();
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -95,6 +97,8 @@ describe('VegaLiteView', () => {
             await Promise.resolve();
         });
 
+        // The passive effects of the sync render ran in act: an effect that rebuilt Vega would have loaded it again
+        expect(loadVega).toHaveBeenCalledTimes(1);
         expect(vegaEmbed).toHaveBeenCalledTimes(1);
     });
 
