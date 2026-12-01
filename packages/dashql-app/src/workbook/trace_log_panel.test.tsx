@@ -10,9 +10,9 @@ import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { LoggerProvider, useLogger } from '../host/logger_provider.js';
 import { testLogRecord } from '@akohn/dashql/platform/testing/test_logger';
 import { ROW_HEIGHT } from '../diagnostics/logs/log_viewer.js';
-import { DEFAULT_TRACE_LOG_HEIGHT, TraceLogViewer } from './trace_log_viewer.js';
+import { TraceLogPanel } from './trace_log_panel.js';
 
-describe('TraceLogViewer', () => {
+describe('TraceLogPanel', () => {
     let container: HTMLDivElement;
     let root: Root;
     let logger: Logger;
@@ -21,6 +21,9 @@ describe('TraceLogViewer', () => {
         container = document.createElement('div');
         container.style.width = '600px';
         container.style.height = '400px';
+        // A flex column like the tab body of a feed entry, the viewer fills the rest below the header
+        container.style.display = 'flex';
+        container.style.flexDirection = 'column';
         document.body.appendChild(container);
         root = createRoot(container);
     });
@@ -54,16 +57,18 @@ describe('TraceLogViewer', () => {
         }));
     }
 
-    function render(props: React.ComponentProps<typeof TraceLogViewer>, before: () => void = () => { }) {
+    function render(props: { traceId: number | null; maxRows?: number }, before: () => void = () => { }) {
         act(() => root.render(
             <LoggerProvider>
                 <CaptureLogger />
                 <Setup before={before} />
-                <TraceLogViewer {...props} />
+                <TraceLogPanel title="Execution Logs" {...props} />
             </LoggerProvider>,
         ));
     }
 
+    const viewport = () => container.querySelector<HTMLElement>('[data-testid="trace-log-viewport"]')!;
+    const detail = () => container.firstElementChild!.textContent;
     const rowMessages = () => [...container.querySelectorAll('[title]')].map(element => element.getAttribute('title'));
     const rows = () => [...container.querySelectorAll<HTMLElement>('[title]')].map(element => element.parentElement!.parentElement!);
     const selected = () => rows().findIndex(row => row.hasAttribute('data-selected'));
@@ -81,8 +86,9 @@ describe('TraceLogViewer', () => {
             log('second', 7);
         });
         expect(rowMessages()).toEqual(['first', 'second']);
-        // The fixed default height
-        expect((container.firstElementChild as HTMLElement).style.height).toBe(`${DEFAULT_TRACE_LOG_HEIGHT}px`);
+        // Without maximum rows the viewer fills its parent
+        expect(viewport().style.height).toBe('100%');
+        expect(detail()).toBe('Execution Logs2 rows');
 
         await act(async () => {
             log('third', 7);
@@ -93,32 +99,18 @@ describe('TraceLogViewer', () => {
 
     it('grows with the rows up to the maximum rows', async () => {
         render({ traceId: 3, maxRows: 2 }, () => log('first', 3));
-        const viewport = () => container.firstElementChild as HTMLElement;
         expect(viewport().style.height).toBe(`${ROW_HEIGHT}px`);
+        expect(detail()).toBe('Execution Logs1 row');
         await act(async () => {
             log('second', 3);
             log('third', 3);
         });
         expect(viewport().style.height).toBe(`${2 * ROW_HEIGHT}px`);
-    });
-
-    it('shows all records without a trace and fills its parent', async () => {
-        render({ fill: true }, () => {
-            log('first', 1);
-            log('second');
-        });
-        expect((container.firstElementChild as HTMLElement).style.height).toBe('100%');
-        expect(rowMessages()).toEqual(['first', 'second']);
-
-        // Without a trace the viewer polls the version of the log
-        log('third');
-        await act(async () => {
-            await vi.waitFor(() => expect(rowMessages()).toEqual(['first', 'second', 'third']));
-        });
+        expect(detail()).toBe('Execution Logs2 of 3 rows');
     });
 
     it('inspects a record of the trace and steps through the trace with the keys and buttons', () => {
-        render({ traceId: 5, height: 300 }, () => {
+        render({ traceId: 5 }, () => {
             log('first', 5);
             log('skipped', 6);
             log('second', 5);
@@ -150,19 +142,10 @@ describe('TraceLogViewer', () => {
         expect(overlayButton('Next log')).toBeNull();
     });
 
-    it('inspects and steps through all records without a trace', () => {
-        render({}, () => {
-            log('first', 1);
-            log('second');
-        });
-        act(() => rows()[0].click());
-        expect(selected()).toBe(0);
-        key('ArrowDown');
-        expect(selected()).toBe(1);
-        key('ArrowDown');
-        expect(selected()).toBe(1);
-        key('ArrowUp');
-        expect(selected()).toBe(0);
+    it('shows no logs without a trace', () => {
+        render({ traceId: null });
+        expect(detail()).toBe('Execution Logs0 rows');
+        expect(container.textContent).toContain('No logs available');
     });
 
     it('unsubscribes from the trace when it changes', async () => {
