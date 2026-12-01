@@ -54,8 +54,14 @@ impl Connector for TrinoConnector {
         trino
     }
 
+    /// The user of basic auth, none if it is empty
     fn login_hint(&self, params: &JsonObject) -> Option<String> {
-        crate::trino::descriptor::login_hint(params)
+        params
+            .get("auth")
+            .and_then(|auth| auth.pointer("/basic/username"))
+            .and_then(Value::as_str)
+            .filter(|username| !username.is_empty())
+            .map(str::to_string)
     }
 
     fn label_location(&self, params: &JsonObject) -> Option<String> {

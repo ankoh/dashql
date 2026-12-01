@@ -58,11 +58,6 @@ fn without_empty_collections(value: &Value) -> Value {
     }
 }
 
-/// Are two params the same, regardless of the order of their keys?
-pub fn connection_params_equal(left: &Value, right: &Value) -> bool {
-    left == right
-}
-
 /// Do two params describe the same connection, ignoring everything that sharing strips? Empty lists and maps count as
 /// absent: default params leave them out, params of a form or a workbook file carry them empty.
 pub fn connection_params_share_equal(left: &Value, right: &Value) -> bool {

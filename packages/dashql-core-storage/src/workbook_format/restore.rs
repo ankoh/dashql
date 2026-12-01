@@ -27,7 +27,6 @@ use crate::workbook_format::validation::{
     describe_invalid_workbook, is_local_hyper_wasm_params, is_valid_uuid, validate_workbook_json, InvalidWorkbook,
     WorkbookValidationError,
 };
-use dashql_core_runtime::connections::sharing::connection_params_equal;
 use dashql_core_runtime::connections::{ConnectionParams, ConnectorType};
 
 /// A connection that the restore knows
@@ -204,9 +203,7 @@ impl RestorePlanner {
             .cloned();
         if let Some(known) = known {
             if known.connection_id == *connection_id
-                && (copy.params_draft.is_some()
-                    || copy.name.is_some()
-                    || !connection_params_equal(&copy.params, &known.params))
+                && (copy.params_draft.is_some() || copy.name.is_some() || copy.params != known.params)
             {
                 self.add_copy_write(workbook_id, connection_id);
             }

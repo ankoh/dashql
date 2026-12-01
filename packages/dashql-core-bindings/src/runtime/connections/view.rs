@@ -548,7 +548,7 @@ impl ConnectionView {
             },
             open: state.health().is_open(),
             health_label: state.health().to_string(),
-            reads_attachments: dashql_core_runtime::hyper::descriptor::reads_attachments(state.details()),
+            reads_attachments: dashql_core_runtime::connections::label::reads_attachments(state.details()),
             details: state.details().into(),
             params: params_object(state.params()),
             params_draft: state.params_draft().map(params_object),

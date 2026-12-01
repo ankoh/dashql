@@ -67,8 +67,9 @@ impl Connector for SalesforceConnector {
         salesforce
     }
 
+    /// The login, none if it is empty
     fn login_hint(&self, params: &JsonObject) -> Option<String> {
-        crate::salesforce::login_hint(params).map(str::to_string)
+        params.get("login").and_then(Value::as_str).filter(|login| !login.is_empty()).map(str::to_string)
     }
 
     fn label_location(&self, params: &JsonObject) -> Option<String> {

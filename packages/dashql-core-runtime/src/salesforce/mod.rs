@@ -9,16 +9,7 @@ pub mod connector;
 pub mod shared;
 pub mod types;
 
-use serde_json::Value;
-
-use crate::connections::JsonObject;
-
 pub use api::{SalesforceError, SalesforceMetadataLoad};
 pub use auth::{OAuthFlowEvent, OAuthFlowInfo, OAuthRedirectData, OAuthState};
 pub use shared::SharedSalesforceChannel;
 pub use types::*;
-
-/// The login hint of the params, none if empty
-pub fn login_hint(params: &JsonObject) -> Option<&str> {
-    params.get("login").and_then(Value::as_str).filter(|l| !l.is_empty())
-}

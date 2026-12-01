@@ -10,7 +10,6 @@ use dashql_core_runtime::connections::label::*;
 use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sharing;
 use dashql_core_runtime::connections::*;
 use dashql_core_runtime::http::{Body, HostBytes};
-use dashql_core_runtime::hyper::descriptor::reads_attachments;
 use dashql_core_runtime::hyper::embedded::*;
 use dashql_core_runtime::hyper::link::*;
 use dashql_core_runtime::hyper::local_cloud::*;

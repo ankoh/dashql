@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sharing;
-use dashql_core_runtime::connections::OAuthPkceChallenge;
+use dashql_core_runtime::connections::{ConnectorType, OAuthPkceChallenge};
 use dashql_core_runtime::http::HttpResponse;
 use dashql_core_runtime::salesforce::api::*;
 use dashql_core_runtime::salesforce::auth::*;
@@ -464,5 +464,5 @@ fn shares_params_without_the_secret() {
     let shared = sanitize(false);
     assert_eq!((shared["appConsumerSecret"].as_str(), shared["login"].as_str()), (Some(""), Some("")));
     assert_eq!(sanitize(true)["login"], "u");
-    assert_eq!(login_hint(object), Some("u"));
+    assert_eq!(ConnectorType::SalesforceDataCloud.connector().login_hint(object).as_deref(), Some("u"));
 }

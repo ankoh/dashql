@@ -17,7 +17,7 @@ use arrow_schema::{DataType, Field, Schema, SchemaRef, TimeUnit};
 use serde_json::{json, Value};
 
 use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sharing;
-use dashql_core_runtime::connections::{JsonObject, TrinoSessionDefaults};
+use dashql_core_runtime::connections::{ConnectorType, JsonObject, TrinoSessionDefaults};
 use dashql_core_runtime::http::base64::{base64_decode, base64_encode};
 use dashql_core_runtime::http::url::{form_encode, set_query_param};
 use dashql_core_runtime::js;
@@ -25,7 +25,6 @@ use dashql_core_runtime::query::progress::EngineProgressPayload;
 use dashql_core_runtime::trino::arrow::{
     parse_trino_timestamp_ms, parse_trino_type, rows_to_record_batch, TimeZoneOffsets,
 };
-use dashql_core_runtime::trino::descriptor::login_hint;
 use dashql_core_runtime::trino::protocol::{
     parse_trino_json, read_query_info, read_result_page, read_statement_response, read_token_response,
     ResultPageOutcome, ACCESS_TOKEN_REFRESH_MARGIN_MS,
@@ -1307,8 +1306,8 @@ fn shares_params_without_secrets() {
     assert_eq!(sanitize(&oauth_params(), false), Value::Object(oauth_params()));
     assert_eq!(sanitize(&object(json!({ "endpoint": "e" })), false), json!({ "endpoint": "e", "auth": {} }));
 
-    assert_eq!(login_hint(&params).as_deref(), Some("user"));
-    assert_eq!(login_hint(&oauth_params()), None);
+    assert_eq!(ConnectorType::Trino.connector().login_hint(&params).as_deref(), Some("user"));
+    assert_eq!(ConnectorType::Trino.connector().login_hint(&oauth_params()), None);
 }
 
 #[test]
