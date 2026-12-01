@@ -43,7 +43,7 @@ Other sessions edit the main checkout concurrently: never stash, reset or stage 
 ### Choosing the areas
 
 The codebase splits along its seams into areas of a size one reviewer can read in a night, roughly 5–15k lines of
-code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The areas, as of 2026-11-29:
+code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The areas, as of 2026-12-01:
 - core: formatter, `tools/sql_format`;
 - core: analyzer, catalog, name resolution (`dashql-core/src` without the formatter, completion and vis files);
 - core: completion, vis tags, visualize, script diff;
@@ -59,7 +59,10 @@ code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The are
 - the handoff from Electron to Tauri end to end and its releases (`workbook_format/handoff.rs`, `storage_handoff.ts`,
   the updaters, `tools/pack`);
 - TS runtime `packages/dashql` (runtime, platform, storage);
-- app: workbook feed, dashboard, editor, prompt (`dashql-app/src/workbook`);
+- app: workbook views (`dashql-app/src/workbook/{feed,dashboard,views,console,status,shell}` and its top-level
+  files);
+- app: workbook editing and persistence (`dashql-app/src/workbook/{editor,persistence,scripts,navigation,snippets,
+  inputs,connections}`); the dataflow and the chart builder go with the views when they have grown;
 - app: navigation, connections, shell, settings, tools, config, storage, results;
 - app: cloud, diagnostics, demos, oauth, agent, host, embed, `examples/`;
 - `dashql-react` (data table, visualization, building blocks);
