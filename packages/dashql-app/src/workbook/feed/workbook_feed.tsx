@@ -251,7 +251,6 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const pickScriptConnection = dependencies.usePickScriptConnection(modifyWorkbookScripts);
 
     const pendingCreatedScriptKeyRef = React.useRef<number | null>(null);
-    const editorViewsRef = React.useRef(new Map<number, EditorView>());
     // What the user did with the folds of the results, see `resultExpanded`
     const [resultToggles, setResultToggles] = React.useState<ReadonlyMap<number, ScriptResultToggle>>(() => new Map());
 
@@ -401,7 +400,6 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     }, [onInsets, insetHead, feedLayout.listScrollbarInset, feedLayout.listScrollbarGutter]);
 
     const handleEditorView = React.useCallback((scriptKey: number, view: EditorView) => {
-        editorViewsRef.current.set(scriptKey, view);
         if (pendingCreatedScriptKeyRef.current !== scriptKey) return;
         pendingCreatedScriptKeyRef.current = null;
         requestAnimationFrame(() => view.focus());
@@ -509,12 +507,8 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         followAgentRef.current = false;
         followedRef.current = { scriptKey, target: 'script' };
         setFollowRequest(n => n + 1);
-        const view = editorViewsRef.current.get(scriptKey);
-        if (view != null) {
-            view.focus();
-        } else {
-            pendingCreatedScriptKeyRef.current = scriptKey;
-        }
+        // The row of the script mounts with the next render, its editor takes the focus then
+        pendingCreatedScriptKeyRef.current = scriptKey;
     }, [modifyWorkbookScripts, selection]);
 
     // The agent of a session in the terminal answers questions in the scripts of the workbook, the prompt follows the
