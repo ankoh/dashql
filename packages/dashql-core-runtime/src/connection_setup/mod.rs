@@ -181,14 +181,3 @@ pub(crate) async fn connect_channel<H: SetupHost>(
         Some(Err(HostError::new("The connect of the channel ended without a channel")))
     }
 }
-
-/// The outcome of a host call that the token may stop: none if it was cancelled
-pub(crate) async fn cancellable<T>(
-    cancellation: &CancellationToken,
-    call: impl Future<Output = Result<T, HostError>>,
-) -> Option<Result<T, HostError>> {
-    if cancellation.is_cancelled() {
-        return None;
-    }
-    cancellation.run(call).await
-}

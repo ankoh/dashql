@@ -52,9 +52,9 @@ use super::StorageHost;
 use crate::workbook_format::data::{WorkbookCloudLink, WorkbookConnection, WorkbookData, WorkbookScript};
 use crate::workbook_format::files::{file_name_key, patch_workbook_connection, with_workbook_scripts};
 use crate::workbook_format::layout::gitignore_with_entries;
-use dashql_core_runtime::host::signal::{cancellable, oneshot, CancelHandle, Receiver, Sender};
+use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
 use dashql_core_runtime::host::{HostError, LogLevel};
-use dashql_core_runtime::http::HostBytes;
+use dashql_core_runtime::http::{CancellationToken, HostBytes};
 use dashql_core_runtime::time::iso_timestamp_f64;
 
 /// A text that is written, or how to read it when the write runs
@@ -422,7 +422,7 @@ enum Effect {
     Resolve(Sender<WriteOutcome>, WriteOutcome),
     Done(Sender<()>),
     ArmTimer { seq: u64, timer: u64, ms: f64 },
-    CancelTimer(CancelHandle),
+    CancelTimer(CancellationToken),
     RunChain(String),
     Status(WriterStatus),
     Log(LogLevel, String, Vec<(String, String)>),
@@ -452,7 +452,7 @@ struct State {
     /// Writes of deleted workbooks are discarded until a workbook with the id is registered again
     deleted_workbooks: HashSet<String>,
     /// The armed timers, with their cancel handles once they run
-    timers: HashMap<u64, Option<CancelHandle>>,
+    timers: HashMap<u64, Option<CancellationToken>>,
     next_timer: u64,
     /// The chains with tasks that wait or run
     chains: HashMap<String, Chain>,
@@ -987,7 +987,8 @@ fn arm<H: StorageHost>(shared: &Rc<Shared<H>>, seq: u64, timer: u64, ms: f64) {
     if !shared.state.borrow().timers.contains_key(&timer) {
         return;
     }
-    let (sleep, handle) = cancellable(shared.host.sleep(ms));
+    let handle = CancellationToken::new();
+    let sleep = handle.run(shared.host.sleep(ms));
     if let Some(slot) = shared.state.borrow_mut().timers.get_mut(&timer) {
         *slot = Some(handle);
     }

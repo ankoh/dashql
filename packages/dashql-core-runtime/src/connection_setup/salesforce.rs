@@ -9,7 +9,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use super::{cancellable, OAuthEvents, SetupFailure, SetupHost, CANCELLED_MESSAGE};
+use super::{OAuthEvents, SetupFailure, SetupHost, CANCELLED_MESSAGE};
 use crate::connections::{ConnectionAction, ConnectorType, DetailedError, JsonObject, SalesforceAction};
 use crate::executor::HostValue;
 use crate::host::{HostError, LogLevel};
@@ -126,7 +126,7 @@ pub async fn setup_salesforce<H: SetupHost>(
 
     // The PKCE challenge and the flow id, which binds the callback to this flow: a flow without one fails
     dispatch(SalesforceAction::GeneratingPkceChallenge);
-    let pkce = match cancellable(&cancellation, host.generate_pkce()).await {
+    let pkce = match cancellation.run(host.generate_pkce()).await {
         None => return Err(cancel()),
         Some(Err(error)) => return Err(fail_host(error)),
         Some(Ok(pkce)) => pkce,
@@ -174,7 +174,7 @@ pub async fn setup_salesforce<H: SetupHost>(
         })
     };
     let login = host.authorize_with_redirect_page(&url, &flow_id, events, &cancellation);
-    let callback = cancellable(&cancellation, login).await;
+    let callback = cancellation.run(login).await;
     awaiting.set(false);
     let now = host.now();
     let callback = match callback {
@@ -195,7 +195,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     dispatch(SalesforceAction::ReceivedCoreAuthCode);
     dispatch(SalesforceAction::RequestingCoreAuthToken);
     let request = core_access_token_request(&config, &sf_params, &code, &pkce.verifier);
-    let response = match cancellable(&cancellation, host.fetch(request.clone(), &cancellation)).await {
+    let response = match cancellation.run(host.fetch(request.clone(), &cancellation)).await {
         None => return Err(cancel()),
         Some(Err(error)) => return Err(fail(SalesforceError::new(error.message()), None)),
         Some(Ok(response)) => response,
@@ -204,7 +204,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     dispatch(SalesforceAction::ReceivedCoreAuthToken);
 
     // The user info is optional: without it, the login hint is skipped
-    let user_info = match cancellable(&cancellation, host.fetch(core_user_info_request(&core), &cancellation)).await {
+    let user_info = match cancellation.run(host.fetch(core_user_info_request(&core), &cancellation)).await {
         None => return Err(cancel()),
         Some(Err(error)) => Err(error.message().to_string()),
         Some(Ok(response)) => read_core_user_info_response(&response).map_err(|error| error.message),
@@ -226,7 +226,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     // The Data Cloud token for the core token
     dispatch(SalesforceAction::RequestingDataCloudAccessToken);
     let request = data_cloud_access_token_request(&core);
-    let response = match cancellable(&cancellation, host.fetch(request.clone(), &cancellation)).await {
+    let response = match cancellation.run(host.fetch(request.clone(), &cancellation)).await {
         None => return Err(cancel()),
         Some(Err(error)) => return Err(fail(SalesforceError::new(error.message()), None)),
         Some(Ok(response)) => response,

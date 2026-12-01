@@ -9,7 +9,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use super::{cancellable, OAuthCallback, OAuthEvents, OAuthHost, SetupFailure, SetupHost, LOG_TARGET};
+use super::{OAuthCallback, OAuthEvents, OAuthHost, SetupFailure, SetupHost, LOG_TARGET};
 use crate::connections::{ConnectionAction, DetailedError, JsonObject, OAuthPkceChallenge, TrinoAction};
 use crate::executor::HostValue;
 use crate::host::{HostError, LogLevel};
@@ -67,7 +67,7 @@ pub async fn setup_trino<H: SetupHost>(
 
     // The PKCE challenge and the state of the authorization request
     dispatch(TrinoAction::GeneratingPkceChallenge);
-    let (pkce, state) = match cancellable(&cancellation, generate(&*host)).await {
+    let (pkce, state) = match cancellation.run(generate(&*host)).await {
         None => return Err(abort()),
         Some(Err(error)) => return Err(fail_host(error)),
         Some(Ok(generated)) => generated,
@@ -93,7 +93,7 @@ pub async fn setup_trino<H: SetupHost>(
     };
     host.log(LogLevel::Debug, "Opening OAuth URL", &[("target", LOG_TARGET)]);
     let login = host.authorize_with_loopback(&url, &callback_url, events, &cancellation);
-    let callback = cancellable(&cancellation, login).await;
+    let callback = cancellation.run(login).await;
     authorizing.set(false);
     let callback: OAuthCallback = match callback {
         None => return Err(abort()),
@@ -131,7 +131,7 @@ pub async fn setup_trino<H: SetupHost>(
             ("code_verifier", &pkce.verifier),
         ],
     );
-    let outcome = match cancellable(&cancellation, host.fetch(request, &cancellation)).await {
+    let outcome = match cancellation.run(host.fetch(request, &cancellation)).await {
         None => return Err(abort()),
         Some(Ok(response)) => FetchOutcome::Response(response),
         Some(Err(error)) => FetchOutcome::NetworkError(error.message().to_string()),

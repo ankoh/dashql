@@ -32,7 +32,7 @@ use arrow_schema::SchemaRef;
 use crate::handles::Handle;
 use dashql_core::error::{Error, Result};
 
-use crate::host::signal::{cancellable, oneshot, CancelHandle, Sender};
+use crate::host::signal::{oneshot, Sender};
 use crate::host::{HostError, LogLevel};
 use crate::http::CancellationToken;
 
@@ -111,7 +111,7 @@ struct Run {
     /// Is it a read of rows, which the stop of an analysis doesn't cancel?
     read: bool,
     /// Cancels the run
-    cancel: CancelHandle,
+    cancel: CancellationToken,
 }
 
 thread_local! {
@@ -456,7 +456,8 @@ where
         client_context: info.client_context.clone(),
         run,
     };
-    let (future, cancel) = cancellable(future(context));
+    let cancel = CancellationToken::new();
+    let future = cancel.run(future(context));
     let RunOf { task, search, column_search, read } = of;
     shared
         .inner

@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use super::{cancellable, ProbeResult, SetupFailure, SetupHost};
+use super::{ProbeResult, SetupFailure, SetupHost};
 use crate::connections::{ConnectionAction, ConnectorType, DetailedError};
 use crate::http::CancellationToken;
 use crate::query::{QueryMetadata, QueryType};
@@ -36,7 +36,7 @@ pub async fn check_health<H: SetupHost>(
         None
     } else {
         let call = host.run_probe(connector.connector().health_probe(), &metadata, &cancellation);
-        cancellable(&cancellation, call).await
+        cancellation.run(call).await
     };
     if cancellation.is_cancelled() {
         host.dispatch(&ConnectionAction::HealthCheckCancelled);
