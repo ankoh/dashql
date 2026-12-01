@@ -1,10 +1,10 @@
 import * as React from 'react';
 import * as dashql from '@akohn/dashql';
 import { EditorView } from '@codemirror/view';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DashQLCoreProvider } from '../host/core_provider.js';
+import { DashQLCoreProvider, useDashQLCore } from '../host/core_provider.js';
 import { LoggerProvider } from '../host/logger_provider.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { CellDetailOverlay, type CellDetailOverlayProps } from './cell_detail_overlay.js';
@@ -50,20 +50,36 @@ describe('CellDetailOverlay', () => {
         };
     }
 
+    /// Did the provider render the core, and the count that the last render showed with its update
+    let coreRendered = false;
+    let renderedCount = 0;
+    let setCount: (count: number) => void = () => { };
+    function Probe() {
+        coreRendered = useDashQLCore() != null;
+        const [count, setCountState] = React.useState(0);
+        renderedCount = count;
+        setCount = setCountState;
+        return null;
+    }
+    function tree(overlay: CellDetailOverlayProps) {
+        return <LoggerProvider><DashQLCoreProvider><Probe /><CellDetailOverlay {...overlay} /></DashQLCoreProvider></LoggerProvider>;
+    }
+
+    /// Wait until the overlay detected the formats with the core. The provider and the overlay set the core in the same
+    /// task, an effect of that render detects the formats. React runs the effects of a render before the next update
+    /// renders, the update of the probe then renders with the formats.
+    async function coreDetected() {
+        await waitForRender(() => expect(coreRendered).toBe(true));
+        const next = renderedCount + 1;
+        setCount(next);
+        await waitForRender(() => expect(renderedCount).toBe(next));
+    }
+
     /// Render the overlay and wait until the core is set up and the formats are detected
     async function render(overlay: CellDetailOverlayProps) {
         root ??= createTestRoot();
-        await act(async () => {
-            root!.render(<LoggerProvider><DashQLCoreProvider><CellDetailOverlay {...overlay} /></DashQLCoreProvider></LoggerProvider>);
-        });
-        if (overlay.isOpen) {
-            // The overlay detects the formats again once it has the core
-            await act(async () => {
-                await vi.waitFor(() => expect(dashql.DashQL.create).toHaveBeenCalled());
-                await vi.mocked(dashql.DashQL.create).mock.results[0].value;
-                await new Promise(resolve => setTimeout(resolve, 0));
-            });
-        }
+        await act(async () => root!.render(tree(overlay)));
+        if (overlay.isOpen) await coreDetected();
         return overlay;
     }
 
@@ -164,19 +180,16 @@ describe('CellDetailOverlay', () => {
         let provideCore!: (instance: dashql.DashQL) => void;
         vi.mocked(dashql.DashQL.create).mockReturnValue(new Promise(resolve => { provideCore = resolve; }));
         root = createTestRoot();
-        await act(async () => {
-            root!.render(<LoggerProvider><DashQLCoreProvider><CellDetailOverlay {...props({ structuredValue: { id: 7 } })} /></DashQLCoreProvider></LoggerProvider>);
-        });
-        expect(selectedFormat()).toBe('Structured');
+        await act(async () => root!.render(tree(props({ structuredValue: { id: 7 } }))));
+        // The formats without the core come from an effect
+        await waitForRender(() => expect(selectedFormat()).toBe('Structured'));
         selectFormat('Raw');
         expect(selectedFormat()).toBe('Raw');
 
         // The overlay detects the formats again once it has the core
-        await act(async () => {
-            await vi.waitFor(() => expect(dashql.DashQL.create).toHaveBeenCalled());
-            provideCore(core);
-            await new Promise(resolve => setTimeout(resolve, 50));
-        });
+        await vi.waitFor(() => expect(dashql.DashQL.create).toHaveBeenCalled());
+        provideCore(core);
+        await coreDetected();
         expect(selectedFormat()).toBe('Raw');
     });
 
