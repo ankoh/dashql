@@ -144,22 +144,25 @@ export function Dashboard(props: Props): React.ReactElement {
     const resizeBaselineRef = React.useRef<DashboardPlacement[] | null>(null);
     const liveScripts = useWorkbookScriptMap(props.workbookScripts.workbookId);
     const scriptMap = props.scripts ?? liveScripts;
-    const [layout, setLayout] = React.useState(() => readLayout(props.workbookScripts, scriptMap));
-    // The grid mounts with the first script, after the empty state
-    const gridWidth = useObservedSize(gridRef)?.width ?? 0;
-    const [announcement, setAnnouncement] = React.useState('');
-    const [overlay, setOverlay] = React.useState<DashboardOverlayState>(null);
-    const logger = useLogger();
     const scripts = readScripts(props.workbookScripts, scriptMap);
     const layoutSourceKey = scripts.map(script => {
         const spec = preferredPlacement(script);
         const collapsed = script.annotations.visualizeQuery == null ? 'c' : '';
         return `${script.scriptKey}${collapsed}:${spec?.row ?? ''}:${spec?.column ?? ''}:${spec?.width ?? ''}:${spec?.height ?? ''}`;
     }).join('|');
-
-    // The layout is read again when a placement changes, an edit of the text of a script keeps it
-    const readCurrentLayout = React.useEffectEvent(() => readLayout(props.workbookScripts, scriptMap));
-    React.useEffect(() => setLayout(readCurrentLayout()), [layoutSourceKey]);
+    // The layout is read again when a placement changes, an edit of the text of a script keeps it. A drag, a resize or
+    // the map changes it until the placements of the scripts follow.
+    const [layout, setLayout] = React.useState(() => readLayout(props.workbookScripts, scriptMap));
+    const [layoutSource, setLayoutSource] = React.useState(layoutSourceKey);
+    if (layoutSource !== layoutSourceKey) {
+        setLayoutSource(layoutSourceKey);
+        setLayout(readLayout(props.workbookScripts, scriptMap));
+    }
+    // The grid mounts with the first script, after the empty state
+    const gridWidth = useObservedSize(gridRef)?.width ?? 0;
+    const [announcement, setAnnouncement] = React.useState('');
+    const [overlay, setOverlay] = React.useState<DashboardOverlayState>(null);
+    const logger = useLogger();
 
     const columnStep = gridWidth > 0 ? (gridWidth - GRID_GAP * (DASHBOARD_COLUMN_COUNT - 1)) / DASHBOARD_COLUMN_COUNT + GRID_GAP : 1;
     const rowStep = DASHBOARD_ROW_HEIGHT + GRID_GAP;
@@ -183,9 +186,7 @@ export function Dashboard(props: Props): React.ReactElement {
     const persistLayout = React.useCallback((next: DashboardPlacement[], previous: DashboardPlacement[]) => {
         const previousById = new Map(previous.map(item => [item.id, item]));
         for (const placement of next) {
-            const before = previousById.get(placement.id);
-            if (before?.row === placement.row && before.column === placement.column
-                && before.width === placement.width && before.height === placement.height) continue;
+            if (samePlacement(previousById.get(placement.id), placement)) continue;
             const script = scriptsRef.current[placement.id];
             if (script != null) persistDashboardPlacement(script, placement, modifyWorkbookScripts);
         }
