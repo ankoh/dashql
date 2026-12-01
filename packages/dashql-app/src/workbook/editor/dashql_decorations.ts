@@ -3,9 +3,7 @@ import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 import { Transaction, StateField, RangeSetBuilder } from '@codemirror/state';
 
 import { DashQLProcessorPlugin } from './dashql_processor.js';
-import { DashQLScriptKey } from '@akohn/dashql/platform/workbook/script_editor_state';
 import { createScannerHighlightPlugin } from './dashql_decorations_standalone.js';
-import { FocusType, SemanticUserFocus } from './semantic_focus.js';
 import { editorDiagnostics } from './dashql_script_references.js';
 
 import './dashql_decorations.css';
@@ -106,72 +104,30 @@ function buildDecorationsFromAnalysis(
     return builder.finish();
 }
 
+/// The decorations of the references related to the one under the cursor, the one under the cursor stands out
 function buildDecorationsFromFocus(
-    scriptKey: DashQLScriptKey | null,
     update: dashql.buffers.editor.EditorUpdateT | null | undefined,
-    derivedFocus: SemanticUserFocus | null,
+    focus: dashql.buffers.editor.EditorCursorSemanticContextT | null,
 ): DecorationSet {
     const builder = new RangeSetBuilder<Decoration>();
+    if (focus == null) return builder.finish();
     const decorations: DecorationInfo[] = [];
-
     const spans = update?.semanticSpans ?? [];
-
-    // Build decorations for column refs of targeting the primary table
-    for (const [refId, focusType] of derivedFocus?.scriptColumnRefs ?? []) {
-        const externalId = dashql.ExternalObjectID.getOrigin(refId);
-        const objectId = dashql.ExternalObjectID.getObject(refId);
-        if (externalId !== scriptKey) {
-            continue;
-        }
-        // XXX invalidate focused table refs at write front
-        const ts = spans.find(span => span.kind === dashql.buffers.editor.EditorSemanticReferenceKind.COLUMN
-            && span.referenceId === objectId)?.textSpan;
-        if (ts == null) continue;
-
-        // Get decoration
-        let decoration: Decoration;
-        switch (focusType) {
-            case FocusType.COLUMN_REF_UNDER_CURSOR:
-                decoration = CursorColumnReference;
-                break;
-            default:
-                decoration = FocusedColumnReferenceDecoration;
-                break;
-        }
-        decorations.push({
-            from: Number(ts.offset),
-            to: Number(ts.offset + ts.length),
-            decoration: decoration,
-        });
+    const ReferenceKind = dashql.buffers.editor.EditorSemanticReferenceKind;
+    const add = (kind: dashql.buffers.editor.EditorSemanticReferenceKind, referenceId: number, decoration: Decoration) => {
+        // XXX invalidate focused refs at write front
+        const ts = spans.find(span => span.kind === kind && span.referenceId === referenceId)?.textSpan;
+        if (ts == null) return;
+        decorations.push({ from: Number(ts.offset), to: Number(ts.offset + ts.length), decoration });
+    };
+    const isTable = focus.kind === dashql.buffers.editor.EditorCursorSemanticKind.TABLE_REFERENCE;
+    for (const referenceId of focus.relatedColumnReferenceIds) {
+        const underCursor = !isTable && referenceId === focus.referenceId;
+        add(ReferenceKind.COLUMN, referenceId, underCursor ? CursorColumnReference : FocusedColumnReferenceDecoration);
     }
-
-    // Build decorations for table refs targeting the primary table
-    for (const [refId, focusType] of derivedFocus?.scriptTableRefs ?? []) {
-        const externalId = dashql.ExternalObjectID.getOrigin(refId);
-        const objectId = dashql.ExternalObjectID.getObject(refId);
-        if (externalId !== scriptKey) {
-            continue;
-        }
-        // XXX invalidate focused table refs at write front
-        const ts = spans.find(span => span.kind === dashql.buffers.editor.EditorSemanticReferenceKind.TABLE
-            && span.referenceId === objectId)?.textSpan;
-        if (ts == null) continue;
-
-        // Get decoration
-        let decoration: Decoration;
-        switch (focusType) {
-            case FocusType.TABLE_REF_UNDER_CURSOR:
-                decoration = CursorTableReference;
-                break;
-            default:
-                decoration = FocusedTableReferenceDecoration;
-                break;
-        }
-        decorations.push({
-            from: Number(ts.offset),
-            to: Number(ts.offset + ts.length),
-            decoration: decoration,
-        });
+    for (const referenceId of focus.relatedTableReferenceIds) {
+        const underCursor = isTable && referenceId === focus.referenceId;
+        add(ReferenceKind.TABLE, referenceId, underCursor ? CursorTableReference : FocusedTableReferenceDecoration);
     }
     decorations.sort((l: DecorationInfo, r: DecorationInfo) => {
         return l.from - r.from;
@@ -249,11 +205,11 @@ const AnalyzerDecorationsField: StateField<ScriptDecorationState> = StateField.d
 });
 
 interface FocusDecorationState {
-    scriptKey: DashQLScriptKey | null;
     decorations: DecorationSet;
     /// The semantic spans the decorations were built from
     semanticSpans: dashql.buffers.editor.EditorSemanticSpanT[] | null;
-    derivedFocus: SemanticUserFocus | null;
+    /// The focus the decorations were built from
+    focus: dashql.buffers.editor.EditorCursorSemanticContextT | null;
 }
 
 /// Decorations derived from the user focus
@@ -261,10 +217,9 @@ const FocusDecorationField: StateField<FocusDecorationState> = StateField.define
     // Create the initial state
     create: () => {
         const config: FocusDecorationState = {
-            scriptKey: null,
             decorations: new RangeSetBuilder<Decoration>().finish(),
             semanticSpans: null,
-            derivedFocus: null,
+            focus: null,
         };
         return config;
     },
@@ -273,24 +228,15 @@ const FocusDecorationField: StateField<FocusDecorationState> = StateField.define
         // Scanned program untouched?
         const processor = transaction.state.field(DashQLProcessorPlugin);
         const semanticSpans = processor.editorUpdate?.semanticSpans ?? null;
-        if (
-            processor.scriptKey === state.scriptKey &&
-            semanticSpans === state.semanticSpans &&
-            processor.derivedFocus === state.derivedFocus
-        ) {
+        if (semanticSpans === state.semanticSpans && processor.focus === state.focus) {
             return state;
         }
         // Rebuild decorations from the portable UTF-16 projection.
-        const s = { ...state };
-        s.scriptKey = processor.scriptKey;
-        s.semanticSpans = semanticSpans;
-        s.derivedFocus = processor.derivedFocus;
-        s.decorations = buildDecorationsFromFocus(
-            s.scriptKey,
-            processor.editorUpdate,
-            s.derivedFocus,
-        );
-        return s;
+        return {
+            semanticSpans,
+            focus: processor.focus,
+            decorations: buildDecorationsFromFocus(processor.editorUpdate, processor.focus),
+        };
     },
 });
 

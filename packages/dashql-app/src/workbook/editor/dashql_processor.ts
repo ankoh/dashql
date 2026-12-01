@@ -3,7 +3,6 @@ import * as dashql from '@akohn/dashql';
 import type { EditorView } from '@codemirror/view';
 import { EditorState, Facet, SelectionRange, StateField, StateEffect, StateEffectType, Text, Transaction } from '@codemirror/state';
 
-import { deriveFocusFromCompletionCandidates, deriveFocusFromEditorUpdate, SemanticUserFocus } from './semantic_focus.js';
 import { computePatches, UpdatePatchStartingFrom } from './completion/dashql_completion_patches.js';
 import { DashQLCompletionStatus, type DashQLCompletionState, type DashQLProcessorUpdateOut } from './completion/dashql_completion_state.js';
 
@@ -50,15 +49,20 @@ export type DashQLProcessorUpdateIn = DashQLProcessorUpdateOut & {
 }
 /// The state of a DashQL processor
 export type DashQLProcessorState = DashQLProcessorUpdateIn & {
-    /// The semantic focus of the editor, see `selected`
-    derivedFocus: SemanticUserFocus | null;
+    /// The reference under the cursor whose related references the editor highlights, see `selected`. Null without
+    /// one and while the editor completes.
+    focus: dashql.buffers.editor.EditorCursorSemanticContextT | null;
 };
 
-/// The semantic focus of the completion of an editor, otherwise of the reference under its cursor
-function deriveFocus(state: DashQLProcessorState): SemanticUserFocus | null {
-    return state.scriptCompletion != null
-        ? deriveFocusFromCompletionCandidates(state.scriptKey, state.scriptCompletion)
-        : deriveFocusFromEditorUpdate(state.scriptKey, state.editorUpdate);
+/// The reference under the cursor of an update, null without one
+function cursorFocus(update: dashql.buffers.editor.EditorUpdateT | null | undefined): dashql.buffers.editor.EditorCursorSemanticContextT | null {
+    const context = update?.primaryCursorContext;
+    return context == null || context.kind === dashql.buffers.editor.EditorCursorSemanticKind.NONE ? null : context;
+}
+
+/// The focus of an editor: none while it completes, otherwise the reference under its cursor
+function deriveFocus(state: DashQLProcessorState): dashql.buffers.editor.EditorCursorSemanticContextT | null {
+    return state.scriptCompletion != null ? null : cursorFocus(state.editorUpdate);
 }
 
 function editorUpdateMessage(update: dashql.buffers.editor.EditorUpdateT): string {
@@ -168,7 +172,7 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
             scriptCompletion: null,
             scriptPendingDiff: null,
 
-            derivedFocus: null as SemanticUserFocus | null,
+            focus: null,
             keywordCase: dashql.buffers.formatting.KeywordCase.LOWER,
             onParameterClick: undefined,
 
@@ -206,11 +210,11 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
                         ? state.scriptCompletion
                         : effect.value.scriptCompletion,
                     // The focus is the editor's own as well
-                    derivedFocus: state.derivedFocus,
+                    focus: state.focus,
                 };
                 // Another script was selected
                 if (state.selected === false) {
-                    state.derivedFocus = null;
+                    state.focus = null;
                 }
 
                 // Script changed?
@@ -222,7 +226,7 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
                     (effect.value.textVersion != null && transaction.docChanged)
                 ) {
                     if (state.selected !== false) {
-                        state.derivedFocus = deriveFocus(state);
+                        state.focus = deriveFocus(state);
                     }
                     return state;
                 }
@@ -231,7 +235,7 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
                 const redundantUpdate = prevState.scriptSession == effect.value.scriptSession
                     && prevState.editorUpdate?.stateRevision == effect.value.editorUpdate?.stateRevision
                     && prevState.scriptPendingDiff == effect.value.scriptPendingDiff
-                    && prevState.derivedFocus == state.derivedFocus
+                    && prevState.focus == state.focus
                     && prevState.selected === state.selected
                     && prevState.keywordCase == state.keywordCase
                     && !transaction.docChanged
@@ -310,9 +314,7 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
             }
             state.editorUpdate = update;
             state.textVersion = update.textVersion;
-            state.derivedFocus = state.scriptCompletion == null
-                ? deriveFocusFromEditorUpdate(state.scriptKey, update)
-                : state.derivedFocus;
+            state.focus = state.scriptCompletion == null ? cursorFocus(update) : state.focus;
         }
 
         // Check additional completion effects
@@ -321,7 +323,7 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
         // The focus follows the candidate of the completion, and the cursor once the completion ends
         if (state.scriptCompletion !== completionBefore) {
             state = copyLazily(state, prevState);
-            state.derivedFocus = deriveFocus(state);
+            state.focus = deriveFocus(state);
         }
 
         // Check pending-diff effects (accept / reject) and auto-accept on genuine user edits

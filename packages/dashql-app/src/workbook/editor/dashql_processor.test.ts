@@ -6,7 +6,6 @@ import { DashQLCompletionAbortEffect, DashQLCompletionStartEffect, DashQLComplet
 import { DashQLCompletionStatus, DashQLProcessorUpdateOut } from './completion/dashql_completion_state.js';
 import { applyCompletion, computePatches } from './completion/dashql_completion_patches.js';
 import { DashQLDecorationPlugin } from './dashql_decorations.js';
-import { deriveFocusFromEditorUpdate } from './semantic_focus.js';
 import { xcodeTheme } from './themes/xcode.js';
 import { DashQLCompletionListenerPlugin } from './completion/dashql_completion_listener.js';
 import { editorProcessorState, ORDERS_COMPLETION_TEXT, ordersCompletion } from '../../tests/mocks/editor_completion.js';
@@ -334,10 +333,13 @@ describe('CodeMirror portable editor events', () => {
         });
         view.dispatch({ selection: EditorSelection.cursor(text.indexOf('identifier') + 1) });
         expect(view.dom.querySelectorAll('.dashql-colref-cursor')).toHaveLength(1);
+        // The other references of the table of the column stand out as well
+        expect(view.dom.querySelectorAll('.dashql-colref-focus')).toHaveLength(1);
+        expect(view.dom.querySelectorAll('.dashql-tableref-focus')).toHaveLength(1);
 
         // The workbook selected another script
         view.dispatch({ effects: DashQLUpdateEffect.of({ ...view.state.field(DashQLProcessorPlugin), selected: false }) });
-        expect(view.state.field(DashQLProcessorPlugin).derivedFocus).toBeNull();
+        expect(view.state.field(DashQLProcessorPlugin).focus).toBeNull();
         expect(view.dom.querySelectorAll('.dashql-colref-cursor')).toHaveLength(0);
         view.destroy();
         scriptSession.destroy();
@@ -371,11 +373,11 @@ describe('CodeMirror portable editor events', () => {
                     onUpdate: () => {},
                 }),
             });
-            const focus = view.state.field(DashQLProcessorPlugin).derivedFocus;
+            const focus = view.state.field(DashQLProcessorPlugin).focus;
             view.destroy();
             return focus;
         };
-        expect(bind(true)).toEqual(deriveFocusFromEditorUpdate(scriptKey, editorUpdate));
+        expect(bind(true)).toBe(editorUpdate.primaryCursorContext);
         expect(bind(true)).not.toBeNull();
         expect(bind(false)).toBeNull();
         scriptSession.destroy();
