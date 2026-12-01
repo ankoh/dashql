@@ -6,6 +6,29 @@ export function isNotFound(error: unknown): boolean {
     return name === 'NotFoundError' || name === 'TypeMismatchError';
 }
 
+/// The directory at a path of names below a directory, created when missing with `create`. Without `create` a missing
+/// directory is null.
+export async function directoryAt(dir: FileSystemDirectoryHandle, path: readonly string[], create: true): Promise<FileSystemDirectoryHandle>;
+export async function directoryAt(dir: FileSystemDirectoryHandle, path: readonly string[], create: boolean): Promise<FileSystemDirectoryHandle | null>;
+export async function directoryAt(dir: FileSystemDirectoryHandle, path: readonly string[], create: boolean): Promise<FileSystemDirectoryHandle | null> {
+    try {
+        for (const name of path) dir = await dir.getDirectoryHandle(name, { create });
+        return dir;
+    } catch (error) {
+        if (!create && isNotFound(error)) return null;
+        throw error;
+    }
+}
+
+/// Remove an entry of a directory, with its contents. A missing entry is removed already.
+export async function removeEntry(dir: FileSystemDirectoryHandle, name: string): Promise<void> {
+    try {
+        await dir.removeEntry(name, { recursive: true });
+    } catch (error) {
+        if (!isNotFound(error)) throw error;
+    }
+}
+
 /// `move(directory, name)` of the file handles: not every browser has it, and WebKit doesn't take the name alone
 type MovableFileHandle = FileSystemFileHandle & { move?(directory: FileSystemDirectoryHandle, name: string): Promise<void> };
 

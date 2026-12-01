@@ -1,5 +1,5 @@
 import type * as core from '../../core/index.js';
-import { copyDirectory, isNotFound } from './directory_files.js';
+import { copyDirectory, directoryAt, isNotFound, removeEntry } from './directory_files.js';
 
 /// The storage root of the app as the migrations of the runtime see it (`RuntimeStorageRoot` of the core): the files
 /// and directories of a directory handle by their paths, e.g. the origin private file system of the app or the root of
@@ -16,21 +16,12 @@ export function createStorageRoot(
     nativeFolder: (nativePath: string) => Promise<core.RuntimeFolder | null> = async () => null,
 ): core.RuntimeStorageRoot {
     /// The directory of a path, null if it doesn't exist
-    const directory = async (path: string, create: boolean): Promise<FileSystemDirectoryHandle | null> => {
-        let dir = root;
-        try {
-            for (const name of names(path)) dir = await dir.getDirectoryHandle(name, { create });
-            return dir;
-        } catch (error) {
-            if (!create && isNotFound(error)) return null;
-            throw error;
-        }
-    };
+    const directory = (path: string, create: boolean) => directoryAt(root, names(path), create);
     /// The directory and the name of the entry of a path
     const entry = async (path: string, create: boolean): Promise<[FileSystemDirectoryHandle | null, string]> => {
         const parts = names(path);
         const name = parts.pop() ?? '';
-        return [await directory(parts.join('/'), create), name];
+        return [await directoryAt(root, parts, create), name];
     };
     return {
         readText: async path => {
@@ -54,12 +45,7 @@ export function createStorageRoot(
         },
         remove: async path => {
             const [dir, name] = await entry(path, false);
-            if (dir == null) return;
-            try {
-                await dir.removeEntry(name, { recursive: true });
-            } catch (error) {
-                if (!isNotFound(error)) throw error;
-            }
+            if (dir != null) await removeEntry(dir, name);
         },
         list: async path => {
             const dir = await directory(path, false);

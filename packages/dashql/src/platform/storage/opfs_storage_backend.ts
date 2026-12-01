@@ -3,7 +3,7 @@ import { type DataFile, type DataFileContent, type DeleteWorkbookFilesOptions, S
 import type * as core from '../../core/index.js';
 import { RESULTS_FOLDER } from '../workbook/workbook_result_files.js';
 import { getOPFSRoot } from '../opfs_root.js';
-import { copyDirectory, isNotFound, moveFile } from './directory_files.js';
+import { copyDirectory, directoryAt, isNotFound, moveFile, removeEntry } from './directory_files.js';
 import { HYPER_CLOUDS_DIRECTORY } from '../hyperdb/hyperdb_opfs_instance.js';
 import {
     INITIAL_WORKBOOK_FOLDER,
@@ -99,9 +99,16 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         return this.rootHandle;
     }
 
-    /// The relative folder that holds a workbook's files, e.g. "workbooks/<uuid>"
-    private workbookRelPath(workbookId: string): string {
-        return `${STORAGE_WORKBOOKS_FOLDER}/${workbookId}`;
+    /// The folder of a workbook's files, e.g. "workbooks/<uuid>", or a folder in it
+    private workbookPath(workbookId: string, ...folder: string[]): string[] {
+        return [STORAGE_WORKBOOKS_FOLDER, workbookId, ...folder];
+    }
+
+    /// The directory at a path below the root, created when missing with `create`, else null when missing
+    private dirAt(path: readonly string[], create: true): Promise<FileSystemDirectoryHandle>;
+    private dirAt(path: readonly string[], create: boolean): Promise<FileSystemDirectoryHandle | null>;
+    private dirAt(path: readonly string[], create: boolean): Promise<FileSystemDirectoryHandle | null> {
+        return directoryAt(this.ensureInitialized(), path, create);
     }
 
     /// The workbooks of the workbook tree, in the order of the sidebar
@@ -110,7 +117,8 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     }
 
     async loadWorkbook(workbookId: string): Promise<WorkbookData> {
-        const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), false);
+        const workbookDir = await this.dirAt(this.workbookPath(workbookId), false);
+        if (workbookDir == null) throw new DOMException(`There is no workbook ${workbookId}`, 'NotFoundError');
         const metaFile = await workbookDir.getFileHandle(STORAGE_WORKBOOK_FILE);
         const file = await metaFile.getFile();
         const text = await file.text();
@@ -125,7 +133,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     }
 
     async saveWorkbookManifest(workbookId: string, data: WorkbookData): Promise<void> {
-        const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), true);
+        const workbookDir = await this.dirAt(this.workbookPath(workbookId), true);
         const metaFile = await workbookDir.getFileHandle(STORAGE_WORKBOOK_FILE, { create: true });
         const writable = await metaFile.createWritable();
         await writable.write(JSON.stringify(data, null, 2));
@@ -142,60 +150,26 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     /// Delete a workbook's files only, leaving the registry entry intact. With `keepResults` the stored results of its
     /// scripts stay.
     async deleteWorkbookFiles(workbookId: string, options: DeleteWorkbookFilesOptions = {}): Promise<void> {
-        const relativePath = this.workbookRelPath(workbookId);
-        const root = this.ensureInitialized();
-
-        if (options.keepResults) {
-            const workbookDir = await this.getWorkbookDir(relativePath, false).catch((error) => {
-                if (isNotFound(error)) return null;
-                throw error;
-            });
-            if (workbookDir == null) return;
-            const names: string[] = [];
-            for await (const [name] of workbookDir.entries()) {
-                if (name !== RESULTS_FOLDER) names.push(name);
-            }
-            for (const name of names) {
-                await workbookDir.removeEntry(name, { recursive: true }).catch((error) => {
-                    if (!isNotFound(error)) throw error;
-                });
-            }
+        if (!options.keepResults) {
+            const workbooks = await this.dirAt([STORAGE_WORKBOOKS_FOLDER], false);
+            if (workbooks != null) await removeEntry(workbooks, workbookId);
             return;
         }
-        try {
-            // Navigate to the parent directory, then remove the workbook entry
-            const parts = relativePath.split('/').filter(p => p);
-            if (parts.length > 0) {
-                let parentDir: FileSystemDirectoryHandle = root;
-                for (let i = 0; i < parts.length - 1; i++) {
-                    parentDir = await parentDir.getDirectoryHandle(parts[i], { create: false });
-                }
-                await parentDir.removeEntry(parts[parts.length - 1], { recursive: true });
-            }
-        } catch (error) {
-            // If workbooks folder or workbook doesn't exist, that's fine - it's already deleted
-            if (!isNotFound(error)) {
-                throw error;
-            }
+        const workbookDir = await this.dirAt(this.workbookPath(workbookId), false);
+        if (workbookDir == null) return;
+        const names: string[] = [];
+        for await (const [name] of workbookDir.entries()) {
+            if (name !== RESULTS_FOLDER) names.push(name);
+        }
+        for (const name of names) {
+            await removeEntry(workbookDir, name);
         }
     }
 
     async loadScripts(workbookId: string): Promise<ScriptData[]> {
-        const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), false).catch((error) => {
-            if (isNotFound(error)) return null;
-            throw error;
-        });
-        if (!workbookDir) {
+        const scriptsDir = await this.dirAt(this.workbookPath(workbookId, STORAGE_SCRIPTS_FOLDER), false);
+        if (scriptsDir == null) {
             return [];
-        }
-        let scriptsDir: FileSystemDirectoryHandle;
-        try {
-            scriptsDir = await workbookDir.getDirectoryHandle(STORAGE_SCRIPTS_FOLDER, { create: false });
-        } catch (error) {
-            if (isNotFound(error)) {
-                return [];
-            }
-            throw error;
         }
         const scripts: ScriptData[] = [];
 
@@ -217,8 +191,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         scriptName: string,
         sql: string
     ): Promise<void> {
-        const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), true);
-        const scriptsDir = await workbookDir.getDirectoryHandle(STORAGE_SCRIPTS_FOLDER, { create: true });
+        const scriptsDir = await this.dirAt(this.workbookPath(workbookId, STORAGE_SCRIPTS_FOLDER), true);
         const fileHandle = await scriptsDir.getFileHandle(scriptName, { create: true });
         const writable = await fileHandle.createWritable();
         await writable.write(sql);
@@ -227,16 +200,8 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     /// Delete a script, a script that is gone is deleted already: the writer retries a deletion that failed
     async deleteScript(workbookId: string, scriptName: string): Promise<void> {
-        try {
-            const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), false);
-            const scriptsDir = await workbookDir.getDirectoryHandle(STORAGE_SCRIPTS_FOLDER, { create: false });
-            await scriptsDir.removeEntry(scriptName);
-        } catch (error) {
-            if (isNotFound(error)) {
-                return;
-            }
-            throw error;
-        }
+        const scriptsDir = await this.dirAt(this.workbookPath(workbookId, STORAGE_SCRIPTS_FOLDER), false);
+        if (scriptsDir != null) await removeEntry(scriptsDir, scriptName);
     }
 
     async renameScript(workbookId: string, oldScriptName: string, newScriptName: string): Promise<void> {
@@ -245,10 +210,11 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         }
         // Navigate without creating anything: if the workbook or the script isn't written yet, the pending write
         // under the new name creates them, so there is nothing to move
-        let scriptsDir: FileSystemDirectoryHandle;
+        const scriptsDir = await this.dirAt(this.workbookPath(workbookId, STORAGE_SCRIPTS_FOLDER), false);
+        if (scriptsDir == null) {
+            return;
+        }
         try {
-            const workbookDir = await this.getWorkbookDir(this.workbookRelPath(workbookId), false);
-            scriptsDir = await workbookDir.getDirectoryHandle(STORAGE_SCRIPTS_FOLDER, { create: false });
             await scriptsDir.getFileHandle(oldScriptName, { create: false });
         } catch (error) {
             if (isNotFound(error)) {
@@ -259,20 +225,8 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         await moveFile(scriptsDir, oldScriptName, scriptsDir, newScriptName);
     }
 
-    private async dataDir(workbookId: string, create: boolean): Promise<FileSystemDirectoryHandle | null> {
-        const root = this.ensureInitialized();
-        try {
-            const workbooks = await root.getDirectoryHandle(STORAGE_WORKBOOKS_FOLDER, { create });
-            const workbook = await workbooks.getDirectoryHandle(workbookId, { create });
-            return await workbook.getDirectoryHandle(STORAGE_ATTACHMENTS_FOLDER, { create });
-        } catch (error) {
-            if (!create && isNotFound(error)) return null;
-            throw error;
-        }
-    }
-
     async listDataFiles(workbookId: string): Promise<DataFile[]> {
-        const dir = await this.dataDir(workbookId, false);
+        const dir = await this.dirAt(this.workbookPath(workbookId, STORAGE_ATTACHMENTS_FOLDER), false);
         if (!dir) return [];
         const files: DataFile[] = [];
         for await (const [name, handle] of dir.entries()) {
@@ -288,7 +242,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     async loadDataFile(workbookId: string, name: string): Promise<Uint8Array> {
         this.core.validateDataFileName(name);
-        const dir = await this.dataDir(workbookId, false);
+        const dir = await this.dirAt(this.workbookPath(workbookId, STORAGE_ATTACHMENTS_FOLDER), false);
         if (!dir) throw new Error(`Data file not found: ${name}`);
         const handle = await dir.getFileHandle(name, { create: false });
         return new Uint8Array(await (await handle.getFile()).arrayBuffer());
@@ -296,7 +250,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     async saveDataFile(workbookId: string, name: string, content: DataFileContent): Promise<void> {
         this.core.validateDataFileName(name);
-        const dir = (await this.dataDir(workbookId, true))!;
+        const dir = await this.dirAt(this.workbookPath(workbookId, STORAGE_ATTACHMENTS_FOLDER), true);
         const handle = await dir.getFileHandle(name, { create: true });
         const writable = await handle.createWritable();
         // FileSystemWritableFileStream accepts Blob directly and streams it into OPFS without
@@ -313,21 +267,15 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
 
     async deleteDataFile(workbookId: string, name: string): Promise<void> {
         this.core.validateDataFileName(name);
-        const dir = await this.dataDir(workbookId, false);
-        if (!dir) return;
-        try {
-            await dir.removeEntry(name);
-        } catch (error) {
-            if (isNotFound(error)) return;
-            throw error;
-        }
+        const dir = await this.dirAt(this.workbookPath(workbookId, STORAGE_ATTACHMENTS_FOLDER), false);
+        if (dir != null) await removeEntry(dir, name);
     }
 
     async renameDataFile(workbookId: string, oldName: string, newName: string): Promise<void> {
         this.core.validateDataFileName(oldName);
         this.core.validateDataFileName(newName);
         if (oldName === newName) return;
-        const dir = await this.dataDir(workbookId, false);
+        const dir = await this.dirAt(this.workbookPath(workbookId, STORAGE_ATTACHMENTS_FOLDER), false);
         if (!dir) return;
         await moveFile(dir, oldName, dir, newName);
     }
@@ -367,19 +315,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     }
 
     async loadAppSettings(): Promise<AppSettings | null> {
-        const root = this.ensureInitialized();
-        try {
-            const indexFile = await root.getFileHandle(STORAGE_MANIFEST_FILE, { create: false });
-            const file = await indexFile.getFile();
-            const text = await file.text();
-            const manifest: StorageManifest = JSON.parse(text);
-            return manifest.appSettings ?? null;
-        } catch (error) {
-            if (isNotFound(error)) {
-                return null;
-            }
-            throw error;
-        }
+        return (await this.readManifest(this.ensureInitialized())).appSettings ?? null;
     }
 
     async saveAppSettings(settings: AppSettings): Promise<void> {
@@ -404,14 +340,10 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         });
     }
 
-    /// The folder of a connection's files, e.g. "connections/<uuid>"
-    private connectionRelPath(connectionId: string): string {
-        return `${STORAGE_CONNECTIONS_FOLDER}/${connectionId}`;
-    }
-
     async loadConnectionFile(connectionId: string, fileName: string): Promise<string | null> {
+        const dir = await this.dirAt([STORAGE_CONNECTIONS_FOLDER, connectionId], false);
+        if (dir == null) return null;
         try {
-            const dir = await this.getWorkbookDir(this.connectionRelPath(connectionId), false);
             const handle = await dir.getFileHandle(fileName, { create: false });
             return await (await handle.getFile()).text();
         } catch (error) {
@@ -421,7 +353,7 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     }
 
     async saveConnectionFile(connectionId: string, fileName: string, text: string): Promise<void> {
-        const dir = await this.getWorkbookDir(this.connectionRelPath(connectionId), true);
+        const dir = await this.dirAt([STORAGE_CONNECTIONS_FOLDER, connectionId], true);
         const handle = await dir.getFileHandle(fileName, { create: true });
         const writable = await handle.createWritable();
         await writable.write(text);
@@ -429,13 +361,8 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
     }
 
     async deleteConnectionFiles(connectionId: string): Promise<void> {
-        const root = this.ensureInitialized();
-        try {
-            const connections = await root.getDirectoryHandle(STORAGE_CONNECTIONS_FOLDER, { create: false });
-            await connections.removeEntry(connectionId, { recursive: true });
-        } catch (error) {
-            if (!isNotFound(error)) throw error;
-        }
+        const connections = await this.dirAt([STORAGE_CONNECTIONS_FOLDER], false);
+        if (connections != null) await removeEntry(connections, connectionId);
     }
 
     private async readManifest(root: FileSystemDirectoryHandle): Promise<StorageManifest> {
@@ -608,14 +535,5 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         await copyDirectory(source, target);
         const sourceParent = await this.folderDir(path.slice(0, -1), false);
         await sourceParent.removeEntry(path[path.length - 1], { recursive: true });
-    }
-
-    /// The directory at a path relative to the root, a missing one fails with the NotFoundError of the file system API
-    private async getWorkbookDir(relativePath: string, create: boolean): Promise<FileSystemDirectoryHandle> {
-        let dir = this.ensureInitialized();
-        for (const part of relativePath.split('/')) {
-            dir = await dir.getDirectoryHandle(part, { create });
-        }
-        return dir;
     }
 }
