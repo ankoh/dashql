@@ -6,7 +6,6 @@ import { ChangeSpec, Compartment, EditorSelection, StateEffect, EditorState } fr
 
 import { CodeMirror, createCodeMirrorExtensions } from '../editor/codemirror.js';
 import { DashQLProcessorPlugin, DashQLUpdateEffect, type DashQLParameterClick } from '../editor/dashql_processor.js';
-import { DashQLProcessorUpdateOut } from '../editor/completion/dashql_completion_state.js';
 import { isCloudPreview, type ModifyWorkbookScripts, type ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useIsScriptSelected } from './script_selection.js';
@@ -239,21 +238,6 @@ function updateEditor(view: EditorView, runtime: Runtime | null, scriptData: Scr
 
     // XXX Detect invalid selections
 
-    // The events of the editor go to the runtime, which applies them to the session of the script and writes the text.
-    // An update of the CodeMirror extension tells the workbook that the editor accepted the staged rewrite.
-    const updateScript = (update: DashQLProcessorUpdateOut) => {
-        if (update.scriptSession != null && update.scriptSession !== scriptData.scriptSession) {
-            logger.warn("Dropping editor update of a stale session", {
-                workbookId: scriptData.workbookId,
-                scriptKey: update.scriptKey.toString(),
-            }, LOG_CTX);
-            return;
-        }
-        if (update.scriptPendingDiff == null && scriptData.pendingDiff != null) {
-            // The editor accepted the staged rewrite, a rejection restored the text already
-            modifyScripts({ kind: 'acceptPendingDiff', value: { scriptKey: scriptData.scriptKey } });
-        }
-    };
     // An event that was stale: the session changed without the editor, the document shows its text again
     const resyncScript = () => queueMicrotask(() => {
         if (view.state.field(DashQLProcessorPlugin).scriptSession !== scriptData.scriptSession) return;
@@ -280,8 +264,11 @@ function updateEditor(view: EditorView, runtime: Runtime | null, scriptData: Scr
             keywordCase: getKeywordCase(config.settings),
 
             onParameterClick,
+            // The runtime applies the events of the editor to the session of the script and writes the text, it
+            // accepts or rejects a staged rewrite as well
+            resolveDiff: accept => modifyScripts({ kind: accept ? 'acceptPendingDiff' : 'rejectPendingDiff', value: { scriptKey: scriptData.scriptKey } }),
 
-            onUpdate: updateScript,
+            onUpdate: () => { },
         }),
     );
     view.dispatch({ changes, effects, selection: selection ?? undefined });

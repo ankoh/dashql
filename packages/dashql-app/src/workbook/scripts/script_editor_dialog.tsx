@@ -15,7 +15,6 @@ import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator
 import { CheckIcon, ScreenFullIcon, ScreenNormalIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { DashQLCompletionAbortEffect, DashQLProcessorPlugin } from '../editor/dashql_processor.js';
 import { DashQLCompletionStatus } from '../editor/completion/dashql_completion_state.js';
-import { acceptPendingDiff, rejectPendingDiff } from '../editor/dashql_diff_hint.js';
 import { EntryStatusBar } from '../entry_status_bar.js';
 import { deriveEntryStatus } from '../entry_status_model.js';
 import { ScriptEntryHeader } from '../feed/script_entry_header.js';
@@ -79,15 +78,6 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
         else deleteScript(selection, workbookScripts, modifyWorkbookScripts, target.fileName);
         onClose();
     }, [onDelete, selection, workbookScripts, modifyWorkbookScripts, onClose]);
-    // The editor accepts or rejects a diff itself and clears the staged rewrite through the workbook
-    const acceptDiff = React.useCallback(() => {
-        if (editorView != null) acceptPendingDiff(editorView);
-        else modifyWorkbookScripts({ kind: 'acceptPendingDiff', value: { scriptKey } });
-    }, [editorView, modifyWorkbookScripts, scriptKey]);
-    const rejectDiff = React.useCallback(() => {
-        if (editorView != null) rejectPendingDiff(editorView);
-        else modifyWorkbookScripts({ kind: 'rejectPendingDiff', value: { scriptKey } });
-    }, [editorView, modifyWorkbookScripts, scriptKey]);
     // The editor takes the focus once it is there
     React.useEffect(() => {
         if (editorView == null) return;
@@ -160,10 +150,10 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                     />
                     {script.pendingDiff != null && (
                         <ButtonGroup className={styles.diff_actions} aria-label="Accept or reject the rewrite">
-                            <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Accept rewrite" data-testid="diff-accept" onClick={acceptDiff}>
+                            <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Accept rewrite" data-testid="diff-accept" onClick={() => void model?.acceptDiff()}>
                                 <CheckIcon size={14} />
                             </IconButton>
-                            <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Reject rewrite" data-testid="diff-reject" onClick={rejectDiff}>
+                            <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Reject rewrite" data-testid="diff-reject" onClick={() => void model?.rejectDiff()}>
                                 <XIcon size={14} />
                             </IconButton>
                         </ButtonGroup>

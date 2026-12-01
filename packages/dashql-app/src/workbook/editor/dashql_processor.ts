@@ -43,6 +43,10 @@ export type DashQLProcessorUpdateIn = DashQLProcessorUpdateOut & {
 
     /// A click on a named parameter of the script, `:min` or `from :orders`, see `DashQLParameterClickPlugin`
     onParameterClick?: (click: DashQLParameterClick, view: EditorView) => void;
+    /// Accept or reject the staged rewrite of `scriptPendingDiff` through the owner of the script, e.g. the runtime for
+    /// the script of a workbook. The owner clears the diff with its next update, a genuine edit of the user accepts it
+    /// there as well. Without, Enter and Escape don't resolve a diff.
+    resolveDiff?: (accept: boolean) => void;
 
     /// This callback is called when the editor updates the script, the cursor, completions.
     onUpdate: (out: DashQLProcessorUpdateOut) => void;
@@ -140,11 +144,6 @@ export const DashQLCompletionNextCandidateVariantEffect: StateEffectType<null> =
 export const DashQLCompletionPreviousCandidateVariantEffect: StateEffectType<null> = StateEffect.define<null>();
 /// Effect to select the candidate at an index of the list, e.g. the one that was clicked
 export const DashQLCompletionPickCandidateEffect: StateEffectType<number> = StateEffect.define<number>();
-
-/// Effect to accept a pending diff (keep the new text, clear the overlay)
-export const DashQLDiffAcceptEffect: StateEffectType<null> = StateEffect.define<null>();
-/// Effect to reject a pending diff (restore the prior text, clear the overlay)
-export const DashQLDiffRejectEffect: StateEffectType<null> = StateEffect.define<null>();
 
 /// Does the update of the core miss the selection of the editor? The core projects a cursor state only for a collapsed
 /// selection, a selected range has none.
@@ -325,9 +324,6 @@ export const DashQLProcessorPlugin: StateField<DashQLProcessorState> = StateFiel
             state = copyLazily(state, prevState);
             state.focus = deriveFocus(state);
         }
-
-        // Check pending-diff effects (accept / reject) and auto-accept on genuine user edits
-        state = updateDiff(state, prevState, transaction, externalUpdate);
 
         // Did anything change?
         // Then tell the user about it.
@@ -613,42 +609,6 @@ function updateCompletion(state: DashQLProcessorState, prevState: DashQLProcesso
                     break;
             }
         }
-    }
-    return state;
-}
-
-// Helper to update the pending diff based on a transaction.
-//
-// Handles the explicit accept/reject effects and auto-accepts as soon as the user genuinely edits
-// the document. The transaction that *starts* a diff carries new script buffers via
-// `DashQLUpdateEffect` and returns early (the projection-revision guard in `update`) before this runs,
-// so here we only ever see later user edits or accept/reject effects.
-function updateDiff(state: DashQLProcessorState, prevState: DashQLProcessorState, transaction: Transaction, externalUpdate: boolean): DashQLProcessorState {
-    // Handle the explicit accept / reject effects.
-    for (const effect of transaction.effects) {
-        if (effect.is(DashQLDiffAcceptEffect) || effect.is(DashQLDiffRejectEffect)) {
-            // Clearing the pending diff drops the overlay. Accept keeps the current (new) text;
-            // reject relies on the dispatcher having restored the prior text via `changes` in the
-            // same transaction (already mirrored to the rope by the docChanged branch in `update`).
-            if (state.scriptPendingDiff != null) {
-                state = copyLazily(state, prevState);
-                state.scriptPendingDiff = null;
-            }
-            return state;
-        }
-    }
-
-    // No pending diff? Nothing to auto-accept.
-    if (state.scriptPendingDiff == null) {
-        return state;
-    }
-
-    // Auto-accept as soon as the user genuinely edits the document. User-originated doc changes
-    // always carry a userEvent annotation; an external text replacement does not (and is
-    // additionally guarded by `externalUpdate`), so staging a rewrite never self-accepts.
-    if (transaction.docChanged && !externalUpdate && transaction.annotation(Transaction.userEvent) != null) {
-        state = copyLazily(state, prevState);
-        state.scriptPendingDiff = null;
     }
     return state;
 }

@@ -1,11 +1,10 @@
 import * as dashql from '@akohn/dashql';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { acceptPendingDiff, DashQLDiffHintPlugin, rejectPendingDiff } from './dashql_diff_hint.js';
+import { DashQLDiffHintPlugin } from './dashql_diff_hint.js';
 import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
-import { type DashQLProcessorUpdateOut } from './completion/dashql_completion_state.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -20,8 +19,9 @@ afterEach(() => {
 const PRIOR_TEXT = 'select a from t where x = 1;';
 const NEW_TEXT = 'select a from t where x = 2;';
 
-/// An editor that holds the new text of a rewrite, with the diff from the prior text pending
-function createDiffEditor(pending: boolean) {
+/// An editor that holds the new text of a rewrite, with the diff from the prior text pending, its owner resolves the
+/// diff with the spy
+function createDiffEditor(pending: boolean, owned = true) {
     const catalog = dql.createCatalog();
     const scriptSession = dql.createScriptSession(catalog);
     scriptSession.replaceText(scriptSession.getTextVersion(), PRIOR_TEXT);
@@ -33,7 +33,7 @@ function createDiffEditor(pending: boolean) {
     scriptSession.replaceText(scriptSession.getTextVersion(), NEW_TEXT);
     const editorUpdate = scriptSession.analyze();
 
-    const updates: DashQLProcessorUpdateOut[] = [];
+    const resolveDiff = vi.fn<(accept: boolean) => void>();
     const view = new EditorView({
         state: EditorState.create({
             doc: NEW_TEXT,
@@ -49,10 +49,11 @@ function createDiffEditor(pending: boolean) {
             editorUpdate,
             scriptCompletion: null,
             scriptPendingDiff: pending ? { priorText: PRIOR_TEXT, diffBuffer } : null,
-            onUpdate: update => updates.push(update),
+            resolveDiff: owned ? resolveDiff : undefined,
+            onUpdate: () => { },
         }),
     });
-    return { view, scriptSession, updates };
+    return { view, resolveDiff };
 }
 
 function pressKey(view: EditorView, key: string): boolean {
@@ -60,45 +61,30 @@ function pressKey(view: EditorView, key: string): boolean {
 }
 
 describe('the pending diff of a rewrite', () => {
-    it('is accepted with the new text', () => {
-        const { view, updates } = createDiffEditor(true);
-        expect(view.state.field(DashQLProcessorPlugin).scriptPendingDiff).not.toBeNull();
-        expect(acceptPendingDiff(view)).toBe(true);
+    it('lets Enter accept and Escape reject through the owner of the script', () => {
+        const { view, resolveDiff } = createDiffEditor(true);
+        expect(pressKey(view, 'Enter')).toBe(true);
+        expect(resolveDiff).toHaveBeenLastCalledWith(true);
+        expect(pressKey(view, 'Escape')).toBe(true);
+        expect(resolveDiff).toHaveBeenLastCalledWith(false);
+        // The owner clears the diff with its next update, the editor keeps the text until then
         expect(view.state.doc.toString()).toBe(NEW_TEXT);
-        expect(view.state.field(DashQLProcessorPlugin).scriptPendingDiff).toBeNull();
-        expect(updates[updates.length - 1]?.scriptPendingDiff).toBeNull();
+        expect(view.state.field(DashQLProcessorPlugin).scriptPendingDiff).not.toBeNull();
         view.destroy();
-    });
-
-    it('is rejected by restoring the prior text', () => {
-        const { view, scriptSession, updates } = createDiffEditor(true);
-        expect(rejectPendingDiff(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe(PRIOR_TEXT);
-        expect(view.state.field(DashQLProcessorPlugin).scriptPendingDiff).toBeNull();
-        expect(updates[updates.length - 1]?.scriptPendingDiff).toBeNull();
-        expect(scriptSession.getText()).toBe(PRIOR_TEXT);
-        view.destroy();
-    });
-
-    it('lets Enter accept and Escape reject', () => {
-        const accepted = createDiffEditor(true);
-        expect(pressKey(accepted.view, 'Enter')).toBe(true);
-        expect(accepted.view.state.doc.toString()).toBe(NEW_TEXT);
-        expect(accepted.view.state.field(DashQLProcessorPlugin).scriptPendingDiff).toBeNull();
-        accepted.view.destroy();
-
-        const rejected = createDiffEditor(true);
-        expect(pressKey(rejected.view, 'Escape')).toBe(true);
-        expect(rejected.view.state.doc.toString()).toBe(PRIOR_TEXT);
-        rejected.view.destroy();
     });
 
     it('lets the keys fall through without a pending diff', () => {
-        const { view } = createDiffEditor(false);
-        expect(acceptPendingDiff(view)).toBe(false);
-        expect(rejectPendingDiff(view)).toBe(false);
+        const { view, resolveDiff } = createDiffEditor(false);
+        expect(pressKey(view, 'Enter')).toBe(false);
         expect(pressKey(view, 'Escape')).toBe(false);
+        expect(resolveDiff).not.toHaveBeenCalled();
         expect(view.state.doc.toString()).toBe(NEW_TEXT);
+        view.destroy();
+    });
+
+    it('lets the keys fall through without an owner that resolves the diff', () => {
+        const { view } = createDiffEditor(true, false);
+        expect(pressKey(view, 'Escape')).toBe(false);
         view.destroy();
     });
 });
