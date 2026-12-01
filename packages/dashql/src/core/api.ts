@@ -1040,13 +1040,13 @@ export class DashQLCatalog {
         this.deleteFlat();
         this.ptr.destroy();
     }
-    /// Forget the cached flat catalog
+    /// Forget the cached flat catalog. A change of the catalog needs no call, `flatten` reads it again once the version
+    /// moved.
     protected deleteFlat() {
         this.flat = null;
     }
     /// Reset a catalog
     public clear(): void {
-        this.deleteFlat();
         this.ptr.assertNotNull().clear();
     }
     public allocateEntryId(): number {
@@ -1058,12 +1058,10 @@ export class DashQLCatalog {
         assertUint32(catalogEntryId, 'catalogEntryId');
         assertLayer(layer);
         catalog.replaceDescriptor(catalogEntryId, layer, descriptor);
-        this.deleteFlat();
     }
     public dropDescriptor(id: number): void {
         assertUint32(id, 'catalogEntryId');
         this.ptr.assertNotNull().dropDescriptor(id);
-        this.deleteFlat();
     }
     /// Offer only the named extensions of SQL to the scripts of the catalog, all of them by default. Set them before the
     /// scripts are analyzed, an unknown name throws. A runtime gives its connections the `capabilities` of its settings.
@@ -1078,7 +1076,6 @@ export class DashQLCatalog {
         const builder = new flatbuffers.Builder();
         builder.finish(packed.pack(builder));
         this.ptr.assertNotNull().replaceTables(catalogEntryId, layer, builder.asUint8Array());
-        this.deleteFlat();
     }
     /// The relations that the connection reported as gone
     public absentRelations(): buffers.analyzer.QualifiedTableNameT[] {
@@ -1125,7 +1122,6 @@ export class DashQLCatalog {
     /// Add a script to a layer of the catalog (throws exception on error)
     public loadScript(script: DashQLScript, layer: buffers.catalog.CatalogLayer) {
         assertLayer(layer);
-        this.deleteFlat();
         this.ptr.assertNotNull().loadScript(script.ptr.assertNotNull(), layer);
     }
     /// Atomically add or replace scripts in layers of the catalog.
@@ -1142,14 +1138,12 @@ export class DashQLCatalog {
                 batch.add(script, layer);
             }
             catalog.loadScripts(batch);
-            this.deleteFlat();
         } finally {
             batch.free();
         }
     }
     /// Drop a script from the registry
     public dropScript(script: DashQLScript) {
-        this.deleteFlat();
         this.ptr.assertNotNull().dropScript(script.ptr.assertNotNull());
     }
 }
