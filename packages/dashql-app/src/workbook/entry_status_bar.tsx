@@ -29,14 +29,12 @@ interface EntryStatusBarProps {
     /// Cancel the in-flight work represented by this status. When set, a visible Cancel button is
     /// rendered at the right edge without making the whole bar a nested button.
     onCancel?: () => void;
-    cancelLabel?: string;
     /// Result-level actions such as execution age and Refresh. Kept outside the clickable log strip
     /// so the bar never nests interactive controls.
     actions?: React.ReactNode;
     /// Result tabs shown right of the expand caret. With tabs, the caret toggles on its own and the
     /// status message moves to the right, next to the actions.
     tabs?: React.ReactNode;
-    compact?: boolean;
     dependencies?: EntryStatusBarDependencies;
 }
 
@@ -72,7 +70,7 @@ const ErrorDetailCard: React.FC<{
 /// The result-card header: it renders a spinner (or check/cross) plus a one-line status message and
 /// optionally toggles the result content below it. Failed-query details are available from a
 /// separate control so the toggle never contains nested interactive elements.
-export const EntryStatusBar: React.FC<EntryStatusBarProps> = ({ status, onToggleExpanded, expanded, controls, onCancel, cancelLabel = 'Cancel operation', actions, tabs, compact, dependencies = DEFAULT_DEPENDENCIES }) => {
+export const EntryStatusBar: React.FC<EntryStatusBarProps> = ({ status, onToggleExpanded, expanded, controls, onCancel, actions, tabs, dependencies = DEFAULT_DEPENDENCIES }) => {
     const [showDetail, setShowDetail] = React.useState(false);
     const hasErrorDetail = status.errorDetail != null;
     const CancelIcon = SymbolIcon('x_16');
@@ -124,7 +122,6 @@ export const EntryStatusBar: React.FC<EntryStatusBarProps> = ({ status, onToggle
     return (
         <div
             className={classNames(styles.status_bar, {
-                [styles.status_bar_compact]: compact,
                 [styles.status_bar_collapsed]: expanded === false,
             })}
             data-testid="entry-status"
@@ -174,7 +171,7 @@ export const EntryStatusBar: React.FC<EntryStatusBarProps> = ({ status, onToggle
                     variant={ButtonVariant.Invisible}
                     className={styles.status_bar_cancel}
                     onClick={onCancel}
-                    aria-label={cancelLabel}
+                    aria-label="Cancel query"
                 >
                     <CancelIcon size={16} />
                 </IconButton>

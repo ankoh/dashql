@@ -4,7 +4,7 @@
     display: flex;
     align-items: center;
     height: 40px;
-    font-size: var(--font_size_small);
+    font-size: var(--font_size_compact);
     color: var(--color_fg_muted);
     border-bottom: 1px solid var(--color_border);
 }
@@ -12,10 +12,6 @@
 /* A collapsed bar keeps its bottom border as transparent space, the height stays the same */
 .status_bar_collapsed {
     border-bottom-color: transparent;
-}
-
-.status_bar_compact {
-    font-size: var(--font_size_compact);
 }
 
 /* Reset the main toggle's default button chrome so the entire status region reads as one header. */

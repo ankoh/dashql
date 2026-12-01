@@ -17,7 +17,7 @@ import { DashQLCompletionAbortEffect, DashQLProcessorPlugin } from '../editor/da
 import { DashQLCompletionStatus } from '../editor/completion/dashql_completion_state.js';
 import { acceptPendingDiff, rejectPendingDiff } from '../editor/dashql_diff_hint.js';
 import { EntryStatusBar } from '../entry_status_bar.js';
-import { deriveEntryStatus, EntryStatusKind } from '../entry_status_model.js';
+import { deriveEntryStatus } from '../entry_status_model.js';
 import { ScriptEntryHeader } from '../feed/script_entry_header.js';
 import type { ModifyWorkbookScripts, ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { deleteScript, useScriptSelection } from './script_selection.js';
@@ -53,7 +53,7 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
     const model = useScriptModel(workbookId, scriptKey);
     const readOnly = useWorkbookReadOnly();
     const queryState = useQuery(script?.latestQueryId ?? null);
-    const status = deriveEntryStatus(queryState, queryState?.progress ?? null);
+    const status = deriveEntryStatus(queryState);
     const runtime = useOptionalRuntime();
     const workbookExecution = useWorkbookExecution(workbookId);
     const { busy: workbookBusy, stop: stopWorkbook } = workbookExecution;
@@ -174,13 +174,11 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                 </div>
                 {/* The keys of SQL above the keyboard of a touch screen */}
                 <SqlKeyBar editor={editorView} onRun={readOnly || model == null ? undefined : () => void model.run()} />
-                {status.kind !== EntryStatusKind.Idle && (
+                {queryState != null && (
                     <div className={styles.status}>
                         <EntryStatusBar
                             status={status}
                             onCancel={status.indicator === IndicatorStatus.Running ? cancel : undefined}
-                            cancelLabel="Cancel query"
-                            compact
                         />
                     </div>
                 )}

@@ -14,7 +14,7 @@ import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types'
 import type { StorageReader } from '../../storage/storage_provider.js';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
-import { deriveEntryStatus, EntryStatusKind } from '../entry_status_model.js';
+import { deriveEntryStatus } from '../entry_status_model.js';
 import { EntryStatusBar } from '../entry_status_bar.js';
 import { QueryResultRerunButton, StoredResultBean } from '../persistence/stored_result_controls.js';
 import {
@@ -143,7 +143,7 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
     // explicit alternatives.
     const hasPendingDiff = script.pendingDiff != null;
     // A card with a result shows it below the editor
-    const resultCard = deriveEntryStatus(query, query?.progress ?? null).kind !== EntryStatusKind.Idle;
+    const resultCard = query != null;
 
     const [editorView, setEditorView] = React.useState<EditorView | null>(null);
     // A compact window shows the SQL of the card as a preview, a script of more lines than FOLDED_SQL_LINES folded to its
@@ -285,7 +285,7 @@ interface ScriptCardResultProps {
 const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardResultProps) {
     const { scriptKey, result, run, cancel, online } = props;
     const query = props.query?.query ?? null;
-    const entryStatus = deriveEntryStatus(query, query?.progress ?? null);
+    const entryStatus = deriveEntryStatus(query);
     // The result tabs live in the status bar, their panel below it
     const resultTabs = useFeedEntryTabs(props.query, props.visualizeQuery);
     const { autoCollapse, resetAutoCollapsed } = result;
@@ -318,14 +318,13 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     const storedResult = props.storedResult;
     const runScript = () => { if (online) void run(); };
     // A script that did not run yet shows where its result will be, a read-only workbook only says so
-    if (entryStatus.kind === EntryStatusKind.Idle) {
+    if (query == null) {
         return (
             <div className={styles.feed_entry_footer}>
                 <EntryStatusBar
                     status={entryStatus}
                     // Nothing below the bar, it keeps no line at its bottom
                     expanded={false}
-                    compact
                     actions={
                         <>
                             {storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={storedResult.current} />}
@@ -358,11 +357,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                 }}
                 expanded={result.expanded}
                 controls={resultContentId}
-                onCancel={entryStatus.indicator === IndicatorStatus.Running ? () => {
-                    if (entryStatus.kind === EntryStatusKind.Query) void cancel();
-                } : undefined}
-                cancelLabel="Cancel query"
-                compact
+                onCancel={entryStatus.indicator === IndicatorStatus.Running ? () => void cancel() : undefined}
                 tabs={<FeedEntryTabStrip tabs={resultTabs} expanded={result.expanded} onSelect={() => {
                     showFewerRows();
                     // Picking a tab of a folded result shows it

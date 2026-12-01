@@ -5,7 +5,7 @@ import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 import { EntryStatusBar } from '../entry_status_bar.js';
-import { deriveEntryStatus, EntryStatusKind } from '../entry_status_model.js';
+import { deriveEntryStatus } from '../entry_status_model.js';
 import { FeedEntryFooter, FeedEntryTabStrip, useFeedEntryTabs } from '../feed/feed_entry_footer.js';
 
 interface Props {
@@ -18,7 +18,7 @@ export function ConsoleResults(props: Props): React.ReactElement {
     const { model } = props;
     const query = model.query;
     const state = query?.query ?? null;
-    const status = deriveEntryStatus(state, state?.progress ?? null);
+    const status = deriveEntryStatus(state);
     const visualizeQuery = model.script.annotations.visualizeQuery ?? null;
     const tabs = useFeedEntryTabs(query, visualizeQuery);
     const panelRef = React.useRef<HTMLDivElement>(null);
@@ -29,10 +29,8 @@ export function ConsoleResults(props: Props): React.ReactElement {
         <div className={styles.results}>
             <EntryStatusBar
                 status={status}
-                expanded={status.kind !== EntryStatusKind.Idle}
-                compact
+                expanded={state != null}
                 onCancel={running ? () => void cancel() : undefined}
-                cancelLabel="Cancel query"
                 tabs={<FeedEntryTabStrip tabs={tabs} />}
             />
             <div ref={panelRef} className={styles.panel}>

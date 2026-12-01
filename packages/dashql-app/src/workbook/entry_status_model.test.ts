@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as dashql from '@akohn/dashql';
 import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { ProfileExecutionState } from '@akohn/dashql/platform/query/profile_execution_state';
-import { deriveEntryStatus, EntryStatusKind, getQueryStatusText } from './entry_status_model.js';
+import { deriveEntryStatus, getQueryStatusText } from './entry_status_model.js';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 
 describe('getQueryStatusText', () => {
@@ -74,11 +74,11 @@ describe('deriveEntryStatus', () => {
 
     it('shows running, succeeded, cached and idle entries', () => {
         expect(deriveEntryStatus(query({ status: QueryExecutionStatus.RUNNING }))).toEqual({
-            kind: EntryStatusKind.Query, indicator: IndicatorStatus.Running, message: 'Executing query', traceId: 5, errorDetail: null,
+            indicator: IndicatorStatus.Running, message: 'Executing query', errorDetail: null,
         });
         expect(deriveEntryStatus(query({ status: QueryExecutionStatus.SUCCEEDED }))).toMatchObject({ indicator: IndicatorStatus.Succeeded, message: 'Statement executed successfully' });
         expect(deriveEntryStatus(query({ status: QueryExecutionStatus.SUCCEEDED, servedFromCache: true }))).toMatchObject({ message: 'Result read from its stored file' });
-        expect(deriveEntryStatus(null)).toEqual({ kind: EntryStatusKind.Idle, indicator: IndicatorStatus.None, message: 'Not run yet', traceId: null, errorDetail: null });
+        expect(deriveEntryStatus(null)).toEqual({ indicator: IndicatorStatus.None, message: 'Not run yet', errorDetail: null });
     });
 
     it('adds the phase, progress and throughput of structured progress to a running query', () => {
@@ -88,11 +88,14 @@ describe('deriveEntryStatus', () => {
             0n, 0n, 2_400_000n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 21n, 50n,
         );
         const execution = new ProfileExecutionState({ status: profile.ProfileExecutionStatus.RUNNING, stats }, [], [], [], []);
-        const running = { queryId: 8, status: QueryExecutionStatus.RUNNING } as unknown as QueryExecutionState;
         // The progress of a query comes from the executor, next to its view
-        const progress = (phase: string) => ({ phase, executionTimeMs: 2000, profileProgress: { execution } }) as never;
-        expect(deriveEntryStatus(running, progress('RUNNING')).message).toBe('Executing query · 42% · 1.2M rows/s');
-        expect(deriveEntryStatus(running, progress('FINISHING')).message).toBe('Executing query · Finishing · 42% · 1.2M rows/s');
+        const running = (phase: string) => ({
+            queryId: 8,
+            status: QueryExecutionStatus.RUNNING,
+            progress: { phase, executionTimeMs: 2000, profileProgress: { execution } },
+        }) as unknown as QueryExecutionState;
+        expect(deriveEntryStatus(running('RUNNING')).message).toBe('Executing query · 42% · 1.2M rows/s');
+        expect(deriveEntryStatus(running('FINISHING')).message).toBe('Executing query · Finishing · 42% · 1.2M rows/s');
     });
 });
 
