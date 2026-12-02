@@ -89,7 +89,7 @@ struct Database {
     runs: Vec<RunId>,
     /// The effects of the changes that the tasks reported
     changes: Vec<Vec<ComputationEffect>>,
-    /// Holds the next creation of a table of a title until the test releases it
+    /// Holds the next creation or import of a table of a title until the test releases it
     gates: BTreeMap<&'static str, Receiver<()>>,
     /// Holds the next query of a title until the test releases it, e.g. a read of rows
     query_gates: BTreeMap<&'static str, Receiver<()>>,
@@ -187,8 +187,12 @@ impl ComputeHost for FakeHost {
         table: u32,
         fields: &[String],
         row_number_field: &str,
-        _context: &ComputeContext,
+        context: &ComputeContext,
     ) -> std::result::Result<KeptTable, HostError> {
+        let gate = self.database.borrow_mut().gates.remove(context.title);
+        if let Some(gate) = gate {
+            gate.await;
+        }
         let mut database = self.database.borrow_mut();
         let table = database.objects.get(&table).ok_or_else(|| HostError::new(format!("no table {table}")))?;
         // The host names the fields, numbers the rows of its table and keeps the numbered table
@@ -1287,15 +1291,40 @@ fn a_stopped_analysis_keeps_its_computation_with_what_it_computed() {
 }
 
 #[test]
-fn an_analysis_that_is_stopped_before_its_first_step_runs_none() {
+fn an_analysis_that_is_stopped_before_its_first_step_only_imports_the_result() {
     let setup = setup(analysis_answer);
     let stop = CancellationToken::new();
     let analysis = setup.start_analysis(&stop);
     stop.cancel();
     let output = setup.run(analysis);
     assert!(output.borrow().as_ref().is_some_and(|output| output.is_err()));
-    assert!(setup.database.borrow().calls.is_empty());
-    assert!(setup.service.read(|state| state.computation(1).is_some()));
+    let calls = setup.database.borrow().calls.clone();
+    assert!(calls.len() == 1 && calls[0].starts_with("import "), "{calls:?}");
+    // The grid of the result reads its rows
+    let read = setup.run(setup.service.read_rows(1, 0, 10));
+    assert_eq!(read.borrow_mut().take().expect("the read finished").unwrap().rows, 4);
+}
+
+#[test]
+fn a_stop_of_an_analysis_lets_its_import_finish() {
+    let setup = setup(analysis_answer);
+    let (release, gate): (Sender<()>, Receiver<()>) = oneshot();
+    setup.database.borrow_mut().gates.insert("Table import", gate);
+    let stop = CancellationToken::new();
+    let analysis = setup.run(setup.start_analysis(&stop));
+    // A read waits for the import, e.g. the grid of a result whose workbook run was stopped
+    let read = setup.run(setup.service.read_rows(1, 0, 10));
+    stop.cancel();
+    setup.executor.run_until_stalled();
+    assert!(setup.database.borrow().cancelled.is_empty());
+    release.send(());
+    setup.executor.run_until_stalled();
+    let error = analysis.borrow_mut().take().expect("the analysis ended").unwrap_err();
+    assert!(error.to_string().contains("cancelled"), "{error}");
+    // No step after the import ran, the rows are there
+    let calls = setup.database.borrow().calls.clone();
+    assert!(calls.len() == 1 && calls[0].starts_with("import "), "{calls:?}");
+    assert_eq!(read.borrow_mut().take().expect("the read finished").unwrap().rows, 4);
 }
 
 #[test]

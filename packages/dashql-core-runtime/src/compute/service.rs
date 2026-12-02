@@ -108,8 +108,8 @@ struct Run {
     search: Option<u64>,
     /// The request of a search of the columns
     column_search: Option<u64>,
-    /// Is it a read of rows, which the stop of an analysis doesn't cancel?
-    read: bool,
+    /// Do the rows of the result need it, the import or a read of them? The stop of an analysis doesn't cancel it.
+    rows: bool,
     /// Cancels the run
     cancel: CancellationToken,
 }
@@ -229,7 +229,8 @@ impl<H: ComputeHost> ComputeService<H> {
     /// rows and its schema, the handles of the table and of the lifetime of the computation go to the state; a result
     /// without columns has nothing to analyze and releases them. The call starts the computation with the result as
     /// its table, the future runs the steps. The analysis stops without an error once the computation is gone, e.g.
-    /// replaced by the computation of a later result. A cancel of `stop` stops it with an error: the runs of the
+    /// replaced by the computation of a later result. A cancel of `stop` stops it with an error once the result is
+    /// imported: the import finishes, since the rows of a result that showed are read from it, the other runs of the
     /// computation end cancelled, the steps after them don't start, the computation keeps what the analysis computed.
     /// The end of the future lets go of the analysis, which the previews of the table wait for, also when the caller
     /// drops it.
@@ -249,13 +250,13 @@ impl<H: ComputeHost> ComputeService<H> {
             .map(|started| started.map(|started| (AnalysisEnd::new(&shared, table_id, started.input), started)));
         async move {
             let Some((end, started)) = started? else { return Ok(()) };
-            // A stop cancels the runs of the computation, e.g. the step that runs. The reads of its rows go on, the
-            // rows that were imported stay readable.
+            // A stop cancels the runs of the computation, e.g. the step that runs. The import and the reads of the rows
+            // go on: the result keeps its rows, a run that a stop ends showed it already.
             let watch = (shared.clone(), end.ended.clone(), stop.clone());
             shared.host.spawn(Box::pin(async move {
                 let (shared, ended, stop) = watch;
                 if ended.run(stop.cancelled()).await.is_some() {
-                    let runs = shared.inner.borrow_mut().take_runs(|run| run.table_id == table_id && !run.read);
+                    let runs = shared.inner.borrow_mut().take_runs(|run| run.table_id == table_id && !run.rows);
                     cancel_runs(&shared, runs);
                 }
             }));
@@ -424,13 +425,13 @@ struct RunOf {
     task: Option<TaskId>,
     search: Option<u64>,
     column_search: Option<u64>,
-    read: bool,
+    rows: bool,
 }
 
 impl RunOf {
-    /// A read of rows
-    fn read() -> Self {
-        Self { read: true, ..Self::default() }
+    /// A run that the rows of the result need, the import or a read of them
+    fn rows() -> Self {
+        Self { rows: true, ..Self::default() }
     }
 }
 
@@ -458,12 +459,12 @@ where
     };
     let cancel = CancellationToken::new();
     let future = cancel.run(future(context));
-    let RunOf { task, search, column_search, read } = of;
+    let RunOf { task, search, column_search, rows } = of;
     shared
         .inner
         .borrow_mut()
         .runs
-        .insert(run, Run { table_id, lifetime: info.lifetime, task, search, column_search, read, cancel });
+        .insert(run, Run { table_id, lifetime: info.lifetime, task, search, column_search, rows, cancel });
     let result = future.await;
     shared.inner.borrow_mut().runs.remove(&run);
     result.unwrap_or(Err(RunError::Cancelled))
@@ -841,12 +842,12 @@ async fn analyze<H: ComputeHost>(
     };
 
     // Import the result with the row numbers as the first data frame, the host numbers the rows of its table and keeps
-    // the numbered table, the table of the computation from now on
-    check_stopped(IMPORT_TITLE)?;
+    // the numbered table, the table of the computation from now on. A stop doesn't stop the import, the rows of the
+    // result are read from its data frame.
     let row_number_field = start.row_number_field_name.clone();
     let fields = start.fields.clone();
     let result = data_table.id;
-    let imported = in_run(shared, table_id, &info, IMPORT_TITLE, RunOf::default(), |context| {
+    let imported = in_run(shared, table_id, &info, IMPORT_TITLE, RunOf::rows(), |context| {
         let shared = shared.clone();
         let name = data_frame_table_name(input);
         async move {
@@ -1257,7 +1258,7 @@ where
         })
         .await?;
         let info = computation_info(shared, table_id).ok_or_else(|| no_computation(table_id))?;
-        let error = match in_run(shared, table_id, &info, title, RunOf::read(), |context| run(planned, context)).await {
+        let error = match in_run(shared, table_id, &info, title, RunOf::rows(), |context| run(planned, context)).await {
             Ok(value) => return Ok(value),
             Err(error) => error,
         };

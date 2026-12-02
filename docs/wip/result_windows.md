@@ -65,7 +65,8 @@ The grid has no other source of its rows, so a read must not fail where the tabl
   `id` failed to import before, and its grid stayed empty.
 - A read that fails after its computation changed (its lifetime or its revision) is planned again: a filter, a search
   or an ordering replaced a table that it joined, or the result ran again. The stop of an analysis, e.g. a cancel of its
-  query, cancels the steps of the analysis, not the reads.
+  query or a Stop of the workbook run, cancels the steps of the analysis after the import, not the import and not the
+  reads: a run that a Stop ends already showed the result, and its grid reads the rows from the import.
 - A read that fails all the same is an error that the grid shows under its rows, a click reads again. The grid doesn't
   retry on its own: a read fails again on the same computation.
 
