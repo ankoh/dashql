@@ -127,7 +127,7 @@ that scans it reads the stored file. The stored result of a script whose connect
 whatever its key (`workbook_results.md`, Reuse): a script on the embedded Hyper that references a Trino script scans
 its stored file while Trino is out of reach. A refresh (`refresh` of `runWorkbook` and `runScript`)
 reuses no stored results and runs every script of the plan. The run (`run_graph`) starts a node once its predecessors are done,
-at most `RunHost::max_concurrent_queries` nodes of a connection run at once (four for a Hyper server and Database.com, one otherwise), and nodes of different connections run side by
+at most `RunHost::max_concurrent_queries` nodes of a connection run at once (four for a Hyper server and the Salesforce connections, one otherwise), and nodes of different connections run side by
 side. The files of a run are the stored results of the workbook (`results` of the platform, `workbook_results.md`),
 the mount prefix of the plan is the mount of the results of the workbook, `/mnt/external/results/<workbook>`. The host
 names the file of every materialized script (`materializationFile`): a result that a run materializes is the new file

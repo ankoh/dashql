@@ -1435,7 +1435,7 @@ mod open_setup {
 }
 
 #[test]
-fn database_com_runs_four_queries_at_once_and_data_cloud_one() {
+fn the_salesforce_connections_run_four_queries_at_once() {
     assert_eq!(ConnectorType::Dbcom.connector().max_concurrent_queries(None), 4);
-    assert_eq!(ConnectorType::SalesforceDataCloud.connector().max_concurrent_queries(None), 1);
+    assert_eq!(ConnectorType::SalesforceDataCloud.connector().max_concurrent_queries(None), 4);
 }
