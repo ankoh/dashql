@@ -72,6 +72,15 @@ impl Connector for SalesforceConnector {
         params.get("login").and_then(Value::as_str).filter(|login| !login.is_empty()).map(str::to_string)
     }
 
+    /// A Hyper Cloud database of Database.com runs four queries at once, Data Cloud one
+    fn max_concurrent_queries(&self, _setup_params: Option<&JsonObject>) -> usize {
+        if self.is_dbcom() {
+            4
+        } else {
+            1
+        }
+    }
+
     fn label_location(&self, params: &JsonObject) -> Option<String> {
         Some(params.get("instanceUrl").and_then(Value::as_str).unwrap_or("").to_string())
     }

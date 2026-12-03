@@ -1433,3 +1433,9 @@ mod open_setup {
         assert_eq!(setups.consider(&linked, Some("secret-link-token")), OpenSetup::Skip);
     }
 }
+
+#[test]
+fn database_com_runs_four_queries_at_once_and_data_cloud_one() {
+    assert_eq!(ConnectorType::Dbcom.connector().max_concurrent_queries(None), 4);
+    assert_eq!(ConnectorType::SalesforceDataCloud.connector().max_concurrent_queries(None), 1);
+}
