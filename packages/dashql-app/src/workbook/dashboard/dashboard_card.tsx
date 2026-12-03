@@ -363,10 +363,11 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                     </>
                 )}
             </header>
-            {!collapsed && <div className={styles.card_body}>
-                {/* A result renders in a calm frame, the board appears with skeletons and stays smooth. Without a
-                    result the card shows its cheap placeholder right away. */}
-                {hasResult ? (
+            {!collapsed && <div className={styles.card_body} data-waiting={props.model.waiting || undefined}>
+                {/* A card that waits for the run of the workbook shows a skeleton, not its older result next to the new
+                    results of other cards. A result renders in a calm frame, the board appears with skeletons and stays
+                    smooth. Without a result the card shows its cheap placeholder right away. */}
+                {props.model.waiting ? <Skeleton /> : hasResult ? (
                     <Deferred fallback={<Skeleton />}>
                         {body}
                     </Deferred>

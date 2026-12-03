@@ -64,7 +64,7 @@ A model is an interface with a hook that implements it over the runtime:
 
 | Model | Shows | Operations |
 |---|---|---|
-| `useScriptModel` (`models/script_model`) | the script, the model of its latest query, whether its workbook runs | `run`, `cancel`, `setText`, `acceptDiff`, `rejectDiff`, `setVisSpec` |
+| `useScriptModel` (`models/script_model`) | the script, the model of its latest query, whether its workbook runs, whether the script waits for that run | `run`, `cancel`, `setText`, `acceptDiff`, `rejectDiff`, `setVisSpec` |
 | `useQueryModel` (`models/query_model`) | the query, its progress, its result as an Arrow table, the model of the computation of the result | `cancel` |
 | `useComputationModel` (`models/computation_model`) | the computation of a result table and the Arrow tables of its handles | `dispatch` of a computation action (filters, ordering, searches, summaries), `readRows` of a window of the rows that show, `previewRows` of rows of the result in its order, e.g. the last rows of a KPI card |
 

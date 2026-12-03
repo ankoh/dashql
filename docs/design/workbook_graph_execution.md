@@ -27,7 +27,11 @@ it, at most a number of statements of a connection run at once, a failed stateme
 nodes that follow it while the other scripts run on. A statement is done once its result is there, the analysis of
 the result (the computation of the data table, the column summaries and the cross filters) runs on after it and holds
 up neither the run nor its other statements; a Stop of the run stops the analyses that still run. The run
-registers the queries, the results and the visualizations of the scripts on the workbook. See
+registers the queries, the results and the visualizations of the scripts on the workbook. The state of the run names
+the scripts that wait for it (`waiting_files`): a run of the whole workbook starts with every script, the scripts that
+it targets remain once they are known, and a script leaves with its last event (reused, done, failed, blocked, skipped,
+stopped). A card of the dashboard shows a skeleton while its script waits, not its older result next to new ones. A
+change of inputs starts with none, the cards that it doesn't run keep their charts. See
 `docs/design/dashql_core.md`, Runs of workbooks.
 
 The platform keeps what is a JavaScript value: the result tables, the files of the stored results and the mounts of

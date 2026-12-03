@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { DndContext } from '@dnd-kit/core';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -97,6 +97,25 @@ describe('DashboardCard', () => {
         act(() => tasks.shift()!());
         expect(container.querySelector('[data-testid="skeleton"]')).toBeNull();
         expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull();
+    });
+
+    it('shows a skeleton instead of its older result while it waits for the run of the workbook', async () => {
+        const result = { schema: { fields: [{ name: 'region' }] } };
+        const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
+        const render = (waiting: boolean) => act(() => root.render(
+            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
+                {card({ query, model: { waiting, runActive: waiting } })}
+            </RenderScheduleContext.Provider>,
+        ));
+        render(true);
+        expect(container.querySelector('[data-testid="skeleton"]')).not.toBeNull();
+        expect(container.querySelector('[data-testid="visualization"]')).toBeNull();
+        // The result renders in a frame of its own, the update of the effect of `Deferred` renders after the act
+        render(false);
+        await waitForRender(() => {
+            expect(container.querySelector('[data-testid="skeleton"]')).toBeNull();
+            expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull();
+        });
     });
 
     it('opens the editor and collapses the card from the header', () => {

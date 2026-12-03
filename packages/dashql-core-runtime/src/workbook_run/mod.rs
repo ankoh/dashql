@@ -203,6 +203,10 @@ pub struct RunState {
     /// result whose key matches or follow a script that runs on such a connection
     pub skipped_scripts: usize,
     pub skipped_files: Vec<String>,
+    /// The scripts whose results the run may still replace, by their files in feed order: a view shows them as waiting
+    /// instead of their older results. A run of the whole workbook starts with every script, the scripts that it
+    /// targets remain once they are known, and a script leaves with its last event. Empty once the run ended.
+    pub waiting_files: Vec<String>,
     /// The scripts that failed, in the order they failed. The scripts that follow them don't run, the others run on.
     pub failed: Vec<ScriptFailure>,
     /// What the run does before its statements run, a step can take a while; none while statements run
@@ -249,6 +253,7 @@ impl Default for RunState {
             error: None,
             skipped_scripts: 0,
             skipped_files: Vec::new(),
+            waiting_files: Vec::new(),
             failed: Vec::new(),
             step: None,
         }

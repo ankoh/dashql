@@ -681,6 +681,48 @@ fn runs_one_statement_of_a_connection_at_a_time_and_stops_when_cancelled() {
 }
 
 #[test]
+fn the_scripts_wait_for_a_run_of_the_workbook_until_their_last_event() {
+    let main = connection("main", false);
+    let workbook = workbook(&[
+        ("1_a.sql", "select 1", &main),
+        ("2_b.sql", "select 2", &main),
+        ("3_manual.sql", "/* @manual */\nselect 3", &main),
+    ]);
+    let s = setup(false, None, 1);
+    let waiting = |s: &Setup| s.last_state().waiting_files;
+    let (_handle, result) = s.start(&workbook, workbook_run());
+    // The whole workbook waits from the start, the scripts that run only on request keep their results once planned
+    let first = s.state.borrow().states.first().cloned().expect("a state");
+    assert_eq!(first.waiting_files, vec!["1_a.sql", "2_b.sql", "3_manual.sql"]);
+    assert_eq!(waiting(&s), vec!["1_a.sql", "2_b.sql"]);
+    // A script that started still waits, one that is done no longer
+    s.end("select 1", Ok(true));
+    assert_eq!(s.events("2_b.sql"), vec!["planned", "started"]);
+    assert_eq!(waiting(&s), vec!["2_b.sql"]);
+    s.end("select 2", Ok(true));
+    assert!(result.borrow().as_ref().is_some_and(|result| result.failure.is_none()));
+    assert!(waiting(&s).is_empty());
+}
+
+#[test]
+fn a_change_of_inputs_waits_only_for_the_scripts_that_it_runs() {
+    let main = connection("main", false);
+    let workbook = workbook(&[
+        ("1_a.sql", "/* @param :min = 3 */\nselect 1 where 2 > :min", &main),
+        ("2_b.sql", "select 2", &main),
+    ]);
+    let s = setup(false, None, 1);
+    let options = RunOptions { inputs: Some(vec!["min".into()]), ..workbook_run() };
+    let (handle, _result) = s.start(&workbook, options);
+    assert!(s.state.borrow().states.iter().all(|state| !state.waiting_files.contains(&"2_b.sql".to_string())));
+    assert_eq!(s.last_state().waiting_files, vec!["1_a.sql"]);
+    // A stopped run leaves no script waiting
+    handle.cancel();
+    s.executor.run_until_stalled();
+    assert!(s.last_state().waiting_files.is_empty());
+}
+
+#[test]
 fn a_stop_stops_the_analyses_of_the_results_of_the_run() {
     let main = connection("main", false);
     let workbook = workbook(&[("1_a.sql", "select 1", &main), ("2_b.sql", "select 2", &main)]);

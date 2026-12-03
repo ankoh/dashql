@@ -331,6 +331,16 @@ impl<H: RunHost> Run<H> {
         file_of(&self.files, script)
     }
 
+    /// Tell the host what happened to a script. Every event but `Planned` and `Started` is the last one of the script,
+    /// it no longer waits for the run.
+    fn script_event(&self, file: &str, event: &ScriptEvent) {
+        let last = !matches!(event, ScriptEvent::Planned { .. } | ScriptEvent::Started);
+        if last && self.state.borrow().waiting_files.iter().any(|waiting| waiting == file) {
+            self.emit(|state| state.waiting_files.retain(|waiting| waiting != file));
+        }
+        self.host.script_event(file, event);
+    }
+
     fn connection_of(&self, script: u32) -> &str {
         self.connections.get(script as usize).map(String::as_str).unwrap_or_default()
     }
@@ -730,7 +740,7 @@ impl<H: RunHost> Run<H> {
             }
             settled.cached.insert(script, retained.file.name.clone());
         }
-        self.host.script_event(&file, &ScriptEvent::Cached { key: key.key.clone(), query_id: served });
+        self.script_event(&file, &ScriptEvent::Cached { key: key.key.clone(), query_id: served });
         self.cooperate().await?;
         Ok(Some(retained.file.name))
     }
@@ -779,6 +789,7 @@ impl<H: RunHost> Run<H> {
                 self.emit(|state| {
                     state.phase = RunPhase::Succeeded;
                     state.step = None;
+                    state.waiting_files.clear();
                     state.active_file_name = None;
                     state.active_statement_index = None;
                     state.active_statement_count = None;
@@ -792,6 +803,7 @@ impl<H: RunHost> Run<H> {
                 self.emit(|state| {
                     state.phase = if cancelled { RunPhase::Cancelled } else { RunPhase::Failed };
                     state.step = None;
+                    state.waiting_files.clear();
                     state.error = (!cancelled).then(|| failure.message.clone());
                 });
                 let failure =
@@ -871,9 +883,14 @@ impl<H: RunHost> Run<H> {
     async fn plan_and_run(self: &Rc<Self>) -> Result<Vec<Option<QueryId>>, RunFailure> {
         let host = self.host.clone();
         let count = self.files.len();
+        // A run of the whole workbook replaces every result, a change of inputs or a run of targets only what it plans
+        let whole = self.options.inputs.is_none() && self.options.targets.is_none();
         self.emit(|state| {
             state.total_scripts = count;
             state.step = Some(RunStep::Analyzing);
+            if whole {
+                state.waiting_files = self.files.clone();
+            }
         });
         // Let the host paint the running state before the analysis and the planning
         self.cooperate().await?;
@@ -970,10 +987,19 @@ impl<H: RunHost> Run<H> {
                 self.fail_script(*script, RunFailure::plan(message.clone()));
                 self.finished.borrow_mut().insert(*script);
                 let failure = RunFailure::plan(message.clone());
-                self.host.script_event(&self.file(*script), &ScriptEvent::Failed { failure });
+                self.script_event(&self.file(*script), &ScriptEvent::Failed { failure });
             }
         }
         let held: BTreeSet<u32> = excluded.keys().copied().collect();
+        // The scripts that the run targets wait for it, the scripts that it holds back keep their results
+        let waiting: Vec<String> = match targets.as_deref() {
+            Some(targets) => targets.iter().copied().filter(|script| !held.contains(script)).collect::<BTreeSet<u32>>(),
+            None => (0..count as u32).filter(|script| !held.contains(script)).collect(),
+        }
+        .into_iter()
+        .map(|script| self.file(script))
+        .collect();
+        self.emit(|state| state.waiting_files = waiting);
         if let (PlanRun::Script(target), Some(targets)) = (&self.options.run, targets.as_deref()) {
             if targets.iter().all(|t| !nodes(&graph).iter().any(|node| node.script == *t)) {
                 return Err(RunFailure::plan(format!("{target} holds no statement")));
@@ -1045,7 +1071,7 @@ impl<H: RunHost> Run<H> {
         }
         for index in &empty {
             if !cached_files.contains_key(index) {
-                self.host.script_event(&self.file(*index), &ScriptEvent::Done { key: None, query_id: None });
+                self.script_event(&self.file(*index), &ScriptEvent::Done { key: None, query_id: None });
             }
         }
         let connection_ids: Vec<String> = graph
@@ -1075,7 +1101,7 @@ impl<H: RunHost> Run<H> {
         for (script, by) in &blocked {
             let Some(Exclusion::Refused(message)) = excluded.get(by) else { continue };
             let message = message.clone();
-            self.host.script_event(&self.file(*script), &ScriptEvent::Blocked { by: self.file(*by), message });
+            self.script_event(&self.file(*script), &ScriptEvent::Blocked { by: self.file(*by), message });
         }
         // The scripts that run, with the scripts that they follow
         let mut follows: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
@@ -1091,7 +1117,7 @@ impl<H: RunHost> Run<H> {
         }
         for (index, earlier) in &follows {
             let follows = earlier.iter().map(|script| self.file(*script)).collect();
-            self.host.script_event(&self.file(*index), &ScriptEvent::Planned { follows });
+            self.script_event(&self.file(*index), &ScriptEvent::Planned { follows });
         }
         // The connections that statements run on are set up at once, the scripts of a connection that can't be set up
         // are skipped
@@ -1192,7 +1218,7 @@ impl<H: RunHost> Run<H> {
                 vec![detail("workbookId", self.workbook_id.clone()), detail("scripts", described.join(", "))],
             );
             for index in &skipped {
-                self.host.script_event(&self.file(*index), &ScriptEvent::Skipped { reason: reason(*index) });
+                self.script_event(&self.file(*index), &ScriptEvent::Skipped { reason: reason(*index) });
             }
             // A script that a run of a shown workbook leaves out shows its stored result
             if local {
@@ -1627,7 +1653,7 @@ impl<H: RunHost> Run<H> {
             self.finished.borrow_mut().insert(script);
         }
         if first {
-            self.host.script_event(&self.file(script), &event);
+            self.script_event(&self.file(script), &event);
         }
     }
 
@@ -1662,7 +1688,7 @@ impl<H: RunHost> Run<H> {
             schedule.started.insert(script)
         });
         if first == Some(true) {
-            self.host.script_event(&file, &ScriptEvent::Started);
+            self.script_event(&file, &ScriptEvent::Started);
         }
         // A statement that can't start releases its node, the run fails instead of waiting for it
         let Some(planned) = context.statements.get(index).cloned() else {

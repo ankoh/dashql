@@ -20,7 +20,7 @@ function execution(phase: WorkbookRunState['phase'], extra: Partial<WorkbookRunS
     return {
         phase, busy: phase === 'planning' || phase === 'running' || phase === 'stopping', totalScripts: 3, completedScripts: 1, totalStatements: 3, completedStatements: 1,
         activeFileName: '2_revenue.sql', activeStatementIndex: 0, activeStatementCount: 1,
-        error: null, skippedScripts: 0, skippedFiles: [], failedScripts: [], step: null, ...extra,
+        error: null, skippedScripts: 0, skippedFiles: [], waitingFiles: [], failedScripts: [], step: null, ...extra,
     };
 }
 

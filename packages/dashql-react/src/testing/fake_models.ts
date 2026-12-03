@@ -26,6 +26,7 @@ export function fakeScriptModel(overrides: Partial<ScriptModel> = {}): ScriptMod
         script: fakeScript(1, 'script.sql'),
         query: null,
         runActive: false,
+        waiting: false,
         run: vi.fn(async () => { }),
         cancel: vi.fn(async () => { }),
         setText: vi.fn(async () => { }),

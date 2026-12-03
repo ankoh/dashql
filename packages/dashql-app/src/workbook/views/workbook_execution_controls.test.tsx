@@ -14,7 +14,7 @@ function runState(phase: WorkbookRunState['phase'], extra: Partial<WorkbookRunSt
     return {
         phase, busy: phase === 'planning' || phase === 'running' || phase === 'stopping', totalScripts: 5, completedScripts: 2,
         totalStatements: 9, completedStatements: 4, activeFileName: null, activeStatementIndex: null, activeStatementCount: null,
-        error: null, skippedScripts: 0, skippedFiles: [], failedScripts: [], step: null, ...extra,
+        error: null, skippedScripts: 0, skippedFiles: [], waitingFiles: [], failedScripts: [], step: null, ...extra,
     };
 }
 

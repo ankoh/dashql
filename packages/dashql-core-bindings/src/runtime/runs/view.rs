@@ -101,6 +101,9 @@ pub struct WorkbookRunState {
     /// result or follow a script that runs on such a connection
     pub skipped_scripts: usize,
     pub skipped_files: Vec<String>,
+    /// The scripts whose results the run may still replace, by their files: a run of the whole workbook starts with
+    /// every script, then the scripts that it targets wait until their last event. Empty once the run ended.
+    pub waiting_files: Vec<String>,
     /// The scripts that failed, in the order they failed. The scripts that follow them didn't run, the others ran on.
     pub failed_scripts: Vec<WorkbookRunScriptFailure>,
     /// What the run does before its statements run, a step can take a while; null while statements run
@@ -164,6 +167,7 @@ impl From<&RunState> for WorkbookRunState {
             error: state.error.clone(),
             skipped_scripts: state.skipped_scripts,
             skipped_files: state.skipped_files.clone(),
+            waiting_files: state.waiting_files.clone(),
             failed_scripts: state
                 .failed
                 .iter()
