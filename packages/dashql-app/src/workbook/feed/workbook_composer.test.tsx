@@ -402,6 +402,9 @@ describe('Workbook composer', () => {
             expect(container.querySelector(`.${styles.composer}`)!.getAttribute('data-mode')).toBe('ai');
             expect(editor.state.readOnly).toBe(false);
             expect(editor.dom.checkVisibility()).toBe(true);
+            // The prompt takes text in AI too, the pointer over it and its background is the text cursor
+            expect(getComputedStyle(editor.contentDOM).cursor).toBe('text');
+            expect(getComputedStyle(container.querySelector(`.${styles.composer_action_bar}`)!).cursor).toBe('text');
             expect(container.querySelector('[data-testid="composer-snippets"]')).toBeNull();
             expect(sendButton().getAttribute('aria-label')).toBe('Ask the agent');
             act(() => type(editor, 'how many orders are there?'));
@@ -451,6 +454,8 @@ describe('Workbook composer', () => {
             act(() => mode('ai').click());
             expect(container.querySelector('[data-testid="composer-agent-desktop"]')!.textContent).toContain('desktop app');
             expect(editor.dom.checkVisibility()).toBe(false);
+            // There is nothing to type in the notice
+            expect(getComputedStyle(container.querySelector(`.${styles.composer_action_bar}`)!).cursor).toBe('default');
             expect(container.querySelector('[data-testid="composer-agent-harness"]')).toBeNull();
             expect(container.querySelector('[data-testid="composer-send"]')).toBeNull();
             act(() => mode('sql').click());

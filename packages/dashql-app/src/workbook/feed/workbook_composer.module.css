@@ -126,7 +126,8 @@
     cursor: text;
 }
 
-.composer[data-mode="ai"] .composer_prompt {
+/* In the web app the notice of the desktop app takes the place of the editor in AI, there is nothing to type */
+.composer_prompt[data-notice] {
     cursor: default;
 }
 

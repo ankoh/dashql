@@ -346,7 +346,11 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
             <div className={styles.composer_collapse} inert={props.collapsed} data-testid="composer-prompt">
                 <div className={styles.composer_collapse_body}>
                     {ai && props.conversation}
-                    <div className={styles.composer_prompt} onMouseDown={ai && !askable ? undefined : handlePromptMouseDown}>
+                    <div
+                        className={styles.composer_prompt}
+                        data-notice={ai && !askable ? '' : undefined}
+                        onMouseDown={ai && !askable ? undefined : handlePromptMouseDown}
+                    >
                         {/* The web app tells in place of the editor that agents run in the desktop app, the editor keeps
                             the draft for SQL */}
                         <div hidden={ai && !askable}>
