@@ -28,6 +28,7 @@ export const CATEGORICAL_COLOR_TOKENS = [
 /// They are the light colors of the theme.
 const TOKEN_FALLBACKS: Record<string, string> = {
     ...Object.fromEntries(CATEGORICAL_COLOR_TOKENS.map((token, i) => [token, LIGHT_CHART_COLORS.categorical[i]])),
+    '--color_fg_subtle': LIGHT_CHART_COLORS.muted,
     '--color_danger_fg': LIGHT_CHART_COLORS.critical,
     '--color_border_muted': LIGHT_CHART_COLORS.grid,
     '--color_neutral_fg': LIGHT_CHART_COLORS.label,
@@ -71,6 +72,7 @@ export function resolveChartColors(scheme?: ColorScheme): ChartColors {
     return {
         categorical: CATEGORICAL_COLOR_TOKENS.map(token => colors.get(token)!),
         primary: colors.get('--chart_color_1')!,
+        muted: colors.get('--color_fg_subtle')!,
         critical: colors.get('--color_danger_fg')!,
         grid: colors.get('--color_border_muted')!,
         label: colors.get('--color_neutral_fg')!,

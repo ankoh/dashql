@@ -30,7 +30,7 @@ their line, the lines after them are ordinary text.
 
 | Tag | Content |
 |---|---|
-| `@vis vegalite` | A Vega-Lite spec as JSON object, on the same line or the next. The statement is the data, `data` is ignored with a warning. |
+| `@vis vegalite` | A Vega-Lite spec as JSON object, on the same line or the next, after the optional `highlight` arg of its emphasis on the line of the tag (see Emphasis). The statement is the data, `data` is ignored with a warning. |
 | `@vis markdown` | The row template as Markdown, from right after the kind to the end of the tag. Rendered once per result row, `{{field}}` placeholders take the values of the columns. The card reads the first 100 rows of the result from the compute database, a result with more shows a warning triangle below them (`CappedRows`). |
 | `@vis kpi` | A KPI card as `key=value` args, all optional: the columns `value` and `x`, the change `delta` (`previous`, `first` or `none`) or the column `base` of the base of the change, the direction of a good change `better` (`up` or `down`), the d3-format specifier `format` of its numbers and the `chart` behind the value (`line`, `bar` or `none`). See KPI cards. |
 | `@vis table` | Nothing, the result table is the visualization. |
@@ -45,7 +45,8 @@ width.
 
 ### Args
 
-The `key=value` args of `@vis kpi`, `@board` and `@flow` are read with the SQL scanner of DashQL (`vis_args.rs`), so
+The `key=value` args of `@vis kpi`, `@board`, `@flow` and of `@vis vegalite` before its JSON are read with the SQL
+scanner of DashQL (`vis_args.rs`), so
 a value is written like in SQL: a name (`revenue`), a quoted name (`"Total Revenue"`), a string in single quotes
 (`'Monthly revenue'`, `''` for a quote) or a number with an optional sign (`-120`). Unquoted names fold to lowercase
 like in a query, a quoted name keeps its case and its spaces, so `value="Total Revenue"` names the column of
@@ -91,6 +92,42 @@ accepted:
 -- @board width=12
 SELECT * FROM orders;
 ```
+
+## Emphasis
+
+A chart emphasizes the series or the bars of the rows where a boolean column of the query is true: they keep their
+colors, the others turn gray, the way a chart says "this one" without a second chart. The query computes the column,
+the `highlight` arg of `@vis vegalite` names it before the JSON, on the line of the tag:
+
+```sql
+/**
+ * Revenue by region
+ * Daily, last 60 days
+ *
+ * @vis vegalite highlight=is_emea
+ * {"mark": "line", "encoding": {"x": {"field": "day", "type": "temporal"}, "y": {"field": "revenue", "type": "quantitative"}, "color": {"field": "region", "type": "nominal"}}}
+ */
+SELECT day, region, revenue, region = 'EMEA' AS is_emea FROM daily_revenue;
+```
+
+- A view with a nominal or ordinal color field: a series with a highlighted row keeps its name and gets the categorical
+  colors in order, starting with the first, every other series is gray. The legend lists the highlighted series and
+  `Other` in gray, tooltips and the crosshair name every series. Lines and trails are drawn as two layers, the gray
+  series below the highlighted ones; bars and areas keep their stacks and their order in one view.
+- Bars or points over a nominal or ordinal x or y without a color field, e.g. ranked bars: the highlighted categories
+  get the color of a single series, the others gray, without a legend.
+- The chart stays as it is without a highlighted row, when every row is highlighted, with more highlighted series
+  than categorical colors, and for a spec that the emphasis doesn't read: composed views and facets, a layer with an
+  encoding of its own, a color with a condition or an aggregate, a field of a nested value, a single line.
+
+The gray is the subtle foreground of the theme (`--color_fg_subtle`, `muted` of `ChartColors`), lighter than the labels
+in the light scheme and darker than them in the dark one. The analyzer warns about a `highlight` that is no output
+column of the query (unless a `*` hides the columns), a string or a number instead of a name, a missing value and an
+unknown arg; the chart shows anyway. The core carries the column next to the spec, `highlight_column` of the compiled
+visualization (`highlightColumn` of `ResolvedVisualizeQuery`), the spec keeps the JSON of the tag. `withEmphasis` of
+`@akohn/dashql/platform/workbook/chart_emphasis` rewrites the spec when the chart is rendered, after the look and the
+crosshair of the charts, in the charts of the app and in chart images: it reads the values of the rows, like the
+crosshair, so it is TypeScript. A rewrite of the chart, e.g. by the chart builder, keeps the args of the tag.
 
 ## KPI cards
 
@@ -321,7 +358,8 @@ with warnings (`INVALID_VIS_TAG`, `INVALID_DASHBOARD_LAYOUT`) whose spans point 
 
 - an unknown kind, an unknown or non-integer `board` or `flow` arg, a `flow` without `x` or `y`, a second
   `flow` of the script, args after `table`, an unknown `kpi` arg, column or `delta`;
-- a missing body of `vegalite` or `markdown`, malformed JSON, a spec that is no JSON object;
+- a missing body of `vegalite` or `markdown`, malformed JSON, a spec that is no JSON object, an unknown `vegalite`
+  arg or a `highlight` that is no output column;
 - a `field` that is no output column of the query. Names that the spec defines itself (`"as"`) are
   fine, a nested field (`date.month`) refers to its first part. The check is skipped if a `*` hides
   the columns of a relation with an unknown schema.
@@ -342,7 +380,7 @@ the tags are plain comments.
 
 - `vegalite`: the Vega-Lite spec of the tag is passed through, with `$schema` and the statement as
   `data.$sql` (`visualize/vegalite_generator.rs`). Every Vega-Lite property works, DashQL does not need
-  to know it.
+  to know it. The column of its emphasis travels next to it (see Emphasis).
 - `markdown`: the template is parsed once with pulldown-cmark (CommonMark) and encoded as a safe
   FlatBuffer AST (`visualize/markdown`). `{{field}}` placeholders become `FIELD` leaves, raw HTML is
   discarded, and unsafe or dynamic link destinations are not emitted as links: the link or image becomes a
@@ -367,8 +405,9 @@ the tags are plain comments.
 
 Completion works inside comments (`completion_vis.rs`), although the rest of the completion skips them:
 
-- `@` at the start of a comment line completes the tag names, `@vis ` the kinds, `@board `, `@flow ` and
-  `@vis kpi ` the args that are not used yet. The values of `value=`, `x=` and `base=` of a KPI card are the output
+- `@` at the start of a comment line completes the tag names, `@vis ` the kinds, `@board `, `@flow `,
+  `@vis kpi ` and `@vis vegalite ` before its JSON the args that are not used yet. The values of `highlight=` are the
+  output columns of the query. The values of `value=`, `x=` and `base=` of a KPI card are the output
   columns of the query, quoted if they need it, also in a quote that is still typed (`value="To`), those of
   `delta=` its kinds of change, those of `chart=` its charts and those of `better=` `up` and `down`.
 - In the JSON of `vegalite`, a tolerant scanner (`vis_text.rs`) finds the key path at the cursor and whether
@@ -387,7 +426,7 @@ the annotation like the other rewrites (see Rewriting tags); the spec is printed
 The editor highlights comment tags like code (`vis_highlight.rs`), so the tags of an annotation read
 alike: every tag (`@vis`, `@board`, `@flow`, `@param` and an `@end` of older scripts) is a
 keyword, the JSON of `vegalite` is split into keys (identifiers) and strings, numbers and booleans (literals),
-the kind of a `@vis` tag is a keyword, the keys of the args of `@board`, `@flow` and `@vis kpi` and `{{field}}`
+the kind of a `@vis` tag is a keyword, the keys of the args of `@board`, `@flow`, `@vis kpi` and `@vis vegalite` and `{{field}}`
 placeholders are identifiers, the values of args literals: numbers as numbers, names and strings as strings. The
 comment markers of every tagged region step back. Other editors show the tags as plain comments.
 
@@ -408,9 +447,10 @@ comments are the description on top, printed as written, and an empty line separ
 tagged comments that follow each other with nothing but whitespace between them (block comments and tagged regions
 of line comments) are merged into one, and ordinary comments between them keep them apart.
 
-`@vis table`, `@vis kpi`, `@board` and `@flow` tags are printed on one line with their args as written, each
+`@vis table`, `@vis kpi`, `@board` and `@flow` tags and the args of `@vis vegalite` are printed on one line with their
+args as written, each
 `key=value` without whitespace around the `=` and separated by single spaces (args with warnings stay as written), the
-`@vis board` and `@vis flow` of older scripts as `@board` and `@flow`, the JSON of `vegalite` compactly with the key order kept (`compact_json.rs`),
+`@vis board` and `@vis flow` of older scripts as `@board` and `@flow`, the JSON of `vegalite` on the lines after its args compactly with the key order kept (`compact_json.rs`),
 Markdown and the values of `@param` verbatim. A JSON value that fits in the rest of
 its line stays on one line, objects and arrays that don't fit put each entry on a line of its own with
 2-space indentation, so a spec reads like the Vega editor prints it instead of one key per line. The

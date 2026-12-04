@@ -268,7 +268,7 @@ export const FeedEntryFooter: React.FC<FeedEntryFooterProps> = React.memo(functi
                     actions={model != null ? (
                         <>
                             {props.visualizeQuery?.renderer === 'vegalite' && (
-                                <ChartDownloadButton model={model} spec={props.visualizeQuery.vegaLiteSpec} />
+                                <ChartDownloadButton model={model} spec={props.visualizeQuery.vegaLiteSpec} highlight={props.visualizeQuery.highlightColumn} />
                             )}
                             {props.onShowChart != null && (
                                 <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Small} aria-label="Expand chart"

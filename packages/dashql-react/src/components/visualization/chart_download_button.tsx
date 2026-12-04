@@ -16,6 +16,8 @@ export interface ChartDownloadButtonProps {
     model: QueryModel;
     /// The Vega-Lite spec of the chart
     spec: TopLevelSpec;
+    /// The boolean column of the emphasis of the chart, the `highlight` arg of its tag
+    highlight?: string | null;
     dependencies?: {
         renderVegaLitePng: typeof renderVegaLitePng;
     };
@@ -26,7 +28,7 @@ const DEFAULT_DEPENDENCIES: NonNullable<ChartDownloadButtonProps['dependencies']
 };
 
 /// Download the chart of a query result as PNG
-export function ChartDownloadButton({ model, spec, dependencies = DEFAULT_DEPENDENCIES }: ChartDownloadButtonProps) {
+export function ChartDownloadButton({ model, spec, highlight = null, dependencies = DEFAULT_DEPENDENCIES }: ChartDownloadButtonProps) {
     const { query, computation } = model;
     const { downloadFile } = useHost();
     const logger = useLogger();
@@ -38,7 +40,7 @@ export function ChartDownloadButton({ model, spec, dependencies = DEFAULT_DEPEND
         setDownloading(true);
         try {
             const rows = await computation!.previewRows(0, CHART_ROWS, false);
-            const image = await dependencies.renderVegaLitePng(spec, arrowTableToRows(rows));
+            const image = await dependencies.renderVegaLitePng(spec, arrowTableToRows(rows), { highlight });
             await downloadFile(image.png, `chart-${query.queryId}.png`);
         } catch (error) {
             logger.error('Failed to download chart', { error: stringifyError(error) }, 'chart_download');

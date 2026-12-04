@@ -124,6 +124,8 @@ describe('chart palette', () => {
         expect(LIGHT_CHART_COLORS.categorical).toEqual(light);
         expect(LIGHT_CHART_COLORS.primary).toEqual(light[0]);
         expect(LIGHT_CHART_COLORS.surface).toEqual(toHex(parseColor(resolve('var(--color_bg_card)', themeProperties(null), 'light'))));
+        // The gray of the series that a chart doesn't emphasize
+        expect(LIGHT_CHART_COLORS.muted).toEqual(toHex(parseColor(resolve('var(--color_fg_subtle)', themeProperties(null), 'light'))));
     });
 
     for (const [flavor, css] of [['base', null], ['dbcom', DBCOM_CSS]] as const) {

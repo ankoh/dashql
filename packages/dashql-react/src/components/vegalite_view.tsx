@@ -7,6 +7,7 @@ import { loadVega } from '../vegalite/vegalite_loader.js';
 import { arrowTableToRows, CHART_ROWS } from '../vegalite/vegalite_rows.js';
 import { type ChartColors, createEmbedOptions, createVegaLiteConfig, patchChartSpec, resolveChartColors } from '../vegalite/vegalite_theme.js';
 import { withChartLook, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
+import { withEmphasis } from '@akohn/dashql/platform/workbook/chart_emphasis';
 import { useColorScheme } from '../theme/color_scheme.js';
 import { useBrand } from '../brand/brand.js';
 import type { QueryModel } from '../models/query_model.js';
@@ -67,6 +68,9 @@ export interface VegaLiteViewProps {
     /// filters of its computation
     model: QueryModel | null;
     vegaLiteSpec: TopLevelSpec | null;
+    /// The boolean column of the emphasis, the `highlight` arg of the tag: the series or the bars of the rows where it
+    /// is true keep their colors, the others are gray
+    highlight?: string | null;
     /// Optional exact width/height in px for the whole chart. The view is sized to `fit`, so the
     /// entire plot (marks, axes, legend) fits the available box. An unset dimension falls back to
     /// the container.
@@ -189,6 +193,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
 
     const width = props.width ?? null;
     const height = props.height ?? null;
+    const highlight = props.highlight ?? null;
     React.useEffect(() => {
         const el = containerRef.current;
         // The rows come with a result, and the binding with a spec and a result
@@ -197,8 +202,12 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
         let disposed = false;
         let finalizeView: (() => void) | null = null;
         let stableScaleDomains: VegaStableScaleDomain[] = [];
-        // A line or an area over time gets a crosshair with the values of every series at the x of the pointer
-        const runtimeSpec = { ...withViewEncodings(withCrosshair(withChartLook(crossFilterBinding.spec), rows)) } as TopLevelSpec & {
+        // The charts of the app share a theme, its colors resolve in the color scheme of the document
+        const colors = resolveChartColors();
+        // A line or an area over time gets a crosshair with the values of every series at the x of the pointer, the
+        // emphasis grays the series that the highlight column doesn't mark
+        const looks = withViewEncodings(withCrosshair(withChartLook(crossFilterBinding.spec), rows));
+        const runtimeSpec = { ...withEmphasis(looks, rows, highlight, colors) } as TopLevelSpec & {
             width?: unknown;
             height?: unknown;
             autosize?: unknown;
@@ -218,7 +227,6 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
         dependencies.loadVega().then(({ embed, expressionInterpreter }) => {
             if (disposed) return;
             // The charts of the app share a theme and the embed options, e.g. the CSP-safe expression interpreter
-            const colors = resolveChartColors();
             const config = (props.config ?? createVegaLiteConfig)(colors);
             // `mark.tooltip: true` makes Vega-Lite derive a tooltip from each mark's encoded
             // fields; vega-embed installs the vega-tooltip handler by default, so hovering a
@@ -260,7 +268,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
             finalizeView?.();
             if (el) el.replaceChildren();
         };
-    }, [rows, crossFilterBinding, width, height, props.config, dependencies, colorScheme, flavorId]);
+    }, [rows, crossFilterBinding, width, height, highlight, props.config, dependencies, colorScheme, flavorId]);
 
     if (!spec) {
         return <CardPlaceholder message="No visualization available" />;

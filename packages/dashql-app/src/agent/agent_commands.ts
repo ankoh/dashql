@@ -505,7 +505,7 @@ async function visCommand(host: AgentCommandHost, call: AgentCall, reply: AgentR
         }
         try {
             if (table == null) throw new Error('the result has no rows to draw');
-            const image = await renderVegaLitePng(vis.vegaLiteSpec, arrowTableToRows(table), size);
+            const image = await renderVegaLitePng(vis.vegaLiteSpec, arrowTableToRows(table), { ...size, highlight: vis.highlightColumn });
             const path = await host.writeFile(call.workbookId, 'chart', `${name}.png`, image.png);
             wrote = `${path} (${image.width}x${image.height} pixels)`;
         } catch (error) {

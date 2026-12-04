@@ -35,12 +35,13 @@ export function VisualizationDispatch(props: VisualizationDispatchProps): React.
     switch (vq.renderer) {
         case 'vegalite':
             if (props.preview && props.width != null && props.height != null) {
-                return <VegaLitePreview {...result} vegaLiteSpec={vq.vegaLiteSpec} width={props.width} height={props.height} />;
+                return <VegaLitePreview {...result} vegaLiteSpec={vq.vegaLiteSpec} highlight={vq.highlightColumn} width={props.width} height={props.height} />;
             }
             return (
                 <VegaLiteView
                     {...result}
                     vegaLiteSpec={vq.vegaLiteSpec}
+                    highlight={vq.highlightColumn}
                     width={props.width}
                     height={props.height}
                     hideLegend={props.hideLegend}

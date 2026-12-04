@@ -36,7 +36,7 @@ export function VisualizationPanel(props: VisualizationPanelProps): React.ReactE
                     title="Visualization"
                     detail={formatRowCountDetail(totalRows)}
                     actions={vq.renderer === 'vegalite'
-                        ? <ChartDownloadButton model={props.model!} spec={vq.vegaLiteSpec} />
+                        ? <ChartDownloadButton model={props.model!} spec={vq.vegaLiteSpec} highlight={vq.highlightColumn} />
                         : undefined}
                 />
             )}

@@ -41,6 +41,6 @@ describe('ChartDownloadButton', () => {
 
         // The click reads the rows, renders the image and downloads it after awaits
         await waitForRender(() => expect(download).toHaveBeenCalledWith(png, 'chart-42.png'));
-        expect(renderVegaLitePng).toHaveBeenCalledWith(spec, [{ value: 10 }, { value: 20 }, { value: 30 }]);
+        expect(renderVegaLitePng).toHaveBeenCalledWith(spec, [{ value: 10 }, { value: 20 }, { value: 30 }], { highlight: null });
     });
 });

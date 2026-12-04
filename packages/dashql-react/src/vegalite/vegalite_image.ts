@@ -7,6 +7,7 @@ import {
     chartImageConfig,
     chartImageSpec,
 } from '@akohn/dashql/platform/workbook/chart_config';
+import { withEmphasis } from '@akohn/dashql/platform/workbook/chart_emphasis';
 
 import { loadVega } from './vegalite_loader.js';
 import { createVegaLiteConfig, resolveChartColors } from './vegalite_theme.js';
@@ -23,6 +24,8 @@ export interface ChartImageOptions {
     height?: number;
     /// The pixels per CSS pixel
     scale?: number;
+    /// The boolean column of the emphasis of the chart, the `highlight` arg of its tag
+    highlight?: string | null;
 }
 
 /// A chart as PNG
@@ -38,8 +41,10 @@ export interface ChartImage {
 /// The rows are the data of the spec, like the query result of a `@vis vegalite` tag.
 export async function renderVegaLitePng(spec: TopLevelSpec, rows: readonly object[], options: ChartImageOptions = {}): Promise<ChartImage> {
     const { vega, vegaLite, expressionInterpreter } = await loadVega();
+    const colors = resolveChartColors('light');
     const sizedSpec = chartImageSpec(spec, rows, options.width ?? CHART_IMAGE_WIDTH, options.height ?? CHART_IMAGE_HEIGHT);
-    const compiled = vegaLite.compile(sizedSpec, { config: chartImageConfig(createVegaLiteConfig(resolveChartColors('light'))) }).spec;
+    const emphasized = withEmphasis(sizedSpec, rows as readonly Record<string, unknown>[], options.highlight, colors);
+    const compiled = vegaLite.compile(emphasized, { config: chartImageConfig(createVegaLiteConfig(colors)) }).spec;
     // The expression interpreter avoids the eval of Vega that CSP forbids, it needs the parsed ASTs
     const view = new vega.View(vega.parse(compiled, undefined, { ast: true }), {
         renderer: 'none',

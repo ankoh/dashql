@@ -10,6 +10,8 @@ export interface ChartColors {
     categorical: string[];
     /// The color of a single series
     primary: string;
+    /// The gray of the series that a chart doesn't emphasize, see `withEmphasis`
+    muted: string;
     /// The color of failures
     critical: string;
     /// The color of grid lines
@@ -32,6 +34,7 @@ export interface ChartColors {
 export const LIGHT_CHART_COLORS: ChartColors = {
     categorical: ['#0969da', '#e16f24', '#8250df', '#1a7f37', '#e85aad', '#bf8700', '#04a3aa', '#953800'],
     primary: '#0969da',
+    muted: '#8c959f',
     critical: '#cf222e',
     grid: '#eaeef2',
     label: '#6e7781',

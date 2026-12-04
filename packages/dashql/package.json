@@ -379,6 +379,11 @@
       "types": "./dist/platform/workbook/chart_config.d.ts",
       "import": "./dist/platform/workbook/chart_config.js"
     },
+    "./platform/workbook/chart_emphasis": {
+      "@akohn/source": "./src/platform/workbook/chart_emphasis.ts",
+      "types": "./dist/platform/workbook/chart_emphasis.d.ts",
+      "import": "./dist/platform/workbook/chart_emphasis.js"
+    },
     "./platform/workbook/kpi_reading": {
       "@akohn/source": "./src/platform/workbook/kpi_reading.ts",
       "types": "./dist/platform/workbook/kpi_reading.d.ts",

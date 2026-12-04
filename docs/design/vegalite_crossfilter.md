@@ -154,6 +154,11 @@ both layers, so the readout shows only selected rows. Its param is named
 marks, channels, aggregates, bins or time units, and composed views, keep their spec. Only
 the charts of the app get it, chart images don't.
 
+The emphasis of a chart (`withEmphasis`, `chart_emphasis.ts`, see Emphasis in
+`vis_comments.md`) comes last: it recolors the view layer of the crosshair, splits a line
+into a gray and a highlighted layer that keep the cross filter on top, and leaves the rule as
+it is, so the readout still lists every series.
+
 ## Source dataset lifecycle
 
 `VegaLiteView` reads the first rows of the analyzed result with their row numbers from the
