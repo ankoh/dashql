@@ -121,6 +121,17 @@ describe('WorkbookInputCard', () => {
             expect(amount().value).toBe('3');
         });
 
+        it('writes it once when Enter follows the pause that wrote it', () => {
+            render(intervalInput('3 day'));
+            act(() => setInputValue(amount(), '12'));
+            act(() => { vi.advanceTimersByTime(WORKBOOK_INPUT_COMMIT_DELAY_MS); });
+            expect(onCommit).toHaveBeenCalledTimes(1);
+            // The scripts hold the value now, Enter would run them again for the same value
+            render(intervalInput('12 day'));
+            act(() => { amount().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+            expect(onCommit).toHaveBeenCalledTimes(1);
+        });
+
         it('writes nothing when it equals the value again', () => {
             render(intervalInput('3 day'));
             act(() => setInputValue(amount(), '4'));

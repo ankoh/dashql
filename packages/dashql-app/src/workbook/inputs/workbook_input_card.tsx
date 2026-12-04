@@ -75,9 +75,10 @@ export function WorkbookInputCard(props: Props): React.ReactElement {
     const interval = splitInterval(draft);
     const intervalUnit = interval.unit ?? emptyUnit;
 
+    // A value that the input has is no change and runs nothing, e.g. Enter after the pause wrote the draft
     const commit = React.useCallback((next: string) => {
         const literal = literalOf(input, next);
-        if ('literal' in literal) onCommit(input.name, literal.literal);
+        if ('literal' in literal && literal.literal !== input.literal) onCommit(input.name, literal.literal);
     }, [input, literalOf, onCommit]);
     const commitRef = React.useRef(commit);
     commitRef.current = commit;

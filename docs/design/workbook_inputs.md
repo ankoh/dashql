@@ -110,7 +110,8 @@ input: the name, the type and a control that follows the type, a number field, a
 field, a number field with a unit select for an interval, and text otherwise. The control shows the value without its
 SQL, `3` and `day` for `interval '3' day` and `EU` for `'EU'`. The control owns its draft: a typed draft that rests
 for a moment (`WORKBOOK_INPUT_COMMIT_DELAY_MS`) is written and runs, Enter and leaving the control write it at once,
-Escape restores the value, a changed unit or boolean writes it at once. The core makes the literal of a draft (`inputLiteral`, `SqlLiteral::from_value`): the type of the input says
+Escape restores the value, a changed unit or boolean writes it at once. A literal that the input has is not written
+again, e.g. Enter after the rest wrote the draft: it would run the scripts a second time. The core makes the literal of a draft (`inputLiteral`, `SqlLiteral::from_value`): the type of the input says
 what the draft is, an input whose type is unknown reads a number, `true`, `false` or a string. A draft that the type
 doesn't read, e.g. `ten` for an integer or `1.5` hours, is marked and not written.
 
