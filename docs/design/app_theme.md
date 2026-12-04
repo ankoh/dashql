@@ -74,8 +74,8 @@ every job, a chart only decides which job a color does. No chart picks a color.
 | Ordered steps, e.g. tiers or funnel stages | the sequential ramp without its two lightest steps | an ordinal color field |
 | An amount | `--chart_sequential_1` to `_7`, one hue, more is darker on the light card and lighter on the dark one | a quantitative color field |
 | The sides of a midpoint | `--chart_diverging_1` to `_7`, blue below and orange above a gray middle | a quantitative color field with `scale.domainMid` |
-| The value that matters | `--chart_accent`, the first categorical color | a single series, the current value of a KPI card, a highlighted series (`highlight=`) |
-| What recedes | `--chart_muted`, a gray | the history of a KPI card, the series that a chart doesn't highlight |
+| The value that matters | `--chart_accent`, the first categorical color | a single series, a KPI card (its history in a tint, its current value in full), a highlighted series (`highlight=`) |
+| What recedes | `--chart_muted`, a gray | the series that a chart doesn't highlight |
 
 Red and green stay the colors of good and bad, the change of a KPI card by its `better`, never the arms of a ramp.
 `withChartLook` of `chart_config.ts` holds charts to it when it renders them, the script keeps its spec: a color scale

@@ -11,9 +11,9 @@ import { stringifyError } from '../logger/logger.js';
 export interface ChartColors {
     /// The colors of series in the order they are assigned
     categorical: string[];
-    /// The accent: the color of a single series, of the current value of a KPI card and of a highlighted series
+    /// The accent: the color of a single series, of a KPI card and of a highlighted series
     primary: string;
-    /// The gray of what recedes: the series that a chart doesn't emphasize (`withEmphasis`), the history of a KPI card
+    /// The gray of what recedes: the series that a chart doesn't emphasize (`withEmphasis`)
     muted: string;
     /// An amount, from little to much: one hue, more stands out from the card
     sequential: string[];

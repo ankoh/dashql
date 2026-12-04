@@ -178,8 +178,8 @@
     --chart_color_8: light-dark(var(--base_color_orange_6), var(--base_color_orange_5));
 
     /* Charts: a color has one job (docs/design/app_theme.md, Chart colors). The categorical colors above tell series
-       apart. The accent marks the value that matters: a single series, the current value of a KPI card, a highlighted
-       series. The muted gray is everything else: the history of a KPI card, the series that a chart doesn't highlight.
+       apart. The accent marks the value that matters: a single series, a KPI card (its history in a tint, its current
+       value in full), a highlighted series. The muted gray is what recedes: the series that a chart doesn't highlight.
        The sequential ramp shows an amount, more is darker on the light card and lighter on the dark one. The diverging
        ramp shows the side of a midpoint, blue below and orange above a gray middle; red and green stay the colors of
        good and bad. The middle is a pure gray: Vega blends the steps in HCL, a tinted gray would blend through pink

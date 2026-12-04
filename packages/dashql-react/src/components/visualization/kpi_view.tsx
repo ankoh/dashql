@@ -103,9 +103,9 @@ function layoutChart(reading: KpiReading, width: number, height: number): ChartL
     return { line, area, end, bars: [], top, bottom };
 }
 
-/// The chart behind the value: a gray line and area or gray bars across the full width of the lower part of the card,
-/// the current value in the accent color, a dot at the end of the line or the last bar. The labels of the axes are
-/// inset at the edges.
+/// The chart behind the value: a line and area or bars in a tint of the accent across the full width of the lower part
+/// of the card, the current value in the accent itself, a dot at the end of the line or the last bar. The labels of the
+/// axes are inset at the edges.
 function KpiChart(props: { reading: KpiReading; width: number; height: number }): React.ReactElement | null {
     const gradient = React.useId();
     const layout = layoutChart(props.reading, props.width, props.height);

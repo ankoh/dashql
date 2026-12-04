@@ -19,23 +19,23 @@
     pointer-events: none;
 }
 
-/* The history recedes in the muted gray of the charts, the current value takes their accent: a gray line, its area
-   fades out towards the bottom of the card */
+/* The history is a light tint of the accent of the charts, the current value the accent itself: a tinted line, its
+   area fades out towards the bottom of the card */
 .line {
     fill: none;
-    stroke: var(--chart_muted);
+    stroke: color-mix(in srgb, var(--chart_accent) 45%, transparent);
     stroke-width: 1.5px;
     stroke-linejoin: round;
     stroke-linecap: round;
 }
 
 .area_top {
-    stop-color: var(--chart_muted);
+    stop-color: var(--chart_accent);
     stop-opacity: 0.12;
 }
 
 .area_bottom {
-    stop-color: var(--chart_muted);
+    stop-color: var(--chart_accent);
     stop-opacity: 0;
 }
 
@@ -46,9 +46,10 @@
     stroke-width: 2px;
 }
 
-/* The bars have round ends like the bars of the charts: gray, the last one, the value of the card, in the accent */
+/* The bars have round ends like the bars of the charts: a tint of the accent, the last one, the value of the card,
+   the accent itself */
 .bar {
-    fill: color-mix(in srgb, var(--chart_muted) 35%, transparent);
+    fill: color-mix(in srgb, var(--chart_accent) 22%, transparent);
 }
 
 .bar_last {
