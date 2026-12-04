@@ -118,6 +118,26 @@ describe('DashboardCard', () => {
         });
     });
 
+    it('keeps its result mounted when the result fades or fits again', async () => {
+        const result = { schema: { fields: [{ name: 'region' }] } };
+        const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
+        const outdated = { connectionName: 'Hyper', offline: false, inputs: [{ name: 'min_month', literal: '6' }] };
+        const render = (model: Partial<ScriptModel>) => act(() => root.render(
+            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
+                {card({ query, model })}
+            </RenderScheduleContext.Provider>,
+        ));
+        render({ outdated: null });
+        await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
+        const shown = container.querySelector('[data-testid="visualization"]');
+        // A remounted result would show the skeleton until a calm frame and render the chart again
+        for (const next of [outdated, null]) {
+            render({ outdated: next });
+            expect(container.querySelector('[data-testid="skeleton"]')).toBeNull();
+            expect(container.querySelector('[data-testid="visualization"]')).toBe(shown);
+        }
+    });
+
     it('fades an outdated result and names its offline connection and the values that it does not show', async () => {
         const result = { schema: { fields: [{ name: 'region' }] } };
         const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);

@@ -256,18 +256,18 @@
     height: 100%;
 }
 
-/* An outdated result: the faded result over the strip that tells why (persistence/outdated_result.tsx) */
-.card_outdated {
+/* The result, an outdated one faded over the strip that tells why (persistence/outdated_result.tsx) */
+.card_result {
     display: flex;
     flex-direction: column;
 }
 
-.card_outdated_result {
+.card_result_body {
     flex: 1;
     min-height: 0;
 }
 
-.card_outdated_result > * {
+.card_result_body > * {
     width: 100%;
     height: 100%;
 }

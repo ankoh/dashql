@@ -371,19 +371,16 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                 {/* A card that waits for the run of the workbook shows a skeleton, not its older result next to the new
                     results of other cards. A result renders in a calm frame, the board appears with skeletons and stays
                     smooth. Without a result the card shows its cheap placeholder right away. */}
-                {props.model.waiting ? <Skeleton /> : outdated != null ? (
-                    // A result that no longer fits the script fades, the strip tells why and what it doesn't show
-                    <div className={styles.card_outdated}>
-                        <div className={`${styles.card_outdated_result} ${OUTDATED_RESULT_CLASS}`}>
+                {props.model.waiting ? <Skeleton /> : (
+                    // A result that no longer fits the script fades, the strip tells why and what it doesn't show. The
+                    // result stays mounted when it fades or fits again, the card doesn't show its skeleton for it.
+                    <div className={styles.card_result}>
+                        <div className={outdated != null ? `${styles.card_result_body} ${OUTDATED_RESULT_CLASS}` : styles.card_result_body}>
                             {hasResult ? <Deferred fallback={<Skeleton />}>{body}</Deferred> : body}
                         </div>
-                        <OutdatedResultStrip outdated={outdated} className={styles.card_outdated_strip} onRun={runnable ? () => void props.model.run({ refresh: false }) : undefined} />
+                        {outdated != null && <OutdatedResultStrip outdated={outdated} className={styles.card_outdated_strip} onRun={runnable ? () => void props.model.run({ refresh: false }) : undefined} />}
                     </div>
-                ) : hasResult ? (
-                    <Deferred fallback={<Skeleton />}>
-                        {body}
-                    </Deferred>
-                ) : body}
+                )}
             </div>}
             <button
                 type="button"
