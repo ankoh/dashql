@@ -9,6 +9,7 @@ import { LoggerProvider } from '../../host/logger_provider.js';
 import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_execution_state';
 import type { ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
 import { authoredChartSpec, ChartBuilderOverlay, type ChartBuilderOverlayDependencies } from './chart_builder_overlay.js';
+import { NEW_CHART_SPEC } from './chart_spec_paths.js';
 import { tableFromArrays } from '@akohn/dashql/platform/testing/arrow_fixtures';
 import { fakeQueryModel } from '@akohn/dashql-react/testing/fake_models';
 
@@ -68,8 +69,9 @@ describe('ChartBuilderOverlay', () => {
     }
 
     it('strips the schema and the data of the compiled spec', () => {
-        expect(authoredChartSpec(vegaLite({ mark: 'bar' }))).toEqual({ mark: 'bar' });
-        expect(authoredChartSpec(null)).toEqual({ mark: 'bar' });
+        expect(authoredChartSpec(vegaLite({ mark: 'point' }), NEW_CHART_SPEC)).toEqual({ mark: 'point' });
+        // A script without a chart starts with the new chart
+        expect(authoredChartSpec(null, { mark: 'line' })).toEqual({ mark: 'line' });
     });
 
     it('sends every builder edit to the script', () => {
@@ -98,10 +100,17 @@ describe('ChartBuilderOverlay', () => {
         const model = fakeQueryModel({ queryId: 1, status: QueryExecutionStatus.SUCCEEDED }, { result: resultTable });
         render({ onChange, model });
         expect(Array.from(document.querySelectorAll('[data-testid="chart-column"]')).map(c => c.textContent)).toEqual(['Nregion', 'Qrevenue']);
-        pick('chart-channel-y-field', 'revenue');
-        expect(JSON.parse(onChange.mock.lastCall![0]).encoding.y).toEqual({ field: 'revenue', type: 'quantitative' });
+        // A new chart starts with the form that the result suggests, a value per region are ranked bars
+        expect(JSON.parse(byTestId('chart-preview-spec')!.textContent!)).toEqual({
+            $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+            mark: 'bar',
+            encoding: { y: { field: 'region', type: 'nominal', sort: '-x' }, x: { field: 'revenue', type: 'quantitative' } },
+        });
+        expect(onChange).not.toHaveBeenCalled();
+        pick('chart-channel-color-field', 'region');
+        expect(JSON.parse(onChange.mock.lastCall![0]).encoding.color).toEqual({ field: 'region', type: 'nominal' });
         // The preview shows the edited spec
-        expect(JSON.parse(byTestId('chart-preview-spec')!.textContent!)).toMatchObject({ mark: 'bar', encoding: { y: { field: 'revenue' } } });
+        expect(JSON.parse(byTestId('chart-preview-spec')!.textContent!)).toMatchObject({ mark: 'bar', encoding: { color: { field: 'region' } } });
     });
 
     it('shows the spec as JSON and sends valid edits to the script', () => {

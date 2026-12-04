@@ -1,0 +1,46 @@
+visualize-snapshots:
+  # A value over time is a line, a categorical column splits it into series
+  - name: suggest_time_series
+    columns:
+      - {name: day, type: temporal}
+      - {name: region, type: nominal}
+      - {name: revenue, type: quantitative}
+      - {name: cost, type: quantitative}
+
+  # Without a categorical column the line is one series
+  - name: suggest_time_series_single
+    columns:
+      - {name: revenue, type: quantitative}
+      - {name: day, type: temporal}
+
+  # A value per category is a ranked bar per category, the longest on top
+  - name: suggest_ranked_bars
+    columns:
+      - {name: region, type: nominal}
+      - {name: revenue, type: quantitative}
+
+  # An ordinal category keeps its type and its order
+  - name: suggest_ranked_bars_ordinal
+    columns:
+      - {name: revenue, type: quantitative}
+      - {name: size, type: ordinal}
+
+  # Two values are the points of the first over the second
+  - name: suggest_points
+    columns:
+      - {name: price, type: quantitative}
+      - {name: quantity, type: quantitative}
+      - {name: discount, type: quantitative}
+
+  # One value alone, or categories without a value, start as a bar chart without fields
+  - name: suggest_one_value
+    columns:
+      - {name: total, type: quantitative}
+
+  - name: suggest_no_value
+    columns:
+      - {name: day, type: temporal}
+      - {name: region, type: nominal}
+
+  - name: suggest_no_columns
+    columns: []

@@ -28,7 +28,7 @@ use dashql_snapshots::encode::completion::encode_completion;
 use dashql_snapshots::encode::query_profile::{
     encode_hyper_profile, encode_profile_progress, encode_trino_profile, encode_trino_statement_progress,
 };
-use dashql_snapshots::encode::visualize::{encode_kpi_spec, encode_markdown_spec};
+use dashql_snapshots::encode::visualize::{encode_kpi_spec, encode_markdown_spec, suggest_snapshot};
 use dashql_snapshots::encode::{analyzer, dataflow, diff, encode_location_text, parser, planner, Map};
 use dashql_snapshots::formatter::{parse_formatting_dialect, parse_formatting_mode};
 use dashql_snapshots::ryml::{self, Node};
@@ -321,6 +321,17 @@ fn generate_visualize_snapshots(dir: &Path) {
                 continue;
             }
             println!("  TEST {}", text(test, "name"));
+            // The chart that the columns of a result suggest
+            if let Some(columns) = test.get("columns") {
+                let columns: Vec<_> = columns
+                    .children()
+                    .iter()
+                    .map(|column| (text(column, "name").to_string(), text(column, "type").to_string()))
+                    .collect();
+                test.remove("suggestion");
+                test.push("suggestion", Node::literal(suggest_snapshot(&columns)));
+                continue;
+            }
             let catalog = read_catalog(test);
             let Some(script_node) = test.get("script") else { continue };
             let Some(analyzed) = analyze_script(&catalog, &script_input(script_node)) else { continue };

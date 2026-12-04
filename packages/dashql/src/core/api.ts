@@ -23,6 +23,7 @@ export type DashQLBindings = Pick<
     | 'processBatch'
     | 'touchedRelations'
     | 'compileMarkdown'
+    | 'suggestVegaLiteSpec'
     | 'installPanicHook'
     | 'QueryProgressFollower'
     | 'replayQueryProgress'
@@ -463,6 +464,14 @@ export class DashQL {
     /// Compile a Markdown text without fields, e.g. the answer of an agent, into a document that is safe to render
     public compileMarkdown(text: string): buffers.visualization.MarkdownNodeT | null {
         return buffers.visualization.MarkdownSpec.getRootAsMarkdownSpec(new flatbuffers.ByteBuffer(this.bindings.compileMarkdown(text))).unpack().document;
+    }
+
+    /// The Vega-Lite spec of a new chart of a query result, without data: a line over time, ranked bars of a value per
+    /// category, the points of two values, or a bar chart without fields. The form follows the Vega-Lite types of the
+    /// columns, `quantitative`, `temporal`, `nominal` or `ordinal`.
+    public suggestVegaLiteSpec(columns: readonly { name: string; type: string }[]): Record<string, unknown> {
+        const json = this.bindings.suggestVegaLiteSpec(columns.map(column => column.name), columns.map(column => column.type));
+        return JSON.parse(json) as Record<string, unknown>;
     }
 }
 

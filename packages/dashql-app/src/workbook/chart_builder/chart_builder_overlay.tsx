@@ -11,10 +11,11 @@ import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_executi
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import { VegaLiteView } from '@akohn/dashql-react/components/vegalite_view';
 import type { ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
-import { chartColumns } from './chart_columns.js';
+import { useDashQLCore } from '@akohn/dashql-react/platform/core_provider';
+import { chartColumns, newChartSpec } from './chart_columns.js';
 import { ChartSpecBuilder } from './chart_spec_builder.js';
 import { ChartSpecJsonEditor } from './chart_spec_json_editor.js';
-import { encodedFields, inlineSharedEncoding, NEW_CHART_SPEC, type ChartSpec } from './chart_spec_paths.js';
+import { encodedFields, inlineSharedEncoding, type ChartSpec } from './chart_spec_paths.js';
 import * as styles from './chart_builder.module.css';
 
 const IGNORE_OUTSIDE_CLICK = () => {};
@@ -27,9 +28,10 @@ const enum ChartBuilderMode {
     Json = 1,
 }
 
-/// The spec that the user authored, without the `$schema` and the `data` that the compiler adds
-export function authoredChartSpec(visualizeQuery: ResolvedVisualizeQuery | null): ChartSpec {
-    if (visualizeQuery?.renderer !== 'vegalite') return { ...NEW_CHART_SPEC };
+/// The spec that the user authored, without the `$schema` and the `data` that the compiler adds. A script without a chart
+/// starts with the new chart.
+export function authoredChartSpec(visualizeQuery: ResolvedVisualizeQuery | null, newChart: ChartSpec): ChartSpec {
+    if (visualizeQuery?.renderer !== 'vegalite') return newChart;
     const spec: ChartSpec = { ...(visualizeQuery.vegaLiteSpec as unknown as ChartSpec) };
     delete spec.$schema;
     delete spec.data;
@@ -62,8 +64,11 @@ export function ChartBuilderOverlay(props: ChartBuilderOverlayProps): React.Reac
     const dialogRef = React.useRef<HTMLElement | null>(null);
     const [expanded, setExpanded] = React.useState(false);
     const [mode, setMode] = React.useState<ChartBuilderMode>(ChartBuilderMode.Builder);
-    // The overlay owns the spec while it is open, the diff of the script follows it
-    const [spec, setSpec] = React.useState<ChartSpec>(() => authoredChartSpec(props.visualizeQuery));
+    // The overlay owns the spec while it is open, the diff of the script follows it. A new chart starts with the form
+    // that the result suggests.
+    const core = useDashQLCore();
+    const [spec, setSpec] = React.useState<ChartSpec>(() => authoredChartSpec(props.visualizeQuery,
+        newChartSpec(core, props.model?.query.status === QueryExecutionStatus.SUCCEEDED ? props.model.result?.schema ?? null : null)));
     const [problems, setProblems] = React.useState<string[]>([]);
 
     const onChangeRef = React.useRef(props.onChange);

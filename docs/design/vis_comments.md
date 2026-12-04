@@ -215,7 +215,15 @@ row.
 The header of a collapsed card offers the renderers of a query as icons:
 
 - **Table** writes `@vis table`.
-- **Chart** opens the chart builder, which stages its `@vis vegalite` as a diff, like in the feed.
+- **Chart** writes the chart that the columns of the latest result suggest and opens the chart builder, which stages
+  its edits as a diff, like in the feed. The core picks the form from the Vega-Lite types of the columns
+  (`visualize::suggest_vegalite_spec`, `DashQL.suggestVegaLiteSpec`; the app derives the types from Arrow with
+  `vegaLiteTypeOf`), the first rule that matches wins: a temporal and a quantitative column are a line over time, the
+  first quantitative column as y and a series per value of the first categorical column; a categorical and a
+  quantitative column a horizontal bar per category, ranked by `"sort": "-x"` unless the category is ordinal; two
+  quantitative columns the points of the first over the second; anything else, and a card without a result, a bar
+  chart without fields. The chart builder of the feed starts a script without a chart the same way. The spec goes
+  through the same rewrite as any other chart.
 - **Markdown** writes a template from the columns of the latest result, the first column as heading and the others
   in a line below, and opens the editor to adjust it.
 - **KPI** writes `@vis kpi` without args, the card shows the last column of the result.

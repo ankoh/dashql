@@ -20,7 +20,8 @@ import { Deferred } from '@akohn/dashql-react/components/deferred';
 import { Skeleton } from '@akohn/dashql-react/components/skeleton';
 import * as menuStyles from '../../app/action_menu.module.css';
 import { dashboardCardHeight, type DashboardPlacement } from './dashboard_layout.js';
-import { NEW_CHART_SPEC } from '../chart_builder/chart_spec_paths.js';
+import { newChartSpec } from '../chart_builder/chart_columns.js';
+import { useDashQLCore } from '@akohn/dashql-react/platform/core_provider';
 import { markdownTemplate, type DashboardRenderer } from './dashboard_source.js';
 import { OUTDATED_RESULT_CLASS, OutdatedResultIcon, OutdatedResultStrip } from '../persistence/outdated_result.js';
 import * as styles from './dashboard.module.css';
@@ -172,12 +173,12 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
         onResize(scriptKey, width, height, true);
     }, [placementWidth, placementHeight, onResize, scriptKey, collapsed]);
 
-    // The Markdown template starts with the columns of the latest result
+    // The Markdown template starts with the columns of the latest result, a chart with the form that they suggest
     const queryResult = model?.result ?? null;
-    const resultColumns = query?.status === QueryExecutionStatus.SUCCEEDED
-        ? queryResult?.schema.fields.map(field => field.name) ?? []
-        : [];
+    const resultSchema = query?.status === QueryExecutionStatus.SUCCEEDED ? queryResult?.schema ?? null : null;
+    const resultColumns = resultSchema?.fields.map(field => field.name) ?? [];
     const template = markdownTemplate(resultColumns);
+    const core = useDashQLCore();
     // A visualized card shows a query, the tag can be on a statement before the last one
     const visualizable = visualizeQuery != null || script.annotations.lastStatementIsQuery === true;
     const notVisualizable = 'Only a query is visualized';
@@ -206,12 +207,12 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     const rendererDescription = ({ renderer, description }: CardRenderer) => renderer == null ? description
         : !visualizable ? notVisualizable
             : renderer === 'markdown' && template == null ? 'Run the script first' : description;
-    // A chart starts as a bar chart, the board opens its chart builder
+    // A chart starts with the form that the result suggests, the board opens its chart builder
     const switchRenderer = (index: number) => {
         const renderer = CARD_RENDERERS[index].renderer;
         if (renderer === currentRenderer) return;
         if (renderer == null) props.onRemoveVisualization(script.scriptKey);
-        else if (renderer === 'vegalite') props.onVisualize(script.scriptKey, 'vegalite', JSON.stringify(NEW_CHART_SPEC));
+        else if (renderer === 'vegalite') props.onVisualize(script.scriptKey, 'vegalite', JSON.stringify(newChartSpec(core, resultSchema)));
         else if (renderer === 'table') props.onVisualize(script.scriptKey, 'table', '');
         // A KPI card shows the last column of the result, the tag takes the columns once they are known
         else if (renderer === 'kpi') props.onVisualize(script.scriptKey, 'kpi', '');

@@ -1,11 +1,12 @@
 //! The visualize snapshots (tests/snapshots/visualize/*.yaml).
 //!
-//! Renderers other than `markdown`, including `table`, compare the Vega-Lite JSON, a KPI card also its packed spec.
+//! Renderers other than `markdown`, including `table`, compare the Vega-Lite JSON, a KPI card also its packed spec. A
+//! case with `columns` compares the chart that the columns of a result suggest.
 
 use dashql_core::visualize::{compile_markdown_spec, generate_vegalite_spec, pack_kpi_spec};
 use dashql_snapshots::encode::analyzer::{analyze_case, compare_script};
 use dashql_snapshots::encode::visualize::{
-    analyze_scripts, encode_dashboard_spec, encode_kpi_spec, encode_markdown_spec,
+    analyze_scripts, encode_dashboard_spec, encode_kpi_spec, encode_markdown_spec, suggest_snapshot,
 };
 use dashql_snapshots::{compare, load_category, run, Arguments, Failed, Trial, Yaml};
 
@@ -19,7 +20,27 @@ fn expected_text(node: &Yaml) -> String {
     node.as_str().unwrap_or_default().trim_end_matches('\n').to_string()
 }
 
+/// The suggested chart of the columns of a case
+fn run_suggestion_case(node: &Yaml, columns: &[Yaml]) -> Result<(), String> {
+    let columns: Vec<_> = columns
+        .iter()
+        .map(|column| {
+            let text = |key: &str| column[key].as_str().unwrap_or_default().to_string();
+            (text("name"), text("type"))
+        })
+        .collect();
+    let suggestion = suggest_snapshot(&columns);
+    let expected = expected_text(&node["suggestion"]);
+    if suggestion != expected {
+        return Err(format!("suggestion differs\nexpected:\n{expected}\nactual:\n{suggestion}"));
+    }
+    Ok(())
+}
+
 fn run_case(node: &Yaml) -> Result<(), String> {
+    if let Some(columns) = node["columns"].as_vec() {
+        return run_suggestion_case(node, columns);
+    }
     let catalog_input = node["catalog"]["script"]["input"].as_str().map(trim);
     let script_input = node["script"]["input"].as_str().map(trim).unwrap_or_default();
     // The snapshot shows the analysis of the catalog script, like the analyzer snapshots

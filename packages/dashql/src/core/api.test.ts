@@ -118,6 +118,14 @@ describe('DashQL @vis tags', () => {
         session.destroy();
         catalog.destroy();
     });
+
+    it('suggests the chart of the columns of a result', () => {
+        expect(dql!.suggestVegaLiteSpec([{ name: 'day', type: 'temporal' }, { name: 'revenue', type: 'quantitative' }])).toEqual({
+            mark: 'line',
+            encoding: { x: { field: 'day', type: 'temporal' }, y: { field: 'revenue', type: 'quantitative' } },
+        });
+        expect(dql!.suggestVegaLiteSpec([])).toEqual({ mark: 'bar' });
+    });
 });
 
 describe('DashQL script sessions', () => {

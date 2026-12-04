@@ -1,0 +1,128 @@
+visualize-snapshots:
+
+  - name: suggest_time_series
+    columns:
+      - {name: day, type: temporal}
+      - {name: region, type: nominal}
+      - {name: revenue, type: quantitative}
+      - {name: cost, type: quantitative}
+    suggestion: |-
+      {
+        "mark": "line",
+        "encoding": {
+          "x": {
+            "field": "day",
+            "type": "temporal"
+          },
+          "y": {
+            "field": "revenue",
+            "type": "quantitative"
+          },
+          "color": {
+            "field": "region",
+            "type": "nominal"
+          }
+        }
+      }
+
+  - name: suggest_time_series_single
+    columns:
+      - {name: revenue, type: quantitative}
+      - {name: day, type: temporal}
+    suggestion: |-
+      {
+        "mark": "line",
+        "encoding": {
+          "x": {
+            "field": "day",
+            "type": "temporal"
+          },
+          "y": {
+            "field": "revenue",
+            "type": "quantitative"
+          }
+        }
+      }
+
+  - name: suggest_ranked_bars
+    columns:
+      - {name: region, type: nominal}
+      - {name: revenue, type: quantitative}
+    suggestion: |-
+      {
+        "mark": "bar",
+        "encoding": {
+          "y": {
+            "field": "region",
+            "type": "nominal",
+            "sort": "-x"
+          },
+          "x": {
+            "field": "revenue",
+            "type": "quantitative"
+          }
+        }
+      }
+
+  - name: suggest_ranked_bars_ordinal
+    columns:
+      - {name: revenue, type: quantitative}
+      - {name: size, type: ordinal}
+    suggestion: |-
+      {
+        "mark": "bar",
+        "encoding": {
+          "y": {
+            "field": "size",
+            "type": "ordinal"
+          },
+          "x": {
+            "field": "revenue",
+            "type": "quantitative"
+          }
+        }
+      }
+
+  - name: suggest_points
+    columns:
+      - {name: price, type: quantitative}
+      - {name: quantity, type: quantitative}
+      - {name: discount, type: quantitative}
+    suggestion: |-
+      {
+        "mark": "point",
+        "encoding": {
+          "x": {
+            "field": "price",
+            "type": "quantitative"
+          },
+          "y": {
+            "field": "quantity",
+            "type": "quantitative"
+          }
+        }
+      }
+
+  - name: suggest_one_value
+    columns:
+      - {name: total, type: quantitative}
+    suggestion: |-
+      {
+        "mark": "bar"
+      }
+
+  - name: suggest_no_value
+    columns:
+      - {name: day, type: temporal}
+      - {name: region, type: nominal}
+    suggestion: |-
+      {
+        "mark": "bar"
+      }
+
+  - name: suggest_no_columns
+    columns: []
+    suggestion: |-
+      {
+        "mark": "bar"
+      }

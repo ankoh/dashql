@@ -4,7 +4,7 @@ use super::{plain, Map};
 use crate::ryml::Node;
 use dashql_buffers::visualization::{KpiSpecT, MarkdownNodeType};
 use dashql_core::analyzer::{AnalyzedScript, DashboardSpec};
-use dashql_core::visualize::{MarkdownDocument, MarkdownNode};
+use dashql_core::visualize::{suggest_vegalite_spec, ChartColumn, MarkdownDocument, MarkdownNode};
 
 /// Analyze a script of a visualize snapshot case: the catalog script (if any) is analyzed and loaded
 /// into the connection layer, then the main script is analyzed
@@ -137,4 +137,10 @@ pub fn encode_kpi_spec(spec: &KpiSpecT) -> Node {
         map.quoted("format", format);
     }
     map.into_node()
+}
+
+/// The suggested Vega-Lite spec of the columns of a result, as pretty JSON. A column is its name and Vega-Lite type.
+pub fn suggest_snapshot(columns: &[(String, String)]) -> String {
+    let columns: Vec<_> = columns.iter().map(|(name, vegalite_type)| ChartColumn { name, vegalite_type }).collect();
+    serde_json::to_string_pretty(&suggest_vegalite_spec(&columns)).unwrap_or_default()
 }

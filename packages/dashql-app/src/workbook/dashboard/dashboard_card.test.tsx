@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as arrow from 'apache-arrow';
 import { DndContext } from '@dnd-kit/core';
 import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
@@ -247,20 +248,26 @@ describe('DashboardCard', () => {
         const button = (id: string) => container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
 
         // A table offers the chart and Markdown, the selected renderer does nothing
-        const result = { schema: { fields: [{ name: 'region' }, { name: 'revenue' }] } };
-        render(tableScript, { queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) });
+        const result = new arrow.Schema([new arrow.Field('region', new arrow.Utf8()), new arrow.Field('revenue', new arrow.Float64())]);
+        render(tableScript, { queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf({ schema: result } as never) });
         expect(button('dashboard-card-chart-builder')).toBeNull();
         act(() => button('dashboard-card-renderer-table')!.click());
         expect(onVisualize).not.toHaveBeenCalled();
+        // A chart takes the form that the columns of the result suggest, a value per region are ranked bars
         act(() => button('dashboard-card-renderer-chart')!.click());
-        expect(onVisualize).toHaveBeenCalledWith(1, 'vegalite', JSON.stringify(NEW_CHART_SPEC));
+        expect(onVisualize).toHaveBeenCalledWith(1, 'vegalite', JSON.stringify({
+            mark: 'bar',
+            encoding: { y: { field: 'region', type: 'nominal', sort: '-x' }, x: { field: 'revenue', type: 'quantitative' } },
+        }));
         expect(onOpenChart).not.toHaveBeenCalled();
         act(() => button('dashboard-card-renderer-markdown')!.click());
         expect(onVisualize).toHaveBeenCalledWith(1, 'markdown', markdownTemplate(['region', 'revenue']));
 
-        // Markdown needs a result for its template
+        // Markdown needs a result for its template, a chart without one starts as a bar chart
         render(tableScript, null);
         expect(button('dashboard-card-renderer-markdown')!.disabled).toBe(true);
+        act(() => button('dashboard-card-renderer-chart')!.click());
+        expect(onVisualize).toHaveBeenLastCalledWith(1, 'vegalite', JSON.stringify(NEW_CHART_SPEC));
 
         // A chart switches to a table and opens its chart builder
         onOpenChart.mockReset();
@@ -391,8 +398,12 @@ describe('DashboardCard', () => {
         });
 
         it('collapses to its header with the renderers and an editor', () => {
-            const result = { schema: { fields: [{ name: 'region' }, { name: 'revenue' }, { name: 'year' }] } };
-            renderCollapsed(plainScript, { queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) });
+            const result = new arrow.Schema([
+                new arrow.Field('region', new arrow.Utf8()),
+                new arrow.Field('revenue', new arrow.Float64()),
+                new arrow.Field('year', new arrow.DateDay()),
+            ]);
+            renderCollapsed(plainScript, { queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf({ schema: result } as never) });
             expect(container.querySelector('[data-testid="output"]')).toBeNull();
             // An offline card does not run
             expect(button('dashboard-card-run').disabled).toBe(true);
@@ -404,8 +415,16 @@ describe('DashboardCard', () => {
             expect(callbacks.onVisualize).toHaveBeenCalledWith(1, 'table', '');
             act(() => button('dashboard-card-renderer-markdown').click());
             expect(callbacks.onVisualize).toHaveBeenCalledWith(1, 'markdown', markdownTemplate(['region', 'revenue', 'year']));
+            // A value over time is a line, a series per region
             act(() => button('dashboard-card-renderer-chart').click());
-            expect(callbacks.onVisualize).toHaveBeenCalledWith(1, 'vegalite', JSON.stringify(NEW_CHART_SPEC));
+            expect(callbacks.onVisualize).toHaveBeenCalledWith(1, 'vegalite', JSON.stringify({
+                mark: 'line',
+                encoding: {
+                    x: { field: 'year', type: 'temporal' },
+                    y: { field: 'revenue', type: 'quantitative' },
+                    color: { field: 'region', type: 'nominal' },
+                },
+            }));
             // A KPI card starts with the defaults of its tag
             act(() => button('dashboard-card-renderer-kpi').click());
             expect(callbacks.onVisualize).toHaveBeenCalledWith(1, 'kpi', '');

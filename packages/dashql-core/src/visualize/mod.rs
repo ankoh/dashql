@@ -4,16 +4,19 @@
 //! - `markdown`: the Markdown row template compiled into a document tree, parsed with
 //!   pulldown-cmark
 //! - `pack_kpi_spec`: the columns, the delta, the chart, the base, the better direction and the format of a KPI card
+//! - `suggest_vegalite_spec`: the Vega-Lite spec of a new chart, its form follows the types of the columns of a result
 //!
 //! The functions are pure, callers cache the results.
 
 mod markdown;
+mod suggest;
 mod vegalite_generator;
 
 pub(crate) use markdown::markdown_placeholders;
 pub use markdown::{
     compile_markdown_spec, compile_markdown_template, compile_markdown_text, MarkdownDocument, MarkdownNode,
 };
+pub use suggest::{suggest_vegalite_spec, ChartColumn};
 pub use vegalite_generator::generate_vegalite_spec;
 
 use crate::analyzer::{AnalyzedScript, KpiSpec, VisualizationSpec};

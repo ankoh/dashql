@@ -1,6 +1,7 @@
 import * as arrow from 'apache-arrow';
+import type * as dashql from '@akohn/dashql';
 
-import type { FieldType } from './chart_spec_paths.js';
+import { NEW_CHART_SPEC, type ChartSpec, type FieldType } from './chart_spec_paths.js';
 
 /// A column of the query result that the builder can encode
 export interface ChartColumn {
@@ -59,4 +60,11 @@ export function chartColumns(schema: arrow.Schema | null, encodedFields: readonl
         if (!names.has(name)) columns.push({ name, type: 'nominal', missing: true });
     }
     return columns;
+}
+
+/// The spec of a new chart: the form that the core suggests for the columns of a result, e.g. a line over time or ranked
+/// bars. A bar chart without fields without a result or before the core is set up.
+export function newChartSpec(core: dashql.DashQL | null, schema: arrow.Schema | null): ChartSpec {
+    if (core == null || schema == null) return { ...NEW_CHART_SPEC };
+    return core.suggestVegaLiteSpec(schema.fields.map(field => ({ name: field.name, type: vegaLiteTypeOf(field.type) })));
 }
