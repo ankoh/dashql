@@ -148,9 +148,11 @@ of the lower part of the card, from 45% of its height to the bottom, behind the 
 The value stays clear of it, the change at most overlaps its top. The labels of its axes sit inside it: the first and
 the last x in the bottom corners, the smallest and the largest value at the right end of their rules. Dates are as
 short as the span of the axis allows (`Sep 1`, `Jan`, `10:00`). The rules and labels take the grid and label colors
-and sizes of the Vega-Lite config of the app (`chart_config.ts`), and the bars have 4px round ends and square bases at
-zero with 2px gaps like the bars of the charts, so KPI cards and charts read as one family. The header of a KPI card
-shows over it while the card is hovered or focused.
+and sizes of the Vega-Lite config of the app (`chart_config.ts`), the bars have 4px round ends and square bases at zero
+with 2px gaps like the bars of the charts, and the charts write their numbers like the value of a card: the config gives
+every number without a format of its own, in axes, legends, texts and tooltips, the format of `formatKpiNumber`
+(`8,000`, `12.5K`), and a share of a normalized stack is a percentage. So KPI cards and charts read as one family. The
+header of a KPI card shows over it while the card is hovered or focused.
 
 A KPI card is 3 columns wide and 3 rows high, four of them fill a row of the board. A `@board` with a width or a
 height overrides each. The cards sit with the other visualizations, `@board row=0` keeps them on top. The analyzer warns

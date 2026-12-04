@@ -1,7 +1,8 @@
 // What the package reaches, see docs/design/dashql_runtime.md: React, apache-arrow, vitest in the testing helpers,
 // @akohn/dashql, and the few libraries of the components. No import leaves src/ but that of a test that reads a
-// stylesheet of styles/ as text, none reaches an app. The components (src/components) and their helpers (src/dom)
-// show what they are given: they reach neither the hooks nor the runtime of @akohn/dashql, a model only by type.
+// stylesheet of styles/ or of its flavors as text, none reaches an app. The components (src/components) and their
+// helpers (src/dom) show what they are given: they reach neither the hooks nor the runtime of @akohn/dashql, a model
+// only by type.
 // Reads every module of src/ and fails with each import that breaks a rule.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
@@ -43,8 +44,9 @@ for (const module of modules(SRC)) {
         }
         if (path.startsWith('.')) {
             const target = normalize(join(dirname(module), path));
-            // A test may read a stylesheet of the tokens as text, e.g. to compare it with the palettes of src/
-            const readsTokens = /\.test\.tsx?$/.test(name) && /^\.\.\/styles\/[\w-]+\.css\?raw$/.test(relative(SRC, target));
+            // A test may read a stylesheet of the tokens or of a flavor as text, e.g. to compare it with the palettes of
+            // src/
+            const readsTokens = /\.test\.tsx?$/.test(name) && /^\.\.\/styles\/(flavors\/)?[\w-]+\.css\?raw$/.test(relative(SRC, target));
             if (relative(SRC, target).startsWith('..') && !readsTokens) failures.push(`${name}: imports ${path}, which leaves src/`);
         } else if (TESTING.test(path)) {
             if (!name.startsWith('testing/') && !/\.test\.tsx?$/.test(name)) failures.push(`${name}: imports ${path}, only the tests and their helpers may`);

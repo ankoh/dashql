@@ -1,3 +1,5 @@
+import { CHART_FORMAT_FUNCTIONS } from '@akohn/dashql/platform/workbook/chart_config';
+
 /// The modules that render Vega-Lite charts, loaded on first use to keep them out of the startup bundle.
 export interface VegaModules {
     /// Embed a Vega-Lite spec into an element
@@ -15,12 +17,16 @@ let loading: Promise<VegaModules> | null = null;
 /// Load the Vega modules once
 export function loadVega(): Promise<VegaModules> {
     loading ??= Promise.all([import('vega-embed'), import('vega-interpreter')])
-        .then(([embed, interpreter]) => ({
-            embed: embed.default,
-            vega: embed.vega,
-            vegaLite: embed.vegaLite,
-            expressionInterpreter: interpreter.expressionInterpreter,
-        }))
+        .then(([embed, interpreter]) => {
+            // The format types of the numbers of the chart config, functions of the expressions of every view
+            for (const [name, format] of Object.entries(CHART_FORMAT_FUNCTIONS)) embed.vega.expressionFunction(name, format);
+            return {
+                embed: embed.default,
+                vega: embed.vega,
+                vegaLite: embed.vegaLite,
+                expressionInterpreter: interpreter.expressionInterpreter,
+            };
+        })
         .catch(error => {
             loading = null;
             throw error;

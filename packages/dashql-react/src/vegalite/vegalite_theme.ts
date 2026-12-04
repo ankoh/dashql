@@ -12,7 +12,7 @@ export type { ChartColors };
 
 /// The categorical colors of series in the order they are assigned, as chart color tokens of the app.
 /// The tokens default to the base colors in @akohn/dashql-react/styles/tokens.css, flavors override them.
-/// The default order is validated: adjacent colors stay apart for color-blind readers (CVD ΔE >= 16).
+/// Adjacent colors stay apart, also for color-blind readers, `chart_palette.test.ts` checks the theme and the flavors.
 export const CATEGORICAL_COLOR_TOKENS = [
     '--chart_color_1',
     '--chart_color_2',

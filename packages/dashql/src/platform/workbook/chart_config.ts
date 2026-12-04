@@ -3,6 +3,7 @@
 import type { Config, TopLevelSpec } from 'vega-lite';
 
 import { stringifyError } from '../logger/logger.js';
+import { formatKpiNumber } from './kpi_reading.js';
 
 /// The colors of the app that charts use, resolved to values that a renderer understands
 export interface ChartColors {
@@ -26,9 +27,11 @@ export interface ChartColors {
 
 /// The light colors of the theme, the base colors of @akohn/dashql-react/styles/tokens.css. The app resolves the tokens
 /// of its flavor and falls back to these, images of charts take them in both color schemes.
-/// The order of the categorical colors is validated: adjacent colors stay apart for color-blind readers (CVD ΔE >= 16).
+/// Every categorical color has a hue of its own, and the order keeps adjacent colors apart: an OKLab ΔE×100 of at least
+/// 8 under a simulated protanopia, deuteranopia and tritanopia and of at least 15 for normal vision, checked by
+/// `chart_palette.test.ts` of @akohn/dashql-react for the light and the dark colors of the theme and of every flavor.
 export const LIGHT_CHART_COLORS: ChartColors = {
-    categorical: ['#0969da', '#e16f24', '#8250df', '#1a7f37', '#e85aad', '#bf8700', '#54aeff', '#953800'],
+    categorical: ['#0969da', '#e16f24', '#8250df', '#1a7f37', '#e85aad', '#bf8700', '#04a3aa', '#953800'],
     primary: '#0969da',
     critical: '#cf222e',
     grid: '#eaeef2',
@@ -38,21 +41,52 @@ export const LIGHT_CHART_COLORS: ChartColors = {
     surface: '#ffffff',
 };
 
+/// The opacity of the fill of areas below their line
+const AREA_FILL_OPACITY = 0.15;
+
 /// The fallback fonts of charts behind the font of the app
 export const CHART_FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
-/// The Vega-Lite config of all charts of the app: recessive axes and grids, thin marks, square bars
+/// The format types of the numbers of charts, the functions of Vega expressions that the callers register with
+/// `vega.expressionFunction` before they parse a chart. Numbers read like the value of a KPI card: in full below ten
+/// thousand, compact from it on (`12.5K`, `1.24M`). Shares of a normalized stack are percentages.
+const CHART_NUMBER_FORMAT = 'dashqlNumber';
+const CHART_SHARE_FORMAT = 'dashqlShare';
+
+const SHARE_FORMAT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+
+/// A value of a chart in a format, a missing value stays undefined, e.g. a series that a crosshair finds no value of,
+/// the tooltip then leaves it out
+function formatChartValue(format: (value: number) => string): (value: unknown) => string | undefined {
+    return value => value == null ? undefined : typeof value === 'number' && Number.isFinite(value) ? format(value) : String(value);
+}
+
+/// The functions of the format types by their names
+export const CHART_FORMAT_FUNCTIONS: Record<string, (value: unknown) => string | undefined> = {
+    [CHART_NUMBER_FORMAT]: formatChartValue(formatKpiNumber),
+    [CHART_SHARE_FORMAT]: formatChartValue(value => SHARE_FORMAT.format(value)),
+};
+
+/// The Vega-Lite config of all charts of the app: recessive axes and grids, thin marks, bars with a rounded data end,
+/// areas as a wash under their line, the numbers of KPI cards
 export function createChartConfig(colors: ChartColors, font: string): Config {
     return {
         background: 'transparent',
         font,
         padding: 0,
+        // A number without a format of its own, in an axis, a legend, a text or a tooltip
+        customFormatTypes: true,
+        numberFormatType: CHART_NUMBER_FORMAT,
+        normalizedNumberFormatType: CHART_SHARE_FORMAT,
         view: { stroke: null },
         range: { category: colors.categorical },
+        // Air between the bars of a band, Vega-Lite can't cap the width of a bar
+        scale: { barBandPaddingInner: 0.3 },
         mark: { color: colors.primary },
-        bar: { cornerRadius: 0, binSpacing: 1, continuousBandSize: 2 },
+        // The data end of a bar is rounded, the baseline square; the bars of a histogram keep a 1px gap
+        bar: { cornerRadiusEnd: 4, binSpacing: 1, continuousBandSize: 2 },
         line: { strokeWidth: 2, strokeCap: 'round', strokeJoin: 'round' },
-        area: { line: false },
+        area: { line: true, fillOpacity: AREA_FILL_OPACITY },
         point: { filled: true, size: 50, stroke: colors.surface, strokeWidth: 2, opacity: 1 },
         rule: { color: colors.title, strokeWidth: 1 },
         tick: { thickness: 2 },
@@ -153,6 +187,90 @@ export function withViewEncodings<T>(spec: T): T {
         if (view !== spec.spec) set('spec', view);
     }
     return (out ?? spec) as T;
+}
+
+/// The name of the param of the crosshair, with a suffix if the spec has a param of that name
+const CROSSHAIR_PARAM = '__dashql_crosshair';
+/// The most series that the readout of a crosshair lists
+export const CROSSHAIR_MAX_SERIES = 12;
+/// The channels of a view that gets a crosshair, any other channel draws something the readout can't list
+const CROSSHAIR_CHANNELS = new Set(['x', 'y', 'color', 'tooltip']);
+
+/// The field of a channel that a crosshair can read: a field without an aggregate, a bin or a time unit
+function plainField(channel: unknown, types: readonly string[]): string | null {
+    if (!isObject(channel) || typeof channel.field !== 'string' || !types.includes(channel.type as string)) return null;
+    if (channel.aggregate != null || channel.bin != null || channel.timeUnit != null) return null;
+    return channel.field;
+}
+
+/// A value of a column as a field name of Vega-Lite, which reads dots and brackets as nested fields
+function escapeField(name: string): string {
+    return name.replace(/[.[\]\\]/g, '\\$&');
+}
+
+/// Give a line or an area over a temporal or quantitative x a crosshair: a rule at the x nearest to the pointer and one
+/// tooltip that lists every series at that x.
+///
+/// The view becomes the first layer of the spec with its mark, encoding and selections, the rule the second. The rule
+/// pivots the rows to one row per x with a column per series, the series are the values of the color field in the
+/// rows. The data, the transforms and the other params of the spec stay on top, so they hold for both layers, the
+/// cross filter of the app among them. Only the charts of the app get a crosshair, never the script or chart images.
+///
+/// Returns the spec itself for any other spec: composed views, other marks, aggregated, binned or time unit fields,
+/// more channels than x, y and color, or more than `CROSSHAIR_MAX_SERIES` series.
+export function withCrosshair<T>(spec: T, rows: readonly Record<string, unknown>[]): T {
+    if (!isObject(spec) || !isObject(spec.encoding)) return spec;
+    const mark = isObject(spec.mark) ? spec.mark.type : spec.mark;
+    if (mark !== 'line' && mark !== 'area') return spec;
+    const encoding = spec.encoding;
+    if (Object.keys(encoding).some(channel => !CROSSHAIR_CHANNELS.has(channel))) return spec;
+    const x = plainField(encoding.x, ['temporal', 'quantitative']);
+    const y = plainField(encoding.y, ['quantitative']);
+    if (x == null || y == null || !isObject(encoding.x)) return spec;
+    // A color without a field is one series
+    const color = isObject(encoding.color) && 'field' in encoding.color ? plainField(encoding.color, ['nominal', 'ordinal']) : null;
+    if (isObject(encoding.color) && 'field' in encoding.color && color == null) return spec;
+
+    // The readout names x and a single series like their axes
+    const readX = { field: x, type: encoding.x.type, ...(encoding.x.title != null ? { title: encoding.x.title } : {}) };
+    let readout: Record<string, unknown>[];
+    let transform: Record<string, unknown>[] = [];
+    if (color == null) {
+        const title = isObject(encoding.y) ? encoding.y.title : null;
+        readout = [readX, { field: y, type: 'quantitative', ...(title != null ? { title } : {}) }];
+    } else {
+        // The pivot names its columns after the values of the color field
+        const series = new Set<string>();
+        for (const row of rows) {
+            series.add(String(row[color]));
+            if (series.size > CROSSHAIR_MAX_SERIES) return spec;
+        }
+        transform = [{ pivot: color, value: y, groupby: [x] }];
+        readout = [readX, ...[...series].map(name => ({ field: escapeField(name), type: 'quantitative', title: name }))];
+    }
+
+    const params = Array.isArray(spec.params) ? spec.params as unknown[] : [];
+    const names = new Set(params.map(param => isObject(param) ? param.name : null));
+    let name = CROSSHAIR_PARAM;
+    for (let suffix = 2; names.has(name); ++suffix) name = `${CROSSHAIR_PARAM}_${suffix}`;
+    // The selections belong to the view, the variables stay on top
+    const selections = params.filter(param => isObject(param) && param.select != null);
+    const variables = params.filter(param => !(isObject(param) && param.select != null));
+
+    const { mark: _mark, encoding: _encoding, params: _params, ...top } = spec;
+    const view: Record<string, unknown> = { mark: spec.mark, encoding };
+    if (selections.length > 0) view.params = selections;
+    const rule = {
+        transform,
+        mark: { type: 'rule', strokeWidth: 1 },
+        encoding: {
+            x: encoding.x,
+            opacity: { condition: { param: name, empty: false, value: 1 }, value: 0 },
+            tooltip: readout,
+        },
+        params: [{ name, select: { type: 'point', fields: [x], nearest: true, on: 'pointermove', clear: 'pointerout' } }],
+    };
+    return { ...top, ...(variables.length > 0 ? { params: variables } : {}), layer: [view, rule] } as T;
 }
 
 /// The keys of a spec that set the size of a chart, DashQL fits every chart to its card

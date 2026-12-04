@@ -6,7 +6,7 @@ import * as styles from './vegalite_view.module.css';
 import { loadVega } from '../vegalite/vegalite_loader.js';
 import { arrowTableToRows, CHART_ROWS } from '../vegalite/vegalite_rows.js';
 import { type ChartColors, createEmbedOptions, createVegaLiteConfig, resolveChartColors, withoutWindowResize } from '../vegalite/vegalite_theme.js';
-import { withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
+import { withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
 import { useColorScheme } from '../theme/color_scheme.js';
 import { useBrand } from '../brand/brand.js';
 import type { QueryModel } from '../models/query_model.js';
@@ -197,7 +197,8 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
         let disposed = false;
         let finalizeView: (() => void) | null = null;
         let stableScaleDomains: VegaStableScaleDomain[] = [];
-        const runtimeSpec = { ...withViewEncodings(crossFilterBinding.spec) } as TopLevelSpec & {
+        // A line or an area over time gets a crosshair with the values of every series at the x of the pointer
+        const runtimeSpec = { ...withViewEncodings(withCrosshair(crossFilterBinding.spec, rows)) } as TopLevelSpec & {
             width?: unknown;
             height?: unknown;
             autosize?: unknown;

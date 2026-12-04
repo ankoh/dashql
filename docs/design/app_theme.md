@@ -51,7 +51,7 @@ deliberately, with a role that other stylesheets can share. The groups:
 | Chrome | `--chrome_bg`, `--chrome_bg_80`, `--chrome_bg_100`, `--chrome_bg_active`, `--background` | The always dark top bar, rail and backdrop |
 | Stage | `--stage_background` and its parts | The backdrop of pages with a lot of empty space |
 | Shell | `--shell_bg`, `--shell_header_bg`, `--shell_divider`, `--shell_edge`, `--shell_hover`, `--shell_focus`, `--shell_fg`, `--shell_fg_muted`, `--shell_fg_subtle`, `--shell_cursor` | The shell on the dark backdrop, the same in both schemes |
-| Charts | `--chart_color_1..8` | Categorical series, the first one is a single series |
+| Charts | `--chart_color_1..8` | Categorical series, the first one is a single series, see Chart colors |
 | Code | `--code_*` | The editors and code views, the Xcode palettes of `packages/dashql-react/src/theme/xcode_palettes.json` |
 | Agent | `--agent_gradient_1..3`, `--agent_accent`, `--agent_accent_text`, `--agent_fg` | The agent, Wobble and its question |
 
@@ -62,6 +62,23 @@ controls show the keyboard focus like their hover, if at all, e.g. the rows of t
 
 Translucent derivations of a token are fine where no token fits, e.g. `color-mix(in srgb, var(--color_success_fg) 18%,
 transparent)` for the inserted statements of a diff.
+
+## Chart colors
+
+The eight categorical colors of charts have a hue each: blue, orange, purple, green, pink, yellow, teal and brown. The
+teal of `--chart_color_7` is a literal of the theme, no ramp of the palette has it. Stacks, bars and lines only put a
+series next to the one after it, so the order keeps adjacent colors apart, measured as the distance in OKLab ×100
+(ΔE): at least 8 under the simulations of protanopia, deuteranopia and tritanopia of Machado, Oliveira and Fernandes
+(2009) at severity 1.0, at least 15 for normal vision, and every color at least 15 from the card it is drawn on. The
+light colors are measured on the light card, the dark ones on the dark card. `src/vegalite/chart_palette.test.ts` of
+`@akohn/dashql-react` checks the theme and every flavor in both schemes (a new flavor adds itself to the test), and
+that `LIGHT_CHART_COLORS` of `chart_config.ts` in `@akohn/dashql`, the colors of charts outside of the app styles and
+of chart images, are the light colors of the theme. A flavor that overrides a color keeps the order valid: the
+Database.com flavor leads with its Verdigris, so its 7th color is the blue instead of a second teal.
+
+The Vega-Lite config of the charts (`createChartConfig` of `chart_config.ts`) draws thin, quiet marks: bars with a
+rounded data end of 4px and a square baseline, air between the bars of a band, 2px lines, areas as a wash of 15% under
+their line, points with a ring of the surface, and hairline grids without axis lines.
 
 ## Rules for stylesheets
 

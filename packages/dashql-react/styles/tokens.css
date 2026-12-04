@@ -163,14 +163,17 @@
     --agent_fg: light-dark(var(--color_fg_muted), var(--color_fg));
 
     /* Charts: the categorical colors of series in the order they are assigned, the first one is the color of a
-       single series. Flavors override them, adjacent categorical colors must stay apart for color-blind readers. */
+       single series. Every color has a hue of its own, the teal of the 7th is in no ramp of the palette. Adjacent
+       colors stay apart in light and in dark, also for color-blind readers: an OKLab ΔE×100 of at least 8 under a
+       simulated protanopia, deuteranopia and tritanopia, and of at least 15 for normal vision. Flavors override them,
+       src/vegalite/chart_palette.test.ts checks every flavor. */
     --chart_color_1: light-dark(var(--base_color_blue_5), var(--base_color_blue_4));
     --chart_color_2: light-dark(var(--base_color_orange_4), var(--base_color_orange_3));
     --chart_color_3: light-dark(var(--base_color_purple_5), var(--base_color_purple_4));
     --chart_color_4: light-dark(var(--base_color_green_5), var(--base_color_green_3));
-    --chart_color_5: light-dark(var(--base_color_pink_4), var(--base_color_pink_3));
+    --chart_color_5: var(--base_color_pink_4);
     --chart_color_6: light-dark(var(--base_color_yellow_4), var(--base_color_yellow_3));
-    --chart_color_7: light-dark(var(--base_color_blue_3), var(--base_color_blue_2));
+    --chart_color_7: light-dark(#04a3aa, #20acb3);
     --chart_color_8: light-dark(var(--base_color_orange_6), var(--base_color_orange_5));
 
     /* Code: the editor and code views. The syntax colors are the Xcode themes of

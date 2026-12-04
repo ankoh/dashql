@@ -142,6 +142,18 @@ Internal source, dataset, signal, and marker names are allocated dynamically to 
 collisions with authored names and source fields. Runtime updates use the returned names
 rather than relying on Vega-Lite-generated names such as `source_0`.
 
+After the cross filter, `withCrosshair` (`chart_config.ts` of `@akohn/dashql`) gives a
+single line or area over a temporal or quantitative x a crosshair: the authored view
+becomes the first layer with its mark, encoding and selections, and a second layer draws a
+rule at the x nearest to the pointer (a `point` selection with `nearest`, on
+`pointermove`) whose tooltip lists every series at that x. The rule pivots the rows on the
+color field, so the series are the color values of the rows, at most 12. The data, the
+transforms and the variable params, the cross filter among them, stay on top and hold for
+both layers, so the readout shows only selected rows. Its param is named
+`__dashql_crosshair` with a suffix if an authored param has that name. Views with other
+marks, channels, aggregates, bins or time units, and composed views, keep their spec. Only
+the charts of the app get it, chart images don't.
+
 ## Source dataset lifecycle
 
 `VegaLiteView` reads the first rows of the analyzed result with their row numbers from the
