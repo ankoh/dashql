@@ -3,7 +3,7 @@
 //! - `vegalite_generator`: the Vega-Lite JSON of an analyzed visualization
 //! - `markdown`: the Markdown row template compiled into a document tree, parsed with
 //!   pulldown-cmark
-//! - `pack_kpi_spec`: the columns, the delta and the chart of a KPI card
+//! - `pack_kpi_spec`: the columns, the delta, the chart, the base, the better direction and the format of a KPI card
 //!
 //! The functions are pure, callers cache the results.
 
@@ -26,6 +26,9 @@ pub fn pack_kpi_spec(spec: &KpiSpec) -> KpiSpecT {
     out.x_column = spec.x.clone();
     out.delta = spec.delta;
     out.chart = spec.chart;
+    out.base_column = spec.base.clone();
+    out.better = spec.better;
+    out.format = spec.format.clone();
     out
 }
 

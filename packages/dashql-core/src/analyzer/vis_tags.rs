@@ -28,7 +28,7 @@ use crate::vis_args::{scan_args, ArgValue};
 use crate::vis_text::{JsonScanner, JsonSlot, TagText};
 use dashql_buffers::analyzer::AnalyzerErrorType;
 use dashql_buffers::parser::{CommentBlockType, StatementType};
-use dashql_buffers::visualization::{KpiChart, KpiDelta};
+use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiDelta};
 use dashql_parser::comment_blocks::CommentBlock;
 use dashql_parser::span::TextSpan;
 use serde_json::{Map, Value};
@@ -47,7 +47,7 @@ pub(crate) const BOARD_ARGS: [&str; 4] = ["row", "column", "width", "height"];
 /// The args of `@flow`
 pub(crate) const FLOW_ARGS: [&str; 4] = ["x", "y", "width", "height"];
 /// The args of `@vis kpi`
-pub(crate) const KPI_ARGS: [&str; 4] = ["value", "x", "delta", "chart"];
+pub(crate) const KPI_ARGS: [&str; 7] = ["value", "x", "delta", "chart", "base", "better", "format"];
 /// The dashboard grid has 12 columns
 pub(crate) const GRID_COLUMNS: i32 = 12;
 
@@ -231,10 +231,10 @@ impl StatementTags {
         self.board = Some((read_args(state, tag, args, "board", BOARD_ARGS), kind));
     }
 
-    /// Read the args of `@vis kpi`: the columns `value` and `x`, each a name of an output column, the `delta` and the
-    /// `chart`
+    /// Read the args of `@vis kpi`: the columns `value`, `x` and `base`, each a name of an output column, the `delta`,
+    /// the `chart`, the `better` and the `format`
     fn read_kpi(&mut self, state: &mut AnalysisState, tag: &TagText, args: usize, columns: Option<&HashSet<String>>) {
-        let [value, x, delta, chart] = read_arg_values(state, tag, args, "vis kpi", KPI_ARGS);
+        let [value, x, delta, chart, base, better, format] = read_arg_values(state, tag, args, "vis kpi", KPI_ARGS);
         let column = |state: &mut AnalysisState, arg: Option<(ArgValue, TextSpan)>, key: &str| {
             let (value, span) = arg?;
             match value {
@@ -262,9 +262,20 @@ impl StatementTags {
         };
         let value = column(state, value, "value");
         let x = column(state, x, "x");
+        let base = column(state, base, "base");
+        // The base replaces the row of the delta
+        let delta = match (&base, delta) {
+            (Some(_), Some((_, span))) => {
+                warn(state, span, "@vis kpi delta is ignored, base names the base of the change".into());
+                None
+            }
+            (_, delta) => delta,
+        };
         let delta = read_kpi_choice(state, delta, "delta", KpiDelta::ENUM_VALUES, KpiDelta::variant_name);
         let chart = read_kpi_choice(state, chart, "chart", KpiChart::ENUM_VALUES, KpiChart::variant_name);
-        self.kpi = Some(KpiSpec { value, x, delta, chart });
+        let better = read_kpi_choice(state, better, "better", KpiBetter::ENUM_VALUES, KpiBetter::variant_name);
+        let format = read_kpi_format(state, format);
+        self.kpi = Some(KpiSpec { value, x, delta, chart, base, better, format });
     }
 }
 
@@ -294,6 +305,73 @@ fn read_kpi_choice<T: Copy + Default>(
     };
     warn(state, span, message);
     T::default()
+}
+
+/// Read the `format` of `@vis kpi`, a d3-format specifier in single quotes. A specifier that d3-format rejects is
+/// ignored with a warning, the card shows compact numbers.
+fn read_kpi_format(state: &mut AnalysisState, arg: Option<(ArgValue, TextSpan)>) -> Option<String> {
+    let (value, span) = arg?;
+    let message = match value {
+        ArgValue::String(specifier) if is_d3_format_specifier(&specifier) && !specifier.is_empty() => {
+            return Some(specifier)
+        }
+        ArgValue::String(specifier) if !specifier.is_empty() => {
+            format!("invalid d3-format specifier '{specifier}' of @vis kpi format, the card shows compact numbers")
+        }
+        // The scanner reported it
+        ArgValue::Invalid => return None,
+        _ => "@vis kpi format takes a d3-format specifier in single quotes, e.g. '$,.2s' or '.1%'".into(),
+    };
+    warn(state, span, message);
+    None
+}
+
+/// Is a text a specifier of d3-format, `[[fill]align][sign][symbol][0][width][,][.precision][~][type]`? The same
+/// language as the regular expression of `formatSpecifier` of d3-format:
+/// `^(?:(.)?([<>=^]))?([+\-( ])?([$#])?(0)?(\d+)?(,)?(\.\d+)?(~)?([a-z%])?$` with the flag `i`.
+pub(crate) fn is_d3_format_specifier(specifier: &str) -> bool {
+    let is_align = |c: char| matches!(c, '<' | '>' | '=' | '^');
+    // The fill is any UTF-16 code unit but a line terminator, the `.` of JavaScript without the flag `u`
+    let is_fill = |c: char| c.len_utf16() == 1 && !matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}');
+    let mut chars = specifier.chars();
+    let (first, second) = (chars.next(), chars.next());
+    // The regular expression tries a fill with an align first, then an align alone, then neither
+    let after_fill = match (first, second) {
+        (Some(fill), Some(align)) if is_fill(fill) && is_align(align) => Some(fill.len_utf8() + align.len_utf8()),
+        _ => None,
+    };
+    let after_align = first.filter(|&c| is_align(c)).map(char::len_utf8);
+    [after_fill, after_align, Some(0)]
+        .into_iter()
+        .flatten()
+        .any(|at| specifier.get(at..).is_some_and(is_d3_format_rest))
+}
+
+/// The rest of a d3-format specifier after its fill and align: `[sign][symbol][0][width][,][.precision][~][type]`
+fn is_d3_format_rest(rest: &str) -> bool {
+    let mut rest = rest.as_bytes();
+    let mut take = |accept: &dyn Fn(u8) -> bool| match rest.split_first() {
+        Some((&c, tail)) if accept(c) => {
+            rest = tail;
+            true
+        }
+        _ => false,
+    };
+    take(&|c| matches!(c, b'+' | b'-' | b'(' | b' '));
+    take(&|c| matches!(c, b'$' | b'#'));
+    // The zero and the width are digits
+    while take(&|c| c.is_ascii_digit()) {}
+    take(&|c| c == b',');
+    // The precision is a dot with at least one digit
+    if take(&|c| c == b'.') {
+        if !take(&|c| c.is_ascii_digit()) {
+            return false;
+        }
+        while take(&|c| c.is_ascii_digit()) {}
+    }
+    take(&|c| c == b'~');
+    take(&|c| c.is_ascii_alphabetic() || c == b'%');
+    rest.is_empty()
 }
 
 /// The message of a name that is no output column of the statement, a `field` of Vega-Lite or a `column`
@@ -694,5 +772,22 @@ pub(super) fn analyze(state: &mut AnalysisState) {
             vegalite: out.vegalite,
             kpi: out.kpi,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_d3_format_specifier;
+
+    #[test]
+    fn reads_the_specifiers_of_d3_format() {
+        for specifier in
+            ["$,.3~s", ".1%", ",d", "~s", "+.2f", "0>8.2f", "*^10", "<", "x<", "<<", "(,.0f", "05d", ".0", "S"]
+        {
+            assert!(is_d3_format_specifier(specifier), "{specifier}");
+        }
+        for specifier in ["5,6", ".", ".f", "sd", "$$", "%%", "\n>", "1.2.3", "€,.2f", "abc"] {
+            assert!(!is_d3_format_specifier(specifier), "{specifier}");
+        }
     }
 }

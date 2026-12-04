@@ -1369,3 +1369,99 @@ analyzer-snapshots:
       caption:
         statement-id: 0
         title: Orders
+
+  - name: vis_tag_kpi_base_better_format
+    script:
+      input: |
+        /**
+         * Revenue
+         * Last 7 days
+         *
+         * @vis kpi value=revenue x=day base="last week" better=down format='$,.3~s'
+         */
+        select 1 as day, 2 as revenue, 3 as "last week";
+      catalog-id: 1
+      errors: []
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, text: "1"}
+        - {id: 1, type: literal/integer, is-const: true, text: "2"}
+        - {id: 2, type: literal/integer, is-const: true, text: "3"}
+      constants:
+        - {expression: 0, text: "1"}
+        - {expression: 1, text: "2"}
+        - {expression: 2, text: "3"}
+      name-scopes:
+        - scope-id: 0
+          columns:
+            - {name: day, expression: 0}
+            - {name: revenue, expression: 1}
+            - {name: last week, expression: 2}
+          text: "select 1 a..last week\""
+      visualizations:
+        - statement-id: 0
+          source: "select 1 a..last week\""
+          renderer: kpi
+          dashboard:
+            width: 3
+            height: 3
+          kpi:
+            value: revenue
+            x: day
+            delta: previous
+            base: last week
+            better: down
+            format: "$,.3~s"
+      caption:
+        statement-id: 0
+        title: Revenue
+        subtitle: Last 7 days
+
+  - name: vis_tag_kpi_base_warnings
+    script:
+      input: |
+        /* @vis kpi base=prior delta=first better=sideways format='%%' */
+        select 1 as a;
+        /* @vis kpi base='a' better='up' format=s */
+        select 1 as a;
+      catalog-id: 1
+      errors:
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "prior", the statement has the columns a', text: "base=prior"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi delta is ignored, base names the base of the change', text: "delta=first"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi better "sideways", expected up, down', text: "better=sideways"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid d3-format specifier ''%%'' of @vis kpi format, the card shows compact numbers', text: "format='%%'"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi base takes a column name, a name with spaces in double quotes', text: "base='a'"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi better takes up, down', text: "better='up'"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi format takes a d3-format specifier in single quotes, e.g. ''$,.2s'' or ''.1%''', text: "format=s"}
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
+        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
+      constants:
+        - {expression: 0, text: "1"}
+        - {expression: 1, text: "1"}
+      name-scopes:
+        - scope-id: 0
+          columns:
+            - {name: a, expression: 0}
+          text: "select 1 as a"
+        - scope-id: 1
+          columns:
+            - {name: a, expression: 1}
+          text: "select 1 as a"
+      visualizations:
+        - statement-id: 0
+          source: "select 1 as a"
+          renderer: kpi
+          dashboard:
+            width: 3
+            height: 3
+          kpi:
+            delta: previous
+            base: prior
+        - statement-id: 1
+          source: "select 1 as a"
+          renderer: kpi
+          dashboard:
+            width: 3
+            height: 3
+          kpi:
+            delta: previous

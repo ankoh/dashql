@@ -4,7 +4,7 @@ use super::{encode_location_text, object_id_text, Map};
 use crate::ryml::Node;
 use dashql_buffers::algebra::LiteralType;
 use dashql_buffers::parser::{Node as AstNode, SymbolSpan};
-use dashql_buffers::visualization::KpiChart;
+use dashql_buffers::visualization::{KpiBetter, KpiChart};
 use dashql_core::analyzer::*;
 use dashql_core::catalog::{Catalog, ColumnLoc, QualifiedCatalogObjectId, TableDeclaration};
 use dashql_core::touched_relations::touched_relations_of_statement;
@@ -707,6 +707,16 @@ fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
         // The chart is a line unless the tag names another one
         if kpi.chart != KpiChart::LINE {
             out.plain("chart", &kpi.chart.variant_name().unwrap_or("?").to_ascii_lowercase());
+        }
+        if let Some(base) = &kpi.base {
+            out.plain("base", base);
+        }
+        // A rise is good unless the tag says otherwise
+        if kpi.better != KpiBetter::UP {
+            out.plain("better", &kpi.better.variant_name().unwrap_or("?").to_ascii_lowercase());
+        }
+        if let Some(format) = &kpi.format {
+            out.quoted("format", format);
         }
         m.insert("kpi", out.into_node());
     }

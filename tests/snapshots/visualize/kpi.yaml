@@ -17,6 +17,12 @@ visualize-snapshots:
     dashboard:
       width: 3
       height: 3
+    kpi:
+      value: revenue
+      x: day
+      delta: previous
+      chart: line
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -35,6 +41,11 @@ visualize-snapshots:
       row: 0
       width: 6
       height: 3
+    kpi:
+      value: Total Revenue
+      delta: first
+      chart: line
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -51,6 +62,11 @@ visualize-snapshots:
     dashboard:
       width: 3
       height: 3
+    kpi:
+      value: missing
+      delta: previous
+      chart: line
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -86,6 +102,11 @@ visualize-snapshots:
     dashboard:
       width: 3
       height: 3
+    kpi:
+      value: n
+      delta: none
+      chart: line
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -104,6 +125,11 @@ visualize-snapshots:
       column: 9
       width: 3
       height: 3
+    kpi:
+      value: a
+      delta: previous
+      chart: line
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -121,6 +147,10 @@ visualize-snapshots:
     dashboard:
       width: 3
       height: 5
+    kpi:
+      delta: previous
+      chart: line
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -138,6 +168,11 @@ visualize-snapshots:
     dashboard:
       width: 3
       height: 3
+    kpi:
+      value: a
+      delta: none
+      chart: bar
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -156,10 +191,38 @@ visualize-snapshots:
       column: 9
       width: 3
       height: 3
+    kpi:
+      value: a
+      delta: previous
+      chart: line
+      better: up
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
         "data": {
           "$sql": "SELECT 1 AS a"
+        }
+      }
+
+  - name: kpi_base_better_format
+    script:
+      input: |
+        /* @vis kpi value=revenue base="last week" better=down format='.1%' */
+        SELECT 0.25 AS revenue, 0.2 AS "last week";
+    dashboard:
+      width: 3
+      height: 3
+    kpi:
+      value: revenue
+      delta: previous
+      chart: line
+      base: last week
+      better: down
+      format: ".1%"
+    vegalite: |-
+      {
+        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+        "data": {
+          "$sql": "SELECT 0.25 AS revenue, 0.2 AS \"last week\""
         }
       }

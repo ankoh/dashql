@@ -103,6 +103,11 @@ Charts:
      * @board row=0
      */
     select day, sum(amount) as revenue from :orders group by day order by day;
+
+  base= names a column to compare the last value with instead of a row, so the query defines the period, e.g.
+  lag(revenue, 7) over (order by day) as "last week"; the card reads vs last week. better=down colors a fall green,
+  for costs or latency (default up). format='$,.3~s' or '.1%' formats the numbers with a d3-format specifier, the
+  numbers are compact without it.
 - The first line of the comment above the query titles its card on the dashboard and labels a KPI card, the lines
   after it up to an empty line are the subtitle, e.g. the window of a KPI, Last 28 days. Without a comment the card
   shows the name of the script.

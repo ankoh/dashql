@@ -1,6 +1,7 @@
 // What a KPI card shows of a result (`@vis kpi`, see docs/design/vis_comments.md): the card of the app draws it,
 // dashql vis prints it and checks it. It reads every value of the result, so it is TypeScript, not the core.
 import * as arrow from 'apache-arrow';
+import { format as d3Format } from 'd3-format';
 
 import * as buffers from '../../core/buffers.js';
 import { makeArrowValueFormatter } from '../compute/arrow_formatter.js';
@@ -9,6 +10,7 @@ import { Int128 } from '../utils/int128.js';
 type KpiSpec = buffers.visualization.KpiSpecT;
 const KpiDelta = buffers.visualization.KpiDelta;
 const KpiChart = buffers.visualization.KpiChart;
+const KpiBetter = buffers.visualization.KpiBetter;
 
 /// The last rows of a result that a KPI card reads from the compute database: the value, its change and the chart.
 /// dashql vis checks a card with as many, a result with more is no KPI.
@@ -22,6 +24,13 @@ export interface KpiReading {
     value: string | null;
     /// The change of the value against its base, a fraction (0.1 is +10%), null without a base
     change: number | null;
+    /// Is the change good, bad or neither? A rise is good unless `better=down`. Null without a change.
+    tone: KpiTone | null;
+    /// What the change compares with: the name of the `base` column, or the x of the row of the `delta`. Null without
+    /// a change or without an x axis.
+    versus: string | null;
+    /// The base of the change, formatted like the value, null without a change
+    baseValue: string | null;
     /// The chart: a line through its points or a bar per point, null without one
     chart: 'line' | 'bar' | null;
     /// The points of the chart in the unit square, x to the right and y up, empty for fewer than two numbers. A bar
@@ -44,6 +53,9 @@ export interface KpiReading {
     /// The labels of the axes of the chart, null without a chart
     axis: KpiAxis | null;
 }
+
+/// The tone of the change of a KPI card
+export type KpiTone = 'good' | 'bad' | 'neutral';
 
 /// The labels of the axes of the chart of a KPI card, inset into the chart
 export interface KpiAxis {
@@ -140,8 +152,22 @@ export function formatKpiChange(change: number): string {
     return CHANGE_FORMAT.format(change);
 }
 
-/// The row that the value of a card is compared with, the label of the change
+/// The numbers of a card in the d3-format specifier of its `format`, null without one. The analyzer warned about a
+/// specifier that d3-format rejects, the card shows compact numbers then.
+function kpiFormat(spec: KpiSpec): ((value: number) => string) | null {
+    const specifier = readString(spec.format);
+    if (specifier == null || specifier === '') return null;
+    try {
+        return d3Format(specifier);
+    } catch {
+        return null;
+    }
+}
+
+/// What the value of a card is compared with, the label of the change: the `base` column or the row of the `delta`
 export function kpiBase(spec: KpiSpec): string | null {
+    const base = readString(spec.baseColumn);
+    if (base != null) return base;
     switch (spec.delta) {
         case KpiDelta.FIRST:
             return 'the first row';
@@ -160,8 +186,9 @@ export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {
     const indexOf = (name: string | null) => name == null ? -1 : fields.findIndex(field => field.name === name);
     const valueName = readString(spec.valueColumn);
     const xName = readString(spec.xColumn);
+    const baseName = readString(spec.baseColumn);
     const valueIndex = valueName != null ? indexOf(valueName) : fields.length - 1;
-    const empty = { label: valueName ?? '', value: null, change: null, chart: null, points: [], zero: 0, rows, numeric: false, xLabel: xName, ordered: null, axis: null, missingColumn: null };
+    const empty = { label: valueName ?? '', value: null, change: null, tone: null, versus: null, baseValue: null, chart: null, points: [], zero: 0, rows, numeric: false, xLabel: xName, ordered: null, axis: null, missingColumn: null };
     if (valueIndex < 0) {
         return fields.length === 0 ? { ...empty, missing: 'Result has no columns' } : { ...empty, missing: `Result has no column ${valueName}`, missingColumn: valueName };
     }
@@ -169,27 +196,41 @@ export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {
     if (xName != null && xIndex < 0) {
         return { ...empty, missing: `Result has no column ${xName}`, missingColumn: xName };
     }
+    const baseIndex = indexOf(baseName);
+    if (baseName != null && baseIndex < 0) {
+        return { ...empty, missing: `Result has no column ${baseName}`, missingColumn: baseName };
+    }
     const valueField = fields[valueIndex];
     const valueVector = table.getChildAt(valueIndex)!;
     const numbers: (number | null)[] = [];
     for (let row = 0; row < rows; ++row) numbers.push(numberOf(valueField.type, valueVector.get(row), false));
 
-    // The last row is the value, a number large and compact, other values as the table shows them
+    // The last row is the value, a number large in the format of the card or compact, other values as the table
+    // shows them
+    const numberFormat = kpiFormat(spec);
+    const formatNumber = numberFormat ?? formatKpiNumber;
     let value: string | null = null;
     if (rows > 0) {
         const last = numbers[rows - 1];
         const raw = valueVector.get(rows - 1);
-        value = last != null ? formatKpiNumber(last) : raw == null ? null : makeArrowValueFormatter(valueField).format(raw);
+        value = last != null ? formatNumber(last) : raw == null ? null : makeArrowValueFormatter(valueField).format(raw);
     }
 
-    // The change of the last value against the row before it or the first row
+    // The change of the last value against the base column in the last row, or against the row before it or the
+    // first row
     let change: number | null = null;
-    const baseRow = spec.delta === KpiDelta.FIRST ? 0 : spec.delta === KpiDelta.PREVIOUS ? rows - 2 : -1;
-    if (rows >= 2 && baseRow >= 0) {
-        const last = numbers[rows - 1];
-        const base = numbers[baseRow];
-        if (last != null && base != null && base !== 0) change = (last - base) / Math.abs(base);
+    let baseNumber: number | null = null;
+    const baseRow = baseIndex >= 0 ? -1 : spec.delta === KpiDelta.FIRST ? 0 : spec.delta === KpiDelta.PREVIOUS ? rows - 2 : -1;
+    if (baseIndex >= 0 && rows >= 1) {
+        baseNumber = numberOf(fields[baseIndex].type, table.getChildAt(baseIndex)!.get(rows - 1), false);
+    } else if (rows >= 2 && baseRow >= 0) {
+        baseNumber = numbers[baseRow];
     }
+    const lastNumber = rows > 0 ? numbers[rows - 1] : null;
+    if (lastNumber != null && baseNumber != null && baseNumber !== 0) change = (lastNumber - baseNumber) / Math.abs(baseNumber);
+    const rising: KpiTone = spec.better === KpiBetter.DOWN ? 'bad' : 'good';
+    const falling: KpiTone = rising === 'good' ? 'bad' : 'good';
+    const tone = change == null ? null : change > 0 ? rising : change < 0 ? falling : 'neutral';
 
     // The x values of the rows, numbers for a numeric or temporal x axis
     const xField = xIndex >= 0 ? fields[xIndex] : null;
@@ -236,14 +277,17 @@ export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {
             xFirst: xLabel(charted[0]),
             xLast: xLabel(charted[charted.length - 1]),
             xBase: change != null ? xLabel(baseRow) : null,
-            yMin: chart === 'bar' && range[0] === 0 ? null : formatKpiTick(range[0]),
-            yMax: formatKpiTick(range[1]),
+            yMin: chart === 'bar' && range[0] === 0 ? null : (numberFormat ?? formatKpiTick)(range[0]),
+            yMax: (numberFormat ?? formatKpiTick)(range[1]),
         };
     }
     return {
         label: valueField.name,
         value,
         change,
+        tone,
+        versus: change == null ? null : baseName ?? axis?.xBase ?? null,
+        baseValue: change == null || baseNumber == null ? null : formatNumber(baseNumber),
         chart,
         points: chart == null ? [] : normalize(placed, range),
         zero: range[1] > range[0] ? (0 - range[0]) / (range[1] - range[0]) : 0,

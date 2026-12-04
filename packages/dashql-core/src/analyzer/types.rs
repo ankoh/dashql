@@ -9,7 +9,7 @@ use dashql_buffers::analyzer::{AnalyzerErrorSeverity, AnalyzerErrorType};
 use dashql_buffers::parser::{
     AttributeKey, GroupByItemType, IntervalType as IntervalTypeEnum, KnownFunction, Node, NodeType, SymbolSpan,
 };
-use dashql_buffers::visualization::{KpiChart, KpiDelta};
+use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiDelta};
 use dashql_parser::span::TextSpan;
 use std::borrow::Borrow;
 use std::sync::Arc;
@@ -995,6 +995,12 @@ pub struct KpiSpec {
     pub delta: KpiDelta,
     /// The chart behind the value, the `chart`
     pub chart: KpiChart,
+    /// The column of the base of the change in the last row, the `base`. It replaces the row of the `delta`.
+    pub base: Option<String>,
+    /// The direction of a change that is good, the `better`
+    pub better: KpiBetter,
+    /// The d3-format specifier of the numbers of the card, the `format`, None for compact numbers
+    pub format: Option<String>,
 }
 
 /// A visualization specification, built from the `@vis` tags of a query

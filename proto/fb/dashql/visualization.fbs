@@ -5,7 +5,7 @@ table DashboardSpec {
     row: int32 = null;
     column: int32 = null;
     width: int32 = 6;
-    height: int32 = 3;
+    height: int32 = 6;
 }
 
 /// The table renderer has no renderer-specific options yet.
@@ -31,6 +31,14 @@ enum KpiChart: uint8 {
     NONE,
 }
 
+/// The direction of a change of a KPI card that is good, the tone of the change
+enum KpiBetter: uint8 {
+    /// A rise is good, a fall is bad
+    UP,
+    /// A fall is good, a rise is bad
+    DOWN,
+}
+
 /// A KPI card: the value of the last row, large, over a chart of the value across the rows. The columns are the
 /// names of the `@vis kpi` tag, null for the default: the last column of the result is the value, the first one
 /// the x axis if the result has more than one.
@@ -39,4 +47,11 @@ table KpiSpec {
     x_column: string;
     delta: KpiDelta = PREVIOUS;
     chart: KpiChart = LINE;
+    /// The column of the base of the change in the last row, null to compare with a row as `delta` says
+    base_column: string;
+    /// The direction of a change that is good
+    better: KpiBetter = UP;
+    /// A d3-format specifier of the value, of its base and of the labels of the values of the chart, null for the
+    /// compact numbers of the card
+    format: string;
 }

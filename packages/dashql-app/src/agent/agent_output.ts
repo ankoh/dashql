@@ -6,6 +6,7 @@ import type * as core from '@akohn/dashql';
 
 import { formatKpiChange, kpiBase, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
 import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
+import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
 
 /// "1 row", "2 rows"
 export function plural(n: number, word: string): string {
@@ -185,21 +186,22 @@ export function diagnosticsText(name: string, text: string, diagnostics: readonl
     return out;
 }
 
-/// What a KPI card shows, in a line
-export function describeKpi(reading: KpiReading, spec: core.buffers.visualization.KpiSpecT): string {
-    const parts = [`${reading.label} ${reading.value ?? '–'}`];
+/// What a KPI card shows, in a line. The caption of the card labels the value instead of its column.
+export function describeKpi(reading: KpiReading, spec: core.buffers.visualization.KpiSpecT, caption: CardCaption | null = null): string {
+    const label = caption == null ? reading.label : caption.subtitle == null ? caption.title : `${caption.title} (${caption.subtitle})`;
+    const parts = [`${label} ${reading.value ?? '–'}`];
     const base = kpiBase(spec);
-    if (reading.rows < 2) {
-        parts.push(reading.rows === 1 ? 'one row: no change and no chart' : 'no rows');
-        return parts.join(', ');
-    }
     if (reading.change != null) {
         const sign = reading.change > 0 ? '▲ ' : reading.change < 0 ? '▼ ' : '';
-        parts.push(`${sign}${formatKpiChange(reading.change)} against ${base}`);
-    } else if (base == null) {
-        parts.push('no change (delta=none)');
-    } else {
-        parts.push(`no change: ${base} has no number or zero`);
+        const baseValue = reading.baseValue == null ? '' : ` (${reading.baseValue})`;
+        parts.push(`${sign}${formatKpiChange(reading.change)} against ${base}${baseValue}, ${reading.tone}`);
+    }
+    if (reading.rows < 2) {
+        parts.push(reading.rows === 0 ? 'no rows' : reading.change == null ? 'one row: no change and no chart' : 'one row: no chart');
+        return parts.join(', ');
+    }
+    if (reading.change == null) {
+        parts.push(base == null ? 'no change (delta=none)' : `no change: ${base} has no number or zero`);
     }
     if (reading.chart == null) {
         parts.push('no chart (chart=none)');

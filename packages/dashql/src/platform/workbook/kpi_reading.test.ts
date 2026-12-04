@@ -1,6 +1,6 @@
 import * as buffers from '../../core/buffers.js';
 import { tableFromArrays } from '../testing/arrow_fixtures.js';
-import { formatKpiChange, formatKpiNumber, kpiProblems, readKpi } from './kpi_reading.js';
+import { formatKpiChange, formatKpiNumber, kpiBase, kpiProblems, readKpi } from './kpi_reading.js';
 
 const Delta = buffers.visualization.KpiDelta;
 
@@ -95,6 +95,44 @@ describe('the reading of a KPI card', () => {
         const bars = readKpi(table, new buffers.visualization.KpiSpecT(null, null, Delta.PREVIOUS, buffers.visualization.KpiChart.BAR));
         expect(bars.axis).toMatchObject({ yMin: null, yMax: '1K' });
         expect(bars.zero).toBe(0);
+    });
+
+    it('compares with a base column in the last row, tones the change by the better direction', () => {
+        const KpiSpec = buffers.visualization.KpiSpecT;
+        const Better = buffers.visualization.KpiBetter;
+        const Chart = buffers.visualization.KpiChart;
+        const table = tableFromArrays({ day: new Int32Array([1, 2]), revenue: new Float64Array([90, 120]), 'last week': new Float64Array([80, 100]) });
+        // A delta would compare with the row before, the base column of the last row wins
+        const reading = readKpi(table, new KpiSpec('revenue', 'day', Delta.FIRST, Chart.LINE, 'last week'));
+        expect(reading.change).toBeCloseTo(0.2);
+        expect(reading).toMatchObject({ tone: 'good', versus: 'last week', baseValue: '100' });
+        expect(kpiBase(new KpiSpec('revenue', 'day', Delta.FIRST, Chart.LINE, 'last week'))).toBe('last week');
+        // A rise is bad when a fall is better, no change is neutral
+        expect(readKpi(table, new KpiSpec('revenue', 'day', Delta.PREVIOUS, Chart.LINE, 'last week', Better.DOWN)).tone).toBe('bad');
+        expect(readKpi(table, new KpiSpec('revenue', 'day', Delta.PREVIOUS, Chart.LINE, null, Better.DOWN)).tone).toBe('bad');
+        expect(readKpi(tableFromArrays({ n: new Int32Array([5, 4]) }), new KpiSpec(null, null, Delta.PREVIOUS, Chart.LINE, null, Better.DOWN)).tone).toBe('good');
+        expect(readKpi(tableFromArrays({ n: new Int32Array([5, 5]) }), spec()).tone).toBe('neutral');
+        // Without a base column the change compares with the x of its row
+        expect(readKpi(table, spec()).versus).toBe('1');
+        // A single row compares with its base column
+        const single = readKpi(tableFromArrays({ revenue: new Int32Array([30]), prior: new Int32Array([40]) }), new KpiSpec('revenue', null, Delta.PREVIOUS, Chart.LINE, 'prior'));
+        expect(single.change).toBeCloseTo(-0.25);
+        expect(single.tone).toBe('bad');
+        expect(readKpi(table, new KpiSpec('revenue', 'day', Delta.PREVIOUS, Chart.LINE, 'prior')).missing).toBe('Result has no column prior');
+    });
+
+    it('formats the value, the base and the labels of the values in the format of the card', () => {
+        const KpiSpec = buffers.visualization.KpiSpecT;
+        const Better = buffers.visualization.KpiBetter;
+        const Chart = buffers.visualization.KpiChart;
+        const table = tableFromArrays({ day: new Int32Array([1, 2]), rate: new Float64Array([0.0412, 0.0523]), prior: new Float64Array([0.05, 0.05]) });
+        const reading = readKpi(table, new KpiSpec('rate', 'day', Delta.PREVIOUS, Chart.LINE, 'prior', Better.UP, '.1%'));
+        expect(reading).toMatchObject({ value: '5.2%', baseValue: '5.0%' });
+        expect(reading.axis).toMatchObject({ yMin: '4.1%', yMax: '5.2%' });
+        const money = tableFromArrays({ revenue: new Float64Array([1_234_567]) });
+        expect(readKpi(money, new KpiSpec(null, null, Delta.PREVIOUS, Chart.LINE, null, Better.UP, '$,.3~s')).value).toBe('$1.23M');
+        // A specifier that d3-format rejects leaves the numbers compact
+        expect(readKpi(money, new KpiSpec(null, null, Delta.PREVIOUS, Chart.LINE, null, Better.UP, '%%')).value).toBe('1.23M');
     });
 
     it('formats numbers compactly from ten thousand on and changes with their sign', () => {

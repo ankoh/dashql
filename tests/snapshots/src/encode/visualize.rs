@@ -2,7 +2,7 @@
 
 use super::{plain, Map};
 use crate::ryml::Node;
-use dashql_buffers::visualization::MarkdownNodeType;
+use dashql_buffers::visualization::{KpiSpecT, MarkdownNodeType};
 use dashql_core::analyzer::{AnalyzedScript, DashboardSpec};
 use dashql_core::visualize::{MarkdownDocument, MarkdownNode};
 
@@ -114,5 +114,27 @@ pub fn encode_dashboard_spec(spec: &DashboardSpec) -> Node {
     }
     map.int("width", spec.width as i64);
     map.int("height", spec.height as i64);
+    map.into_node()
+}
+
+/// Encode the packed spec of a KPI card, the one that the app reads
+pub fn encode_kpi_spec(spec: &KpiSpecT) -> Node {
+    let mut map = Map::new();
+    let name = |name: Option<&str>| name.unwrap_or("?").to_ascii_lowercase();
+    if let Some(value) = &spec.value_column {
+        map.plain("value", value);
+    }
+    if let Some(x) = &spec.x_column {
+        map.plain("x", x);
+    }
+    map.plain("delta", &name(spec.delta.variant_name()));
+    map.plain("chart", &name(spec.chart.variant_name()));
+    if let Some(base) = &spec.base_column {
+        map.plain("base", base);
+    }
+    map.plain("better", &name(spec.better.variant_name()));
+    if let Some(format) = &spec.format {
+        map.quoted("format", format);
+    }
     map.into_node()
 }

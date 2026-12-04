@@ -3,9 +3,9 @@
 //! - `@` at the start of a comment line completes the tag names.
 //! - `@vis ` completes the kinds, `@board ` and `@flow ` their args, like the `@vis board ` and `@vis flow ` of
 //!   older scripts.
-//! - `@vis kpi ` completes its args, the values of `value=` and `x=` are the output columns of the query, quoted if
-//!   they need it, those of `delta=` its kinds of change and those of `chart=` its charts. The args are read like
-//!   `vis_args` reads them.
+//! - `@vis kpi ` completes its args, the values of `value=`, `x=` and `base=` are the output columns of the query,
+//!   quoted if they need it, those of `delta=` its kinds of change, those of `chart=` its charts and those of
+//!   `better=` the good direction of a change. The args are read like `vis_args` reads them.
 //! - In the JSON of `@vis vegalite`, a tolerant scanner finds the key path at the cursor and whether a
 //!   key or a value follows, also in JSON that is not complete yet. Keys come from a table per path,
 //!   values from the Vega-Lite enums and, for `field`, from the output columns of the query.
@@ -23,7 +23,7 @@ use crate::vis_args::{arg_at, scan_args, ArgCursor};
 use crate::vis_text::{JsonScanner, JsonSlot, JsonTokenKind, PathItem, TagText};
 use dashql_buffers::completion::CandidateTag;
 use dashql_buffers::parser::{CommentBlockType, SymbolSpan};
-use dashql_buffers::visualization::{KpiChart, KpiDelta};
+use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiDelta};
 use dashql_parser::comment_blocks::{CommentBlock, COMMENT_TAGS, COMMENT_TAG_END};
 use dashql_parser::parser::ParsedScript;
 use dashql_parser::span::TextSpan;
@@ -569,9 +569,9 @@ fn complete_vis_tag(completion: &Completion, parsed: &ParsedScript, offset: usiz
         // The args of `@board`, `@flow` and `@vis kpi`
         _ if family != VIS_TAG || kind == "kpi" => {
             let args = match family {
-                BOARD_TAG => BOARD_ARGS,
-                FLOW_TAG => FLOW_ARGS,
-                _ => KPI_ARGS,
+                BOARD_TAG => BOARD_ARGS.as_slice(),
+                FLOW_TAG => FLOW_ARGS.as_slice(),
+                _ => KPI_ARGS.as_slice(),
             };
             let first_line_end = text.iter().position(|&c| c == b'\n').unwrap_or(text.len());
             if at > first_line_end {
@@ -588,13 +588,16 @@ fn complete_vis_tag(completion: &Completion, parsed: &ParsedScript, offset: usiz
                     let typed = text.get(begin..at)?;
                     let mut candidates = Candidates::new(span(begin, end), typed.strip_prefix(b"\"").unwrap_or(typed));
                     match key.as_str() {
-                        "value" | "x" => {
+                        "value" | "x" | "base" => {
                             for column in columns().unwrap_or_default() {
                                 candidates.add(&column, quote_identifier(&column));
                             }
                         }
                         "delta" => candidates.add_all(&kpi_names(KpiDelta::ENUM_VALUES, KpiDelta::variant_name), false),
                         "chart" => candidates.add_all(&kpi_names(KpiChart::ENUM_VALUES, KpiChart::variant_name), false),
+                        "better" => {
+                            candidates.add_all(&kpi_names(KpiBetter::ENUM_VALUES, KpiBetter::variant_name), false)
+                        }
                         _ => return None,
                     }
                     Some(candidates.finish(k))

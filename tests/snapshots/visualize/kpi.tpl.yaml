@@ -107,3 +107,13 @@ visualize-snapshots:
       column: 9
       width: 3
       height: 3
+
+  # The base, the better direction and the format are packed for the app
+  - name: kpi_base_better_format
+    script:
+      input: |
+        /* @vis kpi value=revenue base="last week" better=down format='.1%' */
+        SELECT 0.25 AS revenue, 0.2 AS "last week";
+    dashboard:
+      width: 3
+      height: 3

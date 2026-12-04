@@ -491,7 +491,7 @@ async function visCommand(host: AgentCommandHost, call: AgentCall, reply: AgentR
             problems.push(`⚠ the result has ${resultRows} rows, the KPI card reads only the last ${KPI_CARD_ROWS}: aggregate the query, e.g. by day or week`);
         } else {
             const reading = readKpi(table, tag.kpi);
-            if (reading.missing == null) out += `  KPI card: ${describeKpi(reading, tag.kpi)}\n`;
+            if (reading.missing == null) out += `  KPI card: ${describeKpi(reading, tag.kpi, analyzed.script.annotations.caption ?? null)}\n`;
             problems.push(...kpiProblems(reading, columns ?? []));
         }
     }

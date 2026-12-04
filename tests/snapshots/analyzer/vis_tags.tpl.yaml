@@ -370,3 +370,24 @@ analyzer-snapshots:
         -- Orders
         -- @vis table
         select 1 as n;
+
+  # base names the column of the base of the change, better the good direction, format the numbers of the card
+  - name: vis_tag_kpi_base_better_format
+    script:
+      input: |
+        /**
+         * Revenue
+         * Last 7 days
+         *
+         * @vis kpi value=revenue x=day base="last week" better=down format='$,.3~s'
+         */
+        select 1 as day, 2 as revenue, 3 as "last week";
+
+  # A delta next to a base is ignored, an unknown base column, better or format is a warning
+  - name: vis_tag_kpi_base_warnings
+    script:
+      input: |
+        /* @vis kpi base=prior delta=first better=sideways format='%%' */
+        select 1 as a;
+        /* @vis kpi base='a' better='up' format=s */
+        select 1 as a;

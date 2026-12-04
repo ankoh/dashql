@@ -38,7 +38,7 @@
     stop-opacity: 0;
 }
 
-/* The bars are square like the bars of the charts, the last one, the value of the card, a little stronger */
+/* The bars have round ends like the bars of the charts, the last one, the value of the card, a little stronger */
 .bar {
     fill: color-mix(in srgb, var(--chart_color_1) 13%, transparent);
 }
@@ -115,7 +115,7 @@
     white-space: nowrap;
 }
 
-/* The change is a pill tinted by its direction */
+/* The change is a pill tinted by its tone: whether the change is good, by the `better` of the card */
 .change {
     padding: 1px 6px;
     border-radius: 999px;
@@ -127,12 +127,12 @@
     line-height: 16px;
 }
 
-.change[data-direction="up"] {
+.change[data-tone="good"] {
     color: var(--color_success_fg);
     background: color-mix(in srgb, var(--color_success_fg) 12%, var(--color_bg_card));
 }
 
-.change[data-direction="down"] {
+.change[data-tone="bad"] {
     color: var(--color_danger_fg);
     background: color-mix(in srgb, var(--color_danger_fg) 12%, var(--color_bg_card));
 }

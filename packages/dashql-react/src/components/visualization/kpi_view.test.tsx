@@ -59,8 +59,18 @@ describe('KpiView', () => {
         await render(tableFromArrays({ day: new Int32Array([1, 2]), revenue: new Int32Array([100, 110]) }));
         expect(text('kpi-value')).toBe('110');
         expect(text('kpi-change')).toBe('▲ +10%');
-        expect(container.querySelector('[data-testid="kpi-change"]')!.getAttribute('data-direction')).toBe('up');
+        expect(container.querySelector('[data-testid="kpi-change"]')!.getAttribute('data-tone')).toBe('good');
+        expect(text('kpi-versus')).toBe('vs 1');
         expect(container.querySelector('[data-testid="kpi-chart"]')).not.toBeNull();
+    });
+
+    it('compares with a base column and tones the change by the better direction', async () => {
+        const table = tableFromArrays({ day: new Int32Array([1, 2]), revenue: new Int32Array([100, 110]), 'last week': new Int32Array([0, 100]) });
+        await render(table, new Spec('revenue', 'day', Delta.PREVIOUS, buffers.visualization.KpiChart.BAR, 'last week', buffers.visualization.KpiBetter.DOWN));
+        expect(text('kpi-change')).toBe('▲ +10%');
+        expect(container.querySelector('[data-testid="kpi-change"]')!.getAttribute('data-tone')).toBe('bad');
+        expect(text('kpi-versus')).toBe('vs last week');
+        expect(container.querySelector('[data-testid="kpi-change"]')!.parentElement!.getAttribute('title')).toBe('Change against last week (100)');
     });
 
     it('labels the value with the column or with the caption of the card and its window', async () => {

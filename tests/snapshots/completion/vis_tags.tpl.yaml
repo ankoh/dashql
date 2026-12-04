@@ -361,6 +361,32 @@ completion-snapshots:
         index: 3
     completions:
       limit: 3
+  # The base of the change of a KPI card is a column of the query
+  - name: vis_kpi_base_column
+    catalog: {}
+    editor:
+      input: |
+        /* @vis kpi value=revenue base=la */
+        select 1 as revenue, 2 as "last week"
+    cursor:
+      search:
+        text: '=la'
+        index: 3
+    completions:
+      limit: 3
+  # The good direction of the change of a KPI card
+  - name: vis_kpi_better
+    catalog: {}
+    editor:
+      input: |
+        /* @vis kpi better=d */
+        select 1 as a
+    cursor:
+      search:
+        text: '=d'
+        index: 2
+    completions:
+      limit: 3
   # The kinds of change of a KPI card
   - name: vis_kpi_delta
     catalog: {}

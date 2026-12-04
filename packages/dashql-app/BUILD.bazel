@@ -192,6 +192,7 @@ _vite_web_deps = [
     "//:node_modules/@zip.js/zip.js",
     "//:node_modules/apache-arrow",
     "//:node_modules/d3",
+    "//:node_modules/d3-format",
     "//:node_modules/flatbuffers",
     "//:node_modules/hyperdb-wasm",
     "//:node_modules/immutable",

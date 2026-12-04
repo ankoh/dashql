@@ -33,8 +33,10 @@ const CHART_BOTTOM = 20;
 const LABEL_INSET = 8;
 /// The labels of the right edge keep clear of the resize handle of a card
 const LABEL_INSET_RIGHT = 20;
-/// The gap between the bars, like the bars of the charts of DashQL (`binSpacing` of their Vega-Lite config)
-const BAR_GAP = 1;
+/// The gap between the bars
+const BAR_GAP = 2;
+/// The radius of the corners at the end of a bar, the end away from zero, like the bars of the charts of DashQL
+const BAR_RADIUS = 4;
 
 /// A bar of the chart in pixels
 interface Bar {
@@ -42,6 +44,21 @@ interface Bar {
     y: number;
     width: number;
     height: number;
+    /// Does the bar fall below zero? Its end is at the bottom then.
+    down: boolean;
+}
+
+/// The path of a bar with round corners at its end and square corners at zero
+function barPath(bar: Bar): string {
+    const { x, y, width, height } = bar;
+    const r = Math.min(BAR_RADIUS, width / 2, height);
+    const right = x + width;
+    const bottom = y + height;
+    if (r <= 0) return `M${x},${y}H${right}V${bottom}H${x}Z`;
+    if (bar.down) {
+        return `M${x},${y}H${right}V${bottom - r}A${r},${r} 0 0 1 ${right - r},${bottom}H${x + r}A${r},${r} 0 0 1 ${x},${bottom - r}Z`;
+    }
+    return `M${x},${bottom}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}H${right - r}A${r},${r} 0 0 1 ${right},${y + r}V${bottom}Z`;
 }
 
 /// The chart of a KPI card in pixels across the full width of the card: the line and its area or the bars, the lines
@@ -67,7 +84,7 @@ function layoutChart(reading: KpiReading, width: number, height: number): ChartL
         const base = yOf(reading.zero);
         const bars = points.map(([, y], i) => {
             const end = yOf(y);
-            return { x: i * band, y: Math.min(base, end), width: Math.max(band - gap, 0.5), height: Math.max(Math.abs(end - base), 1) };
+            return { x: i * band, y: Math.min(base, end), width: Math.max(band - gap, 0.5), height: Math.max(Math.abs(end - base), 1), down: end > base };
         });
         return { line: null, area: null, bars, top, bottom };
     }
@@ -99,13 +116,10 @@ function KpiChart(props: { reading: KpiReading; width: number; height: number })
             {layout.area != null && <path d={layout.area} fill={`url(#${gradient})`} />}
             {layout.line != null && <path className={styles.line} d={layout.line} />}
             {layout.bars.map((bar, i) => (
-                <rect
+                <path
                     key={i}
                     className={i === layout.bars.length - 1 ? styles.bar_last : styles.bar}
-                    x={bar.x}
-                    y={bar.y}
-                    width={bar.width}
-                    height={bar.height}
+                    d={barPath(bar)}
                 />
             ))}
             {axis != null && (
@@ -152,9 +166,10 @@ export function KpiView(props: KpiViewProps): React.ReactElement {
     if (reading.missing != null) {
         return <CardPlaceholder message={reading.missing} />;
     }
-    const direction = reading.change == null || reading.change === 0 ? 'flat' : reading.change > 0 ? 'up' : 'down';
+    // The arrow tells the direction, the tone whether the change is good, so the color is not the only sign
+    const arrow = reading.change == null || reading.change === 0 ? '' : reading.change > 0 ? '▲ ' : '▼ ';
     const base = kpiBase(props.spec) ?? 'the previous row';
-    const versus = reading.axis?.xBase;
+    const baseValue = reading.baseValue == null ? '' : ` (${reading.baseValue})`;
     return (
         <div className={styles.root} ref={rootRef} data-testid="kpi-view">
             {size != null && <KpiChart reading={reading} width={size.width} height={size.height} />}
@@ -166,11 +181,11 @@ export function KpiView(props: KpiViewProps): React.ReactElement {
                 </div>
                 <div className={styles.value} data-testid="kpi-value">{reading.value ?? '–'}</div>
                 {reading.change != null && (
-                    <div className={styles.change_row} title={`Change against ${base}`}>
-                        <span className={styles.change} data-direction={direction} data-testid="kpi-change">
-                            {direction === 'up' ? '▲ ' : direction === 'down' ? '▼ ' : ''}{formatKpiChange(reading.change)}
+                    <div className={styles.change_row} title={`Change against ${base}${baseValue}`}>
+                        <span className={styles.change} data-tone={reading.tone} data-testid="kpi-change">
+                            {arrow}{formatKpiChange(reading.change)}
                         </span>
-                        {versus != null && <span className={styles.versus}>vs {versus}</span>}
+                        {reading.versus != null && <span className={styles.versus} data-testid="kpi-versus">vs {reading.versus}</span>}
                     </div>
                 )}
             </div>

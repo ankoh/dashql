@@ -32,7 +32,7 @@ their line, the lines after them are ordinary text.
 |---|---|
 | `@vis vegalite` | A Vega-Lite spec as JSON object, on the same line or the next. The statement is the data, `data` is ignored with a warning. |
 | `@vis markdown` | The row template as Markdown, from right after the kind to the end of the tag. Rendered once per result row, `{{field}}` placeholders take the values of the columns. The card reads the first 100 rows of the result from the compute database, a result with more shows a warning triangle below them (`CappedRows`). |
-| `@vis kpi` | A KPI card as `key=value` args, all optional: the columns `value` and `x`, the change `delta` (`previous`, `first` or `none`) and the `chart` behind the value (`line`, `bar` or `none`). See KPI cards. |
+| `@vis kpi` | A KPI card as `key=value` args, all optional: the columns `value` and `x`, the change `delta` (`previous`, `first` or `none`) or the column `base` of the base of the change, the direction of a good change `better` (`up` or `down`), the d3-format specifier `format` of its numbers and the `chart` behind the value (`line`, `bar` or `none`). See KPI cards. |
 | `@vis table` | Nothing, the result table is the visualization. |
 | `@board` | The dashboard placement as `key=value` args: `row`, `column`, `width` and `height`, all integers. |
 | `@flow` | The placement of the script on the dataflow canvas as `key=value` args: the position `x` and `y`, the width of the box `width` and the height of its chart `height`, all integers. |
@@ -104,6 +104,14 @@ row of the result, its change, and a chart of the value across the rows behind i
  * @vis kpi value=revenue x=day
  */
 SELECT day, sum(revenue) AS revenue FROM sales GROUP BY day ORDER BY day;
+
+/**
+ * Refunds
+ * Last 7 days
+ *
+ * @vis kpi value=refunds x=day base="last week" better=down format='$,.3~s'
+ */
+SELECT day, refunds, lag(refunds, 7) OVER (ORDER BY day) AS "last week" FROM daily_refunds ORDER BY day;
 ```
 
 - `value` is the column of the value, the last column of the result without it. `x` is the column of the x axis of
@@ -112,12 +120,25 @@ SELECT day, sum(revenue) AS revenue FROM sales GROUP BY day ORDER BY day;
 - The value is the one of the last row in the order of the result, so a query orders its rows. A number is written
   compactly from ten thousand on (`1.24M`), any other value as the table shows it.
 - `delta` is the change next to the value, in percent: `previous` (the default) against the row before the last one,
-  `first` against the first row, `none` shows only the value. A base of zero or null shows no change.
+  `first` against the first row, `none` shows only the value. A base of zero or null shows no change. The change
+  names what it compares with, the x of the row of its base (`vs Sep 2`).
+- `base` is the column of the base of the change instead: the change compares the value with the value of that column
+  in the last row, so the query defines the period, e.g. `lag(revenue, 7) OVER (ORDER BY day) AS "last week"`, and
+  the change reads `vs last week`. It also works for a result of one row. A `delta` next to it is a warning and
+  ignored.
+- `better` is the direction of a change that is good: `up` (the default) or `down`, e.g. for costs or latency. The
+  change is green when it is good, red when it is bad and grey when there is none, and its arrow shows the direction,
+  so the color is not the only sign.
+- `format` is a [d3-format](https://d3js.org/d3-format) specifier in single quotes, the language of the formats of
+  Vega-Lite: `format='$,.3~s'` (`$1.23M`), `format='.1%'` (`5.2%`). It formats the value, the base of the change and the
+  labels of the values of the chart. Without it numbers are compact. The analyzer checks the specifier with the grammar
+  of d3-format (`formatSpecifier`), a bad one is a warning and the card shows compact numbers.
 - The chart draws every row with a number as value. An x axis of numbers, dates or timestamps places the rows by their
   value, any other x axis spaces them evenly in the order of the result.
 - `chart` is the chart behind the value: `line` (the default), a line with its area, `bar`, a bar per row from zero
   in the order of the rows with the last bar stronger, or `none`.
-- A result of one row shows only the value, e.g. `SELECT sum(revenue) FROM sales`, a result without rows a dash.
+- A result of one row shows only the value, e.g. `SELECT sum(revenue) FROM sales`, and its change against a `base`
+  column, a result without rows a dash.
 - The card reads the last 1000 rows of the result from the compute database (`KPI_CARD_ROWS`), never the whole result:
   the chart draws those, and `first` compares with the first of them. A result with more rows shows a warning triangle
   in the corner of the card (`CappedRows`), `dashql vis` marks it with ⚠.
@@ -127,20 +148,24 @@ of the lower part of the card, from 45% of its height to the bottom, behind the 
 The value stays clear of it, the change at most overlaps its top. The labels of its axes sit inside it: the first and
 the last x in the bottom corners, the smallest and the largest value at the right end of their rules. Dates are as
 short as the span of the axis allows (`Sep 1`, `Jan`, `10:00`). The rules and labels take the grid and label colors
-and sizes of the Vega-Lite config of the app (`chart_config.ts`), and the bars its square corners and 1px gaps, so KPI
-cards and charts read as one family. The header of a KPI card shows over it while the card is hovered or focused.
+and sizes of the Vega-Lite config of the app (`chart_config.ts`), and the bars have 4px round ends and square bases at
+zero with 2px gaps like the bars of the charts, so KPI cards and charts read as one family. The header of a KPI card
+shows over it while the card is hovered or focused.
 
 A KPI card is 3 columns wide and 3 rows high, four of them fill a row of the board. A `@board` with a width or a
 height overrides each. The cards sit with the other visualizations, `@board row=0` keeps them on top. The analyzer warns
-about an unknown arg, a column that is no output column of the query (unless a `*` hides the columns, like for
-Vega-Lite) and an unknown `delta`, the card shows anyway.
+about an unknown arg, a column of `value`, `x` or `base` that is no output column of the query (unless a `*` hides the
+columns, like for Vega-Lite), an unknown `delta`, `chart` or `better`, a `delta` next to a `base` and a `format` that
+d3-format rejects, the card shows anyway.
 
 The core reads the tag (`KpiSpec` of the analyzer, `KpiSpec` of `visualization.fbs` in the compiled
 visualization) and leaves a column it doesn't name null. `readKpi` of `@akohn/dashql/platform/workbook/kpi_reading`
 picks the columns of the result and reads the card from its rows: the core knows the output columns of a query only
 when no `*` hides them, the result always has them, and the reading goes through every value, so it is TypeScript (see
-Compilation and rendering). The card of `@akohn/dashql-react` (`components/visualization/kpi_view`) draws the reading,
-`dashql vis` prints it for an agent and checks it (`kpiProblems`, see `docs/design/agent_integration.md`).
+Compilation and rendering). It formats every number it shows with the `format` through d3-format, the core only
+checks the specifier, like Vega-Lite formats the values of a chart. The card of `@akohn/dashql-react`
+(`components/visualization/kpi_view`) draws the reading, `dashql vis` prints it for an agent and checks it
+(`kpiProblems`, see `docs/design/agent_integration.md`).
 
 The tag is named after the KPI card of dashboards. `metric` would read well too, but it is the name of a defined
 measure in semantic layers, which a card that shows a column of a query is not.
@@ -322,7 +347,8 @@ the tags are plain comments.
   are always text, there is no unescaped form like in Mustache). A backslash escapes the first brace as
   CommonMark does: `\{{a}}` is the text `{{a}}`, `\\{{a}}` a backslash and the field. Code spans and code
   blocks have no backslash escapes in CommonMark, there `\{{a}}` keeps its backslash.
-- `kpi`: the columns and the delta of the tag (`visualize::pack_kpi_spec`). The app reads the value, the
+- `kpi`: the columns, the delta, the base, the better direction and the format of the tag
+  (`visualize::pack_kpi_spec`). The app reads the value, the
   change and the points of the chart from the result table and draws the chart as an SVG path.
 - `table`: the app renders the result table.
 
@@ -331,9 +357,9 @@ the tags are plain comments.
 Completion works inside comments (`completion_vis.rs`), although the rest of the completion skips them:
 
 - `@` at the start of a comment line completes the tag names, `@vis ` the kinds, `@board `, `@flow ` and
-  `@vis kpi ` the args that are not used yet. The values of `value=` and `x=` of a KPI card are the output
+  `@vis kpi ` the args that are not used yet. The values of `value=`, `x=` and `base=` of a KPI card are the output
   columns of the query, quoted if they need it, also in a quote that is still typed (`value="To`), those of
-  `delta=` its kinds of change.
+  `delta=` its kinds of change, those of `chart=` its charts and those of `better=` `up` and `down`.
 - In the JSON of `vegalite`, a tolerant scanner (`vis_text.rs`) finds the key path at the cursor and whether
   a key or a value follows, also in JSON that is still typed. Keys come from a table per path (spec, mark,
   encoding channels, field definition, scale, axis, legend; nested `layer` and `spec` specs are specs),

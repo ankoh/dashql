@@ -1,10 +1,12 @@
 //! The visualize snapshots (tests/snapshots/visualize/*.yaml).
 //!
-//! Renderers other than `markdown`, including `table`, compare the Vega-Lite JSON.
+//! Renderers other than `markdown`, including `table`, compare the Vega-Lite JSON, a KPI card also its packed spec.
 
-use dashql_core::visualize::{compile_markdown_spec, generate_vegalite_spec};
+use dashql_core::visualize::{compile_markdown_spec, generate_vegalite_spec, pack_kpi_spec};
 use dashql_snapshots::encode::analyzer::{analyze_case, compare_script};
-use dashql_snapshots::encode::visualize::{analyze_scripts, encode_dashboard_spec, encode_markdown_spec};
+use dashql_snapshots::encode::visualize::{
+    analyze_scripts, encode_dashboard_spec, encode_kpi_spec, encode_markdown_spec,
+};
 use dashql_snapshots::{compare, load_category, run, Arguments, Failed, Trial, Yaml};
 
 /// Trim spaces and line breaks at both ends
@@ -31,6 +33,11 @@ fn run_case(node: &Yaml) -> Result<(), String> {
     if !matches!(node["dashboard"], Yaml::BadValue) {
         compare(&node["dashboard"], &encode_dashboard_spec(&spec.dashboard).to_yaml())
             .map_err(|e| format!("dashboard: {e}"))?;
+    }
+
+    // The snapshotter writes the packed spec of a KPI card, a missing one is a stale snapshot
+    if let Some(kpi) = &spec.kpi {
+        compare(&node["kpi"], &encode_kpi_spec(&pack_kpi_spec(kpi)).to_yaml()).map_err(|e| format!("kpi: {e}"))?;
     }
 
     if renderer == Some("markdown") {

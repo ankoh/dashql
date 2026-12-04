@@ -1001,6 +1001,84 @@ completion-snapshots:
           location-qualified: "\"To"
           objects: []
 
+  - name: vis_kpi_base_column
+    catalog: {}
+    editor:
+      input: |
+        /* @vis kpi value=revenue base=la */
+        select 1 as revenue, 2 as "last week"
+      catalog-id: 1
+      errors:
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "la", the statement has the columns last week, revenue', text: "base=la"}
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, text: "1"}
+        - {id: 1, type: literal/integer, is-const: true, text: "2"}
+      constants:
+        - {expression: 0, text: "1"}
+        - {expression: 1, text: "2"}
+      visualizations:
+        - statement-id: 0
+          source: "select 1 a..last week\""
+          renderer: kpi
+          dashboard:
+            width: 3
+            height: 3
+          kpi:
+            value: revenue
+            delta: previous
+            base: la
+    cursor:
+      search:
+        text: '=la'
+        index: 3
+    completions:
+      limit: 3
+      no-target: 1
+      strategy: DEFAULT
+      entries:
+        - value: '"last week"'
+          candidate-tags: [PREFIX_MATCH]
+          location: "la"
+          location-qualified: "la"
+          objects: []
+
+  - name: vis_kpi_better
+    catalog: {}
+    editor:
+      input: |
+        /* @vis kpi better=d */
+        select 1 as a
+      catalog-id: 1
+      errors:
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi better "d", expected up, down', text: "better=d"}
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, text: "1"}
+      constants:
+        - {expression: 0, text: "1"}
+      visualizations:
+        - statement-id: 0
+          source: "select 1 as a"
+          renderer: kpi
+          dashboard:
+            width: 3
+            height: 3
+          kpi:
+            delta: previous
+    cursor:
+      search:
+        text: '=d'
+        index: 2
+    completions:
+      limit: 3
+      no-target: 1
+      strategy: DEFAULT
+      entries:
+        - value: down
+          candidate-tags: [PREFIX_MATCH]
+          location: "d"
+          location-qualified: "d"
+          objects: []
+
   - name: vis_kpi_delta
     catalog: {}
     editor:

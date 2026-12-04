@@ -136,8 +136,10 @@ copy_to_bin(
 _DEPENDENCIES = _GENERATED + [
     "//:node_modules/@akohn/hyperdb-edge",
     "//:node_modules/@bufbuild/protobuf",
+    "//:node_modules/@types/d3-format",
     "//:node_modules/@zip.js/zip.js",
     "//:node_modules/apache-arrow",
+    "//:node_modules/d3-format",
     "//:node_modules/flatbuffers",
     "//:node_modules/hyperdb-wasm",
     "//:node_modules/immutable",
