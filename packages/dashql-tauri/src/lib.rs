@@ -671,7 +671,27 @@ impl Window {
             window = window
                 .title(edition::Edition::current().name())
                 .inner_size(1500.0, 900.0)
-                .background_color(WINDOW_BACKGROUND_LIGHT);
+                .background_color(WINDOW_BACKGROUND_LIGHT)
+                // The page saves files with a link of a blob (`downloadFile` of dashql-react). Without a handler wry
+                // cancels every download, with it the user picks where the file goes. iOS has no such panel yet.
+                .on_download(|_, event| match event {
+                    tauri::webview::DownloadEvent::Requested { destination, .. } => {
+                        match dialogs::pick_download_destination(destination) {
+                            Some(path) => {
+                                *destination = path;
+                                true
+                            }
+                            None => false,
+                        }
+                    }
+                    tauri::webview::DownloadEvent::Finished { url, success, .. } => {
+                        if !success {
+                            eprintln!("[dashql] the download of {url} failed");
+                        }
+                        true
+                    }
+                    _ => true,
+                });
         }
         #[cfg(target_os = "macos")]
         {

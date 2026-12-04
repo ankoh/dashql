@@ -229,6 +229,7 @@ Each member is ported from `packages/dashql-native/src/`, with its tests, into `
 |---|---|---|
 | `fs.*`, folder grants, `claimWorkbookFolder` | `main.ts` `dashql:fs`, `folder_grants.ts`, `atomic_write.ts` | `fs.rs`, the same `<appData>/DashQL/folder-grants.json` |
 | `openDirectory`, `confirm` | the dialogs in `main.ts` | `rfd` |
+| downloads of the page (`<a download>` of a blob, `downloadFile` of dashql-react) | Electron's default: a save dialog | `on_download` of the window with a modal `rfd` save panel; without a handler wry cancels every download. iOS has none yet |
 | `openExternal` (https only) | `main.ts` | `open` |
 | deep links | `deep_link.ts` `DeepLinkQueue` | `RunEvent::Opened`, the same queue, `CFBundleURLTypes` `dashql` |
 | `nativeProxyRequest` | `native_proxy.ts`, a utility process, N-API | a direct call of `proxy_router` |

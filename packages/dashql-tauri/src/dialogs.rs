@@ -1,7 +1,8 @@
-//! The dialogs of the host, `openDirectory` and `confirm` (the dialogs of packages/dashql-native/src/main.ts). macOS
-//! has them through `rfd`; iOS has no folder picker of this kind, its page takes the paths of the web app (phase 5).
+//! The dialogs of the host, `openDirectory`, `confirm` (the dialogs of packages/dashql-native/src/main.ts) and the save
+//! panel of downloads. macOS has them through `rfd`; iOS has no folder picker of this kind, its page takes the paths of
+//! the web app (phase 5).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Ask for a folder, None if the user cancels
 pub async fn pick_folder(title: &str) -> Option<PathBuf> {
@@ -17,6 +18,28 @@ pub async fn pick_folder(title: &str) -> Option<PathBuf> {
     #[cfg(not(target_os = "macos"))]
     {
         let _ = title;
+        None
+    }
+}
+
+/// Ask where to save a download of the page (a `<a download>` link of `downloadFile`), starting at `suggested`, the
+/// file name of the page in the Downloads folder. None if the user cancels. A download handler of WebKit runs on the
+/// main thread and needs the answer before it returns, so the panel is modal; Electron asked the same way.
+pub fn pick_download_destination(suggested: &Path) -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        let mut dialog = rfd::FileDialog::new().set_can_create_directories(true);
+        if let Some(folder) = suggested.parent() {
+            dialog = dialog.set_directory(folder);
+        }
+        if let Some(name) = suggested.file_name() {
+            dialog = dialog.set_file_name(name.to_string_lossy());
+        }
+        dialog.save_file()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = suggested;
         None
     }
 }
