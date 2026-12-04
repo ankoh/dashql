@@ -4,8 +4,11 @@ import type { EditorView } from '@codemirror/view';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { workbookInputControl } from '@akohn/dashql/platform/workbook/workbook_inputs';
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { WorkbookInputCard } from './workbook_input_card.js';
+import { WorkbookInputPresets } from './workbook_input_filter.js';
+import { isTimeControl } from './workbook_input_presets.js';
 import { useApplyWorkbookInput } from './use_apply_workbook_input.js';
 
 import * as styles from './workbook_inputs.module.css';
@@ -39,8 +42,9 @@ interface AnchorBox {
     height: number;
 }
 
-/// The input of a scalar parameter of a script in an overlay below the parameter, the same card as in the strip of the
-/// inputs. The overlay follows the parameter while the feed scrolls and closes once the parameter is out of view.
+/// The input of a scalar parameter of a script in an overlay below the parameter, the same control as in the filter
+/// row, the presets for a time input. The overlay follows the parameter while the feed scrolls and closes once the
+/// parameter is out of view.
 export function WorkbookInputOverlay(props: Props): React.ReactElement | null {
     const { target, containerRef, getScrollElement, onClose } = props;
     const inputs = useWorkbookInputs(props.workbookId);
@@ -120,14 +124,27 @@ export function WorkbookInputOverlay(props: Props): React.ReactElement | null {
                 anchorOffset={6}
                 positionRevision={revision}
             >
-                <div className={styles.overlay} role="dialog" aria-label={`Input :${input.name}`} data-testid="workbook-input-overlay">
-                    <WorkbookInputCard
-                        input={input}
-                        busy={busyInputs.has(input.name)}
-                        literalOf={literalOf}
-                        onCommit={apply}
-                    />
-                </div>
+                {/* A time input shows its presets like in the filter row, the overlay closes once one is picked */}
+                {isTimeControl(workbookInputControl(input.type)) ? (
+                    <div role="dialog" aria-label={`Input :${input.name}`} data-testid="workbook-input-overlay">
+                        <WorkbookInputPresets
+                            input={input}
+                            busy={busyInputs.has(input.name)}
+                            literalOf={literalOf}
+                            onCommit={apply}
+                            onPick={onClose}
+                        />
+                    </div>
+                ) : (
+                    <div className={styles.overlay} role="dialog" aria-label={`Input :${input.name}`} data-testid="workbook-input-overlay">
+                        <WorkbookInputCard
+                            input={input}
+                            busy={busyInputs.has(input.name)}
+                            literalOf={literalOf}
+                            onCommit={apply}
+                        />
+                    </div>
+                )}
             </AnchoredOverlay>
         </>
     );

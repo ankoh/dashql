@@ -10,9 +10,9 @@ The named scalar parameters of the scripts of a workbook are its inputs. `:min` 
 select * from orders where amount > :min and ts > now() - :span;
 ```
 
-are the inputs `min` and `span`. The feed and the dashboard show the inputs as cards at their top, the dataflow draws
-every input as a box with edges to the statements that use it. A changed value runs every script that the change
-affects.
+are the inputs `min` and `span`. The feed and the dashboard show the inputs as one filter row at their top, the time
+inputs first with presets, the dataflow draws every input as a box with edges to the statements that use it. A changed
+value runs every script that the change affects.
 
 ## Inputs
 
@@ -98,36 +98,57 @@ run with what they read, the scripts they scan are served from their stored resu
 A change that no script reads runs nothing. A run that holds the workbook stops, the run of the change starts once the
 workbook is free, with the inputs of every change since. The `run` slice of the workbook names the inputs whose change
 waits (`pendingInputs`) and those whose change waits or runs (`busyInputs`, the inputs of the run that holds the
-workbook and the pending ones): every control of an input, in the strip, the overlay and the dataflow, shows it busy
-from the change until the run that applies it ended.
+workbook and the pending ones): every control of an input, in the filter row, the overlay and the dataflow, shows it
+busy from the change until the run that applies it ended.
 
 ## The App
 
 The runtime collects the inputs of a workbook with the planner (`planner/session_inputs.rs`) in the derived view of the
 workbook, which moves when they change; `readWorkbookInputs` (`workbook/workbook_inputs.ts` of the platform of
-`@akohn/dashql`) reads them. `WorkbookInputCard` shows an
-input: the name, the type and a control that follows the type, a number field, a boolean select, a date or a datetime
-field, a number field with a unit select for an interval, and text otherwise. The control shows the value without its
-SQL, `3` and `day` for `interval '3' day` and `EU` for `'EU'`. The control owns its draft: a typed draft that rests
-for a moment (`WORKBOOK_INPUT_COMMIT_DELAY_MS`) is written and runs, Enter and leaving the control write it at once,
-Escape restores the value, a changed unit or boolean writes it at once. A literal that the input has is not written
-again, e.g. Enter after the rest wrote the draft: it would run the scripts a second time. The core makes the literal of a draft (`inputLiteral`, `SqlLiteral::from_value`): the type of the input says
-what the draft is, an input whose type is unknown reads a number, `true`, `false` or a string. A draft that the type
-doesn't read, e.g. `ten` for an integer or `1.5` hours, is marked and not written.
+`@akohn/dashql`) reads them. `WorkbookInputCard` shows an input: the name (its tooltip names the type) and a control
+that follows the type, a number field, a boolean select, a date or a datetime field, a number field with a unit select
+for an interval, and text otherwise. The control shows the value without its SQL, `3` and `day` for `interval '3' day`
+and `EU` for `'EU'`. The control owns its draft: a typed draft that rests for a moment
+(`WORKBOOK_INPUT_COMMIT_DELAY_MS`) is written and runs, Enter and leaving the control write it at once, Escape restores
+the value, a changed unit or boolean writes it at once. A literal that the input has is not written again, e.g. Enter
+after the rest wrote the draft: it would run the scripts a second time. The core makes the literal of a draft
+(`inputLiteral`, `SqlLiteral::from_value`): the type of the input says what the draft is, an input whose type is unknown
+reads a number, `true`, `false` or a string. A draft that the type doesn't read, e.g. `ten` for an integer or `1.5`
+hours, is marked and not written.
 
-- **Feed and dashboard.** `WorkbookInputStrip` puts the cards in the section "Parameters" at the top of the view. The
-  views are boards: every section stands on the stage without a bar, its label written above it (`StageSection`). In
-  the feed the parameters and the attachments are the head of the document: they stand above the first script and
-  scroll away with the scripts (a child of the list, the first row leaves their height free, `topInset` of
-  `FeedRowHeightCache`). The head ends with the label "Scripts", the first script stands below it like the content of
+- **The filter row.** `WorkbookInputStrip` puts the inputs in one left-aligned row above the content they scope, in the
+  section "Parameters". The controls are quiet like the chrome of the charts: 28px high, a hairline border, the name as
+  a muted label, no inner fills or dividers; the row wraps where the width doesn't hold it, the same on a phone and on a
+  desktop. The time inputs come first, a date, a timestamp or an interval, then the others, both in workbook order
+  (`filterRowOrder`). A time input is a button with its name and value (`WorkbookInputFilter`, `30 days` for
+  `interval '30' day`, the date or the timestamp as it is) that opens its presets as rows (`WorkbookInputPresets`):
+
+  | Type | Presets | Value of the control | Literal |
+  |---|---|---|---|
+  | interval | 1, 7, 30, 90 days | `7 day` | `interval '7' day` |
+  | date | today, 7, 30, 90 days ago | `2026-11-27` | `date '2026-11-27'` |
+  | timestamp | the start of those days | `2026-11-27 00:00:00` | `timestamp '2026-11-27 00:00:00'` |
+
+  The browser computes the days in its time zone when the list opens (`workbookInputPresets`). A preset is a value of
+  the control like a typed one: the core makes its literal (`inputLiteral`) and the input applies it the same way, a
+  preset that equals the literal of the input writes nothing. The row of the literal of the input has a bold check of
+  16px, a hovered row a faint wash that never competes with the check. Behind a hairline in the footer, "Custom" holds
+  the control of the input to type any value. Picking a preset closes the list; leaving it writes a typed value first.
+  The other inputs, numbers, text and booleans, edit their value in place in the row. The prompt shows the inputs of its
+  draft the same way.
+- **Feed and dashboard.** The views are boards: every section stands on the stage without a bar, its label written above
+  it (`StageSection`). In the feed the parameters and the attachments are the head of the document: they stand above the
+  first script and scroll away with the scripts (a child of the list, the first row leaves their height free, `topInset`
+  of `FeedRowHeightCache`). The head ends with the label "Scripts", the first script stands below it like the content of
   a section (`feedTopSpace`). A section shows only with content, "Parameters" with at least one parameter. On the
   landing view of an empty workbook they stand above the greeting. The dashboard has the sections "Parameters",
   "Scripts" (the scripts without a visualization) and "Visualizations", they scroll alike. The inputs belong to the
   scripts, not to the prompt, so they stay apart from it. The docked prompt floats over the bottom of the feed with a
   shadow and stands out of the scripts by the same width left and right, the cards of the scripts lie flat.
 - **Parameters in the scripts.** A click on a scalar parameter in the editor of a script in the feed opens its input in
-  an overlay below the parameter (`WorkbookInputOverlay`), the same card as in the strip, so an input that scrolled
-  away stays at hand. The overlay follows the parameter while the feed scrolls and closes once it is out of view. A
+  an overlay below the parameter (`WorkbookInputOverlay`), the same control as in the filter row, the presets with the
+  custom value in the footer for a time input, so an input that scrolled away stays at hand. A picked preset closes
+  the overlay. The overlay follows the parameter while the feed scrolls and closes once it is out of view. A
   click on a table parameter, `from :orders`, brings the card of the referenced script into view and selects it. The
   core names the parameter under the cursor that the click placed (`parameter` of the cursor context of an editor
   update), `DashQLParameterClickPlugin` only checks that the click hit its text; a click beside it, a double click or a

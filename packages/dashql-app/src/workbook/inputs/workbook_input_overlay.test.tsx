@@ -84,6 +84,20 @@ describe('WorkbookInputOverlay', () => {
         expect(onClose).toHaveBeenCalled();
     });
 
+    it('shows the presets of a time input', async () => {
+        const text = `/** @param :since = date '2026-11-01' */
+select * from orders where day > :since`;
+        const workbook = runtime.addWorkbook('database', [['orders.sql', text]]);
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+        const from = text.indexOf(':since', text.indexOf('day >'));
+        render(workbook.workbookId, { name: 'since', view, from, to: from + 6 }, vi.fn());
+
+        const overlay = () => document.querySelector<HTMLElement>('[data-testid="workbook-input-overlay"]');
+        await vi.waitFor(() => expect(overlay()).not.toBeNull());
+        expect(overlay()!.querySelectorAll('[role="option"]').length).toBe(4);
+        expect(overlay()!.querySelector<HTMLInputElement>('input[aria-label="Value of :since"]')!.value).toBe('2026-11-01');
+    });
+
     it('opens nothing for a name that is no input', async () => {
         const workbook = runtime.addWorkbook('database', [['orders.sql', TEXT]]);
         const onClose = vi.fn();

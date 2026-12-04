@@ -5,7 +5,8 @@ import { workbookInputControl, WorkbookInputControl, type WorkbookInput } from '
 
 import * as styles from './workbook_inputs.module.css';
 
-/// How a card is drawn: a chip in the strip of the feed and the dashboard, a block in a box of the dataflow
+/// How a card is drawn: a chip in the filter row of the feed, the dashboard and the prompt, a block in a box of the
+/// dataflow and in the footer of the presets of a time input
 export type WorkbookInputCardVariant = 'chip' | 'block';
 
 interface Props {
@@ -135,8 +136,7 @@ export function WorkbookInputCard(props: Props): React.ReactElement {
             title={title}
             onPointerDown={event => event.stopPropagation()}
         >
-            {props.variant !== 'block' && <span className={styles.name}>:{input.name}</span>}
-            {props.variant !== 'block' && <span className={styles.type} data-inferred={!input.type.cast || undefined} title={typeTitle}>{input.type.sql}</span>}
+            {props.variant !== 'block' && <span className={styles.name} title={`${input.type.sql}: ${typeTitle}`}>:{input.name}</span>}
             {control === WorkbookInputControl.Interval ? (
                 <>
                     <input

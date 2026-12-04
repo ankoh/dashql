@@ -16,7 +16,8 @@ import { SCRIPT_REFERENCE_PREFIX } from './script_references.js';
 import { AGENT_HARNESSES, isAgentWorking, type AgentActivity, type AgentSession } from '../../agent/agent_session.js';
 import { SnippetsOverlay } from '../snippets/snippets_overlay.js';
 import { ExecuteConnectionGuard, WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
-import { WorkbookInputCard } from '../inputs/workbook_input_card.js';
+import { WorkbookInputFilter } from '../inputs/workbook_input_filter.js';
+import { filterRowOrder } from '../inputs/workbook_input_presets.js';
 import { collectDraftInputs, sameInputs, workbookInputLiteral, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
 import type { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { SnippetRegistry } from '../snippets/snippet_registry.js';
@@ -157,11 +158,11 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
     const handleTextChange = React.useCallback((text: string) => {
         setEmpty(text.trim().length === 0);
     }, []);
-    // The inputs of the draft follow its analysis, a cursor move changes nothing
+    // The inputs of the draft follow its analysis, a cursor move changes nothing. They stand in the order of the filter row.
     const [draftInputs, setDraftInputs] = React.useState(NO_INPUTS);
     const handleEditorUpdate = React.useCallback((update: core.buffers.editor.EditorUpdateT) => {
         if (!update.analysisUpdated || scriptSession == null) return;
-        const next = collectDraftInputs(scriptSession);
+        const next = filterRowOrder(collectDraftInputs(scriptSession));
         setDraftInputs(previous => sameInputs(previous, next) ? previous : next);
     }, [scriptSession]);
     // The value of an input of the draft is a `@param` tag of the draft like in a script, it goes along when the draft
@@ -337,7 +338,7 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
                 {showDraftInputs && !props.collapsed && (
                     <div ref={inputsRef} className={styles.composer_inputs} role="group" aria-label="Inputs of the prompt" data-testid="composer-inputs">
                         {draftInputs.map(draftInput => (
-                            <WorkbookInputCard key={draftInput.name} input={draftInput} literalOf={literalOfDraftInput} onCommit={commitDraftInput} />
+                            <WorkbookInputFilter key={draftInput.name} input={draftInput} literalOf={literalOfDraftInput} onCommit={commitDraftInput} />
                         ))}
                     </div>
                 )}

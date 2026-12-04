@@ -1,18 +1,20 @@
-.chips {
+/* The filter row: the inputs in one left-aligned row above the content they scope, quiet controls with hairline
+   borders like the chrome of the charts. The row wraps where it doesn't fit. */
+.row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
 }
 
-/* An input: the name, the type and the value */
+/* An input: the name and the value */
 .card {
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     box-sizing: border-box;
-    height: 32px;
+    height: 28px;
     max-width: 100%;
     padding: 0 4px 0 10px;
     border: 1px solid var(--color_border);
@@ -43,29 +45,22 @@
     outline-color: var(--color_danger_fg);
 }
 
-/* On the strip an input is an input group: the name as a muted prefix, then the field with the type as a suffix */
+/* In the row the name is a muted label in front of the field */
 .card:not(.card_block) {
-    align-items: stretch;
     gap: 0;
-    height: 30px;
-    padding: 0;
+    padding: 0 0 0 10px;
     overflow: hidden;
 }
 
 .card:not(.card_block) .name {
-    display: flex;
-    align-items: center;
-    padding: 0 9px;
-    border-right: 1px solid var(--color_border);
-    background-color: var(--color_bg_subtle);
     color: var(--color_fg_muted);
+    font-weight: 400;
 }
 
 .card:not(.card_block) .control {
-    order: 1;
     align-self: stretch;
     height: auto;
-    padding: 0 8px;
+    padding: 0 8px 0 6px;
     border: none;
     border-radius: 0;
     background-color: transparent;
@@ -76,30 +71,154 @@
 }
 
 .card:not(.card_block) .control_unit {
-    padding: 0 2px;
-}
-
-.card:not(.card_block) .type {
-    order: 2;
-    align-self: center;
-    padding: 0 8px 0 2px;
-    background-color: transparent;
-    color: var(--color_fg_subtle);
-}
-
-.card:not(.card_block) .type[data-inferred] {
-    border: none;
-    font-style: italic;
+    padding: 0 4px 0 2px;
 }
 
 .card:not(.card_block) .status {
-    order: 3;
-    align-self: center;
     margin: 0 8px 0 0;
 }
 
 .card:not(.card_block):not([data-busy]) .status {
     display: none;
+}
+
+/* A time input in the row: a button with the name and the value that opens the presets */
+.filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 28px;
+    max-width: 100%;
+    padding: 0 6px 0 10px;
+    border: 1px solid var(--color_border);
+    border-radius: var(--border_radius);
+    background-color: var(--color_bg_card);
+    color: var(--color_fg);
+    font-family: var(--font_family);
+    font-size: var(--font_size_caption);
+    cursor: pointer;
+}
+
+.filter:hover,
+.filter[aria-expanded="true"] {
+    border-color: var(--color_border_strong);
+}
+
+.filter:focus-visible {
+    outline: 2px solid var(--color_focus);
+    outline-offset: -1px;
+}
+
+.filter[data-unset] {
+    border-color: var(--color_danger_fg);
+}
+
+.filter .name {
+    color: var(--color_fg_muted);
+    font-weight: 400;
+}
+
+.filter_value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font_family_mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.filter[data-unset] .filter_value {
+    color: var(--color_fg_subtle);
+}
+
+.filter_caret {
+    flex-shrink: 0;
+    color: var(--color_fg_muted);
+}
+
+.filter .status {
+    margin: 0;
+}
+
+.filter:not([data-busy]) .status {
+    display: none;
+}
+
+/* The presets of a time input: rows, the picked one with a bold check, a faint wash on hover that never competes with
+   the check, and the value to edit by hand behind a hairline in the footer */
+.presets {
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+    font-family: var(--font_family);
+}
+
+.preset_list {
+    row-gap: 0;
+    padding: 4px 0;
+}
+
+/* Overrides the fills and borders of the rows of the action list, the check marks the selection */
+.preset_list .preset.preset {
+    grid-template-columns: 16px auto max-content;
+    column-gap: 8px;
+    min-height: 30px;
+    margin: 0 4px;
+    padding: 0 10px 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--color_fg);
+    font-size: var(--font_size_caption);
+}
+
+.preset_list .preset.preset:not(:disabled):hover {
+    border-color: transparent;
+    background-color: color-mix(in srgb, var(--color_fg) 4%, transparent);
+}
+
+.preset_check {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    color: var(--color_fg);
+    /* The stroke thickens the outline of the symbol into a bold check */
+    stroke: currentColor;
+    stroke-width: 0.8px;
+}
+
+.preset_label {
+    grid-column: 2;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.preset[aria-selected="true"] .preset_label {
+    font-weight: 600;
+}
+
+.preset_detail {
+    color: var(--color_fg_subtle);
+    font-family: var(--font_family_mono);
+    font-size: var(--font_size_micro);
+    font-variant-numeric: tabular-nums;
+}
+
+.presets_custom {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px 10px;
+    border-top: 1px solid var(--color_border_muted);
+}
+
+.presets_custom_label {
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_micro);
+}
+
+.card_block.presets_field {
+    height: 28px;
 }
 
 /* The card of a box of the dataflow fills the row of the box */
@@ -121,24 +240,6 @@
     color: var(--color_fg);
     font-family: var(--font_family_mono);
     font-weight: 500;
-}
-
-.type {
-    flex-shrink: 0;
-    padding: 0 6px;
-    border-radius: 4px;
-    background-color: var(--color_neutral_muted);
-    color: var(--color_fg_muted);
-    font-family: var(--font_family_mono);
-    font-size: 0.68rem;
-    line-height: 16px;
-    white-space: nowrap;
-}
-
-.type[data-inferred] {
-    background-color: transparent;
-    border: 1px dashed var(--color_border);
-    color: var(--color_fg_subtle);
 }
 
 .control {
@@ -194,7 +295,8 @@
     background-color: transparent;
 }
 
-.card[data-busy] .status {
+.card[data-busy] .status,
+.filter[data-busy] .status {
     background-color: var(--color_attention_fg);
     animation: pulse 1s ease-in-out infinite;
 }
