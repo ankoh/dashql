@@ -195,6 +195,9 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "na"}
+      caption:
+        statement-id: 0
+        title: äöü
     cursor:
       search:
         text: 'na'

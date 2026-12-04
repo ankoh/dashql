@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { QueryModel } from '../../models/query_model.js';
-import type { ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
+import type { CardCaption, ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
 import { VegaLiteView } from '../vegalite_view.js';
 import { VegaLitePreview } from './vegalite_preview.js';
 import { MarkdownView } from './markdown_view.js';
@@ -10,6 +10,8 @@ export interface VisualizationDispatchProps {
     /// The query, a chart shows its result and follows the cross filters of its computation
     model: QueryModel | null;
     visualizeQuery: ResolvedVisualizeQuery | null;
+    /// The caption of the card of the script, a KPI card shows its title as label and its subtitle as the window
+    caption?: CardCaption | null;
     /// Optional exact chart width/height in px. Currently honored by the Vega-Lite renderer (sizes
     /// the whole plot to `fit`).
     width?: number;
@@ -47,7 +49,7 @@ export function VisualizationDispatch(props: VisualizationDispatchProps): React.
         case 'markdown':
             return <MarkdownView model={props.model} spec={vq.markdownSpec} />;
         case 'kpi':
-            return <KpiView model={props.model} spec={vq.kpiSpec} />;
+            return <KpiView model={props.model} spec={vq.kpiSpec} caption={props.caption} />;
         case 'table':
             return <>{props.table()}</>;
     }

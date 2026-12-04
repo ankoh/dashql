@@ -167,8 +167,19 @@ pub struct WorkbookBoardPosition {
     pub height: i32,
 }
 
-/// What the views read of the analysis of a script: its tables, its positions on the canvas and the board, whether its
-/// last statement is a query and whether it runs only on request. Empty without an analysis.
+/// The caption of the card of a script, from the description of its last statement
+#[derive(Clone, Debug, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+#[tsify(missing_as_null)]
+pub struct WorkbookCardCaption {
+    /// The first line of the description
+    pub title: String,
+    /// The other lines of its first paragraph joined with spaces, null without them
+    pub subtitle: Option<String>,
+}
+
+/// What the views read of the analysis of a script: its tables, its positions on the canvas and the board, the caption
+/// of its card, whether its last statement is a query and whether it runs only on request. Empty without an analysis.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
@@ -177,6 +188,8 @@ pub struct WorkbookScriptAnnotations {
     pub table_defs: Vec<String>,
     pub flow_position: Option<WorkbookFlowPosition>,
     pub board_position: Option<WorkbookBoardPosition>,
+    /// The caption of the card of the script, null if its last statement has no description
+    pub caption: Option<WorkbookCardCaption>,
     /// The last statement, the one that a chart of the script shows unless a tag names another
     pub last_statement_id: Option<u32>,
     pub last_statement_is_query: bool,
@@ -210,6 +223,9 @@ impl WorkbookScriptAnnotations {
                 column: board.column,
                 width: board.width,
                 height: board.height,
+            }),
+            caption: annotations.caption.as_deref().and_then(|caption| {
+                Some(WorkbookCardCaption { title: caption.title.clone()?, subtitle: caption.subtitle.clone() })
             }),
             last_statement_id: last.map(|statement| statement.statement_id),
             last_statement_is_query: last

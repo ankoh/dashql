@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { buffers } from '@akohn/dashql';
+import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
 import { formatKpiChange, kpiBase, KPI_CARD_ROWS, readKpi, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
 import type { QueryModel } from '../../models/query_model.js';
 import * as styles from './kpi_view.module.css';
@@ -16,6 +17,9 @@ export interface KpiViewProps {
     /// The query: the value of the last row of its result is the figure, the last rows the chart behind it
     model: QueryModel | null;
     spec: KpiSpec | null;
+    /// The caption of the card: its title is the label instead of the name of the value column, its subtitle the
+    /// window of the value, e.g. "Last 28 days"
+    caption?: CardCaption | null;
 }
 
 /// The chart starts at this share of the height of the card, below the value, like the background charts of Grafana
@@ -156,7 +160,10 @@ export function KpiView(props: KpiViewProps): React.ReactElement {
             {size != null && <KpiChart reading={reading} width={size.width} height={size.height} />}
             {rows > table.numRows && <CappedRows className={styles.capped} part="last" shown={table.numRows} rows={rows} />}
             <div className={styles.content}>
-                <div className={styles.label}>{reading.label}</div>
+                <div className={styles.label} data-testid="kpi-label">
+                    {props.caption?.title ?? reading.label}
+                    {props.caption?.subtitle != null && <span className={styles.window} data-testid="kpi-window"> · {props.caption.subtitle}</span>}
+                </div>
                 <div className={styles.value} data-testid="kpi-value">{reading.value ?? '–'}</div>
                 {reading.change != null && (
                     <div className={styles.change_row} title={`Change against ${base}`}>

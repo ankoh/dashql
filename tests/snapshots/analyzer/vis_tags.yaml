@@ -112,6 +112,9 @@ analyzer-snapshots:
           dashboard:
             width: 6
             height: 6
+      caption:
+        statement-id: 0
+        title: Revenue per region.
 
   - name: vis_tag_markdown
     script:
@@ -670,6 +673,9 @@ analyzer-snapshots:
           columns:
             - {name: a, expression: 0}
           text: "select 1 as a"
+      caption:
+        statement-id: 0
+        title: 'All orders, expensive without a filter.'
       manual: true
 
   - name: manual_tag_later_statement
@@ -1006,6 +1012,9 @@ analyzer-snapshots:
         row: 0
         width: 3
         height: 2
+      caption:
+        statement-id: 0
+        title: Revenue
 
   - name: vis_tag_kpi_defaults_and_warnings
     catalog:
@@ -1284,3 +1293,79 @@ analyzer-snapshots:
             - {name: a, expression: 0}
             - {name: b, expression: 1}
           text: "insert int..rning a, b"
+
+  - name: vis_tag_card_caption
+    script:
+      input: |
+        /** Orders per day */
+        select 1 as n;
+
+        /**
+         * Revenue
+         * Last 28 days,
+         *   vs the 28 days before
+         *
+         * Read from the sales of the shops.
+         *
+         * @vis kpi value=revenue
+         */
+        select 2 as revenue;
+      catalog-id: 1
+      errors: []
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
+        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
+      constants:
+        - {expression: 0, text: "1"}
+        - {expression: 1, text: "2"}
+      name-scopes:
+        - scope-id: 0
+          columns:
+            - {name: n, expression: 0}
+          text: "select 1 as n"
+        - scope-id: 1
+          columns:
+            - {name: revenue, expression: 1}
+          text: "select 2 as revenue"
+      visualizations:
+        - statement-id: 1
+          source: "select 2 as revenue"
+          renderer: kpi
+          dashboard:
+            width: 3
+            height: 3
+          kpi:
+            value: revenue
+            delta: previous
+      caption:
+        statement-id: 1
+        title: Revenue
+        subtitle: 'Last 28 days, vs the 28 days before'
+
+  - name: vis_tag_card_caption_line_comments
+    script:
+      input: |
+        -- Orders
+        -- @vis table
+        select 1 as n;
+      catalog-id: 1
+      errors: []
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, text: "1"}
+      constants:
+        - {expression: 0, text: "1"}
+      name-scopes:
+        - scope-id: 0
+          columns:
+            - {name: n, expression: 0}
+          text: "select 1 as n"
+      visualizations:
+        - statement-id: 0
+          source: "select 1 as n"
+          renderer: table
+          dashboard:
+            width: 6
+            height: 6
+      caption:
+        statement-id: 0
+        title: Orders

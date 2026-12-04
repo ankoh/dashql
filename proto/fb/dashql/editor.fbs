@@ -199,7 +199,17 @@ table EditorBoardPosition {
     row: int32 = null;
     column: int32 = null;
     width: int32 = 6;
-    height: int32 = 3;
+    height: int32 = 6;
+}
+
+/// The caption of the card of the script, from the description of its last statement
+table EditorCardCaption {
+    /// The statement whose description holds the caption
+    statement_id: uint32;
+    /// The first line of the description
+    title: string;
+    /// The other lines of the first paragraph of the description joined with spaces, absent without them
+    subtitle: string;
 }
 
 /// The placement of the script on the dataflow canvas, its `@flow` tag
@@ -228,6 +238,8 @@ table EditorScriptAnnotations {
     manual: bool;
     /// Absent if the last statement of the script has no `@board` tag
     board_position: EditorBoardPosition;
+    /// Absent if the last statement of the script has no description
+    caption: EditorCardCaption;
 }
 
 /// The timings of the last processing steps and the `ScriptMemoryStatistics` of a script, as plain values.

@@ -23,6 +23,7 @@
 use super::state::AnalysisState;
 use super::types::*;
 use super::AnalyzedScript;
+use crate::annotation::{starts_with_tag, Annotation};
 use crate::vis_args::{scan_args, ArgValue};
 use crate::vis_text::{JsonScanner, JsonSlot, TagText};
 use dashql_buffers::analyzer::AnalyzerErrorType;
@@ -545,9 +546,39 @@ pub fn statement_output_columns(analyzed: &AnalyzedScript, statement_id: usize) 
     scope.output_names()
 }
 
+/// The caption of the card of a script, from the description of its last statement, the statement that the card shows
+/// (see `AnalyzedScript::board`): the first line of its first ordinary comment that is not empty is the title, the
+/// lines after it up to an empty line or the end of the comment the subtitle, joined with spaces. A malformed tag that
+/// was read as an ordinary comment, e.g. an `@end` without a region, is no title.
+fn read_caption(parsed: &dashql_parser::parser::ParsedScript) -> Option<CardCaption> {
+    let statement_id = parsed.statements.len().checked_sub(1)?;
+    let description = parsed.descriptions.get(statement_id)?;
+    let begin = description.description_blocks_begin as usize;
+    let blocks = &parsed.comment_blocks;
+    let text = parsed.scanned.text.as_bytes();
+    blocks
+        .blocks
+        .get(begin..begin + description.description_blocks_count as usize)?
+        .iter()
+        .filter(|block| block.block_type != CommentBlockType::DASHQL_TAG)
+        .find_map(|block| {
+            let preamble = Annotation::from_blocks(text, blocks, std::iter::once(block)).preamble;
+            let mut lines =
+                preamble.iter().map(|line| line.trim()).skip_while(|line| line.is_empty() || starts_with_tag(line));
+            let title = lines.next()?.to_string();
+            let subtitle: Vec<&str> = lines.take_while(|line| !line.is_empty()).collect();
+            Some(CardCaption {
+                statement_id: statement_id as u32,
+                title,
+                subtitle: (!subtitle.is_empty()).then(|| subtitle.join(" ")),
+            })
+        })
+}
+
 /// Build the visualization specs of the statements with `@vis` tags
 pub(super) fn analyze(state: &mut AnalysisState) {
     let parsed = state.parsed;
+    state.out.caption = read_caption(parsed);
     let script = parsed.scanned.text.as_str();
     let blocks = &parsed.comment_blocks;
     let descriptions = &parsed.descriptions;

@@ -825,6 +825,24 @@ fn projects_the_board_position_of_the_last_statement() {
 }
 
 #[test]
+fn projects_the_caption_of_the_last_statement() {
+    let catalog = new_catalog();
+    let mut session = session(&catalog, UTF8);
+    // The description of the last statement is the caption, its first line the title
+    let update = analyze(
+        &mut session,
+        "/** Orders */\nselect 1;\n/**\n * Revenue\n * Last 28 days\n *\n * More.\n *\n * @vis table\n */\nselect 2",
+    );
+    let caption = update.script_annotations.as_ref().unwrap().caption.as_ref().unwrap();
+    assert_eq!(
+        (caption.statement_id, caption.title.as_deref(), caption.subtitle.as_deref()),
+        (1, Some("Revenue"), Some("Last 28 days"))
+    );
+    let update = analyze(&mut session, "/** Orders */\nselect 1;\nselect 2");
+    assert!(update.script_annotations.as_ref().unwrap().caption.is_none());
+}
+
+#[test]
 fn projects_the_flow_position_of_the_script() {
     let catalog = new_catalog();
     let mut session = session(&catalog, UTF8);

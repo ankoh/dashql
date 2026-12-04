@@ -87,6 +87,12 @@
     text-overflow: ellipsis;
 }
 
+/* The window of the value, the subtitle of the caption of the card */
+.window {
+    color: var(--color_fg_subtle);
+    font-weight: 400;
+}
+
 .value {
     max-width: 100%;
     margin-top: 2px;

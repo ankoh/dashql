@@ -462,6 +462,17 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: ScopeCatalog) -> No
         out.insert("board", m.into_node());
     }
 
+    // Card caption
+    if let Some(caption) = &script.caption {
+        let mut m = Map::new();
+        m.int("statement-id", caption.statement_id as i64);
+        m.plain("title", &caption.title);
+        if let Some(subtitle) = &caption.subtitle {
+            m.plain("subtitle", subtitle);
+        }
+        out.insert("caption", m.into_node());
+    }
+
     // Flow position
     if let Some(flow) = &script.flow {
         let mut m = Map::new();
@@ -703,7 +714,7 @@ fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
 }
 
 /// The keys the analyzer snapshot test compares
-pub const COMPARED_KEYS: [&str; 12] = [
+pub const COMPARED_KEYS: [&str; 17] = [
     "errors",
     "transactions",
     "tables",
@@ -714,6 +725,11 @@ pub const COMPARED_KEYS: [&str; 12] = [
     "constants",
     "parameters",
     "param-values",
+    "visualizations",
+    "board",
+    "caption",
+    "flow",
+    "manual",
     "name-scopes",
     "inferred-tables",
 ];

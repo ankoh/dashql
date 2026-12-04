@@ -36,7 +36,7 @@ use dashql_buffers::completion::CompletionT;
 use dashql_buffers::cursor::RelativeSymbolPosition;
 use dashql_buffers::diff::ScriptDiffT;
 use dashql_buffers::editor::{
-    EditorAnalysisVersionT, EditorBoardPositionT, EditorCommentTagT, EditorCursorParameterT,
+    EditorAnalysisVersionT, EditorBoardPositionT, EditorCardCaptionT, EditorCommentTagT, EditorCursorParameterT,
     EditorCursorSemanticContextT, EditorCursorSemanticKind, EditorCursorStateT, EditorDiagnosticSeverity,
     EditorDiagnosticSource, EditorDiagnosticT, EditorEvent, EditorEventAction, EditorEventIntent, EditorEventOrigin,
     EditorEventT, EditorFlowPositionT, EditorOffsetUnit, EditorProcessingStatisticsT, EditorScriptAnnotationsT,
@@ -993,6 +993,13 @@ impl ScriptSession {
             position.width = board.dashboard.width;
             position.height = board.dashboard.height;
             Box::new(position)
+        });
+        annotations.caption = analyzed.caption.as_ref().map(|caption| {
+            let mut out = EditorCardCaptionT::default();
+            out.statement_id = caption.statement_id;
+            out.title = Some(caption.title.clone());
+            out.subtitle = caption.subtitle.clone();
+            Box::new(out)
         });
         let mut statements = Vec::with_capacity(parsed.statements.len());
         let mut statement_descriptions = Vec::new();

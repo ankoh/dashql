@@ -10,6 +10,7 @@ import type * as arrow from 'apache-arrow';
 import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { tableFromArrays } from '@akohn/dashql/platform/testing/arrow_fixtures';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
+import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
 import { KpiView } from './kpi_view.js';
 import { fakeQueryModel, fakeResultModel } from '../../testing/fake_models.js';
 import { waitForRender } from '../../testing/react_act.js';
@@ -41,11 +42,11 @@ describe('KpiView', () => {
 
     /// Render the card of a query, with a table the query succeeded with it as its result. Waits until the card read
     /// the rows of the result.
-    async function render(table: arrow.Table | null, kpi = spec(), query: Partial<QueryExecutionState> = SUCCEEDED) {
+    async function render(table: arrow.Table | null, kpi = spec(), query: Partial<QueryExecutionState> = SUCCEEDED, caption: CardCaption | null = null) {
         const model = table == null ? fakeQueryModel({ queryId: 1, ...query }) : fakeResultModel(table, query);
         act(() => root.render(
             <LoggerContext.Provider value={new TestLogger()}>
-                <KpiView model={model} spec={kpi} />
+                <KpiView model={model} spec={kpi} caption={caption} />
             </LoggerContext.Provider>,
         ));
         if (table != null) await waitForRender(() => expect(container.querySelector('[data-testid="card-placeholder"]:not(:has(span))')).toBeNull());
@@ -60,6 +61,16 @@ describe('KpiView', () => {
         expect(text('kpi-change')).toBe('▲ +10%');
         expect(container.querySelector('[data-testid="kpi-change"]')!.getAttribute('data-direction')).toBe('up');
         expect(container.querySelector('[data-testid="kpi-chart"]')).not.toBeNull();
+    });
+
+    it('labels the value with the column or with the caption of the card and its window', async () => {
+        const table = tableFromArrays({ day: new Int32Array([1, 2]), revenue: new Int32Array([100, 110]) });
+        await render(table);
+        expect(text('kpi-label')).toBe('revenue');
+        expect(text('kpi-window')).toBeNull();
+        await render(table, spec(), SUCCEEDED, { title: 'Revenue', subtitle: 'Last 28 days' });
+        expect(text('kpi-label')).toBe('Revenue · Last 28 days');
+        expect(text('kpi-window')).toBe(' · Last 28 days');
     });
 
     it('shows a single row without change and chart, and a dash without rows', async () => {

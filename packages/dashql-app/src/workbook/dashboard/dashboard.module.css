@@ -192,6 +192,32 @@
     white-space: nowrap;
 }
 
+/* The caption of a card, its title over the subtitle in one muted line */
+.card_heading {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.card_caption_title {
+    flex: 0 0 auto;
+    font-family: var(--font_family);
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.card_subtitle {
+    margin: 0;
+    overflow: hidden;
+    color: var(--color_fg_muted);
+    font-size: 11px;
+    line-height: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* The title while the script is renamed */
 .card_title_input {
     flex: 1 1 auto;

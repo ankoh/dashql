@@ -81,6 +81,8 @@ pub struct AnalyzedScript {
     pub visualization_specs: Vec<VisualizationSpec>,
     /// The dashboard placement of the script, the `@board` tag of its last statement
     pub board: Option<BoardSpec>,
+    /// The caption of the card of the script, the description of its last statement
+    pub caption: Option<CardCaption>,
     /// The flow position of the script, the first `@flow` tag in statement order
     pub flow: Option<FlowSpec>,
     /// The values of the parameters of the script, the first `@param` tag of every name in statement order

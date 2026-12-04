@@ -110,6 +110,9 @@ analyzer-snapshots:
           columns:
             - {name: '?', expression: 1}
           text: "select sum..nt) from t"
+      caption:
+        statement-id: 0
+        title: Sums the amounts.
       inferred-tables:
         - name: t
           confidence: confident

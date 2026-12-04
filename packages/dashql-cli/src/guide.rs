@@ -103,6 +103,9 @@ Charts:
      * @board row=0
      */
     select day, sum(amount) as revenue from :orders group by day order by day;
+- The first line of the comment above the query titles its card on the dashboard and labels a KPI card, the lines
+  after it up to an empty line are the subtitle, e.g. the window of a KPI, Last 28 days. Without a comment the card
+  shows the name of the script.
 - The fields of a spec are columns of the result: name the columns in the query as the chart needs them.
 - Leave the size of a chart to DashQL: no width, height, autosize or padding, also not in the views of a layer, concat
   or facet, and no step widths. Leave out data as well. DashQL fits every chart to its card, and the cards of the feed,

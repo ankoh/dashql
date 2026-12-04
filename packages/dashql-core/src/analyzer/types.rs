@@ -940,6 +940,18 @@ pub struct BoardSpec {
     pub dashboard: DashboardSpec,
 }
 
+/// The caption of the card of a script, from the description of its last statement, the statement that the card
+/// shows: the first line of the description is the title, the other lines of its first paragraph the subtitle
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardCaption {
+    /// The statement whose description holds the caption, the last statement
+    pub statement_id: u32,
+    /// The first line of the description that is not empty
+    pub title: String,
+    /// The lines after the title up to the first empty line, joined with spaces, None without them
+    pub subtitle: Option<String>,
+}
+
 /// The placement of a script on the dataflow canvas, its `@flow` tag: a position, a size, or both
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlowSpec {

@@ -90,7 +90,7 @@ pub struct Annotation {
 }
 
 /// Does a line start with a known tag? It would start a new tag when read back.
-fn starts_with_tag(line: &str) -> bool {
+pub(crate) fn starts_with_tag(line: &str) -> bool {
     let Some(rest) = line.trim_start().strip_prefix(COMMENT_TAG_PREFIX) else { return false };
     let name = rest.split(|c: char| c.is_whitespace()).next().unwrap_or("");
     is_comment_tag(name.as_bytes())

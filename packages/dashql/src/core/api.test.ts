@@ -108,6 +108,16 @@ describe('DashQL @vis tags', () => {
         session.destroy();
         catalog.destroy();
     });
+
+    it('caption the card of a script with the description of its last statement', () => {
+        const catalog = dql!.createCatalog();
+        const session = dql!.createScriptSession(catalog);
+        session.replaceText(0n, '/**\n * Revenue\n * Last 28 days\n *\n * @vis table\n */\nselect 1');
+        const caption = session.analyze().scriptAnnotations?.caption;
+        expect([caption?.statementId, caption?.title, caption?.subtitle]).toEqual([0, 'Revenue', 'Last 28 days']);
+        session.destroy();
+        catalog.destroy();
+    });
 });
 
 describe('DashQL script sessions', () => {

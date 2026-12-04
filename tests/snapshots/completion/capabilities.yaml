@@ -13,6 +13,9 @@ completion-snapshots:
         - {id: 0, type: literal/integer, is-const: true, text: "1"}
       constants:
         - {expression: 0, text: "1"}
+      caption:
+        statement-id: 0
+        title: '@'
     cursor:
       search:
         text: '@'

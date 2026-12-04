@@ -145,6 +145,27 @@ Compilation and rendering). The card of `@akohn/dashql-react` (`components/visua
 The tag is named after the KPI card of dashboards. `metric` would read well too, but it is the name of a defined
 measure in semantic layers, which a card that shows a column of a query is not.
 
+## Card title
+
+The description of the statement that a card shows, its last statement, titles the card. The first line of the
+description that is not empty is the title, the other lines of its paragraph are the subtitle, joined with spaces. The
+header of the card shows the title over the subtitle in one muted line, a card without a description shows the name of
+the script. Rename still renames the script and starts from its name, which stays in the tooltip of the title. A KPI
+card shows the title instead of the name of its value column and the subtitle as the window of the value:
+
+```sql
+/**
+ * Revenue
+ * Last 28 days
+ *
+ * @vis kpi value=revenue x=day
+ */
+SELECT day, sum(revenue) AS revenue FROM sales WHERE day > current_date - 28 GROUP BY day ORDER BY day;
+```
+
+The core reads the caption with the description of the annotation (`AnalyzedScript::caption`), the editor session
+passes it to the app as `caption` of the script annotations, like the board placement.
+
 ## Dashboard placement
 
 The dashboard is a 12-column grid with zero-based coordinates. A row is as high as a collapsed card. `row` and
@@ -273,7 +294,8 @@ A renderer with an invalid body leaves the query a plain query.
 
 The position of the script is `AnalyzedScript::flow`, the editor session passes it to the app as
 `flow_position` of the script annotations. The dashboard placement of the script is `AnalyzedScript::board`, the
-`@board` of the last statement with or without a renderer, passed as `board_position`.
+`@board` of the last statement with or without a renderer, passed as `board_position`, and the caption of its card
+`AnalyzedScript::caption`, from the description of the last statement, passed as `caption` (see Card title).
 
 ## Compilation and rendering
 

@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
-import type { ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
+import type { CardCaption, ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
 import { VisualizationDispatch as VisualizationDispatchView } from '@akohn/dashql-react/components/visualization/visualization_dispatch';
 import { TableColumnHeader } from '@akohn/dashql-react/components/data_table/data_table';
 import { QueryResultView } from './query_result_view.js';
@@ -12,6 +12,7 @@ import { QueryResultView } from './query_result_view.js';
 interface Props {
     model: QueryModel | null;
     visualizeQuery: ResolvedVisualizeQuery | null;
+    caption?: CardCaption | null;
     width?: number;
     height?: number;
     hideLegend?: boolean;

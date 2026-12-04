@@ -213,6 +213,27 @@ describe('DashboardCard', () => {
         expect(onDelete).toHaveBeenCalledWith(1);
     });
 
+    it('takes its title from the description of the statement it shows, renames the script by its name', async () => {
+        const title = () => container.querySelector('[data-testid="dashboard-card-title"]')?.textContent ?? null;
+        const subtitle = () => container.querySelector('[data-testid="dashboard-card-subtitle"]')?.textContent ?? null;
+        // Without a description the card is titled by the name of the script
+        expect(title()).toBe('1_sales');
+        expect(subtitle()).toBeNull();
+        const onRename = vi.fn();
+        const captioned = { ...script, annotations: { ...script.annotations, caption: { title: 'Revenue', subtitle: 'Last 28 days' } } } as ScriptData;
+        act(() => root.render(card({ script: captioned, onRename })));
+        expect(title()).toBe('Revenue');
+        expect(subtitle()).toBe('Last 28 days');
+        // The name of the script stays in the tooltip and in the labels of the actions
+        expect(container.querySelector('[data-testid="dashboard-card-title"]')!.parentElement!.getAttribute('title')).toBe('1_sales');
+        expect(container.querySelector('[aria-label="Edit 1_sales"]')).not.toBeNull();
+        // Rename starts from the name of the script, not from the caption
+        act(() => container.querySelector<HTMLButtonElement>('[data-testid="dashboard-card-more"]')!.click());
+        act(() => document.querySelector<HTMLElement>('[data-testid="dashboard-card-menu-item"][data-action="rename"]')!.click());
+        await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(null))));
+        expect(container.querySelector<HTMLInputElement>('input[aria-label="Script name"]')!.value).toBe('1_sales');
+    });
+
     it('switches the renderer and opens the chart builder of a chart', () => {
         const onVisualize = vi.fn();
         const onOpenChart = vi.fn();

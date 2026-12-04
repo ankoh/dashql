@@ -66,6 +66,7 @@ impl<'a> AnalysisState<'a> {
             parameters: Vec::new(),
             visualization_specs: Vec::new(),
             board: None,
+            caption: None,
             flow: None,
             param_values: Vec::new(),
             manual: false,

@@ -343,3 +343,30 @@ analyzer-snapshots:
       input: |
         /* @vis table */
         insert into t values (1, 2) returning a, b;
+
+  # The caption of the card: the first line of the description of the last statement is the title, the other lines of
+  # its first paragraph the subtitle. The description of an earlier statement is no caption.
+  - name: vis_tag_card_caption
+    script:
+      input: |
+        /** Orders per day */
+        select 1 as n;
+
+        /**
+         * Revenue
+         * Last 28 days,
+         *   vs the 28 days before
+         *
+         * Read from the sales of the shops.
+         *
+         * @vis kpi value=revenue
+         */
+        select 2 as revenue;
+
+  # A run of line comments is a description too, a title alone has no subtitle
+  - name: vis_tag_card_caption_line_comments
+    script:
+      input: |
+        -- Orders
+        -- @vis table
+        select 1 as n;

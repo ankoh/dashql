@@ -103,6 +103,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     // A staged rewrite, e.g. of the renderer, shows on the card and waits to be accepted or rejected like in the feed
     const staged = script.pendingDiff != null;
     const displayName = scriptDisplayName(script.fileName);
+    // The description of the statement that the card shows titles the card, the name of the script without one
+    const caption = script.annotations.caption ?? null;
     const resizeStart = React.useRef<{ x: number; y: number; width: number; height: number; pointerId: number } | null>(null);
     const draggable = useDraggable({ id: script.scriptKey });
     // Is the name being edited in the title of the card? Rename in the menu of the card starts it
@@ -192,7 +194,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     // A table shows the header of the result over the rows that fit, a chart only the chart
     const body = collapsed ? null : visualizeQuery.renderer === 'table'
         ? <dependencies.QueryResultPanel model={model} onShowTable={() => props.onOpenTable(script.scriptKey)} />
-        : <dependencies.VisualizationDispatch model={model} visualizeQuery={visualizeQuery} hideLegend={props.placement.width < 5} />;
+        : <dependencies.VisualizationDispatch model={model} visualizeQuery={visualizeQuery} caption={caption} hideLegend={props.placement.width < 5} />;
 
     const currentRenderer = visualizeQuery?.renderer ?? null;
     // A KPI card fills the whole card, its header shows over it while the card is hovered or focused
@@ -254,8 +256,14 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                         ariaLabel="Script name"
                         placeholder="Name this script"
                     />
+                ) : caption != null ? (
+                    // The caption, the name of the script stays in the tooltip and in the labels of the actions
+                    <div className={styles.card_heading} title={displayName}>
+                        <h2 className={`${styles.card_title} ${styles.card_caption_title}`} data-testid="dashboard-card-title">{caption.title}</h2>
+                        {caption.subtitle != null && <p className={styles.card_subtitle} data-testid="dashboard-card-subtitle">{caption.subtitle}</p>}
+                    </div>
                 ) : (
-                    <h2 className={styles.card_title}>{displayName}</h2>
+                    <h2 className={styles.card_title} data-testid="dashboard-card-title">{displayName}</h2>
                 )}
                 {/* A collapsed card hides its result, an icon tells that the result is outdated */}
                 {outdated != null && collapsed && <OutdatedResultIcon outdated={outdated} />}
