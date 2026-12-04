@@ -1,6 +1,6 @@
 """Repository rule for the browsers of Playwright that the browser tests run: Chromium headless shell, Firefox and WebKit."""
 
-_CHROMIUM_VERSION = "158.0.8127.18"
+_CHROMIUM_VERSION = "159.0.8154.6"
 _FIREFOX_REVISION = "1572"
 _WEBKIT_REVISION = "2388"
 
@@ -27,22 +27,22 @@ WEBKIT_EXECUTABLE = "webkit/pw_run.sh"
 _CHROMIUM_PLATFORMS = {
     ("darwin", "aarch64"): (
         "mac-arm64/chrome-headless-shell-mac-arm64.zip",
-        "f34261d2aad94fb71b336597acabf20166ee5a2f14926c731f33d04c5da6cd3f",
+        "b08e7beaf02a19e2ee5ed6955f9c3853ab9176cd5bb57ba87afbb82e9f81cc29",
         "chrome-headless-shell-mac-arm64/chrome-headless-shell",
     ),
     ("darwin", "x86_64"): (
         "mac-x64/chrome-headless-shell-mac-x64.zip",
-        "81d6496c4e9b7c6a9f8d9cb18beef47d7da8eb235d1d5089f7385d19c1e378be",
+        "89c56fb080ab4e9ba76656d5669af2b2dfc313c11434871e8f4e351c08a5ffca",
         "chrome-headless-shell-mac-x64/chrome-headless-shell",
     ),
     ("linux", "aarch64"): (
         "linux-arm64/chrome-headless-shell-linux-arm64.zip",
-        "b136462898353d94c7fab50f9cdaa6d8f0d4c190153916936aa0a03353a26bf2",
+        "e1262e9f4f244c441dcb54aa0e9abe4cf7b266ab02dc666fd975bd55aba9b3dc",
         "chrome-headless-shell-linux-arm64/chrome-headless-shell",
     ),
     ("linux", "x86_64"): (
         "linux64/chrome-headless-shell-linux64.zip",
-        "18352d22cb0cdf520cbff2ad8c41391f0e02a72886cb53b0fde4bdfc4bd075d6",
+        "77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458",
         "chrome-headless-shell-linux64/chrome-headless-shell",
     ),
 }
