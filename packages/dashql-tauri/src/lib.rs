@@ -662,6 +662,9 @@ impl Window {
         let mut window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External("about:blank".parse()?))
             .on_navigation(move |url| may_navigate(url, &navigation_origins))
             .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            // The page takes file drops with HTML5 drag and drop (the dropzone of the app), Tauri's own handler
+            // would swallow them for its `DragDropEvent`s, which nothing here listens to
+            .disable_drag_drop_handler()
             .initialization_script(bridge_script());
         #[cfg(desktop)]
         {
