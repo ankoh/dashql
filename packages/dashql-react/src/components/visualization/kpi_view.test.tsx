@@ -62,6 +62,8 @@ describe('KpiView', () => {
         expect(container.querySelector('[data-testid="kpi-change"]')!.getAttribute('data-tone')).toBe('good');
         expect(text('kpi-versus')).toBe('vs 1');
         expect(container.querySelector('[data-testid="kpi-chart"]')).not.toBeNull();
+        // The current value is a dot at the end of the line
+        expect(container.querySelector('[data-testid="kpi-chart-end"]')).not.toBeNull();
     });
 
     it('compares with a base column and tones the change by the better direction', async () => {

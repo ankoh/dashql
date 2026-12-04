@@ -53,6 +53,7 @@ export const CHART_FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI
 const CHART_NUMBER_FORMAT = 'dashqlNumber';
 const CHART_SHARE_FORMAT = 'dashqlShare';
 const CHART_AXIS_FORMAT = 'dashqlAxis';
+const CHART_TIME_FORMAT = 'dashqlTime';
 
 const SHARE_FORMAT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 const WHOLE_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -77,6 +78,30 @@ export function formatAxisNumber(value: number, domain: readonly unknown[]): str
     return reach >= AXIS_COMPACT_FROM ? AXIS_COMPACT_FORMAT.format(value) : formatChartNumber(value);
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/// The format of the labels of a time axis by the span of its domain, one format for all its labels: times within a
+/// day, days with times within a week, days within a year, months within ten years, years beyond. Vega writes the
+/// labels of a time axis in the format of their own step otherwise, `Oct 25, November, Nov 08`.
+function timeAxisFormat(span: number, utc: boolean): Intl.DateTimeFormat {
+    const options: Intl.DateTimeFormatOptions = utc ? { timeZone: 'UTC' } : {};
+    if (span <= DAY_MS) Object.assign(options, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    else if (span <= 7 * DAY_MS) Object.assign(options, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    else if (span <= 366 * DAY_MS) Object.assign(options, { month: 'short', day: 'numeric' });
+    else if (span <= 10 * 366 * DAY_MS) Object.assign(options, { month: 'short', year: 'numeric' });
+    else Object.assign(options, { year: 'numeric' });
+    return new Intl.DateTimeFormat('en-US', options);
+}
+
+/// A label of a time axis in the format of the span of its domain. The domain of a time scale holds dates, an axis
+/// whose scale the label can't find gets an empty domain and the format of days.
+export function formatTimeAxis(value: number | Date, domain: readonly unknown[], utc: boolean): string {
+    const ends = domain.map(end => end instanceof Date ? end.getTime() : end).filter((end): end is number => typeof end === 'number');
+    const span = ends.length === 2 ? Math.abs(ends[1] - ends[0]) : 30 * DAY_MS;
+    return timeAxisFormat(span, utc).format(value);
+}
+
 /// A value of a chart in a format, a missing value stays undefined, e.g. a series that a crosshair finds no value of,
 /// the tooltip then leaves it out
 function formatChartValue(format: (value: number) => string): (value: unknown) => string | undefined {
@@ -88,6 +113,9 @@ export const CHART_FORMAT_FUNCTIONS: Record<string, (value: unknown, ...args: un
     [CHART_NUMBER_FORMAT]: formatChartValue(formatChartNumber),
     [CHART_SHARE_FORMAT]: formatChartValue(value => SHARE_FORMAT.format(value)),
     [CHART_AXIS_FORMAT]: (value, domain) => formatChartValue(number => formatAxisNumber(number, Array.isArray(domain) ? domain : []))(value),
+    [CHART_TIME_FORMAT]: (value, domain, utc) => value instanceof Date || typeof value === 'number'
+        ? formatTimeAxis(value, Array.isArray(domain) ? domain : [], utc === true)
+        : value == null ? undefined : String(value),
 };
 
 /// The Vega-Lite config of all charts of the app: recessive axes and grids, thin marks, bars with a rounded data end,
@@ -217,6 +245,25 @@ export function withViewEncodings<T>(spec: T): T {
 const MAX_BAR_SIZE = 24;
 /// The channels of positions whose scales the look of a view reads
 const POSITION_CHANNELS = ['x', 'y'] as const;
+/// The channels whose legends are a row of keys above the plot
+const LEGEND_CHANNELS = ['color', 'fill', 'stroke'] as const;
+/// The width of a column of the legend row, a key and a label of at most `LEGEND_LABEL_LIMIT`
+const LEGEND_COLUMN_WIDTH = 120;
+const LEGEND_LABEL_LIMIT = 96;
+/// The part of the width of a chart that the legend row leaves to the y axis, the row starts at the plot
+const LEGEND_AXIS_ALLOWANCE = 60;
+/// The columns of the legend row: as many as fit the width of the container of the view, the width of a chart image
+/// without one. Not the width of the plot: autosize fits the plot to the legend, a legend that took its columns from
+/// the plot would get a second row after the fit and stick out above the chart.
+const LEGEND_COLUMNS = `max(1, floor(((containerSize()[0] || ${CHART_IMAGE_WIDTH}) - ${LEGEND_AXIS_ALLOWANCE}) / ${LEGEND_COLUMN_WIDTH}))`;
+
+/// The axis of a channel without its own labels: an axis that the spec doesn't format, leave out or label itself
+function unformattedAxis(def: Record<string, unknown>): Record<string, unknown> | null {
+    if (def.format != null || def.formatType != null || def.axis === null) return null;
+    const axis = isObject(def.axis) ? def.axis : {};
+    if (axis.format != null || axis.formatType != null || axis.labelExpr != null) return null;
+    return axis;
+}
 
 /// Is the type of a channel discrete, a band of a bar?
 function isBandChannel(channel: unknown): boolean {
@@ -233,14 +280,38 @@ function withViewLook(view: Record<string, unknown>): Record<string, unknown> {
         encoding = { ...encoding, [channel]: value };
     };
 
-    // The labels of a quantitative axis in one style, unless the spec formats them
+    // The labels of a quantitative or a time axis in one style, unless the spec formats them
     for (const channel of POSITION_CHANNELS) {
         const def = encoding[channel];
-        if (!isObject(def) || def.type !== 'quantitative' || def.bin != null || def.stack === 'normalize') continue;
-        if (def.format != null || def.formatType != null || def.axis === null) continue;
-        const axis = isObject(def.axis) ? def.axis : {};
-        if (axis.format != null || axis.formatType != null || axis.labelExpr != null) continue;
-        setChannel(channel, { ...def, axis: { ...axis, labelExpr: `${CHART_AXIS_FORMAT}(datum.value, domain('${channel}'))` } });
+        if (!isObject(def) || def.bin != null) continue;
+        const axis = unformattedAxis(def);
+        if (axis == null) continue;
+        if (def.type === 'quantitative' && def.stack !== 'normalize') {
+            setChannel(channel, { ...def, axis: { ...axis, labelExpr: `${CHART_AXIS_FORMAT}(datum.value, domain('${channel}'))` } });
+        } else if (def.type === 'temporal' && def.timeUnit == null) {
+            const utc = isObject(def.scale) && def.scale.type === 'utc';
+            setChannel(channel, { ...def, axis: { ...axis, labelExpr: `${CHART_TIME_FORMAT}(datum.value, domain('${channel}'), ${utc})` } });
+        }
+    }
+
+    // The legend of the series is a row of keys above the plot, as many columns as fit the width, without the title
+    // that repeats the name of the field. A legend of numbers keeps its place and its title.
+    for (const channel of LEGEND_CHANNELS) {
+        const def = encoding[channel];
+        if (!isObject(def) || typeof def.field !== 'string' || (def.type !== 'nominal' && def.type !== 'ordinal')) continue;
+        if (def.legend === null || (isObject(def.legend) && def.legend.orient != null)) continue;
+        const legend = isObject(def.legend) ? def.legend : {};
+        setChannel(channel, {
+            ...def,
+            legend: {
+                orient: 'top',
+                direction: 'horizontal',
+                columns: { expr: LEGEND_COLUMNS },
+                labelLimit: LEGEND_LABEL_LIMIT,
+                ...('title' in legend ? {} : { title: null }),
+                ...legend,
+            },
+        });
     }
 
     // A bar at most `MAX_BAR_SIZE` thick, centered in its band. Grouped bars and bars of a size of their own keep theirs.
@@ -266,9 +337,10 @@ function withViewLook(view: Record<string, unknown>): Record<string, unknown> {
     return encoding === view.encoding && mark === view.mark ? view : { ...view, mark, encoding };
 }
 
-/// Give a chart the parts of its look that read its scales: the labels of a quantitative axis in one style, compact
-/// when its domain reaches ten thousand (the function finds the scale by the name of its channel), bars at most 24px
-/// thick in their band, the legend of an area with opaque keys.
+/// Give a chart the parts of its look that read its scales or its size: the labels of a quantitative axis in one style,
+/// compact when its domain reaches ten thousand, the labels of a time axis in one format by the span of its domain (the
+/// functions find the scale by the name of its channel), bars at most 24px thick in their band, the legend of the
+/// series as a row above the plot with as many columns as fit its width, the legend of an area with opaque keys.
 ///
 /// Only a single view or a layer of views with shared scales, the scales of other specs have other names. The script
 /// and the chart builder keep the authored spec, every place that renders a chart calls this.

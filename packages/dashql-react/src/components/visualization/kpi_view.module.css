@@ -19,32 +19,40 @@
     pointer-events: none;
 }
 
-/* A faint line, its area fades out towards the bottom of the card */
+/* The history is gray, the current value takes the accent: a gray line, its area fades out towards the bottom of the
+   card */
 .line {
     fill: none;
-    stroke: color-mix(in srgb, var(--chart_color_1) 50%, transparent);
+    stroke: color-mix(in srgb, var(--color_neutral_fg) 70%, transparent);
     stroke-width: 1.5px;
     stroke-linejoin: round;
     stroke-linecap: round;
 }
 
 .area_top {
-    stop-color: var(--chart_color_1);
-    stop-opacity: 0.14;
+    stop-color: var(--color_neutral_fg);
+    stop-opacity: 0.12;
 }
 
 .area_bottom {
-    stop-color: var(--chart_color_1);
+    stop-color: var(--color_neutral_fg);
     stop-opacity: 0;
 }
 
-/* The bars have round ends like the bars of the charts, the last one, the value of the card, a little stronger */
+/* The dot of the current value with a ring of the card, it stays legible where it crosses the line */
+.end {
+    fill: var(--chart_color_1);
+    stroke: var(--color_bg_card);
+    stroke-width: 2px;
+}
+
+/* The bars have round ends like the bars of the charts: gray, the last one, the value of the card, in the accent */
 .bar {
-    fill: color-mix(in srgb, var(--chart_color_1) 13%, transparent);
+    fill: color-mix(in srgb, var(--color_neutral_fg) 22%, transparent);
 }
 
 .bar_last {
-    fill: color-mix(in srgb, var(--chart_color_1) 45%, transparent);
+    fill: var(--chart_color_1);
 }
 
 /* The lines of the smallest and the largest value, like the grid lines of the charts */

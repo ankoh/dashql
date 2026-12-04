@@ -7,6 +7,7 @@ import {
     createChartConfig,
     CROSSHAIR_MAX_SERIES,
     formatAxisNumber,
+    formatTimeAxis,
     LIGHT_CHART_COLORS,
     withChartLook,
     withCrosshair,
@@ -97,7 +98,38 @@ describe('the look of charts that reads their scales', () => {
         }) as { layer: { mark: unknown; encoding: Record<string, unknown> }[] };
         expect(area.layer[0].mark).toEqual({ type: 'area', interpolate: 'monotone' });
         expect(area.layer[0].encoding.y).toEqual({ ...REVENUE, axis: { title: 'Revenue', labelExpr: "dashqlAxis(datum.value, domain('y'))" } });
-        expect(area.layer[0].encoding.color).toEqual({ field: 'channel', type: 'nominal', legend: { encoding: { symbols: { fillOpacity: { value: 1 } } } } });
+        expect(area.layer[0].encoding.x).toEqual({ field: 'week', type: 'temporal', axis: { labelExpr: "dashqlTime(datum.value, domain('x'), false)" } });
+        expect(area.layer[0].encoding.color).toEqual({
+            field: 'channel',
+            type: 'nominal',
+            legend: {
+                orient: 'top',
+                direction: 'horizontal',
+                columns: { expr: 'max(1, floor(((containerSize()[0] || 800) - 60) / 120))' },
+                labelLimit: 96,
+                title: null,
+                encoding: { symbols: { fillOpacity: { value: 1 } } },
+            },
+        });
+    });
+
+    it('keeps the title and the place of a legend that the spec sets and of a legend of numbers', () => {
+        const titled = withChartLook({ mark: 'line', encoding: { color: { field: 'region', type: 'nominal', legend: { title: 'Region' } } } }) as { encoding: { color: { legend: Record<string, unknown> } } };
+        expect(titled.encoding.color.legend).toMatchObject({ orient: 'top', title: 'Region' });
+        const specs: unknown[] = [
+            { mark: 'line', encoding: { color: { field: 'region', type: 'nominal', legend: { orient: 'right' } } } },
+            { mark: 'point', encoding: { color: { field: 'revenue', type: 'quantitative' } } },
+        ];
+        for (const spec of specs) expect(withChartLook(spec)).toBe(spec);
+    });
+
+    it('writes the labels of a time axis in one format by the span of its domain', () => {
+        const day = Date.UTC(2026, 10, 8);
+        expect(formatTimeAxis(day, [Date.UTC(2026, 9, 5), Date.UTC(2026, 11, 3)], true)).toBe('Nov 8');
+        expect(formatTimeAxis(day, [Date.UTC(2025, 0, 1), Date.UTC(2027, 0, 1)], true)).toBe('Nov 2026');
+        expect(formatTimeAxis(day, [Date.UTC(2000, 0, 1), Date.UTC(2026, 0, 1)], true)).toBe('2026');
+        expect(formatTimeAxis(day + 13.5 * 60 * 60 * 1000, [day, day + 24 * 60 * 60 * 1000], true)).toBe('13:30');
+        expect(formatTimeAxis(day, [new Date(Date.UTC(2026, 10, 7)), new Date(Date.UTC(2026, 10, 10))], true)).toBe('Nov 8, 00:00');
     });
 
     it('keeps what a spec sets itself and specs whose scales have other names', () => {
@@ -113,8 +145,10 @@ describe('the look of charts that reads their scales', () => {
     });
 
     it('compiles what it makes', () => {
-        const spec = withChartLook({ mark: 'bar', encoding: { y: PRODUCT, x: REVENUE } });
-        expect(compileProblems(compile, spec)).toEqual([]);
+        const bars = withChartLook({ mark: 'bar', encoding: { y: PRODUCT, x: REVENUE } });
+        expect(compileProblems(compile, bars)).toEqual([]);
+        const lines = withChartLook({ mark: 'line', encoding: { x: { field: 'day', type: 'temporal' }, y: REVENUE, color: { field: 'region', type: 'nominal' } } });
+        expect(compileProblems(compile, lines)).toEqual([]);
     });
 });
 

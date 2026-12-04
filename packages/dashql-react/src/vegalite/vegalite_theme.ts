@@ -119,14 +119,20 @@ export function createVegaLitePreviewConfig(colors: ChartColors): Config {
 /// The name of the theme of the Vega tooltips, styled by the class dashql-theme
 export const VEGA_TOOLTIP_THEME = 'dashql';
 
+/// The patch of the compiled spec of every chart of the app
+export function patchChartSpec(spec: VegaSpec): VegaSpec {
+    return withHoverMarks(withoutWindowResize(spec));
+}
+
 /// The embed options of all charts of the app.
 /// The canvas renderer draws many marks fast, the expression interpreter avoids the eval that CSP forbids. The config
-/// is the one of all charts by default, a patch of the compiled spec starts with `withoutWindowResize`.
+/// is the one of all charts by default, a patch of the compiled spec starts with `patchChartSpec`. The view runs the
+/// hover encodings of marks, `withHoverMarks`.
 export function createEmbedOptions(
     colors: ChartColors,
     expressionInterpreter: EmbedOptions['expr'],
     config: Config = createVegaLiteConfig(colors),
-    patch: (spec: VegaSpec) => VegaSpec = withoutWindowResize,
+    patch: (spec: VegaSpec) => VegaSpec = patchChartSpec,
 ): EmbedOptions {
     return {
         actions: false,
@@ -136,8 +142,72 @@ export function createEmbedOptions(
         config,
         tooltip: { theme: VEGA_TOOLTIP_THEME },
         logLevel: VEGA_LOG_LEVEL_ERROR,
+        hover: true,
         patch,
     };
+}
+
+/// The fill opacity of a bar under the pointer, the bar lightens
+const HOVER_BAR_FILL_OPACITY = 0.75;
+/// The size of the target of a point, the area of a circle 24px across
+const POINT_TARGET_SIZE = Math.round(Math.PI * 12 * 12);
+/// The suffix of the name of the target of the points of a mark
+const POINT_TARGET_SUFFIX = '_target';
+
+/// A mark of a compiled spec as this patch reads it
+interface PatchedMark {
+    type?: string;
+    name?: string;
+    style?: string | string[];
+    from?: unknown;
+    marks?: PatchedMark[];
+    encode?: { update?: Record<string, unknown>; hover?: Record<string, unknown> };
+    [key: string]: unknown;
+}
+
+function hasStyle(mark: PatchedMark, styles: readonly string[]): boolean {
+    const style = Array.isArray(mark.style) ? mark.style : mark.style != null ? [mark.style] : [];
+    return style.some(name => styles.includes(name));
+}
+
+/// The marks with hover: a bar lightens under the pointer, the update restores it. A point gets a transparent target
+/// 24px across above it with its tooltip, the pointer doesn't have to land on the dot of 8px. The target reads the
+/// rows of the points, a selection of a point on it selects the row.
+function withHoverMarkList(marks: PatchedMark[]): PatchedMark[] {
+    let changed = false;
+    const out: PatchedMark[] = [];
+    for (const mark of marks) {
+        let next = mark;
+        if (mark.type === 'group' && Array.isArray(mark.marks)) {
+            const inner = withHoverMarkList(mark.marks);
+            if (inner !== mark.marks) next = { ...mark, marks: inner };
+        }
+        const update = mark.encode?.update;
+        if (mark.type === 'rect' && hasStyle(mark, ['bar']) && update != null && update.fillOpacity == null && mark.encode?.hover == null) {
+            next = { ...mark, encode: { ...mark.encode, update: { ...update, fillOpacity: { value: 1 } }, hover: { fillOpacity: { value: HOVER_BAR_FILL_OPACITY } } } };
+        }
+        out.push(next);
+        if (next !== mark) changed = true;
+        if (mark.type === 'symbol' && hasStyle(mark, ['point', 'circle', 'square']) && update?.tooltip != null && mark.name != null) {
+            out.push({
+                type: 'symbol',
+                name: `${mark.name}${POINT_TARGET_SUFFIX}`,
+                from: mark.from,
+                aria: false,
+                encode: { update: { x: update.x, y: update.y, size: { value: POINT_TARGET_SIZE }, fill: { value: 'transparent' }, tooltip: update.tooltip } },
+            });
+            changed = true;
+        }
+    }
+    return changed ? out : marks;
+}
+
+/// Hover for the marks of a compiled spec, in its groups too: see `withHoverMarkList`
+export function withHoverMarks(spec: VegaSpec): VegaSpec {
+    const marks = spec.marks as PatchedMark[] | undefined;
+    if (marks == null) return spec;
+    const next = withHoverMarkList(marks);
+    return next === marks ? spec : { ...spec, marks: next as VegaSpec['marks'] };
 }
 
 /// The event of the window that Vega-Lite updates a size of `container` on, next to `container:resize`

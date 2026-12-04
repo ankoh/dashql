@@ -140,13 +140,6 @@ function dateFormat(dates: number[]): Intl.DateTimeFormat {
     return new Intl.DateTimeFormat('en-US', options);
 }
 
-const TICK_FORMAT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 });
-
-/// A number as a label of an axis: compact with three significant digits
-export function formatKpiTick(value: number): string {
-    return TICK_FORMAT.format(value);
-}
-
 /// A change as a signed percentage
 export function formatKpiChange(change: number): string {
     return CHANGE_FORMAT.format(change);
@@ -284,8 +277,8 @@ export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {
             xFirst: xLabel(charted[0]),
             xLast: xLabel(charted[charted.length - 1]),
             xBase: change != null ? xLabel(baseRow) : null,
-            yMin: chart === 'bar' && range[0] === 0 ? null : (numberFormat ?? formatKpiTick)(range[0]),
-            yMax: (numberFormat ?? formatKpiTick)(range[1]),
+            yMin: chart === 'bar' && range[0] === 0 ? null : formatNumber(range[0]),
+            yMax: formatNumber(range[1]),
         };
     }
     return {

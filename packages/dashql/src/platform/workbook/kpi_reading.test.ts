@@ -68,7 +68,7 @@ describe('the reading of a KPI card', () => {
             day: [new Date(day('2026-09-01')), new Date(day('2026-09-02')), new Date(day('2026-10-30'))],
             revenue: new Float64Array([38_700, 50_840, 49_300]),
         });
-        expect(readKpi(daily, spec()).axis).toEqual({ xFirst: 'Sep 1', xLast: 'Oct 30', xBase: 'Sep 2', yMin: '38.7K', yMax: '50.8K' });
+        expect(readKpi(daily, spec()).axis).toEqual({ xFirst: 'Sep 1', xLast: 'Oct 30', xBase: 'Sep 2', yMin: '38.7K', yMax: '50.84K' });
         const monthly = tableFromArrays({
             month: [new Date(day('2026-01-01')), new Date(day('2026-11-01'))],
             conversion: new Float64Array([0.0239, 0.0322]),
@@ -90,10 +90,10 @@ describe('the reading of a KPI card', () => {
         const line = readKpi(table, spec());
         expect(line.value).toBe('1,000');
         expect(line.points).toHaveLength(rows);
-        expect(line.axis).toEqual({ xFirst: 'Jan 1', xLast: 'Dec 14', xBase: 'Dec 14', yMin: '1', yMax: '1K' });
+        expect(line.axis).toEqual({ xFirst: 'Jan 1', xLast: 'Dec 14', xBase: 'Dec 14', yMin: '1', yMax: '1,000' });
         // Bars rise from zero
         const bars = readKpi(table, new buffers.visualization.KpiSpecT(null, null, Delta.PREVIOUS, buffers.visualization.KpiChart.BAR));
-        expect(bars.axis).toMatchObject({ yMin: null, yMax: '1K' });
+        expect(bars.axis).toMatchObject({ yMin: null, yMax: '1,000' });
         expect(bars.zero).toBe(0);
     });
 

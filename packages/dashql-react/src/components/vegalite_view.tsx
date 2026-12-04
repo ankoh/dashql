@@ -5,7 +5,7 @@ import type { Config, TopLevelSpec } from 'vega-lite';
 import * as styles from './vegalite_view.module.css';
 import { loadVega } from '../vegalite/vegalite_loader.js';
 import { arrowTableToRows, CHART_ROWS } from '../vegalite/vegalite_rows.js';
-import { type ChartColors, createEmbedOptions, createVegaLiteConfig, resolveChartColors, withoutWindowResize } from '../vegalite/vegalite_theme.js';
+import { type ChartColors, createEmbedOptions, createVegaLiteConfig, patchChartSpec, resolveChartColors } from '../vegalite/vegalite_theme.js';
 import { withChartLook, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
 import { useColorScheme } from '../theme/color_scheme.js';
 import { useBrand } from '../brand/brand.js';
@@ -226,7 +226,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
             // the generated spec.
             const tooltipConfig = { ...config, mark: { ...config.mark, tooltip: true } };
             return embed(el, runtimeSpec, createEmbedOptions(colors, expressionInterpreter, tooltipConfig, compiledSpec => {
-                const stableScales = injectVegaStableScaleDomains(withoutWindowResize(compiledSpec));
+                const stableScales = injectVegaStableScaleDomains(patchChartSpec(compiledSpec));
                 stableScaleDomains = stableScales.domains;
                 return stableScales.spec;
             }));

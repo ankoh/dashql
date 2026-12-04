@@ -37,6 +37,10 @@ const LABEL_INSET_RIGHT = 20;
 const BAR_GAP = 2;
 /// The radius of the corners at the end of a bar, the end away from zero, like the bars of the charts of DashQL
 const BAR_RADIUS = 4;
+/// The radius of the dot of the current value at the end of the line, a ring of the card around it
+const END_RADIUS = 3.5;
+/// The line ends this far from the right edge, the dot and its ring fit into the card
+const END_INSET = END_RADIUS + 2.5;
 
 /// A bar of the chart in pixels
 interface Bar {
@@ -66,6 +70,8 @@ function barPath(bar: Bar): string {
 interface ChartLayout {
     line: string | null;
     area: string | null;
+    /// The current value at the end of the line
+    end: { x: number; y: number } | null;
     bars: Bar[];
     top: number;
     bottom: number;
@@ -86,16 +92,20 @@ function layoutChart(reading: KpiReading, width: number, height: number): ChartL
             const end = yOf(y);
             return { x: i * band, y: Math.min(base, end), width: Math.max(band - gap, 0.5), height: Math.max(Math.abs(end - base), 1), down: end > base };
         });
-        return { line: null, area: null, bars, top, bottom };
+        return { line: null, area: null, end: null, bars, top, bottom };
     }
-    const coordinates = points.map(([x, y]) => `${(x * width).toFixed(1)},${yOf(y).toFixed(1)}`);
+    const xOf = (x: number) => x * (width - END_INSET);
+    const coordinates = points.map(([x, y]) => `${xOf(x).toFixed(1)},${yOf(y).toFixed(1)}`);
     const line = `M${coordinates.join('L')}`;
-    const area = `${line}L${width},${height}L0,${height}Z`;
-    return { line, area, bars: [], top, bottom };
+    const [lastX, lastY] = points[points.length - 1];
+    const end = { x: xOf(lastX), y: yOf(lastY) };
+    const area = `${line}L${end.x.toFixed(1)},${height}L0,${height}Z`;
+    return { line, area, end, bars: [], top, bottom };
 }
 
-/// The chart behind the value: a faint line and area or faint bars across the full width of the lower part of the
-/// card, the labels of its axes inset at the edges
+/// The chart behind the value: a gray line and area or gray bars across the full width of the lower part of the card,
+/// the current value in the accent color, a dot at the end of the line or the last bar. The labels of the axes are
+/// inset at the edges.
 function KpiChart(props: { reading: KpiReading; width: number; height: number }): React.ReactElement | null {
     const gradient = React.useId();
     const layout = layoutChart(props.reading, props.width, props.height);
@@ -115,6 +125,7 @@ function KpiChart(props: { reading: KpiReading; width: number; height: number })
             <line className={styles.rule} x1={0} x2={props.width} y1={layout.bottom} y2={layout.bottom} />
             {layout.area != null && <path d={layout.area} fill={`url(#${gradient})`} />}
             {layout.line != null && <path className={styles.line} d={layout.line} />}
+            {layout.end != null && <circle className={styles.end} cx={layout.end.x} cy={layout.end.y} r={END_RADIUS} data-testid="kpi-chart-end" />}
             {layout.bars.map((bar, i) => (
                 <path
                     key={i}
