@@ -17,7 +17,8 @@ export function resolveCompiledVisualization(
             const raw = visualization.vegaliteSpec;
             if (!raw) return null;
             try {
-                return { renderer: 'vegalite', sql, statementId, vegaLiteSpec: JSON.parse(String(raw)), dashboardSpec };
+                const highlightColumn = visualization.highlightColumn == null ? null : String(visualization.highlightColumn);
+                return { renderer: 'vegalite', sql, statementId, vegaLiteSpec: JSON.parse(String(raw)), highlightColumn, dashboardSpec };
             } catch {
                 return null;
             }

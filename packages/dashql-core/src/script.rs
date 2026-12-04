@@ -406,7 +406,8 @@ impl Script {
 
     /// Visualize the terminal query with a Vega-Lite spec: replace its renderer tag (`@vis vegalite`,
     /// `markdown`, `kpi` or `table`) by `@vis vegalite <spec>`, or add one. The annotation of the query is
-    /// consolidated into one comment (see `vis_rewrite`).
+    /// consolidated into one comment (see `vis_rewrite`). The args of the `@vis vegalite` tag it replaces stay, e.g.
+    /// the column of its emphasis.
     ///
     /// The spec must be a JSON object, it is written compactly with its key order kept (`compact_json`).
     /// `/*` and `*/` in its strings are escaped as `/\u002a` and `*\/`, they would nest or end a block comment.
@@ -428,7 +429,7 @@ impl Script {
             Ok(_) => return Err(Error::invalid_argument("the Vega-Lite spec is no JSON object")),
             Err(e) => return Err(Error::invalid_argument(format!("the Vega-Lite spec is no valid JSON: {e}"))),
         };
-        let renderer = VisRenderer::VegaLite(spec);
+        let renderer = VisRenderer::VegaLite { args: String::new(), spec };
         let (text, span) = crate::vis_rewrite::rewrite_vis_renderer_tag(
             &self.text.to_string(),
             &parsed,

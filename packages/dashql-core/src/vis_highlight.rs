@@ -4,13 +4,14 @@
 //! of line comments with, is a keyword, so the tags of an annotation read alike. The JSON of `@vis vegalite` is split
 //! into its tokens: keys are identifiers, strings, numbers and booleans are literals. In a `@vis` tag, the kind is a
 //! keyword and `{{field}}` placeholders of Markdown templates are identifiers. The keys of the args of `@board`,
-//! `@flow` and `@vis kpi` (and of `@vis board` and `@vis flow` of older scripts) are identifiers, their values
-//! literals, read like `vis_args` reads them. The rest of the comment stays a comment, e.g. the value of a `@param`.
+//! `@flow`, `@vis kpi` and `@vis vegalite` (and of `@vis board` and `@vis flow` of older scripts) are identifiers, their
+//! values literals, read like `vis_args` reads them. The rest of the comment stays a comment, e.g. the value of a
+//! `@param`.
 //!
 //! The JSON objects of `vegalite` tags are found with the tokens, editors fold them.
 
 use crate::analyzer::{vis_family_tag, BOARD_TAG, FLOW_TAG, VIS_TAG};
-use crate::vis_args::{scan_args, ArgValue};
+use crate::vis_args::{scan_args, vegalite_args_end, ArgValue};
 use crate::vis_text::{JsonScanner, JsonSlot, JsonTokenKind, TagText};
 use crate::visualize::markdown_placeholders;
 use dashql_buffers::parser::{CommentBlockType, ScannerTokenType};
@@ -165,8 +166,11 @@ fn tag_tokens(parsed: &ParsedScript) -> (Vec<(TextSpan, ScannerTokenType)>, Vec<
             kind == b"kpi" || vis_family_tag(VIS_TAG, std::str::from_utf8(kind).unwrap_or_default()) != Some(VIS_TAG);
         lines.push(first_begin, kind_end, ScannerTokenType::KEYWORD);
         if kind == b"vegalite" {
+            // The args on the line of the tag, then the JSON
             let text = TagText::new(&parsed.scanned.text, content, block.text_span);
-            json_tokens(&text, kind_end - first_begin, &mut out, Some(&mut objects));
+            let json_begin = vegalite_args_end(&text.text, kind.len());
+            lines.args(kind_end, first_begin + json_begin.min(first_line.len()));
+            json_tokens(&text, json_begin, &mut out, Some(&mut objects));
             continue;
         }
         for (i, line) in content.iter().enumerate() {
@@ -247,6 +251,25 @@ mod tests {
                 ("\"y\"", T::IDENTIFIER),
                 (": ", T::COMMENT),
                 ("true", T::LITERAL_BOOLEAN),
+                ("} */", T::COMMENT),
+            ]
+        );
+        // The args of a chart before its JSON
+        assert_eq!(
+            spans("/* @vis vegalite highlight=b {\"mark\": 1} */ select 1"),
+            vec![
+                ("/* ", T::COMMENT),
+                ("@vis", T::KEYWORD),
+                (" ", T::COMMENT),
+                ("vegalite", T::KEYWORD),
+                (" ", T::COMMENT),
+                ("highlight", T::IDENTIFIER),
+                ("=", T::COMMENT),
+                ("b", T::LITERAL_STRING),
+                (" {", T::COMMENT),
+                ("\"mark\"", T::IDENTIFIER),
+                (": ", T::COMMENT),
+                ("1", T::LITERAL_INTEGER),
                 ("} */", T::COMMENT),
             ]
         );

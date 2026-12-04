@@ -246,12 +246,17 @@ fn vis_tag_lines(lines: &[String], max_width: usize) -> Vec<String> {
     let (kind, rest) = split_word(header);
     match kind {
         "vegalite" => {
-            // The JSON is printed compactly with the key order kept, malformed JSON stays as written
-            let json = std::iter::once(rest).chain(body.iter().map(String::as_str)).collect::<Vec<_>>().join("\n");
+            // The args stay on the line of the tag, separated by single spaces. The JSON is printed compactly with the
+            // key order kept on the lines after it, malformed JSON and args with problems stay as written.
+            let (args, first) =
+                rest.split_at_checked(crate::vis_args::vegalite_args_end(rest, 0)).unwrap_or(("", rest));
+            let json = std::iter::once(first).chain(body.iter().map(String::as_str)).collect::<Vec<_>>().join("\n");
             let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) else { return lines.to_vec() };
+            let Ok(args) = crate::vis_args::normalize_args(args, "") else { return lines.to_vec() };
             let width = max_width.saturating_sub(ANNOTATION_GUTTER.len());
             let compact = crate::compact_json::to_string_compact(&value, width);
-            std::iter::once(kind.to_string()).chain(compact.lines().map(str::to_string)).collect()
+            let header = if args.is_empty() { kind.to_string() } else { format!("{kind} {args}") };
+            std::iter::once(header).chain(compact.lines().map(str::to_string)).collect()
         }
         "table" | "kpi" => {
             // Args are separated by single spaces, args with problems stay as written
@@ -863,6 +868,10 @@ mod tests {
         );
         // Formatting twice gives the same output
         let once = format_comments("/* @vis vegalite\n{\"mark\":\"bar\"}\n*/");
+        assert_eq!(format_comments(&once), once);
+        // The args stay on the line of the tag, the JSON goes below them
+        let once = format_comments("/* @vis vegalite  highlight = is_emea {\"mark\":\"bar\"} */");
+        assert_eq!(once, "/**\n * @vis vegalite highlight=is_emea\n * {\"mark\": \"bar\"}\n */");
         assert_eq!(format_comments(&once), once);
     }
 

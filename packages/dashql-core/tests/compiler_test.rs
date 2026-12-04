@@ -159,6 +159,16 @@ fn vis_tag_vegalite() {
     assert_eq!(spec["data"]["$sql"], "select 1 as a, 2 as b");
     assert_eq!(spec["mark"], "bar");
     assert_eq!(spec["encoding"]["x"]["field"], "a");
+    assert_eq!(visualization.highlight_column, None);
+
+    // The column of the emphasis travels next to the spec, the spec stays as written
+    let text = "/* @vis vegalite highlight=b {\"mark\": \"bar\"} */\nselect 1 as a, true as b";
+    let result = compile_text(text);
+    assert!(result.errors.as_ref().unwrap().is_empty(), "{:?}", result.errors);
+    let visualization = result.visualization.as_ref().unwrap();
+    assert_eq!(visualization.highlight_column.as_deref(), Some("b"));
+    let spec: serde_json::Value = serde_json::from_str(visualization.vegalite_spec.as_deref().unwrap()).unwrap();
+    assert_eq!(spec["mark"], "bar");
 }
 
 #[test]

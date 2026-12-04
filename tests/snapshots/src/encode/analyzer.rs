@@ -692,6 +692,9 @@ fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
     if let Some(vegalite) = &spec.vegalite {
         m.insert("vegalite", Node::dquo(serde_json::Value::Object(vegalite.clone()).to_string()));
     }
+    if let Some(highlight) = &spec.highlight {
+        m.plain("highlight", highlight);
+    }
     if let Some(markdown) = &spec.markdown {
         m.insert("markdown", Node::dquo(markdown.row_template.clone()));
     }

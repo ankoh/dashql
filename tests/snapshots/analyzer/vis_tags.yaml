@@ -1465,3 +1465,141 @@ analyzer-snapshots:
             height: 3
           kpi:
             delta: previous
+
+  - name: vis_tag_vegalite_highlight
+    catalog:
+      script:
+        input: |-
+          create table sales (region text, revenue int, day date);
+        errors: []
+    script:
+      input: |
+        /**
+         * Revenue by region
+         * Daily, last 60 days
+         *
+         * @vis vegalite highlight=is_emea
+         * {"mark": "line", "encoding": {"x": {"field": "day", "type": "temporal"}, "y": {"field": "revenue", "type": "quantitative"}, "color": {"field": "region", "type": "nominal"}}}
+         */
+        select day, region, revenue, region = 'EMEA' as is_emea from sales;
+        /* @vis vegalite highlight="Is Top" {"mark": "bar", "encoding": {"x": {"field": "region"}}} */
+        select region, true as "Is Top" from sales;
+      catalog-id: 2
+      errors: []
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "sales"}
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
+      expressions:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 0, text: "day"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 0, text: "region"}
+        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 0, text: "revenue"}
+        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 0, text: "region"}
+        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 1, text: "region"}
+        - {id: 5, type: literal/string, is-const: true, statement-id: 0, text: "'EMEA'"}
+      constants:
+        - {expression: 5, text: "'EMEA'"}
+      name-scopes:
+        - scope-id: 0
+          sources:
+            - {type: table, name: sales, text: "sales"}
+          columns:
+            - {name: day, expression: 0}
+            - {name: region, expression: 1}
+            - {name: revenue, expression: 2}
+            - {name: is_emea, computed: true}
+          text: "select day..from sales"
+        - scope-id: 1
+          sources:
+            - {type: table, name: sales, text: "sales"}
+          columns:
+            - {name: region, expression: 4}
+            - {name: Is Top, computed: true}
+          text: "select reg..from sales"
+      visualizations:
+        - statement-id: 0
+          source: "select day..from sales"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"day\",\"type\":\"temporal\"},\"y\":{\"field\":\"revenue\",\"type\":\"quantitative\"},\"color\":{\"field\":\"region\",\"type\":\"nominal\"}}}"
+          highlight: is_emea
+        - statement-id: 1
+          source: "select reg..from sales"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"region\"}}}"
+          highlight: Is Top
+
+  - name: vis_tag_vegalite_highlight_warnings
+    catalog:
+      script:
+        input: |-
+          create table sales (region text, revenue int, day date);
+        errors: []
+    script:
+      input: |
+        /* @vis vegalite highlight=is_top {"mark": "bar", "encoding": {"x": {"field": "region"}}} */
+        select region from sales;
+        /* @vis vegalite highlight='region' color=red {"mark": "bar"} */
+        select region from sales;
+        /* @vis vegalite highlight {"mark": "bar"} */
+        select region from sales;
+      catalog-id: 2
+      errors:
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "is_top", the statement has the columns region', text: "highlight=is_top"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis vegalite arg "color", expected highlight', text: "color=red"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite highlight takes a column name, a name with spaces in double quotes', text: "highlight='region'"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite takes key=value args, not "highlight"', text: "highlight"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "sales"}
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "sales"}
+      expressions:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 0, text: "region"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 1, text: "region"}
+        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 2, text: "region"}
+      name-scopes:
+        - scope-id: 0
+          sources:
+            - {type: table, name: sales, text: "sales"}
+          columns:
+            - {name: region, expression: 0}
+          text: "select reg..from sales"
+        - scope-id: 1
+          sources:
+            - {type: table, name: sales, text: "sales"}
+          columns:
+            - {name: region, expression: 1}
+          text: "select reg..from sales"
+        - scope-id: 2
+          sources:
+            - {type: table, name: sales, text: "sales"}
+          columns:
+            - {name: region, expression: 2}
+          text: "select reg..from sales"
+      visualizations:
+        - statement-id: 0
+          source: "select reg..from sales"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"region\"}}}"
+          highlight: is_top
+        - statement-id: 1
+          source: "select reg..from sales"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"bar\"}"
+        - statement-id: 2
+          source: "select reg..from sales"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"bar\"}"

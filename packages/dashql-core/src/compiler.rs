@@ -129,7 +129,10 @@ pub fn compile_visualization(
     dashboard.height = spec.dashboard.height;
     out.dashboard = Some(Box::new(dashboard));
     match renderer.as_str() {
-        "vegalite" => out.vegalite_spec = Some(visualize::generate_vegalite_spec(spec, script)),
+        "vegalite" => {
+            out.vegalite_spec = Some(visualize::generate_vegalite_spec(spec, script));
+            out.highlight_column = spec.highlight.clone();
+        }
         "markdown" => {
             let doc = visualize::compile_markdown_spec(spec).ok_or("could not compile Markdown visualization spec")?;
             out.markdown_spec = Some(Box::new(doc.to_object()));

@@ -6,6 +6,7 @@
 //! - `@vis kpi ` completes its args, the values of `value=`, `x=` and `base=` are the output columns of the query,
 //!   quoted if they need it, those of `delta=` its kinds of change, those of `chart=` its charts and those of
 //!   `better=` the good direction of a change. The args are read like `vis_args` reads them.
+//! - `@vis vegalite ` completes its args before the JSON, the values of `highlight=` are the output columns.
 //! - In the JSON of `@vis vegalite`, a tolerant scanner finds the key path at the cursor and whether a
 //!   key or a value follows, also in JSON that is not complete yet. Keys come from a table per path,
 //!   values from the Vega-Lite enums and, for `field`, from the output columns of the query.
@@ -15,11 +16,11 @@
 
 use crate::analyzer::{
     kpi_names, statement_output_columns, vis_family_tag, BOARD_ARGS, BOARD_TAG, FLOW_ARGS, FLOW_TAG, KPI_ARGS,
-    RENDERERS, VIS_TAG,
+    RENDERERS, VEGALITE_ARGS, VIS_TAG,
 };
 use crate::completion::{Candidate, CandidateTags, Completion, Score};
 use crate::utils::quote_identifier;
-use crate::vis_args::{arg_at, scan_args, ArgCursor};
+use crate::vis_args::{arg_at, scan_args, vegalite_args_end, ArgCursor};
 use crate::vis_text::{JsonScanner, JsonSlot, JsonTokenKind, PathItem, TagText};
 use dashql_buffers::completion::CandidateTag;
 use dashql_buffers::parser::{CommentBlockType, SymbolSpan};
@@ -565,30 +566,33 @@ fn complete_vis_tag(completion: &Completion, parsed: &ParsedScript, offset: usiz
     if !enabled(family) {
         return None;
     }
+    // The args of `@vis vegalite` end where its JSON begins
+    let json_begin = (family == VIS_TAG && kind == "vegalite").then(|| vegalite_args_end(&tag.text, kind_end));
     match kind {
-        // The args of `@board`, `@flow` and `@vis kpi`
-        _ if family != VIS_TAG || kind == "kpi" => {
+        // The args of `@board`, `@flow`, `@vis kpi` and `@vis vegalite`, on the line of the tag
+        _ if family != VIS_TAG || kind == "kpi" || json_begin.is_some_and(|begin| at <= begin) => {
             let args = match family {
                 BOARD_TAG => BOARD_ARGS.as_slice(),
                 FLOW_TAG => FLOW_ARGS.as_slice(),
+                _ if json_begin.is_some() => VEGALITE_ARGS.as_slice(),
                 _ => KPI_ARGS.as_slice(),
             };
-            let first_line_end = text.iter().position(|&c| c == b'\n').unwrap_or(text.len());
-            if at > first_line_end {
+            let args_end = json_begin.unwrap_or_else(|| text.iter().position(|&c| c == b'\n').unwrap_or(text.len()));
+            if at > args_end {
                 return None;
             }
-            let line = std::str::from_utf8(text.get(kind_end..first_line_end)?).ok()?;
+            let line = std::str::from_utf8(text.get(kind_end..args_end)?).ok()?;
             match arg_at(line, at.checked_sub(kind_end)?) {
                 ArgCursor::Value { key, range } => {
-                    // The values of the args of a KPI card are names, those of the placements numbers
-                    if kind != "kpi" {
+                    // The values of the args of a KPI card and of a chart are names, those of the placements numbers
+                    if family != VIS_TAG || !args.contains(&key.as_str()) {
                         return None;
                     }
                     let (begin, end) = (kind_end + range.start, kind_end + range.end);
                     let typed = text.get(begin..at)?;
                     let mut candidates = Candidates::new(span(begin, end), typed.strip_prefix(b"\"").unwrap_or(typed));
                     match key.as_str() {
-                        "value" | "x" | "base" => {
+                        "value" | "x" | "base" | "highlight" => {
                             for column in columns().unwrap_or_default() {
                                 candidates.add(&column, quote_identifier(&column));
                             }
@@ -617,11 +621,12 @@ fn complete_vis_tag(completion: &Completion, parsed: &ParsedScript, offset: usiz
             }
         }
         "vegalite" => {
-            let context = scan_json(text.get(kind_end..at)?)?;
+            let json_begin = json_begin.unwrap_or(kind_end);
+            let context = scan_json(text.get(json_begin..at)?)?;
             let (begin, end) = match context.token {
                 Some((begin, true)) => {
                     // The string token ends after its word, with the closing quote if one follows
-                    let begin = kind_end + begin;
+                    let begin = json_begin + begin;
                     let mut end = at;
                     while text.get(end).is_some_and(|&c| is_word_byte(c) || c == b'$') {
                         end += 1;
@@ -632,7 +637,7 @@ fn complete_vis_tag(completion: &Completion, parsed: &ParsedScript, offset: usiz
                     (begin, end)
                 }
                 Some((begin, false)) => {
-                    let begin = kind_end + begin;
+                    let begin = json_begin + begin;
                     let mut end = at;
                     while text.get(end).is_some_and(|c| !b"{}[],:\" \t\r\n".contains(c)) {
                         end += 1;

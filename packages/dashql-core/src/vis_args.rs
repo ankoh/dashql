@@ -1,5 +1,5 @@
-//! The `key=value` args of comment tags: `@board`, `@flow` and `@vis kpi`, like the `@vis board` and `@vis flow` of
-//! older scripts.
+//! The `key=value` args of comment tags: `@board`, `@flow`, `@vis kpi` and the args of `@vis vegalite` before its JSON,
+//! like the `@vis board` and `@vis flow` of older scripts.
 //!
 //! The args are read with the SQL scanner of DashQL, so their values are written like in SQL: a name (`revenue`), a
 //! quoted name (`"Total revenue"`), a string (`'Monthly revenue'`) or a number with an optional sign (`-120`, `1.5`).
@@ -168,6 +168,26 @@ pub(crate) fn normalize_args(text: &str, kind: &str) -> Result<String, Vec<(Rang
         .join(" "))
 }
 
+/// The end of the args of a `@vis vegalite` tag, where its JSON begins: the first `{` or `[` outside of quotes on the
+/// line of the tag, else the end of that line, and the JSON is on the lines after it. `from` is the offset after the
+/// kind. The analyzer, the highlighting, the completion, the formatter and the rewrites split the tag with it.
+pub(crate) fn vegalite_args_end(text: &str, from: usize) -> usize {
+    let bytes = text.as_bytes();
+    let mut quote = None;
+    for (i, &c) in bytes.iter().enumerate().skip(from) {
+        match (quote, c) {
+            // A quote without its end ends with its line
+            (_, b'\n') => return i,
+            (None, b'{' | b'[') => return i,
+            (None, b'"' | b'\'') => quote = Some(c),
+            // A doubled quote closes the quote and opens it again
+            (Some(q), c) if c == q => quote = None,
+            _ => {}
+        }
+    }
+    bytes.len().max(from)
+}
+
 /// Where the cursor is in the args of a text, for the completion
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ArgCursor {
@@ -236,6 +256,21 @@ mod tests {
             vec![("row".to_string(), number("1"), "ROW = 1"), ("delta".to_string(), name("first"), "delta=first")]
         );
         assert_eq!(values(""), vec![]);
+    }
+
+    #[test]
+    fn splits_the_args_of_vegalite_from_its_json() {
+        fn split(text: &str) -> (&str, &str) {
+            let end = vegalite_args_end(text, 8);
+            (&text[8..end], &text[end..])
+        }
+        assert_eq!(split(r#"vegalite highlight=a {"mark": "bar"}"#), (" highlight=a ", r#"{"mark": "bar"}"#));
+        assert_eq!(split(r#"vegalite {"mark": "bar"}"#), (" ", r#"{"mark": "bar"}"#));
+        assert_eq!(split("vegalite [1]"), (" ", "[1]"));
+        // Braces in quotes are part of the args, the JSON may start on the next line
+        assert_eq!(split("vegalite highlight=\"a{b\"\n{}"), (" highlight=\"a{b\"", "\n{}"));
+        assert_eq!(split("vegalite highlight='it''s{' {}"), (" highlight='it''s{' ", "{}"));
+        assert_eq!(split("vegalite"), ("", ""));
     }
 
     #[test]

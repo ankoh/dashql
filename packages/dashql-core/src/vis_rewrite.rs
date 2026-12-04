@@ -24,8 +24,9 @@ pub(crate) const VIS_JSON_WIDTH: usize = 77;
 /// The renderer of a visualization
 #[derive(Clone, Debug, PartialEq)]
 pub enum VisRenderer {
-    /// A Vega-Lite spec without `data`
-    VegaLite(Map<String, Value>),
+    /// A Vega-Lite spec without `data`, after its `key=value` args (see `vis_args`), e.g. the column of its emphasis,
+    /// separated by single spaces
+    VegaLite { args: String, spec: Map<String, Value> },
     /// A Markdown row template
     Markdown(String),
     /// A KPI card with its `key=value` args (see `vis_args`), separated by single spaces
@@ -35,27 +36,25 @@ pub enum VisRenderer {
 }
 
 impl VisRenderer {
-    /// Read a renderer from its kind and its body, the body of `vegalite` is a JSON object
+    /// Read a renderer from its kind and its body, the body of `vegalite` is a JSON object after its args
     pub fn from_parts(kind: &str, body: &str) -> Result<Self> {
         match kind {
-            "vegalite" => match serde_json::from_str(body) {
-                Ok(Value::Object(spec)) => Ok(VisRenderer::VegaLite(spec)),
-                Ok(_) => Err(Error::invalid_argument("the Vega-Lite spec must be a JSON object")),
-                Err(e) => Err(Error::invalid_argument(format!("invalid Vega-Lite JSON: {e}"))),
-            },
+            "vegalite" => {
+                let (args, json) =
+                    body.split_at_checked(crate::vis_args::vegalite_args_end(body, 0)).unwrap_or(("", body));
+                let args = normalize_args(args, "vis vegalite")?;
+                match serde_json::from_str(json) {
+                    Ok(Value::Object(spec)) => Ok(VisRenderer::VegaLite { args, spec }),
+                    Ok(_) => Err(Error::invalid_argument("the Vega-Lite spec must be a JSON object")),
+                    Err(e) => Err(Error::invalid_argument(format!("invalid Vega-Lite JSON: {e}"))),
+                }
+            }
             "markdown" if body.trim().is_empty() => {
                 Err(Error::invalid_argument("a Markdown template must not be empty"))
             }
             "markdown" => Ok(VisRenderer::Markdown(body.to_string())),
             // The args stay on the line of the tag
-            "kpi" => match crate::vis_args::normalize_args(body, "vis kpi") {
-                Ok(args) => Ok(VisRenderer::Kpi(args)),
-                Err(problems) => {
-                    let message =
-                        problems.into_iter().next().map_or_else(|| "invalid @vis kpi args".to_string(), |(_, m)| m);
-                    Err(Error::invalid_argument(message))
-                }
-            },
+            "kpi" => Ok(VisRenderer::Kpi(normalize_args(body, "vis kpi")?)),
             "table" => Ok(VisRenderer::Table),
             _ => Err(Error::invalid_argument(format!("unknown @vis renderer \"{kind}\""))),
         }
@@ -64,12 +63,13 @@ impl VisRenderer {
     /// The `@vis` tag of the renderer
     pub fn tag(&self) -> AnnotationTag {
         let lines = match self {
-            VisRenderer::VegaLite(spec) => {
+            VisRenderer::VegaLite { args, spec } => {
                 let json = crate::compact_json::to_string_compact(&Value::Object(spec.clone()), VIS_JSON_WIDTH);
                 // `/*` and `*/` can only be part of JSON strings, escapes split them without changing the
                 // value: `/*` would nest and `*/` would end a block comment
                 let json = json.replace("/*", "/\\u002a").replace("*/", "*\\/");
-                std::iter::once("vegalite".to_string()).chain(json.lines().map(str::to_string)).collect()
+                let header = if args.is_empty() { "vegalite".to_string() } else { format!("vegalite {args}") };
+                std::iter::once(header).chain(json.lines().map(str::to_string)).collect()
             }
             VisRenderer::Markdown(template) => {
                 std::iter::once("markdown".to_string()).chain(template.trim_end().lines().map(str::to_string)).collect()
@@ -80,6 +80,22 @@ impl VisRenderer {
         };
         AnnotationTag::new(VIS_TAG, lines)
     }
+}
+
+/// The `key=value` args of a tag separated by single spaces, the first problem of the args is the error
+fn normalize_args(text: &str, kind: &str) -> Result<String> {
+    crate::vis_args::normalize_args(text, kind).map_err(|problems| {
+        let message = problems.into_iter().next().map_or_else(|| format!("invalid @{kind} args"), |(_, m)| m);
+        Error::invalid_argument(message)
+    })
+}
+
+/// The args of a `@vis vegalite` tag, separated by single spaces, None for another tag or args with problems
+fn vegalite_args(tag: &AnnotationTag) -> Option<String> {
+    let first = tag.lines.first().filter(|_| is_vis(tag) && tag.kind() == "vegalite")?.trim_start();
+    let rest = first.get("vegalite".len()..)?;
+    let args = rest.get(..crate::vis_args::vegalite_args_end(rest, 0))?;
+    crate::vis_args::normalize_args(args, "").ok()
 }
 
 /// The dashboard placement of a visualization
@@ -201,7 +217,14 @@ pub(crate) fn rewrite_vis_renderer_tag(
         Ok(match (renderer, tags.iter().position(is_renderer)) {
             (Some(renderer), Some(i)) => {
                 if let Some(tag) = tags.get_mut(i) {
-                    *tag = renderer.tag();
+                    // A new chart without args keeps the args of the chart it replaces, e.g. its emphasis
+                    let kept = match (renderer, vegalite_args(tag)) {
+                        (VisRenderer::VegaLite { args, spec }, Some(kept)) if args.is_empty() && !kept.is_empty() => {
+                            Some(VisRenderer::VegaLite { args: kept, spec: spec.clone() })
+                        }
+                        _ => None,
+                    };
+                    *tag = kept.as_ref().unwrap_or(renderer).tag();
                 }
                 Some(i)
             }

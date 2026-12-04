@@ -1018,6 +1018,9 @@ pub struct VisualizationSpec {
     pub markdown: Option<MarkdownSpec>,
     /// The Vega-Lite spec of a `@vis vegalite` tag, a JSON object without `data`
     pub vegalite: Option<serde_json::Map<String, serde_json::Value>>,
+    /// The boolean column of the emphasis of a `@vis vegalite` chart, its `highlight` arg: the series or the bars of the
+    /// rows where it is true keep their colors, the others turn gray
+    pub highlight: Option<String>,
     /// The KPI card, present if the renderer is `kpi`
     pub kpi: Option<KpiSpec>,
 }

@@ -34,6 +34,8 @@ table CompiledVisualization {
     dashboard: visualization.DashboardSpec;
     table_spec: visualization.TableSpec;
     kpi_spec: visualization.KpiSpec;
+    /// The boolean column of the emphasis of a Vega-Lite chart, the `highlight` arg of `@vis vegalite`, null without one
+    highlight_column: string;
 }
 
 table ScriptCompilationResult {

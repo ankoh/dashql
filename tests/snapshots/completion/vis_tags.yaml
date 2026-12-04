@@ -1115,3 +1115,120 @@ completion-snapshots:
           location: "f"
           location-qualified: "f"
           objects: []
+
+  - name: vis_vegalite_arg
+    catalog: {}
+    editor:
+      input: |
+        /* @vis vegalite hi {"mark": "line"} */
+        select 1 as a
+      catalog-id: 1
+      errors:
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite takes key=value args, not "hi"', text: "hi"}
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, text: "1"}
+      constants:
+        - {expression: 0, text: "1"}
+      visualizations:
+        - statement-id: 0
+          source: "select 1 as a"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"line\"}"
+    cursor:
+      search:
+        text: ' hi'
+        index: 3
+    completions:
+      limit: 3
+      no-target: 1
+      strategy: DEFAULT
+      entries:
+        - value: highlight=
+          candidate-tags: [PREFIX_MATCH]
+          location: "hi"
+          location-qualified: "hi"
+          objects: []
+
+  - name: vis_vegalite_highlight_column
+    catalog:
+      script:
+        input: create table sales (region text, revenue int);
+        errors: []
+    editor:
+      input: |
+        /* @vis vegalite highlight=is {"mark": "bar"} */
+        select region, revenue, region = 'EMEA' as is_emea from sales
+      catalog-id: 2
+      errors:
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "is", the statement has the columns is_emea, region, revenue', text: "highlight=is"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+      expressions:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
+        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
+        - {id: 3, type: literal/string, is-const: true, text: "'EMEA'"}
+      constants:
+        - {expression: 3, text: "'EMEA'"}
+      visualizations:
+        - statement-id: 0
+          source: "select reg..from sales"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"bar\"}"
+          highlight: is
+    cursor:
+      search:
+        text: '=is'
+        index: 3
+    completions:
+      limit: 3
+      no-target: 1
+      strategy: DEFAULT
+      entries:
+        - value: is_emea
+          candidate-tags: [PREFIX_MATCH]
+          location: "is"
+          location-qualified: "is"
+          objects: []
+
+  - name: vis_vegalite_json_after_args
+    catalog: {}
+    editor:
+      input: |
+        /* @vis vegalite highlight=b {"mark": "li"} */
+        select 1 as a, true as b
+      catalog-id: 1
+      errors: []
+      expressions:
+        - {id: 0, type: literal/integer, is-const: true, text: "1"}
+      constants:
+        - {expression: 0, text: "1"}
+      visualizations:
+        - statement-id: 0
+          source: "select 1 a.. true as b"
+          renderer: vegalite
+          dashboard:
+            width: 6
+            height: 6
+          vegalite: "{\"mark\":\"li\"}"
+          highlight: b
+    cursor:
+      search:
+        text: '"li'
+        index: 3
+    completions:
+      limit: 3
+      no-target: 1
+      strategy: DEFAULT
+      entries:
+        - value: '"line"'
+          candidate-tags: [PREFIX_MATCH]
+          location: "\"li\""
+          location-qualified: "\"li\""
+          objects: []

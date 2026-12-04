@@ -400,3 +400,44 @@ completion-snapshots:
         index: 2
     completions:
       limit: 3
+  # The args of a chart before its JSON
+  - name: vis_vegalite_arg
+    catalog: {}
+    editor:
+      input: |
+        /* @vis vegalite hi {"mark": "line"} */
+        select 1 as a
+    cursor:
+      search:
+        text: ' hi'
+        index: 3
+    completions:
+      limit: 3
+  # The emphasis of a chart is a column of the query
+  - name: vis_vegalite_highlight_column
+    catalog:
+      script:
+        input: create table sales (region text, revenue int);
+    editor:
+      input: |
+        /* @vis vegalite highlight=is {"mark": "bar"} */
+        select region, revenue, region = 'EMEA' as is_emea from sales
+    cursor:
+      search:
+        text: '=is'
+        index: 3
+    completions:
+      limit: 3
+  # The JSON of a chart completes behind its args
+  - name: vis_vegalite_json_after_args
+    catalog: {}
+    editor:
+      input: |
+        /* @vis vegalite highlight=b {"mark": "li"} */
+        select 1 as a, true as b
+    cursor:
+      search:
+        text: '"li'
+        index: 3
+    completions:
+      limit: 3

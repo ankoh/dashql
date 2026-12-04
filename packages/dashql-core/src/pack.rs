@@ -721,6 +721,7 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
                 }))),
                 table_spec: (spec.renderer.as_deref() == Some("table")).then(|| Box::new(TableSpecT::default())),
                 kpi_spec: spec.kpi.as_ref().map(|kpi| Box::new(crate::visualize::pack_kpi_spec(kpi))),
+                highlight_column: spec.highlight.clone(),
             })
         })
         .collect();

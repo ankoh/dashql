@@ -391,3 +391,37 @@ analyzer-snapshots:
         select 1 as a;
         /* @vis kpi base='a' better='up' format=s */
         select 1 as a;
+
+  # The emphasis of a chart: highlight names a boolean column of the query before the JSON, on the line of the tag
+  - name: vis_tag_vegalite_highlight
+    catalog:
+      script:
+        input: |-
+          create table sales (region text, revenue int, day date);
+    script:
+      input: |
+        /**
+         * Revenue by region
+         * Daily, last 60 days
+         *
+         * @vis vegalite highlight=is_emea
+         * {"mark": "line", "encoding": {"x": {"field": "day", "type": "temporal"}, "y": {"field": "revenue", "type": "quantitative"}, "color": {"field": "region", "type": "nominal"}}}
+         */
+        select day, region, revenue, region = 'EMEA' as is_emea from sales;
+        /* @vis vegalite highlight="Is Top" {"mark": "bar", "encoding": {"x": {"field": "region"}}} */
+        select region, true as "Is Top" from sales;
+
+  # A highlight that is no output column, a string, an unknown arg and text without = are warnings, the chart shows
+  - name: vis_tag_vegalite_highlight_warnings
+    catalog:
+      script:
+        input: |-
+          create table sales (region text, revenue int, day date);
+    script:
+      input: |
+        /* @vis vegalite highlight=is_top {"mark": "bar", "encoding": {"x": {"field": "region"}}} */
+        select region from sales;
+        /* @vis vegalite highlight='region' color=red {"mark": "bar"} */
+        select region from sales;
+        /* @vis vegalite highlight {"mark": "bar"} */
+        select region from sales;

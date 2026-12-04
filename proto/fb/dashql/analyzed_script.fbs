@@ -387,6 +387,9 @@ table VisualizationSpec {
     table_spec: visualization.TableSpec;
     /// The KPI card. Only populated when `renderer` is `kpi`.
     kpi_spec: visualization.KpiSpec;
+    /// The boolean column of the emphasis of a Vega-Lite chart, the `highlight` arg of `@vis vegalite`: the series or
+    /// the bars of the rows where it is true keep their colors, the others are gray. Null without emphasis.
+    highlight_column: string;
 }
 
 /// The confidence of a schema-inference result

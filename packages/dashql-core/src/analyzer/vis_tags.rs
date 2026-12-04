@@ -8,7 +8,8 @@
 //! select region, revenue from sales;
 //! ```
 //!
-//! A `@vis` tag starts with its kind. `vegalite` takes a Vega-Lite spec as JSON object without `data`,
+//! A `@vis` tag starts with its kind. `vegalite` takes a Vega-Lite spec as JSON object without `data`, after an optional
+//! `highlight=..` arg on the line of the tag, the column of its emphasis,
 //! `markdown` takes a row template, `kpi` the columns of its value and of its x axis and its delta as `key=value`
 //! args, and `table` takes nothing. `@board` takes the dashboard placement as
 //! `key=value` args, on any statement: the board places a script by the `@board` of its last statement, a statement
@@ -24,7 +25,7 @@ use super::state::AnalysisState;
 use super::types::*;
 use super::AnalyzedScript;
 use crate::annotation::{starts_with_tag, Annotation};
-use crate::vis_args::{scan_args, ArgValue};
+use crate::vis_args::{scan_args, vegalite_args_end, ArgValue};
 use crate::vis_text::{JsonScanner, JsonSlot, TagText};
 use dashql_buffers::analyzer::AnalyzerErrorType;
 use dashql_buffers::parser::{CommentBlockType, StatementType};
@@ -48,6 +49,8 @@ pub(crate) const BOARD_ARGS: [&str; 4] = ["row", "column", "width", "height"];
 pub(crate) const FLOW_ARGS: [&str; 4] = ["x", "y", "width", "height"];
 /// The args of `@vis kpi`
 pub(crate) const KPI_ARGS: [&str; 7] = ["value", "x", "delta", "chart", "base", "better", "format"];
+/// The args of `@vis vegalite`, before its JSON
+pub(crate) const VEGALITE_ARGS: [&str; 1] = ["highlight"];
 /// The dashboard grid has 12 columns
 pub(crate) const GRID_COLUMNS: i32 = 12;
 
@@ -149,6 +152,8 @@ struct StatementTags {
     renderer: Option<(&'static str, TextSpan)>,
     /// The Vega-Lite spec
     vegalite: Option<Map<String, Value>>,
+    /// The boolean column of the emphasis of the Vega-Lite spec
+    highlight: Option<String>,
     /// The Markdown row template
     markdown: Option<String>,
     /// The KPI card
@@ -171,14 +176,21 @@ impl StatementTags {
         true
     }
 
+    /// Read `@vis vegalite`: the args on the line of the tag after the kind, which ends at `args`, the column
+    /// `highlight`, and the spec as JSON object
     fn read_vegalite(
         &mut self,
         state: &mut AnalysisState,
         tag: &TagText,
-        body: usize,
+        args: usize,
         kind: TextSpan,
         columns: Option<&HashSet<String>>,
     ) {
+        let args_end = vegalite_args_end(&tag.text, args);
+        let [highlight] = read_arg_values(state, tag, args..args_end, "vis vegalite", VEGALITE_ARGS);
+        self.highlight = read_column(state, highlight, "vis vegalite", "highlight", columns);
+        // The JSON starts at its first token, the lines and columns of its errors count from there
+        let (body, _, _) = split_word(&tag.text, args_end);
         let json = tag.text.get(body..).unwrap_or("");
         if json.trim().is_empty() {
             warn(state, kind, "@vis vegalite needs a Vega-Lite spec as JSON object".into());
@@ -234,35 +246,11 @@ impl StatementTags {
     /// Read the args of `@vis kpi`: the columns `value`, `x` and `base`, each a name of an output column, the `delta`,
     /// the `chart`, the `better` and the `format`
     fn read_kpi(&mut self, state: &mut AnalysisState, tag: &TagText, args: usize, columns: Option<&HashSet<String>>) {
-        let [value, x, delta, chart, base, better, format] = read_arg_values(state, tag, args, "vis kpi", KPI_ARGS);
-        let column = |state: &mut AnalysisState, arg: Option<(ArgValue, TextSpan)>, key: &str| {
-            let (value, span) = arg?;
-            match value {
-                ArgValue::Name(name) => {
-                    if let Some(columns) = columns.filter(|columns| !columns.contains(&name)) {
-                        warn(state, span, unknown_column_message("column", &name, columns));
-                    }
-                    Some(name)
-                }
-                ArgValue::Missing => {
-                    warn(state, span, "@vis kpi needs a column name after =".into());
-                    None
-                }
-                ArgValue::String(_) | ArgValue::Number(_) => {
-                    warn(
-                        state,
-                        span,
-                        format!("@vis kpi {key} takes a column name, a name with spaces in double quotes"),
-                    );
-                    None
-                }
-                // The scanner reported it
-                ArgValue::Invalid => None,
-            }
-        };
-        let value = column(state, value, "value");
-        let x = column(state, x, "x");
-        let base = column(state, base, "base");
+        let [value, x, delta, chart, base, better, format] =
+            read_arg_values(state, tag, args..tag.text.len(), "vis kpi", KPI_ARGS);
+        let value = read_column(state, value, "vis kpi", "value", columns);
+        let x = read_column(state, x, "vis kpi", "x", columns);
+        let base = read_column(state, base, "vis kpi", "base", columns);
         // The base replaces the row of the delta
         let delta = match (&base, delta) {
             (Some(_), Some((_, span))) => {
@@ -276,6 +264,36 @@ impl StatementTags {
         let better = read_kpi_choice(state, better, "better", KpiBetter::ENUM_VALUES, KpiBetter::variant_name);
         let format = read_kpi_format(state, format);
         self.kpi = Some(KpiSpec { value, x, delta, chart, base, better, format });
+    }
+}
+
+/// Read an arg that names an output column, of `@vis kpi` or `@vis vegalite`. A name that is no output column is a
+/// warning and kept, the result names it.
+fn read_column(
+    state: &mut AnalysisState,
+    arg: Option<(ArgValue, TextSpan)>,
+    kind: &str,
+    key: &str,
+    columns: Option<&HashSet<String>>,
+) -> Option<String> {
+    let (value, span) = arg?;
+    match value {
+        ArgValue::Name(name) => {
+            if let Some(columns) = columns.filter(|columns| !columns.contains(&name)) {
+                warn(state, span, unknown_column_message("column", &name, columns));
+            }
+            Some(name)
+        }
+        ArgValue::Missing => {
+            warn(state, span, format!("@{kind} needs a column name after ="));
+            None
+        }
+        ArgValue::String(_) | ArgValue::Number(_) => {
+            warn(state, span, format!("@{kind} {key} takes a column name, a name with spaces in double quotes"));
+            None
+        }
+        // The scanner reported it
+        ArgValue::Invalid => None,
     }
 }
 
@@ -395,7 +413,7 @@ fn read_args<const N: usize>(
     kind: &str,
     keys: [&str; N],
 ) -> [Option<(i64, TextSpan)>; N] {
-    let texts = read_arg_values(state, tag, args, kind, keys);
+    let texts = read_arg_values(state, tag, args..tag.text.len(), kind, keys);
     let mut values = [None; N];
     for ((value, arg), key) in values.iter_mut().zip(texts).zip(keys) {
         let Some((arg, span)) = arg else { continue };
@@ -411,17 +429,18 @@ fn read_args<const N: usize>(
     values
 }
 
-/// Read the `key=value` args of a tag (see `vis_args`), the value of every key of `keys` with the span of its arg.
-/// The first arg of a key wins.
+/// Read the `key=value` args of a tag (see `vis_args`) in a range of its text, the value of every key of `keys` with the
+/// span of its arg. The first arg of a key wins.
 fn read_arg_values<const N: usize>(
     state: &mut AnalysisState,
     tag: &TagText,
-    args: usize,
+    range: std::ops::Range<usize>,
     kind: &str,
     keys: [&str; N],
 ) -> [Option<(ArgValue, TextSpan)>; N] {
     let mut values = std::array::from_fn(|_| None);
-    let scanned = scan_args(tag.text.get(args..).unwrap_or(""), kind);
+    let args = range.start;
+    let scanned = scan_args(tag.text.get(range).unwrap_or(""), kind);
     // The warnings in the order of the text
     let mut warnings: Vec<(usize, usize, String)> =
         scanned.problems.into_iter().map(|(r, m)| (r.start, r.end, m)).collect();
@@ -678,12 +697,12 @@ pub(super) fn analyze(state: &mut AnalysisState) {
             };
             let tag = TagText::new(script, lines, block.text_span);
             // `@board` and `@flow` take their args right away, `@vis` starts with its kind
-            let (kind, kind_span, rest) = if name == VIS_TAG {
+            let (kind, kind_span, kind_end, rest) = if name == VIS_TAG {
                 let (kind_begin, kind_end, rest) = split_word(&tag.text, 0);
                 let kind = tag.text.get(kind_begin..kind_end).unwrap_or("");
-                (kind, if kind.is_empty() { block.tag_span } else { tag.span(kind_begin, kind_end) }, rest)
+                (kind, if kind.is_empty() { block.tag_span } else { tag.span(kind_begin, kind_end) }, kind_end, rest)
             } else {
-                (name, block.tag_span, 0)
+                (name, block.tag_span, 0, 0)
             };
             let body = tag.text.get(rest..).unwrap_or("").trim();
             // `@vis board` and `@vis flow` of older scripts belong to the capabilities of `@board` and `@flow`
@@ -710,7 +729,7 @@ pub(super) fn analyze(state: &mut AnalysisState) {
             match kind {
                 "vegalite" => {
                     if out.set_renderer(state, "vegalite", kind_span) {
-                        out.read_vegalite(state, &tag, rest, kind_span, columns.as_ref());
+                        out.read_vegalite(state, &tag, kind_end, kind_span, columns.as_ref());
                     }
                 }
                 "markdown" => {
@@ -770,6 +789,7 @@ pub(super) fn analyze(state: &mut AnalysisState) {
             dashboard: board.unwrap_or(dashboard),
             markdown: out.markdown.map(|row_template| MarkdownSpec { row_template }),
             vegalite: out.vegalite,
+            highlight: out.highlight,
             kpi: out.kpi,
         });
     }

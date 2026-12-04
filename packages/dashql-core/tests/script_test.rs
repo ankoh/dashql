@@ -576,6 +576,31 @@ fn rewrite_vis_renderer_writes_a_kpi_card() {
 }
 
 #[test]
+fn rewrite_vis_renderer_keeps_the_args_of_a_chart() {
+    // The args of a chart stay on the line of the tag
+    let mut script = parsed_script("select 'a' as k, true as b");
+    let chart = vegalite(" highlight = b {\"mark\": \"bar\"}");
+    let text = script.rewrite_vis_renderer(0, Some(&chart), false).unwrap();
+    assert_eq!(text, "/**\n * @vis vegalite highlight=b\n * {\"mark\": \"bar\"}\n */\nselect 'a' as k, true as b");
+    // A new spec without args keeps the args of the chart it replaces, e.g. from the chart builder
+    let mut script = parsed_script(&text);
+    let (text, _) = script.rewrite_vegalite("{\"mark\": \"point\"}", false).unwrap();
+    assert_eq!(text, "/**\n * @vis vegalite highlight=b\n * {\"mark\": \"point\"}\n */\nselect 'a' as k, true as b");
+    let catalog = Catalog::new();
+    let mut written = Script::new(&catalog);
+    written.replace_text(&text);
+    written.analyze(&catalog, true).unwrap();
+    let analyzed = written.analyzed.as_ref().unwrap();
+    assert!(analyzed.errors.is_empty(), "{:?}", analyzed.errors);
+    assert_eq!(analyzed.visualization_specs[0].highlight.as_deref(), Some("b"));
+    // A spec with args of its own replaces them, args with problems are an error
+    let mut script = parsed_script(&text);
+    let text = script.rewrite_vis_renderer(0, Some(&vegalite("highlight=k {}")), false).unwrap();
+    assert_eq!(text, "/**\n * @vis vegalite highlight=k\n * {}\n */\nselect 'a' as k, true as b");
+    assert!(VisRenderer::from_parts("vegalite", "highlight {}").is_err());
+}
+
+#[test]
 fn kpi_tag_warnings_point_at_the_args() {
     let text = "/* @vis kpi value=total x=day delta=last width=3 */\nselect 1 as day, 2 as revenue";
     let catalog = Catalog::new();
