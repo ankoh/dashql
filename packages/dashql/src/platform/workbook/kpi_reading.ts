@@ -1,7 +1,7 @@
 // What a KPI card shows of a result (`@vis kpi`, see docs/design/vis_comments.md): the card of the app draws it,
 // dashql vis prints it and checks it. It reads every value of the result, so it is TypeScript, not the core.
 import * as arrow from 'apache-arrow';
-import { format as d3Format } from 'd3-format';
+import { format as d3Format, formatSpecifier } from 'd3-format';
 
 import * as buffers from '../../core/buffers.js';
 import { makeArrowValueFormatter } from '../compute/arrow_formatter.js';
@@ -152,13 +152,20 @@ export function formatKpiChange(change: number): string {
     return CHANGE_FORMAT.format(change);
 }
 
+/// The SI prefixes of d3-format that the compact numbers of cards and charts write otherwise: thousands are `K` like
+/// `12.5K`, billions `B`
+const SI_PREFIXES: Record<string, string> = { k: 'K', G: 'B' };
+
 /// The numbers of a card in the d3-format specifier of its `format`, null without one. The analyzer warned about a
-/// specifier that d3-format rejects, the card shows compact numbers then.
+/// specifier that d3-format rejects, the card shows compact numbers then. The SI prefixes of `s` are written like the
+/// compact numbers of cards, `$34.4K` instead of `$34.4k`.
 function kpiFormat(spec: KpiSpec): ((value: number) => string) | null {
     const specifier = readString(spec.format);
     if (specifier == null || specifier === '') return null;
     try {
-        return d3Format(specifier);
+        const format = d3Format(specifier);
+        if (formatSpecifier(specifier).type !== 's') return format;
+        return value => format(value).replace(/(\d)([kG])$/, (_, digit: string, prefix: string) => digit + SI_PREFIXES[prefix]);
     } catch {
         return null;
     }

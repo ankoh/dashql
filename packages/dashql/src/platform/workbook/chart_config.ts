@@ -3,7 +3,6 @@
 import type { Config, TopLevelSpec } from 'vega-lite';
 
 import { stringifyError } from '../logger/logger.js';
-import { formatKpiNumber } from './kpi_reading.js';
 
 /// The colors of the app that charts use, resolved to values that a renderer understands
 export interface ChartColors {
@@ -48,12 +47,35 @@ const AREA_FILL_OPACITY = 0.15;
 export const CHART_FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 /// The format types of the numbers of charts, the functions of Vega expressions that the callers register with
-/// `vega.expressionFunction` before they parse a chart. Numbers read like the value of a KPI card: in full below ten
-/// thousand, compact from it on (`12.5K`, `1.24M`). Shares of a normalized stack are percentages.
+/// `vega.expressionFunction` before they parse a chart. A number of a tooltip, a text or a legend is written in full,
+/// shares of a normalized stack as percentages. The labels of a quantitative axis are in one style: in full when the
+/// domain of the axis stays below ten thousand, compact when it reaches it (`0, 5K, 10K, 15K`), see `withChartLook`.
 const CHART_NUMBER_FORMAT = 'dashqlNumber';
 const CHART_SHARE_FORMAT = 'dashqlShare';
+const CHART_AXIS_FORMAT = 'dashqlAxis';
 
 const SHARE_FORMAT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+const WHOLE_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const FRACTION_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const SMALL_FORMAT = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
+const AXIS_COMPACT_FORMAT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+/// The magnitude from which an axis writes its numbers compact
+const AXIS_COMPACT_FROM = 10_000;
+
+/// A number in full: whole from a thousand on, two decimals below, three significant digits of a fraction
+export function formatChartNumber(value: number): string {
+    const magnitude = Math.abs(value);
+    if (magnitude >= 1000) return WHOLE_FORMAT.format(value);
+    if (magnitude > 0 && magnitude < 1) return SMALL_FORMAT.format(value);
+    return FRACTION_FORMAT.format(value);
+}
+
+/// A label of a quantitative axis: compact when the domain of the axis reaches ten thousand, in full otherwise. An axis
+/// whose scale the label can't find gets an empty domain, its labels are in full.
+export function formatAxisNumber(value: number, domain: readonly unknown[]): string {
+    const reach = domain.reduce<number>((max, end) => typeof end === 'number' ? Math.max(max, Math.abs(end)) : max, 0);
+    return reach >= AXIS_COMPACT_FROM ? AXIS_COMPACT_FORMAT.format(value) : formatChartNumber(value);
+}
 
 /// A value of a chart in a format, a missing value stays undefined, e.g. a series that a crosshair finds no value of,
 /// the tooltip then leaves it out
@@ -62,13 +84,14 @@ function formatChartValue(format: (value: number) => string): (value: unknown) =
 }
 
 /// The functions of the format types by their names
-export const CHART_FORMAT_FUNCTIONS: Record<string, (value: unknown) => string | undefined> = {
-    [CHART_NUMBER_FORMAT]: formatChartValue(formatKpiNumber),
+export const CHART_FORMAT_FUNCTIONS: Record<string, (value: unknown, ...args: unknown[]) => string | undefined> = {
+    [CHART_NUMBER_FORMAT]: formatChartValue(formatChartNumber),
     [CHART_SHARE_FORMAT]: formatChartValue(value => SHARE_FORMAT.format(value)),
+    [CHART_AXIS_FORMAT]: (value, domain) => formatChartValue(number => formatAxisNumber(number, Array.isArray(domain) ? domain : []))(value),
 };
 
 /// The Vega-Lite config of all charts of the app: recessive axes and grids, thin marks, bars with a rounded data end,
-/// areas as a wash under their line, the numbers of KPI cards
+/// areas as a wash under their line, numbers in full
 export function createChartConfig(colors: ChartColors, font: string): Config {
     return {
         background: 'transparent',
@@ -105,7 +128,8 @@ export function createChartConfig(colors: ChartColors, font: string): Config {
             titleFontWeight: 500,
             titlePadding: 8,
         },
-        axisX: { grid: false, labelFlush: true, labelOverlap: true },
+        // Labels keep a gap, a label that would come closer to its neighbor is left out
+        axisX: { grid: false, labelFlush: true, labelOverlap: true, labelSeparation: 8 },
         axisBand: { grid: false },
         legend: {
             labelColor: colors.label,
@@ -133,7 +157,7 @@ export const CHART_IMAGE_PADDING = 16;
 /// The spec of a chart image: the rows as its data, the size of the image, fitted with its padding
 export function chartImageSpec(spec: TopLevelSpec, rows: readonly object[], width: number, height: number): TopLevelSpec {
     return {
-        ...withViewEncodings(spec),
+        ...withViewEncodings(withChartLook(spec)),
         data: { values: rows },
         width,
         height,
@@ -187,6 +211,77 @@ export function withViewEncodings<T>(spec: T): T {
         if (view !== spec.spec) set('spec', view);
     }
     return (out ?? spec) as T;
+}
+
+/// The thickest bar in pixels, the rest of its band is air
+const MAX_BAR_SIZE = 24;
+/// The channels of positions whose scales the look of a view reads
+const POSITION_CHANNELS = ['x', 'y'] as const;
+
+/// Is the type of a channel discrete, a band of a bar?
+function isBandChannel(channel: unknown): boolean {
+    return isObject(channel) && (channel.type === 'nominal' || channel.type === 'ordinal') && channel.bin == null;
+}
+
+/// The look of a view that reads its scales, see `withChartLook`
+function withViewLook(view: Record<string, unknown>): Record<string, unknown> {
+    if (!isObject(view.encoding)) return view;
+    let encoding = view.encoding;
+    let mark = view.mark;
+    const type = isObject(mark) ? mark.type : mark;
+    const setChannel = (channel: string, value: Record<string, unknown>) => {
+        encoding = { ...encoding, [channel]: value };
+    };
+
+    // The labels of a quantitative axis in one style, unless the spec formats them
+    for (const channel of POSITION_CHANNELS) {
+        const def = encoding[channel];
+        if (!isObject(def) || def.type !== 'quantitative' || def.bin != null || def.stack === 'normalize') continue;
+        if (def.format != null || def.formatType != null || def.axis === null) continue;
+        const axis = isObject(def.axis) ? def.axis : {};
+        if (axis.format != null || axis.formatType != null || axis.labelExpr != null) continue;
+        setChannel(channel, { ...def, axis: { ...axis, labelExpr: `${CHART_AXIS_FORMAT}(datum.value, domain('${channel}'))` } });
+    }
+
+    // A bar at most `MAX_BAR_SIZE` thick, centered in its band. Grouped bars and bars of a size of their own keep theirs.
+    if (type === 'bar' && encoding.size == null && encoding.xOffset == null && encoding.yOffset == null) {
+        const markDef = isObject(mark) ? mark : { type };
+        for (const [channel, size] of [['x', 'width'], ['y', 'height']] as const) {
+            if (!isBandChannel(encoding[channel]) || markDef[size] != null || markDef.size != null) continue;
+            mark = { ...markDef, [size]: { expr: `min(bandwidth('${channel}'), ${MAX_BAR_SIZE})` } };
+            break;
+        }
+    }
+
+    // The keys of the legend of an area are opaque, its fill is a wash
+    const color = encoding.color;
+    if (type === 'area' && isObject(color) && typeof color.field === 'string' && color.legend !== null) {
+        const legend = isObject(color.legend) ? color.legend : {};
+        const legendEncoding = isObject(legend.encoding) ? legend.encoding : {};
+        const symbols = isObject(legendEncoding.symbols) ? legendEncoding.symbols : {};
+        if (symbols.fillOpacity == null) {
+            setChannel('color', { ...color, legend: { ...legend, encoding: { ...legendEncoding, symbols: { ...symbols, fillOpacity: { value: 1 } } } } });
+        }
+    }
+    return encoding === view.encoding && mark === view.mark ? view : { ...view, mark, encoding };
+}
+
+/// Give a chart the parts of its look that read its scales: the labels of a quantitative axis in one style, compact
+/// when its domain reaches ten thousand (the function finds the scale by the name of its channel), bars at most 24px
+/// thick in their band, the legend of an area with opaque keys.
+///
+/// Only a single view or a layer of views with shared scales, the scales of other specs have other names. The script
+/// and the chart builder keep the authored spec, every place that renders a chart calls this.
+///
+/// Returns the spec itself when nothing changes.
+export function withChartLook<T>(spec: T): T {
+    if (!isObject(spec) || spec.resolve != null) return spec;
+    if ('mark' in spec) return withViewLook(spec) as T;
+    if (!Array.isArray(spec.layer)) return spec;
+    const layers = spec.layer as unknown[];
+    if (!layers.every(layer => isObject(layer) && 'mark' in layer)) return spec;
+    const next = layers.map(layer => withViewLook(layer as Record<string, unknown>));
+    return next.some((layer, i) => layer !== layers[i]) ? { ...spec, layer: next } as T : spec;
 }
 
 /// The name of the param of the crosshair, with a suffix if the spec has a param of that name

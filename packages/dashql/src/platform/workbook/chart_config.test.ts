@@ -6,7 +6,9 @@ import {
     compileProblems,
     createChartConfig,
     CROSSHAIR_MAX_SERIES,
+    formatAxisNumber,
     LIGHT_CHART_COLORS,
+    withChartLook,
     withCrosshair,
     withViewEncodings,
     type VegaLiteCompile,
@@ -60,16 +62,59 @@ describe('the charts of scripts', () => {
         expect(withViewEncodings({ layer: [{ mark: 'line' }] })).toEqual({ layer: [{ mark: 'line', encoding: {} }] });
     });
 
-    it('writes numbers like KPI cards and shares as percentages', () => {
+    it('writes numbers in full and shares as percentages', () => {
         const config = createChartConfig(LIGHT_CHART_COLORS, 'Instrument Sans');
         const number = CHART_FORMAT_FUNCTIONS[config.numberFormatType!];
         const share = CHART_FORMAT_FUNCTIONS[config.normalizedNumberFormatType!];
         expect(config.customFormatTypes).toBe(true);
-        expect([0, 950.5, 2024, 12_500, 1_240_000].map(number)).toEqual(['0', '950.5', '2,024', '12.5K', '1.24M']);
+        expect([0, 0.0345, 950.5, 2024.6, 12_500, 1_240_000].map(value => number(value))).toEqual(['0', '0.0345', '950.5', '2,025', '12,500', '1,240,000']);
         expect(share(0.25)).toBe('25%');
         // A series without a value at the x of a crosshair is left out of the tooltip
         expect(number(undefined)).toBeUndefined();
         expect(number(null)).toBeUndefined();
+    });
+
+    it('writes the labels of an axis in one style, compact when its domain reaches ten thousand', () => {
+        expect([0, 2000, 8000].map(value => formatAxisNumber(value, [0, 8000]))).toEqual(['0', '2,000', '8,000']);
+        expect([0, 2500, 8000, 16_000].map(value => formatAxisNumber(value, [0, 16_000]))).toEqual(['0', '2.5K', '8K', '16K']);
+        expect(formatAxisNumber(-12_000, [-20_000, 0])).toBe('-12K');
+        // A scale that the label can't find
+        expect(formatAxisNumber(12_000, [])).toBe('12,000');
+    });
+});
+
+describe('the look of charts that reads their scales', () => {
+    const PRODUCT = { field: 'product', type: 'nominal' };
+    const REVENUE = { field: 'revenue', type: 'quantitative' };
+
+    it('caps bars, formats quantitative axes and makes the legend keys of areas opaque', () => {
+        expect(withChartLook({ mark: 'bar', encoding: { y: PRODUCT, x: REVENUE } })).toEqual({
+            mark: { type: 'bar', height: { expr: "min(bandwidth('y'), 24)" } },
+            encoding: { y: PRODUCT, x: { ...REVENUE, axis: { labelExpr: "dashqlAxis(datum.value, domain('x'))" } } },
+        });
+        const area = withChartLook({
+            layer: [{ mark: { type: 'area', interpolate: 'monotone' }, encoding: { x: { field: 'week', type: 'temporal' }, y: { ...REVENUE, axis: { title: 'Revenue' } }, color: { field: 'channel', type: 'nominal' } } }],
+        }) as { layer: { mark: unknown; encoding: Record<string, unknown> }[] };
+        expect(area.layer[0].mark).toEqual({ type: 'area', interpolate: 'monotone' });
+        expect(area.layer[0].encoding.y).toEqual({ ...REVENUE, axis: { title: 'Revenue', labelExpr: "dashqlAxis(datum.value, domain('y'))" } });
+        expect(area.layer[0].encoding.color).toEqual({ field: 'channel', type: 'nominal', legend: { encoding: { symbols: { fillOpacity: { value: 1 } } } } });
+    });
+
+    it('keeps what a spec sets itself and specs whose scales have other names', () => {
+        const specs: unknown[] = [
+            { mark: { type: 'bar', height: 10 }, encoding: { y: PRODUCT, x: { ...REVENUE, axis: { format: '$,.0f' } } } },
+            { mark: 'bar', encoding: { x: PRODUCT, xOffset: { field: 'year', type: 'nominal' }, y: { ...REVENUE, axis: null } } },
+            { mark: { type: 'bar', width: 12 }, encoding: { x: PRODUCT, y: { ...REVENUE, stack: 'normalize' } } },
+            { mark: 'area', encoding: { x: PRODUCT, color: { field: 'channel', type: 'nominal', legend: null } } },
+            { hconcat: [{ mark: 'bar', encoding: { y: PRODUCT, x: REVENUE } }] },
+            { resolve: { scale: { y: 'independent' } }, layer: [{ mark: 'bar', encoding: { y: PRODUCT, x: REVENUE } }] },
+        ];
+        for (const spec of specs) expect(withChartLook(spec)).toBe(spec);
+    });
+
+    it('compiles what it makes', () => {
+        const spec = withChartLook({ mark: 'bar', encoding: { y: PRODUCT, x: REVENUE } });
+        expect(compileProblems(compile, spec)).toEqual([]);
     });
 });
 

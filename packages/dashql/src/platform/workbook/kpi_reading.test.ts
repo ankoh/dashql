@@ -131,6 +131,11 @@ describe('the reading of a KPI card', () => {
         expect(reading.axis).toMatchObject({ yMin: '4.1%', yMax: '5.2%' });
         const money = tableFromArrays({ revenue: new Float64Array([1_234_567]) });
         expect(readKpi(money, new KpiSpec(null, null, Delta.PREVIOUS, Chart.LINE, null, Better.UP, '$,.3~s')).value).toBe('$1.23M');
+        // Thousands and billions are written like the compact numbers of cards
+        const thousands = tableFromArrays({ revenue: new Float64Array([34_400]) });
+        expect(readKpi(thousands, new KpiSpec(null, null, Delta.PREVIOUS, Chart.LINE, null, Better.UP, '$,.3~s')).value).toBe('$34.4K');
+        const billions = tableFromArrays({ revenue: new Float64Array([-2_500_000_000]) });
+        expect(readKpi(billions, new KpiSpec(null, null, Delta.PREVIOUS, Chart.LINE, null, Better.UP, '.2s')).value).toBe('−2.5B');
         // A specifier that d3-format rejects leaves the numbers compact
         expect(readKpi(money, new KpiSpec(null, null, Delta.PREVIOUS, Chart.LINE, null, Better.UP, '%%')).value).toBe('1.23M');
     });

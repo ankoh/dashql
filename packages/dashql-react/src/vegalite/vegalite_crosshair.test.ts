@@ -2,7 +2,7 @@ import type { View } from 'vega';
 import type { TopLevelSpec } from 'vega-lite';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createChartConfig, LIGHT_CHART_COLORS, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
+import { createChartConfig, LIGHT_CHART_COLORS, withChartLook, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
 
 import { loadVega } from './vegalite_loader.js';
 import { injectVegaLiteCrossFilter, MASK_ROW_ID_FIELD } from './vegalite_crossfilter.js';
@@ -53,7 +53,7 @@ describe('the crosshair and the numbers of charts', () => {
         const { vega, vegaLite, expressionInterpreter } = await loadVega();
         // The chart of the app: the cross filter, then the crosshair, like VegaLiteView
         const binding = injectVegaLiteCrossFilter(SPEC, '_rownum', Object.keys(ROWS[0]));
-        const runtimeSpec = { ...withViewEncodings(withCrosshair(binding.spec, ROWS)), width: 300, height: 200 } as TopLevelSpec;
+        const runtimeSpec = { ...withViewEncodings(withCrosshair(withChartLook(binding.spec), ROWS)), width: 300, height: 200 } as TopLevelSpec;
         const config = createChartConfig(LIGHT_CHART_COLORS, 'sans-serif');
         const compiled = vegaLite.compile(runtimeSpec, { config }).spec;
 
@@ -71,8 +71,10 @@ describe('the crosshair and the numbers of charts', () => {
         view.data(binding.sourceDatasetName, ROWS);
         await view.runAsync();
 
-        // The axis writes numbers like a KPI card
-        expect(axisLabels(view)).toEqual(expect.arrayContaining(['0', '10K', '40K']));
+        // An axis that reaches ten thousand writes all its numbers compact
+        const labels = axisLabels(view);
+        expect(labels).toEqual(expect.arrayContaining(['0', '10K', '40K']));
+        expect(labels.filter(label => label.includes(','))).toEqual([]);
 
         // The pointer at the second day reads every series there
         const canvas = element.querySelector('canvas')!;
@@ -85,7 +87,7 @@ describe('the crosshair and the numbers of charts', () => {
         canvas.dispatchEvent(new PointerEvent('pointermove', point()));
         await view.runAsync();
         // The day is in the time zone of the browser
-        expect(readout).toEqual({ day: expect.any(String), North: '40K', South: '950.5' });
+        expect(readout).toEqual({ day: expect.any(String), North: '40,000', South: '950.5' });
 
         // A cross filter on the rows of the south leaves the north out
         view.data(binding.maskDatasetName!, [1, 3].map(id => ({ [MASK_ROW_ID_FIELD]: id, [binding.maskSelectedFieldName!]: true })));

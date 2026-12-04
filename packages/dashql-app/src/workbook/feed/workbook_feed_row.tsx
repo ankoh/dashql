@@ -127,6 +127,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
         toggle: () => { if (scriptKey != null) toggleResult(scriptKey, expanded, queryId); },
     }), [toggleResult, scriptKey, expanded, queryId]);
     const visualizeQuery = model?.script.annotations.visualizeQuery ?? null;
+    const caption = model?.script.annotations.caption ?? null;
     const { onParameterClick } = props;
     const handleParameterClick = React.useCallback((click: DashQLParameterClick, view: EditorView) => {
         if (scriptKey != null) onParameterClick(scriptKey, click, view);
@@ -147,6 +148,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
         <FeedEntryFooter
             model={query}
             visualizeQuery={visualizeQuery}
+            caption={caption}
             selectedTab={slot.selectedTab}
             onShowTable={slot.onShowTable}
             onShowChart={slot.onShowChart}
@@ -154,12 +156,12 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
             onShowMoreRows={slot.onShowMoreRows}
             onShowFewerRows={slot.onShowFewerRows}
         />
-    ), [query, visualizeQuery]);
+    ), [query, visualizeQuery, caption]);
     const resultTable = React.useCallback((slot: ScriptResultTableSlot) => query == null ? null
         : slot.kind === 'chart' && visualizeQuery != null
-            ? <ChartFocusOverlay scriptName={slot.scriptName} model={query} visualizeQuery={visualizeQuery} onClose={slot.onClose} />
+            ? <ChartFocusOverlay scriptName={slot.scriptName} model={query} visualizeQuery={visualizeQuery} caption={caption} onClose={slot.onClose} />
             : <ResultTableOverlay scriptName={slot.scriptName} model={query} onClose={slot.onClose} />,
-    [query, visualizeQuery]);
+    [query, visualizeQuery, caption]);
 
     // The row holds the card and the space below it, the first row also the space above the feed.
     // The add buttons sit in these spaces, a button between two scripts shows while either one is hovered.

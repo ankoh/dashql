@@ -8,7 +8,7 @@ import { QueryResultView } from '../../results/query_result_view.js';
 import { TableColumnHeader } from '@akohn/dashql-react/components/data_table/data_table';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { VisualizationDispatch } from '../../results/visualization_dispatch.js';
-import { ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
+import type { CardCaption, ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
 import { TraceLogPanel } from '../trace_log_panel.js';
 import { QueryProgressPanel } from '../../results/query_progress_panel.js';
 import { hasQueryProgress } from '@akohn/dashql-react/components/query_progress/query_progress_panel';
@@ -184,6 +184,8 @@ interface FeedEntryFooterProps {
     /// The latest query of the script
     model: QueryModel | null;
     visualizeQuery: ResolvedVisualizeQuery | null;
+    /// The caption of the script, from the description of its statement, labels a KPI card instead of its column
+    caption?: CardCaption | null;
     /// The tab to show, picked in the tab strip of the entry status bar
     selectedTab: FeedEntryTab;
     /// Open the full result table, makes the header and the column names of the preview clickable
@@ -284,6 +286,7 @@ export const FeedEntryFooter: React.FC<FeedEntryFooterProps> = React.memo(functi
                             <VisualizationDispatch
                                 model={model}
                                 visualizeQuery={props.visualizeQuery}
+                                caption={props.caption}
                                 height={bodyHeight ?? FEED_VISUALIZATION_HEIGHT}
                             />
                         </Deferred>

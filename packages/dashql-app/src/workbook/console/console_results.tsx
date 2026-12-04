@@ -21,6 +21,7 @@ export function ConsoleResults(props: Props): React.ReactElement {
     const state = query?.query ?? null;
     const status = deriveEntryStatus(state);
     const visualizeQuery = model.script.annotations.visualizeQuery ?? null;
+    const caption = model.script.annotations.caption ?? null;
     const tabs = useFeedEntryTabs(query, visualizeQuery);
     const panelRef = React.useRef<HTMLDivElement>(null);
     const panelHeight = Math.floor(useObservedSize(panelRef)?.height ?? 0);
@@ -40,6 +41,7 @@ export function ConsoleResults(props: Props): React.ReactElement {
                     <FeedEntryFooter
                         model={query}
                         visualizeQuery={visualizeQuery}
+                        caption={caption}
                         selectedTab={tabs.selectedTab}
                         panelHeight={panelHeight}
                     />

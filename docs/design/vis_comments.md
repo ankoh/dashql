@@ -131,7 +131,8 @@ SELECT day, refunds, lag(refunds, 7) OVER (ORDER BY day) AS "last week" FROM dai
   so the color is not the only sign.
 - `format` is a [d3-format](https://d3js.org/d3-format) specifier in single quotes, the language of the formats of
   Vega-Lite: `format='$,.3~s'` (`$1.23M`), `format='.1%'` (`5.2%`). It formats the value, the base of the change and the
-  labels of the values of the chart. Without it numbers are compact. The analyzer checks the specifier with the grammar
+  labels of the values of the chart. The SI prefixes of `s` are written like compact numbers, `K` for thousands and `B`
+  for billions (`$34.4K`, not `$34.4k`). Without it numbers are compact. The analyzer checks the specifier with the grammar
   of d3-format (`formatSpecifier`), a bad one is a warning and the card shows compact numbers.
 - The chart draws every row with a number as value. An x axis of numbers, dates or timestamps places the rows by their
   value, any other x axis spaces them evenly in the order of the result.
