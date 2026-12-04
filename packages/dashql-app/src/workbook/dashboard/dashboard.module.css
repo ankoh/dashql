@@ -256,6 +256,28 @@
     height: 100%;
 }
 
+/* An outdated result: the faded result over the strip that tells why (persistence/outdated_result.tsx) */
+.card_outdated {
+    display: flex;
+    flex-direction: column;
+}
+
+.card_outdated_result {
+    flex: 1;
+    min-height: 0;
+}
+
+.card_outdated_result > * {
+    width: 100%;
+    height: 100%;
+}
+
+/* The row keeps the corner of the resize handle free */
+.card_outdated_strip {
+    padding-right: 20px;
+}
+
+
 /* A small triangle in the corner, the hit area around it is larger */
 .resize_handle {
     position: absolute;

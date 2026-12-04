@@ -118,6 +118,36 @@ describe('DashboardCard', () => {
         });
     });
 
+    it('fades an outdated result and names its offline connection and the values that it does not show', async () => {
+        const result = { schema: { fields: [{ name: 'region' }] } };
+        const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
+        const outdated = { connectionName: 'Hyper', offline: true, inputs: [{ name: 'min_month', literal: '6' }] };
+        const render = (model: Partial<ScriptModel>, cardScript = script) => act(() => root.render(
+            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
+                {card({ query, model, script: cardScript })}
+            </RenderScheduleContext.Provider>,
+        ));
+        render({ outdated });
+        await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
+        // One row along the bottom of the result tells it, the header shows nothing more
+        expect(container.querySelector('[data-testid="outdated-result-icon"]')).toBeNull();
+        const strip = container.querySelector('[data-testid="outdated-result-strip"]');
+        expect(strip?.getAttribute('data-offline')).toBe('true');
+        expect(strip?.textContent).toContain('Hyper offline');
+        expect(strip?.textContent).toContain('Not updated for :min_month = 6');
+        // A collapsed card hides its result, an icon in its header tells it
+        render({ outdated }, { ...script, annotations: {} } as ScriptData);
+        expect(container.querySelector('[data-testid="outdated-result-strip"]')).toBeNull();
+        expect(container.querySelector('[data-testid="outdated-result-icon"]')?.getAttribute('aria-label'))
+            .toBe('Hyper offline: not updated for :min_month = 6');
+        // A card whose result fits its script again, e.g. the input went back to its value, shows neither
+        render({ outdated: null });
+        expect(container.querySelector('[data-testid="outdated-result-icon"]')).toBeNull();
+        expect(container.querySelector('[data-testid="outdated-result-strip"]')).toBeNull();
+        // The result renders in a frame of its own again, the update of the effect of `Deferred` renders after the act
+        await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
+    });
+
     it('opens the editor and collapses the card from the header', () => {
         const onOpenEditor = vi.fn();
         const onRemoveVisualization = vi.fn();

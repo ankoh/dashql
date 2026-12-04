@@ -1,8 +1,9 @@
 import * as React from 'react';
 
+import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
-import { useDispatch, useOptionalRuntime, useScript, useScriptRun, useViewSelector } from '../hooks.js';
+import { useDispatch, useOptionalRuntime, useScript, useScriptRun, useViewSelector, useWorkbookInputs } from '../hooks.js';
 import { useQueryModel, type QueryModel } from './query_model.js';
 
 // The model of a script of a workbook (docs/agents/writing_components.md). A component that shows a script reads the
@@ -25,6 +26,9 @@ export interface ScriptModel {
     /// Does a run of the workbook still replace the result of the script? A view then shows that it waits, not the
     /// older result next to the new ones.
     readonly waiting: boolean;
+    /// The result that the script shows although it no longer fits the script, and why no run replaced it; null while
+    /// the result fits or the script waits for a run that replaces it
+    readonly outdated: OutdatedResult | null;
 
     /// Run the script with the scripts it references, a refresh reads no cached results. Resolves once the run ended,
     /// a failure shows on the script.
@@ -39,6 +43,25 @@ export interface ScriptModel {
     rejectDiff(): Promise<void>;
     /// Stage a Vega-Lite spec for the `@vis vegalite` tag of the script, as a diff to accept or reject
     setVisSpec(spec: string): Promise<void>;
+}
+
+/// A result that a script shows although it no longer fits the script: the result of its stored file, computed for other
+/// values of its inputs or for an earlier text (`resultOutdated` of the script, the core compares the keys)
+export interface OutdatedResult {
+    /// The name of the connection of the script as the list of the connections numbers it, e.g. `Hyper #2`
+    readonly connectionName: string;
+    /// Is the connection not online? Then it is why no run replaced the result, a run waits for the connection.
+    readonly offline: boolean;
+    /// The inputs that the script reads with their values now, the literals of their `@param` tags: the result doesn't
+    /// show them
+    readonly inputs: readonly OutdatedResultInput[];
+}
+
+/// An input that a script reads, with its value now
+export interface OutdatedResultInput {
+    readonly name: string;
+    /// The SQL literal of the value, null without one
+    readonly literal: string | null;
 }
 
 /// The operations of a script model
@@ -58,8 +81,9 @@ export function useScriptModel(workbookId: string, scriptKey: number | null | un
     const fileName = script?.fileName ?? null;
     const waiting = useViewSelector('run', workbookId, run => run?.state?.busy === true && fileName != null
         && run.state.waitingFiles.includes(fileName));
-    const dispatch = useDispatch({ workbook: workbookId });
     const key = script?.scriptKey ?? null;
+    const outdated = useOutdatedResult(workbookId, script, waiting);
+    const dispatch = useDispatch({ workbook: workbookId });
     const operations = React.useMemo((): ScriptOperations | null => key == null ? null : {
         run: async options => await runScript?.(workbookId, key, options),
         cancel: async () => await runtime?.cancelScript(workbookId, key),
@@ -69,7 +93,30 @@ export function useScriptModel(workbookId: string, scriptKey: number | null | un
         setVisSpec: spec => dispatch({ kind: 'setScriptVisSpec', value: { scriptKey: key, spec } }).settled,
     }, [runtime, runScript, workbookId, key, dispatch]);
     return React.useMemo(
-        () => script == null || operations == null ? null : { workbookId, script, query, runActive, waiting, ...operations },
-        [workbookId, script, query, runActive, waiting, operations],
+        () => script == null || operations == null ? null : { workbookId, script, query, runActive, waiting, outdated, ...operations },
+        [workbookId, script, query, runActive, waiting, outdated, operations],
     );
+}
+
+/// The outdated result of a script, null while it shows none or waits for a run that replaces it. It renders again
+/// when the connection goes on- or offline or the inputs change, not with the other changes of the connection. The
+/// script model holds it, a view that shows the result of a script without the model reads it here.
+export function useOutdatedResult(workbookId: string, script: ScriptData | null, waiting: boolean): OutdatedResult | null {
+    const shows = script?.resultOutdated === true && !waiting;
+    const connectionId = shows ? script?.connectionId ?? null : null;
+    // The name with the ordinal of the list, like the headers of the scripts name the connection
+    const listedName = useViewSelector('connectionList', connectionId == null ? null : 'root',
+        list => list?.connections.find(entry => entry.connectionId === connectionId)?.label.name ?? null);
+    const viewName = useViewSelector('connection', connectionId, connection => connection?.label.name ?? null);
+    const connectionName = listedName ?? viewName;
+    const offline = useViewSelector('connection', connectionId, connection => connection?.connectionHealth !== ConnectionHealth.ONLINE);
+    const inputs = useWorkbookInputs(shows ? workbookId : null);
+    const key = script?.scriptKey ?? null;
+    return React.useMemo((): OutdatedResult | null => {
+        if (!shows || key == null) return null;
+        const read = (inputs ?? [])
+            .filter(input => input.consumers.some(consumer => consumer.scriptKey === key))
+            .map(input => ({ name: input.name, literal: input.literal }));
+        return { connectionName: connectionName ?? 'The connection', offline: offline ?? true, inputs: read };
+    }, [shows, key, connectionName, offline, inputs]);
 }

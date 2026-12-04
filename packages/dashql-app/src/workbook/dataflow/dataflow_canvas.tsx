@@ -45,7 +45,8 @@ import { createFlowScript, persistFlowPlacement, removeFlowPositions } from './d
 import { deleteScript as deleteWorkbookScript, useScriptSelection } from '../scripts/script_selection.js';
 import { useOptionalRuntime, useWorkbookDerived, useWorkbookScriptMap } from '@akohn/dashql-react/hooks';
 import { useQueryModel } from '@akohn/dashql-react/models/query_model';
-import { useScriptModel } from '@akohn/dashql-react/models/script_model';
+import { useOutdatedResult, useScriptModel } from '@akohn/dashql-react/models/script_model';
+import { OUTDATED_RESULT_CLASS, OutdatedResultStrip } from '../persistence/outdated_result.js';
 import { ResultTableOverlay } from '../../results/result_table_overlay.js';
 import { DataflowNodeSheet } from './dataflow_node_sheet.js';
 import { useDataflowModule } from './dataflow_module.js';
@@ -909,6 +910,7 @@ function DataflowSheet(props: {
             onEdit={onEdit != null ? () => onEdit(scriptKey) : undefined}
             onRun={model != null ? () => void model.run() : undefined}
             running={model?.runActive === true || status === 'running'}
+            outdated={model?.outdated ?? null}
             onResult={query?.result != null ? () => onResult(scriptKey) : undefined}
             onClose={props.onClose}
         />
@@ -999,6 +1001,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
     const config = props.config;
     const model = props.dependencies.useQueryModel(script?.latestQueryId ?? null);
     const query = model?.query ?? null;
+    const outdated = useOutdatedResult(props.workbookScripts.workbookId, script ?? null, false);
     const name = scriptDisplayName(box.script.fileName);
     const scriptKey = box.script.scriptKey;
     const terminal = box.rows.length - 1;
@@ -1105,15 +1108,19 @@ function DataflowBox(props: BoxProps): React.ReactElement {
             })}
             {box.chart != null && script?.annotations.visualizeQuery != null && (
                 <foreignObject x={box.chart.x} y={box.chart.y} width={box.chart.width} height={box.chart.height} className={styles.chart}>
-                    <div className={styles.chart_body}>
+                    <div className={styles.chart_body} data-outdated={outdated != null || undefined}>
+                        {/* A result that no longer fits the script fades, the row along its bottom tells why */}
+                        {outdated != null && query?.resultTable != null && <OutdatedResultStrip outdated={outdated} className={styles.chart_outdated_strip} />}
                         {query?.resultTable != null
-                            ? <props.dependencies.VisualizationPanel
-                                model={model}
-                                visualizeQuery={script.annotations.visualizeQuery}
-                                width={box.chart.width - 2 * CHART_BORDER}
-                                height={box.chart.height - 2 * CHART_BORDER}
-                                preview
-                            />
+                            ? <div className={outdated != null ? `${styles.chart_result} ${OUTDATED_RESULT_CLASS}` : styles.chart_result}>
+                                <props.dependencies.VisualizationPanel
+                                    model={model}
+                                    visualizeQuery={script.annotations.visualizeQuery}
+                                    width={box.chart.width - 2 * CHART_BORDER}
+                                    height={box.chart.height - 2 * CHART_BORDER}
+                                    preview
+                                />
+                            </div>
                             : <QueryStatusPlaceholder query={query ?? null} />}
                     </div>
                 </foreignObject>

@@ -18,13 +18,14 @@ export const TILE_FONT_SIZE = 12;
 /// The status of the script of a tile: its latest query, or its stored result
 export type DataflowTileStatus = 'idle' | 'running' | 'succeeded' | 'failed' | 'stale';
 
-/// The status of a script: its latest query runs, failed or succeeded; a stored result of an earlier text of the
-/// script is stale (`current` of the stored result, the core compares the keys)
-function dataflowTileStatus(model: QueryModel | null, storedResult: ScriptData['storedResult']): DataflowTileStatus {
+/// The status of a script: its latest query runs, failed or succeeded; a result that no longer fits the script, e.g.
+/// after a change of an input that its offline connection didn't run, is stale (`resultOutdated` of the script, the
+/// core decides it)
+function dataflowTileStatus(model: QueryModel | null, script: ScriptData | undefined): DataflowTileStatus {
     const query = model?.query ?? null;
     if (query != null && !queryIsDone(query.status)) return 'running';
     if (query != null && query.status !== QueryExecutionStatus.SUCCEEDED) return 'failed';
-    if (storedResult != null && !storedResult.current) return 'stale';
+    if (script?.resultOutdated === true) return 'stale';
     return query != null ? 'succeeded' : 'idle';
 }
 
@@ -51,14 +52,15 @@ function dataflowTileSummary(status: DataflowTileStatus, model: QueryModel | nul
     if (status === 'running') return 'running…';
     if (status === 'failed') return model?.query.status === QueryExecutionStatus.CANCELLED ? 'cancelled' : 'failed';
     const rows = model?.query.resultTable?.rows ?? model?.result?.numRows ?? null;
-    if (rows == null) return status === 'stale' ? 'stale result' : 'not run';
-    return visualize != null ? `${rendererLabel(visualize)} · ${formatRows(rows)}` : formatRows(rows);
+    if (rows == null) return status === 'stale' ? 'outdated result' : 'not run';
+    const line = visualize != null ? `${rendererLabel(visualize)} · ${formatRows(rows)}` : formatRows(rows);
+    return status === 'stale' ? `outdated · ${line}` : line;
 }
 
 /// The status of a script and the line about its result, as its tile and its sheet show them: a KPI that succeeded
 /// shows its value, `text` is the line without it
 export function dataflowScriptSummary(model: QueryModel | null, script: ScriptData | undefined): { status: DataflowTileStatus; text: string; summary: React.ReactNode } {
-    const status = dataflowTileStatus(model, script?.storedResult ?? null);
+    const status = dataflowTileStatus(model, script);
     const visualize = script?.annotations.visualizeQuery ?? null;
     const text = dataflowTileSummary(status, model, visualize);
     const summary = visualize?.renderer === 'kpi' && status === 'succeeded'

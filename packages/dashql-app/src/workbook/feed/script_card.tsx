@@ -17,6 +17,7 @@ import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import { deriveEntryStatus } from '../entry_status_model.js';
 import { EntryStatusBar } from '../entry_status_bar.js';
 import { QueryResultRerunButton, StoredResultBean } from '../persistence/stored_result_controls.js';
+import { OUTDATED_RESULT_CLASS, OutdatedResultIcon, OutdatedResultStrip } from '../persistence/outdated_result.js';
 import {
     DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES, FeedEntryHeader, type FeedEntryHeaderDependencies, type FeedEntryHeaderDisplay,
 } from './feed_entry_header.js';
@@ -247,6 +248,7 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
                     query={model.query}
                     visualizeQuery={script.annotations.visualizeQuery ?? null}
                     storedResult={script.storedResult ?? null}
+                    outdated={model.outdated}
                     online={online}
                     runActive={model.runActive}
                     run={model.run}
@@ -272,6 +274,8 @@ interface ScriptCardResultProps {
     visualizeQuery: ScriptModel['script']['annotations']['visualizeQuery'];
     /// The stored result of the script in the results of the workbook, null without one
     storedResult: ScriptModel['script']['storedResult'];
+    /// The result that the card shows although it no longer fits the script, null while it fits
+    outdated: ScriptModel['outdated'];
     /// Is the connection of the script online?
     online: boolean;
     runActive: boolean;
@@ -309,6 +313,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     const resultContentId = `feed-result-${scriptKey}`;
     const readOnly = useWorkbookReadOnly();
     const storedResult = props.storedResult;
+    const outdated = props.outdated;
     const runScript = () => { if (online) void run(); };
     // A script that did not run yet shows where its result will be, a read-only workbook only says so
     if (query == null) {
@@ -320,7 +325,9 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                     expanded={false}
                     actions={
                         <>
-                            {storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={storedResult.current} />}
+                            {outdated != null
+                                ? <OutdatedResultIcon outdated={outdated} className={styles.outdated_icon} />
+                                : storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={storedResult.current} />}
                             {!readOnly && (
                                 <Button
                                     variant={ButtonVariant.Invisible}
@@ -358,7 +365,8 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                 }} />}
                 actions={
                     <>
-                        {storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={storedResult.current} />}
+                        {/* The row below an outdated result tells it, also below a folded result */}
+                        {outdated == null && storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={storedResult.current} />}
                         <QueryResultRerunButton
                             query={query}
                             onRerun={online && !props.runActive ? () => void run({ refresh: true }) : undefined}
@@ -368,16 +376,21 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
             />
             {query != null ? (
                 <div id={resultContentId} hidden={!result.expanded}>
-                    {props.resultPanel({
-                        selectedTab: resultTabs.selectedTab,
-                        onShowTable: showTable,
-                        onShowChart: showChart,
-                        moreRows,
-                        onShowMoreRows: showMoreRows,
-                        onShowFewerRows: showFewerRows,
-                    })}
+                    {/* A result that no longer fits the script fades, the strip tells why and what it doesn't show */}
+                    <div className={outdated != null ? OUTDATED_RESULT_CLASS : undefined}>
+                        {props.resultPanel({
+                            selectedTab: resultTabs.selectedTab,
+                            onShowTable: showTable,
+                            onShowChart: showChart,
+                            moreRows,
+                            onShowMoreRows: showMoreRows,
+                            onShowFewerRows: showFewerRows,
+                        })}
+                    </div>
                 </div>
             ) : null}
+            {/* The row of an outdated result stays when the result is folded, right below the status bar then */}
+            {outdated != null && <OutdatedResultStrip outdated={outdated} onRun={online && !props.runActive ? runScript : undefined} />}
             {overlay != null && query != null && props.resultTable({ scriptName: props.scriptName, kind: overlay, onClose: closeOverlay })}
         </div>
     );

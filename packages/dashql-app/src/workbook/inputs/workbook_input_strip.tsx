@@ -1,7 +1,9 @@
 import * as React from 'react';
 
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
+import { useConnectionList, useConnections, useOutdatedScripts, useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { OutdatedInputsNote, type OutdatedResultsSummary } from '../persistence/outdated_result.js';
 import { StageSection } from '../stage_section.js';
 import { WorkbookInputCard } from './workbook_input_card.js';
 import { useApplyWorkbookInput } from './use_apply_workbook_input.js';
@@ -17,10 +19,32 @@ interface Props {
 
 const NO_INPUTS: WorkbookInput[] = [];
 
+/// The scripts that read inputs and show outdated results, and their offline connections, null without such scripts
+function useOutdatedInputs(workbookId: string, inputs: WorkbookInput[]): OutdatedResultsSummary | null {
+    const outdated = useOutdatedScripts(workbookId);
+    const connections = useConnections();
+    const list = useConnectionList();
+    return React.useMemo(() => {
+        const readers = new Set(inputs.flatMap(input => input.consumers.map(consumer => consumer.scriptKey)));
+        const scripts = outdated.filter(script => readers.has(script.scriptKey));
+        if (scripts.length === 0) return null;
+        const offline = new Set<string>();
+        for (const { connectionId } of scripts) {
+            const connection = connections.get(connectionId);
+            if (connection?.connectionHealth === ConnectionHealth.ONLINE) continue;
+            // The name with the ordinal of the list, like the headers of the scripts name the connection
+            const listed = list?.connections.find(entry => entry.connectionId === connectionId)?.label.name;
+            offline.add(listed ?? connection?.label.name ?? 'A connection');
+        }
+        return { count: scripts.length, offlineConnections: [...offline] };
+    }, [inputs, outdated, connections, list]);
+}
+
 /// The inputs of a workbook as chips in the section "Parameters" at the top of a view. Renders nothing without inputs.
 export function WorkbookInputStrip(props: Props): React.ReactElement | null {
     const inputs = useWorkbookInputs(props.workbookId) ?? NO_INPUTS;
     const { apply, literalOf, busyInputs } = useApplyWorkbookInput(props.workbookId, props.modifyWorkbookScripts);
+    const outdated = useOutdatedInputs(props.workbookId, inputs);
     if (inputs.length === 0) return null;
     return (
         <StageSection label="Parameters" className={props.className} testId="workbook-input-strip">
@@ -34,6 +58,8 @@ export function WorkbookInputStrip(props: Props): React.ReactElement | null {
                         onCommit={apply}
                     />
                 ))}
+                {/* The results that don't show the values of the inputs, e.g. of an offline connection */}
+                {outdated != null && <OutdatedInputsNote summary={outdated} />}
             </div>
         </StageSection>
     );

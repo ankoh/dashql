@@ -7,6 +7,11 @@
     border-top: 1px solid var(--color_border);
 }
 
+/* An outdated result has a strip below its panel */
+.results[data-outdated] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
 .panel {
     position: relative;
     min-width: 0;

@@ -195,6 +195,44 @@ export function useWorkbookScriptMap(workbookId: string | null | undefined): Scr
     return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/// A script that shows a result that no longer fits it (`resultOutdated` of the script), with its connection
+export interface OutdatedScript {
+    readonly scriptKey: number;
+    readonly connectionId: string;
+}
+const NO_OUTDATED_SCRIPTS: readonly OutdatedScript[] = [];
+
+/// The scripts of a workbook that show outdated results, in workbook order. The component renders again when that set
+/// or their connections change, not with the keystrokes in the scripts.
+export function useOutdatedScripts(workbookId: string | null | undefined): readonly OutdatedScript[] {
+    const runtime = React.useContext(RUNTIME_CTX);
+    const store = runtime?.store ?? null;
+    const cache = React.useRef<{ key: string; scripts: readonly OutdatedScript[] }>({ key: '', scripts: NO_OUTDATED_SCRIPTS });
+    const subscribe = React.useMemo(() => {
+        if (store == null || workbookId == null) return NO_SUBSCRIPTION;
+        return (listener: () => void) => {
+            const unsubscribeWorkbook = store.subscribe('workbook', workbookId, listener);
+            const unsubscribeScripts = store.subscribeKind('script', listener);
+            return () => {
+                unsubscribeWorkbook();
+                unsubscribeScripts();
+            };
+        };
+    }, [store, workbookId]);
+    const getSnapshot = React.useCallback((): readonly OutdatedScript[] => {
+        const keys = workbookId == null ? null : store?.get('workbook', workbookId)?.scriptKeys ?? null;
+        const scripts: OutdatedScript[] = [];
+        for (const key of keys ?? []) {
+            const script = store?.get('script', key);
+            if (script?.resultOutdated === true) scripts.push({ scriptKey: key, connectionId: script.connectionId });
+        }
+        const cacheKey = scripts.map(script => `${script.scriptKey}:${script.connectionId}`).join(',');
+        if (cacheKey !== cache.current.key) cache.current = { key: cacheKey, scripts: scripts.length === 0 ? NO_OUTDATED_SCRIPTS : scripts };
+        return cache.current.scripts;
+    }, [store, workbookId]);
+    return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
 // The connections
 
 /// The view of a connection, it renders again when the connection changes: when it is set up, saved or refreshed and

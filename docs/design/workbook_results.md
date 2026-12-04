@@ -339,6 +339,35 @@ The **Refresh** action runs the script again without reusing results (`runScript
 script and every script of its plan run on their backends. Their results replace the stored ones. A refresh that fails
 leaves the stored results as they were.
 
+### Outdated Results
+
+A script that shows its stored file while the key of the file is not the key of the script as it is now shows an
+outdated result: a change of an input ran while its connection was offline, and the script stood in with its stored
+file (Reuse above), or the text changed and no run followed. The core decides it, `shows_outdated_result` of the
+script, `resultOutdated` of its view: the stored result is not `current` and the script shows that file
+(`latest_result_file`). A run that writes a new file shows the new one, so a script shows no outdated result in the
+moment between the end of a run and the next lookup of the stored results.
+
+The script model (`outdated` of `useScriptModel` in `@akohn/dashql-react`, `useOutdatedResult` for views without the
+model) adds the name of the connection with the ordinal of the list, whether it is offline, and the inputs that the
+script reads with their values now. A script that waits for a run of the workbook has no outdated result, it shows its
+skeleton. The views show it the same way (`workbook/persistence/outdated_result.tsx` of the app):
+
+- The result fades, one row along its bottom names why and the values that it doesn't show, e.g. `Hyper #2 offline
+  Not updated for :min_month = 6`, in a warm grey, a trace of the attention color in the card: it names a state of
+  the result, not an error. The row keeps one line, a description that doesn't fit next to the reason is
+  hidden whole. It offers **Run** while the connection is online, an offline connection is connected where the
+  connections are. The stored results keep only their keys, the values that a result was computed with are not known.
+- The card of the dashboard, the feed card, the console, the chart of a box of the dataflow and the sheet of a tile
+  show the row, the feed card also below a folded result, right under its status bar, and in place of the tag of the
+  stored result. A collapsed card of the dashboard hides its result and shows an icon in its header whose tooltip is
+  the row. A tile shows the stale dot.
+- The inputs of a workbook name how many results that read them don't show their values and the offline connections
+  (`useOutdatedScripts`).
+
+Once the inputs have the values of the stored result again, e.g. an input goes back, its key fits and the result
+shows as before.
+
 ## Limits and Correctness
 
 - The key covers the signature of the script, not the connection, a TTL, a backend data version or a catalog version.

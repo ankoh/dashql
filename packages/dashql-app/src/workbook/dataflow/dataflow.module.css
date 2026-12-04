@@ -207,6 +207,24 @@
     background: var(--color_bg_card);
 }
 
+/* An outdated chart fades, the row along its bottom tells why (persistence/outdated_result.tsx) */
+.chart_body[data-outdated] {
+    position: relative;
+}
+
+.chart_result {
+    width: 100%;
+    height: 100%;
+}
+
+.chart_outdated_strip {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+}
+
 /* The button that adds a script reading the box, shown on hover */
 .add {
     cursor: pointer;

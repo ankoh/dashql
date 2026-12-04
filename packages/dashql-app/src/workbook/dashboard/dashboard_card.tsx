@@ -22,6 +22,7 @@ import * as menuStyles from '../../app/action_menu.module.css';
 import { dashboardCardHeight, type DashboardPlacement } from './dashboard_layout.js';
 import { NEW_CHART_SPEC } from '../chart_builder/chart_spec_paths.js';
 import { markdownTemplate, type DashboardRenderer } from './dashboard_source.js';
+import { OUTDATED_RESULT_CLASS, OutdatedResultIcon, OutdatedResultStrip } from '../persistence/outdated_result.js';
 import * as styles from './dashboard.module.css';
 
 const DragHandleIcon = SymbolIcon('drag_handle_16');
@@ -196,6 +197,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     const currentRenderer = visualizeQuery?.renderer ?? null;
     // A KPI card fills the whole card, its header shows over it while the card is hovered or focused
     const kpi = !collapsed && currentRenderer === 'kpi';
+    const outdated = props.model.outdated;
     // Only a query is visualized, Markdown needs the columns of a result. The renderer that the card shows stays enabled.
     const rendererDisabled = ({ renderer }: CardRenderer) => renderer != null && renderer !== currentRenderer
         && (!visualizable || (renderer === 'markdown' && template == null));
@@ -255,6 +257,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                 ) : (
                     <h2 className={styles.card_title}>{displayName}</h2>
                 )}
+                {/* A collapsed card hides its result, an icon tells that the result is outdated */}
+                {outdated != null && collapsed && <OutdatedResultIcon outdated={outdated} />}
                 {props.shifted && <span className={styles.shifted_badge} title="Moved to avoid overlapping another dashboard card">Shifted</span>}
                 {staged ? (
                     <>
@@ -367,7 +371,15 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                 {/* A card that waits for the run of the workbook shows a skeleton, not its older result next to the new
                     results of other cards. A result renders in a calm frame, the board appears with skeletons and stays
                     smooth. Without a result the card shows its cheap placeholder right away. */}
-                {props.model.waiting ? <Skeleton /> : hasResult ? (
+                {props.model.waiting ? <Skeleton /> : outdated != null ? (
+                    // A result that no longer fits the script fades, the strip tells why and what it doesn't show
+                    <div className={styles.card_outdated}>
+                        <div className={`${styles.card_outdated_result} ${OUTDATED_RESULT_CLASS}`}>
+                            {hasResult ? <Deferred fallback={<Skeleton />}>{body}</Deferred> : body}
+                        </div>
+                        <OutdatedResultStrip outdated={outdated} className={styles.card_outdated_strip} onRun={runnable ? () => void props.model.run({ refresh: false }) : undefined} />
+                    </div>
+                ) : hasResult ? (
                     <Deferred fallback={<Skeleton />}>
                         {body}
                     </Deferred>

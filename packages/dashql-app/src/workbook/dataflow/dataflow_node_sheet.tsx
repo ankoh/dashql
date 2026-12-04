@@ -2,6 +2,8 @@ import * as React from 'react';
 
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { Sheet } from '@akohn/dashql-react/components/sheet';
+import type { OutdatedResult } from '@akohn/dashql-react/models/script_model';
+import { OutdatedResultStrip } from '../persistence/outdated_result.js';
 import type { DataflowNode } from './dataflow_scene.js';
 import type { DataflowTileStatus } from './dataflow_tile.js';
 import * as styles from './dataflow_node_sheet.module.css';
@@ -16,7 +18,7 @@ const STATUS_TEXT: Record<DataflowTileStatus, string> = {
     running: 'Running',
     succeeded: 'Succeeded',
     failed: 'Failed',
-    stale: 'Stale result',
+    stale: 'Outdated result',
 };
 
 export interface DataflowNodeSheetProps {
@@ -27,6 +29,8 @@ export interface DataflowNodeSheetProps {
     summary: React.ReactNode;
     /// The value of an input, its card
     value?: React.ReactNode;
+    /// The result of the script no longer fits it: the sheet tells why and what it doesn't show
+    outdated?: OutdatedResult | null;
     reads: DataflowNode[];
     readBy: DataflowNode[];
     /// The name of a neighbor
@@ -71,6 +75,7 @@ export function DataflowNodeSheet(props: DataflowNodeSheetProps): React.ReactEle
                 <span className={styles.summary}>{props.summary}</span>
             </div>
             {props.value}
+            {props.outdated != null && <OutdatedResultStrip outdated={props.outdated} className={styles.outdated} />}
             {script && (
                 <div className={styles.actions}>
                     {props.onEdit != null && <Button size={ButtonSize.Medium} variant={ButtonVariant.Default} onClick={props.onEdit} data-testid="dataflow-node-edit">Edit</Button>}

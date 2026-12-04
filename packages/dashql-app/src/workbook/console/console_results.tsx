@@ -7,6 +7,7 @@ import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 import { EntryStatusBar } from '../entry_status_bar.js';
 import { deriveEntryStatus } from '../entry_status_model.js';
 import { FeedEntryFooter, FeedEntryTabStrip, useFeedEntryTabs } from '../feed/feed_entry_footer.js';
+import { OUTDATED_RESULT_CLASS, OutdatedResultStrip } from '../persistence/outdated_result.js';
 
 interface Props {
     model: ScriptModel;
@@ -24,16 +25,17 @@ export function ConsoleResults(props: Props): React.ReactElement {
     const panelRef = React.useRef<HTMLDivElement>(null);
     const panelHeight = Math.floor(useObservedSize(panelRef)?.height ?? 0);
     const running = status.indicator === IndicatorStatus.Running;
-    const { cancel } = model;
+    const { cancel, outdated } = model;
     return (
-        <div className={styles.results}>
+        <div className={styles.results} data-outdated={outdated != null || undefined}>
             <EntryStatusBar
                 status={status}
                 expanded={state != null}
                 onCancel={running ? () => void cancel() : undefined}
                 tabs={<FeedEntryTabStrip tabs={tabs} />}
             />
-            <div ref={panelRef} className={styles.panel}>
+            {/* A result that no longer fits the script fades, the strip below tells why and what it doesn't show */}
+            <div ref={panelRef} className={outdated != null ? `${styles.panel} ${OUTDATED_RESULT_CLASS}` : styles.panel}>
                 {query != null && panelHeight > 0 && (
                     <FeedEntryFooter
                         model={query}
@@ -43,6 +45,7 @@ export function ConsoleResults(props: Props): React.ReactElement {
                     />
                 )}
             </div>
+            {outdated != null && <OutdatedResultStrip outdated={outdated} onRun={model.runActive ? undefined : () => void model.run()} />}
         </div>
     );
 }

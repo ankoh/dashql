@@ -362,6 +362,9 @@ pub struct WorkbookScriptView {
     pub latest_result_query_id: Option<u32>,
     /// The stored result of the script in the results of the workbook, null without one
     pub stored_result: Option<WorkbookScriptStoredResult>,
+    /// Does the script show its stored result while the result no longer fits the script, e.g. after a change of an
+    /// input that its offline connection didn't run? See `WorkbookScript::shows_outdated_result`.
+    pub result_outdated: bool,
     pub external_changes: Option<WorkbookExternalChanges>,
     /// What the views read of the analysis
     pub annotations: WorkbookScriptAnnotations,
@@ -428,6 +431,7 @@ impl WorkbookScriptView {
                 written_at: stored.written_at,
                 current: stored.current,
             }),
+            result_outdated: script.shows_outdated_result(),
             external_changes: script.external_changes().map(WorkbookExternalChanges::from),
             annotations: WorkbookScriptAnnotations::of(update),
             editor_update_key,

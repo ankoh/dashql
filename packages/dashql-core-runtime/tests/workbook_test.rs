@@ -515,6 +515,35 @@ fn keeps_the_stored_result_that_the_host_looked_up() {
 }
 
 #[test]
+fn a_script_shows_an_outdated_result_only_while_it_shows_its_stored_file() {
+    let (mut workbook, _) = workbook(&[("alpha.sql", "select 1")]);
+    let alpha = key(&workbook, "alpha.sql");
+    let outdated = |workbook: &Workbook| workbook.script(alpha).unwrap().shows_outdated_result();
+    let stored = |current: bool| ScriptStoredResult {
+        name: "alpha.k.0.parquet".into(),
+        key: "k".into(),
+        written_at: 1000.0,
+        current,
+    };
+    let set = |stored: ScriptStoredResult| WorkbookAction::SetStoredResult { key: alpha, stored: Some(stored) };
+    let show = |query_id: u32, file: &str| WorkbookAction::RegisterScriptResult {
+        key: alpha,
+        query_id,
+        file: Some(file.to_string()),
+    };
+    // A script that shows its stored file of another key, e.g. a stand-in of an offline connection after a change of
+    // an input, shows an outdated result
+    workbook.apply(show(1, "alpha.k.0.parquet")).unwrap();
+    workbook.apply(set(stored(true))).unwrap();
+    assert!(!outdated(&workbook));
+    workbook.apply(set(stored(false))).unwrap();
+    assert!(outdated(&workbook));
+    // A run wrote a new file and shows it, the lookup of the stored results didn't take the new file yet
+    workbook.apply(show(2, "alpha.k2.1.parquet")).unwrap();
+    assert!(!outdated(&workbook));
+}
+
+#[test]
 fn renames_the_workbook() {
     let (mut workbook, _) = workbook(&[]);
     let outcome = workbook.apply(WorkbookAction::RenameWorkbook { name: Some("  Sales ".into()) }).unwrap();

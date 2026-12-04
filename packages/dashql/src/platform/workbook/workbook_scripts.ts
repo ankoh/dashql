@@ -58,6 +58,9 @@ export interface ScriptData {
     latestResultQueryId: number | null;
     /// The stored result of the script in the results of the workbook, null without one
     storedResult: core.WorkbookScriptStoredResult | null;
+    /// Does the script show its stored result while the result no longer fits the script, e.g. after a change of an
+    /// input that its offline connection didn't run? The core decides it (`resultOutdated` of the view).
+    resultOutdated: boolean;
     /// The file name of the script
     fileName: string;
     /// The connection the script is analyzed and executed with

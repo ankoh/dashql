@@ -15,6 +15,7 @@ export function fakeScript(scriptKey: number, fileName: string, text = 'SELECT 1
     return {
         scriptKey, fileName, workbookId: 'workbook', connectionId: 'database', scriptSession: { getText: () => text },
         analysisOutdated: true, annotations: {}, statistics: [], pendingDiff: null, latestQueryId: null, storedResult: null,
+        resultOutdated: false,
         ...overrides,
     } as unknown as ScriptData;
 }
@@ -27,6 +28,7 @@ export function fakeScriptModel(overrides: Partial<ScriptModel> = {}): ScriptMod
         query: null,
         runActive: false,
         waiting: false,
+        outdated: null,
         run: vi.fn(async () => { }),
         cancel: vi.fn(async () => { }),
         setText: vi.fn(async () => { }),

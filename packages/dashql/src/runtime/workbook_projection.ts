@@ -126,6 +126,7 @@ export class ScriptProjection implements ViewProjection<'script', ScriptData> {
             latestQueryId: view.latestQueryId,
             latestResultQueryId: view.latestResultQueryId,
             storedResult: view.storedResult,
+            resultOutdated: view.resultOutdated,
             fileName: view.fileName,
             connectionId: view.connectionId,
             ...(view.unresolvedConnectionId != null ? { unresolvedConnectionId: view.unresolvedConnectionId } : {}),

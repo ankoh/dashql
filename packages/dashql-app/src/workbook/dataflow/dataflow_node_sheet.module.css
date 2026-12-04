@@ -85,3 +85,9 @@
         min-height: 40px;
     }
 }
+
+/* The strip of an outdated result, a card of its own between the status and the actions */
+.outdated {
+    border: 1px solid var(--color_border);
+    border-radius: 6px;
+}

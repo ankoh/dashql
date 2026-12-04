@@ -567,3 +567,8 @@ button.feed_entry_mention {
     min-width: 49px;
     padding: 0 4px;
 }
+
+/* The icon of an outdated result in the status bar of a folded card, where the tag of the stored result would be */
+.outdated_icon {
+    margin-right: 8px;
+}

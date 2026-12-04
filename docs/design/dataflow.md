@@ -177,7 +177,8 @@ switch. `src/workbook/dataflow/` holds it:
 
 - **Levels of detail.** Below the scale `TILE_SCALE` (0.6) the text of a box would be smaller than about 7px, the
   canvas draws every box as a tile instead (`dataflow_tile.tsx`): the name with a status dot (running, succeeded,
-  failed, or stale when the stored result is of another text of the script, `current` of the stored result) and a
+  failed, or stale when the script shows an outdated result, `resultOutdated` of the script, see
+  `workbook_results.md`, Outdated Results) and a
   line about the result, e.g. `4,000 rows`, `bar · 4 rows` or `KPI 23.42K` (the last row of a KPI, `readKpi`). A
   tile renders no header, rows, ports, badges, edges inside its box and no renderer of a result, a zoomed out
   workbook stays cheap. Its text keeps 12px on the screen: the zoom writes its scale into `--dataflow_zoom` of the

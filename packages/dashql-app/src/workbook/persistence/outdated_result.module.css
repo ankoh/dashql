@@ -1,0 +1,106 @@
+/* An outdated result stays readable but faded, the row along its bottom tells why in a warm grey, a trace of the
+   attention color in the card: it names a state of the result, not an error. The shade is mixed into the card, the row
+   stays opaque over a chart. */
+.strip,
+.note {
+    --outdated_bg: color-mix(in srgb, var(--color_attention_fg) 5%, var(--color_bg_card));
+}
+
+.faded {
+    opacity: 0.45;
+    filter: saturate(0.1);
+}
+
+.icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    color: var(--color_fg_muted);
+}
+
+.icon:focus-visible {
+    outline: 2px solid var(--color_accent_fg);
+}
+
+.strip {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    line-height: 18px;
+    white-space: nowrap;
+    /* The line between the sections of a card */
+    border-top: 1px solid var(--color_border);
+    background: var(--outdated_bg);
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_caption);
+}
+
+.reason {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    color: var(--color_fg);
+    font-weight: 600;
+}
+
+.reason svg {
+    color: var(--color_fg_muted);
+}
+
+/* The row keeps one line: the reason and the description wrap in a box of the height of one line, a description that
+   doesn't fit next to the reason goes to the second line, which the box hides */
+.line {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    min-width: 0;
+    height: 18px;
+    overflow: hidden;
+}
+
+.detail {
+    white-space: nowrap;
+}
+
+.value {
+    font-family: var(--font_family_mono);
+    white-space: nowrap;
+}
+
+/* The action sits at the right end of the strip */
+.action {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color_accent_fg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.action:hover {
+    text-decoration: underline;
+}
+
+.note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--color_border);
+    border-radius: 6px;
+    background: var(--outdated_bg);
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_small);
+}
