@@ -24,11 +24,17 @@ export const CATEGORICAL_COLOR_TOKENS = [
     '--chart_color_8',
 ] as const;
 
+/// The steps of the ramps of amounts and of the sides of a midpoint, as chart color tokens of the app
+export const SEQUENTIAL_COLOR_TOKENS = [1, 2, 3, 4, 5, 6, 7].map(step => `--chart_sequential_${step}`);
+export const DIVERGING_COLOR_TOKENS = [1, 2, 3, 4, 5, 6, 7].map(step => `--chart_diverging_${step}`);
+
 /// The fallbacks of the color tokens, used when a token is not defined, e.g. outside of the app styles.
 /// They are the light colors of the theme.
 const TOKEN_FALLBACKS: Record<string, string> = {
     ...Object.fromEntries(CATEGORICAL_COLOR_TOKENS.map((token, i) => [token, LIGHT_CHART_COLORS.categorical[i]])),
-    '--color_fg_subtle': LIGHT_CHART_COLORS.muted,
+    ...Object.fromEntries(SEQUENTIAL_COLOR_TOKENS.map((token, i) => [token, LIGHT_CHART_COLORS.sequential[i]])),
+    ...Object.fromEntries(DIVERGING_COLOR_TOKENS.map((token, i) => [token, LIGHT_CHART_COLORS.diverging[i]])),
+    '--chart_muted': LIGHT_CHART_COLORS.muted,
     '--color_danger_fg': LIGHT_CHART_COLORS.critical,
     '--color_border_muted': LIGHT_CHART_COLORS.grid,
     '--color_neutral_fg': LIGHT_CHART_COLORS.label,
@@ -72,7 +78,9 @@ export function resolveChartColors(scheme?: ColorScheme): ChartColors {
     return {
         categorical: CATEGORICAL_COLOR_TOKENS.map(token => colors.get(token)!),
         primary: colors.get('--chart_color_1')!,
-        muted: colors.get('--color_fg_subtle')!,
+        muted: colors.get('--chart_muted')!,
+        sequential: SEQUENTIAL_COLOR_TOKENS.map(token => colors.get(token)!),
+        diverging: DIVERGING_COLOR_TOKENS.map(token => colors.get(token)!),
         critical: colors.get('--color_danger_fg')!,
         grid: colors.get('--color_border_muted')!,
         label: colors.get('--color_neutral_fg')!,

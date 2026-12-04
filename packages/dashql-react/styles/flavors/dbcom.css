@@ -47,4 +47,7 @@
        teal of the 7th would repeat the Verdigris, the blue takes its slot. */
     --chart_color_1: light-dark(#00897b, #26b5a5);
     --chart_color_7: light-dark(var(--base_color_blue_5), var(--base_color_blue_4));
+    /* The muted gray of charts a step lighter in the light scheme, the gray of the tint of the flavor stands apart from
+       the Verdigris of the accent */
+    --chart_muted: light-dark(var(--base_color_neutral_3), var(--base_color_neutral_5));
 }

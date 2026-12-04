@@ -65,19 +65,43 @@ transparent)` for the inserted statements of a diff.
 
 ## Chart colors
 
+A color of a chart has one job, after the method of Claude's data visualizations: the theme decides the colors of
+every job, a chart only decides which job a color does. No chart picks a color.
+
+| Job | Tokens | A spec gets it with |
+|---|---|---|
+| Tell series apart | `--chart_color_1` to `_8`, in their order | a nominal color field |
+| Ordered steps, e.g. tiers or funnel stages | the sequential ramp without its two lightest steps | an ordinal color field |
+| An amount | `--chart_sequential_1` to `_7`, one hue, more is darker on the light card and lighter on the dark one | a quantitative color field |
+| The sides of a midpoint | `--chart_diverging_1` to `_7`, blue below and orange above a gray middle | a quantitative color field with `scale.domainMid` |
+| The value that matters | `--chart_accent`, the first categorical color | a single series, the current value of a KPI card, a highlighted series (`highlight=`) |
+| What recedes | `--chart_muted`, a gray | the history of a KPI card, the series that a chart doesn't highlight |
+
+Red and green stay the colors of good and bad, the change of a KPI card by its `better`, never the arms of a ramp.
+`withChartLook` of `chart_config.ts` holds charts to it when it renders them, the script keeps its spec: a color scale
+with a `scheme` or a `range` of its own gets the named range of its job instead (`ramp`, `diverging`, `ordinal`, or the
+categorical colors), a fixed color that names a role, `"accent"` or `"muted"`, gets its color. A fixed color of its own
+stays, `dashql vis` reports it and every scheme and range of colors as a problem, with the job that the spec wants.
+
 The eight categorical colors of charts have a hue each: blue, orange, purple, green, pink, yellow, teal and brown. The
-teal of `--chart_color_7` is a literal of the theme, no ramp of the palette has it. Stacks, bars and lines only put a
-series next to the one after it, so the order keeps adjacent colors apart, measured as the distance in OKLab ×100
-(ΔE): at least 8 under the simulations of protanopia, deuteranopia and tritanopia of Machado, Oliveira and Fernandes
-(2009) at severity 1.0, at least 15 for normal vision, and every color at least 15 from the card it is drawn on. The
-light colors are measured on the light card, the dark ones on the dark card. `src/vegalite/chart_palette.test.ts` of
-`@akohn/dashql-react` checks the theme and every flavor in both schemes (a new flavor adds itself to the test), and
-that `LIGHT_CHART_COLORS` of `chart_config.ts` in `@akohn/dashql`, the colors of charts outside of the app styles and
-of chart images, are the light colors of the theme. A flavor that overrides a color keeps the order valid: the
-Database.com flavor leads with its Verdigris, so its 7th color is the blue instead of a second teal.
+teal of `--chart_color_7` and the light blue of `--chart_color_1` are literals of the theme, no ramp of the palette has
+them. Stacks, bars and lines only put a series next to the one after it, so the order keeps adjacent colors apart,
+measured as the distance in OKLab ×100 (ΔE): at least 8 under the simulations of protanopia, deuteranopia and tritanopia
+of Machado, Oliveira and Fernandes (2009) at severity 1.0, at least 15 for normal vision, and every color at least 15
+from the card it is drawn on. The light colors are measured on the light card, the dark ones on the dark card.
+`src/vegalite/chart_palette.test.ts` of `@akohn/dashql-react` checks the theme and every flavor in both schemes (a new
+flavor adds itself to the test), and that `LIGHT_CHART_COLORS` of `chart_config.ts` in `@akohn/dashql`, the colors of
+charts outside of the app styles and of chart images, are the light colors of the theme. A flavor that overrides a color
+keeps the order valid: the Database.com flavor leads with its Verdigris, so its 7th color is the blue instead of a
+second teal.
+
+The same test checks the other jobs in both schemes of every flavor: the sequential ramp and both arms of the diverging
+one step in lightness by at least 0.03 in OKLab towards their strong end and keep one hue (a spread of at most 25°), the
+middle of the diverging ramp and the muted color are gray (a chroma of at most 0.03), the ends of the diverging ramp
+stay 15 apart under every simulation, and the muted color stands 15 from the card and from the accent.
 
 The Vega-Lite config of the charts (`createChartConfig` of `chart_config.ts`) draws thin, quiet marks: bars with a
-rounded data end of 4px and a square baseline, air between the bars of a band, 2px lines, areas as a wash of 15% under
+rounded data end of 4px and a square baseline, air between the bars of a band, 2px lines, areas as a wash of 10% under
 their line, points with a ring of the surface, and hairline grids without axis lines.
 
 ## Rules for stylesheets

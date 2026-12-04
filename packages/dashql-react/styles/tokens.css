@@ -163,11 +163,12 @@
     --agent_fg: light-dark(var(--color_fg_muted), var(--color_fg));
 
     /* Charts: the categorical colors of series in the order they are assigned, the first one is the color of a
-       single series. Every color has a hue of its own, the teal of the 7th is in no ramp of the palette. Adjacent
-       colors stay apart in light and in dark, also for color-blind readers: an OKLab ΔE×100 of at least 8 under a
-       simulated protanopia, deuteranopia and tritanopia, and of at least 15 for normal vision. Flavors override them,
-       src/vegalite/chart_palette.test.ts checks every flavor. */
-    --chart_color_1: light-dark(var(--base_color_blue_5), var(--base_color_blue_4));
+       single series. Every color has a hue of its own; the teal of the 7th is in no ramp of the palette, nor is the
+       light blue of the 1st, a step between blue_4 and blue_5. Adjacent colors stay apart in light and in dark, also
+       for color-blind readers: an OKLab ΔE×100 of at least 8 under a simulated protanopia, deuteranopia and
+       tritanopia, and of at least 15 for normal vision. Flavors override them, src/vegalite/chart_palette.test.ts
+       checks every flavor. */
+    --chart_color_1: light-dark(#1f7aea, var(--base_color_blue_4));
     --chart_color_2: light-dark(var(--base_color_orange_4), var(--base_color_orange_3));
     --chart_color_3: light-dark(var(--base_color_purple_5), var(--base_color_purple_4));
     --chart_color_4: light-dark(var(--base_color_green_5), var(--base_color_green_3));
@@ -175,6 +176,30 @@
     --chart_color_6: light-dark(var(--base_color_yellow_4), var(--base_color_yellow_3));
     --chart_color_7: light-dark(#04a3aa, #20acb3);
     --chart_color_8: light-dark(var(--base_color_orange_6), var(--base_color_orange_5));
+
+    /* Charts: a color has one job (docs/design/app_theme.md, Chart colors). The categorical colors above tell series
+       apart. The accent marks the value that matters: a single series, the current value of a KPI card, a highlighted
+       series. The muted gray is everything else: the history of a KPI card, the series that a chart doesn't highlight.
+       The sequential ramp shows an amount, more is darker on the light card and lighter on the dark one. The diverging
+       ramp shows the side of a midpoint, blue below and orange above a gray middle; red and green stay the colors of
+       good and bad. The middle is a pure gray: Vega blends the steps in HCL, a tinted gray would blend through pink
+       towards the orange. src/vegalite/chart_palette.test.ts checks the ramps. */
+    --chart_accent: var(--chart_color_1);
+    --chart_muted: light-dark(var(--base_color_neutral_4), var(--base_color_neutral_5));
+    --chart_sequential_1: light-dark(var(--base_color_blue_1), var(--base_color_blue_8));
+    --chart_sequential_2: light-dark(var(--base_color_blue_2), var(--base_color_blue_7));
+    --chart_sequential_3: light-dark(var(--base_color_blue_3), var(--base_color_blue_6));
+    --chart_sequential_4: light-dark(var(--base_color_blue_4), var(--base_color_blue_5));
+    --chart_sequential_5: light-dark(var(--base_color_blue_5), var(--base_color_blue_4));
+    --chart_sequential_6: light-dark(var(--base_color_blue_6), var(--base_color_blue_3));
+    --chart_sequential_7: light-dark(var(--base_color_blue_7), var(--base_color_blue_2));
+    --chart_diverging_1: light-dark(var(--base_color_blue_6), var(--base_color_blue_2));
+    --chart_diverging_2: light-dark(var(--base_color_blue_4), var(--base_color_blue_4));
+    --chart_diverging_3: light-dark(var(--base_color_blue_2), var(--base_color_blue_5));
+    --chart_diverging_4: light-dark(#efefef, #474747);
+    --chart_diverging_5: light-dark(var(--base_color_orange_2), var(--base_color_orange_5));
+    --chart_diverging_6: light-dark(var(--base_color_orange_4), var(--base_color_orange_4));
+    --chart_diverging_7: light-dark(var(--base_color_orange_6), var(--base_color_orange_2));
 
     /* Code: the editor and code views. The syntax colors are the Xcode themes of
        @akohn/dashql-react/theme/xcode_palette, the code blocks of the website read its xcode_palettes.json, a test keeps

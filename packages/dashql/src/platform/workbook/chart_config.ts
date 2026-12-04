@@ -4,14 +4,21 @@ import type { Config, TopLevelSpec } from 'vega-lite';
 
 import { stringifyError } from '../logger/logger.js';
 
-/// The colors of the app that charts use, resolved to values that a renderer understands
+/// The colors of the app that charts use, resolved to values that a renderer understands. A color has one job: tell
+/// series apart (categorical), mark the value that matters (primary, the accent), recede (muted), show an amount
+/// (sequential) or the side of a midpoint (diverging). `withChartLook` gives the color scale of a chart the colors of
+/// its job, whatever scheme the spec names.
 export interface ChartColors {
     /// The colors of series in the order they are assigned
     categorical: string[];
-    /// The color of a single series
+    /// The accent: the color of a single series, of the current value of a KPI card and of a highlighted series
     primary: string;
-    /// The gray of the series that a chart doesn't emphasize, see `withEmphasis`
+    /// The gray of what recedes: the series that a chart doesn't emphasize (`withEmphasis`), the history of a KPI card
     muted: string;
+    /// An amount, from little to much: one hue, more stands out from the card
+    sequential: string[];
+    /// The side of a midpoint: a blue arm below and an orange arm above a gray middle
+    diverging: string[];
     /// The color of failures
     critical: string;
     /// The color of grid lines
@@ -32,9 +39,11 @@ export interface ChartColors {
 /// 8 under a simulated protanopia, deuteranopia and tritanopia and of at least 15 for normal vision, checked by
 /// `chart_palette.test.ts` of @akohn/dashql-react for the light and the dark colors of the theme and of every flavor.
 export const LIGHT_CHART_COLORS: ChartColors = {
-    categorical: ['#0969da', '#e16f24', '#8250df', '#1a7f37', '#e85aad', '#bf8700', '#04a3aa', '#953800'],
-    primary: '#0969da',
+    categorical: ['#1f7aea', '#e16f24', '#8250df', '#1a7f37', '#e85aad', '#bf8700', '#04a3aa', '#953800'],
+    primary: '#1f7aea',
     muted: '#8c959f',
+    sequential: ['#b6e3ff', '#80ccff', '#54aeff', '#218bff', '#0969da', '#0550ae', '#033d8b'],
+    diverging: ['#0550ae', '#218bff', '#80ccff', '#efefef', '#ffb77c', '#e16f24', '#953800'],
     critical: '#cf222e',
     grid: '#eaeef2',
     label: '#6e7781',
@@ -43,8 +52,10 @@ export const LIGHT_CHART_COLORS: ChartColors = {
     surface: '#ffffff',
 };
 
-/// The opacity of the fill of areas below their line
-const AREA_FILL_OPACITY = 0.15;
+/// The opacity of the fill of areas below their line, a wash
+const AREA_FILL_OPACITY = 0.1;
+/// The lightest steps of the sequential ramp that ordered categories skip
+const ORDINAL_SKIPPED_STEPS = 2;
 
 /// The fallback fonts of charts behind the font of the app
 export const CHART_FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -133,7 +144,15 @@ export function createChartConfig(colors: ChartColors, font: string): Config {
         numberFormatType: CHART_NUMBER_FORMAT,
         normalizedNumberFormatType: CHART_SHARE_FORMAT,
         view: { stroke: null },
-        range: { category: colors.categorical },
+        // The colors of every job of a color scale: series, ordered categories, amounts and the sides of a midpoint.
+        // Ordered categories skip the lightest steps, every category stands out from the card.
+        range: {
+            category: colors.categorical,
+            ordinal: { scheme: colors.sequential.slice(ORDINAL_SKIPPED_STEPS) },
+            ramp: { scheme: colors.sequential },
+            heatmap: { scheme: colors.sequential },
+            diverging: { scheme: colors.diverging },
+        },
         // Air between the bars of a band, Vega-Lite can't cap the width of a bar
         scale: { barBandPaddingInner: 0.3 },
         mark: { color: colors.primary },
@@ -186,9 +205,9 @@ export const CHART_IMAGE_BACKGROUND = '#ffffff';
 export const CHART_IMAGE_PADDING = 16;
 
 /// The spec of a chart image: the rows as its data, the size of the image, fitted with its padding
-export function chartImageSpec(spec: TopLevelSpec, rows: readonly object[], width: number, height: number): TopLevelSpec {
+export function chartImageSpec(spec: TopLevelSpec, rows: readonly object[], width: number, height: number, colors: ChartColors = LIGHT_CHART_COLORS): TopLevelSpec {
     return {
-        ...withViewEncodings(withChartLook(spec)),
+        ...withViewEncodings(withChartLook(spec, colors)),
         data: { values: rows },
         width,
         height,
@@ -260,6 +279,94 @@ const LEGEND_AXIS_ALLOWANCE = 60;
 /// the plot would get a second row after the fit and stick out above the chart.
 const LEGEND_COLUMNS = `max(1, floor(((containerSize()[0] || ${CHART_IMAGE_WIDTH}) - ${LEGEND_AXIS_ALLOWANCE}) / ${LEGEND_COLUMN_WIDTH}))`;
 
+/// The channels whose scales map values to colors
+const COLOR_CHANNELS = ['color', 'fill', 'stroke'] as const;
+/// The named ranges of the config, one per job of a color scale
+const COLOR_JOB_RANGES = new Set(['category', 'ordinal', 'ramp', 'heatmap', 'diverging']);
+/// The diverging schemes of Vega, a spec that names one shows the sides of a midpoint
+const DIVERGING_SCHEMES = new Set([
+    'blueorange', 'brownbluegreen', 'purplegreen', 'pinkyellowgreen', 'purpleorange', 'redblue', 'redgrey', 'redyellowblue',
+    'redyellowgreen', 'spectral',
+]);
+
+/// The name of the scheme of a scale, a string or the name of a scheme object
+function schemeName(scheme: unknown): string | null {
+    if (typeof scheme === 'string') return scheme;
+    return isObject(scheme) && typeof scheme.name === 'string' ? scheme.name : null;
+}
+
+/// Does a color scale set colors of its own: a scheme or a range that is no named range of the config?
+function hasOwnColors(scale: Record<string, unknown>): boolean {
+    return scale.scheme != null || (scale.range != null && !(typeof scale.range === 'string' && COLOR_JOB_RANGES.has(scale.range)));
+}
+
+/// The color channel of a field with the colors of the job of its color: series take the categorical colors, ordered
+/// categories the steps of the ramp, an amount the sequential ramp and the side of a midpoint the diverging one. The
+/// scheme or the range of the spec goes, the rest of its scale stays. A midpoint is a `domainMid` or a diverging
+/// scheme. Returns the channel itself when it has no field or sets no colors of its own.
+function withColorJob(def: Record<string, unknown>): Record<string, unknown> {
+    if (typeof def.field !== 'string' || !isObject(def.scale)) return def;
+    const scale = def.scale;
+    const diverging = scale.domainMid != null || DIVERGING_SCHEMES.has(schemeName(scale.scheme) ?? '');
+    if (!hasOwnColors(scale) && !(diverging && scale.range == null)) return def;
+    const { scheme: _scheme, range: _range, ...rest } = scale;
+    let range: string | null;
+    switch (def.type) {
+        case 'nominal':
+            range = null;
+            break;
+        case 'ordinal':
+            range = 'ordinal';
+            break;
+        default:
+            range = diverging ? 'diverging' : 'ramp';
+    }
+    return { ...def, scale: range == null ? rest : { ...rest, range } };
+}
+
+/// The roles that a spec names instead of a color, e.g. `"color": "muted"` for a reference line, and their colors
+const COLOR_ROLES: Record<string, (colors: ChartColors) => string> = {
+    accent: colors => colors.primary,
+    muted: colors => colors.muted,
+};
+
+/// A color of a spec with a role resolved to its color, any other value as it is
+function resolveRole(value: unknown, colors: ChartColors): unknown {
+    return typeof value === 'string' && Object.hasOwn(COLOR_ROLES, value) ? COLOR_ROLES[value](colors) : value;
+}
+
+/// A mark with the roles of its colors resolved
+function withMarkRoles(mark: unknown, colors: ChartColors): unknown {
+    if (!isObject(mark)) return mark;
+    let out: Record<string, unknown> | null = null;
+    for (const key of COLOR_CHANNELS) {
+        const value = resolveRole(mark[key], colors);
+        if (value !== mark[key]) (out ??= { ...mark })[key] = value;
+    }
+    return out ?? mark;
+}
+
+/// A color channel with the roles of its values resolved, in its conditions too
+function withChannelRoles(def: Record<string, unknown>, colors: ChartColors): Record<string, unknown> {
+    let out: Record<string, unknown> | null = null;
+    const value = resolveRole(def.value, colors);
+    if (value !== def.value) (out ??= { ...def }).value = value;
+    const resolveBranch = (branch: unknown): unknown => {
+        if (!isObject(branch)) return branch;
+        const next = resolveRole(branch.value, colors);
+        return next === branch.value ? branch : { ...branch, value: next };
+    };
+    const condition = def.condition;
+    if (Array.isArray(condition)) {
+        const next = condition.map(resolveBranch);
+        if (next.some((branch, i) => branch !== condition[i])) (out ??= { ...def }).condition = next;
+    } else {
+        const next = resolveBranch(condition);
+        if (next !== condition) (out ??= { ...def }).condition = next;
+    }
+    return out ?? def;
+}
+
 /// The axis of a channel without its own labels: an axis that the spec doesn't format, leave out or label itself
 function unformattedAxis(def: Record<string, unknown>): Record<string, unknown> | null {
     if (def.format != null || def.formatType != null || def.axis === null) return null;
@@ -274,10 +381,12 @@ function isBandChannel(channel: unknown): boolean {
 }
 
 /// The look of a view that reads its scales, see `withChartLook`
-function withViewLook(view: Record<string, unknown>): Record<string, unknown> {
-    if (!isObject(view.encoding)) return view;
+function withViewLook(view: Record<string, unknown>, colors: ChartColors): Record<string, unknown> {
+    // A color of the mark that names a role
+    const markWithRoles = withMarkRoles(view.mark, colors);
+    if (!isObject(view.encoding)) return markWithRoles === view.mark ? view : { ...view, mark: markWithRoles };
     let encoding = view.encoding;
-    let mark = view.mark;
+    let mark = markWithRoles;
     const type = isObject(mark) ? mark.type : mark;
     const setChannel = (channel: string, value: Record<string, unknown>) => {
         encoding = { ...encoding, [channel]: value };
@@ -295,6 +404,15 @@ function withViewLook(view: Record<string, unknown>): Record<string, unknown> {
             const utc = isObject(def.scale) && def.scale.type === 'utc';
             setChannel(channel, { ...def, axis: { ...axis, labelExpr: `${CHART_TIME_FORMAT}(datum.value, domain('${channel}'), ${utc})` } });
         }
+    }
+
+    // The colors of a color scale by the job of its field, whatever scheme the spec names, and the roles that the
+    // values of the channel name
+    for (const channel of COLOR_CHANNELS) {
+        const def = encoding[channel];
+        if (!isObject(def)) continue;
+        const next = withChannelRoles(withColorJob(def), colors);
+        if (next !== def) setChannel(channel, next);
     }
 
     // The legend of the series is a row of keys above the plot, as many columns as fit the width, without the title
@@ -343,19 +461,21 @@ function withViewLook(view: Record<string, unknown>): Record<string, unknown> {
 /// Give a chart the parts of its look that read its scales or its size: the labels of a quantitative axis in one style,
 /// compact when its domain reaches ten thousand, the labels of a time axis in one format by the span of its domain (the
 /// functions find the scale by the name of its channel), bars at most 24px thick in their band, the legend of the
-/// series as a row above the plot with as many columns as fit its width, the legend of an area with opaque keys.
+/// series as a row above the plot with as many columns as fit its width, the legend of an area with opaque keys. A color
+/// scale takes the colors of the job of its field (`withColorJob`), a color that names a role (`accent`, `muted`) its
+/// color of the theme.
 ///
 /// Only a single view or a layer of views with shared scales, the scales of other specs have other names. The script
 /// and the chart builder keep the authored spec, every place that renders a chart calls this.
 ///
 /// Returns the spec itself when nothing changes.
-export function withChartLook<T>(spec: T): T {
+export function withChartLook<T>(spec: T, colors: ChartColors = LIGHT_CHART_COLORS): T {
     if (!isObject(spec) || spec.resolve != null) return spec;
-    if ('mark' in spec) return withViewLook(spec) as T;
+    if ('mark' in spec) return withViewLook(spec, colors) as T;
     if (!Array.isArray(spec.layer)) return spec;
     const layers = spec.layer as unknown[];
     if (!layers.every(layer => isObject(layer) && 'mark' in layer)) return spec;
-    const next = layers.map(layer => withViewLook(layer as Record<string, unknown>));
+    const next = layers.map(layer => withViewLook(layer as Record<string, unknown>, colors));
     return next.some((layer, i) => layer !== layers[i]) ? { ...spec, layer: next } as T : spec;
 }
 
@@ -478,12 +598,50 @@ function collectFields(spec: unknown, read: Set<string>, made: Set<string>): voi
     for (const key of [...VIEW_LIST_KEYS, 'spec']) collectFields(spec[key], read, made);
 }
 
-/// The problems of a chart that compiles: fields that the result doesn't have and sizes that DashQL decides. The
+/// What a scale of colors that a spec picks is told: the jobs of colors that the theme colors
+const COLOR_SCALE_HINT = 'DashQL colors a scale by the job of its field: a nominal field tells series apart, an ordinal one '
+    + 'takes ordered steps, a quantitative one shows an amount, with scale.domainMid the sides of a midpoint';
+/// What a fixed color that a spec picks is told: the roles of colors and the emphasis
+const COLOR_VALUE_HINT = 'name a role instead, "accent" or "muted", or emphasize series with the highlight= arg of the tag';
+
+/// The colors that the views of a spec pick themselves: the schemes and ranges of color scales and the fixed colors of
+/// marks and channels that name no role
+function collectColorPicks(spec: unknown, picks: string[]): void {
+    if (!isObject(spec)) return;
+    const fixed = (where: string, value: unknown) => {
+        if (typeof value === 'string' && !Object.hasOwn(COLOR_ROLES, value)) picks.push(`${where} ${JSON.stringify(value)}, ${COLOR_VALUE_HINT}`);
+    };
+    if (isObject(spec.mark)) for (const key of COLOR_CHANNELS) fixed(`mark.${key} is`, spec.mark[key]);
+    if (isObject(spec.encoding)) {
+        for (const channel of COLOR_CHANNELS) {
+            const def = spec.encoding[channel];
+            if (!isObject(def)) continue;
+            if (isObject(def.scale) && hasOwnColors(def.scale)) {
+                const own = def.scale.scheme != null ? `scale.scheme ${JSON.stringify(def.scale.scheme)}` : `scale.range ${JSON.stringify(def.scale.range)}`;
+                picks.push(`${channel} sets ${own}, ${COLOR_SCALE_HINT}`);
+            }
+            fixed(`${channel}.value is`, def.value);
+            for (const branch of Array.isArray(def.condition) ? def.condition : [def.condition]) {
+                if (isObject(branch)) fixed(`${channel}.condition.value is`, branch.value);
+            }
+        }
+    }
+    for (const key of VIEW_LIST_KEYS) {
+        const views = spec[key];
+        if (Array.isArray(views)) for (const view of views) collectColorPicks(view, picks);
+    }
+    collectColorPicks(spec.spec, picks);
+}
+
+/// The problems of a chart that compiles: fields that the result doesn't have, sizes and colors that DashQL decides. The
 /// columns are the columns of the result of its query, null without a result.
 export function chartSpecProblems(spec: Record<string, unknown>, columns: readonly string[] | null): string[] {
     const problems: string[] = [];
     const sizes = SIZE_KEYS.filter(key => key in spec);
     if (sizes.length > 0) problems.push(`leave the size to DashQL, it fits every chart to its card: remove ${sizes.join(', ')}`);
+    const picks: string[] = [];
+    collectColorPicks(spec, picks);
+    for (const pick of picks) problems.push(`leave the colors to DashQL: ${pick}`);
     if (columns != null) {
         const read = new Set<string>();
         const made = new Set<string>();

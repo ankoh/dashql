@@ -30,7 +30,7 @@ describe('the charts of scripts', () => {
         const spec = {
             layer: [
                 { mark: 'line', encoding: { x: { field: 'day', type: 'temporal' }, y: { field: 'total', type: 'quantitative' } } },
-                { mark: 'point', encoding: { color: { condition: { param: 'p', field: 'region' }, value: 'grey' } } },
+                { mark: 'point', encoding: { color: { condition: { param: 'p', field: 'region' }, value: 'muted' } } },
             ],
         };
         expect(chartSpecProblems(spec, ['day', 'amount'])).toEqual([
@@ -144,11 +144,66 @@ describe('the look of charts that reads their scales', () => {
         for (const spec of specs) expect(withChartLook(spec)).toBe(spec);
     });
 
+    it('gives a color scale the colors of the job of its field, whatever scheme the spec names', () => {
+        const color = (def: Record<string, unknown>) =>
+            (withChartLook({ mark: 'rect', encoding: { color: def } }) as { encoding: { color: unknown } }).encoding.color;
+        // An amount: the sequential ramp, whatever ramp the spec names
+        expect(color({ field: 'revenue', type: 'quantitative', scale: { scheme: 'viridis', zero: true } }))
+            .toEqual({ field: 'revenue', type: 'quantitative', scale: { zero: true, range: 'ramp' } });
+        // A scheme of red, yellow and green reads as bad and good around a middle: the diverging ramp
+        expect(color({ field: 'growth', type: 'quantitative', scale: { scheme: 'redyellowgreen' } }))
+            .toEqual({ field: 'growth', type: 'quantitative', scale: { range: 'diverging' } });
+        // The sides of a midpoint: the diverging ramp, with a midpoint or a diverging scheme
+        expect(color({ field: 'margin', type: 'quantitative', scale: { domainMid: 0 } }))
+            .toEqual({ field: 'margin', type: 'quantitative', scale: { domainMid: 0, range: 'diverging' } });
+        expect(color({ field: 'margin', type: 'quantitative', scale: { scheme: { name: 'redblue', extent: [0, 1] } } }))
+            .toEqual({ field: 'margin', type: 'quantitative', scale: { range: 'diverging' } });
+        // Ordered categories take steps, series the categorical colors
+        const scale = (def: Record<string, unknown>) => (color(def) as { scale: unknown }).scale;
+        expect(scale({ field: 'tier', type: 'ordinal', scale: { range: ['#00ff00', '#ff0000'] } })).toEqual({ range: 'ordinal' });
+        expect(scale({ field: 'region', type: 'nominal', scale: { scheme: 'tableau10', domain: ['EU', 'US'] } })).toEqual({ domain: ['EU', 'US'] });
+        // A named range of the theme stays
+        const named = { mark: 'rect', encoding: { color: { field: 'revenue', type: 'quantitative', scale: { range: 'heatmap' } } } };
+        expect(withChartLook(named)).toBe(named);
+    });
+
+    it('colors the roles that a spec names with the colors of the theme', () => {
+        const colors = { ...LIGHT_CHART_COLORS, primary: '#111111', muted: '#999999' };
+        const spec = withChartLook({
+            layer: [
+                { mark: { type: 'rule', color: 'muted' }, encoding: { y: { datum: 100 } } },
+                { mark: 'bar', encoding: { x: PRODUCT, color: { condition: { test: 'datum.top', value: 'accent' }, value: 'muted' } } },
+                { mark: { type: 'line', color: '#ff0000' } },
+            ],
+        }, colors) as { layer: { mark: unknown; encoding?: { color?: unknown } }[] };
+        expect(spec.layer[0].mark).toEqual({ type: 'rule', color: '#999999' });
+        expect(spec.layer[1].encoding!.color).toEqual({ condition: { test: 'datum.top', value: '#111111' }, value: '#999999' });
+        // A color of its own stays, the problems of the chart name it
+        expect(spec.layer[2].mark).toEqual({ type: 'line', color: '#ff0000' });
+    });
+
+    it('names the colors that a spec picks itself', () => {
+        const problems = chartSpecProblems({
+            layer: [
+                { mark: { type: 'rect', color: '#00ff00' }, encoding: { color: { field: 'revenue', type: 'quantitative', scale: { scheme: 'redyellowgreen' } } } },
+                { mark: { type: 'rule', color: 'muted' }, encoding: { color: { condition: { test: 'datum.x', value: 'red' }, value: 'accent' } } },
+            ],
+        }, null);
+        expect(problems).toEqual([
+            expect.stringMatching(/^leave the colors to DashQL: mark\.color is "#00ff00", name a role instead, "accent" or "muted"/),
+            expect.stringMatching(/^leave the colors to DashQL: color sets scale\.scheme "redyellowgreen", DashQL colors a scale by the job of its field/),
+            expect.stringMatching(/^leave the colors to DashQL: color\.condition\.value is "red"/),
+        ]);
+        expect(chartSpecProblems({ mark: 'rect', encoding: { color: { field: 'revenue', type: 'quantitative', scale: { domainMid: 0 } } } }, null)).toEqual([]);
+    });
+
     it('compiles what it makes', () => {
         const bars = withChartLook({ mark: 'bar', encoding: { y: PRODUCT, x: REVENUE } });
         expect(compileProblems(compile, bars)).toEqual([]);
         const lines = withChartLook({ mark: 'line', encoding: { x: { field: 'day', type: 'temporal' }, y: REVENUE, color: { field: 'region', type: 'nominal' } } });
         expect(compileProblems(compile, lines)).toEqual([]);
+        const heatmap = withChartLook({ mark: 'rect', encoding: { x: PRODUCT, y: { field: 'region', type: 'nominal' }, color: { ...REVENUE, scale: { scheme: 'redyellowgreen', domainMid: 0 } } } });
+        expect(compileProblems(compile, heatmap)).toEqual([]);
     });
 });
 

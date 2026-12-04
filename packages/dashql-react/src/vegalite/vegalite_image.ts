@@ -42,7 +42,7 @@ export interface ChartImage {
 export async function renderVegaLitePng(spec: TopLevelSpec, rows: readonly object[], options: ChartImageOptions = {}): Promise<ChartImage> {
     const { vega, vegaLite, expressionInterpreter } = await loadVega();
     const colors = resolveChartColors('light');
-    const sizedSpec = chartImageSpec(spec, rows, options.width ?? CHART_IMAGE_WIDTH, options.height ?? CHART_IMAGE_HEIGHT);
+    const sizedSpec = chartImageSpec(spec, rows, options.width ?? CHART_IMAGE_WIDTH, options.height ?? CHART_IMAGE_HEIGHT, colors);
     const emphasized = withEmphasis(sizedSpec, rows as readonly Record<string, unknown>[], options.highlight, colors);
     const compiled = vegaLite.compile(emphasized, { config: chartImageConfig(createVegaLiteConfig(colors)) }).spec;
     // The expression interpreter avoids the eval of Vega that CSP forbids, it needs the parsed ASTs

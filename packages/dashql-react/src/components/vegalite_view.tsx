@@ -206,7 +206,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
         const colors = resolveChartColors();
         // A line or an area over time gets a crosshair with the values of every series at the x of the pointer, the
         // emphasis grays the series that the highlight column doesn't mark
-        const looks = withViewEncodings(withCrosshair(withChartLook(crossFilterBinding.spec), rows));
+        const looks = withViewEncodings(withCrosshair(withChartLook(crossFilterBinding.spec, colors), rows));
         const runtimeSpec = { ...withEmphasis(looks, rows, highlight, colors) } as TopLevelSpec & {
             width?: unknown;
             height?: unknown;
