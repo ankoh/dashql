@@ -180,26 +180,10 @@
     /* Charts: a color has one job (docs/design/app_theme.md, Chart colors). The categorical colors above tell series
        apart. The accent marks the value that matters: a single series, a KPI card (its history in a tint, its current
        value in full), a highlighted series. The muted gray is what recedes: the series that a chart doesn't highlight.
-       The sequential ramp shows an amount, more is darker on the light card and lighter on the dark one. The diverging
-       ramp shows the side of a midpoint, blue below and orange above a gray middle; red and green stay the colors of
-       good and bad. The middle is a pure gray: Vega blends the steps in HCL, a tinted gray would blend through pink
-       towards the orange. src/vegalite/chart_palette.test.ts checks the ramps. */
+       Amounts and the sides of a midpoint take ColorBrewer schemes of Vega (CHART_SCHEMES of chart_config.ts), red and
+       green stay the colors of good and bad. src/vegalite/chart_palette.test.ts checks the gray and the schemes. */
     --chart_accent: var(--chart_color_1);
     --chart_muted: light-dark(var(--base_color_neutral_4), var(--base_color_neutral_5));
-    --chart_sequential_1: light-dark(var(--base_color_blue_1), var(--base_color_blue_8));
-    --chart_sequential_2: light-dark(var(--base_color_blue_2), var(--base_color_blue_7));
-    --chart_sequential_3: light-dark(var(--base_color_blue_3), var(--base_color_blue_6));
-    --chart_sequential_4: light-dark(var(--base_color_blue_4), var(--base_color_blue_5));
-    --chart_sequential_5: light-dark(var(--base_color_blue_5), var(--base_color_blue_4));
-    --chart_sequential_6: light-dark(var(--base_color_blue_6), var(--base_color_blue_3));
-    --chart_sequential_7: light-dark(var(--base_color_blue_7), var(--base_color_blue_2));
-    --chart_diverging_1: light-dark(var(--base_color_blue_6), var(--base_color_blue_2));
-    --chart_diverging_2: light-dark(var(--base_color_blue_4), var(--base_color_blue_4));
-    --chart_diverging_3: light-dark(var(--base_color_blue_2), var(--base_color_blue_5));
-    --chart_diverging_4: light-dark(#efefef, #474747);
-    --chart_diverging_5: light-dark(var(--base_color_orange_2), var(--base_color_orange_5));
-    --chart_diverging_6: light-dark(var(--base_color_orange_4), var(--base_color_orange_4));
-    --chart_diverging_7: light-dark(var(--base_color_orange_6), var(--base_color_orange_2));
 
     /* Code: the editor and code views. The syntax colors are the Xcode themes of
        @akohn/dashql-react/theme/xcode_palette, the code blocks of the website read its xcode_palettes.json, a test keeps

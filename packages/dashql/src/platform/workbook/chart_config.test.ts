@@ -63,6 +63,15 @@ describe('the charts of scripts', () => {
         expect(withViewEncodings({ layer: [{ mark: 'line' }] })).toEqual({ layer: [{ mark: 'line', encoding: {} }] });
     });
 
+    it('colors amounts in blues and the sides of a midpoint in red and blue, flipped or trimmed on a dark card', () => {
+        const light = createChartConfig(LIGHT_CHART_COLORS, 'Instrument Sans').range!;
+        expect(light.ramp).toEqual({ scheme: 'blues', extent: [0, 1] });
+        expect(light.diverging).toEqual({ scheme: 'redblue', extent: [0, 1] });
+        const dark = createChartConfig({ ...LIGHT_CHART_COLORS, surface: '#2d333b' }, 'Instrument Sans').range!;
+        expect(dark.ramp).toEqual({ scheme: 'blues', extent: [1, 0] });
+        expect(dark.diverging).toEqual({ scheme: 'redblue', extent: [0.1, 0.9] });
+    });
+
     it('writes numbers in full and shares as percentages', () => {
         const config = createChartConfig(LIGHT_CHART_COLORS, 'Instrument Sans');
         const number = CHART_FORMAT_FUNCTIONS[config.numberFormatType!];
@@ -156,8 +165,16 @@ describe('the look of charts that reads their scales', () => {
         // The sides of a midpoint: the diverging ramp, with a midpoint or a diverging scheme
         expect(color({ field: 'margin', type: 'quantitative', scale: { domainMid: 0 } }))
             .toEqual({ field: 'margin', type: 'quantitative', scale: { domainMid: 0, range: 'diverging' } });
-        expect(color({ field: 'margin', type: 'quantitative', scale: { scheme: { name: 'redblue', extent: [0, 1] } } }))
+        expect(color({ field: 'margin', type: 'quantitative', scale: { scheme: 'purplegreen' } }))
             .toEqual({ field: 'margin', type: 'quantitative', scale: { range: 'diverging' } });
+        // A scheme of DashQL for the job stays, it reads the part of the scheme for the color scheme of the card
+        expect(color({ field: 'margin', type: 'quantitative', scale: { scheme: { name: 'purpleorange', count: 5 }, domainMid: 0 } }))
+            .toEqual({ field: 'margin', type: 'quantitative', scale: { domainMid: 0, scheme: { name: 'purpleorange', extent: [0, 1] } } });
+        expect(color({ field: 'revenue', type: 'quantitative', scale: { scheme: 'teals' } }))
+            .toEqual({ field: 'revenue', type: 'quantitative', scale: { scheme: { name: 'teals', extent: [0, 1] } } });
+        const dark = { ...LIGHT_CHART_COLORS, surface: 'rgb(45, 51, 59)' };
+        const onDark = withChartLook({ mark: 'rect', encoding: { color: { field: 'revenue', type: 'quantitative', scale: { scheme: 'teals' } } } }, dark);
+        expect((onDark as { encoding: { color: unknown } }).encoding.color).toEqual({ field: 'revenue', type: 'quantitative', scale: { scheme: { name: 'teals', extent: [1, 0] } } });
         // Ordered categories take steps, series the categorical colors
         const scale = (def: Record<string, unknown>) => (color(def) as { scale: unknown }).scale;
         expect(scale({ field: 'tier', type: 'ordinal', scale: { range: ['#00ff00', '#ff0000'] } })).toEqual({ range: 'ordinal' });
@@ -195,6 +212,9 @@ describe('the look of charts that reads their scales', () => {
             expect.stringMatching(/^leave the colors to DashQL: color\.condition\.value is "red"/),
         ]);
         expect(chartSpecProblems({ mark: 'rect', encoding: { color: { field: 'revenue', type: 'quantitative', scale: { domainMid: 0 } } } }, null)).toEqual([]);
+        // A scheme of DashQL for the job of the field
+        expect(chartSpecProblems({ mark: 'rect', encoding: { color: { field: 'growth', type: 'quantitative', scale: { scheme: 'purpleorange', domainMid: 0 } } } }, null)).toEqual([]);
+        expect(chartSpecProblems({ mark: 'rect', encoding: { color: { field: 'region', type: 'nominal', scale: { scheme: 'blues' } } } }, null)).toHaveLength(1);
     });
 
     it('compiles what it makes', () => {

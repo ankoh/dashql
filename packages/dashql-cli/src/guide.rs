@@ -116,12 +116,14 @@ Charts:
   or facet, and no step widths. Leave out data as well. DashQL fits every chart to its card, and the cards of the feed,
   the dashboard and the dataflow differ in aspect ratio. Prefer a single view over concat and facet, whose views do not
   fit their card.
-- Leave the colors to DashQL: no scale.scheme, no scale.range of colors and no colors of marks. DashQL colors a chart
-  by the job of its color field, in light and dark: a nominal field tells series apart, an ordinal one takes ordered
-  steps, a quantitative one shows an amount, and with scale.domainMid the sides of a midpoint, e.g. growth against 0.
-  Leave out the color field for a single series. To make one series or bar stand out, return a boolean column and name
-  it: @vis vegalite highlight=is_top, the others turn gray. A rule or a mark that needs a fixed color names a role,
-  "accent" or "muted". Good and bad keep their colors for the change of a KPI card, better=down for costs.
+- Leave the colors to DashQL: no scale.range of colors and no colors of marks. DashQL colors a chart by the job of its
+  color field, in light and dark: a nominal field tells series apart, an ordinal one takes ordered steps, a
+  quantitative one shows an amount, and with scale.domainMid the sides of a midpoint, e.g. growth against 0. An amount
+  or ordered steps may name the scheme blues (the default), teals or purples, the sides of a midpoint redblue (the
+  default) or purpleorange; DashQL replaces any other scheme. Leave out the color field for a single series. To make
+  one series or bar stand out, return a boolean column and name it: @vis vegalite highlight=is_top, the others turn
+  gray. A rule or a mark that needs a fixed color names a role, "accent" or "muted". Good and bad keep their colors
+  for the change of a KPI card, better=down for costs.
 - After every change of a chart, run dashql vis on its script and look at the PNG if you can read images: overlapping
   labels, unreadable axes, empty marks. Check a narrow card too, --width 400 --height 400. Fix what it reports and what
   reads badly. For a KPI card it prints what the card shows instead of a PNG.

@@ -1,5 +1,6 @@
+import { scheme as vegaScheme } from 'vega';
 import { describe, expect, it } from 'vitest';
-import { LIGHT_CHART_COLORS } from '@akohn/dashql/platform/workbook/chart_config';
+import { CHART_SCHEMES, LIGHT_CHART_COLORS, SCHEME_EXTENTS } from '@akohn/dashql/platform/workbook/chart_config';
 
 import COLORS_CSS from '../../styles/colors.css?raw';
 import TOKENS_CSS from '../../styles/tokens.css?raw';
@@ -53,13 +54,15 @@ function resolve(value: string, properties: Map<string, string>, scheme: Scheme)
     });
 }
 
-// A color as sRGB from 0 to 1: a hex color or an hsl() whose saturation may be a calc() of a product
+// A color as sRGB from 0 to 1: a hex color, an rgb() or an hsl() whose saturation may be a calc() of a product
 function parseColor(color: string): Rgb {
     const hex = /^#([0-9a-f]{6})$/i.exec(color);
     if (hex != null) {
         const n = parseInt(hex[1], 16);
         return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
+    const rgb = /^rgb\(([\d.]+),\s*([\d.]+),\s*([\d.]+)\)$/.exec(color);
+    if (rgb != null) return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255];
     const products = color.replace(/calc\(([\d.]+)%\s*\*\s*([\d.]+)\)/g, (_, a: string, b: string) => `${Number(a) * Number(b)}%`);
     const hsl = /^hsl\(([\d.]+),\s*([\d.]+)%,\s*([\d.]+)%\)$/.exec(products);
     if (hsl == null) throw new Error(`unknown color ${color}`);
@@ -118,14 +121,23 @@ function chartColors(properties: Map<string, string>, scheme: Scheme, tokens: re
     return tokens.map(token => parseColor(resolve(`var(--${token})`, properties, scheme)));
 }
 
-const SEQUENTIAL_TOKENS = [1, 2, 3, 4, 5, 6, 7].map(step => `chart_sequential_${step}`);
-const DIVERGING_TOKENS = [1, 2, 3, 4, 5, 6, 7].map(step => `chart_diverging_${step}`);
+/// The steps that a test reads of a scheme
+const SCHEME_STEPS = 7;
+
+// The colors of a scheme of Vega over a part of it, from its first to its last step
+function schemeColors(name: string, [from, to]: readonly number[]): Rgb[] {
+    const interpolate = vegaScheme(name) as ((t: number) => string) | undefined;
+    if (typeof interpolate !== 'function') throw new Error(`no continuous scheme ${name}`);
+    return Array.from({ length: SCHEME_STEPS }, (_, i) => parseColor(interpolate(from + (to - from) * i / (SCHEME_STEPS - 1))));
+}
 /// The least step of lightness between neighbors of a ramp, OKLab L
 const MIN_RAMP_STEP = 0.03;
 /// The most chroma of a gray, OKLab
 const MAX_GRAY_CHROMA = 0.03;
-/// The widest spread of the hues of a ramp, degrees
+/// The widest spread of the hues of a ramp, degrees; the arms of a diverging scheme drift a little more, e.g. the red
+/// arm of ColorBrewer's RdBu from wine to salmon
 const MAX_RAMP_HUE_SPREAD = 25;
+const MAX_ARM_HUE_SPREAD = 30;
 
 // Lightness, chroma and hue in degrees of OKLab
 function toOklch(rgb: Rgb): [number, number, number] {
@@ -133,9 +145,9 @@ function toOklch(rgb: Rgb): [number, number, number] {
     return [l, Math.hypot(a, b), (Math.atan2(b, a) * 180 / Math.PI + 360) % 360];
 }
 
-// The problems of a ramp whose lightness runs one way: darker towards its end on the light card, lighter on the dark
-// one, so more stands out from the card
-function rampProblems(name: string, colors: Rgb[], scheme: Scheme): string[] {
+// The problems of a ramp whose lightness runs one way, towards its end darker on the light card and lighter on the
+// dark one, and that keeps one hue
+function rampProblems(name: string, colors: Rgb[], scheme: Scheme, maxHueSpread: number = MAX_RAMP_HUE_SPREAD): string[] {
     const problems: string[] = [];
     const lightness = colors.map(color => toOklch(color)[0]);
     for (let i = 0; i + 1 < colors.length; ++i) {
@@ -144,7 +156,7 @@ function rampProblems(name: string, colors: Rgb[], scheme: Scheme): string[] {
     }
     const hues = colors.map(toOklch).filter(([, chroma]) => chroma > MAX_GRAY_CHROMA).map(([, , hue]) => hue);
     const spread = Math.max(...hues) - Math.min(...hues);
-    if (spread > MAX_RAMP_HUE_SPREAD) problems.push(`${name}: hues spread over ${spread.toFixed(0)}°`);
+    if (spread > maxHueSpread) problems.push(`${name}: hues spread over ${spread.toFixed(0)}°`);
     return problems;
 }
 
@@ -154,11 +166,8 @@ describe('chart palette', () => {
         expect(LIGHT_CHART_COLORS.categorical).toEqual(light);
         expect(LIGHT_CHART_COLORS.primary).toEqual(light[0]);
         expect(LIGHT_CHART_COLORS.surface).toEqual(toHex(parseColor(resolve('var(--color_bg_card)', themeProperties(null), 'light'))));
-        // The gray of the series that a chart doesn't emphasize and of the history of a KPI card, the ramps
-        const properties = themeProperties(null);
-        expect(LIGHT_CHART_COLORS.muted).toEqual(toHex(parseColor(resolve('var(--chart_muted)', properties, 'light'))));
-        expect(LIGHT_CHART_COLORS.sequential).toEqual(chartColors(properties, 'light', SEQUENTIAL_TOKENS).map(toHex));
-        expect(LIGHT_CHART_COLORS.diverging).toEqual(chartColors(properties, 'light', DIVERGING_TOKENS).map(toHex));
+        // The gray of the series that a chart doesn't emphasize
+        expect(LIGHT_CHART_COLORS.muted).toEqual(toHex(parseColor(resolve('var(--chart_muted)', themeProperties(null), 'light'))));
     });
 
     for (const [flavor, css] of [['base', null], ['dbcom', DBCOM_CSS]] as const) {
@@ -189,24 +198,34 @@ describe('chart palette', () => {
 
     for (const [flavor, css] of [['base', null], ['dbcom', DBCOM_CSS]] as const) {
         for (const scheme of ['light', 'dark'] as const) {
-            it(`gives every job of a color one ramp in the ${scheme} scheme of the ${flavor} theme`, () => {
+            it(`gives every job of a color legible colors in the ${scheme} scheme of the ${flavor} theme`, () => {
                 const properties = themeProperties(css);
                 const color = (token: string) => parseColor(resolve(`var(--${token})`, properties, scheme));
                 const surface = color('color_bg_card');
                 const problems: string[] = [];
-                // An amount: one hue, more stands out from the card
-                problems.push(...rampProblems('sequential', chartColors(properties, scheme, SEQUENTIAL_TOKENS), scheme));
-                // The side of a midpoint: two arms of one hue each towards a gray middle, their ends apart also for
-                // color-blind readers
-                const diverging = chartColors(properties, scheme, DIVERGING_TOKENS);
-                const middle = diverging.length >> 1;
-                if (toOklch(diverging[middle])[1] > MAX_GRAY_CHROMA) problems.push(`the middle of the diverging ramp ${toHex(diverging[middle])} is no gray`);
-                problems.push(...rampProblems('the low arm', diverging.slice(0, middle + 1).reverse(), scheme));
-                problems.push(...rampProblems('the high arm', diverging.slice(middle), scheme));
-                const [low, high] = [diverging[0], diverging[diverging.length - 1]];
-                for (const [vision, matrix] of Object.entries(CVD_SIMULATIONS)) {
-                    const cvd = deltaE(low, high, matrix);
-                    if (cvd < MIN_NORMAL_DELTA_E) problems.push(`the ends of the diverging ramp in ${vision}: ΔE ${cvd.toFixed(1)}`);
+                // An amount: one hue, more stands out from the card; ordered steps stand out from the card each
+                for (const name of CHART_SCHEMES.sequential) {
+                    problems.push(...rampProblems(name, schemeColors(name, SCHEME_EXTENTS.ramp[scheme]), scheme));
+                    for (const step of schemeColors(name, SCHEME_EXTENTS.ordinal[scheme])) {
+                        if (deltaE(step, surface) < MIN_NORMAL_DELTA_E) problems.push(`the ordered step ${toHex(step)} of ${name} on the card: ΔE ${deltaE(step, surface).toFixed(1)}`);
+                    }
+                }
+                // The sides of a midpoint: a gray middle, two arms of a hue each that get darker towards their ends,
+                // ends that stand out from the card and stay apart also for color-blind readers
+                for (const name of CHART_SCHEMES.diverging) {
+                    const steps = schemeColors(name, SCHEME_EXTENTS.diverging[scheme]);
+                    const middle = steps.length >> 1;
+                    if (toOklch(steps[middle])[1] > MAX_GRAY_CHROMA) problems.push(`the middle of ${name} ${toHex(steps[middle])} is no gray`);
+                    problems.push(...rampProblems(`the low arm of ${name}`, steps.slice(0, middle + 1).reverse(), 'light', MAX_ARM_HUE_SPREAD));
+                    problems.push(...rampProblems(`the high arm of ${name}`, steps.slice(middle), 'light', MAX_ARM_HUE_SPREAD));
+                    const [low, high] = [steps[0], steps[steps.length - 1]];
+                    for (const end of [low, high]) {
+                        if (deltaE(end, surface) < MIN_NORMAL_DELTA_E) problems.push(`the end ${toHex(end)} of ${name} on the card: ΔE ${deltaE(end, surface).toFixed(1)}`);
+                    }
+                    for (const [vision, matrix] of Object.entries(CVD_SIMULATIONS)) {
+                        const cvd = deltaE(low, high, matrix);
+                        if (cvd < MIN_NORMAL_DELTA_E) problems.push(`the ends of ${name} in ${vision}: ΔE ${cvd.toFixed(1)}`);
+                    }
                 }
                 // The rest: a gray that stands out from the card and from the accent
                 const muted = color('chart_muted');

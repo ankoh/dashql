@@ -68,20 +68,24 @@ transparent)` for the inserted statements of a diff.
 A color of a chart has one job, after the method of Claude's data visualizations: the theme decides the colors of
 every job, a chart only decides which job a color does. No chart picks a color.
 
-| Job | Tokens | A spec gets it with |
+| Job | Colors | A spec gets it with |
 |---|---|---|
 | Tell series apart | `--chart_color_1` to `_8`, in their order | a nominal color field |
-| Ordered steps, e.g. tiers or funnel stages | the sequential ramp without its two lightest steps | an ordinal color field |
-| An amount | `--chart_sequential_1` to `_7`, one hue, more is darker on the light card and lighter on the dark one | a quantitative color field |
-| The sides of a midpoint | `--chart_diverging_1` to `_7`, blue below and orange above a gray middle | a quantitative color field with `scale.domainMid` |
+| Ordered steps, e.g. tiers or funnel stages | a sequential scheme without the end that fades into the card | an ordinal color field |
+| An amount | a sequential ColorBrewer scheme of one hue, `blues` by default; more is darker on the light card and lighter on the dark one | a quantitative color field |
+| The sides of a midpoint | a diverging ColorBrewer scheme, `redblue` by default, without its darkest ends on the dark card | a quantitative color field with `scale.domainMid` |
 | The value that matters | `--chart_accent`, the first categorical color | a single series, a KPI card (its history in a tint, its current value in full), a highlighted series (`highlight=`) |
 | What recedes | `--chart_muted`, a gray | the series that a chart doesn't highlight |
 
-Red and green stay the colors of good and bad, the change of a KPI card by its `better`, never the arms of a ramp.
-`withChartLook` of `chart_config.ts` holds charts to it when it renders them, the script keeps its spec: a color scale
-with a `scheme` or a `range` of its own gets the named range of its job instead (`ramp`, `diverging`, `ordinal`, or the
-categorical colors), a fixed color that names a role, `"accent"` or `"muted"`, gets its color. A fixed color of its own
-stays, `dashql vis` reports it and every scheme and range of colors as a problem, with the job that the spec wants.
+Red and green stay the colors of good and bad, the change of a KPI card by its `better`. Amounts and the sides of a
+midpoint take schemes of Vega: a spec may name one of `CHART_SCHEMES` of `chart_config.ts` for the job of its field,
+`blues`, `teals` or `purples` for an amount or ordered steps, `redblue` or `purpleorange`
+for the sides of a midpoint. No scheme for series, the categorical colors keep the color of a series the same on every
+card. `withChartLook` of `chart_config.ts` holds charts to it when it renders them, the script keeps its spec: a scheme
+of the list reads the part of it for the color scheme of the card (`SCHEME_EXTENTS`), any other scheme or a `range` of
+colors gets the named range of the job (`ramp`, `diverging`, `ordinal`, or the categorical colors), and a fixed color
+that names a role, `"accent"` or `"muted"`, gets its color. A fixed color of its own stays, `dashql vis` reports it and
+every other scheme and range of colors as a problem, with the schemes of the job.
 
 The eight categorical colors of charts have a hue each: blue, orange, purple, green, pink, yellow, teal and brown. The
 teal of `--chart_color_7` and the light blue of `--chart_color_1` are literals of the theme, no ramp of the palette has
@@ -95,10 +99,11 @@ charts outside of the app styles and of chart images, are the light colors of th
 keeps the order valid: the Database.com flavor leads with its Verdigris, so its 7th color is the blue instead of a
 second teal.
 
-The same test checks the other jobs in both schemes of every flavor: the sequential ramp and both arms of the diverging
-one step in lightness by at least 0.03 in OKLab towards their strong end and keep one hue (a spread of at most 25°), the
-middle of the diverging ramp and the muted color are gray (a chroma of at most 0.03), the ends of the diverging ramp
-stay 15 apart under every simulation, and the muted color stands 15 from the card and from the accent.
+The same test checks the other jobs in both color schemes of every flavor, on the parts of the schemes that the jobs
+read: a sequential scheme steps in lightness by at least 0.03 in OKLab towards more and keeps one hue (a spread of at
+most 25°), its ordered steps stand 15 from the card; a diverging scheme has a gray middle (a chroma of at most 0.03),
+arms that get darker towards their ends, ends that stand 15 from the card and 15 apart under every simulation; the
+muted color is gray and stands 15 from the card and from the accent.
 
 The Vega-Lite config of the charts (`createChartConfig` of `chart_config.ts`) draws thin, quiet marks: bars with a
 rounded data end of 4px and a square baseline, air between the bars of a band, 2px lines, areas as a wash of 10% under

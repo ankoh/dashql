@@ -5,9 +5,9 @@ import type { Config, TopLevelSpec } from 'vega-lite';
 import { stringifyError } from '../logger/logger.js';
 
 /// The colors of the app that charts use, resolved to values that a renderer understands. A color has one job: tell
-/// series apart (categorical), mark the value that matters (primary, the accent), recede (muted), show an amount
-/// (sequential) or the side of a midpoint (diverging). `withChartLook` gives the color scale of a chart the colors of
-/// its job, whatever scheme the spec names.
+/// series apart (categorical), mark the value that matters (primary, the accent), recede (muted), show an amount or the
+/// side of a midpoint (the ColorBrewer schemes of `CHART_SCHEMES`). `withChartLook` gives the color scale of a chart the
+/// colors of its job, whatever colors the spec names.
 export interface ChartColors {
     /// The colors of series in the order they are assigned
     categorical: string[];
@@ -15,10 +15,6 @@ export interface ChartColors {
     primary: string;
     /// The gray of what recedes: the series that a chart doesn't emphasize (`withEmphasis`)
     muted: string;
-    /// An amount, from little to much: one hue, more stands out from the card
-    sequential: string[];
-    /// The side of a midpoint: a blue arm below and an orange arm above a gray middle
-    diverging: string[];
     /// The color of failures
     critical: string;
     /// The color of grid lines
@@ -42,8 +38,6 @@ export const LIGHT_CHART_COLORS: ChartColors = {
     categorical: ['#1f7aea', '#e16f24', '#8250df', '#1a7f37', '#e85aad', '#bf8700', '#04a3aa', '#953800'],
     primary: '#1f7aea',
     muted: '#8c959f',
-    sequential: ['#b6e3ff', '#80ccff', '#54aeff', '#218bff', '#0969da', '#0550ae', '#033d8b'],
-    diverging: ['#0550ae', '#218bff', '#80ccff', '#efefef', '#ffb77c', '#e16f24', '#953800'],
     critical: '#cf222e',
     grid: '#eaeef2',
     label: '#6e7781',
@@ -54,8 +48,51 @@ export const LIGHT_CHART_COLORS: ChartColors = {
 
 /// The opacity of the fill of areas below their line, a wash
 const AREA_FILL_OPACITY = 0.1;
-/// The lightest steps of the sequential ramp that ordered categories skip
-const ORDINAL_SKIPPED_STEPS = 2;
+
+/// The schemes of Vega that a color scale may name, by its job, the first one is the default. An amount takes a
+/// ColorBrewer scheme of one hue, the side of a midpoint a ColorBrewer scheme of two hues around a gray middle. Every
+/// scheme stays legible on the light and the dark card and for color-blind readers, `chart_palette.test.ts` of
+/// @akohn/dashql-react checks them. No scheme for series: the categorical colors of the theme keep the color of a
+/// series the same on every card.
+export const CHART_SCHEMES = {
+    sequential: ['blues', 'teals', 'purples'],
+    diverging: ['redblue', 'purpleorange'],
+} as const;
+
+/// The part of a scheme that a job reads in a color scheme of the app. An amount from little to much: more is darker on
+/// the light card and lighter on the dark one; ordered categories skip the end that fades into the card. The sides of a
+/// midpoint skip the darkest ends on the dark card.
+export const SCHEME_EXTENTS = {
+    ramp: { light: [0, 1], dark: [1, 0] },
+    ordinal: { light: [0.4, 1], dark: [0.75, 0.1] },
+    diverging: { light: [0, 1], dark: [0.1, 0.9] },
+} as const;
+
+/// Is a color dark, the surface of the dark color scheme? A hex color or an `rgb()` of the computed style.
+function isDarkColor(color: string): boolean {
+    const hex = /^#([0-9a-f]{6})$/i.exec(color);
+    const rgb = hex != null
+        ? [0, 2, 4].map(i => parseInt(hex[1].slice(i, i + 2), 16))
+        : (/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(color) ?? []).slice(1).map(Number);
+    if (rgb.length !== 3) return false;
+    const [r, g, b] = rgb.map(channel => channel / 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
+}
+
+/// The part of a scheme that a job reads in the color scheme of a surface
+function jobExtent(job: keyof typeof SCHEME_EXTENTS, surface: string): number[] {
+    return [...SCHEME_EXTENTS[job][isDarkColor(surface) ? 'dark' : 'light']];
+}
+
+/// A scheme of Vega for a job in the color scheme of a surface, as the scheme of a scale
+function jobScheme(name: string, job: keyof typeof SCHEME_EXTENTS, surface: string): { name: string; extent: number[] } {
+    return { name, extent: jobExtent(job, surface) };
+}
+
+/// A scheme of Vega for a job in the color scheme of a surface, as a named range of the config
+function jobRange(name: string, job: keyof typeof SCHEME_EXTENTS, surface: string): { scheme: string; extent: number[] } {
+    return { scheme: name, extent: jobExtent(job, surface) };
+}
 
 /// The fallback fonts of charts behind the font of the app
 export const CHART_FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -144,14 +181,13 @@ export function createChartConfig(colors: ChartColors, font: string): Config {
         numberFormatType: CHART_NUMBER_FORMAT,
         normalizedNumberFormatType: CHART_SHARE_FORMAT,
         view: { stroke: null },
-        // The colors of every job of a color scale: series, ordered categories, amounts and the sides of a midpoint.
-        // Ordered categories skip the lightest steps, every category stands out from the card.
+        // The colors of every job of a color scale: series, ordered categories, amounts and the sides of a midpoint
         range: {
             category: colors.categorical,
-            ordinal: { scheme: colors.sequential.slice(ORDINAL_SKIPPED_STEPS) },
-            ramp: { scheme: colors.sequential },
-            heatmap: { scheme: colors.sequential },
-            diverging: { scheme: colors.diverging },
+            ordinal: jobRange(CHART_SCHEMES.sequential[0], 'ordinal', colors.surface),
+            ramp: jobRange(CHART_SCHEMES.sequential[0], 'ramp', colors.surface),
+            heatmap: jobRange(CHART_SCHEMES.sequential[0], 'ramp', colors.surface),
+            diverging: jobRange(CHART_SCHEMES.diverging[0], 'diverging', colors.surface),
         },
         // Air between the bars of a band, Vega-Lite can't cap the width of a bar
         scale: { barBandPaddingInner: 0.3 },
@@ -300,28 +336,35 @@ function hasOwnColors(scale: Record<string, unknown>): boolean {
     return scale.scheme != null || (scale.range != null && !(typeof scale.range === 'string' && COLOR_JOB_RANGES.has(scale.range)));
 }
 
+/// The job of a color channel with a field: series, ordered steps, an amount or the sides of a midpoint, a midpoint is
+/// a `domainMid` or a diverging scheme
+function colorJob(def: Record<string, unknown>, scale: Record<string, unknown>): 'category' | 'ordinal' | 'ramp' | 'diverging' {
+    if (def.type === 'nominal') return 'category';
+    if (def.type === 'ordinal') return 'ordinal';
+    return scale.domainMid != null || DIVERGING_SCHEMES.has(schemeName(scale.scheme) ?? '') ? 'diverging' : 'ramp';
+}
+
+/// The schemes that a job of a color scale may name
+function schemesOf(job: 'category' | 'ordinal' | 'ramp' | 'diverging'): readonly string[] {
+    return job === 'category' ? [] : job === 'diverging' ? CHART_SCHEMES.diverging : CHART_SCHEMES.sequential;
+}
+
 /// The color channel of a field with the colors of the job of its color: series take the categorical colors, ordered
-/// categories the steps of the ramp, an amount the sequential ramp and the side of a midpoint the diverging one. The
-/// scheme or the range of the spec goes, the rest of its scale stays. A midpoint is a `domainMid` or a diverging
-/// scheme. Returns the channel itself when it has no field or sets no colors of its own.
-function withColorJob(def: Record<string, unknown>): Record<string, unknown> {
+/// categories steps of a sequential scheme, an amount a sequential scheme and the side of a midpoint a diverging one.
+/// A scheme of `CHART_SCHEMES` for the job stays and reads its part for the color scheme of the surface.
+/// Any other scheme or range of the spec goes for the default of the job, the rest of its scale stays. Returns the
+/// channel itself when it has no field or sets no colors of its own.
+function withColorJob(def: Record<string, unknown>, surface: string): Record<string, unknown> {
     if (typeof def.field !== 'string' || !isObject(def.scale)) return def;
     const scale = def.scale;
-    const diverging = scale.domainMid != null || DIVERGING_SCHEMES.has(schemeName(scale.scheme) ?? '');
-    if (!hasOwnColors(scale) && !(diverging && scale.range == null)) return def;
-    const { scheme: _scheme, range: _range, ...rest } = scale;
-    let range: string | null;
-    switch (def.type) {
-        case 'nominal':
-            range = null;
-            break;
-        case 'ordinal':
-            range = 'ordinal';
-            break;
-        default:
-            range = diverging ? 'diverging' : 'ramp';
+    const job = colorJob(def, scale);
+    if (!hasOwnColors(scale) && !(job === 'diverging' && scale.range == null)) return def;
+    const { scheme, range: _range, ...rest } = scale;
+    const name = schemeName(scheme);
+    if (job !== 'category' && name != null && scale.range == null && schemesOf(job).includes(name)) {
+        return { ...def, scale: { ...rest, scheme: jobScheme(name, job, surface) } };
     }
-    return { ...def, scale: range == null ? rest : { ...rest, range } };
+    return { ...def, scale: job === 'category' ? rest : { ...rest, range: job } };
 }
 
 /// The roles that a spec names instead of a color, e.g. `"color": "muted"` for a reference line, and their colors
@@ -411,7 +454,7 @@ function withViewLook(view: Record<string, unknown>, colors: ChartColors): Recor
     for (const channel of COLOR_CHANNELS) {
         const def = encoding[channel];
         if (!isObject(def)) continue;
-        const next = withChannelRoles(withColorJob(def), colors);
+        const next = withChannelRoles(withColorJob(def, colors.surface), colors);
         if (next !== def) setChannel(channel, next);
     }
 
@@ -599,8 +642,10 @@ function collectFields(spec: unknown, read: Set<string>, made: Set<string>): voi
 }
 
 /// What a scale of colors that a spec picks is told: the jobs of colors that the theme colors
-const COLOR_SCALE_HINT = 'DashQL colors a scale by the job of its field: a nominal field tells series apart, an ordinal one '
-    + 'takes ordered steps, a quantitative one shows an amount, with scale.domainMid the sides of a midpoint';
+const COLOR_SCALE_HINT = 'DashQL colors a scale by the job of its field: a nominal field tells series apart with the colors '
+    + 'of the theme, an ordinal one takes ordered steps and a quantitative one shows an amount, both in '
+    + `${CHART_SCHEMES.sequential.join(', ')}; with scale.domainMid it shows the sides of a midpoint in `
+    + `${CHART_SCHEMES.diverging.join(', ')}; the first scheme is the default`;
 /// What a fixed color that a spec picks is told: the roles of colors and the emphasis
 const COLOR_VALUE_HINT = 'name a role instead, "accent" or "muted", or emphasize series with the highlight= arg of the tag';
 
@@ -617,8 +662,13 @@ function collectColorPicks(spec: unknown, picks: string[]): void {
             const def = spec.encoding[channel];
             if (!isObject(def)) continue;
             if (isObject(def.scale) && hasOwnColors(def.scale)) {
-                const own = def.scale.scheme != null ? `scale.scheme ${JSON.stringify(def.scale.scheme)}` : `scale.range ${JSON.stringify(def.scale.range)}`;
-                picks.push(`${channel} sets ${own}, ${COLOR_SCALE_HINT}`);
+                const name = schemeName(def.scale.scheme);
+                const allowed = typeof def.field === 'string' && name != null && def.scale.range == null
+                    && schemesOf(colorJob(def, def.scale)).includes(name);
+                if (!allowed) {
+                    const own = def.scale.scheme != null ? `scale.scheme ${JSON.stringify(def.scale.scheme)}` : `scale.range ${JSON.stringify(def.scale.range)}`;
+                    picks.push(`${channel} sets ${own}, ${COLOR_SCALE_HINT}`);
+                }
             }
             fixed(`${channel}.value is`, def.value);
             for (const branch of Array.isArray(def.condition) ? def.condition : [def.condition]) {
