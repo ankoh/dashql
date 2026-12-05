@@ -17,13 +17,13 @@ connects every connection of its authentication.
 
 ## Why
 
-Every connection sets itself up on its own today: its channel, its OAuth flow and its tokens (in the details of the
-connection, in memory only, `design/oauth_salesforce.md`). Two connections to one Hyper server that attach different
-databases log in twice, and a Salesforce org connected for two Database.com databases asks for the OAuth consent twice.
-Yet part of the params never reaches the channel, they go into every query.
+A connection holds its channel, its OAuth flow and its tokens (in the details of the connection, in memory only,
+`design/oauth_salesforce.md`). Without a shared authentication, two connections to one Hyper server that attach
+different databases would log in twice, and a Salesforce org connected for two Database.com databases would ask for the
+OAuth consent twice, though part of the params never reaches the channel, they go into every query.
 
 The merge of duplicate connections compares all the params but the secrets (`connection_params_share_equal`), so these
-connections are rightly no duplicates: they have catalogs of their own. They only lack a shared authentication.
+connections are rightly no duplicates: they have catalogs of their own and share only the authentication.
 
 ## Authentication and scope
 
@@ -35,8 +35,8 @@ Each connector splits its params, a method of the `Connector` trait (`connection
 | Trino | `endpoint`, `auth` (user, OAuth client) | `defaultCatalog`, `defaultSchema`, `catalogs`: headers and catalog loads per query |
 | Salesforce, Database.com | `instanceUrl`, `appConsumerKey`, `login` | `databaseName` of Database.com: the attached `hyper.cloud:<database>` of every query |
 
-The authentication of a connection is its connector and its authentication params without secrets, in the form of
-`sanitize_connection_params_for_sharing`. It is derived and never stored: the workbook files, the app manifest and the
+The authentication of a connection is its connector and the params of the connector without the scope, secrets
+included: connections share an authentication only if they would authenticate alike. It is derived and never stored: the workbook files, the app manifest and the
 merge keep the params of a connection as they are, nothing migrates.
 
 Two connections share an authentication if theirs are equal, with one exception for Salesforce: an empty `login`
