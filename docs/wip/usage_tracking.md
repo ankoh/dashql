@@ -71,7 +71,7 @@ attributes from the fixed list of its kind.
 | `kind` | `Utf8` | e.g. `script_run` |
 | `elapsed` | `Float64` | how long the event took in seconds, with the fraction; 0 for an event without a duration |
 | `outcome` | `Utf8`, nullable | `ok`, `failed`, `cancelled`, `cached`, or an error code |
-| `attrs` | `Utf8`, nullable | a JSON object of the other attributes of the kind, by name: `{"rows": 48211, "result_bytes": 3145728}` |
+| `attributes` | `Utf8`, extension `arrow.json`, nullable | a JSON object of the other attributes of the kind, by name: `{"rows": 48211, "result_bytes": 3145728}` |
 
 A row of a file is a row of the cloud table without `uploaded_at`: the file needs neither its name nor its first event
 to be read, and the upload copies the rows. The ids and the context repeat in every row, some 90 bytes per event.
@@ -218,15 +218,16 @@ dashql.dashql.usage_events
 | `kind` | `text` | |
 | `elapsed` | `double precision` | seconds |
 | `outcome` | `text` | |
-| `attrs` | `text` | JSON, read with `attrs::json->>'connector'` |
+| `attributes` | `json` | read with `attributes->>'connector'` |
 | `uploaded_at` | `timestamptz` | when the cloud received it |
 
 - **A flexible schema.** The envelope, the duration and the outcome are what every event has, the rest is JSON under
-  names that say what it is: `(attrs::json->>'rows')::bigint`. A new kind or a new attribute needs no migration. A migration adds a column only for an attribute that many
-  queries need as a column, and clients fill it and `attrs` both from then on. The migrations of the store only add
+  names that say what it is: `(attributes->>'rows')::bigint`. A new kind or a new attribute needs no migration. A migration adds a column only for an attribute that many
+  queries need as a column, and clients fill it and `attributes` both from then on. The migrations of the store only add
   tables and nullable columns ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
-- **JSON in Hyper.** Hyper reads JSON with `->` and `->>` (`host/hyperdb/integration/iceberg.test.ts`). Whether `text`
-  casts to `json` on Database.com and on a Hyper server the same way is to check (Open).
+- **JSON in Hyper.** Hyper has a `json` type with `->`, `->>` and `json_array_length`
+  (`host/hyperdb/integration/iceberg.test.ts`). The upload inserts the text of the object cast to `json`, so a cloud
+  refuses an object that isn't JSON. Whether Database.com and a Hyper server do the same is to check (Open).
 - **The instances.** The context of an instance is in every row, the rest of its attributes (browser, OS, width class)
   in its `instance_started` event. No second table to keep.
 - **Ids as text.** Like the other tables of the store, the ids are `uuid` and selected as text
@@ -321,8 +322,8 @@ on a detail.
   either an optional migration, the first of its kind, or the table outside `CLOUD_MIGRATIONS`, created on request.
 - **Span ids in Hyper.** Whether `bytea` reads back as Arrow from Hyper, or the ids are better kept as lowercase hex
   `text` like the UUIDs.
-- **JSON across hosts.** `attrs::json` on Database.com and a Hyper server, and whether `json` as the column type is
-  better than `text`.
+- **JSON across hosts.** A `json` column on Database.com and a Hyper server, and how Hyper returns `json` as Arrow:
+  as `Utf8`, with the extension `arrow.json` or without. Readers of the cloud parse the text either way.
 - **Error codes.** The core has no stable codes of errors yet, `outcome` needs a short list per connector and phase.
 - **Timing of setup.** The steps before the core loads (fetching and compiling the Wasm) are measured by the page with
   `performance.now()` against navigation start; the Tauri app may need its own start time.
