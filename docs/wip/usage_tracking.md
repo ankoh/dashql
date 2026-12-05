@@ -43,9 +43,10 @@ reviewed against this list, not a free-form field that a caller fills.
   the milliseconds of its creation, so the ids of a client sort by time and the files of the usage folder list in the
   order of the instances. The instance folder of the embedded Hyper (`instances/<uuid>/`, today a v4 from
   `crypto.randomUUID()` in `hyperdb_opfs_instance.ts`) takes the same id, so one id names an instance everywhere.
-- **The sequence.** Every event of an instance carries `seq`, counting from 0 without gaps in the order the rows are
-  written. `(instance_id, seq)` is the key of an event, here and in the cloud. The sync relies on the order: what the
-  cloud holds up to its `max(seq)` is complete, because no row with a smaller `seq` is written later.
+- **The index.** Every event of an instance carries `event_index`, counting from 0 without gaps in the order the rows
+  are written. `(instance_id, event_index)` is the key of an event, here and in the cloud. The sync relies on the order:
+  what the cloud holds up to its `max(event_index)` is complete, because no row with a smaller `event_index` is written
+  later.
 - **Traces and spans.** Every event is a span of a trace, with the ids of the W3C trace context (see Spans).
 
 `crypto.randomUUID()` gives only v4. A v7 is 48 bits of `Date.now()`, the version and variant bits and 74 random bits
@@ -60,7 +61,7 @@ attributes from the fixed list of its kind.
 |--------|------------|-|
 | `client_id` | `FixedSizeBinary(16)`, extension `arrow.uuid` | the client |
 | `instance_id` | `FixedSizeBinary(16)`, extension `arrow.uuid` | the instance |
-| `seq` | `UInt32` | the number of the event in its instance |
+| `event_index` | `UInt32` | the number of the event in its instance |
 | `trace_id` | `FixedSizeBinary(16)` | the trace: one per action at the top, e.g. Execute All, opening a workbook, the setup |
 | `span_id` | `FixedSizeBinary(8)` | the span of the event, random, given when it begins |
 | `parent_span_id` | `FixedSizeBinary(8)`, nullable | the span that this one is a part of, null at the top |
@@ -82,18 +83,19 @@ to be read, and the upload copies the rows. The ids and the context repeat in ev
   runs out of the numbers.
 - **Spans.** The events of an action form a tree, as the spans of a trace in OpenTelemetry: the `script_run`s of a
   `run`, the `setup_step`s of `setup_done`. A span gets its id when it begins and its row when it ends, so a parent is
-  written after its children, which name it already. That is why the tree doesn't use `seq`: a `seq` given at the
-  beginning would be written out of order and break the sync. An event without a duration is a span of length zero,
-  its parent the span that is open, if any. A span at the top starts a trace, its children share its `trace_id`, so
-  "everything of this Execute All" is `WHERE trace_id = ...` without a walk of the tree.
+  written after its children, which name it already. That is why the tree doesn't use `event_index`: an `event_index`
+  given at the beginning would be written out of order and break the sync. An event without a duration is a span of
+  length zero, its parent the span that is open, if any. A span at the top starts a trace, its children share its
+  `trace_id`, so "everything of this Execute All" is `WHERE trace_id = ...` without a walk of the tree.
 - **Across processes.** The ids are those of `traceparent` (W3C Trace Context): the harness of an agent in the desktop
   app can hand a `traceparent` to the page with its call, so the question and the runs it causes share a trace. An
   export to an OpenTelemetry backend maps the rows as they are.
 
 - **The timestamp.** `Timestamp(ms, UTC)` is an `Int64` of milliseconds since the epoch that readers know as a time,
-  Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `elapsed` says
-  how long it took in seconds, so its end is `event_timestamp + elapsed * interval '1 second'`. The page takes the time from `performance.timeOrigin +
-  performance.now()`, which doesn't jump with the clock of the system during an instance.
+  Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `elapsed`
+  says how long it took in seconds, so its end is `event_timestamp + elapsed * interval '1 second'`. The page takes the
+  time from `performance.timeOrigin + performance.now()`, which doesn't jump with the clock of the system during an
+  instance.
 - **The ids.** The client and the instance as the canonical UUID type of Arrow, 16 bytes. The upload writes them as
   text, as the store does with every id. The ids of traces and spans are bytes.
 
@@ -186,8 +188,8 @@ moves bytes ([core_first.md](../agents/core_first.md)):
   for a file per instance, it would not be for one file of all instances. A `FileSystemSyncAccessHandle` in a worker
   appends in place, but needs a worker and holds an exclusive lock, there's no need for it at this size.
 
-In TypeScript alone, `apache-arrow` (21.2, already a dependency) could do it: `tableToIPC(table, 'stream')` of a table of
-the new events is the schema message, the batch and the end-of-stream marker; the batch is that minus the bytes of
+In TypeScript alone, `apache-arrow` (21.2, already a dependency) could do it: `tableToIPC(table, 'stream')` of a table
+of the new events is the schema message, the batch and the end-of-stream marker; the batch is that minus the bytes of
 `tableToIPC` of an empty table of the same schema (schema and marker) and minus the 8 bytes of the marker. It works, but
 puts the schema of the events into TypeScript, a second copy of what the core knows.
 
@@ -207,7 +209,7 @@ dashql.dashql.usage_events
 |--------|------|-|
 | `client_id` | `uuid` | |
 | `instance_id` | `uuid` | |
-| `seq` | `integer` | |
+| `event_index` | `integer` | |
 | `trace_id` | `bytea`, or `text` of 32 hex | |
 | `span_id` | `bytea`, or `text` of 16 hex | |
 | `parent_span_id` | `bytea`, or `text` of 16 hex | |
@@ -222,9 +224,10 @@ dashql.dashql.usage_events
 | `uploaded_at` | `timestamptz` | when the cloud received it |
 
 - **A flexible schema.** The envelope, the duration and the outcome are what every event has, the rest is JSON under
-  names that say what it is: `(attributes->>'rows')::bigint`. A new kind or a new attribute needs no migration. A migration adds a column only for an attribute that many
-  queries need as a column, and clients fill it and `attributes` both from then on. The migrations of the store only add
-  tables and nullable columns ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
+  names that say what it is: `(attributes->>'rows')::bigint`. A new kind or a new attribute needs no migration. A
+  migration adds a column only for an attribute that many queries need as a column, and clients fill it and `attributes`
+  both from then on. The migrations of the store only add tables and nullable columns
+  ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
 - **JSON in Hyper.** Hyper has a `json` type with `->`, `->>` and `json_array_length`
   (`host/hyperdb/integration/iceberg.test.ts`). The upload inserts the text of the object cast to `json`, so a cloud
   refuses an object that isn't JSON. Whether Database.com and a Hyper server do the same is to check (Open).
@@ -233,8 +236,8 @@ dashql.dashql.usage_events
 - **Ids as text.** Like the other tables of the store, the ids are `uuid` and selected as text
   ([cloud.md](../design/cloud.md#published-workbooks)).
 - **Duplicates.** An `INSERT` whose answer got lost may have landed, the next sync sends its events again. Queries count
-  `DISTINCT (instance_id, seq)`, or a cleanup of the cloud setup removes duplicates. No unique key: Hyper has none to
-  enforce it.
+  `DISTINCT (instance_id, event_index)`, or a cleanup of the cloud setup removes duplicates. No unique key: Hyper has
+  none to enforce it.
 - **Readers.** A cloud is the place to read usage: a workbook of queries over `usage_events` is the dashboard, published
   to the cloud like any workbook.
 
@@ -243,17 +246,19 @@ dashql.dashql.usage_events
 Whenever a cloud comes online and its tables are current (`CloudStateProvider`), and every 10 minutes while it stays
 online, the sync of that cloud runs in the background:
 
-1. **Ask the cloud.** `SELECT instance_id::text, max(seq) FROM dashql.usage_events WHERE client_id = $client GROUP BY
-   instance_id`: what the cloud holds of this client, one row per instance. A cloud without the table (the tables are
-   older than the fourth migration) is skipped, the installer offers the update as for any migration.
-2. **Compare.** For every file of the usage folder, the events after the `max(seq)` of its instance are missing, all of
-   them for an instance that the cloud doesn't list. The events of the running instance count up to its last flush.
-3. **Upload.** The missing events, in the order of their instance and seq, as `INSERT INTO ... SELECT CAST(...) FROM
-   (VALUES ...)` statements of at most 512 KiB, the way the store inserts rows (`cloud_sql.ts`). Statements run one at
-   a time, each lands whole or not at all, and the `max(seq)` of the next sync starts after the last one that landed.
-4. **Remember.** `sync.json` keeps per cloud connection the `max(seq)` per instance that the cloud answered or that the
-   upload reached, and when the sync ran. It only saves work: step 1 is the truth, a lost `sync.json` costs a full
-   comparison, not a duplicate.
+1. **Ask the cloud.** `SELECT instance_id::text, max(event_index) FROM dashql.usage_events WHERE client_id = $client
+   GROUP BY instance_id`: what the cloud holds of this client, one row per instance. A cloud without the table (the
+   tables are older than the fourth migration) is skipped, the installer offers the update as for any migration.
+2. **Compare.** For every file of the usage folder, the events after the `max(event_index)` of its instance are missing,
+   all of them for an instance that the cloud doesn't list. The events of the running instance count up to its last
+   flush.
+3. **Upload.** The missing events, in the order of their instance and index, as `INSERT INTO ... SELECT CAST(...) FROM
+   (VALUES ...)` statements of at most 512 KiB, the way the store inserts rows (`cloud_sql.ts`). Statements run one at a
+   time, each lands whole or not at all, and the `max(event_index)` of the next sync starts after the last one that
+   landed.
+4. **Remember.** `sync.json` keeps per cloud connection the `max(event_index)` per instance that the cloud answered or
+   that the upload reached, and when the sync ran. It only saves work: step 1 is the truth, a lost `sync.json` costs a
+   full comparison, not a duplicate.
 
 - **One tab syncs.** The sync of a cloud holds the Web Lock `dashql-usage-sync-<connection-id>`, a tab that doesn't get
   it skips the round.
@@ -284,14 +289,15 @@ What others put into an event, and what this design takes from them. From memory
 on a detail.
 
 - **Mozilla Glean** (Firefox): a `client_id` per profile, pings with a `seq` per kind of ping so the server sees gaps,
-  `start_time` and `end_time`, and a `client_info` of every ping (app build, channel, OS). Every metric is declared in
-  a reviewed `metrics.yaml` with a data review. Closest to this design: `seq` and the context, the fixed list of kinds.
+  `start_time` and `end_time`, and a `client_info` of every ping (app build, channel, OS). Every metric is declared in a
+  reviewed `metrics.yaml` with a data review. Closest to this design: the numbered events and the context, the fixed
+  list of kinds.
 - **OpenTelemetry** logs and spans: the context of a process as resource attributes (`service.version`, `os.type`), an
   event name, attributes as key-value pairs, and a span id with a parent, the tree of the spans here.
-- **Segment, RudderStack, PostHog**: an anonymous id, a message id for deduplication, `event` and free `properties`,
-  a `context` object (app version, OS, locale) on every event, and the times `originalTimestamp`, `sentAt` and
-  `receivedAt`, from which the server corrects the clock of the device. Here `(instance_id, seq)` is the message id,
-  and durations come from the monotonic clock of the page, so a wrong clock only moves the day an event counts for.
+- **Segment, RudderStack, PostHog**: an anonymous id, a message id for deduplication, `event` and free `properties`, a
+  `context` object (app version, OS, locale) on every event, and the times `originalTimestamp`, `sentAt` and
+  `receivedAt`, from which the server corrects the clock of the device. Here `(instance_id, event_index)` is the message
+  id, and durations come from the monotonic clock of the page, so a wrong clock only moves the day an event counts for.
 - **Snowplow**: every event is self-describing, `iglu:vendor/name/jsonschema/1-0-0`; a change of its meaning is a new
   version of the schema. Here a new kind does the same job without a registry.
 - **VS Code**: `machineId` and `sessionId`, common properties on every event, and every event splits its fields into
