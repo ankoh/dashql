@@ -1,6 +1,6 @@
 import { wasmUrl as coreWasmUrl } from '@akohn/dashql-wasm/dashql_core.js';
 import { wasmUrl as dataflowWasmUrl } from '@akohn/dashql-wasm/dashql_dataflow.js';
-import type { RuntimeOAuth, RuntimePlatform, RuntimeStorage } from '../runtime.js';
+import type { ManifestList, RuntimeOAuth, RuntimePlatform, RuntimeStorage } from '../runtime.js';
 import { TestClock } from './test_clock.js';
 
 let wasmBinary: Promise<Uint8Array> | undefined;
@@ -85,7 +85,7 @@ export class MemoryStorage implements RuntimeStorage {
         if (text != null) scripts.set(to, text);
     };
     listAttachments = async (workbookId: string) => [...(this.dataFiles.get(workbookId)?.keys() ?? [])];
-    updateConnections = async (list: 'connections' | 'clouds', update: (connections: unknown[] | null) => unknown[] | null) => {
+    updateConnections = async (list: ManifestList, update: (connections: unknown[] | null) => unknown[] | null) => {
         const next = update(this[list]);
         if (next != null) this[list] = next;
     };
@@ -106,7 +106,7 @@ export class MemoryStorage implements RuntimeStorage {
     };
     ownsConnections = () => true;
     listWorkbooks = async () => this.order.map(path => ({ path, storageType: 'opfs' }));
-    loadManifestConnections = async (list: 'connections' | 'clouds') => this[list];
+    loadManifestConnections = async (list: ManifestList) => this[list];
     loadScripts = async (workbookId: string) => [...this.scriptsOf(workbookId)].map(([name, sql]) => ({ name, sql }));
     listDataFiles = async (workbookId: string) => [...(this.dataFiles.get(workbookId) ?? [])].map(([name, bytes]) => ({ name, sizeBytes: bytes.byteLength }));
     loadConnectionFile = async (connectionId: string, fileName: string) => this.connectionFiles.get(`${connectionId}/${fileName}`) ?? null;

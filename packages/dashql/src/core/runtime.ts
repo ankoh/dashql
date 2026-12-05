@@ -30,6 +30,7 @@ export type {
     RuntimeMemoryFile,
     RuntimeStorage,
     RuntimeStorageRoot,
+    ManifestList,
     RuntimeTelemetry,
     TelemetrySpanRef,
     TelemetrySpanInput,

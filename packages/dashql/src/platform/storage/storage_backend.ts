@@ -1,5 +1,6 @@
 import type * as app_manifest from '@akohn/dashql-jsonschema/app_manifest.js';
 import type * as app_workbook from '@akohn/dashql-jsonschema/app_workbook.js';
+import type * as core from '../../core/index.js';
 import type { WorkbookEntry as WorkbookTreeEntry, WorkbookTreeFolder } from './workbook_tree.js';
 
 import type { FileStamp } from '../file_system.js';
@@ -47,7 +48,7 @@ export type WorkbookScript = app_workbook.WorkbookScript;
 export type WorkbookConnection = app_workbook.WorkbookConnection;
 export type ConnectionParams = WorkbookConnection['params'];
 /// The list of the manifest that holds the entry of a connection: the connections of the workbooks, or the clouds
-export type ManifestList = 'connections' | 'clouds';
+export type ManifestList = core.ManifestList;
 
 /// The kind of filesystem backend
 export enum StorageBackendType {
