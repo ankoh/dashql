@@ -1337,7 +1337,7 @@ impl Runtime {
         options: Option<Ts<SetupOptions>>,
     ) -> Result<Promise, JsError> {
         let options = options.as_ref().map(from_js).transpose()?.unwrap_or_default();
-        let setup = self.connections.setup(connection_id, options);
+        let setup = self.connections.setup(connection_id, options, false);
         Ok(future_to_promise(async move { setup_outcome(setup.await) }))
     }
 
