@@ -52,7 +52,7 @@ import { deleteScript as deleteWorkbookScript, useScriptSelection } from '../scr
 import { useOptionalRuntime, useWorkbookDerived, useWorkbookScriptMap } from '@akohn/dashql-react/hooks';
 import { useQueryModel } from '@akohn/dashql-react/models/query_model';
 import { useOutdatedResult, useScriptModel } from '@akohn/dashql-react/models/script_model';
-import { OUTDATED_RESULT_CLASS, OutdatedResultStrip } from '../persistence/outdated_result.js';
+import { OutdatedResultFrame } from '../persistence/outdated_result.js';
 import { ResultTableOverlay } from '../../results/result_table_overlay.js';
 import { DataflowNodeSheet } from './dataflow_node_sheet.js';
 import { useDataflowModule } from './dataflow_module.js';
@@ -1230,9 +1230,8 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                 <foreignObject x={box.chart.x} y={box.chart.y} width={box.chart.width} height={box.chart.height} className={styles.chart}>
                     <div className={styles.chart_body} data-outdated={outdated != null || undefined}>
                         {/* A result that no longer fits the script fades, the row along its bottom tells why */}
-                        {outdated != null && query?.resultTable != null && <OutdatedResultStrip outdated={outdated} className={styles.chart_outdated_strip} />}
                         {query?.resultTable != null
-                            ? <div className={outdated != null ? `${styles.chart_result} ${OUTDATED_RESULT_CLASS}` : styles.chart_result}>
+                            ? <OutdatedResultFrame className={styles.chart_result} stripClassName={styles.chart_outdated_strip} outdated={outdated}>
                                 <props.dependencies.VisualizationPanel
                                     model={model}
                                     visualizeQuery={script.annotations.visualizeQuery}
@@ -1240,7 +1239,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                                     height={box.chart.height - 2 * CHART_BORDER}
                                     preview
                                 />
-                            </div>
+                            </OutdatedResultFrame>
                             : <QueryStatusPlaceholder query={query ?? null} />}
                     </div>
                 </foreignObject>

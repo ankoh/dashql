@@ -23,7 +23,7 @@ import { dashboardCardHeight, type DashboardPlacement } from './dashboard_layout
 import { newChartSpec } from '../chart_builder/chart_columns.js';
 import { useDashQLCore } from '@akohn/dashql-react/platform/core_provider';
 import { markdownTemplate, type DashboardRenderer } from './dashboard_source.js';
-import { OUTDATED_RESULT_CLASS, OutdatedResultIcon, OutdatedResultStrip } from '../persistence/outdated_result.js';
+import { OutdatedResultFrame, OutdatedResultIcon } from '../persistence/outdated_result.js';
 import * as styles from './dashboard.module.css';
 
 const DragHandleIcon = SymbolIcon('drag_handle_16');
@@ -384,10 +384,14 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                     // A result that no longer fits the script fades, the strip tells why and what it doesn't show. The
                     // result stays mounted when it fades or fits again, the card doesn't show its skeleton for it.
                     <div className={styles.card_result}>
-                        <div className={outdated != null ? `${styles.card_result_body} ${OUTDATED_RESULT_CLASS}` : styles.card_result_body}>
+                        <OutdatedResultFrame
+                            className={styles.card_result_body}
+                            stripClassName={styles.card_outdated_strip}
+                            outdated={outdated}
+                            onRun={runnable ? () => void props.model.run({ refresh: false }) : undefined}
+                        >
                             {hasResult ? <Deferred fallback={<Skeleton />}>{body}</Deferred> : body}
-                        </div>
-                        {outdated != null && <OutdatedResultStrip outdated={outdated} className={styles.card_outdated_strip} onRun={runnable ? () => void props.model.run({ refresh: false }) : undefined} />}
+                        </OutdatedResultFrame>
                     </div>
                 )}
             </div>}

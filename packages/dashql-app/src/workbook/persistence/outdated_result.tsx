@@ -1,6 +1,7 @@
 import * as React from 'react';
 import * as styles from './outdated_result.module.css';
 
+import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { AlertIcon, UnlinkIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { Tooltip } from '@akohn/dashql-react/components/tooltip';
 import type { OutdatedResult } from '@akohn/dashql-react/models/script_model';
@@ -83,6 +84,32 @@ export function OutdatedResultStrip(props: OutdatedResultStripProps): React.Reac
             </span>
             {action}
         </div>
+    );
+}
+
+interface OutdatedResultFrameProps {
+    /// Why the result is outdated, null while it fits the script
+    outdated: OutdatedResult | null;
+    /// Run the script, offered while the connection is online
+    onRun?: () => void;
+    /// The class of the element around the result
+    className?: string;
+    stripClassName?: string;
+    ref?: React.Ref<HTMLDivElement>;
+    children?: React.ReactNode;
+}
+
+/// A result that fades while it is outdated, followed by the strip that tells why. The result stays mounted when it fades
+/// or fits again.
+export function OutdatedResultFrame(props: OutdatedResultFrameProps): React.ReactElement {
+    const { outdated } = props;
+    return (
+        <>
+            <div ref={props.ref} className={classNames(props.className, outdated != null ? styles.faded : null) || undefined}>
+                {props.children}
+            </div>
+            {outdated != null && <OutdatedResultStrip outdated={outdated} className={props.stripClassName} onRun={props.onRun} />}
+        </>
     );
 }
 
