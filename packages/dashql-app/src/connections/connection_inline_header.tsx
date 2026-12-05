@@ -14,7 +14,8 @@ import { SegmentedControl } from '@akohn/dashql-react/components/segmented_contr
 import { getConnectionHealthIndicator, getConnectionStatusText } from './connection_status.js';
 import { useLogger } from '../host/logger_provider.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from './connector_icon.js';
-import { useConnectionsOfAuthentication } from './connection_authentication.js';
+import { useConnectionList, useConnectionViews, useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useConnectionLabeler } from '../workbook/connections/connection_labels.js';
 
 
 interface Props {
@@ -47,8 +48,21 @@ const PROTOCOL_LABELS: Record<connection.HyperProtocol, string> = {
 export function ConnectionInlineHeader(props: Props): React.ReactElement {
     const connectorIcon = useConnectorIcon();
     const logger = useLogger();
-    // The connections that share the login connect and disconnect with this one
-    const sharedWith = useConnectionsOfAuthentication(props.connection);
+    // The other connections of the authentication of the connection: the same server as the same user, they connect
+    // and disconnect with it and share its login (docs/wip/connection_authentication.md). The runtime decides, asked
+    // again when the list of the connections or the params of the connection change.
+    const runtime = useOptionalRuntime();
+    const list = useConnectionList();
+    const labelOf = useConnectionLabeler();
+    const connectionId = props.connection?.connectionId ?? null;
+    const params = props.connection?.params;
+    const sharedIds = React.useMemo(
+        () => (runtime == null || connectionId == null ? [] : runtime.connectionsOfAuthentication(connectionId)),
+        // The params and the list change what the runtime answers
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [runtime, connectionId, params, list],
+    );
+    const sharedWith = (useConnectionViews(sharedIds) ?? []).map(other => labelOf(other).text);
 
     // Get the action button.
     // Suppress the header button when no setup/cancel/reset handler is provided.

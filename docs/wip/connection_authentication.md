@@ -69,7 +69,7 @@ takes the login of the online Data Cloud connection of its org. Two logins that 
 ## The settings
 
 The settings of a connection name the other connections of its authentication below its status: "Shares its login
-with ..., they connect and disconnect together" (`useConnectionsOfAuthentication`, which asks the runtime). The form
+with ..., they connect and disconnect together" (`ConnectionInlineHeader` asks the runtime). The form
 stays one: a change of the authentication params moves the connection to another authentication, which may already be
 online; a change of the scope keeps it and loads the catalog again.
 
