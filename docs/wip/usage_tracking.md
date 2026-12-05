@@ -69,7 +69,7 @@ attributes from the fixed list of its kind.
 | `build_mode` | `Utf8` | `DASHQL_BUILD_MODE`: `production` or `development`, the dev server and test runs |
 | `platform` | `Utf8` | `web`, `tauri-macos`, `tauri-ios`, `electron` |
 | `kind` | `Utf8` | e.g. `script_run` |
-| `duration_ms` | `Float64` | how long the event took, 0 for an event without a duration |
+| `elapsed` | `Float64` | how long the event took in seconds, with the fraction; 0 for an event without a duration |
 | `outcome` | `Utf8`, nullable | `ok`, `failed`, `cancelled`, `cached`, or an error code |
 | `attrs` | `Utf8`, nullable | a JSON object of the other attributes of the kind, by name: `{"rows": 48211, "result_bytes": 3145728}` |
 
@@ -91,8 +91,8 @@ to be read, and the upload copies the rows. The ids and the context repeat in ev
   export to an OpenTelemetry backend maps the rows as they are.
 
 - **The timestamp.** `Timestamp(ms, UTC)` is an `Int64` of milliseconds since the epoch that readers know as a time,
-  Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `duration_ms` says
-  how long it took, so its end is `event_timestamp + duration_ms`. The page takes the time from `performance.timeOrigin +
+  Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `elapsed` says
+  how long it took in seconds, so its end is `event_timestamp + elapsed * interval '1 second'`. The page takes the time from `performance.timeOrigin +
   performance.now()`, which doesn't jump with the clock of the system during an instance.
 - **The ids.** The client and the instance as the canonical UUID type of Arrow, 16 bytes. The upload writes them as
   text, as the store does with every id. The ids of traces and spans are bytes.
@@ -216,7 +216,7 @@ dashql.dashql.usage_events
 | `build_mode` | `text` | |
 | `platform` | `text` | |
 | `kind` | `text` | |
-| `duration_ms` | `double precision` | |
+| `elapsed` | `double precision` | seconds |
 | `outcome` | `text` | |
 | `attrs` | `text` | JSON, read with `attrs::json->>'connector'` |
 | `uploaded_at` | `timestamptz` | when the cloud received it |
