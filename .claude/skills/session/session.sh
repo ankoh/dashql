@@ -32,7 +32,8 @@ ship() {
         -- //... -//packages/dashql-app:coverage_chromium || die "the tests failed, main stays"
     git update-ref refs/heads/main HEAD "$main" || die "main moved, run ship again"
     # The checkouts of main follow for the shipped files: the index takes the commit, a file that still has the old
-    # content takes the new one, a file with edits of another session keeps them
+    # content takes the new one, a file that the commits add is written unless the checkout has one of that name, a
+    # file with edits of another session keeps them
     local new files checkout f
     new=$(git rev-parse HEAD)
     mapfile -t files < <(git diff --no-renames --name-only "$main" "$new")
@@ -41,6 +42,11 @@ ship() {
         for f in "${files[@]}"; do
             if [ -e "$checkout/$f" ] && [ "$(git -C "$checkout" hash-object -- "$f")" = "$(git rev-parse -q --verify "$main:$f" || true)" ]; then
                 if git cat-file -e "$new:$f" 2>/dev/null; then git cat-file blob "$new:$f" > "$checkout/$f"; else rm -f -- "$checkout/$f"; fi
+            elif [ ! -e "$checkout/$f" ] && ! git cat-file -e "$main:$f" 2>/dev/null && git cat-file -e "$new:$f" 2>/dev/null; then
+                mkdir -p -- "$(dirname -- "$checkout/$f")"
+                git cat-file blob "$new:$f" > "$checkout/$f"
+                # An executable keeps its mode
+                if [ "$(git ls-tree "$new" -- "$f" | awk '{print $1}')" = 100755 ]; then chmod +x -- "$checkout/$f"; fi
             fi
             if git cat-file -e "$new:$f" 2>/dev/null; then
                 git -C "$checkout" update-index --add --cacheinfo "$(git ls-tree "$new" -- "$f" | awk '{print $1}'),$(git rev-parse "$new:$f"),$f"
