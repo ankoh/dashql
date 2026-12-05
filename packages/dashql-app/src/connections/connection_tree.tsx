@@ -28,7 +28,7 @@ import {
 } from '@akohn/dashql-react/components/symbol_icon';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
-import { CONNECTION_HEALTH_COLORS, CONNECTION_HEALTH_NAMES } from './connection_status.js';
+import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from './connection_status.js';
 import { isListedConnection, type ConnectionLabelParts } from './connection_label.js';
 import { ConnectionLabelView } from './connection_label_view.js';
 import { ConnectionURLShareOverlay } from './connection_url_share_overlay.js';
@@ -976,11 +976,7 @@ export const ConnectionStatusButton: React.FC<ConnectionStatusButtonProps> = ({ 
             title={online ? `${label} connection settings` : 'Connect to execute queries'}
             onClick={event => onOpenSettings(event.currentTarget)}
         >
-            {health === ConnectionHealth.CONNECTING
-                ? <StatusIndicator status={IndicatorStatus.Running} width="14px" height="14px" />
-                : <svg width="14px" height="14px" viewBox="0 0 16 16" aria-hidden="true" data-testid="connection-health-dot">
-                    <circle cx="8" cy="8" r="4" style={{ fill: CONNECTION_HEALTH_COLORS[health] ?? CONNECTION_HEALTH_COLORS[ConnectionHealth.NOT_STARTED] }} />
-                </svg>}
+            <ConnectionHealthIcon health={health} size={14} testId="connection-health-dot" />
         </IconButton>
     );
 };

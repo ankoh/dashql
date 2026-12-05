@@ -1,5 +1,5 @@
 import { ConnectionHealth, ConnectionStatus } from '@akohn/dashql/platform/connections/connection_state';
-import { IndicatorStatus, STATUS_COLOR_FAILED, STATUS_COLOR_IN_PROGRESS, STATUS_COLOR_OTHER, STATUS_COLOR_SUCCESS } from '@akohn/dashql-react/components/status_indicator';
+import { IndicatorStatus, StatusIndicator, STATUS_COLOR_FAILED, STATUS_COLOR_IN_PROGRESS, STATUS_COLOR_OTHER, STATUS_COLOR_SUCCESS } from '@akohn/dashql-react/components/status_indicator';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 
 export const CONNECTION_HEALTH_NAMES: string[] = [
@@ -17,6 +17,29 @@ export const CONNECTION_HEALTH_COLORS: string[] = [
     STATUS_COLOR_SUCCESS,
     STATUS_COLOR_FAILED,
 ];
+
+interface ConnectionHealthIconProps {
+    health: ConnectionHealth | null;
+    /// The width and height in px, 16 by default
+    size?: number;
+    className?: string;
+    /// The test id of the dot
+    testId?: string;
+}
+
+/// The health of a connection: a dot in the color of the health, a spinner while it connects
+export function ConnectionHealthIcon(props: ConnectionHealthIconProps) {
+    const size = `${props.size ?? 16}px`;
+    const health = props.health ?? ConnectionHealth.NOT_STARTED;
+    if (health === ConnectionHealth.CONNECTING) {
+        return <StatusIndicator className={props.className} status={IndicatorStatus.Running} width={size} height={size} />;
+    }
+    return (
+        <svg className={props.className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" data-testid={props.testId}>
+            <circle cx="8" cy="8" r="4" style={{ fill: CONNECTION_HEALTH_COLORS[health] ?? CONNECTION_HEALTH_COLORS[ConnectionHealth.NOT_STARTED] }} />
+        </svg>
+    );
+}
 
 export function getConnectionStatusText(status: ConnectionStatus | undefined, logger: Logger) {
     switch (status) {

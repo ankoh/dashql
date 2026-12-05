@@ -6,7 +6,8 @@ import { useConnectionList, useConnections } from '@akohn/dashql-react/hooks';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { ChevronDownIcon } from '@akohn/dashql-react/components/symbol_icon';
-import { ConnectionMenu, HealthDot } from '../scripts/script_connection_picker.js';
+import { ConnectionMenu } from '../scripts/script_connection_picker.js';
+import { ConnectionHealthIcon } from '../../connections/connection_status.js';
 import { WorkbookShellPage } from './workbook_shell_page.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 
@@ -79,7 +80,7 @@ export const WorkbookShellsPage: React.FC<Props> = (props: Props) => {
                             )}
                             <span className={styles.trigger_label}>{labelParts?.name ?? label}</span>
                             {labelParts != null && <span className={styles.trigger_detail}>{labelParts.detail}</span>}
-                            {connection != null && <span className={styles.trigger_status}><HealthDot health={connection.connectionHealth} /></span>}
+                            {connection != null && <span className={styles.trigger_status}><ConnectionHealthIcon health={connection.connectionHealth} /></span>}
                             <ChevronDownIcon size={16} />
                         </button>
                     )}

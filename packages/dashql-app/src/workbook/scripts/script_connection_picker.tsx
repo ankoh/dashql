@@ -10,7 +10,7 @@ import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/c
 import type { ConnectorInfo } from '@akohn/dashql/platform/connections/connector_info';
 import { useConnectionList, useConnections, useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { CONNECTION_HEALTH_COLORS } from '../../connections/connection_status.js';
+import { ConnectionHealthIcon } from '../../connections/connection_status.js';
 import { connectionLabelOf, connectionLabels, type ConnectionLabelParts } from '../../connections/connection_label.js';
 import { ConnectionLabelView } from '../../connections/connection_label_view.js';
 import { listedConnections } from '../../connections/connection_tree.js';
@@ -76,15 +76,6 @@ function ConnectorIcon(props: { connectorInfo: ConnectorInfo, size?: number }) {
     );
 }
 
-/// A dot in the color of the connection health
-export function HealthDot(props: { health: ConnectionHealth | null }) {
-    return (
-        <svg className={styles.health} width="16px" height="16px" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="4" style={{ fill: CONNECTION_HEALTH_COLORS[props.health ?? ConnectionHealth.NOT_STARTED] }} />
-        </svg>
-    );
-}
-
 interface Props {
     /// The workbook of the script
     workbookId: string;
@@ -129,7 +120,7 @@ export const ScriptConnectionPicker: React.FC<Props> = React.memo(function Scrip
                     disabled={props.disabled}
                     leadingVisual={props.connection == null ? undefined : props.entryHeader
                         ? <ConnectorIcon connectorInfo={props.connection.connectorInfo} size={14} />
-                        : <HealthDot health={props.connection.connectionHealth} />}
+                        : <ConnectionHealthIcon className={styles.health} health={props.connection.connectionHealth} />}
                     aria-label={`Connection of ${props.scriptName} script: ${label}`}
                     data-testid={props.testId ?? "script-connection-picker"}
                     title={label}
@@ -200,7 +191,7 @@ export function ConnectionMenu(props: MenuProps) {
             </ActionList.ItemText>
             <ActionList.Trailing>
                 {props.checked == null
-                    ? <HealthDot health={connection.connectionHealth} />
+                    ? <ConnectionHealthIcon className={styles.health} health={connection.connectionHealth} />
                     : <input type="checkbox" className={styles.check} checked={props.checked(connection.connectionId)} readOnly tabIndex={-1} aria-hidden="true" />}
             </ActionList.Trailing>
         </ActionList.ListItem>

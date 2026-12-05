@@ -4,11 +4,10 @@ import symbols from '@akohn/dashql-svg-symbols';
 import { AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ChevronRightIcon, LockIcon } from '@akohn/dashql-react/components/symbol_icon';
-import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { useConnectionViews, useWorkbook } from '@akohn/dashql-react/hooks';
 import { ConnectionHealth, connectorInfoOf, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { scriptConnectionIds } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { CONNECTION_HEALTH_COLORS, CONNECTION_HEALTH_NAMES } from '../../connections/connection_status.js';
+import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from '../../connections/connection_status.js';
 import { ConnectionSettingsOverlay } from '../../connections/connection_settings_overlay.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { StageSection } from '../stage_section.js';
@@ -87,13 +86,7 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
                             <span className={styles.health} aria-hidden="true" data-testid="workbook-connection-health">
                                 {locked
                                     ? <LockIcon size={12} />
-                                    : health === ConnectionHealth.CONNECTING
-                                        ? <StatusIndicator status={IndicatorStatus.Running} width="14px" height="14px" />
-                                        : (
-                                            <svg width="14px" height="14px" viewBox="0 0 16 16">
-                                                <circle cx="8" cy="8" r="4" style={{ fill: CONNECTION_HEALTH_COLORS[health] }} />
-                                            </svg>
-                                        )}
+                                    : <ConnectionHealthIcon health={health} size={14} />}
                             </span>
                         </button>
                         {props.onOpenOverview != null && !locked && (
