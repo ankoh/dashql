@@ -121,6 +121,30 @@ bazel test //packages/dashql-core:all
 bazel test //...
 ```
 
+### The Tests of a Change
+
+A change is done once every test that depends on it passes, not only the tests of the packages it edits. The packages
+build on each other: the Rust crates, the bindings with the views (`packages/dashql-core-bindings`), the runtime of
+`@akohn/dashql` (`packages/dashql`), `@akohn/dashql-react`, the app and the hosts. A test far downstream sees what the
+package itself doesn't, e.g. a field that the bindings add to a view fails a test of the runtime that compares the
+whole view (e6fc29a01 broke `//packages/dashql:test_runtime_node` that way). Don't pick the tests by guessing, ask
+Bazel for the tests that depend on the changed files and run them before calling the change done or committing it:
+
+```bash
+# The changed files against the base of the change, without deleted files and docs
+FILES=$(git diff --name-only --diff-filter=d <base> -- packages tests proto | tr '\n' ' ')
+# The tests that depend on them, without the manual ones and with one browser
+TESTS=$(bazel query --keep_going "let t = tests(rdeps(//..., set($FILES))) in \$t except attr(tags, manual, \$t) except attr(name, 'firefox|webkit|coverage', \$t)")
+bazel test --test_output=errors $TESTS
+```
+
+A change of a Rust crate reaches most tests of the repository, that is expected: run them all at once, Bazel takes
+what is cached. Firefox and WebKit run for changes that reach the browser APIs or the layout of the app (see Browser
+Tests). Name the tests you didn't run and why in the report, e.g. a target that needs macOS. While other sessions edit
+the checkout, run the tests on a clean worktree of the state that you commit, a passing run with their edits proves
+nothing about yours. The `session` skill (`.claude/skills/session/`) gives a session a worktree of its own and lands its
+commits on `main` once all tests, without Firefox and WebKit, passed there.
+
 ### Common Test Targets
 
 | Target | Purpose |

@@ -1,0 +1,36 @@
+---
+name: session
+description: Work in a worktree of your own and land it on main once all tests pass; never pushes. Use when the user runs /session start [name], /session ship or /session end, or asks to start a session worktree, to ship or commit the work of the session, or to tear the worktree down.
+---
+
+# A session in a worktree of its own
+
+Several sessions work on this repository at once. Each works in its own worktree under `.claude/worktrees/`, so
+everything in it is the session's own: its subagents work there too. `main` moves only by fast-forward after all tests
+passed, nobody pushes but the owner. Call `session.sh` of this folder by its absolute path,
+`<repository>/.claude/skills/session/session.sh`.
+
+## start [name]
+
+`session.sh start <name>` (a short name of the task, e.g. `outdated-cards`) creates `.claude/worktrees/<name>` on a
+branch `session/<name>` from `main` and prints its path. Switch into it with `EnterWorktree` and that `path`. The first
+build of a worktree analyzes the repository once, the shared disk cache supplies most of the rest.
+
+## ship
+
+1. Commit in the worktree with plain git, one commit per concern: a fix, its test and its docs belong together, an
+   unrelated cleanup is a commit of its own. The subject says in an imperative sentence what the code now does, a
+   blank line, then a few lines on why. No attribution lines.
+2. Run `session.sh ship` in the worktree, in the background. It rebases the commits onto `main`, runs all tests there
+   (Chromium as the one browser, the tests of macOS skip) and fast-forwards `main` if they pass and `main` didn't
+   move meanwhile. Then the main checkout follows for the shipped files.
+3. A failing test: fix it, commit, ship again. `main` moved: ship again. A conflict with `main`: ask the user.
+4. Firefox and WebKit (`test_firefox`, `test_webkit`) run in addition, by hand through
+   `.claude/skills/kiss-review/bazel-gov.sh`, when the change reaches the browser APIs or the layout of the app.
+5. Report the commits, the tests that passed and skipped. Never push.
+
+## end
+
+`ExitWorktree` with `keep`, then `session.sh end <name>` from the main checkout. It removes the worktree, its branch
+and its Bazel output base, and refuses while the worktree has uncommitted changes or commits that `main` lacks: ship
+them, or ask the user before throwing them away.
