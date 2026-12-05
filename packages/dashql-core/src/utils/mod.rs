@@ -8,6 +8,11 @@ pub fn non_empty<T>(v: Vec<T>) -> Option<Vec<T>> {
     (!v.is_empty()).then_some(v)
 }
 
+/// A string, None when empty
+pub fn non_empty_str(s: &str) -> Option<String> {
+    (!s.is_empty()).then(|| s.to_string())
+}
+
 /// ASCII lower-casing
 #[inline]
 pub fn tolower_fuzzy(c: u8) -> u8 {

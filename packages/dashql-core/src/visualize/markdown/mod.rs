@@ -7,6 +7,7 @@
 //! reaches the document outside a field node. Adjacent text is merged into one text node, soft line breaks are text
 //! (`\n`).
 
+use crate::utils::non_empty_str;
 use dashql_buffers::visualization::{MarkdownNodeT, MarkdownNodeType, MarkdownSpecT};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 
@@ -360,20 +361,15 @@ pub fn compile_markdown_text(text: &str) -> MarkdownDocument {
     MarkdownDocument { template: String::new(), fields: Vec::new(), document: builder.finish() }
 }
 
-/// A string of a FlatBuffer object, empty strings are not set
-fn non_empty(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_string())
-}
-
 impl MarkdownNode {
     /// The FlatBuffer object of a node, empty strings and vectors are not set
     pub fn to_object(&self) -> MarkdownNodeT {
         let mut node = MarkdownNodeT::default();
         node.node_type = self.node_type;
-        node.value = non_empty(&self.value);
-        node.url = non_empty(&self.url);
-        node.title = non_empty(&self.title);
-        node.language = non_empty(&self.language);
+        node.value = non_empty_str(&self.value);
+        node.url = non_empty_str(&self.url);
+        node.title = non_empty_str(&self.title);
+        node.language = non_empty_str(&self.language);
         node.level = self.level;
         node.start = self.start;
         node.ordered = self.ordered;
@@ -388,7 +384,7 @@ impl MarkdownDocument {
     /// The FlatBuffer object of a compiled document, empty strings and vectors are not set
     pub fn to_object(&self) -> MarkdownSpecT {
         let mut spec = MarkdownSpecT::default();
-        spec.template = non_empty(&self.template);
+        spec.template = non_empty_str(&self.template);
         spec.fields = (!self.fields.is_empty()).then(|| self.fields.clone());
         spec.document = Some(Box::new(self.document.to_object()));
         spec

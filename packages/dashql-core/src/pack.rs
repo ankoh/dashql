@@ -8,7 +8,7 @@
 
 use crate::analyzer::*;
 use crate::catalog::*;
-use crate::utils::non_empty;
+use crate::utils::{non_empty, non_empty_str};
 use dashql_buffers::algebra::{
     BinaryExpressionT, ColumnRefExpressionT, ComparisonT, ConstIntervalCastT, ExpressionSubTypeT, ExpressionT,
     FunctionCallExpressionT, LiteralT, ResolvedColumnT, UnaryExpressionT,
@@ -45,10 +45,6 @@ macro_rules! build {
 }
 
 /// A string, left out when empty
-fn non_empty_str(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_string())
-}
-
 fn text_span(span: TextSpan) -> TextSpanT {
     build!(TextSpanT { offset: span.offset, length: span.length })
 }

@@ -29,8 +29,8 @@ use crate::pack::{pack_completion, pack_tokens};
 use crate::script::{Script, TextVersion};
 use crate::script_diff::ScriptDiff;
 use crate::table_parameters::TableParameters;
-use crate::utils::non_empty;
 use crate::utils::rope::{resolve_byte_boundary, resolve_utf16_boundary, TextPosition, Utf16Projector};
+use crate::utils::{non_empty, non_empty_str};
 use dashql_buffers::analyzer::AnalyzerErrorSeverity;
 use dashql_buffers::completion::CompletionT;
 use dashql_buffers::cursor::RelativeSymbolPosition;
@@ -57,12 +57,6 @@ use std::sync::Arc;
 
 /// A version that never matches
 const NO_VERSION: u64 = u64::MAX;
-
-/// A string that is left out of the packed buffer when empty
-fn non_empty_string(s: impl Into<String>) -> Option<String> {
-    let s = s.into();
-    (!s.is_empty()).then_some(s)
-}
 
 /// A text change, validated and resolved to byte and code point offsets
 struct PreparedChange<'e> {
@@ -467,7 +461,7 @@ impl ScriptSession {
             }
             Err(error) => {
                 update.status = EditorUpdateStatus::ANALYSIS_FAILED;
-                update.status_message = non_empty_string(error.what());
+                update.status_message = non_empty_str(error.what());
                 if let Some(status) = error.status {
                     update.core_status = status;
                 }
@@ -792,8 +786,8 @@ impl ScriptSession {
             let mut diagnostic = EditorDiagnosticT::default();
             diagnostic.source = source;
             diagnostic.severity = severity;
-            diagnostic.message = non_empty_string(message);
-            diagnostic.hint = non_empty_string(hint);
+            diagnostic.message = non_empty_str(message);
+            diagnostic.hint = non_empty_str(hint);
             diagnostic.text_span = Some(text_span);
             diagnostics.push(diagnostic);
         };
@@ -959,7 +953,7 @@ impl ScriptSession {
             .iter()
             .map(|table| {
                 let mut definition = EditorTableDefinitionT::default();
-                definition.name = non_empty_string(format_table_name(&table.table_name));
+                definition.name = non_empty_str(&format_table_name(&table.table_name));
                 definition.statement_id = table.ast_statement_id.unwrap_or(u32::MAX);
                 definition
             })
