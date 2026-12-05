@@ -13,7 +13,7 @@ use dashql_buffers::execution::ExecutionGraphT;
 
 use super::plan::{
     affected_scripts, describe_plan_errors, edges, file_of, materialization_path, nodes, planned_statements,
-    required_scripts, script_follows, skipped_nodes, visualization_is_valid, PlanRun, PlannedStatement, NONE,
+    required_scripts, script_follows, skipped_nodes, visualization_is_valid, PlanRun, PlannedStatement,
 };
 use super::result_key::{result_keys, ResultKey};
 use super::{
@@ -25,6 +25,7 @@ use crate::host::signal::{oneshot, Sender};
 use crate::host::{join_all, HostError, LocalFuture, LogLevel};
 use crate::perf_marks;
 use crate::planner::has_manual_tag;
+use crate::planner::NONE;
 use crate::workbook::{RunPlanRequest, ScriptKey, ScriptVisualization, SessionHandle, Workbook, WorkbookAction};
 
 /// The statements that settle between two yields to the host

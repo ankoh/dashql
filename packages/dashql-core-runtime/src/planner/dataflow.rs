@@ -27,15 +27,14 @@
 
 use crate::planner::script_references::ReferenceKind;
 use crate::planner::session_inputs::SessionInput;
-use crate::planner::{has_manual_tag, plan, PlanScope, Prepared, SessionPlanRequest};
+use crate::planner::{has_manual_tag, plan, qualified_relation_name, PlanScope, Prepared, SessionPlanRequest, NONE};
+use crate::workbook_run::plan::nodes;
 use dashql_buffers::execution::{
     ExecutionGraphAccessMode as Mode, ExecutionGraphEdgeReason as Reason, ExecutionGraphNodeT, ExecutionGraphT,
 };
 use dashql_buffers::parser::StatementType;
 use dashql_parser::span::TextSpan;
 use std::collections::{BTreeMap, BTreeSet};
-
-const NONE: u32 = u32::MAX;
 
 /// What carries the data of an edge
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -155,9 +154,9 @@ fn relation_name(graph: &ExecutionGraphT, (entity, unresolved): Relation) -> Str
     name.unwrap_or_default()
 }
 
-/// The qualified name of a relation of the graph, with the defaults of its connection for the parts that it leaves out.
-/// A table that a script creates as `orders` and the table `hyper.public.orders` of the catalog, e.g. once the script
-/// ran, are two entities of one relation, like the timelines of the planner see them.
+/// The qualified name of a relation of the graph (`qualified_relation_name`). A table that a script creates as `orders`
+/// and the table `hyper.public.orders` of the catalog, e.g. once the script ran, are two entities of one relation, like
+/// the timelines of the planner see them. None of a relation of a connection that the request doesn't have.
 fn relation_qualified_name(
     graph: &ExecutionGraphT,
     request: &SessionPlanRequest,
@@ -170,16 +169,13 @@ fn relation_qualified_name(
         let reference = graph.unresolved_references.as_ref()?.get(unresolved as usize)?;
         (&reference.database_name, &reference.schema_name, &reference.name, reference.connection)
     };
-    let defaults = request.connections.get(connection as usize);
-    let part = |value: &Option<String>, default: Option<&str>| match value.as_deref().filter(|v| !v.is_empty()) {
-        Some(value) => value.to_string(),
-        None => default.unwrap_or_default().to_string(),
-    };
-    Some((
-        part(database, defaults.map(|c| c.default_database)),
-        part(schema, defaults.map(|c| c.default_schema)),
-        part(name, None),
-    ))
+    let defaults = request.connections.get(connection as usize)?;
+    Some(qualified_relation_name(database, schema, name, defaults))
+}
+
+/// Does a node drop a relation? A drop neither produces nor reads data.
+fn drops(node: &ExecutionGraphNodeT) -> bool {
+    matches!(node.statement_type, StatementType::DROP_TABLE | StatementType::DROP_VIEW)
 }
 
 /// The relations that a node writes or creates
@@ -201,8 +197,7 @@ fn derive_dataflow(request: &SessionPlanRequest) -> Dataflow {
     let tolerant = SessionPlanRequest { scope: PlanScope::Tolerant, materialized: &[], ..*request };
     let plan = plan(&tolerant);
     let graph = &plan.graph;
-    let empty = Vec::new();
-    let nodes = graph.nodes.as_ref().unwrap_or(&empty);
+    let nodes = nodes(graph);
     let port = |node: &ExecutionGraphNodeT| DataflowPort { script: node.script, statement: node.statement_id };
     let node_of: BTreeMap<(u32, u32), u32> =
         nodes.iter().enumerate().map(|(i, n)| ((n.script, n.statement_id), i as u32)).collect();
@@ -290,15 +285,11 @@ fn derive_dataflow(request: &SessionPlanRequest) -> Dataflow {
         }
         let Some(relation) = relation_of(e.entity, e.unresolved_reference) else { continue };
         let (Some(from), Some(to)) = (nodes.get(e.from as usize), nodes.get(e.to as usize)) else { continue };
-        // A drop neither produces nor reads data
-        let drop = |node: &ExecutionGraphNodeT| {
-            matches!(node.statement_type, StatementType::DROP_TABLE | StatementType::DROP_VIEW)
-        };
         // The source writes the relation: the same entity, or one of the same qualified name
         let name = relation_qualified_name(graph, request, relation);
         let wrote = writes(from)
             .any(|r| r == relation || (name.is_some() && relation_qualified_name(graph, request, r) == name));
-        if !wrote || drop(from) || drop(to) {
+        if !wrote || drops(from) || drops(to) {
             continue;
         }
         table_edges.entry((e.from, relation)).or_default().insert(e.to);
@@ -379,9 +370,8 @@ fn derive_dataflow(request: &SessionPlanRequest) -> Dataflow {
     let fed: BTreeSet<DataflowPort> =
         edges.iter().filter(|e| e.kind != DataflowEdgeKind::Input).map(|e| e.to).collect();
     for node in nodes {
-        let drop = matches!(node.statement_type, StatementType::DROP_TABLE | StatementType::DROP_VIEW);
         let Some(&connection) = connection_of_script.get(node.script as usize) else { continue };
-        if drop || fed.contains(&port(node)) {
+        if drops(node) || fed.contains(&port(node)) {
             continue;
         }
         edges.insert(DataflowEdge {

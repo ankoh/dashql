@@ -55,7 +55,23 @@ use crate::workbook_run::result_key::{cacheable, mutating, script_signature};
 /// A relation name: (database, schema, table)
 type Name = (String, String, String);
 
-const NONE: u32 = u32::MAX;
+/// The absent index of the graph
+pub(crate) const NONE: u32 = u32::MAX;
+
+/// The name of a relation with the defaults of its connection for the parts that it leaves out: a statement can write
+/// `t` and the catalog can know it as `db.schema.t`, both are one relation
+pub(crate) fn qualified_relation_name(
+    database: &Option<String>,
+    schema: &Option<String>,
+    name: &Option<String>,
+    defaults: &PlannerConnection,
+) -> (String, String, String) {
+    let part = |value: &Option<String>, default: &str| match value.as_deref().filter(|value| !value.is_empty()) {
+        Some(value) => value.to_string(),
+        None => default.to_string(),
+    };
+    (part(database, defaults.default_database), part(schema, defaults.default_schema), name.clone().unwrap_or_default())
+}
 
 fn resource_name(name: &QualifiedTableName) -> Name {
     (name.database_name.text.to_string(), name.schema_name.text.to_string(), name.table_name.text.to_string())
@@ -1109,25 +1125,11 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
             // The accesses name the entities and the unresolved references that the plan interned
             let name = if a.entity != NONE {
                 let Some(e) = state.entity_list.get(a.entity as usize) else { continue };
-                (
-                    e.database_name.clone().unwrap_or_default(),
-                    e.schema_name.clone().unwrap_or_default(),
-                    e.name.clone().unwrap_or_default(),
-                )
+                qualified_relation_name(&e.database_name, &e.schema_name, &e.name, defaults)
             } else {
                 let Some(r) = state.unresolved_list.get(a.unresolved_reference as usize) else { continue };
-                (
-                    r.database_name.clone().unwrap_or_default(),
-                    r.schema_name.clone().unwrap_or_default(),
-                    r.name.clone().unwrap_or_default(),
-                )
+                qualified_relation_name(&r.database_name, &r.schema_name, &r.name, defaults)
             };
-            // A statement can write `t` and the catalog can know it as `db.schema.t`
-            let name = (
-                if name.0.is_empty() { defaults.default_database.to_string() } else { name.0 },
-                if name.1.is_empty() { defaults.default_schema.to_string() } else { name.1 },
-                name.2,
-            );
             match merged.get(&name) {
                 Some(existing) if a.mode <= existing.mode => {}
                 _ => {

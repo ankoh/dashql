@@ -9,8 +9,7 @@ use serde_json::Value;
 
 use crate::planner::dataflow::{Dataflow, DataflowEdgeKind};
 
-/// The absent index of the graph
-pub const NONE: u32 = u32::MAX;
+use crate::planner::NONE;
 
 /// The nodes of a graph
 pub fn nodes(graph: &ExecutionGraphT) -> &[ExecutionGraphNodeT] {
