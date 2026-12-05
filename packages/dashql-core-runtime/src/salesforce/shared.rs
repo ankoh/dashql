@@ -3,9 +3,9 @@
 //! The connection owns the channel from the moment its setup made it ready (`SalesforceAction::ChannelReady`): the HTTP
 //! API of the Hyper of Data Cloud and the credentials of the login, the core token and the Data Cloud token. The
 //! credentials are the one owner of the tokens: the queries and the catalog loader read them through the channel, and
-//! the connections of one authentication share them (docs/wip/connection_authentication.md). A Data Cloud token about
-//! to expire is refreshed once for all of them with the refresh token of the core login: the first caller starts the
-//! refresh in a task of its own that runs to its end, the others wait for its outcome.
+//! the connections of one authentication share them (docs/design/connection_authentication.md). A Data Cloud token
+//! about to expire is refreshed once for all of them with the refresh token of the core login: the first caller starts
+//! the refresh in a task of its own that runs to its end, the others wait for its outcome.
 
 use std::cell::RefCell;
 use std::fmt;
@@ -55,8 +55,8 @@ struct CredentialsState {
 }
 
 /// The credentials of a Salesforce login: the tokens and the connected app that refreshes them. The channels of the
-/// connections of one authentication hold the same credentials (docs/wip/connection_authentication.md), a refresh runs
-/// once for all of them. Clones refer to the same credentials.
+/// connections of one authentication hold the same credentials (docs/design/connection_authentication.md), a refresh
+/// runs once for all of them. Clones refer to the same credentials.
 #[derive(Clone)]
 pub struct SalesforceCredentials {
     state: Rc<RefCell<CredentialsState>>,

@@ -49,7 +49,7 @@ export function ConnectionInlineHeader(props: Props): React.ReactElement {
     const connectorIcon = useConnectorIcon();
     const logger = useLogger();
     // The other connections of the authentication of the connection: the same server as the same user, they connect
-    // and disconnect with it and share its login (docs/wip/connection_authentication.md). The runtime decides, asked
+    // and disconnect with it and share its login (docs/design/connection_authentication.md). The runtime decides, asked
     // again when the list of the connections or the params of the connection change.
     const runtime = useOptionalRuntime();
     const list = useConnectionList();

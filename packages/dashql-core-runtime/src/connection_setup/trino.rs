@@ -142,8 +142,8 @@ pub async fn setup_trino<H: SetupHost>(
 }
 
 /// Set up a Trino connection with the credentials of a login that another connection of its authentication holds
-/// (docs/wip/connection_authentication.md): no OAuth flow, the connection takes a channel of its own with its catalog
-/// and schema. The queries refresh the shared token when it expires.
+/// (docs/design/connection_authentication.md): no OAuth flow, the connection takes a channel of its own with its
+/// catalog and schema. The queries refresh the shared token when it expires.
 pub async fn setup_trino_with_credentials<H: SetupHost>(
     host: Rc<H>,
     mut params: JsonObject,

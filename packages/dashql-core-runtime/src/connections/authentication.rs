@@ -1,5 +1,5 @@
 //! The authentication of a connection: where it connects and as whom. Connections of one authentication share it, see
-//! docs/wip/connection_authentication.md: connecting one connects them all, and an OAuth flow runs once for them.
+//! docs/design/connection_authentication.md: connecting one connects them all, and an OAuth flow runs once for them.
 //!
 //! The authentication is derived from the params and never stored. It keeps the secrets, connections share an
 //! authentication only if they would authenticate alike. Data Cloud and Database.com log in to Salesforce alike, a

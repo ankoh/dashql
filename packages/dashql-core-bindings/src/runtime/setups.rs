@@ -490,10 +490,10 @@ impl Connections {
 
     /// Set up a connection with its connector and check its health, see `Runtime.setupConnection`. A connection of an
     /// authentication whose login another connection holds takes its credentials, no OAuth flow runs
-    /// (docs/wip/connection_authentication.md). Credentials that no longer refresh run the login again, unless the setup
-    /// is the one of a connection that connects with another (`with_other`): it never opens a login page, it fails
-    /// without credentials to take. A setup that succeeded sets up the other connections of the authentication that are
-    /// neither online nor setting up.
+    /// (docs/design/connection_authentication.md). Credentials that no longer refresh run the login again, unless the
+    /// setup is the one of a connection that connects with another (`with_other`): it never opens a login page, it
+    /// fails without credentials to take. A setup that succeeded sets up the other connections of the authentication
+    /// that are neither online nor setting up.
     pub(crate) fn setup(
         self: &Rc<Self>,
         connection_id: String,

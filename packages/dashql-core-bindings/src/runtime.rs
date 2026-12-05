@@ -1225,7 +1225,7 @@ impl Runtime {
     }
 
     /// The other connections of the authentication of a connection, in the order of registration: they connect and
-    /// disconnect with it and share its login (docs/wip/connection_authentication.md). Empty for a connection that
+    /// disconnect with it and share its login (docs/design/connection_authentication.md). Empty for a connection that
     /// authenticates on its own.
     #[wasm_bindgen(js_name = connectionsOfAuthentication)]
     pub fn connections_of_authentication(&self, connection_id: &str) -> Result<Vec<String>, JsError> {

@@ -244,9 +244,9 @@ pub async fn setup_salesforce<H: SetupHost>(
 }
 
 /// Set up a Salesforce or Database.com connection with the credentials of a login that another connection of its
-/// authentication holds (docs/wip/connection_authentication.md): no OAuth flow, the tokens are refreshed if they expire
-/// soon and the connection takes a channel of its own with them. A failed refresh fails the setup, the login has to run
-/// again.
+/// authentication holds (docs/design/connection_authentication.md): no OAuth flow, the tokens are refreshed if they
+/// expire soon and the connection takes a channel of its own with them. A failed refresh fails the setup, the login has
+/// to run again.
 pub async fn setup_salesforce_with_credentials<H: SetupHost>(
     host: Rc<H>,
     connector: ConnectorType,

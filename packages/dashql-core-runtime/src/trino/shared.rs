@@ -3,7 +3,7 @@
 //! The connection owns the channel from the moment its setup made it ready (`TrinoAction::ChannelReady`): the endpoint,
 //! the auth with the OAuth access token and the default catalog and schema. The endpoint, the auth and the token are the
 //! credentials of the login, which the connections of one authentication share
-//! (docs/wip/connection_authentication.md). The queries of the connection (the ones of
+//! (docs/design/connection_authentication.md). The queries of the connection (the ones of
 //! the user, the metadata queries of the catalog loader, the probes of the health checks, the statements of the runs of
 //! workbooks) borrow it. An access token about to expire is refreshed once for all of them: the first query that needs
 //! a fresh token starts the refresh, the others wait for its outcome. The refresh runs to its end even if the query
@@ -39,7 +39,7 @@ struct SharedState {
 }
 
 /// The credentials of a Trino login: the endpoint, the auth and the OAuth access token with its refresh. The channels
-/// of the connections of one authentication hold the same credentials (docs/wip/connection_authentication.md), a
+/// of the connections of one authentication hold the same credentials (docs/design/connection_authentication.md), a
 /// refresh runs once for all of them, so a rotating refresh token is never sent twice. Clones refer to the same
 /// credentials.
 #[derive(Clone)]

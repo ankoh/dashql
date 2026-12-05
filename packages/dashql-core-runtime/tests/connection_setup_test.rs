@@ -1162,7 +1162,7 @@ fn salesforce_keeps_the_tokens_of_a_failed_refresh() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The connections of one authentication share the credentials of its login (docs/wip/connection_authentication.md)
+// The connections of one authentication share the credentials of its login (docs/design/connection_authentication.md)
 
 #[test]
 fn salesforce_sets_up_a_connection_with_the_login_of_another_without_an_oauth_flow() {
