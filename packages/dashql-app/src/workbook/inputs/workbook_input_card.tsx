@@ -3,6 +3,8 @@ import * as React from 'react';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { workbookInputControl, WorkbookInputControl, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
 
+import { splitInterval } from './workbook_input_presets.js';
+
 import * as styles from './workbook_inputs.module.css';
 
 /// How a card is drawn: a chip in the filter row of the feed, the dashboard and the prompt, a block in a box of the
@@ -34,12 +36,6 @@ function fromDateTimeLocal(value: string): string {
 
 /// The units of an interval, an interval is a number and one unit (docs/design/workbook_inputs.md)
 const INTERVAL_UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'];
-
-/// The amount and the unit of the value of an interval, `3 day`, the unit is null without one
-function splitInterval(value: string): { amount: string; unit: string | null } {
-    const match = /^\s*(\S*)\s+(\S+)\s*$/.exec(value);
-    return match == null ? { amount: value.trim(), unit: null } : { amount: match[1], unit: match[2].toLowerCase() };
-}
 
 const PLACEHOLDERS: Partial<Record<WorkbookInputControl, string>> = {
     [WorkbookInputControl.Interval]: '3',

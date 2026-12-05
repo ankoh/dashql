@@ -58,8 +58,13 @@ export function filterRowOrder(inputs: readonly WorkbookInput[]): WorkbookInput[
 /// a date or a timestamp as it is
 export function timeInputLabel(control: WorkbookInputControl, value: string): string {
     if (control !== WorkbookInputControl.Interval) return value;
-    const match = /^\s*(\S+)\s+(\S+)\s*$/.exec(value);
-    if (match == null) return value;
-    const [, amount, unit] = match;
-    return `${amount} ${unit.toLowerCase()}${Number(amount) === 1 ? '' : 's'}`;
+    const { amount, unit } = splitInterval(value);
+    if (amount.length === 0 || unit == null) return value;
+    return `${amount} ${unit}${Number(amount) === 1 ? '' : 's'}`;
+}
+
+/// The amount and the unit of the value of an interval, `3 day`, the unit in lower case, null without one
+export function splitInterval(value: string): { amount: string; unit: string | null } {
+    const match = /^\s*(\S*)\s+(\S+)\s*$/.exec(value);
+    return match == null ? { amount: value.trim(), unit: null } : { amount: match[1], unit: match[2].toLowerCase() };
 }
