@@ -45,7 +45,7 @@ fn layout_box(dataflow: &Dataflow, kind: DataflowEdgeKind, script: u32) -> u32 {
 }
 
 /// Lay out the boxes of the scripts of a dataflow with the statements whose charts follow their rows, then the boxes
-/// of its inputs, with the routes of the edges. With the width of a narrow canvas the boxes are the tiles of the dense
+/// of its inputs, attachments and connections, with the routes of the edges. With the width of a narrow canvas the boxes are the tiles of the dense
 /// layout.
 fn layout(
     dataflow: &Dataflow,
@@ -70,17 +70,10 @@ fn layout(
                 dropped: false,
             }
         })
-        .chain(dataflow.inputs.iter().map(|_| DataflowLayoutBox { statements: 1, input: true, ..Default::default() }))
-        .chain(dataflow.attachments.iter().map(|_| DataflowLayoutBox {
-            statements: 1,
-            input: true,
-            ..Default::default()
-        }))
-        .chain(dataflow.connections.iter().map(|_| DataflowLayoutBox {
-            statements: 1,
-            input: true,
-            ..Default::default()
-        }))
+        .chain(
+            (0..dataflow.inputs.len() + dataflow.attachments.len() + dataflow.connections.len())
+                .map(|_| DataflowLayoutBox { statements: 1, input: true, ..Default::default() }),
+        )
         .collect();
     let edges: Vec<DataflowLayoutEdge> = dataflow
         .edges
@@ -101,6 +94,11 @@ fn layout(
         None => compute_dataflow_layout_with_routes(&boxes, &edges, &config),
     };
     (geometry.iter().map(|g| (g.x, g.y, g.width, g.height)).collect(), routes)
+}
+
+/// The box of the layout as `[x, y, width, height]`
+fn box_node((x, y, w, h): (f64, f64, f64, f64)) -> Node {
+    Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect())
 }
 
 /// Derive the dataflow of a fixture and encode it as a styled tree
@@ -157,8 +155,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
                     m.boolean("manual", true);
                 }
             }
-            let (x, y, w, h) = boxes[i];
-            m.insert("box", Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect()));
+            m.insert("box", box_node(boxes[i]));
             m.into_node()
         })
         .collect();
@@ -203,7 +200,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
             m.into_node()
         })
         .collect();
-    let script_count = dataflow.scripts.len();
+    let box_of = |kind: DataflowEdgeKind, i: usize| box_node(boxes[layout_box(&dataflow, kind, i as u32) as usize]);
     let input_nodes: Vec<Node> = dataflow
         .inputs
         .iter()
@@ -221,8 +218,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
             if !input.warnings.is_empty() {
                 m.insert("warnings", Node::seq(input.warnings.iter().map(|w| Node::dquo(w.clone())).collect()));
             }
-            let (x, y, w, h) = boxes[script_count + i];
-            m.insert("box", Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect()));
+            m.insert("box", box_of(DataflowEdgeKind::Input, i));
             m.into_node()
         })
         .collect();
@@ -234,8 +230,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
             let mut m = Map::new();
             m.plain("name", &attachment.name);
             m.plain("file", &attachment.file);
-            let (x, y, w, h) = boxes[script_count + dataflow.inputs.len() + i];
-            m.insert("box", Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect()));
+            m.insert("box", box_of(DataflowEdgeKind::Attachment, i));
             m.into_node()
         })
         .collect();
@@ -246,8 +241,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
         .map(|(i, connection)| {
             let mut m = Map::new();
             m.plain("name", &prepared.connections[connection.connection as usize].name);
-            let (x, y, w, h) = boxes[script_count + dataflow.inputs.len() + dataflow.attachments.len() + i];
-            m.insert("box", Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect()));
+            m.insert("box", box_of(DataflowEdgeKind::Connection, i));
             m.into_node()
         })
         .collect();
@@ -259,7 +253,9 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
     if !attachment_nodes.is_empty() {
         out.insert("attachments", Node::seq(attachment_nodes));
     }
-    out.insert("connections", Node::seq(connection_nodes));
+    if !connection_nodes.is_empty() {
+        out.insert("connections", Node::seq(connection_nodes));
+    }
     out.insert("edges", Node::seq(edges));
     Ok(out.into_node())
 }
