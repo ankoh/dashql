@@ -2312,8 +2312,7 @@ impl Runtime {
     ) -> Result<Option<Ts<telemetry::TelemetrySpanRef>>, JsError> {
         let Some(telemetry) = &self.telemetry else { return Ok(None) };
         let input = input.as_ref().map(from_js).transpose()?.unwrap_or_default();
-        let span = telemetry.begin_for_page(input).map_err(|e| JsError::new(e.what()))?;
-        Ok(Some(to_js(&span)?))
+        Ok(Some(to_js(&telemetry.begin_for_page(input))?))
     }
 
     /// Record a telemetry event of the page. Fails for a kind that isn't one; attributes that the kind doesn't have are

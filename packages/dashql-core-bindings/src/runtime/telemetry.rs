@@ -33,12 +33,10 @@ pub struct TelemetrySpanRef {
     pub started_at: f64,
 }
 
-/// Begin a span of a telemetry event: a child of a parent span, or the first span of a new trace
+/// Begin a span of a telemetry event, the first span of a new trace
 #[derive(Clone, Debug, Default, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetrySpanInput {
-    #[tsify(optional)]
-    pub parent: Option<TelemetrySpanRef>,
     /// When it began, milliseconds since the epoch, now without
     #[tsify(optional)]
     pub started_at: Option<f64>,
@@ -199,26 +197,23 @@ impl Telemetry {
         self.state.borrow_mut().recorder.begin(parent, now)
     }
 
-    /// Record the event of a span that ended now
-    pub fn end(self: &Rc<Self>, span: TelemetrySpan, kind: &str, data: TelemetryEventData) {
-        let now = self.platform.now();
-        self.end_at(span, now, kind, data);
-    }
-
-    fn end_at(self: &Rc<Self>, span: TelemetrySpan, ended_at: f64, kind: &str, data: TelemetryEventData) {
-        let recorded = self.state.borrow_mut().recorder.end(span, ended_at, kind, data);
-        match recorded {
-            Ok(_) => self.schedule(),
-            Err(error) => {
-                self.platform.log(LogLevel::Warn, "A telemetry event was not recorded", &[("error", error.what())])
-            }
-        }
+    /// Record the event of a span that ended at a time, now without. Fails for a kind that isn't one.
+    fn end(
+        self: &Rc<Self>,
+        span: TelemetrySpan,
+        ended_at: Option<f64>,
+        kind: &str,
+        data: TelemetryEventData,
+    ) -> Result<()> {
+        let ended_at = ended_at.unwrap_or_else(|| self.platform.now());
+        self.state.borrow_mut().recorder.end(span, ended_at, kind, data)?;
+        self.schedule();
+        Ok(())
     }
 
     /// Begin a span for the page
-    pub fn begin_for_page(&self, input: TelemetrySpanInput) -> Result<TelemetrySpanRef> {
-        let parent = input.parent.as_ref().map(TelemetrySpanRef::span).transpose()?;
-        Ok(TelemetrySpanRef::of(&self.begin(parent.as_ref(), input.started_at)))
+    pub fn begin_for_page(&self, input: TelemetrySpanInput) -> TelemetrySpanRef {
+        TelemetrySpanRef::of(&self.begin(None, input.started_at))
     }
 
     /// Record an event of the page. Fails for a kind that isn't one, an outcome that isn't one, or ids that don't read.
@@ -247,14 +242,11 @@ impl Telemetry {
             }
         };
         let ended_at = match input.elapsed {
-            Some(elapsed) => span.started_at + elapsed * 1000.0,
-            None if input.started_at.is_some() => span.started_at,
-            None => self.platform.now(),
+            Some(elapsed) => Some(span.started_at + elapsed * 1000.0),
+            None if input.started_at.is_some() => Some(span.started_at),
+            None => None,
         };
-        let recorded = self.state.borrow_mut().recorder.end(span, ended_at, &input.kind, data);
-        recorded?;
-        self.schedule();
-        Ok(())
+        self.end(span, ended_at, &input.kind, data)
     }
 
     /// Flush a while after the first event since the last flush
@@ -335,7 +327,7 @@ pub(crate) struct RunTelemetry {
     telemetry: Rc<Telemetry>,
     span: TelemetrySpan,
     workbook_id: Option<Uuid>,
-    /// What started the run: `script`, `execute_all`, `input` or `agent`
+    /// What started the run: `script`, `execute_all`, `input`, `agent` or `open`
     trigger: &'static str,
     /// The spans of the scripts that started with their connectors, by file
     scripts: Rc<RefCell<HashMap<String, (TelemetrySpan, Option<&'static str>)>>>,
@@ -429,7 +421,15 @@ impl RunTelemetry {
         let span = span.unwrap_or_else(|| self.telemetry.begin(Some(&self.span), None));
         let mut data = self.data(Some(outcome), attributes);
         data.error_code = error_code.map(str::to_string);
-        self.telemetry.end(span, "script_run", data);
+        self.record(span, "script_run", data);
+    }
+
+    /// Record an event of the run, a failure goes to the log
+    fn record(&self, span: TelemetrySpan, kind: &str, data: TelemetryEventData) {
+        if let Err(error) = self.telemetry.end(span, None, kind, data) {
+            let details = [("error", error.what())];
+            self.telemetry.platform.log(LogLevel::Warn, "A telemetry event was not recorded", &details);
+        }
     }
 
     /// The run ended
@@ -474,6 +474,6 @@ impl RunTelemetry {
         }
         let mut data = self.data(Some(outcome), attributes);
         data.error_code = error_code.map(str::to_string);
-        self.telemetry.end(self.span, "run", data);
+        self.record(self.span, "run", data);
     }
 }

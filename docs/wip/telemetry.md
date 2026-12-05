@@ -167,8 +167,8 @@ Where they come from:
   ([core_first.md](../agents/core_first.md)): the runtime records their events where it reports them. The recorder
   (`telemetry.rs` of the core runtime: the kinds, the spans, the encoding) lives in the runtime of the bindings
   (`runtime/telemetry.rs`), which flushes it to the platform. The runs record a `run` with a `script_run` per script that
-  ran or reused its stored result, from the events of the scripts of the run (`RunTelemetry`, `script_event` of the host
-  of a run in `runtime/runs.rs`); a script that never started is an event without a duration. A run that the shutdown
+  ran or reused its stored result, from the events of the scripts of the run (`RunTelemetry` of `runtime/telemetry.rs`, fed by
+  `script_event` of the host of a run in `runtime/runs.rs`); a script that never started is an event without a duration. A run that the shutdown
   stops records its started scripts and itself as cancelled at once, the flush of the shutdown takes them. The other
   kinds of the core are not recorded yet.
 - **The host.** What only the page knows, the setup steps before the core exists, visibility, the width class and the
