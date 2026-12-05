@@ -32,7 +32,7 @@
   "definitions": {
     "ConnectionEntry": {
       "type": "object",
-      "description": "A connection that workbooks reference by its id",
+      "description": "A connection of the connections or of the clouds, workbooks reference one of the connections by its id",
       "properties": {
         "id": {
           "type": "string",
@@ -57,7 +57,7 @@
         },
         "cacheQueryResults": {
           "type": "boolean",
-          "description": "Whether query results of the connection are cached and reused for unchanged scripts. Absent for the default of the connector."
+          "description": "No longer read: every connection reuses the stored results of unchanged scripts. Kept so that older manifests stay valid."
         }
       },
       "required": ["id", "params"],
@@ -85,7 +85,8 @@
           "type": "boolean"
         },
         "tableDebugMode": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "No longer read. Kept so that older manifests stay valid."
         },
         "formattingDebugMode": {
           "type": "boolean"
