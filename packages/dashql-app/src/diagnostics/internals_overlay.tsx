@@ -39,7 +39,7 @@ const TAB_GROUP_SETTINGS = 'Settings';
 
 export const InternalsViewer: React.FC<InternalsViewerProps> = (props: InternalsViewerProps) => {
     const [selectedTab, selectTab] = React.useState<TabKey>(TabKey.LogViewer);
-    const tabKeys = [TabKey.LogViewer, TabKey.HttpRequests, TabKey.QueryViewer, TabKey.StorageBrowser, TabKey.StorageWriter, TabKey.Telemetry, TabKey.Tools, TabKey.AppSettings];
+    const tabKeys = [TabKey.LogViewer, TabKey.Telemetry, TabKey.HttpRequests, TabKey.QueryViewer, TabKey.StorageBrowser, TabKey.StorageWriter, TabKey.Tools, TabKey.AppSettings];
 
     return (
         <VerticalTabs
@@ -94,8 +94,8 @@ export const InternalsViewer: React.FC<InternalsViewerProps> = (props: Internals
                 },
                 [TabKey.Telemetry]: {
                     tabId: TabKey.Telemetry,
-                    group: TAB_GROUP_STORAGE,
-                    icon: `${icons}#graph_24`,
+                    group: TAB_GROUP_DIAGNOSTICS,
+                    icon: `${icons}#pulse_24`,
                     labelShort: 'Telemetry',
                     ariaLabel: 'Telemetry events',
                     description: 'View the anonymous telemetry events of the app',

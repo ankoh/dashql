@@ -328,13 +328,12 @@ online, the sync of that cloud runs in the background:
 
 ## The internals tab
 
-A tab Telemetry in the internals overlay (`diagnostics/telemetry_view.tsx`):
+A tab Telemetry in the internals overlay (`diagnostics/telemetry_view.tsx`), next to the logs and built like them:
 
-- The client id, the id of this instance, the events recorded, pending and written, the bytes and appends, the time of
-  the last append, dropped attributes and failed appends (`runtime.telemetry.status()`, read every second while shown).
-- The instances of the telemetry folder: id, start, size; a click shows the events of one.
-- The events of the chosen instance as a table, read from its file with `apache-arrow` up to an append that stopped
-  halfway: what is recorded is visible to the user.
+- The list of the events of an instance, the segments in order, read with `apache-arrow` up to an append that stopped
+  halfway: time, kind, elapsed, outcome and attributes; a click shows an event as JSON. It shows this instance and
+  follows its appends (`runtime.telemetry.status()`, read every second while shown), the arrows of the header step to the
+  newer and older instances of the folder: what is recorded is visible to the user.
 - Later, per cloud: whether it has the table, when it last synced, the state of the running sync (asking, uploading
   `k / n` statements), the last error, and per instance how many events it holds of how many. A button syncs now.
 

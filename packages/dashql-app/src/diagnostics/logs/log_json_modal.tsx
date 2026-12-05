@@ -3,7 +3,6 @@ import { InspectorDetail } from '@akohn/dashql-react/components/inspector_overla
 
 import { XIcon, ChevronUpIcon, ChevronDownIcon } from '@akohn/dashql-react/components/symbol_icon';
 
-import { LogRecord } from '@akohn/dashql/platform/logger/log_buffer';
 import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { OverlaySize } from '@akohn/dashql-react/components/overlay';
@@ -11,7 +10,10 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { JsonView } from '@akohn/dashql-react/components/json/json_view';
 
 export interface LogJsonModalProps {
-    record: LogRecord | null;
+    /// The record to show, e.g. a log record or a telemetry event
+    record: object | null;
+    /// What a record is, in the labels of the buttons, a log by default
+    recordName?: string;
     recordIndex: number;
     maxIndex: number;
     anchorRef: React.RefObject<HTMLElement | null>;
@@ -57,7 +59,7 @@ export const LogJsonModal: React.FC<LogJsonModalProps> = (props) => {
                     <>
                         <IconButton
                             variant={ButtonVariant.Invisible}
-                            aria-label="Previous log"
+                            aria-label={`Previous ${props.recordName ?? 'log'}`}
                             onClick={props.onPrevious}
                             disabled={props.recordIndex <= 0}
                         >
@@ -65,7 +67,7 @@ export const LogJsonModal: React.FC<LogJsonModalProps> = (props) => {
                         </IconButton>
                         <IconButton
                             variant={ButtonVariant.Invisible}
-                            aria-label="Next log"
+                            aria-label={`Next ${props.recordName ?? 'log'}`}
                             onClick={props.onNext}
                             disabled={props.recordIndex >= props.maxIndex}
                         >
@@ -74,7 +76,7 @@ export const LogJsonModal: React.FC<LogJsonModalProps> = (props) => {
                     </>
                 )}
             >
-                {props.record && <JsonView value={props.record as object} variant="explorer" beforeCopy={beforeCopy} />}
+                {props.record && <JsonView value={props.record} variant="explorer" beforeCopy={beforeCopy} />}
             </InspectorDetail>
         </AnchoredOverlay>
     );
