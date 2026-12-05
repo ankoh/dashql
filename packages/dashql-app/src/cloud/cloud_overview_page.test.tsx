@@ -224,7 +224,9 @@ describe('CloudOverviewPage', () => {
         expect(find('cloud-path')!.textContent).toContain('NEEDLE');
     });
 
-    it('reads a large folder a page at a time', async () => {
+    /// A cloud with more folders than a page and a workbook after them, its page in a box of 300px: the end of the
+    /// list is out of view until it is scrolled there
+    async function renderLargeFolder(): Promise<number> {
         await installCloudStore(query);
         // More folders than a page, written at once
         const count = CLOUD_PAGE_SIZE + 20;
@@ -233,19 +235,37 @@ describe('CloudOverviewPage', () => {
         await query(`INSERT INTO "${CLOUD_DATABASE}"."dashql"."workbook_folders" (folder_id, name, created_at, updated_at) `
             + `SELECT CAST(v.c0 AS uuid), v.c1, v.c2, v.c3 FROM (VALUES ${rows.join(', ')}) v(c0, c1, c2, c3)`);
         await publish('Last');
+        root.container.style.position = 'relative';
+        root.container.style.height = '300px';
         await renderCloud(ConnectionHealth.ONLINE);
 
         await vi.waitFor(() => expect(findAll('cloud-folder-entry')).toHaveLength(CLOUD_PAGE_SIZE));
         // The counts of the cloud come from a query of their own
         await vi.waitFor(() => expect(find('cloud-fact-folders')?.textContent).toBe(String(count)));
-        // The next page is read on request, or when the end of the list comes into view
-        await vi.waitFor(() => expect(findAll('cloud-folder-entry').length === count || find('cloud-load-more') != null).toBe(true));
-        if (find('cloud-load-more') != null) await click(find('cloud-load-more'));
+        await vi.waitFor(() => expect(find('cloud-load-more')).not.toBeNull());
+        return count;
+    }
+
+    /// The whole folder is listed: the folders by name, then the workbook
+    async function expectWholeFolder(count: number) {
         await vi.waitFor(() => expect(findAll('cloud-folder-entry')).toHaveLength(count));
         await vi.waitFor(() => expect(findAll('cloud-workbook-entry')).toHaveLength(1));
         expect(entryNames()[0]).toBe('Folder 000');
         expect(entryNames()[count]).toBe('Last');
         expect(find('cloud-load-more')).toBeNull();
+    }
+
+    it('reads a large folder a page at a time, the next page on request', async () => {
+        const count = await renderLargeFolder();
+        expect(findAll('cloud-folder-entry')).toHaveLength(CLOUD_PAGE_SIZE);
+        await click(find('cloud-load-more'));
+        await expectWholeFolder(count);
+    });
+
+    it('reads the next page of a large folder when the end of the list comes into view', async () => {
+        const count = await renderLargeFolder();
+        await act(async () => find('cloud-load-more')!.scrollIntoView());
+        await expectWholeFolder(count);
     });
 
     it('creates a folder in the folder that is shown and names it', async () => {
