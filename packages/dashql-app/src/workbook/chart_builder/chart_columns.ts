@@ -49,12 +49,17 @@ export function vegaLiteTypeOf(type: arrow.DataType): FieldType {
     }
 }
 
+/// The columns of a result with their Vega-Lite types
+function schemaColumns(schema: arrow.Schema): ChartColumn[] {
+    return schema.fields.map(field => ({ name: field.name, type: vegaLiteTypeOf(field.type) }));
+}
+
 /// The columns of the result, followed by the fields that the spec encodes but the result lacks.
 /// Columns of the system, e.g. the row numbers of the cross filter, are not in the result schema.
 export function chartColumns(schema: arrow.Schema | null, encodedFields: readonly string[]): ChartColumn[] {
-    const columns: ChartColumn[] = (schema?.fields ?? []).map(field => ({ name: field.name, type: vegaLiteTypeOf(field.type) }));
     // Without a result, nothing is known to be missing
     if (schema == null) return encodedFields.map(name => ({ name, type: 'nominal' }));
+    const columns = schemaColumns(schema);
     const names = new Set(columns.map(column => column.name));
     for (const name of encodedFields) {
         if (!names.has(name)) columns.push({ name, type: 'nominal', missing: true });
@@ -66,5 +71,5 @@ export function chartColumns(schema: arrow.Schema | null, encodedFields: readonl
 /// bars. A bar chart without fields without a result or before the core is set up.
 export function newChartSpec(core: dashql.DashQL | null, schema: arrow.Schema | null): ChartSpec {
     if (core == null || schema == null) return { ...NEW_CHART_SPEC };
-    return core.suggestVegaLiteSpec(schema.fields.map(field => ({ name: field.name, type: vegaLiteTypeOf(field.type) })));
+    return core.suggestVegaLiteSpec(schemaColumns(schema));
 }
