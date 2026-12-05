@@ -188,6 +188,11 @@ pub(crate) fn vegalite_args_end(text: &str, from: usize) -> usize {
     bytes.len().max(from)
 }
 
+/// Split the text after the kind of a `@vis vegalite` tag into its args and its JSON
+pub(crate) fn split_vegalite_args(text: &str) -> (&str, &str) {
+    text.split_at_checked(vegalite_args_end(text, 0)).unwrap_or(("", text))
+}
+
 /// Where the cursor is in the args of a text, for the completion
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ArgCursor {

@@ -6,6 +6,7 @@
 use super::{is_leaf, FmtReg, Formatter};
 use crate::analyzer::{vis_family_tag, BOARD_TAG, FLOW_TAG, VIS_TAG};
 use crate::annotation::{Annotation, AnnotationTag, ANNOTATION_GUTTER};
+use crate::vis_rewrite::{tag_header, vegalite_tag_lines};
 use dashql_parser::comment_blocks::{
     group_comment_bytes, is_comment_tag, CommentBlockType, COMMENT_TAG_END, COMMENT_TAG_PREFIX,
 };
@@ -248,21 +249,16 @@ fn vis_tag_lines(lines: &[String], max_width: usize) -> Vec<String> {
         "vegalite" => {
             // The args stay on the line of the tag, separated by single spaces. The JSON is printed compactly with the
             // key order kept on the lines after it, malformed JSON and args with problems stay as written.
-            let (args, first) =
-                rest.split_at_checked(crate::vis_args::vegalite_args_end(rest, 0)).unwrap_or(("", rest));
+            let (args, first) = crate::vis_args::split_vegalite_args(rest);
             let json = std::iter::once(first).chain(body.iter().map(String::as_str)).collect::<Vec<_>>().join("\n");
             let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) else { return lines.to_vec() };
             let Ok(args) = crate::vis_args::normalize_args(args, "") else { return lines.to_vec() };
-            let width = max_width.saturating_sub(ANNOTATION_GUTTER.len());
-            let compact = crate::compact_json::to_string_compact(&value, width);
-            let header = if args.is_empty() { kind.to_string() } else { format!("{kind} {args}") };
-            std::iter::once(header).chain(compact.lines().map(str::to_string)).collect()
+            vegalite_tag_lines(&args, &value, max_width.saturating_sub(ANNOTATION_GUTTER.len()))
         }
         "table" | "kpi" => {
             // Args are separated by single spaces, args with problems stay as written
             let args = crate::vis_args::normalize_args(rest, "").unwrap_or_else(|_| rest.to_string());
-            let header = if args.is_empty() { kind.to_string() } else { format!("{kind} {args}") };
-            std::iter::once(header).chain(body.iter().cloned()).collect()
+            std::iter::once(tag_header(kind, &args)).chain(body.iter().cloned()).collect()
         }
         _ => lines.to_vec(),
     }
@@ -872,6 +868,10 @@ mod tests {
         // The args stay on the line of the tag, the JSON goes below them
         let once = format_comments("/* @vis vegalite  highlight = is_emea {\"mark\":\"bar\"} */");
         assert_eq!(once, "/**\n * @vis vegalite highlight=is_emea\n * {\"mark\": \"bar\"}\n */");
+        assert_eq!(format_comments(&once), once);
+        // `/*` and `*/` in the strings of the JSON are escaped in the block comment, they would nest or end it
+        let once = format_comments("-- @vis vegalite {\"title\": \"a */ b /* c\"}");
+        assert_eq!(once, "/**\n * @vis vegalite\n * {\"title\": \"a *\\/ b /\\u002a c\"}\n */");
         assert_eq!(format_comments(&once), once);
     }
 

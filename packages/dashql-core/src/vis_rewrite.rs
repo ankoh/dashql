@@ -40,8 +40,7 @@ impl VisRenderer {
     pub fn from_parts(kind: &str, body: &str) -> Result<Self> {
         match kind {
             "vegalite" => {
-                let (args, json) =
-                    body.split_at_checked(crate::vis_args::vegalite_args_end(body, 0)).unwrap_or(("", body));
+                let (args, json) = crate::vis_args::split_vegalite_args(body);
                 let args = normalize_args(args, "vis vegalite")?;
                 match serde_json::from_str(json) {
                     Ok(Value::Object(spec)) => Ok(VisRenderer::VegaLite { args, spec }),
@@ -64,22 +63,34 @@ impl VisRenderer {
     pub fn tag(&self) -> AnnotationTag {
         let lines = match self {
             VisRenderer::VegaLite { args, spec } => {
-                let json = crate::compact_json::to_string_compact(&Value::Object(spec.clone()), VIS_JSON_WIDTH);
-                // `/*` and `*/` can only be part of JSON strings, escapes split them without changing the
-                // value: `/*` would nest and `*/` would end a block comment
-                let json = json.replace("/*", "/\\u002a").replace("*/", "*\\/");
-                let header = if args.is_empty() { "vegalite".to_string() } else { format!("vegalite {args}") };
-                std::iter::once(header).chain(json.lines().map(str::to_string)).collect()
+                vegalite_tag_lines(args, &Value::Object(spec.clone()), VIS_JSON_WIDTH)
             }
             VisRenderer::Markdown(template) => {
                 std::iter::once("markdown".to_string()).chain(template.trim_end().lines().map(str::to_string)).collect()
             }
-            VisRenderer::Kpi(args) if args.is_empty() => vec!["kpi".to_string()],
-            VisRenderer::Kpi(args) => vec![format!("kpi {args}")],
+            VisRenderer::Kpi(args) => vec![tag_header("kpi", args)],
             VisRenderer::Table => vec!["table".to_string()],
         };
         AnnotationTag::new(VIS_TAG, lines)
     }
+}
+
+/// The line of a tag with its kind: the kind, then its args if it has any
+pub(crate) fn tag_header(kind: &str, args: &str) -> String {
+    if args.is_empty() {
+        kind.to_string()
+    } else {
+        format!("{kind} {args}")
+    }
+}
+
+/// The lines of a `@vis vegalite` tag: the kind with its args, then the spec as compact JSON of a width. `/*` and `*/`
+/// can only be part of JSON strings, escapes split them without changing the value: `/*` would nest and `*/` would end
+/// a block comment.
+pub(crate) fn vegalite_tag_lines(args: &str, spec: &Value, width: usize) -> Vec<String> {
+    let json = crate::compact_json::to_string_compact(spec, width);
+    let json = json.replace("/*", "/\\u002a").replace("*/", "*\\/");
+    std::iter::once(tag_header("vegalite", args)).chain(json.lines().map(str::to_string)).collect()
 }
 
 /// The `key=value` args of a tag separated by single spaces, the first problem of the args is the error
@@ -93,8 +104,7 @@ fn normalize_args(text: &str, kind: &str) -> Result<String> {
 /// The args of a `@vis vegalite` tag, separated by single spaces, None for another tag or args with problems
 fn vegalite_args(tag: &AnnotationTag) -> Option<String> {
     let first = tag.lines.first().filter(|_| is_vis(tag) && tag.kind() == "vegalite")?.trim_start();
-    let rest = first.get("vegalite".len()..)?;
-    let args = rest.get(..crate::vis_args::vegalite_args_end(rest, 0))?;
+    let (args, _) = crate::vis_args::split_vegalite_args(first.get("vegalite".len()..)?);
     crate::vis_args::normalize_args(args, "").ok()
 }
 
