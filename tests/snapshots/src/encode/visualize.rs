@@ -6,7 +6,7 @@ use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiSpecT, MarkdownNodeT
 use dashql_core::analyzer::{AnalyzedScript, DashboardSpec, VisRendererSpec, VisualizationSpec};
 use dashql_core::visualize::{
     compile_markdown_template, generate_vegalite_spec, pack_kpi_spec, suggest_vegalite_spec, ChartColumn,
-    MarkdownDocument, MarkdownNode,
+    MarkdownDocument, MarkdownNode, VegaLiteType,
 };
 
 /// The snapshot name of a markdown node type
@@ -151,6 +151,7 @@ pub fn encode_visualize_case(spec: &VisualizationSpec, script: &AnalyzedScript) 
 
 /// The suggested Vega-Lite spec of the columns of a result, as pretty JSON. A column is its name and Vega-Lite type.
 pub fn suggest_snapshot(columns: &[(String, String)]) -> String {
-    let columns: Vec<_> = columns.iter().map(|(name, vegalite_type)| ChartColumn { name, vegalite_type }).collect();
+    let columns: Vec<_> =
+        columns.iter().map(|(name, t)| ChartColumn { name, vegalite_type: VegaLiteType::from_name(t) }).collect();
     serde_json::to_string_pretty(&suggest_vegalite_spec(&columns)).unwrap_or_default()
 }

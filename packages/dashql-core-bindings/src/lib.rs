@@ -1468,10 +1468,11 @@ pub fn compile_markdown(text: &str) -> Vec<u8> {
 /// (`quantitative`, `temporal`, `nominal` or `ordinal`), a type per name
 #[wasm_bindgen(js_name = suggestVegaLiteSpec)]
 pub fn suggest_vegalite_spec(names: Vec<String>, types: Vec<String>) -> String {
+    use dashql_core::visualize::{ChartColumn, VegaLiteType};
     let columns: Vec<_> = names
         .iter()
         .zip(&types)
-        .map(|(name, vegalite_type)| dashql_core::visualize::ChartColumn { name, vegalite_type })
+        .map(|(name, t)| ChartColumn { name, vegalite_type: VegaLiteType::from_name(t) })
         .collect();
     dashql_core::visualize::suggest_vegalite_spec(&columns).to_string()
 }
