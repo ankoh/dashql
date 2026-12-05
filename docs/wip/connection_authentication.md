@@ -14,8 +14,6 @@ connects every connection of its authentication.
 | A setup takes the credentials of an online connection of its authentication, no OAuth flow | done |
 | Connecting one connection connects the others, disconnecting one disconnects them | done |
 | The settings name the connections that share the login (`connectionsOfAuthentication`) | done |
-| The limit of concurrent queries per authentication | planned |
-| The settings: Authentication and Scope apart | planned |
 
 ## Why
 
@@ -59,8 +57,6 @@ merge keep the params of a connection as they are, nothing migrates.
   login page: a failure is in their view and in the log.
 - **A connection keeps what scripts see.** Its scope, its channel, its catalog, its queries, its health and its label
   stay its own; a failed catalog load is an error of the connection alone.
-- **Limits per server.** The concurrent queries of a connector (`max_concurrent_queries`) count across the connections
-  of an authentication, they reach the same server as the same user.
 - **Disconnect** of one connection resets the others of its authentication that are online or connecting
   (`reset_with` of the bindings), the others keep their state. A deleted connection leaves the authentication to the
   others.
@@ -68,9 +64,9 @@ merge keep the params of a connection as they are, nothing migrates.
 ## The settings
 
 The settings of a connection name the other connections of its authentication below its status: "Shares its login
-with ..., they connect and disconnect together" (`useConnectionsOfAuthentication`, which asks the runtime). Planned:
-the authentication and the scope apart in the form. A change of the authentication params moves the connection to
-another authentication, which may already be online; a change of the scope keeps it and loads the catalog again.
+with ..., they connect and disconnect together" (`useConnectionsOfAuthentication`, which asks the runtime). The form
+stays one: a change of the authentication params moves the connection to another authentication, which may already be
+online; a change of the scope keeps it and loads the catalog again.
 
 ## Considered
 
