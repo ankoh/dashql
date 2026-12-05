@@ -38,7 +38,7 @@ describe('readTelemetryEvents', () => {
         const name = telemetryFileName(instanceId, 0);
         const bytes = await readTelemetryFile(folder, name);
 
-        const read = readTelemetryEvents(name, bytes);
+        const read = readTelemetryEvents(bytes);
         expect(read.torn).toBe(false);
         expect(read.events.map(event => [event.event_index, event.kind, event.outcome, event.error_code])).toEqual([
             [0, 'setup_step', 'ok', null],
@@ -57,7 +57,7 @@ describe('readTelemetryEvents', () => {
         expect(read.events[1].event_timestamp).toBe('1970-01-01T00:00:01.000Z');
         expect(read.events[2].attributes).toBe('{"view":"feed"}');
 
-        const torn = readTelemetryEvents(name, bytes.subarray(0, bytes.byteLength - 20));
+        const torn = readTelemetryEvents(bytes.subarray(0, bytes.byteLength - 20));
         expect(torn.torn).toBe(true);
         expect(torn.events.map(event => event.kind)).toEqual(['setup_step', 'setup_done']);
     });

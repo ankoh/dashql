@@ -20,7 +20,7 @@ import { LogJsonModal } from './logs/log_json_modal.js';
 import * as styles from './telemetry_view.module.css';
 
 /// How often the tab reads the status of the recorder while it shows it
-export const TELEMETRY_STATUS_POLL_MS = 1000;
+const TELEMETRY_STATUS_POLL_MS = 1000;
 
 const ROW_HEIGHT = 32;
 
@@ -30,15 +30,6 @@ const TELEMETRY_LIST_COLUMNS = ['event_index', 'event_timestamp', 'kind', 'elaps
 /// An event of a telemetry file as it is stored: the columns of the schema under their names, in their order. A UUID
 /// is its text, other binary ids their hex, a timestamp its ISO text in UTC, the attributes the JSON text as stored.
 export type TelemetryRecord = Record<string, string | number | null>;
-
-/// The events of a segment
-export interface TelemetryFileEvents {
-    /// The name of the segment
-    name: string;
-    events: TelemetryRecord[];
-    /// Did the file end with an append that stopped halfway?
-    torn: boolean;
-}
 
 /// An instance of the telemetry folder with its segments
 export interface TelemetryInstance {
@@ -79,7 +70,7 @@ function storedValue(field: arrow.Field, value: unknown): string | number | null
 }
 
 /// The events of the bytes of a segment, the batches up to an append that stopped halfway
-export function readTelemetryEvents(name: string, bytes: Uint8Array): TelemetryFileEvents {
+export function readTelemetryEvents(bytes: Uint8Array): Pick<TelemetryInstanceEvents, 'events' | 'torn'> {
     const events: TelemetryRecord[] = [];
     let torn = false;
     try {
@@ -96,7 +87,7 @@ export function readTelemetryEvents(name: string, bytes: Uint8Array): TelemetryF
     } catch {
         torn = bytes.byteLength > 0;
     }
-    return { name, events, torn };
+    return { events, torn };
 }
 
 /// The instances of the segments of the telemetry folder, the latest instance first
@@ -318,7 +309,7 @@ export function TelemetryTab(props: { onClose: () => void }) {
                 if (instance != null) {
                     next = { instanceId: instance.instanceId, events: [], torn: false };
                     for (const name of instance.segments) {
-                        const segment = readTelemetryEvents(name, await readTelemetryFile(folder, name));
+                        const segment = readTelemetryEvents(await readTelemetryFile(folder, name));
                         next.events.push(...segment.events);
                         next.torn ||= segment.torn;
                     }
