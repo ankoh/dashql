@@ -2,10 +2,8 @@
 
 use std::cell::RefCell;
 use std::future::Future;
-use std::pin::pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::task::{Context, Poll, Wake, Waker};
 
 use arrow_array::builder::{ListBuilder, StringBuilder};
 use arrow_array::{ArrayRef, BooleanArray, Int32Array, Int64Array, RecordBatch, StringArray};
@@ -152,21 +150,9 @@ fn no_rows() -> Vec<RecordBatch> {
 // ---------------------------------------------------------------------------------------------------------------------
 // Driving an update
 
-/// The steps of an update answer at once, polling until done is enough
-struct NoopWaker;
-impl Wake for NoopWaker {
-    fn wake(self: Arc<Self>) {}
-}
-
+/// The steps of an update answer at once
 fn block_on<F: Future>(future: F) -> F::Output {
-    let waker = Waker::from(Arc::new(NoopWaker));
-    let mut context = Context::from_waker(&waker);
-    let mut future = pin!(future);
-    loop {
-        if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
-            return output;
-        }
-    }
+    crate::support::block_on(&crate::support::Executor::default(), future)
 }
 
 /// The answers of the fetches of an update

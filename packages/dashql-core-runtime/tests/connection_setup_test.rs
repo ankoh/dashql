@@ -6,10 +6,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::future::Future;
-use std::pin::pin;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::task::{Context, Poll, Wake, Waker};
 
 use serde_json::{json, Value};
 
@@ -32,39 +29,18 @@ use dashql_core_runtime::salesforce::{
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::trino::TrinoRequest;
 
-// ---------------------------------------------------------------------------------------------------------------------
-// The executor: the fake host answers at once or after the token was cancelled, polling until done is enough
+use crate::support::{self, Executor};
 
-struct NoopWaker;
-impl Wake for NoopWaker {
-    fn wake(self: Arc<Self>) {}
-}
+// ---------------------------------------------------------------------------------------------------------------------
+// The executor: the fake host answers at once or after the token was cancelled
 
 thread_local! {
     /// The tasks that the host spawned, `block_on` runs them next to its future
-    static TASKS: RefCell<Vec<LocalTask>> = RefCell::new(Vec::new());
+    static EXECUTOR: Executor = Executor::default();
 }
 
 fn block_on<F: Future>(future: F) -> F::Output {
-    let waker = Waker::from(Arc::new(NoopWaker));
-    let mut cx = Context::from_waker(&waker);
-    let mut future = pin!(future);
-    let run_tasks = |cx: &mut Context<'_>| {
-        let mut tasks = TASKS.with(|tasks| std::mem::take(&mut *tasks.borrow_mut()));
-        tasks.retain_mut(|task| task.as_mut().poll(cx).is_pending());
-        TASKS.with(|pending| pending.borrow_mut().extend(tasks));
-    };
-    for _ in 0..1000 {
-        run_tasks(&mut cx);
-        if let Poll::Ready(output) = future.as_mut().poll(&mut cx) {
-            // The tasks that the future left run until they stall, e.g. a connect that the setup stopped waiting for
-            for _ in 0..10 {
-                run_tasks(&mut cx);
-            }
-            return output;
-        }
-    }
-    panic!("the setup didn't end");
+    EXECUTOR.with(|executor| support::block_on(executor, future))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -192,7 +168,7 @@ impl Host for FakeHost {
     }
 
     fn spawn(&self, task: LocalTask) {
-        TASKS.with(|tasks| tasks.borrow_mut().push(task));
+        EXECUTOR.with(|executor| executor.spawn(task));
     }
 
     fn log(&self, level: LogLevel, message: &str, _details: &[(&str, &str)]) {

@@ -23,6 +23,8 @@ mod trino_test;
 mod telemetry_test;
 // The analyses of the scripts that the editors show on a clock of the test
 mod visible_scripts_test;
+// The executor of the tests on a fake host
+mod support;
 // The runs of workbooks on a fake host
 mod workbook_run_test;
 mod workbook_test;

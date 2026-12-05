@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Wake, Waker};
+use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
 
 use arrow_array::{ArrayRef, Int32Array, RecordBatch, StringArray};
 use serde_json::{json, Value};
@@ -29,48 +29,10 @@ use dashql_core_runtime::query::{
 use dashql_core_runtime::salesforce::api::SALESFORCE_METADATA_ENTITY_TYPES;
 use dashql_core_runtime::settings::RuntimeSettings;
 
+use crate::support::Executor;
+
 /// 2026-01-01T00:00:00.000Z
 const NOW: Timestamp = 1_767_225_600_000.0;
-
-// The executor
-
-struct TaskWaker {
-    id: u64,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-}
-
-impl Wake for TaskWaker {
-    fn wake(self: Arc<Self>) {
-        self.queue.lock().unwrap().push_back(self.id);
-    }
-}
-
-#[derive(Default)]
-struct Executor {
-    tasks: RefCell<HashMap<u64, LocalTask>>,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-    next_id: Cell<u64>,
-}
-
-impl Executor {
-    fn spawn(&self, task: LocalTask) {
-        let id = self.next_id.get();
-        self.next_id.set(id + 1);
-        self.tasks.borrow_mut().insert(id, task);
-        self.queue.lock().unwrap().push_back(id);
-    }
-
-    fn run_until_stalled(&self) {
-        loop {
-            let Some(id) = self.queue.lock().unwrap().pop_front() else { return };
-            let Some(mut task) = self.tasks.borrow_mut().remove(&id) else { continue };
-            let waker = Waker::from(Arc::new(TaskWaker { id, queue: self.queue.clone() }));
-            if task.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-                self.tasks.borrow_mut().insert(id, task);
-            }
-        }
-    }
-}
 
 // The clock
 

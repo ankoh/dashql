@@ -2,55 +2,16 @@
 // only the test advances. The semantics follow the outdated-script effect of the script editor of the app.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Wake, Waker};
+use std::task::{Context, Poll, Waker};
 
 use dashql_core_runtime::host::{Host, LocalTask, LogLevel};
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::visible_scripts::{ScriptAnalyses, VisibleScripts, BACKGROUND_ANALYSIS_DELAY_MS};
 
-// The executor
-
-struct TaskWaker {
-    id: u64,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-}
-
-impl Wake for TaskWaker {
-    fn wake(self: Arc<Self>) {
-        self.queue.lock().unwrap().push_back(self.id);
-    }
-}
-
-#[derive(Default)]
-struct Executor {
-    tasks: RefCell<HashMap<u64, LocalTask>>,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-    next_id: Cell<u64>,
-}
-
-impl Executor {
-    fn spawn(&self, task: LocalTask) {
-        let id = self.next_id.get();
-        self.next_id.set(id + 1);
-        self.tasks.borrow_mut().insert(id, task);
-        self.queue.lock().unwrap().push_back(id);
-    }
-
-    fn run_until_stalled(&self) {
-        loop {
-            let Some(id) = self.queue.lock().unwrap().pop_front() else { return };
-            let Some(mut task) = self.tasks.borrow_mut().remove(&id) else { continue };
-            let waker = Waker::from(Arc::new(TaskWaker { id, queue: self.queue.clone() }));
-            if task.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-                self.tasks.borrow_mut().insert(id, task);
-            }
-        }
-    }
-}
+use crate::support::Executor;
 
 // The clock
 

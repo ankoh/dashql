@@ -51,7 +51,10 @@ rust_safety_test(
 rust_test(
     name = "tests",
     size = "small",
-    srcs = glob(["tests/*_test.rs"]) + ["tests/main.rs"],
+    srcs = glob(["tests/*_test.rs"]) + [
+        "tests/main.rs",
+        "tests/support.rs",
+    ],
     # The recordings of Trino are compiled in with include_str!
     compile_data = ["//tests/snapshots/profiles/trino/recordings:files"],
     crate_root = "tests/main.rs",
