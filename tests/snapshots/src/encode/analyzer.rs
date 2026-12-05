@@ -731,7 +731,7 @@ pub const COMPARED_KEYS: [&str; 17] = [
     "errors",
     "transactions",
     "tables",
-    "catalog-changes",
+    "touched-relations",
     "table-refs",
     "inserts",
     "expressions",
