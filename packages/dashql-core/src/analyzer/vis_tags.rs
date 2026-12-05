@@ -150,14 +150,8 @@ fn find_field(json: &str, field: &str) -> Option<(usize, usize)> {
 struct StatementTags {
     /// The renderer and the tag that named it
     renderer: Option<(&'static str, TextSpan)>,
-    /// The Vega-Lite spec
-    vegalite: Option<Map<String, Value>>,
-    /// The boolean column of the emphasis of the Vega-Lite spec
-    highlight: Option<String>,
-    /// The Markdown row template
-    markdown: Option<String>,
-    /// The KPI card
-    kpi: Option<KpiSpec>,
+    /// The spec of the renderer, None if its tag was invalid
+    spec: Option<VisRendererSpec>,
     /// The args of the dashboard placement, `row`, `column`, `width` and `height`, and the tag that set them. They are
     /// normalized once the renderer is known, which gives the default size.
     board: Option<(BoardArgs, TextSpan)>,
@@ -188,7 +182,7 @@ impl StatementTags {
     ) {
         let args_end = vegalite_args_end(&tag.text, args);
         let [highlight] = read_arg_values(state, tag, args..args_end, "vis vegalite", VEGALITE_ARGS);
-        self.highlight = read_column(state, highlight, "vis vegalite", "highlight", columns);
+        let highlight = read_column(state, highlight, "vis vegalite", "highlight", columns);
         // The JSON starts at its first token, the lines and columns of its errors count from there
         let (body, _, _) = split_word(&tag.text, args_end);
         let json = tag.text.get(body..).unwrap_or("");
@@ -232,7 +226,7 @@ impl StatementTags {
                 warn(state, span, unknown_column_message("field", field, columns));
             }
         }
-        self.vegalite = Some(spec);
+        self.spec = Some(VisRendererSpec::VegaLite { spec, highlight });
     }
 
     fn read_board(&mut self, state: &mut AnalysisState, tag: &TagText, args: usize, kind: TextSpan) {
@@ -263,7 +257,7 @@ impl StatementTags {
         let chart = read_kpi_choice(state, chart, "chart", KpiChart::ENUM_VALUES, KpiChart::variant_name);
         let better = read_kpi_choice(state, better, "better", KpiBetter::ENUM_VALUES, KpiBetter::variant_name);
         let format = read_kpi_format(state, format);
-        self.kpi = Some(KpiSpec { value, x, delta, chart, base, better, format });
+        self.spec = Some(VisRendererSpec::Kpi(KpiSpec { value, x, delta, chart, base, better, format }));
     }
 }
 
@@ -736,8 +730,9 @@ pub(super) fn analyze(state: &mut AnalysisState) {
                     if out.set_renderer(state, "markdown", kind_span) {
                         if body.is_empty() {
                             warn(state, kind_span, "@vis markdown needs a row template".into());
+                        } else {
+                            out.spec = Some(VisRendererSpec::Markdown(tag.text.get(rest..).unwrap_or("").to_string()));
                         }
-                        out.markdown = Some(tag.text.get(rest..).unwrap_or("").to_string());
                     }
                 }
                 "kpi" => {
@@ -746,12 +741,15 @@ pub(super) fn analyze(state: &mut AnalysisState) {
                     }
                 }
                 "table" => {
-                    if out.set_renderer(state, "table", kind_span) && !body.is_empty() {
-                        warn(
-                            state,
-                            tag.span(rest, tag.text.len()),
-                            "@vis table takes no args, they are ignored".into(),
-                        );
+                    if out.set_renderer(state, "table", kind_span) {
+                        if !body.is_empty() {
+                            warn(
+                                state,
+                                tag.span(rest, tag.text.len()),
+                                "@vis table takes no args, they are ignored".into(),
+                            );
+                        }
+                        out.spec = Some(VisRendererSpec::Table);
                     }
                 }
                 "" => warn(state, block.tag_span, format!("@vis needs a kind: {}", renderer_names())),
@@ -760,7 +758,7 @@ pub(super) fn analyze(state: &mut AnalysisState) {
         }
         // A KPI card is small unless its placement sizes it
         let mut dashboard = DashboardSpec::default();
-        if matches!(out.renderer, Some(("kpi", _))) {
+        if matches!(out.spec, Some(VisRendererSpec::Kpi(_))) {
             dashboard.width = DashboardSpec::KPI_WIDTH;
             dashboard.height = DashboardSpec::KPI_HEIGHT;
         }
@@ -774,23 +772,15 @@ pub(super) fn analyze(state: &mut AnalysisState) {
         if !query {
             continue;
         }
-        let Some((renderer, _)) = out.renderer else {
+        // A renderer without a valid body was a warning, the statement stays a plain query
+        let Some(renderer) = out.spec else {
             continue;
         };
-        // A renderer without a valid body was a warning, the statement stays a plain query
-        let markdown_is_empty = out.markdown.as_deref().is_none_or(|m| m.trim().is_empty());
-        if (renderer == "vegalite" && out.vegalite.is_none()) || (renderer == "markdown" && markdown_is_empty) {
-            continue;
-        }
         state.out.visualization_specs.push(VisualizationSpec {
             ast_node_id: statement.root,
-            ast_statement_id: Some(statement_id as u32),
-            renderer: Some(renderer.to_string()),
+            statement_id: statement_id as u32,
+            renderer,
             dashboard: board.unwrap_or(dashboard),
-            markdown: out.markdown.map(|row_template| MarkdownSpec { row_template }),
-            vegalite: out.vegalite,
-            highlight: out.highlight,
-            kpi: out.kpi,
         });
     }
 }

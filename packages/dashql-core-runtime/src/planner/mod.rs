@@ -750,7 +750,7 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
             for (script, span, message) in std::mem::take(&mut spliced.input_errors) {
                 state.report(node_id, script, Some(span), message, true);
             }
-            let mut sql = read_executable_text_with(scanned, span, &spliced.edits);
+            let sql = read_executable_text_with(scanned, span, &spliced.edits);
             for r in &spliced.references {
                 let mut reference = ExecutionGraphScriptReferenceT::default();
                 reference.node = node_id;
@@ -813,21 +813,9 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
                 barrier = true;
             }
             // A query with `@vis` tags carries its visualization
-            let visualization =
-                analyzed.visualization_specs.iter().find(|s| s.ast_statement_id == Some(statement_id as u32));
+            let visualization = analyzed.visualization_specs.iter().find(|s| s.statement_id == statement_id as u32);
             if let Some(spec) = visualization.filter(|_| ty == Type::SELECT) {
-                match compile_visualization(spec, analyzed) {
-                    Ok(mut compiled) => {
-                        compiled.renderer = opt(compiled.renderer.take());
-                        compiled.vegalite_spec = opt(compiled.vegalite_spec.take());
-                        node.visualization = Some(Box::new(compiled));
-                    }
-                    Err(e) => {
-                        barrier = true;
-                        state.report(node_id, si as u32, None, format!("visualization: {e}"), true);
-                        sql.clear();
-                    }
-                }
+                node.visualization = Some(Box::new(compile_visualization(spec, analyzed)));
             }
             if ty == Type::EXPLAIN {
                 // A root that the parser didn't emit has no children, the EXPLAIN has no body then

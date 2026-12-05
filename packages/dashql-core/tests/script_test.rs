@@ -2,6 +2,7 @@
 //! formatting and statistics.
 
 use dashql_buffers::status::StatusCode;
+use dashql_core::analyzer::{AnalyzedScript, KpiSpec, VisRendererSpec};
 use dashql_core::catalog::Catalog;
 use dashql_core::catalog::CatalogLayer;
 use dashql_core::script::Script;
@@ -246,6 +247,22 @@ fn vegalite(json: &str) -> VisRenderer {
     VisRenderer::from_parts("vegalite", json).unwrap()
 }
 
+/// The Vega-Lite spec and the highlight of the first visualization of a script
+fn vegalite_of(analyzed: &AnalyzedScript) -> (&serde_json::Map<String, serde_json::Value>, Option<&str>) {
+    match &analyzed.visualization_specs[0].renderer {
+        VisRendererSpec::VegaLite { spec, highlight } => (spec, highlight.as_deref()),
+        renderer => panic!("no vegalite: {renderer:?}"),
+    }
+}
+
+/// The KPI card of the first visualization of a script
+fn kpi_of(analyzed: &AnalyzedScript) -> &KpiSpec {
+    match &analyzed.visualization_specs[0].renderer {
+        VisRendererSpec::Kpi(kpi) => kpi,
+        renderer => panic!("no kpi: {renderer:?}"),
+    }
+}
+
 #[test]
 fn rewrite_vis_board_replaces_or_inserts_the_placement() {
     // A new board placement goes after the renderer, the comment becomes Javadoc-style
@@ -448,10 +465,10 @@ fn rewrite_vis_renderer_replaces_inserts_and_removes() {
     let mut written = Script::new(&catalog);
     written.replace_text(&text);
     written.analyze(&catalog, true).unwrap();
-    assert_eq!(
-        written.analyzed.as_ref().unwrap().visualization_specs[0].markdown.as_ref().unwrap().row_template,
-        "### {{a}}\n\n* item"
-    );
+    assert!(matches!(
+        &written.analyzed.as_ref().unwrap().visualization_specs[0].renderer,
+        VisRendererSpec::Markdown(template) if template == "### {{a}}\n\n* item"
+    ));
     // A query without tags gets a comment with its description, a renderer goes before a board placement
     let mut script = parsed_script("-- Sales\nselect 1 as a");
     assert_eq!(
@@ -543,7 +560,7 @@ fn rewrite_vis_tags_escape_comment_delimiters() {
     escaped.analyze(&catalog, true).unwrap();
     let analyzed = escaped.analyzed.as_ref().unwrap();
     assert!(analyzed.parsed.scanned.errors.is_empty() && analyzed.errors.is_empty());
-    assert_eq!(analyzed.visualization_specs[0].vegalite.as_ref().unwrap()["title"], "/* a */");
+    assert_eq!(vegalite_of(analyzed).0["title"], "/* a */");
     // A Markdown template or a parameter cannot be escaped
     let markdown = VisRenderer::from_parts("markdown", "a */ b").unwrap();
     let error = script.rewrite_vis_renderer(0, Some(&markdown), false).unwrap_err();
@@ -565,8 +582,8 @@ fn rewrite_vis_renderer_writes_a_kpi_card() {
     written.analyze(&catalog, true).unwrap();
     let analyzed = written.analyzed.as_ref().unwrap();
     assert!(analyzed.errors.is_empty(), "{:?}", analyzed.errors);
+    assert_eq!(kpi_of(analyzed).value.as_deref(), Some("revenue"));
     let spec = &analyzed.visualization_specs[0];
-    assert_eq!(spec.kpi.as_ref().unwrap().value.as_deref(), Some("revenue"));
     // The placement sizes the card, a size it leaves out is the one of a KPI card
     assert_eq!((spec.dashboard.width, spec.dashboard.height), (4, 3));
     // Without args the tag is one word
@@ -592,7 +609,7 @@ fn rewrite_vis_renderer_keeps_the_args_of_a_chart() {
     written.analyze(&catalog, true).unwrap();
     let analyzed = written.analyzed.as_ref().unwrap();
     assert!(analyzed.errors.is_empty(), "{:?}", analyzed.errors);
-    assert_eq!(analyzed.visualization_specs[0].highlight.as_deref(), Some("b"));
+    assert_eq!(vegalite_of(analyzed).1, Some("b"));
     // A spec with args of its own replaces them, args with problems are an error
     let mut script = parsed_script(&text);
     let text = script.rewrite_vis_renderer(0, Some(&vegalite("highlight=k {}")), false).unwrap();
@@ -622,7 +639,7 @@ fn kpi_tag_warnings_point_at_the_args() {
         ]
     );
     // An unknown column or delta is a warning, the card still shows
-    let kpi = analyzed.visualization_specs[0].kpi.as_ref().unwrap();
+    let kpi = kpi_of(analyzed);
     assert_eq!((kpi.value.as_deref(), kpi.x.as_deref()), (Some("total"), Some("day")));
 }
 
@@ -819,7 +836,7 @@ fn rewrite_vegalite_escapes_comment_delimiters() {
     assert!(
         analyzed.parsed.scanned.errors.is_empty() && analyzed.parsed.errors.is_empty() && analyzed.errors.is_empty()
     );
-    assert_eq!(analyzed.visualization_specs[0].vegalite.as_ref().unwrap()["title"], "a */ b /* c");
+    assert_eq!(vegalite_of(analyzed).0["title"], "a */ b /* c");
 }
 
 #[test]
@@ -841,7 +858,7 @@ fn rewrite_vegalite_spans_lines_in_every_comment() {
         let analyzed = written.analyzed.as_ref().unwrap();
         assert!(analyzed.parsed.errors.is_empty() && analyzed.errors.is_empty(), "{text}");
         let expected: serde_json::Value = serde_json::from_str(spec).unwrap();
-        assert_eq!(analyzed.visualization_specs[0].vegalite.as_ref().unwrap(), expected.as_object().unwrap(), "{text}");
+        assert_eq!(vegalite_of(analyzed).0, expected.as_object().unwrap(), "{text}");
     }
 }
 

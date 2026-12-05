@@ -12,7 +12,7 @@
 //! - a blank line separates the cases and no line ends with a space.
 
 use dashql_buffers::formatting::{FormattingConfigT, FormattingMode};
-use dashql_core::analyzer::{analyze, AnalyzedScript};
+use dashql_core::analyzer::{analyze, AnalyzedScript, VisRendererSpec};
 use dashql_core::capabilities::Capabilities;
 use dashql_core::catalog::Catalog;
 use dashql_core::completion::Completion;
@@ -21,7 +21,7 @@ use dashql_core::formatter::{
     formatting_mode_to_string, Formatter, FORMATTING_DEFAULT_INDENTATION_WIDTH, FORMATTING_DEFAULT_MAX_WIDTH,
 };
 use dashql_core::script_diff::ScriptDiff;
-use dashql_core::visualize::{compile_markdown_spec, generate_vegalite_spec, pack_kpi_spec};
+use dashql_core::visualize::{compile_markdown_template, generate_vegalite_spec, pack_kpi_spec};
 use dashql_parser::parser::{parse, ParsedScript};
 use dashql_parser::scanner::{scan, ScannedScript};
 use dashql_snapshots::encode::completion::encode_completion;
@@ -336,18 +336,16 @@ fn generate_visualize_snapshots(dir: &Path) {
             let Some(script_node) = test.get("script") else { continue };
             let Some(analyzed) = analyze_script(&catalog, &script_input(script_node)) else { continue };
             let Some(spec) = analyzed.visualization_specs.first() else { continue };
-            let renderer = spec.renderer.as_deref();
             // Stale keys of every renderer are cleared, so switching the renderer leaves no output behind
             for key in ["vegalite", "markdown", "kpi"] {
                 test.remove(key);
             }
-            if let Some(kpi) = &spec.kpi {
+            if let VisRendererSpec::Kpi(kpi) = &spec.renderer {
                 test.push("kpi", encode_kpi_spec(&pack_kpi_spec(kpi)));
             }
-            match renderer {
-                Some("markdown") => {
-                    let Some(markdown) = compile_markdown_spec(spec) else { continue };
-                    test.push("markdown", encode_markdown_spec(&markdown));
+            match &spec.renderer {
+                VisRendererSpec::Markdown(template) => {
+                    test.push("markdown", encode_markdown_spec(&compile_markdown_template(template)));
                 }
                 _ => {
                     test.push("vegalite", Node::literal(generate_vegalite_spec(spec, &analyzed)));

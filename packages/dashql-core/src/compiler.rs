@@ -2,7 +2,7 @@
 //! terminal query with `@vis` tags. Runs execute the plan of the planner, the compilation describes the
 //! terminal statement for the editor.
 
-use crate::analyzer::{AnalyzedScript, VisualizationSpec};
+use crate::analyzer::{AnalyzedScript, VisRendererSpec, VisualizationSpec};
 use crate::catalog::{Catalog, PROTO_NULL_U32};
 use crate::formatter::Formatter;
 use crate::script::Script;
@@ -114,35 +114,27 @@ pub fn produces_output(parsed: &ParsedScript, statement: &Statement) -> bool {
 }
 
 /// Compile the visualization metadata
-pub fn compile_visualization(
-    spec: &VisualizationSpec,
-    script: &AnalyzedScript,
-) -> Result<CompiledVisualizationT, String> {
-    let renderer = spec.renderer.as_ref().ok_or("could not resolve visualization renderer")?.to_ascii_lowercase();
+pub fn compile_visualization(spec: &VisualizationSpec, script: &AnalyzedScript) -> CompiledVisualizationT {
     let mut out = CompiledVisualizationT::default();
-    // The compiled visualization always writes its strings
-    out.vegalite_spec = Some(String::new());
+    out.renderer = Some(spec.renderer.name().to_string());
     let mut dashboard = DashboardSpecT::default();
     dashboard.row = spec.dashboard.row;
     dashboard.column = spec.dashboard.column;
     dashboard.width = spec.dashboard.width;
     dashboard.height = spec.dashboard.height;
     out.dashboard = Some(Box::new(dashboard));
-    match renderer.as_str() {
-        "vegalite" => {
+    match &spec.renderer {
+        VisRendererSpec::VegaLite { highlight, .. } => {
             out.vegalite_spec = Some(visualize::generate_vegalite_spec(spec, script));
-            out.highlight_column = spec.highlight.clone();
+            out.highlight_column = highlight.clone();
         }
-        "markdown" => {
-            let doc = visualize::compile_markdown_spec(spec).ok_or("could not compile Markdown visualization spec")?;
-            out.markdown_spec = Some(Box::new(doc.to_object()));
+        VisRendererSpec::Markdown(template) => {
+            out.markdown_spec = Some(Box::new(visualize::compile_markdown_template(template).to_object()));
         }
-        "table" => out.table_spec = Some(Box::new(TableSpecT::default())),
-        "kpi" => out.kpi_spec = spec.kpi.as_ref().map(|kpi| Box::new(visualize::pack_kpi_spec(kpi))),
-        _ => return Err(format!("unsupported visualization renderer: {renderer}")),
+        VisRendererSpec::Kpi(kpi) => out.kpi_spec = Some(Box::new(visualize::pack_kpi_spec(kpi))),
+        VisRendererSpec::Table => out.table_spec = Some(Box::new(TableSpecT::default())),
     }
-    out.renderer = Some(renderer);
-    Ok(out)
+    out
 }
 
 /// Is a byte C `isspace`?
@@ -255,28 +247,12 @@ pub fn compile(script: &mut Script, catalog: &Catalog, config: &FormattingConfig
         ));
         return finish(result, errors);
     };
-    let visualization = analyzed
-        .visualization_specs
-        .iter()
-        .find(|s| s.ast_statement_id == Some(terminal_statement_id as u32))
-        .filter(|s| s.renderer.is_some());
+    let visualization = analyzed.visualization_specs.iter().find(|s| s.statement_id == terminal_statement_id as u32);
     // Invalid `@vis` tags are analyzer warnings, the query still runs
     let Some(visualization) = visualization else {
         result.kind = StatementKind::QUERY;
         return finish(result, errors);
     };
-    match compile_visualization(visualization, &analyzed) {
-        Ok(compiled) => result.visualization = Some(Box::new(compiled)),
-        Err(message) => {
-            result.sql = Some(String::new());
-            errors.push(error(
-                ErrorCode::VISUALIZATION_METADATA_UNAVAILABLE,
-                &message,
-                terminal_statement_id as u32,
-                terminal_root,
-                None,
-            ));
-        }
-    }
+    result.visualization = Some(Box::new(compile_visualization(visualization, &analyzed)));
     finish(result, errors)
 }

@@ -672,13 +672,9 @@ fn encode_scope_column(e: &Encoder, catalog: &Catalog, column: &ScopeColumn) -> 
 
 fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
     let mut m = Map::new();
-    if let Some(statement) = spec.ast_statement_id {
-        m.int("statement-id", statement as i64);
-    }
+    m.int("statement-id", spec.statement_id as i64);
     e.location(&mut m, spec.ast_node_id, "source");
-    if let Some(renderer) = &spec.renderer {
-        m.plain("renderer", renderer);
-    }
+    m.plain("renderer", spec.renderer.name());
     let mut dashboard = Map::new();
     if let Some(row) = spec.dashboard.row {
         dashboard.int("row", row as i64);
@@ -689,39 +685,42 @@ fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
     dashboard.int("width", spec.dashboard.width as i64);
     dashboard.int("height", spec.dashboard.height as i64);
     m.insert("dashboard", dashboard.into_node());
-    if let Some(vegalite) = &spec.vegalite {
-        m.insert("vegalite", Node::dquo(serde_json::Value::Object(vegalite.clone()).to_string()));
-    }
-    if let Some(highlight) = &spec.highlight {
-        m.plain("highlight", highlight);
-    }
-    if let Some(markdown) = &spec.markdown {
-        m.insert("markdown", Node::dquo(markdown.row_template.clone()));
-    }
-    if let Some(kpi) = &spec.kpi {
-        let mut out = Map::new();
-        if let Some(value) = &kpi.value {
-            out.plain("value", value);
+    match &spec.renderer {
+        VisRendererSpec::VegaLite { spec, highlight } => {
+            m.insert("vegalite", Node::dquo(serde_json::Value::Object(spec.clone()).to_string()));
+            if let Some(highlight) = highlight {
+                m.plain("highlight", highlight);
+            }
         }
-        if let Some(x) = &kpi.x {
-            out.plain("x", x);
+        VisRendererSpec::Markdown(template) => {
+            m.insert("markdown", Node::dquo(template.clone()));
         }
-        out.plain("delta", &kpi.delta.variant_name().unwrap_or("?").to_ascii_lowercase());
-        // The chart is a line unless the tag names another one
-        if kpi.chart != KpiChart::LINE {
-            out.plain("chart", &kpi.chart.variant_name().unwrap_or("?").to_ascii_lowercase());
+        VisRendererSpec::Kpi(kpi) => {
+            let mut out = Map::new();
+            if let Some(value) = &kpi.value {
+                out.plain("value", value);
+            }
+            if let Some(x) = &kpi.x {
+                out.plain("x", x);
+            }
+            out.plain("delta", &kpi.delta.variant_name().unwrap_or("?").to_ascii_lowercase());
+            // The chart is a line unless the tag names another one
+            if kpi.chart != KpiChart::LINE {
+                out.plain("chart", &kpi.chart.variant_name().unwrap_or("?").to_ascii_lowercase());
+            }
+            if let Some(base) = &kpi.base {
+                out.plain("base", base);
+            }
+            // A rise is good unless the tag says otherwise
+            if kpi.better != KpiBetter::UP {
+                out.plain("better", &kpi.better.variant_name().unwrap_or("?").to_ascii_lowercase());
+            }
+            if let Some(format) = &kpi.format {
+                out.quoted("format", format);
+            }
+            m.insert("kpi", out.into_node());
         }
-        if let Some(base) = &kpi.base {
-            out.plain("base", base);
-        }
-        // A rise is good unless the tag says otherwise
-        if kpi.better != KpiBetter::UP {
-            out.plain("better", &kpi.better.variant_name().unwrap_or("?").to_ascii_lowercase());
-        }
-        if let Some(format) = &kpi.format {
-            out.quoted("format", format);
-        }
-        m.insert("kpi", out.into_node());
+        VisRendererSpec::Table => {}
     }
     m.into_node()
 }

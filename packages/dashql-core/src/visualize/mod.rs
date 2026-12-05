@@ -13,13 +13,11 @@ mod suggest;
 mod vegalite_generator;
 
 pub(crate) use markdown::markdown_placeholders;
-pub use markdown::{
-    compile_markdown_spec, compile_markdown_template, compile_markdown_text, MarkdownDocument, MarkdownNode,
-};
+pub use markdown::{compile_markdown_template, compile_markdown_text, MarkdownDocument, MarkdownNode};
 pub use suggest::{suggest_vegalite_spec, ChartColumn};
 pub use vegalite_generator::generate_vegalite_spec;
 
-use crate::analyzer::{AnalyzedScript, KpiSpec, VisualizationSpec};
+use crate::analyzer::KpiSpec;
 use dashql_buffers::visualization::KpiSpecT;
 
 /// The KPI card of a `@vis kpi` tag
@@ -33,22 +31,6 @@ pub fn pack_kpi_spec(spec: &KpiSpec) -> KpiSpecT {
     out.better = spec.better;
     out.format = spec.format.clone();
     out
-}
-
-/// The renderer-specific packing of a visualization: the Vega-Lite JSON of `vegalite` and the document of `markdown`
-#[allow(clippy::type_complexity)]
-pub(crate) fn pack_visualization(
-    script: &AnalyzedScript,
-    spec: &VisualizationSpec,
-) -> (Option<String>, Option<Box<dashql_buffers::visualization::MarkdownSpecT>>) {
-    let renderer = spec.renderer.as_deref();
-    let vegalite =
-        (renderer == Some("vegalite")).then(|| generate_vegalite_spec(spec, script)).filter(|json| !json.is_empty());
-    let markdown = (renderer == Some("markdown"))
-        .then(|| compile_markdown_spec(spec))
-        .flatten()
-        .map(|doc| Box::new(doc.to_object()));
-    (vegalite, markdown)
 }
 
 #[cfg(test)]

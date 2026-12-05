@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::analyzer::analyze;
+use crate::analyzer::{AnalyzedScript, VisRendererSpec};
 use crate::catalog::Catalog;
 use dashql_buffers::analyzer::{AnalyzerErrorSeverity, AnalyzerErrorType};
 use dashql_parser::parser::{parse, ParsedScript};
@@ -53,12 +54,9 @@ fn accepts_a_board_placement_for_every_renderer() {
 
 #[test]
 fn compiles_renderer_specs() {
-    let analyzed = analyze_text("/* @vis table */ SELECT 1 AS value");
-    assert!(compile_markdown_spec(&analyzed.visualization_specs[0]).is_none());
-
     let analyzed = analyze_text("/* @vis markdown ## {{product}} */ SELECT 'item' AS product");
-    let spec = &analyzed.visualization_specs[0];
-    let markdown = compile_markdown_spec(spec).unwrap();
+    let VisRendererSpec::Markdown(template) = &analyzed.visualization_specs[0].renderer else { panic!("no markdown") };
+    let markdown = compile_markdown_template(template);
     assert_eq!(markdown.template, "## {{product}}");
     assert_eq!(markdown.fields, vec!["product"]);
     assert_eq!(markdown.document.children.len(), 1);

@@ -7,7 +7,6 @@
 //! reaches the document outside a field node. Adjacent text is merged into one text node, soft line breaks are text
 //! (`\n`).
 
-use crate::analyzer::types::VisualizationSpec;
 use dashql_buffers::visualization::{MarkdownNodeT, MarkdownNodeType, MarkdownSpecT};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 
@@ -359,11 +358,6 @@ pub fn compile_markdown_text(text: &str) -> MarkdownDocument {
         builder.event(event);
     }
     MarkdownDocument { template: String::new(), fields: Vec::new(), document: builder.finish() }
-}
-
-/// Compile the Markdown spec of a visualization, `None` if it has none
-pub fn compile_markdown_spec(spec: &VisualizationSpec) -> Option<MarkdownDocument> {
-    Some(compile_markdown_template(&spec.markdown.as_ref()?.row_template))
 }
 
 /// A string of a FlatBuffer object, empty strings are not set

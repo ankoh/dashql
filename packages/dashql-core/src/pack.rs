@@ -25,7 +25,6 @@ use dashql_buffers::parser::{
     ScannedScriptT, ScannerTokenType, ScannerTokensT, StatementT, StatementTargetT, StatementTargetType, StatementType,
     SymbolSpan, SymbolSpanT, TextSpanT,
 };
-use dashql_buffers::visualization::{DashboardSpecT, TableSpecT};
 use dashql_parser::keywords::Keyword;
 use dashql_parser::parser::context::resolve_text_span;
 use dashql_parser::parser::{ParsedScript, Statement};
@@ -706,22 +705,18 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
         .visualization_specs
         .iter()
         .map(|spec| {
-            let (vegalite_spec, markdown_spec) = crate::visualize::pack_visualization(script, spec);
+            // The packed spec of a visualization is its compiled visualization
+            let compiled = crate::compiler::compile_visualization(spec, script);
             build!(VisualizationSpecT {
                 ast_node_id: spec.ast_node_id,
-                ast_statement_id: spec.ast_statement_id.unwrap_or(PROTO_NULL_U32),
-                renderer: spec.renderer.clone(),
-                vegalite_spec,
-                markdown_spec,
-                dashboard: Some(Box::new(build!(DashboardSpecT {
-                    row: spec.dashboard.row,
-                    column: spec.dashboard.column,
-                    width: spec.dashboard.width,
-                    height: spec.dashboard.height,
-                }))),
-                table_spec: (spec.renderer.as_deref() == Some("table")).then(|| Box::new(TableSpecT::default())),
-                kpi_spec: spec.kpi.as_ref().map(|kpi| Box::new(crate::visualize::pack_kpi_spec(kpi))),
-                highlight_column: spec.highlight.clone(),
+                ast_statement_id: spec.statement_id,
+                renderer: compiled.renderer,
+                vegalite_spec: compiled.vegalite_spec,
+                markdown_spec: compiled.markdown_spec,
+                dashboard: compiled.dashboard,
+                table_spec: compiled.table_spec,
+                kpi_spec: compiled.kpi_spec,
+                highlight_column: compiled.highlight_column,
             })
         })
         .collect();

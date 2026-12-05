@@ -976,13 +976,6 @@ pub struct ParamTag {
     pub literal: Option<crate::sql_literal::SqlLiteral>,
 }
 
-/// A Markdown spec
-#[derive(Clone, Debug, Default)]
-pub struct MarkdownSpec {
-    /// The row template of the `@vis markdown` tag
-    pub row_template: String,
-}
-
 /// A KPI card, the args of the `@vis kpi` tag. The value of the last row is the figure, the rows are the chart
 /// behind it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1003,24 +996,41 @@ pub struct KpiSpec {
     pub format: Option<String>,
 }
 
+/// The renderer of a visualization with its spec, by the kind of the `@vis` tag
+#[derive(Clone, Debug)]
+pub enum VisRendererSpec {
+    /// `@vis vegalite`: the Vega-Lite spec, a JSON object without `data`, and the boolean column of its emphasis, its
+    /// `highlight` arg: the series or the bars of the rows where it is true keep their colors, the others turn gray
+    VegaLite { spec: serde_json::Map<String, serde_json::Value>, highlight: Option<String> },
+    /// `@vis markdown`: the row template, not empty
+    Markdown(String),
+    /// `@vis kpi`: the KPI card
+    Kpi(KpiSpec),
+    /// `@vis table`: the result table
+    Table,
+}
+
+impl VisRendererSpec {
+    /// The kind of the `@vis` tag, one of `RENDERERS`
+    pub fn name(&self) -> &'static str {
+        match self {
+            VisRendererSpec::VegaLite { .. } => "vegalite",
+            VisRendererSpec::Markdown(_) => "markdown",
+            VisRendererSpec::Kpi(_) => "kpi",
+            VisRendererSpec::Table => "table",
+        }
+    }
+}
+
 /// A visualization specification, built from the `@vis` tags of a query
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct VisualizationSpec {
     /// The AST node id of the visualized query
     pub ast_node_id: u32,
-    /// The AST statement id
-    pub ast_statement_id: Option<u32>,
-    /// The renderer named by the `@vis` tag (`vegalite`, `markdown`, `kpi` or `table`)
-    pub renderer: Option<String>,
+    /// The statement of the visualized query
+    pub statement_id: u32,
+    /// The renderer named by the `@vis` tag and its spec
+    pub renderer: VisRendererSpec,
     /// The dashboard grid placement
     pub dashboard: DashboardSpec,
-    /// The Markdown spec, present if the renderer is `markdown`
-    pub markdown: Option<MarkdownSpec>,
-    /// The Vega-Lite spec of a `@vis vegalite` tag, a JSON object without `data`
-    pub vegalite: Option<serde_json::Map<String, serde_json::Value>>,
-    /// The boolean column of the emphasis of a `@vis vegalite` chart, its `highlight` arg: the series or the bars of the
-    /// rows where it is true keep their colors, the others turn gray
-    pub highlight: Option<String>,
-    /// The KPI card, present if the renderer is `kpi`
-    pub kpi: Option<KpiSpec>,
 }

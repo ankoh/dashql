@@ -1,6 +1,6 @@
 //! The Vega-Lite JSON of a `@vis vegalite` tag: the spec of the tag with the query as data.
 
-use crate::analyzer::{AnalyzedScript, VisualizationSpec};
+use crate::analyzer::{AnalyzedScript, VisRendererSpec, VisualizationSpec};
 use serde_json::{Map, Value};
 
 /// Generate the pretty-printed Vega-Lite spec of a visualization
@@ -12,7 +12,7 @@ pub fn generate_vegalite_spec(spec: &VisualizationSpec, script: &AnalyzedScript)
     let sql = parsed.nodes.get(spec.ast_node_id as usize).map_or("", |node| parsed.node_text(node));
     data.insert("$sql".to_string(), Value::from(sql));
     root.insert("data".to_string(), Value::Object(data));
-    if let Some(vegalite) = &spec.vegalite {
+    if let VisRendererSpec::VegaLite { spec: vegalite, .. } = &spec.renderer {
         root.extend(vegalite.iter().map(|(k, v)| (k.clone(), v.clone())));
     }
     // A map of JSON values with string keys always serializes
