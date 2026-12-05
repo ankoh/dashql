@@ -8,6 +8,7 @@ pub mod analyzer;
 pub mod completion;
 pub mod dataflow;
 pub mod diff;
+pub mod edits;
 pub mod parser;
 pub mod planner;
 pub mod query_profile;

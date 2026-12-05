@@ -1,0 +1,227 @@
+edits-snapshots:
+
+  - name: change_the_renderer
+    catalog: |
+      create table orders (region text, amount int);
+    input: |
+      /* @vis table */
+      select region, sum(amount) as total from orders group by region
+    expected:
+      text: |-
+        /* @vis table */
+        select region, sum(amount) as total from orders group by region
+      statements:
+        - {type: SELECT, text: "select reg.. by region"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+      visualizations:
+        - statement-id: 0
+          source: "select reg.. by region"
+          renderer: table
+          dashboard:
+            width: 6
+            height: 6
+    steps:
+      - replace: "@vis table"
+        with: "@vis vegalite {\"mark\": \"bar\", \"encoding\": {\"x\": {\"field\": \"region\"}, \"y\": {\"field\": \"total\"}}}"
+        expected:
+          text: |-
+            /* @vis vegalite {"mark": "bar", "encoding": {"x": {"field": "region"}, "y": {"field": "total"}}} */
+            select region, sum(amount) as total from orders group by region
+          statements:
+            - {type: SELECT, text: "select reg.. by region"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+            - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+          visualizations:
+            - statement-id: 0
+              source: "select reg.. by region"
+              renderer: vegalite
+              dashboard:
+                width: 6
+                height: 6
+              vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"region\"},\"y\":{\"field\":\"total\"}}}"
+      - replace: "\"bar\""
+        with: "\"line\""
+        expected:
+          text: |-
+            /* @vis vegalite {"mark": "line", "encoding": {"x": {"field": "region"}, "y": {"field": "total"}}} */
+            select region, sum(amount) as total from orders group by region
+          statements:
+            - {type: SELECT, text: "select reg.. by region"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+            - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+          visualizations:
+            - statement-id: 0
+              source: "select reg.. by region"
+              renderer: vegalite
+              dashboard:
+                width: 6
+                height: 6
+              vegalite: "{\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"region\"},\"y\":{\"field\":\"total\"}}}"
+
+  - name: type_a_vis_tag
+    catalog: |
+      create table orders (region text, amount int);
+    input: |
+      /*  */
+      select region from orders
+    expected:
+      text: |-
+        /*  */
+        select region from orders
+      statements:
+        - {type: SELECT, text: "select reg..rom orders"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+    steps:
+      - type: "@v"
+        at: {after: "/* "}
+        complete: 3
+        expected:
+          text: |-
+            /* @v */
+            select region from orders
+          statements:
+            - {type: SELECT, text: "select reg..rom orders"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+          caption:
+            statement-id: 0
+            title: '@v'
+          completions:
+            limit: 3
+            no-target: 1
+            strategy: DEFAULT
+            entries: [vis]
+      - type: "is table"
+        expected:
+          text: |-
+            /* @vis table */
+            select region from orders
+          statements:
+            - {type: SELECT, text: "select reg..rom orders"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "region"}
+          visualizations:
+            - statement-id: 0
+              source: "select reg..rom orders"
+              renderer: table
+              dashboard:
+                width: 6
+                height: 6
+
+  - name: change_a_param_value
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      /* @param :min = 10 */
+      select id from orders where amount > :min
+    expected:
+      text: |-
+        /* @param :min = 10 */
+        select id from orders where amount > :min
+      statements:
+        - {type: SELECT, text: "select id ..unt > :min"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+      parameters:
+        - {kind: scalar, name: min, text: ":min"}
+      param-values:
+        - {name: min, value: "10", statement-id: 0}
+    steps:
+      - replace: "= 10"
+        with: "= 250"
+        expected:
+          text: |-
+            /* @param :min = 250 */
+            select id from orders where amount > :min
+          statements:
+            - {type: SELECT, text: "select id ..unt > :min"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+          parameters:
+            - {kind: scalar, name: min, text: ":min"}
+          param-values:
+            - {name: min, value: "250", statement-id: 0}
+      - replace: ":min = 250"
+        with: ":limit = 250"
+        expected:
+          text: |-
+            /* @param :limit = 250 */
+            select id from orders where amount > :min
+          statements:
+            - {type: SELECT, text: "select id ..unt > :min"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+          parameters:
+            - {kind: scalar, name: min, text: ":min"}
+          param-values:
+            - {name: limit, value: "250", statement-id: 0}
+      - replace: "> :min"
+        with: "> :limit"
+        expected:
+          text: |-
+            /* @param :limit = 250 */
+            select id from orders where amount > :limit
+          statements:
+            - {type: SELECT, text: "select id ..t > :limit"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+          parameters:
+            - {kind: scalar, name: limit, text: ":limit"}
+          param-values:
+            - {name: limit, value: "250", statement-id: 0}
+
+  - name: remove_a_vis_tag
+    input: |
+      /* @vis table */
+      select 1
+    expected:
+      text: |-
+        /* @vis table */
+        select 1
+      statements:
+        - {type: SELECT, text: "select 1"}
+      visualizations:
+        - statement-id: 0
+          source: "select 1"
+          renderer: table
+          dashboard:
+            width: 6
+            height: 6
+    steps:
+      - delete: "/* @vis table */\n"
+        expected:
+          text: select 1
+          statements:
+            - {type: SELECT, text: "select 1"}

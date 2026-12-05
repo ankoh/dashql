@@ -1,0 +1,199 @@
+edits-snapshots:
+
+  - name: rename_a_declared_table
+    input: |
+      create table sales (id int, amount int);
+      select amount from sales;
+    expected:
+      text: |-
+        create table sales (id int, amount int);
+        select amount from sales;
+      statements:
+        - {type: CREATE_TABLE, text: "create tab..ount int);"}
+        - {type: SELECT, text: "select amo..rom sales;"}
+      tables:
+        - catalog-id: "256.65536.1:0"
+          name: sales
+          text: "create tab..mount int)"
+          columns:
+            - {catalog-id: "256.65536.1:0.0", name: id, text: "id int"}
+            - {catalog-id: "256.65536.1:0.1", name: amount, text: "amount int"}
+      table-refs:
+        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
+      column-refs:
+        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.1", source: "sales", statement-id: 1, text: "amount"}
+    steps:
+      - replace: "table sales"
+        with: "table revenue"
+        expected:
+          text: |-
+            create table revenue (id int, amount int);
+            select amount from sales;
+          statements:
+            - {type: CREATE_TABLE, text: "create tab..ount int);"}
+            - {type: SELECT, text: "select amo..rom sales;"}
+          tables:
+            - catalog-id: "256.65536.1:1"
+              name: revenue
+              text: "create tab..mount int)"
+              columns:
+                - {catalog-id: "256.65536.1:1.0", name: id, text: "id int"}
+                - {catalog-id: "256.65536.1:1.1", name: amount, text: "amount int"}
+          table-refs:
+            - {type: name/unresolved, statement-id: 1, text: "sales"}
+          column-refs:
+            - {id: 0, type: colref/unresolved, statement-id: 1, text: "amount"}
+      - replace: "from sales"
+        with: "from revenue"
+        expected:
+          text: |-
+            create table revenue (id int, amount int);
+            select amount from revenue;
+          statements:
+            - {type: CREATE_TABLE, text: "create tab..ount int);"}
+            - {type: SELECT, text: "select amo..m revenue;"}
+          tables:
+            - catalog-id: "256.65536.1:1"
+              name: revenue
+              text: "create tab..mount int)"
+              columns:
+                - {catalog-id: "256.65536.1:1.0", name: id, text: "id int"}
+                - {catalog-id: "256.65536.1:1.1", name: amount, text: "amount int"}
+          table-refs:
+            - {type: name/internal, catalog-id: "256.65536.1:1", statement-id: 1, text: "revenue"}
+          column-refs:
+            - {id: 0, type: colref/internal, catalog: "256.65536.1:1.1", source: "revenue", statement-id: 1, text: "amount"}
+
+  - name: rename_all_occurrences
+    input: |
+      create table sales (id int, amount int);
+      select amount from sales;
+      select s.id from sales s;
+    expected:
+      text: |-
+        create table sales (id int, amount int);
+        select amount from sales;
+        select s.id from sales s;
+      statements:
+        - {type: CREATE_TABLE, text: "create tab..ount int);"}
+        - {type: SELECT, text: "select amo..rom sales;"}
+        - {type: SELECT, text: "select s.i..m sales s;"}
+      tables:
+        - catalog-id: "256.65536.1:0"
+          name: sales
+          text: "create tab..mount int)"
+          columns:
+            - {catalog-id: "256.65536.1:0.0", name: id, text: "id int"}
+            - {catalog-id: "256.65536.1:0.1", name: amount, text: "amount int"}
+      table-refs:
+        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
+        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 2, text: "sales s"}
+      column-refs:
+        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.1", source: "sales", statement-id: 1, text: "amount"}
+        - {id: 1, type: colref/internal, catalog: "256.65536.1:0.0", source: "sales s", statement-id: 2, text: "s.id"}
+    steps:
+      - replace: "sales"
+        with: "revenue"
+        all: true
+        expected:
+          text: |-
+            create table revenue (id int, amount int);
+            select amount from revenue;
+            select s.id from revenue s;
+          statements:
+            - {type: CREATE_TABLE, text: "create tab..ount int);"}
+            - {type: SELECT, text: "select amo..m revenue;"}
+            - {type: SELECT, text: "select s.i..revenue s;"}
+          tables:
+            - catalog-id: "256.65536.1:1"
+              name: revenue
+              text: "create tab..mount int)"
+              columns:
+                - {catalog-id: "256.65536.1:1.0", name: id, text: "id int"}
+                - {catalog-id: "256.65536.1:1.1", name: amount, text: "amount int"}
+          table-refs:
+            - {type: name/internal, catalog-id: "256.65536.1:1", statement-id: 1, text: "revenue"}
+            - {type: name/internal, catalog-id: "256.65536.1:1", statement-id: 2, text: "revenue s"}
+          column-refs:
+            - {id: 0, type: colref/internal, catalog: "256.65536.1:1.1", source: "revenue", statement-id: 1, text: "amount"}
+            - {id: 1, type: colref/internal, catalog: "256.65536.1:1.0", source: "revenue s", statement-id: 2, text: "s.id"}
+
+  - name: completion_after_renaming_a_published_table
+    input: |
+      create table items_old (id int)
+    expected:
+      text: create table items_old (id int)
+      statements:
+        - {type: CREATE_TABLE, text: "create tab..d (id int)"}
+      tables:
+        - catalog-id: "256.65536.1:0"
+          name: items_old
+          text: "create tab..d (id int)"
+          columns:
+            - {catalog-id: "256.65536.1:0.0", name: id, text: "id int"}
+    steps:
+      - replace: "items_old (id int)"
+        with: "items_new (id int); select * from items_"
+        complete: 10
+        expected:
+          text: create table items_new (id int); select * from items_
+          statements:
+            - {type: CREATE_TABLE, text: "create tab.. (id int);"}
+            - {type: SELECT, text: "select * f..rom items_"}
+          tables:
+            - catalog-id: "256.65536.1:1"
+              name: items_new
+              text: "create tab..w (id int)"
+              columns:
+                - {catalog-id: "256.65536.1:1.0", name: id, text: "id int"}
+          table-refs:
+            - {type: name/unresolved, statement-id: 1, text: "items_"}
+          completions:
+            limit: 10
+            text: "items_"
+            strategy: TABLE_REF
+            symbol: NAME
+            relative: END_OF_SYMBOL
+            entries: [items_new,items_,where,group,order,by,cast,like,limit,offset]
+
+  - name: rename_a_column_ref
+    catalog: |
+      create table customers (id int, name text);
+    input: |
+      select name from customers
+    expected:
+      text: select name from customers
+      statements:
+        - {type: SELECT, text: "select nam.. customers"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers", text: "name"}
+    steps:
+      - replace: "name"
+        with: "nam"
+        complete: 3
+        expected:
+          text: select nam from customers
+          statements:
+            - {type: SELECT, text: "select nam.. customers"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers"}
+          column-refs:
+            - {id: 0, type: colref/unresolved, text: "nam"}
+          completions:
+            limit: 3
+            text: "nam"
+            strategy: COLUMN_REF
+            symbol: NAME
+            relative: END_OF_SYMBOL
+            entries: [name,nam,name]
+      - type: "e"
+        expected:
+          text: select name from customers
+          statements:
+            - {type: SELECT, text: "select nam.. customers"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers", text: "name"}

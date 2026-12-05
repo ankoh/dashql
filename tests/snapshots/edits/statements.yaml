@@ -1,0 +1,207 @@
+edits-snapshots:
+
+  - name: delete_a_statement
+    catalog: |
+      create table orders (id int, amount int);
+      create table customers (id int, name text);
+    input: |
+      select id from orders;
+      select name from customers;
+      select amount from orders;
+    expected:
+      text: |-
+        select id from orders;
+        select name from customers;
+        select amount from orders;
+      statements:
+        - {type: SELECT, text: "select id ..om orders;"}
+        - {type: SELECT, text: "select nam..customers;"}
+        - {type: SELECT, text: "select amo..om orders;"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders"}
+        - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 1, text: "customers"}
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 0, text: "id"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customers", statement-id: 1, text: "name"}
+        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", statement-id: 2, text: "amount"}
+    steps:
+      - delete: "select name from customers;\n"
+        expected:
+          text: |-
+            select id from orders;
+            select amount from orders;
+          statements:
+            - {type: SELECT, text: "select id ..om orders;"}
+            - {type: SELECT, text: "select amo..om orders;"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders"}
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 0, text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", statement-id: 1, text: "amount"}
+
+  - name: paste_a_block
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders;
+      select total from big_orders;
+    expected:
+      text: |-
+        select id from orders;
+        select total from big_orders;
+      statements:
+        - {type: SELECT, text: "select id ..om orders;"}
+        - {type: SELECT, text: "select tot..ig_orders;"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders"}
+        - {type: name/unresolved, statement-id: 1, text: "big_orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 0, text: "id"}
+        - {id: 1, type: colref/unresolved, statement-id: 1, text: "total"}
+    steps:
+      - insert: |
+          create table big_orders as select id, amount as total from orders where amount > 100;
+          select count(*) from big_orders;
+        at: {before: "select total"}
+        expected:
+          text: |-
+            select id from orders;
+            create table big_orders as select id, amount as total from orders where amount > 100;
+            select count(*) from big_orders;
+            select total from big_orders;
+          statements:
+            - {type: SELECT, text: "select id ..om orders;"}
+            - {type: CREATE_TABLE_AS, text: "create tab..unt > 100;"}
+            - {type: SELECT, text: "select cou..ig_orders;"}
+            - {type: SELECT, text: "select tot..ig_orders;"}
+          tables:
+            - catalog-id: "256.65536.2:0"
+              name: big_orders
+              text: "create tab..ount > 100"
+              columns:
+                - {catalog-id: "256.65536.2:0.0", name: id}
+                - {catalog-id: "256.65536.2:0.1", name: total}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders"}
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "orders"}
+            - {type: name/internal, catalog-id: "256.65536.2:0", statement-id: 2, text: "big_orders"}
+            - {type: name/internal, catalog-id: "256.65536.2:0", statement-id: 3, text: "big_orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 0, text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 1, text: "id"}
+            - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", statement-id: 1, text: "amount"}
+            - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", statement-id: 1, text: "amount"}
+            - {id: 4, type: colref/internal, catalog: "256.65536.2:0.1", source: "big_orders", statement-id: 3, text: "total"}
+
+  - name: edit_one_of_several
+    catalog: |
+      create table orders (id int, customer_id int, amount int);
+      create table customers (id int, name text);
+    input: |
+      select o.amount from orders o where o.amount > 10;
+      select c.name from customers c;
+      select c.name, o.amount from customers c join orders o on o.customer_id = c.id;
+    expected:
+      text: |-
+        select o.amount from orders o where o.amount > 10;
+        select c.name from customers c;
+        select c.name, o.amount from customers c join orders o on o.customer_id = c.id;
+      statements:
+        - {type: SELECT, text: "select o.a..ount > 10;"}
+        - {type: SELECT, text: "select c.n..stomers c;"}
+        - {type: SELECT, text: "select c.n..id = c.id;"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders o"}
+        - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 1, text: "customers c"}
+        - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 2, text: "customers c"}
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "orders o"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 0, text: "o.amount"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 0, text: "o.amount"}
+        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customers c", statement-id: 1, text: "c.name"}
+        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customers c", statement-id: 2, text: "c.name"}
+        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 2, text: "o.amount"}
+        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders o", statement-id: 2, text: "o.customer_id"}
+        - {id: 6, type: colref/catalog, catalog: "256.65536.1:1.0", source: "customers c", statement-id: 2, text: "c.id"}
+    steps:
+      - replace: "o.amount > 10"
+        with: "o.amount > 10 and o.missing = 1"
+        expected:
+          text: |-
+            select o.amount from orders o where o.amount > 10 and o.missing = 1;
+            select c.name from customers c;
+            select c.name, o.amount from customers c join orders o on o.customer_id = c.id;
+          statements:
+            - {type: SELECT, text: "select o.a..ssing = 1;"}
+            - {type: SELECT, text: "select c.n..stomers c;"}
+            - {type: SELECT, text: "select c.n..id = c.id;"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders o"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 1, text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 2, text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "orders o"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 0, text: "o.amount"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 0, text: "o.amount"}
+            - {id: 2, type: colref/unresolved, statement-id: 0, text: "o.missing"}
+            - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customers c", statement-id: 1, text: "c.name"}
+            - {id: 4, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customers c", statement-id: 2, text: "c.name"}
+            - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 2, text: "o.amount"}
+            - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders o", statement-id: 2, text: "o.customer_id"}
+            - {id: 7, type: colref/catalog, catalog: "256.65536.1:1.0", source: "customers c", statement-id: 2, text: "c.id"}
+      - replace: " and o.missing = 1"
+        with: ""
+        expected:
+          text: |-
+            select o.amount from orders o where o.amount > 10;
+            select c.name from customers c;
+            select c.name, o.amount from customers c join orders o on o.customer_id = c.id;
+          statements:
+            - {type: SELECT, text: "select o.a..ount > 10;"}
+            - {type: SELECT, text: "select c.n..stomers c;"}
+            - {type: SELECT, text: "select c.n..id = c.id;"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders o"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 1, text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 2, text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "orders o"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 0, text: "o.amount"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 0, text: "o.amount"}
+            - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customers c", statement-id: 1, text: "c.name"}
+            - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customers c", statement-id: 2, text: "c.name"}
+            - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders o", statement-id: 2, text: "o.amount"}
+            - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders o", statement-id: 2, text: "o.customer_id"}
+            - {id: 6, type: colref/catalog, catalog: "256.65536.1:1.0", source: "customers c", statement-id: 2, text: "c.id"}
+
+  - name: type_a_statement_at_the_start
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders;
+    expected:
+      text: select id from orders;
+      statements:
+        - {type: SELECT, text: "select id ..om orders;"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+    steps:
+      - type: "select amount from orders;\n"
+        at: start
+        expected:
+          text: |-
+            select amount from orders;
+            select id from orders;
+          statements:
+            - {type: SELECT, text: "select amo..om orders;"}
+            - {type: SELECT, text: "select id ..om orders;"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders"}
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", statement-id: 0, text: "amount"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 1, text: "id"}

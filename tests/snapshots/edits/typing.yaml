@@ -1,0 +1,300 @@
+edits-snapshots:
+
+  - name: typing_a_query
+    catalog: |
+      create table customers (id int, name text, region text);
+      create table orders (id int, customer_id int, amount int);
+    input: ""
+    expected:
+      text: ''
+    steps:
+      - type: "select * from cu"
+        complete: 3
+        expected:
+          text: select * from cu
+          statements:
+            - {type: SELECT, text: "select * from cu"}
+          table-refs:
+            - {type: name/unresolved, text: "cu"}
+          completions:
+            limit: 3
+            text: "cu"
+            strategy: TABLE_REF
+            symbol: NAME
+            relative: END_OF_SYMBOL
+            entries: [customers,cube,current]
+      - type: "stomers c where c."
+        complete: 5
+        expected:
+          text: select * from customers c where c.
+          statements:
+            - {type: SELECT, text: "select * f..c where c."}
+          parser-errors:
+            - {message: name has a trailing dot, text: "."}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+          column-refs:
+            - {id: 0, type: colref/unresolved, text: "c."}
+          completions:
+            limit: 5
+            text: "."
+            strategy: COLUMN_REF
+            dot: 1
+            symbol: OBJECT_EXT_TRAILING_DOT
+            relative: END_OF_SYMBOL
+            entries: [id,name,region]
+      - type: "re"
+        complete: 3
+        expected:
+          text: select * from customers c where c.re
+          statements:
+            - {type: SELECT, text: "select * f..where c.re"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+          column-refs:
+            - {id: 0, type: colref/unresolved, text: "c.re"}
+          completions:
+            limit: 3
+            text: "re"
+            strategy: COLUMN_REF
+            dot: 1
+            symbol: NAME
+            relative: END_OF_SYMBOL
+            entries: [region]
+      - type: "gion = 'emea'"
+        expected:
+          text: select * from customers c where c.region = 'emea'
+          statements:
+            - {type: SELECT, text: "select * f..n = 'emea'"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "customers c", text: "c.region"}
+
+  - name: typing_into_a_query
+    catalog: |
+      create table customers (id int, name text, region text);
+      create table orders (id int, customer_id int, amount int);
+    input: |
+      select c.name from customers c
+    expected:
+      text: select c.name from customers c
+      statements:
+        - {type: SELECT, text: "select c.n..ustomers c"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers c", text: "c.name"}
+    steps:
+      - type: ", ord"
+        at: end
+        complete: 3
+        expected:
+          text: 'select c.name from customers c, ord'
+          statements:
+            - {type: SELECT, text: "select c.n..ers c, ord"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+            - {type: name/unresolved, text: "ord"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers c", text: "c.name"}
+          completions:
+            limit: 3
+            text: "ord"
+            strategy: TABLE_REF
+            symbol: NAME
+            relative: END_OF_SYMBOL
+            entries: [orders,ordinality,ord]
+      - type: "ers o"
+        expected:
+          text: 'select c.name from customers c, orders o'
+          statements:
+            - {type: SELECT, text: "select c.n.., orders o"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", text: "orders o"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers c", text: "c.name"}
+      - type: ", o."
+        at: {after: "c.name"}
+        complete: 5
+        expected:
+          text: 'select c.name, o. from customers c, orders o'
+          statements:
+            - {type: SELECT, text: "select c.n.., orders o"}
+          parser-errors:
+            - {message: name has a trailing dot, text: "."}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", text: "orders o"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers c", text: "c.name"}
+            - {id: 1, type: colref/unresolved, text: "o."}
+          completions:
+            limit: 5
+            text: "."
+            strategy: COLUMN_REF
+            dot: 1
+            symbol: OBJECT_EXT_TRAILING_DOT
+            relative: END_OF_SYMBOL
+            entries: [amount,customer_id,id]
+      - type: "amount"
+        expected:
+          text: 'select c.name, o.amount from customers c, orders o'
+          statements:
+            - {type: SELECT, text: "select c.n.., orders o"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", text: "orders o"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers c", text: "c.name"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.2", source: "orders o", text: "o.amount"}
+      - type: " where c.region = 'emea'"
+        at: end
+        expected:
+          text: 'select c.name, o.amount from customers c, orders o where c.region = ''emea'''
+          statements:
+            - {type: SELECT, text: "select c.n..n = 'emea'"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", text: "orders o"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers c", text: "c.name"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.2", source: "orders o", text: "o.amount"}
+            - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "customers c", text: "c.region"}
+      - cursor: {after: "c.reg"}
+        complete: 3
+        expected:
+          text: 'select c.name, o.amount from customers c, orders o where c.region = ''emea'''
+          statements:
+            - {type: SELECT, text: "select c.n..n = 'emea'"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers c"}
+            - {type: name/catalog, catalog-id: "256.65536.1:1", text: "orders o"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers c", text: "c.name"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.2", source: "orders o", text: "o.amount"}
+            - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "customers c", text: "c.region"}
+          completions:
+            limit: 3
+            text: "region"
+            strategy: COLUMN_REF
+            dot: 1
+            symbol: NAME
+            relative: MID_OF_SYMBOL
+            entries: [region]
+
+  - name: typing_keywords
+    input: ""
+    expected:
+      text: ''
+    steps:
+      - type: "sel"
+        complete: 3
+        expected:
+          text: sel
+          parser-errors:
+            - {message: 'syntax error, unexpected name "sel"', text: "sel"}
+          completions:
+            limit: 3
+            text: "sel"
+            strategy: DEFAULT
+            entries: [select,set,with]
+      - type: "ect 1 "
+        complete: 5
+        expected:
+          text: "select 1 "
+          statements:
+            - {type: SELECT, text: "select 1"}
+          completions:
+            limit: 5
+            text: "1"
+            strategy: DEFAULT
+            symbol: OBJECT_SQL_SELECT
+            relative: AFTER_SYMBOL
+            entries: [from,where,and,group,order]
+
+  - name: typing_a_cte_name_before_a_long_suffix
+    input: |
+      with  as (
+          select
+            *,
+            date_trunc('hour', event_timestamp) ts_hour
+          from uip_iceberg.cdp_usage_prod_events.hyperdb_queries
+          where tenant = 'a360/prod/1e51a99248ee43beb982c09ea3ed8786'
+          and event_timestamp >= current_timestamp - interval '30' day
+      ), windowed as (
+        select
+          *,
+          ts_hour,
+          row_number() over (partition by tenant order by processed_rows desc) as rnk_processed_rows
+        from d
+      )
+      select *
+      from windowed
+      where rnk_processed_rows < 10
+    expected:
+      text: |-
+        with  as (
+            select
+              *,
+              date_trunc('hour', event_timestamp) ts_hour
+            from uip_iceberg.cdp_usage_prod_events.hyperdb_queries
+            where tenant = 'a360/prod/1e51a99248ee43beb982c09ea3ed8786'
+            and event_timestamp >= current_timestamp - interval '30' day
+        ), windowed as (
+          select
+            *,
+            ts_hour,
+            row_number() over (partition by tenant order by processed_rows desc) as rnk_processed_rows
+          from d
+        )
+        select *
+        from windowed
+        where rnk_processed_rows < 10
+      parser-errors:
+        - {message: 'syntax error, unexpected keyword AS, expected a name or RECURSIVE', text: "as", hint: 'AS is a reserved keyword, write "as" to use it as a name'}
+    steps:
+      - type: "q"
+        at: {after: "with "}
+        complete: 3
+        expected:
+          text: |-
+            with q as (
+                select
+                  *,
+                  date_trunc('hour', event_timestamp) ts_hour
+                from uip_iceberg.cdp_usage_prod_events.hyperdb_queries
+                where tenant = 'a360/prod/1e51a99248ee43beb982c09ea3ed8786'
+                and event_timestamp >= current_timestamp - interval '30' day
+            ), windowed as (
+              select
+                *,
+                ts_hour,
+                row_number() over (partition by tenant order by processed_rows desc) as rnk_processed_rows
+              from d
+            )
+            select *
+            from windowed
+            where rnk_processed_rows < 10
+          statements:
+            - {type: SELECT, text: "with q as .._rows < 10"}
+          table-refs:
+            - {type: name/unresolved, text: "uip_iceber..db_queries"}
+            - {type: name/unresolved, text: "d"}
+            - {type: name/cte, text: "windowed"}
+          column-refs:
+            - {id: 0, type: colref/unresolved, text: "event_timestamp"}
+            - {id: 1, type: colref/unresolved, text: "tenant"}
+            - {id: 2, type: colref/unresolved, text: "event_timestamp"}
+            - {id: 3, type: colref/unresolved, text: "ts_hour"}
+            - {id: 4, type: colref/unresolved, text: "tenant"}
+            - {id: 5, type: colref/unresolved, text: "processed_rows"}
+            - {id: 6, type: colref/local, scope: 1, column: 1, source: "windowed", text: "rnk_processed_rows"}
+          completions:
+            limit: 3
+            text: "q"
+            strategy: DEFAULT
+            symbol: NAME
+            relative: END_OF_SYMBOL
+            entries: [q,quote,quotes]

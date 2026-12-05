@@ -1,0 +1,162 @@
+edits-snapshots:
+
+  - name: delete_and_retype_a_keyword
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders where amount > 10
+    expected:
+      text: select id from orders where amount > 10
+      statements:
+        - {type: SELECT, text: "select id ..mount > 10"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+    steps:
+      - delete: "where "
+        expected:
+          text: select id from orders amount > 10
+          parser-errors:
+            - {message: 'syntax error, unexpected ">"', text: ">"}
+          column-refs:
+            - {id: 0, type: colref/unresolved, text: "id"}
+      - type: "where "
+        at: {before: "amount"}
+        expected:
+          text: select id from orders where amount > 10
+          statements:
+            - {type: SELECT, text: "select id ..mount > 10"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+
+  - name: unbalanced_parenthesis
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders where amount > 10
+    expected:
+      text: select id from orders where amount > 10
+      statements:
+        - {type: SELECT, text: "select id ..mount > 10"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+    steps:
+      - insert: "("
+        at: {before: "amount"}
+        expected:
+          text: select id from orders where (amount > 10
+          parser-errors:
+            - {message: 'syntax error, unexpected end of input', text: "", hint: a ")" may be missing at the end}
+          column-refs:
+            - {id: 0, type: colref/unresolved, text: "id"}
+      - insert: " or id = 1)"
+        at: end
+        expected:
+          text: select id from orders where (amount > 10 or id = 1)
+          statements:
+            - {type: SELECT, text: "select id ..or id = 1)"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+            - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
+
+  - name: unterminated_string
+    catalog: |
+      create table customers (id int, region text);
+    input: |
+      select id from customers where region = 'emea'
+    expected:
+      text: select id from customers where region = 'emea'
+      statements:
+        - {type: SELECT, text: "select id ..n = 'emea'"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "customers", text: "id"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers", text: "region"}
+    steps:
+      - replace: "'emea'"
+        with: "'emea"
+        expected:
+          text: select id from customers where region = 'emea
+          statements:
+            - {type: SELECT, text: "select id ..on = 'emea"}
+          scanner-errors:
+            - {message: unterminated quoted string, text: "'emea"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "customers", text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers", text: "region"}
+      - type: "'"
+        at: end
+        expected:
+          text: select id from customers where region = 'emea'
+          statements:
+            - {type: SELECT, text: "select id ..n = 'emea'"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "customers"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "customers", text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "customers", text: "region"}
+
+  - name: error_in_one_statement
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders;
+      select amount from orders;
+    expected:
+      text: |-
+        select id from orders;
+        select amount from orders;
+      statements:
+        - {type: SELECT, text: "select id ..om orders;"}
+        - {type: SELECT, text: "select amo..om orders;"}
+      table-refs:
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders"}
+        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "orders"}
+      column-refs:
+        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 0, text: "id"}
+        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", statement-id: 1, text: "amount"}
+    steps:
+      - replace: "select id from"
+        with: "select id frm"
+        expected:
+          text: |-
+            select id frm orders;
+            select amount from orders;
+          statements:
+            - {type: SELECT, text: "select amo..om orders;"}
+          parser-errors:
+            - {message: 'syntax error, unexpected name "orders"', text: "orders", hint: did you mean ORDER?}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/unresolved, text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
+      - replace: "frm"
+        with: "from"
+        expected:
+          text: |-
+            select id from orders;
+            select amount from orders;
+          statements:
+            - {type: SELECT, text: "select id ..om orders;"}
+            - {type: SELECT, text: "select amo..om orders;"}
+          table-refs:
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "orders"}
+            - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "orders"}
+          column-refs:
+            - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", statement-id: 0, text: "id"}
+            - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", statement-id: 1, text: "amount"}

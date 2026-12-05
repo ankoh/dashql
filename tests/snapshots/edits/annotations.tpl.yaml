@@ -1,0 +1,49 @@
+edits-snapshots:
+  # Changing the renderer of a @vis tag
+  - name: change_the_renderer
+    catalog: |
+      create table orders (region text, amount int);
+    input: |
+      /* @vis table */
+      select region, sum(amount) as total from orders group by region
+    steps:
+      - replace: "@vis table"
+        with: "@vis vegalite {\"mark\": \"bar\", \"encoding\": {\"x\": {\"field\": \"region\"}, \"y\": {\"field\": \"total\"}}}"
+      - replace: "\"bar\""
+        with: "\"line\""
+
+  # Typing a @vis tag into a comment, the tag name completes
+  - name: type_a_vis_tag
+    catalog: |
+      create table orders (region text, amount int);
+    input: |
+      /*  */
+      select region from orders
+    steps:
+      - type: "@v"
+        at: {after: "/* "}
+        complete: 3
+      - type: "is table"
+
+  # The value of a @param tag, the parameter of the query follows it
+  - name: change_a_param_value
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      /* @param :min = 10 */
+      select id from orders where amount > :min
+    steps:
+      - replace: "= 10"
+        with: "= 250"
+      - replace: ":min = 250"
+        with: ":limit = 250"
+      - replace: "> :min"
+        with: "> :limit"
+
+  # Removing the comment of a @vis tag leaves the query without a renderer
+  - name: remove_a_vis_tag
+    input: |
+      /* @vis table */
+      select 1
+    steps:
+      - delete: "/* @vis table */\n"

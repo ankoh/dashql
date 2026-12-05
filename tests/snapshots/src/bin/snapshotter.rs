@@ -1,13 +1,14 @@
 //! Regenerates the snapshot files `tests/snapshots/**/<name>.yaml` from their templates `<name>.tpl.yaml`.
 //!
 //! `snapshotter --source_dir=<repository> [--filter=<category>]`, categories: parser, analyzer, planner,
-//! dataflow, completion, formatter, hyper_profile, profile_progress, trino_profile, visualize, diff. An empty filter
-//! updates all of them.
+//! dataflow, completion, formatter, hyper_profile, profile_progress, trino_profile, visualize, diff, edits. An empty
+//! filter updates all of them.
 //!
 //! The output keeps the format of the checked-in snapshot files (the emitter style of rapidyaml):
 //! - parser, formatter, diff, hyper_profile, profile_progress and trino_profile build new files from the inputs of the
 //!   templates,
-//! - analyzer, completion, planner, dataflow and visualize write the templates back with the results appended,
+//! - analyzer, completion, planner, dataflow and visualize write the templates back with the results appended, edits
+//!   with the state of the initial text after its input and the state after each step in the step,
 //! - comments of the templates are dropped,
 //! - a blank line separates the cases and no line ends with a space.
 
@@ -28,7 +29,7 @@ use dashql_snapshots::encode::query_profile::{
     encode_hyper_profile, encode_profile_progress, encode_trino_profile, encode_trino_statement_progress,
 };
 use dashql_snapshots::encode::visualize::{encode_visualize_case, suggest_snapshot, VISUALIZE_KEYS};
-use dashql_snapshots::encode::{analyzer, dataflow, diff, encode_location_text, parser, planner, Map};
+use dashql_snapshots::encode::{analyzer, dataflow, diff, edits, encode_location_text, parser, planner, Map};
 use dashql_snapshots::formatter::{parse_formatting_dialect, parse_formatting_mode};
 use dashql_snapshots::ryml::{self, Node};
 use dashql_snapshots::trim_input;
@@ -631,6 +632,39 @@ fn generate_diff_snapshots(dir: &Path) {
 }
 
 // ---------------------------------------------------------------------------
+// Edits: the state after the initial text and after each step
+
+fn generate_edits_snapshots(dir: &Path) {
+    for path in templates(dir) {
+        let Some(mut template) = read_template(&path, "edits-snapshots") else { continue };
+        let out = output_path(&path);
+        println!("FILE {}", out.display());
+        for case in template.get_mut("edits-snapshots").unwrap().children_mut() {
+            println!("  TEST {}", text(case, "name"));
+            let outcome = edits::Fixture::from_yaml(&case.to_yaml()).and_then(|f| edits::encode_edits_fixture(&f));
+            let outcome = match outcome {
+                Ok(outcome) => outcome,
+                Err(e) => {
+                    error(e);
+                    continue;
+                }
+            };
+            // The state of the initial text follows the input
+            let Some(entries) = case.entries_mut() else { continue };
+            entries.retain(|(key, _)| key.as_str() != "expected");
+            let at = entries.iter().position(|(key, _)| key.as_str() == "input").map_or(entries.len(), |i| i + 1);
+            entries.insert(at, (ryml::Scalar::new("expected", ryml::ScalarStyle::Auto), outcome.initial));
+            let steps = case.get_mut("steps").map(Node::children_mut).unwrap_or_default();
+            for (step, state) in steps.into_iter().zip(outcome.steps) {
+                step.remove("expected");
+                step.push("expected", state);
+            }
+        }
+        write_first_entry(&out, &template);
+    }
+}
+
+// ---------------------------------------------------------------------------
 
 /// The value of a flag `--name=value`
 fn flag(args: &[String], name: &str) -> Option<String> {
@@ -638,7 +672,7 @@ fn flag(args: &[String], name: &str) -> Option<String> {
 }
 
 /// The categories of `--filter`
-const CATEGORIES: [&str; 11] = [
+const CATEGORIES: [&str; 12] = [
     "parser",
     "analyzer",
     "planner",
@@ -650,6 +684,7 @@ const CATEGORIES: [&str; 11] = [
     "trino_profile",
     "visualize",
     "diff",
+    "edits",
 ];
 
 fn main() -> ExitCode {
@@ -709,6 +744,9 @@ fn main() -> ExitCode {
     }
     if selected("diff") {
         generate_diff_snapshots(&snapshots.join("diff"));
+    }
+    if selected("edits") {
+        generate_edits_snapshots(&snapshots.join("edits"));
     }
     match ERRORS.load(Ordering::Relaxed) {
         0 => ExitCode::SUCCESS,

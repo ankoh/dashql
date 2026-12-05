@@ -1,0 +1,50 @@
+edits-snapshots:
+  # Deleting a statement in the middle moves the later statements up
+  - name: delete_a_statement
+    catalog: |
+      create table orders (id int, amount int);
+      create table customers (id int, name text);
+    input: |
+      select id from orders;
+      select name from customers;
+      select amount from orders;
+    steps:
+      - delete: "select name from customers;\n"
+
+  # Pasting a block of statements between two statements
+  - name: paste_a_block
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders;
+      select total from big_orders;
+    steps:
+      - insert: |
+          create table big_orders as select id, amount as total from orders where amount > 100;
+          select count(*) from big_orders;
+        at: {before: "select total"}
+
+  # An edit in one statement leaves the resolved names of the others as they were
+  - name: edit_one_of_several
+    catalog: |
+      create table orders (id int, customer_id int, amount int);
+      create table customers (id int, name text);
+    input: |
+      select o.amount from orders o where o.amount > 10;
+      select c.name from customers c;
+      select c.name, o.amount from customers c join orders o on o.customer_id = c.id;
+    steps:
+      - replace: "o.amount > 10"
+        with: "o.amount > 10 and o.missing = 1"
+      - replace: " and o.missing = 1"
+        with: ""
+
+  # A statement typed in front of the others
+  - name: type_a_statement_at_the_start
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders;
+    steps:
+      - type: "select amount from orders;\n"
+        at: start

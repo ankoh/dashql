@@ -539,37 +539,6 @@ fn identity_candidate_reproduces_quoted_input_verbatim() {
 }
 
 #[test]
-fn completes_inserted_cte_name_before_long_suffix() {
-    let main_script_text = r#"with  as (
-    select
-      *,
-      date_trunc('hour', event_timestamp) ts_hour
-    from uip_iceberg.cdp_usage_prod_events.hyperdb_queries
-    where tenant = 'a360/prod/1e51a99248ee43beb982c09ea3ed8786'
-    and event_timestamp >= current_timestamp - interval '30' day
-), windowed as (
-  select
-    *,
-    ts_hour,
-    row_number() over (partition by tenant order by processed_rows desc) as rnk_processed_rows
-  from d
-)
-select *
-from windowed
-where rnk_processed_rows < 10
-"#;
-    let catalog = Catalog::new();
-    let mut main_script = analyze(&catalog, main_script_text);
-
-    let cursor_offset = "with ".len();
-    main_script.move_cursor(&catalog, cursor_offset);
-    main_script.insert_text_at(cursor_offset, "q");
-    main_script.analyze(&catalog, true).unwrap();
-    let cursor = main_script.move_cursor(&catalog, cursor_offset + 1);
-    assert!(Script::complete_at_cursor(&cursor, DEFAULT_LIMIT).is_ok());
-}
-
-#[test]
 fn completes_columns_of_derived_tables_after_a_dot_in_a_join_condition() {
     let mut catalog = Catalog::new();
     let _schema = load_schema(&mut catalog, "CREATE TABLE t(a int, b int);");

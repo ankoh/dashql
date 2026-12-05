@@ -1,0 +1,48 @@
+edits-snapshots:
+  # A deleted keyword breaks the statement, typing it again repairs it
+  - name: delete_and_retype_a_keyword
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders where amount > 10
+    steps:
+      - delete: "where "
+      - type: "where "
+        at: {before: "amount"}
+
+  # An opened parenthesis breaks the statement until it is closed
+  - name: unbalanced_parenthesis
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders where amount > 10
+    steps:
+      - insert: "("
+        at: {before: "amount"}
+      - insert: " or id = 1)"
+        at: end
+
+  # An unterminated string is an error of the scanner, the closing quote repairs it
+  - name: unterminated_string
+    catalog: |
+      create table customers (id int, region text);
+    input: |
+      select id from customers where region = 'emea'
+    steps:
+      - replace: "'emea'"
+        with: "'emea"
+      - type: "'"
+        at: end
+
+  # An error in one statement leaves the next one intact
+  - name: error_in_one_statement
+    catalog: |
+      create table orders (id int, amount int);
+    input: |
+      select id from orders;
+      select amount from orders;
+    steps:
+      - replace: "select id from"
+        with: "select id frm"
+      - replace: "frm"
+        with: "from"

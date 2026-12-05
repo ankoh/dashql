@@ -1,0 +1,72 @@
+edits-snapshots:
+  # A query typed character by character, completed where the editor opens the list: after the FROM keyword, after
+  # a table alias and its dot, and in a column name
+  - name: typing_a_query
+    catalog: |
+      create table customers (id int, name text, region text);
+      create table orders (id int, customer_id int, amount int);
+    input: ""
+    steps:
+      - type: "select * from cu"
+        complete: 3
+      - type: "stomers c where c."
+        complete: 5
+      - type: "re"
+        complete: 3
+      - type: "gion = 'emea'"
+
+  # Typing inside a finished query: a second table in the FROM clause, its columns in the SELECT list, then the
+  # cursor moves back into a column name
+  - name: typing_into_a_query
+    catalog: |
+      create table customers (id int, name text, region text);
+      create table orders (id int, customer_id int, amount int);
+    input: |
+      select c.name from customers c
+    steps:
+      - type: ", ord"
+        at: end
+        complete: 3
+      - type: "ers o"
+      - type: ", o."
+        at: {after: "c.name"}
+        complete: 5
+      - type: "amount"
+      - type: " where c.region = 'emea'"
+        at: end
+      - cursor: {after: "c.reg"}
+        complete: 3
+
+  # The first keyword of a script, then the keyword after it
+  - name: typing_keywords
+    input: ""
+    steps:
+      - type: "sel"
+        complete: 3
+      - type: "ect 1 "
+        complete: 5
+
+  # The name of a CTE typed into an empty name before a long query, the completion at the new name
+  - name: typing_a_cte_name_before_a_long_suffix
+    input: |
+      with  as (
+          select
+            *,
+            date_trunc('hour', event_timestamp) ts_hour
+          from uip_iceberg.cdp_usage_prod_events.hyperdb_queries
+          where tenant = 'a360/prod/1e51a99248ee43beb982c09ea3ed8786'
+          and event_timestamp >= current_timestamp - interval '30' day
+      ), windowed as (
+        select
+          *,
+          ts_hour,
+          row_number() over (partition by tenant order by processed_rows desc) as rnk_processed_rows
+        from d
+      )
+      select *
+      from windowed
+      where rnk_processed_rows < 10
+    steps:
+      - type: "q"
+        at: {after: "with "}
+        complete: 3

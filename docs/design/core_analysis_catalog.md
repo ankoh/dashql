@@ -562,6 +562,42 @@ the end of the parameter is still on it. A scalar parameter is no reference, its
 the parameter; positional parameters have none
 (`script_session_test::projects_the_named_parameter_under_the_cursor`).
 
+### Edit snapshots
+
+The snapshots of `tests/snapshots/edits/` (`//packages/dashql-core:edits_snapshot_test`, encoder
+`tests/snapshots/src/encode/edits.rs`) drive a session the way the editor does. A case names a catalog script, the
+initial text and its steps:
+
+```yaml
+- name: example
+  catalog: |
+    create table customers (id int, name text);
+  input: |
+    create table sales (id int, amount int);
+    select amount from sales;
+  steps:
+    - type: "select * from cu"   # one event per character, at the cursor or `at: start | end | {after: x} | {before: x}`
+      complete: 3                # complete at the cursor after the step, with this limit
+    - insert: "..."              # one event, like a paste
+    - delete: "where "           # the only occurrence, or every one with `all: true`
+    - replace: "sales"
+      with: "revenue"
+      all: true                  # every occurrence in one event, like a rename
+    - cursor: {after: "from "}   # a move of the cursor
+```
+
+Every event is an `apply` with the changes in pre-change offsets, the cursor after them and `analyze` set, followed by
+`load_into_catalog` into the session layer, like the workbook after an edit. The state after the initial text and after
+each step records the text, the statements, the errors of the scanner, the parser and the analyzer, the tables, the
+table and column refs, the parameters and the annotations (the parser and analyzer encoders), and the strategy and
+candidate values of a requested completion.
+
+The test also opens the final text in a new session, in one event with the same cursor, and requires the same parse,
+analysis, completion at the cursor and editor update (without versions and statistics). The ids of the tables and
+columns that the script declares are renumbered for that comparison: the catalog reserves an id by name and never
+reuses it, so a table renamed in the session has a new id that the new session doesn't skip. A case whose sessions
+differ otherwise names the reason in `known-divergence`, its test then requires the difference; no case does.
+
 ## Completion's view of the catalog
 
 `Completion` (`completion.rs`) reads the script's analysis (its own name index, scopes, CTEs and

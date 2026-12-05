@@ -1,0 +1,44 @@
+edits-snapshots:
+  # Renaming a table of the script leaves the later statement unresolved until it follows
+  - name: rename_a_declared_table
+    input: |
+      create table sales (id int, amount int);
+      select amount from sales;
+    steps:
+      - replace: "table sales"
+        with: "table revenue"
+      - replace: "from sales"
+        with: "from revenue"
+
+  # Renaming every occurrence in one event, like a rename of the editor
+  - name: rename_all_occurrences
+    input: |
+      create table sales (id int, amount int);
+      select amount from sales;
+      select s.id from sales s;
+    steps:
+      - replace: "sales"
+        with: "revenue"
+        all: true
+
+  # A table that the session published under its old name: after the rename, the completion lists the new name of the
+  # script and not the published old one
+  - name: completion_after_renaming_a_published_table
+    input: |
+      create table items_old (id int)
+    steps:
+      - replace: "items_old (id int)"
+        with: "items_new (id int); select * from items_"
+        complete: 10
+
+  # Renaming a column of a catalog table in a query: the column ref becomes unresolved, then resolves again
+  - name: rename_a_column_ref
+    catalog: |
+      create table customers (id int, name text);
+    input: |
+      select name from customers
+    steps:
+      - replace: "name"
+        with: "nam"
+        complete: 3
+      - type: "e"

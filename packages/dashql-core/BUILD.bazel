@@ -47,6 +47,7 @@ DASHQL_CORE_SNAPSHOT_TESTS = {
     "analyzer_snapshot_test": ("analyzer_snapshots.rs", "//tests/snapshots/analyzer:files"),
     "completion_snapshot_test": ("completion_snapshots.rs", "//tests/snapshots/completion:files"),
     "diff_snapshot_test": ("diff_snapshots.rs", "//tests/snapshots/diff:files"),
+    "edits_snapshot_test": ("edits_snapshots.rs", "//tests/snapshots/edits:files"),
     "visualize_snapshot_test": ("visualize_snapshots.rs", "//tests/snapshots/visualize:files"),
 }
 
