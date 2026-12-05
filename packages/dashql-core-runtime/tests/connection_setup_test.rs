@@ -1215,7 +1215,7 @@ fn salesforce_sets_up_a_connection_with_the_login_of_another_without_an_oauth_fl
     // The Database.com connection has a channel of its own on the same credentials
     let ConnectionChannel::Salesforce(dbcom) = host.ready_channel() else { panic!("a Salesforce channel") };
     assert!(dbcom.credentials().same(data_cloud.credentials()));
-    assert!(!dbcom.same(&data_cloud));
+    assert!(dbcom != data_cloud);
     assert_eq!(dbcom.hyper().context().attached_databases.len(), 1, "Database.com attaches its database");
     assert!(data_cloud.hyper().context().attached_databases.is_empty());
     assert_eq!(dbcom.auth(), data_cloud.auth());
@@ -1300,7 +1300,7 @@ fn trino_sets_up_a_connection_with_the_token_of_another_and_its_own_catalog() {
     assert!(host.params("trino:TRINO_CHANNEL_SETUP_STARTED").get("draftRows").is_none());
     let ConnectionChannel::Trino(second) = host.ready_channel() else { panic!("a Trino channel") };
     assert!(second.credentials().same(first.credentials()));
-    assert!(!second.same(&first));
+    assert!(second != first);
     assert_eq!(second.access_token().map(|token| token.access_token), Some("token-1".to_string()));
     assert_eq!(second.channel().defaults.catalog.as_deref(), Some("iceberg"));
     assert_eq!(first.channel().defaults.catalog, None);

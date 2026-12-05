@@ -9,32 +9,22 @@
 
 use serde_json::Value;
 
-use super::params::{ConnectorType, JsonObject};
+use super::params::JsonObject;
 use super::registry::ConnectionRegistry;
 use super::{ConnectionHealth, ConnectionState};
 use crate::salesforce::SalesforceCredentials;
 use crate::trino::TrinoCredentials;
 
-/// The field of the authentication that names the login of its connector
-fn authentication_key(connector: ConnectorType) -> &'static str {
-    match connector {
-        ConnectorType::SalesforceDataCloud | ConnectorType::Dbcom => "salesforce",
-        _ => connector.connector().params_key(),
-    }
-}
-
-/// The authentication of the params of a connector, none for a connection that authenticates on its own. Two
-/// connections share an authentication if theirs are the same (`same_authentication`).
-pub fn connection_authentication(connector: ConnectorType, params: &JsonObject) -> Option<Value> {
-    let authentication = connector.connector().authentication(params)?;
+/// The authentication of a connection by its params, none for a connection that authenticates on its own. Two
+/// connections share an authentication if theirs are the same (`same_authentication`). Data Cloud and Database.com
+/// both name theirs `salesforce`, the raw rows of a form are none of it.
+fn connection_authentication(state: &ConnectionState) -> Option<Value> {
+    let connector = state.connector_type();
+    let authentication = connector.connector().authentication(&state.params().without_draft_rows().params)?;
+    let key = if connector.is_salesforce() { "salesforce" } else { connector.connector().params_key() };
     let mut out = JsonObject::new();
-    out.insert(authentication_key(connector).to_string(), Value::Object(authentication));
+    out.insert(key.to_string(), Value::Object(authentication));
     Some(Value::Object(out))
-}
-
-/// The authentication of a connection by its params
-fn authentication_of(state: &ConnectionState) -> Option<Value> {
-    connection_authentication(state.connector_type(), &state.params().params)
 }
 
 /// Do two authentications authenticate alike? They are equal, or they are Salesforce logins to the same org with the
@@ -66,13 +56,14 @@ impl ConnectionRegistry {
     /// The other connections of the authentication of a connection, in the order of registration. None of a
     /// connection that authenticates on its own.
     pub fn authentication_siblings(&self, connection_id: &str) -> Vec<String> {
-        let Some(authentication) = self.get(connection_id).and_then(|c| authentication_of(&c.state.borrow())) else {
+        let Some(authentication) = self.get(connection_id).and_then(|c| connection_authentication(&c.state.borrow()))
+        else {
             return Vec::new();
         };
         self.connections()
             .filter(|(id, _)| *id != connection_id)
             .filter(|(_, connection)| {
-                authentication_of(&connection.state.borrow())
+                connection_authentication(&connection.state.borrow())
                     .is_some_and(|other| same_authentication(&other, &authentication))
             })
             .map(|(id, _)| id.to_string())
@@ -101,6 +92,7 @@ impl ConnectionRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::connections::ConnectorType;
     use serde_json::json;
 
     fn params(value: Value) -> JsonObject {
@@ -108,7 +100,7 @@ mod tests {
     }
 
     fn authentication(connector: ConnectorType, value: Value) -> Option<Value> {
-        connection_authentication(connector, &params(value))
+        connection_authentication(&state("connection", connector, value))
     }
 
     #[test]

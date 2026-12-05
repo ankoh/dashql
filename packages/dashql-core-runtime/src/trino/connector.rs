@@ -56,10 +56,7 @@ impl Connector for TrinoConnector {
 
     /// The endpoint, the auth and the headers, without the catalogs and the defaults of the requests
     fn authentication(&self, params: &JsonObject) -> Option<JsonObject> {
-        Some(without(
-            params,
-            &["draftRows", "defaultCatalog", "defaultSchema", "catalogs", "catalogName", "schemaNames"],
-        ))
+        Some(without(params, &["defaultCatalog", "defaultSchema", "catalogs", "catalogName", "schemaNames"]))
     }
 
     /// The user of basic auth, none if it is empty

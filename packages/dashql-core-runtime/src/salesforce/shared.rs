@@ -252,20 +252,10 @@ impl SharedSalesforceChannel {
     pub async fn fresh<H: HttpHost>(&self, host: &Rc<H>) -> RefreshOutcome {
         self.credentials.fresh(host).await
     }
-
-    /// The params of the connected app of the login
-    pub fn params(&self) -> SalesforceConnectionParams {
-        self.credentials.params()
-    }
-
-    /// Do two values refer to the same channel: the same credentials and the same Hyper?
-    pub fn same(&self, other: &SharedSalesforceChannel) -> bool {
-        self.credentials.same(&other.credentials) && self.hyper == other.hyper
-    }
 }
 
 /// The request that refreshes the core token with the refresh token of the login
-pub fn core_refresh_request(params: &SalesforceConnectionParams, core: &SalesforceCoreAccessToken) -> HttpRequest {
+fn core_refresh_request(params: &SalesforceConnectionParams, core: &SalesforceCoreAccessToken) -> HttpRequest {
     let instance = core.instance_url.as_deref().filter(|url| !url.is_empty()).unwrap_or(params.instance_url.as_str());
     let mut pairs = vec![
         ("grant_type", "refresh_token"),
@@ -279,9 +269,10 @@ pub fn core_refresh_request(params: &SalesforceConnectionParams, core: &Salesfor
     form_post(format!("{instance}/services/oauth2/token"), &pairs)
 }
 
+/// Two values are equal if they refer to the same channel: the same credentials and the same Hyper
 impl PartialEq for SharedSalesforceChannel {
     fn eq(&self, other: &Self) -> bool {
-        self.same(other)
+        self.credentials.same(&other.credentials) && self.hyper == other.hyper
     }
 }
 

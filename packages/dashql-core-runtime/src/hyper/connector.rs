@@ -80,7 +80,7 @@ impl Connector for HyperConnector {
     fn authentication(&self, params: &JsonObject) -> Option<JsonObject> {
         match HyperProtocol::of_params(Some(params)) {
             HyperProtocol::V3Grpc | HyperProtocol::V3Http => {
-                Some(without(params, &["draftRows", "attachedDatabases", "queryParameters"]))
+                Some(without(params, &["attachedDatabases", "queryParameters"]))
             }
             HyperProtocol::Wasm | HyperProtocol::V3HttpLink => None,
         }

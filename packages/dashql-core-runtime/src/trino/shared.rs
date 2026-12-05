@@ -142,11 +142,6 @@ impl SharedTrinoChannel {
         }
         result
     }
-
-    /// Do two values refer to the same channel: the same credentials and the same defaults?
-    pub fn same(&self, other: &SharedTrinoChannel) -> bool {
-        self.credentials.same(&other.credentials) && self.defaults == other.defaults
-    }
 }
 
 /// The outcome of waiting for a refresh, a refresh whose sender went away failed
@@ -156,9 +151,10 @@ pub fn refresh_outcome(received: Option<TrinoResult<()>>) -> TrinoResult<()> {
     })
 }
 
+/// Two values are equal if they refer to the same channel: the same credentials and the same defaults
 impl PartialEq for SharedTrinoChannel {
     fn eq(&self, other: &Self) -> bool {
-        self.same(other)
+        self.credentials.same(&other.credentials) && self.defaults == other.defaults
     }
 }
 
