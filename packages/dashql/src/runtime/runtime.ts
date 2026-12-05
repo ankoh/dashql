@@ -487,9 +487,10 @@ export class Runtime {
 
     /// The other connections of the authentication of a connection: the same server as the same user, they connect and
     /// disconnect with it and share its login (docs/wip/connection_authentication.md). Empty for a connection that
-    /// authenticates on its own, e.g. the embedded Hyper.
+    /// authenticates on its own, e.g. the embedded Hyper, and once the runtime was destroyed: a render reads it.
     connectionsOfAuthentication(connectionId: string): string[] {
-        return this.live().connectionsOfAuthentication(connectionId);
+        if (this.stopping) return [];
+        return this.module.connectionsOfAuthentication(connectionId);
     }
 
     // The setups

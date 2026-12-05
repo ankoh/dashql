@@ -191,6 +191,8 @@ describe('the runtime', () => {
         }).not.toThrow();
         expect(runtime.storage.getStatistics(workbook.workbookId)).toEqual([]);
         expect(runtime.catalog(connection.connectionId)).toBeNull();
+        // A render reads the connections of the authentication
+        expect(runtime.connectionsOfAuthentication(connection.connectionId)).toEqual([]);
     });
 
     it('calls the platform no more once it was destroyed, a task that wakes up later is refused', async () => {
