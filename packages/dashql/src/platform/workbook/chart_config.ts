@@ -3,6 +3,7 @@
 import type { Config, TopLevelSpec } from 'vega-lite';
 
 import { stringifyError } from '../logger/logger.js';
+import { DAY_MS, isObject, markType, SMALL_FORMAT } from './chart_common.js';
 
 /// The colors of the app that charts use, resolved to values that a renderer understands. A color has one job: tell
 /// series apart (categorical), mark the value that matters (primary, the accent), recede (muted), show an amount or the
@@ -109,7 +110,6 @@ const CHART_TIME_FORMAT = 'dashqlTime';
 const SHARE_FORMAT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 const WHOLE_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const FRACTION_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-const SMALL_FORMAT = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
 const AXIS_COMPACT_FORMAT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 /// The magnitude from which an axis writes its numbers compact
 const AXIS_COMPACT_FROM = 10_000;
@@ -128,9 +128,6 @@ export function formatAxisNumber(value: number, domain: readonly unknown[]): str
     const reach = domain.reduce<number>((max, end) => typeof end === 'number' ? Math.max(max, Math.abs(end)) : max, 0);
     return reach >= AXIS_COMPACT_FROM ? AXIS_COMPACT_FORMAT.format(value) : formatChartNumber(value);
 }
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 /// The format of the labels of a time axis by the span of its domain, one format for all its labels: times within a
 /// day, days with times within a week, days within a year, months within ten years, years beyond. Vega writes the
@@ -258,10 +255,6 @@ export function chartImageConfig(config: Config): Config {
 
 /// The keys of a Vega-Lite spec that hold the views it composes
 const VIEW_LIST_KEYS = ['layer', 'concat', 'hconcat', 'vconcat'];
-
-function isObject(value: unknown): value is Record<string, unknown> {
-    return value != null && typeof value === 'object' && !Array.isArray(value);
-}
 
 /// Give every view with a mark an encoding, an empty one if it has none.
 ///
@@ -430,7 +423,7 @@ function withViewLook(view: Record<string, unknown>, colors: ChartColors): Recor
     if (!isObject(view.encoding)) return markWithRoles === view.mark ? view : { ...view, mark: markWithRoles };
     let encoding = view.encoding;
     let mark = markWithRoles;
-    const type = isObject(mark) ? mark.type : mark;
+    const type = markType(mark);
     const setChannel = (channel: string, value: Record<string, unknown>) => {
         encoding = { ...encoding, [channel]: value };
     };
@@ -553,7 +546,7 @@ function escapeField(name: string): string {
 /// more channels than x, y and color, or more than `CROSSHAIR_MAX_SERIES` series.
 export function withCrosshair<T>(spec: T, rows: readonly Record<string, unknown>[]): T {
     if (!isObject(spec) || !isObject(spec.encoding)) return spec;
-    const mark = isObject(spec.mark) ? spec.mark.type : spec.mark;
+    const mark = markType(spec.mark);
     if (mark !== 'line' && mark !== 'area') return spec;
     const encoding = spec.encoding;
     if (Object.keys(encoding).some(channel => !CROSSHAIR_CHANNELS.has(channel))) return spec;

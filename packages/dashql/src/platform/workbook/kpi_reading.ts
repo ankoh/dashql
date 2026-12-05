@@ -6,6 +6,7 @@ import { format as d3Format, formatSpecifier } from 'd3-format';
 import * as buffers from '../../core/buffers.js';
 import { makeArrowValueFormatter } from '../compute/arrow_formatter.js';
 import { Int128 } from '../utils/int128.js';
+import { DAY_MS, SMALL_FORMAT } from './chart_common.js';
 
 type KpiSpec = buffers.visualization.KpiSpecT;
 const KpiDelta = buffers.visualization.KpiDelta;
@@ -99,7 +100,6 @@ function readString(value: string | Uint8Array | null): string | null {
 
 const COMPACT_FORMAT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const PLAIN_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-const SMALL_FORMAT = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
 const CHANGE_FORMAT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
 /// A number as the large value of a card: compact from ten thousand on, a fraction with three significant digits
@@ -119,8 +119,6 @@ function extent(values: readonly number[], [min, max]: [number, number] = [Infin
     }
     return [min, max];
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /// The format of the dates of a temporal x axis, as short as the span of the axis allows: times within two days, the
 /// month of dates that are all the first of a month, days within a year, months beyond

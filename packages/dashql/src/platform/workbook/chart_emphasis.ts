@@ -3,6 +3,7 @@
 // column of the query (`analyzer/vis_tags.rs`). The pass reads the values of the rows, so it is TypeScript, like the
 // crosshair of `chart_config.ts`, and it runs when a chart is rendered: the script keeps its spec.
 import type { ChartColors } from './chart_config.js';
+import { isObject, markType } from './chart_common.js';
 
 /// The label of the gray series in the legend
 export const EMPHASIS_OTHER = 'Other';
@@ -23,15 +24,6 @@ const PAINT_CHANNELS = ['fill', 'stroke'];
 
 type Row = Readonly<Record<string, unknown>>;
 type Value = string | number | boolean;
-
-function isObject(value: unknown): value is Record<string, unknown> {
-    return value != null && typeof value === 'object' && !Array.isArray(value);
-}
-
-/// The type of the mark of a view, null without one
-function markType(view: Record<string, unknown>): unknown {
-    return isObject(view.mark) ? view.mark.type : view.mark;
-}
 
 /// The field of a channel that names a column of the rows as it is: nominal or ordinal, without an aggregate, a bin, a
 /// time unit or a condition, and no nested field, which Vega-Lite reads from dots and brackets
@@ -88,7 +80,7 @@ interface ViewEmphasis {
 function emphasizeView(view: Record<string, unknown>, selections: unknown, rows: readonly Row[], column: string, colors: EmphasisColors): ViewEmphasis | null {
     const encoding = view.encoding;
     if (!isObject(encoding) || FACET_CHANNELS.some(channel => channel in encoding) || PAINT_CHANNELS.some(channel => channel in encoding)) return null;
-    const mark = markType(view);
+    const mark = markType(view.mark);
     const color = encoding.color;
     if (isObject(color) && color.condition != null) return null;
 
