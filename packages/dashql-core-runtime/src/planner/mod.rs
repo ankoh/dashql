@@ -1329,7 +1329,6 @@ fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dashql_core::capabilities::Capabilities;
 
     fn analyzed(catalog: &Catalog, text: &str) -> Script {
         let mut script = Script::new(catalog);
@@ -1651,52 +1650,6 @@ mod tests {
             let graph = plan_session(&targets);
             assert!(graph.valid, "{text}: {:?}", messages(&graph));
             assert_eq!(graph.scripts.as_ref().unwrap()[0].cacheable, cacheable, "{text}");
-        }
-    }
-
-    #[test]
-    fn parameters_of_disabled_capabilities_stop_the_plan() {
-        for (text, capabilities, stops) in [
-            ("select :min", Capabilities::NONE, true),
-            ("select * from :foo", Capabilities::NONE, true),
-            ("select * from :foo", Capabilities { table_parameters: false, ..Capabilities::ALL }, true),
-            ("select $1, ?", Capabilities::NONE, false),
-            ("/** @vis table */ select 1", Capabilities::NONE, false),
-        ] {
-            let mut catalog = Catalog::new();
-            catalog.set_capabilities(capabilities);
-            let foo = analyzed(&catalog, "select 1 as a");
-            let script = analyzed(&catalog, text);
-            let connections = [PlannerConnection {
-                id: "c",
-                kind: ConnectionKind::Remote,
-                catalog: &catalog,
-                dialect: FormattingDialect::HYPER,
-                default_database: "",
-                default_schema: "",
-            }];
-            let scripts = [
-                PlannerScript {
-                    script: &foo,
-                    name: "foo",
-                    connection: 0,
-                    materialization_file: None,
-                    current_by_own_publish: false,
-                },
-                PlannerScript {
-                    script: &script,
-                    name: "bar",
-                    connection: 0,
-                    materialization_file: None,
-                    current_by_own_publish: false,
-                },
-            ];
-            let mut targets = request(&connections, &scripts);
-            targets.scope = PlanScope::Targets(&[1]);
-            let graph = plan_session(&targets);
-            let disabled = messages(&graph).iter().any(|m| m.contains("is not available here"));
-            assert_eq!(!graph.valid, stops, "{text}: {:?}", messages(&graph));
-            assert_eq!(disabled, stops, "{text}: {:?}", messages(&graph));
         }
     }
 

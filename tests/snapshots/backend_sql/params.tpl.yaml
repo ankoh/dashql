@@ -1,0 +1,134 @@
+backend_sql-snapshots:
+  # The values of the @param tags become literals in the statement, the tags stay behind as comments
+  - name: LiteralsOfEachType
+    catalog: |
+      create table orders (id int, amount numeric(10, 2), region text, open boolean, day date, ts timestamp,
+        tstz timestamptz, note text);
+    scripts:
+      - name: report
+        input: |
+          /**
+           * @param :min = 10
+           * @param :ratio = 2.5
+           * @param :delta = -2
+           * @param :region = 'EU'
+           * @param :open = true
+           * @param :note = null
+           * @param :day = date '2024-01-01'
+           * @param :ts = timestamp '2024-01-01 10:00'
+           * @param :tstz = timestamptz '2024-01-01 10:00 UTC'
+           * @param :span = interval '3' day
+           */
+          select id from orders
+          where amount > :min * :ratio + :delta and region = :region and open = :open and note is not distinct from :note
+            and day >= :day and ts >= :ts and tstz < :tstz and ts > now() - :span;
+
+  # Strings are quoted and escaped in SQL already, the literal goes in as the tag holds it
+  - name: StringsThatNeedQuoting
+    catalog: |
+      create table people (id int, name text);
+    scripts:
+      - name: people
+        input: |
+          /**
+           * @param :quote = 'O''Brien'
+           * @param :comment = '/* not a comment */ -- nor this'
+           * @param :semicolon = 'a; drop table people'
+           * @param :unicode = 'Zürich ☕'
+           * @param :backslash = 'C:\temp\'
+           * @param :empty = ''
+           */
+          select id from people
+          where name in (:quote, :comment, :semicolon, :unicode, :backslash, :empty);
+
+  # A negative number goes in parentheses, `x-:n` would read as a comment otherwise
+  - name: NegativeNumbers
+    scripts:
+      - name: negative
+        input: |
+          /**
+           * @param :n = -2
+           * @param :x = -0.5
+           */
+          select 10-:n as a, 1 - :x as b, :n as c;
+
+  # A cast of the parameter applies to the literal, a list goes in as an array literal with a cast
+  - name: CastsAndLists
+    catalog: |
+      create table orders (id int, amount int, day date, tags text[]);
+    scripts:
+      - name: casts
+        input: |
+          /**
+           * @param :min = '10'
+           * @param :day = '2024-01-01'
+           * @param :ids = '{1,2,3}'
+           * @param :tags = '{"a b","c"}'
+           */
+          select id from orders
+          where amount > :min::int and day >= cast(:day as date) and id = any(:ids::int[]) and tags && :tags::text[];
+
+  # A parameter that a statement uses several times binds everywhere, every statement of the script binds it
+  - name: UsedSeveralTimes
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: repeated
+        input: |
+          /* @param :min = 100 */
+          create temp table big as select id from orders where amount >= :min;
+          select :min as threshold, count(*) from orders where amount >= :min or id = :min;
+
+  # A script without a tag binds the value of the first tag in feed order, a script with one binds its own
+  - name: ValueOfTheWorkbook
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: a
+        input: |
+          /* @param :min = 10 */
+          select id from orders where amount > :min;
+      - name: b
+        input: |
+          select id from orders where amount > :min;
+      - name: c
+        input: |
+          /* @param :min = 30 */
+          select id from orders where amount > :min;
+
+  # An input without a value fails its script, the other scripts run
+  - name: MissingValue
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: unset
+        input: |
+          /* @param :min */
+          select id from orders where amount > :min;
+      - name: untagged
+        input: |
+          select id from orders where id > :max;
+      - name: fine
+        input: |
+          select count(*) from orders;
+
+  # A value that is no literal is a warning on its tag and leaves the input unset, interval text is no literal
+  - name: ValueThatIsNoLiteral
+    catalog: |
+      create table orders (id int, amount int, ts timestamp);
+    scripts:
+      - name: expression
+        input: |
+          /**
+           * @param :min = 1 + 1
+           * @param :span = interval '3 days'
+           */
+          select id from orders where amount > :min and ts > now() - :span;
+
+  # A quoted parameter name
+  - name: QuotedName
+    scripts:
+      - name: quoted
+        input: |
+          /* @param :"min value" = 5 */
+          select :"min value" as v;

@@ -74,8 +74,9 @@ rust_test(
     ],
 )
 
-# The planner and dataflow snapshots: one target per category, each a libtest-mimic binary
+# The planner, dataflow and backend SQL snapshots: one target per category, each a libtest-mimic binary
 DASHQL_CORE_RUNTIME_SNAPSHOT_TESTS = {
+    "backend_sql_snapshot_test": ("backend_sql_snapshots.rs", "//tests/snapshots/backend_sql:files"),
     "dataflow_snapshot_test": ("dataflow_snapshots.rs", "//tests/snapshots/dataflow:files"),
     "planner_snapshot_test": ("planner_snapshots.rs", "//tests/snapshots/planner:files"),
 }

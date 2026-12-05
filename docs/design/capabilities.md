@@ -46,6 +46,7 @@ analyses made before are no longer current and their next analysis sees the new 
 The analyzer and completion snapshots take an optional list, `capabilities: [vis, board]` of a case
 (`capabilities_of` of `tests/snapshots/src/lib.rs`): a case without the key offers every capability, a case with it
 only those it lists. The cases are `tests/snapshots/analyzer/capabilities.tpl.yaml` and
-`tests/snapshots/completion/capabilities.tpl.yaml`. The planner test
-`parameters_of_disabled_capabilities_stop_the_plan` checks the stop, `packages/dashql/src/core/capabilities.test.ts`
-the bindings and the settings of a runtime.
+`tests/snapshots/completion/capabilities.tpl.yaml`. The backend SQL snapshots take the list per connection
+(`tests/snapshots/backend_sql/capabilities.tpl.yaml`) and show the stop in a run: the scripts that the run refuses and
+what the other scripts send to the connection. `packages/dashql/src/core/capabilities.test.ts` checks the bindings and
+the settings of a runtime.

@@ -1,0 +1,85 @@
+backend_sql-snapshots:
+  # A value of a control becomes a literal of the type of the input, the run of the change runs the scripts that use it
+  - name: ValuesOfTheControls
+    catalog: |
+      create table orders (id int, amount int, region text, day date, ts timestamp, tstz timestamptz, open boolean);
+    scripts:
+      - name: report
+        input: |
+          select id from orders
+          where amount > :min::int and region = :region and day >= :day::date and ts > now() - :span
+            and tstz >= :since::timestamptz and open = :open::boolean;
+      - name: other
+        input: |
+          select count(*) from orders;
+    inputs:
+      - name: min
+        value: 10
+      - name: region
+        value: it's
+      - name: day
+        value: 2024-01-01
+      - name: span
+        value: interval '7' day
+      - name: since
+        value: 2024-01-01 10:00 UTC
+      - name: open
+        value: true
+
+  # A value without a type stays a literal if it is one and is a string otherwise
+  - name: ValuesWithoutAType
+    scripts:
+      - name: untyped
+        input: |
+          select :a as a, :b as b, :c as c, :d as d;
+    inputs:
+      - name: a
+        value: 10
+      - name: b
+        value: EU
+      - name: c
+        value: "'; drop table t; --"
+      - name: d
+        value: false
+
+  # A value that the type of the input doesn't read is marked and not written, the input keeps its value
+  - name: ValuesThatTheTypeDoesNotRead
+    catalog: |
+      create table orders (id int, amount int, ts timestamp);
+    scripts:
+      - name: typed
+        input: |
+          /**
+           * @param :min = 5
+           * @param :span = interval '1' day
+           */
+          select id from orders where amount > :min::int and ts > now() - :span;
+    inputs:
+      - name: min
+        value: ten
+      - name: span
+        value: 3 days
+      - name: span
+        value: 2 hour
+
+  # The value goes into every script that uses the input, the scripts downstream of them run too
+  - name: SeveralScriptsUseTheInput
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: big
+        input: |
+          select id, amount from orders where amount > :min;
+      - name: count_big
+        input: |
+          select count(*) from :big;
+      - name: also_min
+        input: |
+          /* @param :min = 1 */
+          select :min as threshold;
+      - name: unrelated
+        input: |
+          select 1;
+    inputs:
+      - name: min
+        value: 50

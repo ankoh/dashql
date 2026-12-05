@@ -1,0 +1,212 @@
+backend_sql-snapshots:
+
+  - name: LiteralsOfEachType
+    catalog: |
+      create table orders (id int, amount numeric(10, 2), region text, open boolean, day date, ts timestamp,
+        tstz timestamptz, note text);
+    scripts:
+      - name: report
+        input: |
+          /**
+           * @param :min = 10
+           * @param :ratio = 2.5
+           * @param :delta = -2
+           * @param :region = 'EU'
+           * @param :open = true
+           * @param :note = null
+           * @param :day = date '2024-01-01'
+           * @param :ts = timestamp '2024-01-01 10:00'
+           * @param :tstz = timestamptz '2024-01-01 10:00 UTC'
+           * @param :span = interval '3' day
+           */
+          select id from orders
+          where amount > :min * :ratio + :delta and region = :region and open = :open and note is not distinct from :note
+            and day >= :day and ts >= :ts and tstz < :tstz and ts > now() - :span;
+    expected:
+      statements:
+        - script: report.sql
+          statement: 1/1
+          sql: |
+            select id from orders
+            where amount > 10 * 2.5 + (-2) and region = 'EU' and open = true and note is not distinct from null
+              and day >= date '2024-01-01' and ts >= timestamp '2024-01-01 10:00' and tstz < timestamptz '2024-01-01 10:00 UTC' and ts > now() - interval '3' day
+          result: true
+
+  - name: StringsThatNeedQuoting
+    catalog: |
+      create table people (id int, name text);
+    scripts:
+      - name: people
+        input: |
+          /**
+           * @param :quote = 'O''Brien'
+           * @param :comment = '/* not a comment */ -- nor this'
+           * @param :semicolon = 'a; drop table people'
+           * @param :unicode = 'Zürich ☕'
+           * @param :backslash = 'C:\temp\'
+           * @param :empty = ''
+           */
+          select id from people
+          where name in (:quote, :comment, :semicolon, :unicode, :backslash, :empty);
+    expected:
+      statements:
+        - script: people.sql
+          statement: 1/1
+          sql: |
+            select id from people
+            where name in ('O''Brien', '/* not a comment */ -- nor this', 'a; drop table people', 'Zürich ☕', 'C:\temp\', '')
+          result: true
+
+  - name: NegativeNumbers
+    scripts:
+      - name: negative
+        input: |
+          /**
+           * @param :n = -2
+           * @param :x = -0.5
+           */
+          select 10-:n as a, 1 - :x as b, :n as c;
+    expected:
+      statements:
+        - script: negative.sql
+          statement: 1/1
+          sql: |
+            select 10-(-2) as a, 1 - (-0.5) as b, (-2) as c
+          result: true
+
+  - name: CastsAndLists
+    catalog: |
+      create table orders (id int, amount int, day date, tags text[]);
+    scripts:
+      - name: casts
+        input: |
+          /**
+           * @param :min = '10'
+           * @param :day = '2024-01-01'
+           * @param :ids = '{1,2,3}'
+           * @param :tags = '{"a b","c"}'
+           */
+          select id from orders
+          where amount > :min::int and day >= cast(:day as date) and id = any(:ids::int[]) and tags && :tags::text[];
+    expected:
+      statements:
+        - script: casts.sql
+          statement: 1/1
+          sql: |
+            select id from orders
+            where amount > '10'::int and day >= cast('2024-01-01' as date) and id = any('{1,2,3}'::int[]) and tags && '{"a b","c"}'::text[]
+          result: true
+
+  - name: UsedSeveralTimes
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: repeated
+        input: |
+          /* @param :min = 100 */
+          create temp table big as select id from orders where amount >= :min;
+          select :min as threshold, count(*) from orders where amount >= :min or id = :min;
+    expected:
+      statements:
+        - script: repeated.sql
+          statement: 1/2
+          sql: |
+            create temp table big as select id from orders where amount >= 100
+        - script: repeated.sql
+          statement: 2/2
+          sql: |
+            select 100 as threshold, count(*) from orders where amount >= 100 or id = 100
+          result: true
+
+  - name: ValueOfTheWorkbook
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: a
+        input: |
+          /* @param :min = 10 */
+          select id from orders where amount > :min;
+      - name: b
+        input: |
+          select id from orders where amount > :min;
+      - name: c
+        input: |
+          /* @param :min = 30 */
+          select id from orders where amount > :min;
+    expected:
+      statements:
+        - script: a.sql
+          statement: 1/1
+          sql: |
+            select id from orders where amount > 10
+          result: true
+        - script: b.sql
+          statement: 1/1
+          sql: |
+            select id from orders where amount > 10
+          result: true
+        - script: c.sql
+          statement: 1/1
+          sql: |
+            select id from orders where amount > 30
+          result: true
+
+  - name: MissingValue
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: unset
+        input: |
+          /* @param :min */
+          select id from orders where amount > :min;
+      - name: untagged
+        input: |
+          select id from orders where id > :max;
+      - name: fine
+        input: |
+          select count(*) from orders;
+    expected:
+      statements:
+        - script: fine.sql
+          statement: 1/1
+          sql: |
+            select count(*) from orders
+          result: true
+      events:
+        - {script: unset.sql, event: "failed: input :min has no value"}
+        - {script: untagged.sql, event: "failed: input :max has no value"}
+      failure: "input :min has no value"
+
+  - name: ValueThatIsNoLiteral
+    catalog: |
+      create table orders (id int, amount int, ts timestamp);
+    scripts:
+      - name: expression
+        input: |
+          /**
+           * @param :min = 1 + 1
+           * @param :span = interval '3 days'
+           */
+          select id from orders where amount > :min and ts > now() - :span;
+    expected:
+      statements: []
+      events:
+        - {script: expression.sql, event: "failed: input :min has no value"}
+      failure: "input :min has no value"
+      diagnostics:
+        - {script: expression.sql, severity: WARNING, message: "1 + 1 is no literal, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day"}
+        - {script: expression.sql, severity: WARNING, message: "interval '3 days' is no interval literal, an interval is a number and a unit, e.g. interval '3' day, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day"}
+
+  - name: QuotedName
+    scripts:
+      - name: quoted
+        input: |
+          /* @param :"min value" = 5 */
+          select :"min value" as v;
+    expected:
+      statements:
+        - script: quoted.sql
+          statement: 1/1
+          sql: |
+            select 5 as v
+          result: true

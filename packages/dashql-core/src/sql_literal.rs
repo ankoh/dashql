@@ -289,14 +289,6 @@ mod tests {
         SqlLiteral::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
     }
 
-    fn trino(text: &str) -> String {
-        read(text).print(FormattingDialect::TRINO).unwrap_or_else(|e| panic!("{text}: {e}"))
-    }
-
-    fn hyper(text: &str) -> String {
-        read(text).print(FormattingDialect::HYPER).unwrap()
-    }
-
     fn kind(text: &str) -> Option<SqlTypeKind> {
         read(text).sql_type().map(|t| t.kind)
     }
@@ -369,28 +361,6 @@ mod tests {
             let error = SqlLiteral::parse(text).err().unwrap_or_else(|| panic!("{text} is a literal"));
             assert!(error.contains("an interval is a number and a unit"), "{text}: {error}");
         }
-    }
-
-    #[test]
-    fn prints_hyper() {
-        assert_eq!(hyper("10"), "10");
-        assert_eq!(hyper("-2"), "(-2)");
-        assert_eq!(hyper("'EU'"), "'EU'");
-        assert_eq!(hyper("TRUE"), "TRUE");
-        assert_eq!(hyper("date '2024-01-01'"), "date '2024-01-01'");
-        assert_eq!(hyper("interval '3' day"), "interval '3' day");
-        assert_eq!(read("'it''s'").to_hyper(), "'it''s'");
-    }
-
-    #[test]
-    fn prints_trino() {
-        assert_eq!(trino("'it''s'"), "'it''s'");
-        assert_eq!(trino("null"), "null");
-        assert_eq!(trino("date '2024-01-01'"), "date '2024-01-01'");
-        assert_eq!(trino("timestamptz '2024-01-01 10:00 UTC'"), "timestamp '2024-01-01 10:00 UTC'");
-        assert_eq!(trino("timestamp with time zone '2024-01-01 10:00 UTC'"), "timestamp '2024-01-01 10:00 UTC'");
-        assert_eq!(trino("interval '3' day"), "interval '3' day");
-        assert_eq!(trino("interval '-14' month"), "interval '-14' month");
     }
 
     #[test]
