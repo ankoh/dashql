@@ -90,11 +90,7 @@ fn warn_layout(state: &mut AnalysisState, span: TextSpan, message: &str) {
 
 /// The names of the output columns of a statement, None if they are not fully known
 fn statement_columns(state: &AnalysisState, root: u32) -> Option<HashSet<String>> {
-    let mut scope = state.out.scope(*state.out.name_scopes_by_root_node.get(&root)?)?;
-    // Set operations expose the columns of their left input
-    if let (true, Some(&left)) = (scope.output_columns.is_empty(), scope.child_scopes.first()) {
-        scope = state.out.scope(left)?;
-    }
+    let scope = state.out.statement_output_scope(root)?;
     // A star over a relation with an unknown schema hides columns
     if scope.result_targets.iter().any(|rt| rt.is_star) {
         let unknown = scope.sources.iter().any(|s| match &s.table {
@@ -625,16 +621,8 @@ pub fn has_vis_tags(parsed: &dashql_parser::parser::ParsedScript, statement_id: 
 
 /// The output column names of an analyzed statement, for the completion of fields
 pub fn statement_output_columns(analyzed: &AnalyzedScript, statement_id: usize) -> Vec<std::sync::Arc<str>> {
-    let Some(statement) = analyzed.parsed.statements.get(statement_id) else { return Vec::new() };
-    let Some(&scope) = analyzed.name_scopes_by_root_node.get(&statement.root) else { return Vec::new() };
-    let Some(mut scope) = analyzed.scope(scope) else { return Vec::new() };
-    // Set operations expose the columns of their left input
-    if let (true, Some(left)) =
-        (scope.output_columns.is_empty(), scope.child_scopes.first().and_then(|&c| analyzed.scope(c)))
-    {
-        scope = left;
-    }
-    scope.output_names()
+    let statement = analyzed.parsed.statements.get(statement_id);
+    statement.and_then(|s| analyzed.statement_output_scope(s.root)).map_or_else(Vec::new, NameScope::output_names)
 }
 
 /// The caption of the card of a script, from the description of its last statement, the statement that the card shows

@@ -151,6 +151,16 @@ impl AnalyzedScript {
         self.name_scopes.get(id as usize)
     }
 
+    /// The scope of the output columns of a statement by its root node: the scope of the root, the scope of the left
+    /// input of a set operation, which exposes the columns of its left input
+    pub fn statement_output_scope(&self, root: u32) -> Option<&NameScope> {
+        let scope = self.scope(*self.name_scopes_by_root_node.get(&root)?)?;
+        match scope.child_scopes.first() {
+            Some(&left) if scope.output_columns.is_empty() => self.scope(left),
+            _ => Some(scope),
+        }
+    }
+
     /// A name scope, mutable
     pub fn scope_mut(&mut self, id: ScopeId) -> Option<&mut NameScope> {
         self.name_scopes.get_mut(id as usize)
