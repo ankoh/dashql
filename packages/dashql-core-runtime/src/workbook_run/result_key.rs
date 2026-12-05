@@ -36,6 +36,10 @@ pub struct ResultKey {
     /// May a run read the stored result of the script instead of running it, if the file has this key? The script and
     /// the scripts it references are cacheable.
     pub reusable: bool,
+    /// The scripts in feed order whose keys stood in for their own ones, the script itself and the ones upstream of it:
+    /// a key that `key_of` replaced, e.g. with the key of a stored file of an offline connection, covers a result that
+    /// doesn't fit its script as it is now, and so does every key that derives from it
+    pub stand_ins: Vec<u32>,
 }
 
 /// The key of a signature, the lowercase hex of the SHA-256 digest of the signature in the namespace of the keys
@@ -228,10 +232,16 @@ where
                 }
             }
             let signature = lines.join("\n");
-            let key = key_of(index as u32, result_key(&signature)).await.map(|key| ResultKey {
-                key,
-                signature,
-                reusable: script.cacheable && referenced.iter().all(|r| r.reusable),
+            let own = result_key(&signature);
+            let key = key_of(index as u32, own.clone()).await.map(|key| {
+                let mut stand_ins: Vec<u32> = referenced.iter().flat_map(|r| r.stand_ins.iter().copied()).collect();
+                if key != own {
+                    stand_ins.push(index as u32);
+                }
+                stand_ins.sort_unstable();
+                stand_ins.dedup();
+                let reusable = script.cacheable && referenced.iter().all(|r| r.reusable);
+                ResultKey { key, signature, reusable, stand_ins }
             });
             if let Some(key) = &key {
                 let file = file_of(index as u32, key.clone()).await;
@@ -251,7 +261,7 @@ where
 /// The keys of the scripts of a plan over their stored files, in feed order, as a run derives them: a script whose
 /// connection can't run takes the key of its stored file, the stored result is all that a run can show of it, whatever
 /// its key, and the keys of the scripts downstream of it cover that file. The lookup of the stored results tells with
-/// them whether a stored result fits its script as it is now (`ResultKey::script_key`). `can_run` tells by feed index
+/// them whether a stored result fits its script as it is now (`ResultKey::outdated_by`). `can_run` tells by feed index
 /// whether the connection of a script can run.
 pub async fn stored_result_keys(
     graph: &ExecutionGraphT,
@@ -278,6 +288,19 @@ impl ResultKey {
     /// can't run, it is the key of its stored file then (`stored_result_keys`).
     pub fn script_key(&self) -> String {
         result_key(&self.signature)
+    }
+
+    /// Why a stored file of a script with this key doesn't show the script as it is now: the scripts in feed order
+    /// whose results don't fit them, empty if it does. The script itself (`script`, its feed index) when the key of
+    /// the file isn't its own key, and the scripts upstream whose stored results stood in for them: a result computed
+    /// over an outdated result is outdated too, even with its own key.
+    pub fn outdated_by(&self, script: u32, file_key: &str) -> Vec<u32> {
+        let mut causes: Vec<u32> = self.stand_ins.iter().copied().filter(|cause| *cause != script).collect();
+        if self.script_key() != file_key {
+            causes.push(script);
+            causes.sort_unstable();
+        }
+        causes
     }
 }
 

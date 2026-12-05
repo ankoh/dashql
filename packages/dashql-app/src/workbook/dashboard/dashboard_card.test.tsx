@@ -122,7 +122,7 @@ describe('DashboardCard', () => {
     it('keeps its result mounted when the result fades or fits again', async () => {
         const result = { schema: { fields: [{ name: 'region' }] } };
         const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
-        const outdated = { connectionName: 'Hyper', offline: false, inputs: [{ name: 'min_month', literal: '6' }] };
+        const outdated = { connectionName: 'Hyper', offline: false, upstream: null, inputs: [{ name: 'min_month', literal: '6' }] };
         const render = (model: Partial<ScriptModel>) => act(() => root.render(
             <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
                 {card({ query, model })}
@@ -142,7 +142,7 @@ describe('DashboardCard', () => {
     it('fades an outdated result and names its offline connection and the values that it does not show', async () => {
         const result = { schema: { fields: [{ name: 'region' }] } };
         const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
-        const outdated = { connectionName: 'Hyper', offline: true, inputs: [{ name: 'min_month', literal: '6' }] };
+        const outdated = { connectionName: 'Hyper', offline: true, upstream: null, inputs: [{ name: 'min_month', literal: '6' }] };
         const render = (model: Partial<ScriptModel>, cardScript = script) => act(() => root.render(
             <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
                 {card({ query, model, script: cardScript })}
@@ -167,6 +167,28 @@ describe('DashboardCard', () => {
         expect(container.querySelector('[data-testid="outdated-result-strip"]')).toBeNull();
         // The result renders in a frame of its own again, the update of the effect of `Deferred` renders after the act
         await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
+    });
+
+    it('names the script upstream whose outdated result its result was computed over', async () => {
+        const result = { schema: { fields: [{ name: 'region' }] } };
+        const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
+        const run = vi.fn();
+        const render = (outdated: ScriptModel['outdated']) => act(() => root.render(
+            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
+                {card({ query, model: { outdated, run } })}
+            </RenderScheduleContext.Provider>,
+        ));
+        // The script upstream reads the input on its offline connection: no run, its values
+        render({ connectionName: 'Hyper #2', offline: true, upstream: 'orders.sql', inputs: [{ name: 'min_month', literal: '6' }] });
+        await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
+        let strip = container.querySelector('[data-testid="outdated-result-strip"]');
+        expect(strip?.textContent).toContain('Hyper #2 offline');
+        expect(strip?.textContent).toContain('Not updated for :min_month = 6');
+        expect(strip?.querySelector('button')).toBeNull();
+        // The text of the script upstream changed without a run
+        render({ connectionName: 'Hyper', offline: false, upstream: 'orders.sql', inputs: [] });
+        strip = container.querySelector('[data-testid="outdated-result-strip"]');
+        expect(strip?.textContent).toContain('Not updated since orders.sql changed');
     });
 
     it('opens the editor and collapses the card from the header', () => {

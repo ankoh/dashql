@@ -17,7 +17,7 @@ use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{
     new_catalog, RunPlanRequest, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookAction, WorkbookEffect,
 };
-use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, UNMATCHED_RESULT_KEY};
+use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, ResultKey, UNMATCHED_RESULT_KEY};
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, RetainedFile, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep,
     ScriptEvent, ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult,
@@ -1075,6 +1075,49 @@ fn execute_all_that_fails_reads_no_stored_results() {
     assert!(reads(&s).is_empty());
 }
 
+#[test]
+fn a_result_over_an_outdated_result_upstream_is_outdated_downstream_of_it() {
+    let (local, remote) = (connection("local", true), connection("remote", false));
+    let scripts = |a: &str| {
+        let workbook = workbook(&[
+            ("a.sql", a, &remote),
+            ("b.sql", "select count(*) as n from :a", &local),
+            ("c.sql", "select n + 1 from :b", &remote),
+        ]);
+        workbook.borrow_mut().analyze_for_run().unwrap();
+        workbook
+    };
+    let s = setup(true, Some("/mnt/cache"), 1);
+    let request = RunPlanRequest { mount_prefix: "/mnt/external/dashql-keys", ..RunPlanRequest::default() };
+    let lookup =
+        |workbook: &Rc<RefCell<Workbook>>, can_run: [bool; 3], files: Vec<Option<StoredFile>>| {
+            let graph = workbook.borrow().plan_run(&request);
+            let keys = block_on(&s, async move {
+                stored_result_keys(&graph, move |script| can_run[script as usize], &files).await
+            });
+            keys.into_iter().map(Option::unwrap).collect::<Vec<_>>()
+        };
+    // The files of a run of every script, a file is written once the keys of the files upstream are known
+    let before = scripts("select 1 as a");
+    let mut files: Vec<Option<StoredFile>> = vec![None; 3];
+    for (index, name) in ["a", "b", "c"].into_iter().enumerate() {
+        let key = lookup(&before, [true; 3], files.clone())[index].key.clone();
+        files[index] = Some(StoredFile { name: format!("{name}.{key}.1.parquet"), key, written_at: 1.0 });
+    }
+    let outdated_by = |keys: &[ResultKey]| -> Vec<Vec<u32>> {
+        keys.iter().enumerate().map(|(i, key)| key.outdated_by(i as u32, &files[i].as_ref().unwrap().key)).collect()
+    };
+    assert_eq!(outdated_by(&lookup(&before, [true; 3], files.clone())), vec![Vec::<u32>::new(); 3]);
+    // While the connection of a and c is offline the results fit as well
+    assert_eq!(outdated_by(&lookup(&before, [false, true, false], files.clone())), vec![Vec::<u32>::new(); 3]);
+    // a changed while its connection is offline: it stands in with its file. b runs over that file and c stands in
+    // with its file over the file of b, their keys fit their files, but both show what a no longer computes.
+    let after = scripts("select 2 as a");
+    assert_eq!(outdated_by(&lookup(&after, [false, true, false], files.clone())), vec![vec![0], vec![0], vec![0]]);
+    // Once the connection is online every key is new, each script is outdated by itself
+    assert_eq!(outdated_by(&lookup(&after, [true; 3], files.clone())), vec![vec![0], vec![1], vec![2]]);
+}
+
 /// Poll a future on the executor of a test until it stalls, its output
 fn block_on<T: 'static>(s: &Setup, future: impl Future<Output = T> + 'static) -> T {
     let slot = Rc::new(RefCell::new(None));
@@ -1123,11 +1166,14 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     };
     let keys = lookup(false);
     let (orders_key, top_key_now) = (keys[0].clone().unwrap(), keys[1].clone().unwrap());
-    // top is current, orders is outdated: the key of its file stands in for it only in the runs
+    // orders is outdated, the key of its file stands in for it only in the runs. top has its own key but is computed
+    // over the outdated result of orders, it is outdated too.
     assert_eq!(top_key_now.key, top_key);
     assert_eq!(top_key_now.script_key(), top_key);
     assert_eq!(orders_key.key, UNMATCHED_RESULT_KEY);
     assert_ne!(orders_key.script_key(), UNMATCHED_RESULT_KEY);
+    assert_eq!(orders_key.outdated_by(0, &orders.key), vec![0]);
+    assert_eq!(top_key_now.outdated_by(1, &top.key), vec![0]);
     // A run of top alone reuses its result
     s.state.borrow_mut().stored.insert("top.sql".into(), top.key.clone());
     s.state.borrow_mut().names.insert("top.sql".into(), top.name.clone());

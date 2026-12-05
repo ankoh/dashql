@@ -195,9 +195,11 @@ export function useWorkbookScriptMap(workbookId: string | null | undefined): Scr
     return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-/// A script that shows a result that no longer fits it (`resultOutdated` of the script), with its connection
+/// A script that shows a result that no longer fits it (`resultOutdated` of the script), with the scripts whose results
+/// are why, itself or scripts upstream (`outdatedBy` of its stored result), and the connection of the first of them
 export interface OutdatedScript {
     readonly scriptKey: number;
+    readonly causes: readonly number[];
     readonly connectionId: string;
 }
 const NO_OUTDATED_SCRIPTS: readonly OutdatedScript[] = [];
@@ -224,9 +226,16 @@ export function useOutdatedScripts(workbookId: string | null | undefined): reado
         const scripts: OutdatedScript[] = [];
         for (const key of keys ?? []) {
             const script = store?.get('script', key);
-            if (script?.resultOutdated === true) scripts.push({ scriptKey: key, connectionId: script.connectionId });
+            if (script?.resultOutdated !== true) continue;
+            const causes = script.storedResult?.outdatedBy ?? [];
+            const cause = causes.length > 0 ? store?.get('script', causes[0]) : null;
+            scripts.push({
+                scriptKey: key,
+                causes: causes.length > 0 ? causes : [key],
+                connectionId: cause?.connectionId ?? script.connectionId,
+            });
         }
-        const cacheKey = scripts.map(script => `${script.scriptKey}:${script.connectionId}`).join(',');
+        const cacheKey = scripts.map(script => `${script.scriptKey}:${script.causes.join('/')}:${script.connectionId}`).join(',');
         if (cacheKey !== cache.current.key) cache.current = { key: cacheKey, scripts: scripts.length === 0 ? NO_OUTDATED_SCRIPTS : scripts };
         return cache.current.scripts;
     }, [store, workbookId]);

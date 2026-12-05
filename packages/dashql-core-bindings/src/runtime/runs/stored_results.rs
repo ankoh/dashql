@@ -1,7 +1,7 @@
 //! The stored results of the scripts of the workbooks (docs/design/workbook_results.md): the script view names the file
-//! of the last result of a script, `storedResult` with its key, when it was written and whether the key is the key of
-//! the script as it is now; and a workbook that is shown for the first time runs on the embedded Hyper, the scripts of
-//! the other connections show their stored results.
+//! of the last result of a script, `storedResult` with its key, when it was written and whether it shows the script as
+//! it is now, its own key and no outdated result upstream; and a workbook that is shown for the first time runs on the
+//! embedded Hyper, the scripts of the other connections show their stored results.
 //!
 //! A workbook is looked up again when what it derives changed (the keys come from its plan; not a move of the cursor,
 //! a registered query or the stored results that a lookup showed), when a connection of its scripts changed,
@@ -142,14 +142,21 @@ impl Runs {
             for (index, (key, name)) in scripts.iter().enumerate() {
                 let stored = file(name).map(|result| {
                     // The keys downstream of a script whose connection can't run cover its stored file like in a run,
-                    // the stored result of the script itself fits only its own key
-                    let current =
-                        keys.get(index).and_then(Option::as_ref).is_some_and(|key| key.script_key() == result.key);
+                    // the stored result of the script itself fits only its own key, and a result over an outdated
+                    // one upstream is outdated too. A script without a key has an outdated result.
+                    let outdated_by = match keys.get(index).and_then(Option::as_ref) {
+                        Some(script_key) => script_key
+                            .outdated_by(index as u32, &result.key)
+                            .into_iter()
+                            .filter_map(|cause| scripts.get(cause as usize).map(|(key, _)| *key))
+                            .collect(),
+                        None => vec![*key],
+                    };
                     ScriptStoredResult {
                         name: result.name.clone(),
                         key: result.key.clone(),
                         written_at: result.written_at,
-                        current,
+                        outdated_by,
                     }
                 });
                 // A script that is gone meanwhile shows nothing, the workbook is pending again then

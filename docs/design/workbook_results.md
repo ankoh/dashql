@@ -348,9 +348,21 @@ script, `resultOutdated` of its view: the stored result is not `current` and the
 (`latest_result_file`). A run that writes a new file shows the new one, so a script shows no outdated result in the
 moment between the end of a run and the next lookup of the stored results.
 
+An outdated result makes the results downstream of it outdated too. The keys of a lookup follow a run: a script that
+stands in takes the key of its stored file, and the keys of the scripts downstream cover that file. Their results keep
+fitting their keys, a script downstream on an online connection even runs over the file and writes a result of that
+key, and reuse needs these keys. Whether a result shows the script as it is now is a question of its own:
+`outdated_by` of the stored result (`outdatedBy` of the view) names the scripts whose results don't fit them, in feed
+order, the script itself when the key of its file isn't its own and the scripts upstream that stood in with files of
+other keys (`ResultKey::outdated_by`, the keys carry their `stand_ins`). The result is `current` while it names none. For a chain
+`orders.sql` (offline) → `top.sql` (embedded Hyper) → `share.sql` (offline), a change of an input that `orders.sql` reads
+makes all three outdated by `orders.sql`.
+
 The script model (`outdated` of `useScriptModel` in `@akohn/dashql-react`, `useOutdatedResult` for views without the
-model) adds the name of the connection with the ordinal of the list, whether it is offline, and the inputs that the
-script reads with their values now. A script that waits for a run of the workbook has no outdated result, it shows its
+model) adds the name of the connection of the first script that is why, with the ordinal of the list, whether it is
+offline, the file name of that script when it is one upstream (`upstream`), and the inputs that the scripts that are why
+read, with their values now. The result of `top.sql` above then names `Hyper #2 offline` and the values that
+`orders.sql` reads, and offers no **Run**: a run waits for the connection of `orders.sql`. A script that waits for a run of the workbook has no outdated result, it shows its
 skeleton. The views show it the same way (`workbook/persistence/outdated_result.tsx` of the app):
 
 - The result fades, one row along its bottom names why and the values that it doesn't show, e.g. `Hyper #2 offline
@@ -362,8 +374,8 @@ skeleton. The views show it the same way (`workbook/persistence/outdated_result.
   show the row, the feed card also below a folded result, right under its status bar, and in place of the tag of the
   stored result. A collapsed card of the dashboard hides its result and shows an icon in its header whose tooltip is
   the row. A tile shows the stale dot.
-- The inputs of a workbook name how many results that read them don't show their values and the offline connections
-  (`useOutdatedScripts`).
+- The inputs of a workbook name how many results that read them, or are computed over results that read them, don't
+  show their values and the offline connections that are why (`useOutdatedScripts`).
 
 Once the inputs have the values of the stored result again, e.g. an input goes back, its key fits and the result
 shows as before.

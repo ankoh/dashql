@@ -46,14 +46,18 @@ export interface ScriptModel {
 }
 
 /// A result that a script shows although it no longer fits the script: the result of its stored file, computed for other
-/// values of its inputs or for an earlier text (`resultOutdated` of the script, the core compares the keys)
+/// values of its inputs or for an earlier text, or computed over such a result upstream (`resultOutdated` of the script,
+/// the core compares the keys, `outdatedBy` of the stored result names the scripts whose results don't fit them)
 export interface OutdatedResult {
-    /// The name of the connection of the script as the list of the connections numbers it, e.g. `Hyper #2`
+    /// The name of the connection of the script whose result is why, the script itself or the first one upstream, as
+    /// the list of the connections numbers it, e.g. `Hyper #2`
     readonly connectionName: string;
-    /// Is the connection not online? Then it is why no run replaced the result, a run waits for the connection.
+    /// Is that connection not online? Then it is why no run replaced the result, a run waits for the connection.
     readonly offline: boolean;
-    /// The inputs that the script reads with their values now, the literals of their `@param` tags: the result doesn't
-    /// show them
+    /// The file name of the script upstream whose result is why, e.g. `orders.sql`, null if it is the script itself
+    readonly upstream: string | null;
+    /// The inputs that the scripts whose results are why read, with their values now, the literals of their `@param`
+    /// tags: the result doesn't show them
     readonly inputs: readonly OutdatedResultInput[];
 }
 
@@ -98,12 +102,21 @@ export function useScriptModel(workbookId: string, scriptKey: number | null | un
     );
 }
 
+const NO_CAUSES: readonly number[] = [];
+
 /// The outdated result of a script, null while it shows none or waits for a run that replaces it. It renders again
-/// when the connection goes on- or offline or the inputs change, not with the other changes of the connection. The
-/// script model holds it, a view that shows the result of a script without the model reads it here.
+/// when the connection that is why goes on- or offline or the inputs change, not with the other changes of the
+/// connection. The script model holds it, a view that shows the result of a script without the model reads it here.
 export function useOutdatedResult(workbookId: string, script: ScriptData | null, waiting: boolean): OutdatedResult | null {
     const shows = script?.resultOutdated === true && !waiting;
-    const connectionId = shows ? script?.connectionId ?? null : null;
+    const key = script?.scriptKey ?? null;
+    // The scripts whose results don't fit them, the script itself or scripts upstream; the first one names the reason
+    const causes = shows ? script?.storedResult?.outdatedBy ?? NO_CAUSES : NO_CAUSES;
+    const cause = causes[0] ?? key;
+    const upstreamKey = shows && cause !== key ? cause : null;
+    const upstream = useViewSelector('script', upstreamKey, view => view?.fileName ?? null);
+    const upstreamConnectionId = useViewSelector('script', upstreamKey, view => view?.connectionId ?? null);
+    const connectionId = !shows ? null : upstreamKey != null ? upstreamConnectionId : script?.connectionId ?? null;
     // The name with the ordinal of the list, like the headers of the scripts name the connection
     const listedName = useViewSelector('connectionList', connectionId == null ? null : 'root',
         list => list?.connections.find(entry => entry.connectionId === connectionId)?.label.name ?? null);
@@ -111,12 +124,12 @@ export function useOutdatedResult(workbookId: string, script: ScriptData | null,
     const connectionName = listedName ?? viewName;
     const offline = useViewSelector('connection', connectionId, connection => connection?.connectionHealth !== ConnectionHealth.ONLINE);
     const inputs = useWorkbookInputs(shows ? workbookId : null);
-    const key = script?.scriptKey ?? null;
     return React.useMemo((): OutdatedResult | null => {
         if (!shows || key == null) return null;
+        const readers = causes.length > 0 ? causes : [key];
         const read = (inputs ?? [])
-            .filter(input => input.consumers.some(consumer => consumer.scriptKey === key))
+            .filter(input => input.consumers.some(consumer => readers.includes(consumer.scriptKey)))
             .map(input => ({ name: input.name, literal: input.literal }));
-        return { connectionName: connectionName ?? 'The connection', offline: offline ?? true, inputs: read };
-    }, [shows, key, connectionName, offline, inputs]);
+        return { connectionName: connectionName ?? 'The connection', offline: offline ?? true, upstream, inputs: read };
+    }, [shows, key, causes, connectionName, offline, upstream, inputs]);
 }

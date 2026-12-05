@@ -19,8 +19,8 @@ function reasonOf(outdated: OutdatedResult): string {
 
 /// The inputs that the result doesn't show, e.g. `:min_month = 6`
 function InputValues(props: { outdated: OutdatedResult }): React.ReactElement {
-    const { inputs } = props.outdated;
-    if (inputs.length === 0) return <>Not updated since the script changed</>;
+    const { inputs, upstream } = props.outdated;
+    if (inputs.length === 0) return <>Not updated since {upstream ?? 'the script'} changed</>;
     return (
         <>
             Not updated for{' '}
@@ -37,7 +37,8 @@ function InputValues(props: { outdated: OutdatedResult }): React.ReactElement {
 /// The row of an outdated result as text, e.g. "Hyper offline: not updated for :min_month = 6"
 function describe(outdated: OutdatedResult): string {
     const values = outdated.inputs.map(input => `:${input.name} = ${input.literal ?? 'unset'}`).join(', ');
-    return `${reasonOf(outdated)}: ${values.length > 0 ? `not updated for ${values}` : 'not updated since the script changed'}`;
+    const changed = `not updated since ${outdated.upstream ?? 'the script'} changed`;
+    return `${reasonOf(outdated)}: ${values.length > 0 ? `not updated for ${values}` : changed}`;
 }
 
 /// The icon of a card whose result is outdated while the card hides its result, e.g. a collapsed card of the board or a

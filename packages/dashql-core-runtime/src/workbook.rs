@@ -289,8 +289,18 @@ pub struct ScriptStoredResult {
     pub key: String,
     /// When the file was written, in milliseconds since the epoch
     pub written_at: f64,
-    /// Is the key the key of the script as it is now? A result of another key is outdated.
-    pub current: bool,
+    /// Why the result doesn't show the script as it is now, empty if it does: the scripts whose results don't fit
+    /// them, in feed order. The script itself when the key isn't the key of the script as it is now, and the scripts
+    /// upstream whose stored results stood in for them, e.g. while their connections are offline: a result computed
+    /// over an outdated result is outdated too (`ResultKey::outdated_by`).
+    pub outdated_by: Vec<ScriptKey>,
+}
+
+impl ScriptStoredResult {
+    /// Does the result show the script as it is now, the script and the scripts upstream of it?
+    pub fn current(&self) -> bool {
+        self.outdated_by.is_empty()
+    }
 }
 
 /// A script of a workbook
@@ -441,13 +451,13 @@ impl WorkbookScript {
         self.stored_result.as_ref()
     }
     /// Does the script show a result that no longer fits it? It shows its stored file, read or written by a run, and
-    /// the key of the file isn't the key of the script as it is now, e.g. after a change of an input that no run
-    /// applied because the connection is offline. A run that writes a new file shows that one, the script then shows
+    /// the file isn't current: its key isn't the key of the script as it is now, e.g. after a change of an input that
+    /// no run applied because the connection is offline, or it was computed over such a result upstream. A run that writes a new file shows that one, the script then shows
     /// no outdated result also before the lookup of the stored results took the new file.
     pub fn shows_outdated_result(&self) -> bool {
         self.stored_result
             .as_ref()
-            .is_some_and(|stored| !stored.current && self.latest_result_file.as_deref() == Some(stored.name.as_str()))
+            .is_some_and(|stored| !stored.current() && self.latest_result_file.as_deref() == Some(stored.name.as_str()))
     }
     pub fn unresolved_connection_id(&self) -> Option<&str> {
         self.unresolved_connection_id.as_deref()

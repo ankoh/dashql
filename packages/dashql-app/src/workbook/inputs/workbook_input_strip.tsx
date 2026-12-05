@@ -20,14 +20,15 @@ interface Props {
 
 const NO_INPUTS: WorkbookInput[] = [];
 
-/// The scripts that read inputs and show outdated results, and their offline connections, null without such scripts
+/// The scripts that show outdated results because they or scripts upstream read inputs, and the offline connections
+/// that are why, null without such scripts
 function useOutdatedInputs(workbookId: string, inputs: WorkbookInput[]): OutdatedResultsSummary | null {
     const outdated = useOutdatedScripts(workbookId);
     const connections = useConnections();
     const list = useConnectionList();
     return React.useMemo(() => {
         const readers = new Set(inputs.flatMap(input => input.consumers.map(consumer => consumer.scriptKey)));
-        const scripts = outdated.filter(script => readers.has(script.scriptKey));
+        const scripts = outdated.filter(script => script.causes.some(cause => readers.has(cause)));
         if (scripts.length === 0) return null;
         const offline = new Set<string>();
         for (const { connectionId } of scripts) {

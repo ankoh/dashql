@@ -354,8 +354,12 @@ pub struct WorkbookScriptStoredResult {
     pub key: String,
     /// When the file was written, in milliseconds since the epoch
     pub written_at: f64,
-    /// Is the key the key of the script as it is now? A result of another key is outdated, a run computes it anew.
+    /// Does the result show the script as it is now? A result of another key is outdated, a run computes it anew, and
+    /// so is one computed over an outdated result upstream.
     pub current: bool,
+    /// Why the result is outdated, empty while it is current: the keys of the scripts whose results don't fit them in
+    /// feed order, the script itself and the scripts upstream whose stored results stood in for them
+    pub outdated_by: Vec<u32>,
 }
 
 /// A script with its payloads
@@ -445,7 +449,8 @@ impl WorkbookScriptView {
                 name: stored.name.clone(),
                 key: stored.key.clone(),
                 written_at: stored.written_at,
-                current: stored.current,
+                current: stored.current(),
+                outdated_by: stored.outdated_by.clone(),
             }),
             result_outdated: script.shows_outdated_result(),
             external_changes: script.external_changes().map(WorkbookExternalChanges::from),
