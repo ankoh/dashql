@@ -92,7 +92,6 @@ describe('WorkbookImportCard loading state', () => {
         const progress = container.querySelector('[role="progressbar"]')!;
         expect(progress.getAttribute('aria-valuenow')).toBe('56');
         expect(container.textContent).toContain('Example');
-        expect(container.textContent).toContain('4f741f53-d76f-4a6d-b1d8-c22aa85bd449');
     });
 
     it('uses the shared card for local-file permission and errors', () => {

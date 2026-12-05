@@ -108,7 +108,6 @@ describe('FileLoader', () => {
         expect(steps(container)).toMatchObject({ connections: 'Succeeded', workbook: 'None' });
         expect(card(container)?.getAttribute('aria-busy')).toBeNull();
         expect(container.querySelector('[data-testid="workbook-import-summary"]')?.textContent).toContain('Explain');
-        expect(container.textContent).toContain('11111111-2222-4333-8444-555555555555');
         expect(state.commitImport).not.toHaveBeenCalled();
 
         await act(async () => button(container, 'workbook-import-confirm')!.click());
@@ -255,7 +254,7 @@ describe('FileLoader', () => {
         await act(async () => root.render(<FileLoader file={file()} onDone={() => {}} dependencies={dependencies} />));
         await vi.waitFor(() => expect(button(container, 'workbook-import-confirm')).not.toBeNull());
         expect(steps(container)).toMatchObject({ workbook: 'None', results: 'None' });
-        expect(container.textContent).toContain('2 results, 8 bytes');
+        expect(container.querySelector('[data-testid="workbook-import-step-results"]')?.textContent).toContain('2 results');
 
         await act(async () => button(container, 'workbook-import-confirm')!.click());
         // The workbook is saved first, its results go into its folder then

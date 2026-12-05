@@ -76,7 +76,6 @@ describe('WorkbookImportConflictDialog', () => {
         expect(document.querySelector('[role="dialog"]')).toBeNull();
         expect(container.querySelector('[data-testid="workbook-import-conflict"]')).not.toBeNull();
         expect(container.textContent).toContain(DETAILS.workbookName);
-        expect(container.textContent).toContain(DETAILS.workbookUuid);
         expect(container.textContent).toContain(DETAILS.existingDisplayLocation);
         expect(button('workbook-import-replace')).toBeInstanceOf(HTMLButtonElement);
         expect(button('workbook-import-create-new')).toBeInstanceOf(HTMLButtonElement);

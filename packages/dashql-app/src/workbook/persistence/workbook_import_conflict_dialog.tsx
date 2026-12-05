@@ -104,7 +104,6 @@ function CenteredConflictCard(props: CenteredWorkbookImportConflictDialogProps) 
         <WorkbookImportCard
             phase="conflict"
             workbookName={props.workbookName}
-            workbookUuid={props.workbookUuid}
             existingLocation={props.existingDisplayLocation}
             existingIsNative={props.existingIsNative}
             scriptCount={props.scriptCount}

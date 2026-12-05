@@ -36,7 +36,6 @@ interface ReadyState {
 interface ConflictState {
     phase: 'conflict';
     workbookName: string;
-    workbookUuid: string;
     existingLocation: string;
     existingIsNative: boolean;
     scriptCount: number;
@@ -155,9 +154,10 @@ function LoadingCard({ state, dependencies }: { state: LoadingState; dependencie
         : fileProgress.completedFileCount / fileProgress.totalFileCount * 100;
     return (
         <CardShell title="Loading Workbook" busy onClose={state.onClose} dependencies={dependencies}>
+            <WorkbookSummary name={details.workbookName} facts={[state.sourceUrl]} />
             <div className={styles.status} role="status" aria-live="polite">
                 <span aria-hidden="true">
-                    <StatusIndicator status={IndicatorStatus.Running} width="18px" height="18px" />
+                    <StatusIndicator status={IndicatorStatus.Running} width="14px" height="14px" />
                 </span>
                 <span>{details.status}</span>
             </div>
@@ -168,11 +168,6 @@ function LoadingCard({ state, dependencies }: { state: LoadingState; dependencie
                     aria-valuetext={`${fileProgress!.completedFileCount} of ${fileProgress!.totalFileCount} files`}
                 />
             )}
-            <WorkbookImportDetails>
-                {details.workbookName != null && <WorkbookImportDetail label="Workbook">{details.workbookName}</WorkbookImportDetail>}
-                {details.workbookId != null && <WorkbookImportDetail label="UUID" mono>{details.workbookId}</WorkbookImportDetail>}
-                <WorkbookImportDetail label="Source" mono>{state.sourceUrl}</WorkbookImportDetail>
-            </WorkbookImportDetails>
         </CardShell>
     );
 }
@@ -180,38 +175,23 @@ function LoadingCard({ state, dependencies }: { state: LoadingState; dependencie
 function ReadyCard({ state, dependencies }: { state: ReadyState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
     const { preview, listedScriptCount, loadedScriptCount, incomplete } = state.result;
     const workbook = importedWorkbook(preview);
-    const workbookName = importedWorkbookName(preview);
     const scriptCount = incomplete
         ? listedScriptCount > 0 ? `${loadedScriptCount} of ${listedScriptCount}` : String(loadedScriptCount)
         : String(loadedScriptCount);
     const displayedScriptCount = incomplete && listedScriptCount > 0 ? listedScriptCount : loadedScriptCount;
     const scriptSummary = `${scriptCount} ${displayedScriptCount === 1 ? 'script' : 'scripts'}`;
-    const hasConflict = state.conflictLocation != null;
-    const actions = hasConflict ? (
-        <>
-            <Button data-testid="workbook-import-replace" disabled={state.busy} onClick={state.onReplace}>Replace</Button>
-            <Button data-testid="workbook-import-create-new" disabled={state.busy} onClick={state.onCreateNew}>Create New</Button>
-        </>
-    ) : (
-        <Button data-testid="workbook-import-confirm" autoFocus variant={ButtonVariant.Primary} disabled={state.busy} onClick={state.onImport}>Import</Button>
-    );
-
     return (
-        <CardShell title="Import Workbook" busy={state.busy} closeDisabled={state.busy} onClose={state.onClose} actions={actions} dependencies={dependencies}>
-            {hasConflict && <ConflictWarning native={state.conflictIsNative} />}
+        <CardShell title="Import Workbook" busy={state.busy} closeDisabled={state.busy} onClose={state.onClose}
+            actions={<ImportActions busy={state.busy} conflict={state.conflictLocation != null} onImport={state.onImport} onReplace={state.onReplace} onCreateNew={state.onCreateNew} />}
+            dependencies={dependencies}
+        >
+            <WorkbookSummary name={importedWorkbookName(preview)} facts={[workbook.metadata.originalHttpUrl, scriptSummary]} />
             {incomplete && (
-                <div className={styles.warning} role="status" data-testid="workbook-import-incomplete">
-                    <AlertIcon size={16} aria-hidden="true" />
-                    <span>Some workbook files could not be resolved. The available content will still be imported.</span>
-                </div>
+                <Note kind="warning" role="status" testId="workbook-import-incomplete">
+                    Some workbook files could not be loaded, the others will be imported.
+                </Note>
             )}
-            <WorkbookImportDetails>
-                {state.conflictLocation != null && <WorkbookImportDetail label="Existing" mono>{state.conflictLocation}</WorkbookImportDetail>}
-                <WorkbookImportDetail label="Source" mono>{workbook.metadata.originalHttpUrl}</WorkbookImportDetail>
-                <WorkbookImportDetail label="UUID" mono>{workbook.workbookId}</WorkbookImportDetail>
-                <WorkbookImportDetail label="Name">{workbookName}</WorkbookImportDetail>
-                <WorkbookImportDetail label="Scripts">{scriptSummary}</WorkbookImportDetail>
-            </WorkbookImportDetails>
+            {state.conflictLocation != null && <ConflictNote location={state.conflictLocation} native={state.conflictIsNative} />}
         </CardShell>
     );
 }
@@ -224,9 +204,9 @@ const FILE_STAGE_STATUS: Record<WorkbookFileLoadStage, string> = {
 
 function FileLoadingCard({ state, dependencies }: { state: FileLoadingState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
     return (
-        <CardShell title="Loading Workbook" wide busy onClose={state.onClose} dependencies={dependencies}
-            split={<FileImportSplit sourcePath={state.sourcePath} fileByteCount={state.fileByteCount} preview={state.preview} steps={state.steps} />}
-        >
+        <CardShell title="Loading Workbook" busy onClose={state.onClose} dependencies={dependencies}>
+            <FileSummary {...state} />
+            <FileSteps steps={state.steps} />
             <div className={styles.visuallyHidden} role="status" aria-live="polite" data-testid="workbook-import-file-status" data-stage={state.stage}>
                 {FILE_STAGE_STATUS[state.stage]}
             </div>
@@ -235,27 +215,18 @@ function FileLoadingCard({ state, dependencies }: { state: FileLoadingState; dep
 }
 
 function FileReadyCard({ state, dependencies }: { state: FileReadyState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
-    const actions = state.conflict != null ? (
-        <>
-            <Button data-testid="workbook-import-replace" disabled={state.busy} onClick={state.onReplace}>Replace</Button>
-            <Button data-testid="workbook-import-create-new" disabled={state.busy} onClick={state.onCreateNew}>Create New</Button>
-        </>
-    ) : (
-        <Button data-testid="workbook-import-confirm" autoFocus variant={ButtonVariant.Primary} disabled={state.busy} onClick={state.onImport}>Import</Button>
-    );
     return (
         <CardShell
             title="Import Workbook"
-            wide
             busy={state.busy}
             closeDisabled={state.busy}
             onClose={state.onClose}
-            actions={actions}
+            actions={<ImportActions busy={state.busy} conflict={state.conflict != null} onImport={state.onImport} onReplace={state.onReplace} onCreateNew={state.onCreateNew} />}
             dependencies={dependencies}
-            split={<FileImportSplit sourcePath={state.sourcePath} fileByteCount={state.fileByteCount} preview={state.preview} steps={state.steps}
-                existingLocation={state.conflict?.displayLocation ?? null} />}
         >
-            {state.conflict != null && <ConflictWarning native={state.conflict.isNative} />}
+            <FileSummary {...state} />
+            <FileSteps steps={state.steps} />
+            {state.conflict != null && <ConflictNote location={state.conflict.displayLocation} native={state.conflict.isNative} />}
             {state.busy ? (
                 <div className={styles.visuallyHidden} role="status" aria-live="polite">Adding the workbook to DashQL...</div>
             ) : null}
@@ -267,19 +238,13 @@ function FileImportedCard({ state, dependencies }: { state: FileImportedState; d
     return (
         <CardShell
             title="Workbook Imported"
-            wide
             onClose={state.onClose}
             actions={<Button data-testid="workbook-import-open" autoFocus variant={ButtonVariant.Primary} onClick={state.onOpen}>Open Workbook</Button>}
             dependencies={dependencies}
-            split={<FileImportSplit sourcePath={state.sourcePath} fileByteCount={state.fileByteCount} preview={state.preview} steps={state.steps} />}
         >
-            <div className={styles.warning} role="alert" data-testid="workbook-import-warning">
-                <AlertIcon size={16} aria-hidden="true" />
-                <div>
-                    <div>{state.warning}</div>
-                    {state.warningDetail != null && <div className={styles.errorDetail}>{state.warningDetail}</div>}
-                </div>
-            </div>
+            <FileSummary {...state} />
+            <FileSteps steps={state.steps} />
+            <Note kind="warning" role="alert" testId="workbook-import-warning" detail={state.warningDetail}>{state.warning}</Note>
         </CardShell>
     );
 }
@@ -296,64 +261,14 @@ function FileErrorCard({ state, dependencies }: { state: FileErrorState; depende
     return (
         <CardShell
             title="Workbook Import Failed"
-            wide
             onClose={state.onClose}
             actions={<Button data-testid="workbook-import-retry" autoFocus variant={ButtonVariant.Primary} onClick={state.onRetry}>Try Again</Button>}
             dependencies={dependencies}
-            split={<FileImportSplit sourcePath={state.sourcePath} fileByteCount={state.fileByteCount} preview={state.preview} steps={state.steps} />}
         >
-            <div className={styles.error} role="alert" data-stage={state.failedStage}>
-                <AlertIcon size={16} aria-hidden="true" />
-                <div>
-                    <div className={styles.errorSummary}>{summary}</div>
-                    <div className={styles.errorDetail}>{state.errorMessage}</div>
-                </div>
-            </div>
+            <FileSummary {...state} />
+            <FileSteps steps={state.steps} />
+            <Note kind="error" role="alert" stage={state.failedStage} detail={state.errorMessage}>{summary}</Note>
         </CardShell>
-    );
-}
-
-/// The summary of a workbook file on the left, the steps of its import on the right
-function FileImportSplit(props: {
-    sourcePath: string;
-    fileByteCount: number | null;
-    preview: core.ImportPreview | null;
-    steps: WorkbookFileStepStatus[];
-    existingLocation?: string | null;
-}): React.ReactElement {
-    const preview = props.preview;
-    const results = preview?.results ?? { count: 0, bytes: 0 };
-    return (
-        <>
-            <div className={styles.splitPane} data-testid="workbook-import-summary">
-                <WorkbookImportDetails>
-                    <WorkbookImportDetail label="File" mono>{props.sourcePath}</WorkbookImportDetail>
-                    {props.fileByteCount != null && <WorkbookImportDetail label="Size">{formatBytes(props.fileByteCount)}</WorkbookImportDetail>}
-                    {props.existingLocation != null && <WorkbookImportDetail label="Existing" mono>{props.existingLocation}</WorkbookImportDetail>}
-                    {preview != null && (
-                        <>
-                            <WorkbookImportDetail label="Workbook">{importedWorkbookName(preview)}</WorkbookImportDetail>
-                            <WorkbookImportDetail label="UUID" mono>{importedWorkbook(preview).workbookId}</WorkbookImportDetail>
-                            <WorkbookImportDetail label="Scripts">{formatCount(preview.scriptCount, 'script')}</WorkbookImportDetail>
-                        </>
-                    )}
-                    {results.count > 0 && (
-                        <WorkbookImportDetail label="Query Results">
-                            {`${formatCount(results.count, 'result')}, ${formatBytes(results.bytes)}`}
-                        </WorkbookImportDetail>
-                    )}
-                </WorkbookImportDetails>
-            </div>
-            <div className={styles.splitPane} data-testid="workbook-import-steps">
-                <SetupSteps compact steps={props.steps.map(step => ({
-                    key: step.step,
-                    label: WORKBOOK_FILE_STEP_LABELS[step.step],
-                    status: step.status,
-                    detail: step.detail,
-                    testId: `workbook-import-step-${step.step}`,
-                }))} />
-            </div>
-        </>
     );
 }
 
@@ -364,42 +279,109 @@ function ConflictCard({ state, dependencies }: { state: ConflictState; dependenc
             busy={state.busy}
             closeDisabled={state.busy}
             onClose={state.onClose}
-            actions={<>
-                <Button data-testid="workbook-import-replace" disabled={state.busy} onClick={state.onReplace}>Replace</Button>
-                <Button data-testid="workbook-import-create-new" disabled={state.busy} onClick={state.onCreateNew}>Create New</Button>
-            </>}
+            actions={<ImportActions busy={state.busy} conflict onImport={() => {}} onReplace={state.onReplace} onCreateNew={state.onCreateNew} />}
             dependencies={dependencies}
         >
-            <ConflictWarning native={state.existingIsNative} />
-            <WorkbookImportDetails>
-                <WorkbookImportDetail label="Existing" mono>{state.existingLocation}</WorkbookImportDetail>
-                <WorkbookImportDetail label="UUID" mono>{state.workbookUuid}</WorkbookImportDetail>
-                <WorkbookImportDetail label="Name">{state.workbookName}</WorkbookImportDetail>
-                <WorkbookImportDetail label="Scripts">{formatCount(state.scriptCount, 'script')}</WorkbookImportDetail>
-            </WorkbookImportDetails>
+            <WorkbookSummary name={state.workbookName} facts={[formatCount(state.scriptCount, 'script')]} />
+            <ConflictNote location={state.existingLocation} native={state.existingIsNative} />
         </CardShell>
     );
 }
 
-function ConflictWarning({ native }: { native: boolean }): React.ReactElement {
+/// Import a workbook, or replace the workbook with the same id or create a new one
+function ImportActions(props: { busy: boolean; conflict: boolean; onImport(): void; onReplace(): void; onCreateNew(): void }): React.ReactElement {
+    return props.conflict ? (
+        <>
+            <Button data-testid="workbook-import-replace" disabled={props.busy} onClick={props.onReplace}>Replace</Button>
+            <Button data-testid="workbook-import-create-new" disabled={props.busy} onClick={props.onCreateNew}>Create New</Button>
+        </>
+    ) : (
+        <Button data-testid="workbook-import-confirm" autoFocus variant={ButtonVariant.Primary} disabled={props.busy} onClick={props.onImport}>Import</Button>
+    );
+}
+
+/// The name of a workbook and a line of facts about it, e.g. its source and the number of scripts
+function WorkbookSummary(props: { name: string | null; facts: (string | null | undefined)[] }): React.ReactElement {
+    const facts = props.facts.filter((fact): fact is string => fact != null && fact !== '');
     return (
-        <div className={styles.warning} role="status" data-testid="workbook-import-conflict" data-native={native || undefined}>
-            <AlertIcon size={16} aria-hidden="true" />
-            <span>
-                A workbook with this UUID already exists. Replace it, or create a new workbook with a different UUID.
-                {native && ' Replacing removes the old workbook without overwriting existing native files.'}
-            </span>
+        <div className={styles.summary} data-testid="workbook-import-summary">
+            {props.name != null && <div className={styles.name}>{props.name}</div>}
+            {facts.length > 0 && (
+                <div className={styles.facts}>
+                    {facts.map((fact, index) => <span key={index} title={fact}>{fact}</span>)}
+                </div>
+            )}
         </div>
+    );
+}
+
+/// The summary of a workbook file: its name once the archive is checked, the file, its size and its scripts. The
+/// query results are a step of their own.
+function FileSummary(props: { sourcePath: string; fileByteCount: number | null; preview: core.ImportPreview | null }): React.ReactElement {
+    const preview = props.preview;
+    return (
+        <WorkbookSummary
+            name={preview != null ? importedWorkbookName(preview) : null}
+            facts={[
+                props.sourcePath,
+                props.fileByteCount != null ? formatBytes(props.fileByteCount) : null,
+                preview != null ? formatCount(preview.scriptCount, 'script') : null,
+            ]}
+        />
+    );
+}
+
+/// The steps of the import of a workbook file, like the steps of the setup of the app
+function FileSteps(props: { steps: WorkbookFileStepStatus[] }): React.ReactElement | null {
+    if (props.steps.length === 0) return null;
+    return (
+        <div data-testid="workbook-import-steps">
+            <SetupSteps steps={props.steps.map(step => ({
+                key: step.step,
+                label: WORKBOOK_FILE_STEP_LABELS[step.step],
+                status: step.status,
+                detail: step.detail,
+                testId: `workbook-import-step-${step.step}`,
+            }))} />
+        </div>
+    );
+}
+
+/// A short note below the summary, a warning or an error, with an optional detail
+function Note(props: {
+    kind: 'warning' | 'error';
+    role: 'status' | 'alert';
+    testId?: string;
+    stage?: string;
+    detail?: string | null;
+    native?: boolean;
+    children: React.ReactNode;
+}): React.ReactElement {
+    return (
+        <div className={props.kind === 'error' ? styles.error : styles.warning} role={props.role} data-testid={props.testId}
+            data-stage={props.stage} data-native={props.native || undefined}>
+            <AlertIcon size={14} aria-hidden="true" />
+            <div>
+                <div>{props.children}</div>
+                {props.detail != null && <div className={styles.noteDetail}>{props.detail}</div>}
+            </div>
+        </div>
+    );
+}
+
+/// The workbook exists already: say where, the user replaces it or creates a new one
+function ConflictNote({ location, native }: { location: string; native: boolean }): React.ReactElement {
+    return (
+        <Note kind="warning" role="status" testId="workbook-import-conflict" native={native}
+            detail={native ? 'Replacing removes the old workbook but keeps its files.' : null}>
+            This workbook exists already at <span className={styles.mono}>{location}</span>.
+        </Note>
     );
 }
 
 interface ShellProps {
     title: string;
     children?: React.ReactNode;
-    /// The two panes of a split body above the children, with a border between them
-    split?: React.ReactNode;
-    /// Wider, for a split body
-    wide?: boolean;
     actions?: React.ReactNode;
     busy?: boolean;
     closeDisabled?: boolean;
@@ -414,7 +396,7 @@ function CardShell(props: ShellProps): React.ReactElement {
             <NavBar />
             <main className={baseStyles.banner_and_content_container}>
                 <div className={baseStyles.content_container}>
-                    <section className={`${baseStyles.card} ${props.wide ? styles.wideCard : styles.card}`} data-testid="workbook-import-card" aria-labelledby="workbook-import-card-title" aria-busy={props.busy || undefined}>
+                    <section className={`${baseStyles.card} ${styles.card}`} data-testid="workbook-import-card" aria-labelledby="workbook-import-card-title" aria-busy={props.busy || undefined}>
                         <div className={baseStyles.card_header} data-electron-drag-region>
                             <div className={baseStyles.card_header_left_container}>
                                 <h1 id="workbook-import-card-title" className={`${baseStyles.card_header_left_title} ${styles.title}`}>{props.title}</h1>
@@ -428,10 +410,7 @@ function CardShell(props: ShellProps): React.ReactElement {
                             )}
                         </div>
                         <div className={baseStyles.card_section}>
-                            {props.split != null && <div className={styles.split}>{props.split}</div>}
-                            {hasContent(props.children) && (
-                                <div className={`${baseStyles.section_entries} ${props.split != null ? styles.belowSplit : ''}`}>{props.children}</div>
-                            )}
+                            <div className={`${baseStyles.section_entries} ${styles.body}`}>{props.children}</div>
                             {props.actions != null && <div className={baseStyles.card_actions}><div className={baseStyles.card_actions_right}>{props.actions}</div></div>}
                         </div>
                     </section>
@@ -439,19 +418,6 @@ function CardShell(props: ShellProps): React.ReactElement {
             </main>
         </div>
     );
-}
-
-/// Does a node render anything? Lists of conditional children may hold only false and null.
-function hasContent(node: React.ReactNode): boolean {
-    return React.Children.toArray(node).some(child => !(typeof child === 'string' && child.trim() === ''));
-}
-
-function WorkbookImportDetails(props: React.PropsWithChildren): React.ReactElement {
-    return <dl className={styles.details}>{props.children}</dl>;
-}
-
-function WorkbookImportDetail(props: { label: string; children: React.ReactNode; mono?: boolean }): React.ReactElement {
-    return <><dt>{props.label}</dt><dd className={props.mono ? styles.mono : undefined}>{props.children}</dd></>;
 }
 
 function formatCount(count: number, noun: string): string {

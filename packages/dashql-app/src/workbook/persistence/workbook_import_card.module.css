@@ -1,71 +1,69 @@
+/* As narrow as the card of the setup of the app */
 .card {
-    width: min(520px, 90vw);
+    width: min(440px, calc(100vw - 32px));
 }
 
 .title {
     margin-block: 0;
-    font-size: 1rem;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.body {
+    font-size: 0.9rem;
+}
+
+/* The name of the workbook and a line of facts below it */
+.summary {
+    display: flex;
+    flex-direction: column;
+    row-gap: 2px;
+    min-width: 0;
+    /* A border below that spans the card, out of the padding of the body */
+    margin-inline: -16px;
+    padding: 0 16px 12px;
+    border-bottom: 1px solid var(--color_border);
+}
+
+.name {
     font-weight: 500;
+    overflow-wrap: anywhere;
 }
 
-.details {
-    margin: 0;
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
+/* The facts apart by a gap, the first one, the file or the link, shortens */
+.facts {
+    display: flex;
     column-gap: 12px;
-    row-gap: 10px;
-}
-
-.details dt {
+    min-width: 0;
     color: var(--color_fg_muted);
     font-size: 0.8rem;
-    font-weight: 500;
+    white-space: nowrap;
 }
 
-.details dd {
+.facts > span {
+    flex: none;
+}
+
+.facts > span:first-child {
+    flex: 0 1 auto;
     min-width: 0;
-    margin: 0;
-    overflow-wrap: anywhere;
-    font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .mono {
     font-family: var(--font_family_mono);
+    overflow-wrap: anywhere;
 }
 
 .status {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 24px;
-    font-size: 0.9rem;
 }
 
 .status > span:first-child {
     display: inline-flex;
-}
-
-.wideCard {
-    width: min(760px, 92vw);
-}
-
-/* The summary of a file on the left, the steps of its import on the right */
-.split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.splitPane {
-    min-width: 0;
-    padding: 16px;
-}
-
-.splitPane + .splitPane {
-    border-left: 1px solid var(--color_border);
-}
-
-.belowSplit {
-    border-top: 1px solid var(--color_border);
 }
 
 .visuallyHidden {
@@ -77,69 +75,32 @@
     white-space: nowrap;
 }
 
-.warning {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid var(--color_attention_border);
-    border-radius: var(--border_radius);
-    background: var(--color_attention_muted);
-    color: var(--color_attention_fg);
-    font-size: 0.85rem;
-    line-height: 1.4;
-}
-
-.warning svg {
-    flex: none;
-    margin-top: 1px;
-}
-
+/* A note below the summary, plain text with an icon */
+.warning,
 .error {
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid var(--color_danger_border);
-    border-radius: var(--border_radius);
-    background: var(--color_danger_muted);
-    color: var(--color_danger_fg);
     font-size: 0.85rem;
     line-height: 1.4;
 }
 
+.warning {
+    color: var(--color_attention_fg);
+}
+
+.error {
+    color: var(--color_danger_fg);
+}
+
+.warning svg,
 .error svg {
     flex: none;
-    margin-top: 1px;
+    margin-top: 3px;
 }
 
-.errorSummary {
-    font-weight: 600;
-}
-
-.errorDetail {
+.noteDetail {
     margin-top: 2px;
+    color: var(--color_fg_muted);
     overflow-wrap: anywhere;
-}
-
-@media only screen and (max-width: 640px) {
-    .split {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .splitPane + .splitPane {
-        border-left: none;
-        border-top: 1px solid var(--color_border);
-    }
-}
-
-@media only screen and (max-width: 520px) {
-    .details {
-        grid-template-columns: 1fr;
-        row-gap: 2px;
-    }
-
-    .details dd:not(:last-child) {
-        margin-bottom: 8px;
-    }
 }
