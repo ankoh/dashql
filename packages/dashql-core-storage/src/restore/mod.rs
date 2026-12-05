@@ -311,55 +311,41 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
         Ok(())
     }
 
-    /// Restore a cloud of the app manifest. A cloud is no connection of the workbooks: the planner doesn't know it, so
-    /// no workbook resolves to it, and it keeps no catalog.
-    fn restore_manifest_cloud(&mut self, entry: &Value) {
+    /// Restore an entry of a list of the app manifest: a connection with its catalog, or a cloud. A cloud is no
+    /// connection of the workbooks: the planner doesn't know it, so no workbook resolves to it, and it keeps no catalog.
+    async fn restore_manifest_entry(&mut self, entry: &Value, list: ManifestList) {
+        let cloud = list == ManifestList::Clouds;
+        let kind = if cloud { "cloud" } else { "connection" };
         let Some(entry) = ConnectionEntry::from_json(entry) else {
-            self.log(LogLevel::Warn, "Failed to restore cloud", &[("error", "the cloud entry can't be read")]);
+            let error = format!("the {kind} entry can't be read");
+            self.log(LogLevel::Warn, &format!("Failed to restore {kind}"), &[("error", &error)]);
             return;
         };
-        self.log(LogLevel::Info, "Restoring cloud", &[("connectionId", &entry.id)]);
-        match connection_state(self.host, &RestoreConnection::of_entry(&entry), new_catalog(), true) {
-            Ok(state) => self.states.push(state),
-            Err(error) => {
-                self.log(
-                    LogLevel::Warn,
-                    "Failed to restore cloud",
-                    &[("connectionId", &entry.id), ("error", &error.message)],
-                );
-            }
-        }
-    }
-
-    /// Restore a connection of the app manifest with its catalog
-    async fn restore_manifest_connection(&mut self, entry: &Value) {
-        let Some(entry) = ConnectionEntry::from_json(entry) else {
-            self.log(
-                LogLevel::Warn,
-                "Failed to restore connection",
-                &[("error", "the connection entry can't be read")],
-            );
-            return;
-        };
-        let connection = RestoreConnection::of_entry(&entry);
-        self.log(LogLevel::Info, "Restoring manifest connection", &[("connectionId", &entry.id)]);
+        self.log(LogLevel::Info, &format!("Restoring manifest {kind}"), &[("connectionId", &entry.id)]);
         // Workbooks that reference a connection that fails register it again from their copies
-        let created = connection_state(self.host, &connection, new_catalog(), false)
-            .and_then(|state| self.planner.restore_manifest_connection(&entry).map(|_| state));
-        match created {
-            Ok(state) => {
-                self.script_connections.insert(entry.id.clone(), state.script_connection().clone());
-                self.states.push(state);
-                self.restore_catalog(&entry.id, &[("connectionId", &entry.id)]).await;
-            }
+        let created =
+            connection_state(self.host, &RestoreConnection::of_entry(&entry), new_catalog(), cloud).and_then(|state| {
+                if cloud {
+                    Ok(state)
+                } else {
+                    self.planner.restore_manifest_connection(&entry).map(|_| state)
+                }
+            });
+        let state = match created {
+            Ok(state) => state,
             Err(error) => {
-                self.log(
-                    LogLevel::Warn,
-                    "Failed to restore connection",
-                    &[("connectionId", &entry.id), ("error", &error.message)],
-                );
+                let details = [("connectionId", entry.id.as_str()), ("error", &error.message)];
+                self.log(LogLevel::Warn, &format!("Failed to restore {kind}"), &details);
+                return;
             }
+        };
+        if cloud {
+            self.states.push(state);
+            return;
         }
+        self.script_connections.insert(entry.id.clone(), state.script_connection().clone());
+        self.states.push(state);
+        self.restore_catalog(&entry.id, &[("connectionId", &entry.id)]).await;
     }
 
     /// Restore the catalog of a connection from its files, the connection refreshes a catalog that failed on connect
@@ -745,19 +731,16 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
         let mut workbooks = Vec::new();
         let mut invalid_workbooks = Vec::new();
 
-        let listed = match host.list_workbooks().await {
-            Ok(entries) if host.owns_connections() => {
-                match host.load_manifest_connections(ManifestList::Connections).await {
-                    Ok(connections) => host
-                        .load_manifest_connections(ManifestList::Clouds)
-                        .await
-                        .map(|clouds| (entries, connections.unwrap_or_default(), clouds.unwrap_or_default())),
-                    Err(error) => Err(error),
-                }
+        let listed = async {
+            let entries = host.list_workbooks().await?;
+            if !host.owns_connections() {
+                return Ok((entries, Vec::new(), Vec::new()));
             }
-            Ok(entries) => Ok((entries, Vec::new(), Vec::new())),
-            Err(error) => Err(error),
-        };
+            let connections = host.load_manifest_connections(ManifestList::Connections).await?.unwrap_or_default();
+            let clouds = host.load_manifest_connections(ManifestList::Clouds).await?.unwrap_or_default();
+            Ok::<_, HostError>((entries, connections, clouds))
+        }
+        .await;
         match listed {
             Ok((entries, connections, clouds)) => {
                 let count = entries.len().to_string();
@@ -768,11 +751,10 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
                     &[("workbookCount", &count), ("connectionCount", &connection_count)],
                 );
                 // The connections before the workbooks that reference them
-                for entry in &connections {
-                    run.restore_manifest_connection(entry).await;
-                }
-                for entry in &clouds {
-                    run.restore_manifest_cloud(entry);
+                for (list, entries) in [(ManifestList::Connections, &connections), (ManifestList::Clouds, &clouds)] {
+                    for entry in entries {
+                        run.restore_manifest_entry(entry, list).await;
+                    }
                 }
                 run.progress.add_total(u32::try_from(entries.len()).unwrap_or(u32::MAX));
                 run.report();
