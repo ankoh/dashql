@@ -39,6 +39,11 @@ The authentication of a connection is its connector and its authentication param
 `sanitize_connection_params_for_sharing`. It is derived and never stored: the workbook files, the app manifest and the
 merge keep the params of a connection as they are, nothing migrates.
 
+Two connections share an authentication if theirs are equal, with one exception for Salesforce: an empty `login`
+matches every login to the same org with the same connected app (`same_authentication`). A login rewrites the `login`
+of its connection to the account that the user info resolved, so a new Database.com connection with `login: ""` still
+takes the login of the online Data Cloud connection of its org. Two logins that name different users stay apart.
+
 ## The runtime
 
 - **Shared credentials, a channel per connection.** The channel of a connection carries its scope, e.g. a Hyper

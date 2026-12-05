@@ -3,7 +3,9 @@
 //!
 //! The authentication is derived from the params and never stored. It keeps the secrets, connections share an
 //! authentication only if they would authenticate alike. Data Cloud and Database.com log in to Salesforce alike, a
-//! connection of either shares the login with the other.
+//! connection of either shares the login with the other. A Salesforce connection that names no login shares the
+//! authentication of every login to its org with its connected app: a login rewrites the login of its connection to
+//! the account that it resolved, which a new connection doesn't know yet.
 
 use serde_json::Value;
 
@@ -22,7 +24,7 @@ fn authentication_key(connector: ConnectorType) -> &'static str {
 }
 
 /// The authentication of the params of a connector, none for a connection that authenticates on its own. Two
-/// connections share an authentication if theirs are equal.
+/// connections share an authentication if theirs are the same (`same_authentication`).
 pub fn connection_authentication(connector: ConnectorType, params: &JsonObject) -> Option<Value> {
     let authentication = connector.connector().authentication(params)?;
     let mut out = JsonObject::new();
@@ -33,6 +35,22 @@ pub fn connection_authentication(connector: ConnectorType, params: &JsonObject) 
 /// The authentication of a connection by its params
 fn authentication_of(state: &ConnectionState) -> Option<Value> {
     connection_authentication(state.connector_type(), &state.params().params)
+}
+
+/// Do two authentications authenticate alike? They are equal, or they are Salesforce logins to the same org with the
+/// same connected app of which one names no login or both the same one.
+fn same_authentication(a: &Value, b: &Value) -> bool {
+    let (Some(Value::Object(a)), Some(Value::Object(b))) = (a.get("salesforce"), b.get("salesforce")) else {
+        return a == b;
+    };
+    let login = |object: &JsonObject| object.get("login").and_then(Value::as_str).unwrap_or_default().to_string();
+    let without_login = |object: &JsonObject| {
+        let mut object = object.clone();
+        object.remove("login");
+        object
+    };
+    let (login_a, login_b) = (login(a), login(b));
+    (login_a.is_empty() || login_b.is_empty() || login_a == login_b) && without_login(a) == without_login(b)
 }
 
 /// The credentials of a login that the channel of a connection holds, which the connections of its authentication share
@@ -53,7 +71,10 @@ impl ConnectionRegistry {
         };
         self.connections()
             .filter(|(id, _)| *id != connection_id)
-            .filter(|(_, connection)| authentication_of(&connection.state.borrow()).as_ref() == Some(&authentication))
+            .filter(|(_, connection)| {
+                authentication_of(&connection.state.borrow())
+                    .is_some_and(|other| same_authentication(&other, &authentication))
+            })
             .map(|(id, _)| id.to_string())
             .collect()
     }
@@ -219,5 +240,55 @@ mod tests {
         assert!(credentials.same(channel.credentials()));
         // The online connection itself has no other connection that holds credentials
         assert!(registry.shared_credentials("data-cloud").is_none());
+    }
+
+    #[test]
+    fn a_salesforce_connection_without_a_login_shares_the_login_of_its_org() {
+        use crate::connections::{ConnectionAction, SalesforceAction};
+        use crate::salesforce::{
+            SalesforceConnectionParams, SalesforceCoreAccessToken, SalesforceDataCloudAccessToken, SalesforceTokens,
+            SharedSalesforceChannel,
+        };
+        // The login of the Data Cloud connection was rewritten to the account that its user info resolved
+        let org = json!({ "instanceUrl": "https://org", "appConsumerKey": "key", "login": "me@org" });
+        let mut dbcom = org.clone();
+        dbcom["login"] = json!("");
+        dbcom["databaseName"] = json!("lakehouse");
+        let mut other_user = org.clone();
+        other_user["login"] = json!("you@org");
+        let mut other_app = dbcom.clone();
+        other_app["appConsumerKey"] = json!("other-key");
+        let mut registry = ConnectionRegistry::default();
+        registry.insert(state("data-cloud", ConnectorType::SalesforceDataCloud, org.clone())).unwrap();
+        registry.insert(state("dbcom", ConnectorType::Dbcom, dbcom)).unwrap();
+        registry.insert(state("other-user", ConnectorType::SalesforceDataCloud, other_user)).unwrap();
+        registry.insert(state("other-app", ConnectorType::Dbcom, other_app)).unwrap();
+        assert_eq!(registry.authentication_siblings("dbcom"), ["data-cloud", "other-user"]);
+        // Two logins that name different users are no siblings
+        assert_eq!(registry.authentication_siblings("data-cloud"), ["dbcom"]);
+        assert_eq!(registry.authentication_siblings("other-user"), ["dbcom"]);
+        assert!(registry.authentication_siblings("other-app").is_empty());
+
+        let tokens = SalesforceTokens {
+            core: SalesforceCoreAccessToken::default(),
+            data_cloud: SalesforceDataCloudAccessToken {
+                instance_url: "https://tenant.c360a.salesforce.com".into(),
+                ..Default::default()
+            },
+        };
+        let sf_params = SalesforceConnectionParams::from_object(&params(org));
+        let channel =
+            SharedSalesforceChannel::new(ConnectorType::SalesforceDataCloud, &sf_params, tokens).expect("a channel");
+        for action in [
+            ConnectionAction::Salesforce(SalesforceAction::ChannelReady(channel.clone())),
+            ConnectionAction::HealthCheckSucceeded,
+        ] {
+            registry.apply("data-cloud", action, 0.0).unwrap();
+        }
+        let Some(SharedCredentials::Salesforce(credentials)) = registry.shared_credentials("dbcom") else {
+            panic!("the credentials of the Data Cloud login");
+        };
+        assert!(credentials.same(channel.credentials()));
+        assert!(registry.shared_credentials("other-user").is_none());
     }
 }
