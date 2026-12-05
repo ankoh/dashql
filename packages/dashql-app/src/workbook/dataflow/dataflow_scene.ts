@@ -180,23 +180,6 @@ function portFrameWidth(box: Rect, config: core.DataflowLayoutConfig): number {
     return box.width - 2 * config.rowPadding;
 }
 
-/// An orthogonal path through points with rounded corners
-function roundedPath(points: [number, number][], radius: number): string {
-    const out = [`M ${points[0][0]} ${points[0][1]}`];
-    for (let i = 1; i < points.length - 1; ++i) {
-        const [px, py] = points[i - 1];
-        const [x, y] = points[i];
-        const [nx, ny] = points[i + 1];
-        const r = Math.min(radius, Math.hypot(x - px, y - py) / 2, Math.hypot(nx - x, ny - y) / 2);
-        const before = [x - Math.sign(x - px) * r, y - Math.sign(y - py) * r];
-        const after = [x + Math.sign(nx - x) * r, y + Math.sign(ny - y) * r];
-        out.push(`L ${before[0]} ${before[1]}`, `Q ${x} ${y}, ${after[0]} ${after[1]}`);
-    }
-    const [lx, ly] = points[points.length - 1];
-    out.push(`L ${lx} ${ly}`);
-    return out.join(' ');
-}
-
 /// The x of the output port of a box
 function outputX(from: Rect, config: core.DataflowLayoutConfig): number {
     return from.x + (from.width + portFrameWidth(from, config)) / 2;
@@ -211,7 +194,7 @@ function inputX(to: Rect, config: core.DataflowLayoutConfig): number {
 function internalEdgePath(box: DataflowSceneBox, fromY: number, toY: number, span: number, config: core.DataflowLayoutConfig): string {
     const x = box.x + config.rowPadding;
     const gutter = Math.min(config.rowPadding - 1, INTERNAL_EDGE_GUTTER + INTERNAL_EDGE_GUTTER_STEP * Math.min(Math.max(span - 1, 0), 2));
-    return roundedPath([[x, fromY], [x - gutter, fromY], [x - gutter, toY], [x, toY]], 3);
+    return orthogonalPath([[x, fromY], [x - gutter, fromY], [x - gutter, toY], [x, toY]], 3);
 }
 
 /// The key of the box of a script on the canvas
