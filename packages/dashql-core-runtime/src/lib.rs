@@ -40,6 +40,7 @@ pub mod salesforce;
 pub mod settings;
 pub mod time;
 pub mod trino;
+pub mod usage;
 pub mod visible_scripts;
 pub mod workbook;
 pub mod workbook_run;

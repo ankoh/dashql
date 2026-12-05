@@ -76,6 +76,23 @@ export interface RuntimePlatform {
     changed(urgent: boolean): void;
     /** The settings of the runtime, the defaults of DashQL for what it leaves out. Read once when the runtime is created. */
     readonly settings?: RuntimeSettings;
+    /** The anonymous usage events of the instance (docs/wip/usage_tracking.md), none are recorded without. Read once when the runtime is created. */
+    readonly usage?: RuntimeUsage | null;
+}
+
+/** The usage events of an instance of the app and the file they go to */
+export interface RuntimeUsage {
+    /** The client, the same for every instance of a browser profile or a desktop app, a UUID */
+    clientId: string;
+    /** The instance, a page load of a tab or a window of the desktop app, a UUID */
+    instanceId: string;
+    appVersion: string;
+    /** `production` or `development` */
+    buildMode: string;
+    /** `web`, `tauri-macos`, `tauri-ios` or `electron` */
+    platform: string;
+    /** Append the bytes of a flush to the file of the instance. The appends land in the order of the calls. */
+    append(bytes: Uint8Array): Promise<void>;
 }
 
 /** The timings and limits of a runtime that a host may choose, see `settings.rs` of the core runtime */
@@ -1159,6 +1176,17 @@ impl JsPlatform {
         let trace = self.call_own("newTrace", &[])?;
         let id = |name: &str| field(&trace, name).and_then(|value| value.as_f64()).map(|value| value as u64);
         id("traceId").zip(id("spanId")).ok_or_else(|| HostError::new("the platform returned no trace"))
+    }
+
+    /// The usage of the platform: the ids and the context of the instance, none without
+    pub fn usage(&self) -> Option<JsValue> {
+        self.member("usage").ok()
+    }
+
+    /// Append the bytes of a flush of the usage events to the file of the instance
+    pub fn usage_append(&self, bytes: &[u8]) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
+        let usage = self.member("usage");
+        settled(usage.and_then(|usage| call(&usage, "append", &[Uint8Array::from(bytes).into()])))
     }
 
     /// A random id

@@ -38,6 +38,8 @@ export interface TestRuntimeOptions {
     /// Keep the catalog loader running. It asks connections that come online about their catalogs, the tests of other
     /// services stop it.
     catalogLoader?: boolean;
+    /// The usage events of the instance, none are recorded by default
+    usage?: dashql.RuntimeUsage | null;
 }
 
 /// A runtime of the platform of the tests: the services of the app without a user interface, in Node and in the
@@ -155,6 +157,7 @@ export async function createTestRuntime(options: TestRuntimeOptions = {}): Promi
         archives: options.archiveDatabase == null ? undefined : handles => createRuntimeArchives(handles, options.archiveDatabase!),
         catalogLoader: options.catalogLoader === true,
         clock: clock.clock,
+        usage: options.usage ?? null,
     };
     const runtime = createRuntime(platform);
     const read = runtime.connection.bind(runtime);

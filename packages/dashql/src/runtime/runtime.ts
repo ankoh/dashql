@@ -23,6 +23,7 @@ import type { ConnectionParams } from '../platform/connections/connection_params
 import type { OAuthFlow } from '../platform/oauth_flow.js';
 import { PlatformRequests } from './platform_requests.js';
 import { createRuntimeStorage, StorageCommands } from './runtime_storage.js';
+import { UsageCommands } from './runtime_usage.js';
 import type { StorageBackend } from '../platform/storage/storage_backend.js';
 import { ScriptProjection, WORKBOOK_PROJECTION, WorkbookDerivedProjection } from './workbook_projection.js';
 import type { ScriptData, WorkbookScripts } from '../platform/workbook/workbook_scripts.js';
@@ -89,6 +90,9 @@ export interface RuntimeOptions {
     /// The clock that the runtime waits with, the one of the event loop by default. A test passes a clock whose waits it
     /// can end.
     clock?: core.RuntimePlatform['clock'] | null;
+    /// The anonymous usage events of the instance and the file they go to (docs/wip/usage_tracking.md), e.g.
+    /// `createRuntimeUsage` of `platform/usage/usage_folder.ts`. Without, the runtime records none.
+    usage?: core.RuntimeUsage | null;
 }
 
 /// Creates the `.dashql` archives of a platform over the handle table of the runtime
@@ -195,6 +199,8 @@ export class Runtime {
     readonly store: RuntimeStore;
     /// The commands of the storage writer of the runtime
     readonly storage: StorageCommands;
+    /// The commands of the usage events of the instance
+    readonly usage: UsageCommands;
     /// The compute database of the platform: the computations, the runs and the stored results wait for it, the app
     /// reads whether it is ready
     readonly computeDatabase: ComputeDatabase;
@@ -233,6 +239,7 @@ export class Runtime {
         this.core = options.core;
         this.store = new RuntimeStore(this.handles, options.scheduler, message => this.logger.error(message, {}, LOG_CTX));
         this.storage = new StorageCommands(this);
+        this.usage = new UsageCommands(this);
         this.computeDatabase = new ComputeDatabase(options.computeDatabase ?? null);
         this.requests = new PlatformRequests(options);
         this.tables = createRuntimeTables(this.handles);
@@ -298,6 +305,7 @@ export class Runtime {
             archives: platform.archives?.(this.handles) ?? null,
             changed: urgent => this.store.changed(urgent),
             settings: platform.settings ?? undefined,
+            usage: platform.usage ?? null,
         };
     }
 

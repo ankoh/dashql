@@ -222,6 +222,11 @@
       "types": "./dist/platform/oauth_types.d.ts",
       "import": "./dist/platform/oauth_types.js"
     },
+    "./platform/usage/usage_folder": {
+      "@akohn/source": "./src/platform/usage/usage_folder.ts",
+      "types": "./dist/platform/usage/usage_folder.d.ts",
+      "import": "./dist/platform/usage/usage_folder.js"
+    },
     "./platform/opfs_root": {
       "@akohn/source": "./src/platform/opfs_root.ts",
       "types": "./dist/platform/opfs_root.d.ts",

@@ -47,6 +47,7 @@ the module, supplies its I/O and holds the views, see [core_first.md](../agents/
   (the compute database of the platform and whether it is ready), `run_mounts.ts`,
   `query/result_pins.ts` (the releases of the pins of the result files that the runtime keeps, by id),
   `runtime_storage.ts` (the storage of the platform and `StorageCommands`, the commands of the storage writer),
+  `runtime_usage.ts` (`UsageCommands`, the usage events of the instance),
   `workbook_archives.ts`, `platform_requests.ts` (the fetches and OAuth flows that `destroy` aborts),
   `embedded_session.ts` (the session of the shell on a connection to the embedded Hyper), `embedded_channels.ts` (the
   channels of the embedded Hyper that a setup asks for) and
@@ -147,6 +148,7 @@ declared in `packages/dashql-core-bindings/src/host.rs`) from the members above,
 | `archives` | The ZIP container and the Parquet files of the workbook tables | the factory of the platform |
 | `changed` | The state changed, `urgent` or not | the store |
 | `settings` | The settings of the runtime, read once | `RuntimeOptions.settings` |
+| `usage` | The ids and the context of the instance, read once, and `append` of the bytes of a flush of the usage events to the file of the instance ([usage_tracking.md](../wip/usage_tracking.md)); none records nothing | `RuntimeOptions.usage`, `createRuntimeUsage` of `platform/usage/usage_folder.ts` |
 
 Every call into it catches: a member that throws or is missing fails the call of the service with a `HostError`, it
 never unwinds through the module (see [Errors](#errors)). Once the module shut down (`shutdown`, below), it calls the
@@ -372,6 +374,7 @@ is a typed method with its contract rather than a generated table, the app reads
 | `duplicateWorkbook`, `relocateWorkbook` | Copies of a stored workbook, written and verified like an import: the copy of the sidebar under a new id with " (copy)" after its name, restored; the move of a workbook of the origin private file system into a native folder (`folderStorage` of the platform), whose files there are verified before the workbook tree routes it there and its files in OPFS go. The app writes the pending writes of the workbook and pauses the writer before a move, and reloads after it |
 | `allocateId`, `catalogRelationsFile`, `bindHyperLink`, `revealConnectionSecrets`, `exportConnection`, `exportedResults`, `withStoredResult`, `dropImport`, `checkWorkbookFolders`, `answerExternalChange` | Commands of the module that the app needs, passed on and refused once the runtime is destroyed |
 | `storage` | `StorageCommands`, the commands of the storage writer: flush (`closing` while the window closes), flush of a workbook, holds, handover, discarding failed writes, statistics |
+| `usage` | `UsageCommands`, the usage events of the instance: `beginSpan` and `record` of the events of the page (a refused event is logged), `flush`, `status` |
 | `computeDatabase` | The compute database of the platform and whether it is ready |
 | `flush`, `destroy` | Take the changes now; shut the runtime down, see below |
 
