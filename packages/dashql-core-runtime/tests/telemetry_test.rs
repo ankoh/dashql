@@ -2,10 +2,43 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::{Float64Type, TimestampMillisecondType, UInt32Type};
 use arrow_array::{Array, RecordBatch};
 use dashql_core_runtime::telemetry::{
-    parse_uuid, read_telemetry_file, telemetry_kind_attributes, telemetry_schema, TelemetryContext, TelemetryEventData,
-    TelemetryOutcome, TelemetryRecorder, TELEMETRY_SEGMENT_BYTES,
+    parse_uuid, telemetry_schema, TelemetryContext, TelemetryEventData, TelemetryOutcome, TelemetryRecorder,
+    TELEMETRY_SEGMENT_BYTES,
 };
 use serde_json::{json, Map, Value};
+
+/// The record batches of a telemetry file. A file whose last append stopped halfway ends with a message that doesn't
+/// read: the batches before it count, the rest is ignored, as the readers of the files do.
+#[derive(Debug, Default)]
+struct TelemetryFile {
+    batches: Vec<RecordBatch>,
+    /// Whether the file ended with a message that didn't read
+    torn: bool,
+}
+
+impl TelemetryFile {
+    fn events(&self) -> usize {
+        self.batches.iter().map(RecordBatch::num_rows).sum()
+    }
+}
+
+/// Read the batches of a telemetry file
+fn read_telemetry_file(bytes: &[u8]) -> TelemetryFile {
+    let Ok(reader) = arrow_ipc::reader::StreamReader::try_new(std::io::Cursor::new(bytes), None) else {
+        return TelemetryFile { batches: Vec::new(), torn: !bytes.is_empty() };
+    };
+    let mut file = TelemetryFile::default();
+    for batch in reader {
+        match batch {
+            Ok(batch) => file.batches.push(batch),
+            Err(_) => {
+                file.torn = true;
+                break;
+            }
+        }
+    }
+    file
+}
 
 const CLIENT: &str = "0193a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b";
 const INSTANCE: &str = "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c";
@@ -174,8 +207,6 @@ fn an_unknown_kind_is_refused() {
     assert!(telemetry.record(None, 1000.0, "query_text", TelemetryEventData::default()).is_err());
     assert_eq!(telemetry.pending(), 0);
     assert_eq!(telemetry.statistics().recorded, 0);
-    assert!(telemetry_kind_attributes("run").is_some_and(|attributes| attributes.contains(&"trigger")));
-    assert!(telemetry_kind_attributes("query_text").is_none());
 }
 
 #[test]

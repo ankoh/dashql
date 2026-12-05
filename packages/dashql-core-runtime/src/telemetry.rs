@@ -10,7 +10,6 @@
 //! An event holds ids, kinds, counts, sizes and durations, never text of the user: every kind has a fixed list of
 //! attributes, and the recorder drops the others.
 
-use std::io::Cursor;
 use std::sync::Arc;
 
 use arrow_array::builder::{
@@ -109,11 +108,6 @@ pub fn telemetry_connector_name(connector: crate::connections::ConnectorType, em
         ConnectorType::Trino => "trino",
         ConnectorType::Dbcom => "dbcom",
     }
-}
-
-/// The attributes that a kind may carry, None for a kind that isn't one
-pub fn telemetry_kind_attributes(kind: &str) -> Option<&'static [&'static str]> {
-    TELEMETRY_KINDS.iter().find(|(name, _)| *name == kind).map(|(_, attributes)| *attributes)
 }
 
 /// A span that began: the trace it belongs to, its id, its parent and when it began
@@ -227,10 +221,6 @@ impl TelemetryRecorder {
             segment_bytes: 0,
             statistics: TelemetryRecorderStatistics::default(),
         }
-    }
-
-    pub fn context(&self) -> &TelemetryContext {
-        &self.context
     }
 
     pub fn statistics(&self) -> &TelemetryRecorderStatistics {
@@ -422,39 +412,6 @@ pub fn telemetry_schema() -> SchemaRef {
         Field::new("error_code", DataType::Utf8, true),
         extension_field("attributes", DataType::Utf8, true, "arrow.json"),
     ]))
-}
-
-/// The record batches of a telemetry file. A file whose last append stopped halfway ends with a message that doesn't
-/// read: the batches before it count, the rest is ignored.
-#[derive(Debug, Default)]
-pub struct TelemetryFile {
-    pub batches: Vec<RecordBatch>,
-    /// Whether the file ended with a message that didn't read
-    pub torn: bool,
-}
-
-impl TelemetryFile {
-    pub fn events(&self) -> usize {
-        self.batches.iter().map(RecordBatch::num_rows).sum()
-    }
-}
-
-/// Read the batches of a telemetry file
-pub fn read_telemetry_file(bytes: &[u8]) -> TelemetryFile {
-    let Ok(reader) = arrow_ipc::reader::StreamReader::try_new(Cursor::new(bytes), None) else {
-        return TelemetryFile { batches: Vec::new(), torn: !bytes.is_empty() };
-    };
-    let mut file = TelemetryFile::default();
-    for batch in reader {
-        match batch {
-            Ok(batch) => file.batches.push(batch),
-            Err(_) => {
-                file.torn = true;
-                break;
-            }
-        }
-    }
-    file
 }
 
 /// The bytes of a UUID in its text form with dashes, None for another text
