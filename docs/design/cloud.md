@@ -49,7 +49,7 @@ connection view:
   copy of its params. To query the data of the same server, the user adds a connection to it.
 - **Lists of connections.** The list of the runtime never lists a cloud (`listed` of the connection list, `cloud` tells
   it apart), so the overlay of the connections, the connection pickers of scripts, shells and the agent, the merges and
-  the replacements leave the clouds out. The clouds show only in Clouds of the sidebar, their overview and the setup
+  the replacements leave the clouds out. The clouds show only in Cloud Workbooks of the sidebar, their overview and the setup
   page (`useCloudConnections`, `connections/cloud_connection.ts`).
 - **Storage.** The writes of a cloud go to `clouds` (`ManifestList` of the storage of the core), and a cloud writes no
   catalog files. The restore reads `clouds` after `connections` and restores every cloud as one, without the planner of
@@ -58,12 +58,10 @@ connection view:
   first, or a Local Cloud (`useCreateCloud`). It never makes an existing connection a cloud. Remove Cloud in the menus of
   a cloud deletes its connection after a confirmation, the tables on the server stay with the published workbooks; a
   local cloud is deleted with its database (below, `useCloudRemoval`).
-- **Earlier versions.** Before the clouds had a list of their own, `cloudConnectionIds` of the app settings named
-  connections of `connections` that were clouds. The app drops the setting when it reads the settings, those
-  connections stay ordinary connections, and the clouds are added again.
+- **Stored settings.** The app drops `cloudConnectionIds` and `cloudEnabled` of stored settings; the connections that
+  `cloudConnectionIds` names stay ordinary connections.
 
-All clouds are equal: none is a default. The clouds are always enabled; `cloudEnabled`, the former setting that turned
-them on, is no longer read and the app drops it when it reads the settings.
+All clouds are equal: none is a default, and none is disabled.
 
 - **Which connections.** A Hyper server that speaks `V3_GRPC` or `V3_HTTP`, Database.com, or a local cloud
   (`cloudCapable` of the connection view, `is_cloud_capable` of `connections/label.rs` in the core runtime). All speak Hyper SQL, so a `.dashql` file, a hyperd, Database.com and the local cloud share one set
@@ -82,7 +80,7 @@ them on, is no longer read and the app drops it when it reads the settings.
   (`embeddedAttachedDatabasePath`). The file stays until the local cloud is deleted or all data of the app is cleared,
   a local cloud created after that starts empty. So everything runs as on a server: the statements of the store go through the query executor
   and show in the queries viewer, and the catalog lists the tables of DashQL. Only a database of the `clouds` folder makes a connection of the embedded Hyper a local cloud
-  (`embedded_cloud_databases`, `cloudDatabases` of the connection view), the embedded Hyper of the app ignores its other attached databases as it always did, and
+  (`embedded_cloud_databases`, `cloudDatabases` of the connection view), the embedded Hyper of the app ignores its other attached databases, and
   workbooks that name the embedded Hyper never take the local cloud for it. The setup page offers a new Local Cloud
   while there is none,
   connects it without a click, and the reset of the installer drops its tables (`dropCloudStore`) to try the installer
@@ -216,8 +214,7 @@ count.
   in at the start of the app: its session would attach its database before anyone asked for the cloud. The sidebar never
   lists the workbooks of a cloud, only the preview that is open, below its cloud.
 - **The overview.** A click on a cloud shows its overview in place of the feed, like the overview of a connection
-  (`cloud/cloud_overview_page.tsx`). It closes when another workbook is shown, the cloud is removed or the clouds are
-  disabled. Its header names the cloud with its health and offers Refresh, the setup page and Remove Cloud. While the cloud is
+  (`cloud/cloud_overview_page.tsx`). It closes when another workbook is shown or the cloud is removed. Its header names the cloud with its health and offers Refresh, the setup page and Remove Cloud. While the cloud is
   not online it offers Log In with the error of the last login. Otherwise tiles show the version of the tables of
   DashQL, the number of workbooks, folders and versions and when the last version was published, and the installer
   follows in its compact form (`CloudConnectionInstaller`).
@@ -398,7 +395,7 @@ a result belongs to; rows of the first version have none and are matched by thei
 The cloud setup is a page like the one of the app loader, a card before the workbench (`cloud/cloud_setup_page.tsx`).
 The app loader shows it once after the setup of the app when the URL points to the cloud, a link with the parameter
 `?cloud` (`isCloudLink`), and whenever the app asks for it (`app/loading/cloud_setup_gate.tsx`): Add Cloud of
-Clouds, and Cloud Setup of a cloud. A request names the cloud to set up or none, then the page lets the
+Cloud Workbooks, and Cloud Setup of a cloud. A request names the cloud to set up or none, then the page lets the
 user choose one, and on a cloud link the page sets up the only cloud. Any other start goes to the workbench without a
 login, also with clouds: a cloud is then reached through its row in the sidebar. The page shows the step that the
 cloud still needs:

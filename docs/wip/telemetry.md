@@ -96,9 +96,8 @@ to be read, and the upload copies the rows. The ids and the context repeat in ev
 
 - **The timestamp.** `Timestamp(ms, UTC)` is an `Int64` of milliseconds since the epoch that readers know as a time,
   Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `elapsed`
-  says how long it took in seconds, so its end is `event_timestamp + elapsed * interval '1 second'`. The page takes the
-  time from `performance.timeOrigin + performance.now()`, which doesn't jump with the clock of the system during an
-  instance.
+  says how long it took in seconds, so its end is `event_timestamp + elapsed * interval '1 second'`. The recorder takes
+  the time from `Date.now()` (`now()` of the platform), the clock of the system.
 - **The ids.** The client and the instance as the canonical UUID type of Arrow, 16 bytes. The upload writes them as
   text, as the store does with every id. The ids of traces and spans are bytes.
 
@@ -352,7 +351,8 @@ on a detail.
 - **Segment, RudderStack, PostHog**: an anonymous id, a message id for deduplication, `event` and free `properties`, a
   `context` object (app version, OS, locale) on every event, and the times `originalTimestamp`, `sentAt` and
   `receivedAt`, from which the server corrects the clock of the device. Here `(instance_id, event_index)` is the message
-  id, and durations come from the monotonic clock of the page, so a wrong clock only moves the day an event counts for.
+  id, and the times come from the clock of the system (`Date.now()`), so a wrong clock moves the day an event counts
+  for.
 - **Snowplow**: every event is self-describing, `iglu:vendor/name/jsonschema/1-0-0`; a change of its meaning is a new
   version of the schema. Here a new kind does the same job without a registry.
 - **VS Code**: `machineId` and `sessionId`, common properties on every event, and every event splits its fields into
