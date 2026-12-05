@@ -65,17 +65,24 @@ export function useAppTelemetry(): AppTelemetryState {
     return React.useContext(AppTelemetryContext);
 }
 
-/// The family of the browser, nothing more precise
-function browserFamily(): string {
-    const brands = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } }).userAgentData?.brands?.map(b => b.brand) ?? [];
-    if (brands.includes('Microsoft Edge')) return 'edge';
-    if (brands.includes('Google Chrome') || brands.includes('Chromium')) return 'chrome';
-    const agent = navigator.userAgent;
-    if (/Edg\//.test(agent)) return 'edge';
-    if (/Firefox\//.test(agent)) return 'firefox';
-    if (/Chrome\//.test(agent)) return 'chrome';
-    if (/Safari\//.test(agent)) return 'safari';
-    return 'other';
+/// The brands of Chromium's `navigator.userAgentData`, their versions are major versions
+export type UserAgentBrand = { brand: string; version: string };
+
+/// The family of the browser and its major version, nothing more precise. The version is null where the user agent
+/// doesn't name one, e.g. in the web views of the desktop and iOS apps.
+export function browserOf(agent: string, brands: UserAgentBrand[]): { browser: string; version: number | null } {
+    const major = (text: string | undefined) => (text != null && /^\d+/.test(text) ? parseInt(text, 10) : null);
+    const brand = (...names: string[]) => brands.find(entry => names.includes(entry.brand));
+    const token = (pattern: RegExp) => major(pattern.exec(agent)?.[1]);
+    const edge = brand('Microsoft Edge');
+    if (edge != null) return { browser: 'edge', version: major(edge.version) };
+    const chrome = brand('Google Chrome', 'Chromium');
+    if (chrome != null) return { browser: 'chrome', version: major(chrome.version) };
+    if (/Edg\//.test(agent)) return { browser: 'edge', version: token(/Edg\/(\d+)/) };
+    if (/Firefox\//.test(agent)) return { browser: 'firefox', version: token(/Firefox\/(\d+)/) };
+    if (/Chrome\//.test(agent)) return { browser: 'chrome', version: token(/Chrome\/(\d+)/) };
+    if (/Safari\//.test(agent)) return { browser: 'safari', version: token(/Version\/(\d+)/) };
+    return { browser: 'other', version: null };
 }
 
 /// The family of the operating system
@@ -91,8 +98,10 @@ function osFamily(): string {
 
 /// The attributes of `instance_started`
 export function instanceStartedAttributes(storageVersion: number): Record<string, string | number> {
+    const brands = (navigator as Navigator & { userAgentData?: { brands?: UserAgentBrand[] } }).userAgentData?.brands ?? [];
+    const { browser, version } = browserOf(navigator.userAgent, brands);
     const attributes: Record<string, string | number> = {
-        browser: browserFamily(),
+        browser,
         os: osFamily(),
         width_class: window.matchMedia?.(COMPACT_WIDTH_QUERY).matches ? 'compact' : 'expanded',
         cores: navigator.hardwareConcurrency ?? 0,
@@ -100,6 +109,7 @@ export function instanceStartedAttributes(storageVersion: number): Record<string
     };
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     if (memory != null) attributes.memory_gb = memory;
+    if (version != null) attributes.browser_version = version;
     return attributes;
 }
 

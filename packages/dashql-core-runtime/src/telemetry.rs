@@ -78,7 +78,7 @@ impl TelemetryOutcome {
 /// The kinds of events, each with the attributes it may carry. A kind keeps its meaning: a change of what it measures
 /// is a new kind.
 pub const TELEMETRY_KINDS: &[(&str, &[&str])] = &[
-    ("instance_started", &["browser", "os", "width_class", "cores", "memory_gb", "storage_version"]),
+    ("instance_started", &["browser", "browser_version", "os", "width_class", "cores", "memory_gb", "storage_version"]),
     ("setup_step", &["step"]),
     ("setup_done", &["workbooks"]),
     ("visible", &[]),

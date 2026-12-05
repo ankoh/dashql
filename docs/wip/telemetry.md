@@ -106,7 +106,7 @@ A first list of kinds:
 
 | Kind | Duration | Attributes |
 |------|----------|------------|
-| `instance_started` | | `browser`, `os`, `width_class`, `cores`, `memory_gb` (rounded), `storage_version` |
+| `instance_started` | | `browser`, `browser_version` (major), `os`, `width_class`, `cores`, `memory_gb` (rounded), `storage_version` |
 | `setup_step` | the step | `step` (the steps of the app setup page: core, migrations, restore, hyper, …) |
 | `setup_done` | from the start of the navigation | `workbooks` restored |
 | `visible` | visible since the last one | sent with the next flush, so the time of an instance is the sum |
@@ -389,4 +389,8 @@ on a detail.
 - **Timing of setup.** The steps before the core loads (fetching and compiling the Wasm) are measured by the page with
   `performance.now()` against navigation start; the Tauri app may need its own start time.
 - **The width class and the browser.** `navigator.userAgentData` is Chromium-only; elsewhere a parse of the user agent
-  into a few families, nothing more precise.
+  into a few families and the major version of the browser (`browserOf` of `app_telemetry.tsx`), nothing more precise:
+  no user agent string, it adds little and helps to tell users apart. The web views of the desktop and iOS apps name no
+  version. No version of the OS either: the user agents freeze it (macOS 10.15.7, Windows NT 10.0, Android 10, iOS
+  18.6 since Safari 26), a parse would record wrong values. On Apple devices the major of Safari follows the one of
+  the OS; the Tauri app could ask its host for the real one later.
