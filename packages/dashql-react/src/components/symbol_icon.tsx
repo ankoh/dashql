@@ -131,6 +131,7 @@ export const PersonIcon = createIcon({ 16: 'person_16', 24: 'person_24' });
 export const PlugIcon = createIcon({ 16: 'plug_16', 24: 'plug_24' });
 export const PlusIcon = createIcon({ 16: 'plus_16', 24: 'plus_24' });
 export const ProjectIcon = createIcon({ 16: 'project_16' });
+export const PulseIcon = createIcon({ 16: 'pulse_16', 24: 'pulse_24' });
 export const RowsIcon = createIcon({ 16: 'rows_16', 24: 'rows' });
 export const SearchIcon = createIcon({ 16: 'search_16' });
 export const ScreenFullIcon = createIcon({ 16: 'screen_full_16', 24: 'screen_full_24' });
