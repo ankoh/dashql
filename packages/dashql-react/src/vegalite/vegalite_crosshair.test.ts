@@ -2,10 +2,11 @@ import type { View } from 'vega';
 import type { TopLevelSpec } from 'vega-lite';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createChartConfig, LIGHT_CHART_COLORS, withChartLook, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
+import { createChartConfig, LIGHT_CHART_COLORS } from '@akohn/dashql/platform/workbook/chart_config';
 
 import { loadVega } from './vegalite_loader.js';
 import { injectVegaLiteCrossFilter, MASK_ROW_ID_FIELD } from './vegalite_crossfilter.js';
+import { chartViewSpec } from './vegalite_theme.js';
 
 const DAY_1 = Date.UTC(2024, 0, 1);
 const DAY_2 = Date.UTC(2024, 0, 2);
@@ -53,7 +54,7 @@ describe('the crosshair and the numbers of charts', () => {
         const { vega, vegaLite, expressionInterpreter } = await loadVega();
         // The chart of the app: the cross filter, then the crosshair, like VegaLiteView
         const binding = injectVegaLiteCrossFilter(SPEC, '_rownum', Object.keys(ROWS[0]));
-        const runtimeSpec = { ...withViewEncodings(withCrosshair(withChartLook(binding.spec), ROWS)), width: 300, height: 200 } as TopLevelSpec;
+        const runtimeSpec = { ...chartViewSpec(binding.spec, ROWS, null, LIGHT_CHART_COLORS), width: 300, height: 200 } as TopLevelSpec;
         const config = createChartConfig(LIGHT_CHART_COLORS, 'sans-serif');
         const compiled = vegaLite.compile(runtimeSpec, { config }).spec;
 

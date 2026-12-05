@@ -4,6 +4,7 @@ import type { Config, TopLevelSpec } from 'vega-lite';
 
 import { stringifyError } from '../logger/logger.js';
 import { DAY_MS, isObject, markType, SMALL_FORMAT } from './chart_common.js';
+import { withEmphasis } from './chart_emphasis.js';
 
 /// The colors of the app that charts use, resolved to values that a renderer understands. A color has one job: tell
 /// series apart (categorical), mark the value that matters (primary, the accent), recede (muted), show an amount or the
@@ -237,15 +238,24 @@ export const CHART_IMAGE_BACKGROUND = '#ffffff';
 /// The margin of chart images in CSS pixels, the charts of the app have none and touch the edges of the image
 export const CHART_IMAGE_PADDING = 16;
 
-/// The spec of a chart image: the rows as its data, the size of the image, fitted with its padding
-export function chartImageSpec(spec: TopLevelSpec, rows: readonly object[], width: number, height: number, colors: ChartColors = LIGHT_CHART_COLORS): TopLevelSpec {
-    return {
+/// The spec of a chart image: the rows as its data, the size of the image, fitted with its padding, and the emphasis of
+/// the boolean column `highlight`, the `highlight` arg of the tag of the chart
+export function chartImageSpec(
+    spec: TopLevelSpec,
+    rows: readonly object[],
+    width: number,
+    height: number,
+    colors: ChartColors = LIGHT_CHART_COLORS,
+    highlight: string | null = null,
+): TopLevelSpec {
+    const sized = {
         ...withViewEncodings(withChartLook(spec, colors)),
         data: { values: rows },
         width,
         height,
         autosize: { type: 'fit', contains: 'padding' },
     } as TopLevelSpec;
+    return withEmphasis(sized, rows as readonly Record<string, unknown>[], highlight, colors);
 }
 
 /// The config of chart images: the config of the charts with a white background and a margin

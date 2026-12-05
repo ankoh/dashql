@@ -2,11 +2,12 @@ import type { View } from 'vega';
 import type { TopLevelSpec } from 'vega-lite';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createChartConfig, LIGHT_CHART_COLORS, withChartLook, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
-import { EMPHASIS_OTHER, withEmphasis } from '@akohn/dashql/platform/workbook/chart_emphasis';
+import { createChartConfig, LIGHT_CHART_COLORS } from '@akohn/dashql/platform/workbook/chart_config';
+import { EMPHASIS_OTHER } from '@akohn/dashql/platform/workbook/chart_emphasis';
 
 import { loadVega } from './vegalite_loader.js';
 import { injectVegaLiteCrossFilter } from './vegalite_crossfilter.js';
+import { chartViewSpec } from './vegalite_theme.js';
 
 const COLORS = LIGHT_CHART_COLORS;
 const DAY_1 = Date.UTC(2024, 0, 1);
@@ -89,7 +90,7 @@ describe('the emphasis of charts', () => {
     it('draws the highlighted series in color above the gray ones, the crosshair still reads every series', async () => {
         // The chart of the app: the cross filter, the look, the crosshair, then the emphasis, like VegaLiteView
         const binding = injectVegaLiteCrossFilter(LINES, '_rownum', Object.keys(ROWS[0]));
-        const spec = withEmphasis(withViewEncodings(withCrosshair(withChartLook(binding.spec), ROWS)), ROWS, 'is_emea', COLORS);
+        const spec = chartViewSpec(binding.spec, ROWS, 'is_emea', COLORS);
         const { view, element } = await render(spec, binding.sourceDatasetName);
         let readout: unknown = null;
         view.tooltip((_handler, _event, _item, value: unknown) => { readout = value; });
@@ -118,7 +119,7 @@ describe('the emphasis of charts', () => {
 
     it('colors the highlighted bar and grays the others without a legend', async () => {
         const binding = injectVegaLiteCrossFilter(BARS, '_rownum', Object.keys(ROWS[0]));
-        const spec = withEmphasis(withViewEncodings(withChartLook(binding.spec)), ROWS, 'is_emea', COLORS);
+        const spec = chartViewSpec(binding.spec, ROWS, 'is_emea', COLORS);
         const { view } = await render(spec, binding.sourceDatasetName);
         const bars = sceneItems(view).filter(entry => entry.marktype === 'rect' && entry.item.datum?.region != null);
         expect(new Map(bars.map(({ item }) => [item.datum!.region, item.fill]))).toEqual(new Map([

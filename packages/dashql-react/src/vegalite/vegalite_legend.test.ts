@@ -2,11 +2,11 @@ import type { View } from 'vega';
 import type { TopLevelSpec } from 'vega-lite';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createChartConfig, LIGHT_CHART_COLORS, withChartLook, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
+import { createChartConfig, LIGHT_CHART_COLORS } from '@akohn/dashql/platform/workbook/chart_config';
 
 import { loadVega } from './vegalite_loader.js';
 import { injectVegaLiteCrossFilter, injectVegaStableScaleDomains, VegaCrossFilterUpdater, type VegaStableScaleDomain } from './vegalite_crossfilter.js';
-import { createEmbedOptions, patchChartSpec } from './vegalite_theme.js';
+import { chartViewSpec, createEmbedOptions, patchChartSpec } from './vegalite_theme.js';
 
 const CHANNELS = ['Search', 'Direct', 'Social', 'Email'];
 const ROWS = Array.from({ length: 6 }, (_, week) => CHANNELS.map((channel, i) => ({
@@ -65,7 +65,7 @@ describe('the legend row of charts', () => {
         const { embed } = await loadVega();
         const binding = injectVegaLiteCrossFilter(spec, '_rownum', Object.keys(ROWS[0]));
         const runtimeSpec = {
-            ...withViewEncodings(withCrosshair(withChartLook(binding.spec), ROWS)),
+            ...chartViewSpec(binding.spec, ROWS, null, LIGHT_CHART_COLORS),
             width: 'container',
             height: 'container',
             autosize: { type: 'fit', contains: 'padding', resize: false },

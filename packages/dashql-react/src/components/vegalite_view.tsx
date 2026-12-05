@@ -5,9 +5,7 @@ import type { Config, TopLevelSpec } from 'vega-lite';
 import * as styles from './vegalite_view.module.css';
 import { loadVega } from '../vegalite/vegalite_loader.js';
 import { arrowTableToRows, CHART_ROWS } from '../vegalite/vegalite_rows.js';
-import { type ChartColors, createEmbedOptions, createVegaLiteConfig, patchChartSpec, resolveChartColors } from '../vegalite/vegalite_theme.js';
-import { withChartLook, withCrosshair, withViewEncodings } from '@akohn/dashql/platform/workbook/chart_config';
-import { withEmphasis } from '@akohn/dashql/platform/workbook/chart_emphasis';
+import { type ChartColors, chartViewSpec, createEmbedOptions, createVegaLiteConfig, patchChartSpec, resolveChartColors } from '../vegalite/vegalite_theme.js';
 import { useColorScheme } from '../theme/color_scheme.js';
 import { useBrand } from '../brand/brand.js';
 import type { QueryModel } from '../models/query_model.js';
@@ -204,10 +202,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
         let stableScaleDomains: VegaStableScaleDomain[] = [];
         // The charts of the app share a theme, its colors resolve in the color scheme of the document
         const colors = resolveChartColors();
-        // A line or an area over time gets a crosshair with the values of every series at the x of the pointer, the
-        // emphasis grays the series that the highlight column doesn't mark
-        const looks = withViewEncodings(withCrosshair(withChartLook(crossFilterBinding.spec, colors), rows));
-        const runtimeSpec = { ...withEmphasis(looks, rows, highlight, colors) } as TopLevelSpec & {
+        const runtimeSpec = { ...chartViewSpec(crossFilterBinding.spec, rows, highlight, colors) } as TopLevelSpec & {
             width?: unknown;
             height?: unknown;
             autosize?: unknown;

@@ -1,8 +1,17 @@
 import type { Spec as VegaSpec } from 'vega';
-import type { Config } from 'vega-lite';
+import type { Config, TopLevelSpec } from 'vega-lite';
 import type { EmbedOptions } from 'vega-embed';
 
-import { CHART_FALLBACK_FONT, createChartConfig, LIGHT_CHART_COLORS, type ChartColors } from '@akohn/dashql/platform/workbook/chart_config';
+import {
+    CHART_FALLBACK_FONT,
+    createChartConfig,
+    LIGHT_CHART_COLORS,
+    withChartLook,
+    withCrosshair,
+    withViewEncodings,
+    type ChartColors,
+} from '@akohn/dashql/platform/workbook/chart_config';
+import { withEmphasis } from '@akohn/dashql/platform/workbook/chart_emphasis';
 
 import type { ColorScheme } from '../theme/color_scheme.js';
 
@@ -116,6 +125,13 @@ export function createVegaLitePreviewConfig(colors: ChartColors): Config {
         header: { ...base.header, labelFontSize: 9, titleFontSize: 9 },
         title: { ...base.title, fontSize: 10, offset: 4 },
     };
+}
+
+/// The spec of a chart of the app over its rows: the look of the charts, a crosshair with the values of every series at
+/// the x of the pointer for a line or an area over time, and the emphasis that grays the series or the bars that the
+/// boolean column `highlight` doesn't mark. `VegaLiteView` sizes it.
+export function chartViewSpec(spec: TopLevelSpec, rows: readonly Record<string, unknown>[], highlight: string | null, colors: ChartColors): TopLevelSpec {
+    return withEmphasis(withViewEncodings(withCrosshair(withChartLook(spec, colors), rows)), rows, highlight, colors);
 }
 
 /// The name of the theme of the Vega tooltips, styled by the class dashql-theme
