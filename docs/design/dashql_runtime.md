@@ -148,7 +148,7 @@ declared in `packages/dashql-core-bindings/src/host.rs`) from the members above,
 | `archives` | The ZIP container and the Parquet files of the workbook tables | the factory of the platform |
 | `changed` | The state changed, `urgent` or not | the store |
 | `settings` | The settings of the runtime, read once | `RuntimeOptions.settings` |
-| `usage` | The ids and the context of the instance, read once, and `append` of the bytes of a flush of the usage events to the file of the instance ([usage_tracking.md](../wip/usage_tracking.md)); none records nothing | `RuntimeOptions.usage`, `createRuntimeUsage` of `platform/usage/usage_folder.ts` |
+| `usage` | The ids and the context of the instance, read once, and `append` of the bytes of a flush of the usage events to a segment of the instance ([usage_tracking.md](../wip/usage_tracking.md)); none records nothing | `RuntimeOptions.usage`, `createRuntimeUsage` of `platform/usage/usage_folder.ts` |
 
 Every call into it catches: a member that throws or is missing fails the call of the service with a `HostError`, it
 never unwinds through the module (see [Errors](#errors)). Once the module shut down (`shutdown`, below), it calls the

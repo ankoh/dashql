@@ -1,5 +1,5 @@
 // The usage events of the app in the internals overlay, see docs/wip/usage_tracking.md: what this instance recorded,
-// the files of the instances in the usage folder and the events of a file
+// the segments of the instances in the usage folder and the events of a segment
 import * as React from 'react';
 import * as arrow from 'apache-arrow';
 import type * as core from '@akohn/dashql';
@@ -32,9 +32,10 @@ export interface UsageEventRow {
     attributes: string | null;
 }
 
-/// The events of a file
+/// The events of a segment
 export interface UsageFileEvents {
-    instanceId: string;
+    /// The name of the segment
+    name: string;
     events: UsageEventRow[];
     /// Did the file end with an append that stopped halfway?
     torn: boolean;
@@ -49,8 +50,8 @@ function uuid(bytes: Uint8Array | null): string | null {
     return text == null ? null : `${text.slice(0, 8)}-${text.slice(8, 12)}-${text.slice(12, 16)}-${text.slice(16, 20)}-${text.slice(20)}`;
 }
 
-/// The events of the bytes of a usage file, the batches up to an append that stopped halfway
-export function readUsageEvents(instanceId: string, bytes: Uint8Array): UsageFileEvents {
+/// The events of the bytes of a segment, the batches up to an append that stopped halfway
+export function readUsageEvents(name: string, bytes: Uint8Array): UsageFileEvents {
     const events: UsageEventRow[] = [];
     let torn = false;
     try {
@@ -74,7 +75,7 @@ export function readUsageEvents(instanceId: string, bytes: Uint8Array): UsageFil
     } catch {
         torn = bytes.byteLength > 0;
     }
-    return { instanceId, events, torn };
+    return { name, events, torn };
 }
 
 function formatTime(ms: number | null): string {
@@ -84,17 +85,18 @@ function formatTime(ms: number | null): string {
 interface UsageViewProps {
     /// What the recorder of this instance did, null without usage
     status: core.UsageStatus | null;
-    /// The files of the usage folder, the latest instance first
+    /// The segments of the usage folder, the latest instance and segment first
     files: UsageFileEntry[];
-    /// The events of the chosen file
+    /// The events of the chosen segment
     events: UsageFileEvents | null;
-    /// Why the folder or a file didn't read
+    /// Why the folder or a segment didn't read
     error: string | null;
-    select: (instanceId: string) => void;
+    /// Choose a segment by its name
+    select: (name: string) => void;
     onClose: () => void;
 }
 
-/// The status of the recorder, the files of the usage folder and the events of a file
+/// The status of the recorder, the segments of the usage folder and the events of a segment
 export function UsageView(props: UsageViewProps) {
     const { status, files, events } = props;
     return (
@@ -118,7 +120,7 @@ export function UsageView(props: UsageViewProps) {
                         <dt>Client</dt><dd>{status.clientId}</dd>
                         <dt>Instance</dt><dd>{status.instanceId}</dd>
                         <dt>Events</dt><dd>{status.recorded} recorded, {status.pending} pending, {status.flushed} written</dd>
-                        <dt>Written</dt><dd>{formatBytes(status.flushedBytes)} in {status.flushes} appends</dd>
+                        <dt>Written</dt><dd>{formatBytes(status.flushedBytes)} in {status.flushes} appends, now to segment {status.segment}</dd>
                         <dt>Last append</dt><dd>{formatTime(status.lastAppendAt)}</dd>
                         {status.droppedAttributes > 0 && <><dt>Dropped attributes</dt><dd>{status.droppedAttributes}</dd></>}
                         {status.failedAppends > 0 && <><dt>Failed appends</dt><dd>{status.failedAppends}: {status.lastError}</dd></>}
@@ -128,18 +130,19 @@ export function UsageView(props: UsageViewProps) {
                 <div className={styles.section_title}>Instances</div>
                 <table className={styles.table} aria-label="Usage files">
                     <thead>
-                        <tr><th>Instance</th><th>Started</th><th>Size</th></tr>
+                        <tr><th>Instance</th><th>Segment</th><th>Started</th><th>Size</th></tr>
                     </thead>
                     <tbody>
                         {files.map(file => (
                             <tr
-                                key={file.instanceId}
-                                className={file.instanceId === events?.instanceId ? styles.selected : undefined}
-                                onClick={() => props.select(file.instanceId)}
+                                key={file.name}
+                                className={file.name === events?.name ? styles.selected : undefined}
+                                onClick={() => props.select(file.name)}
                             >
                                 <td className={styles.mono}>
                                     {file.instanceId}{file.instanceId === status?.instanceId ? ' (this)' : ''}
                                 </td>
+                                <td>{file.segment}</td>
                                 <td>{formatTime(file.startedAt)}</td>
                                 <td>{formatBytes(file.size)}</td>
                             </tr>
@@ -149,7 +152,7 @@ export function UsageView(props: UsageViewProps) {
                 {events != null && (
                     <>
                         <div className={styles.section_title}>
-                            Events of {events.instanceId}{events.torn ? ', the last append stopped halfway' : ''}
+                            Events of {events.name}{events.torn ? ', the last append stopped halfway' : ''}
                         </div>
                         <table className={styles.table} aria-label="Usage events">
                             <thead>
@@ -192,19 +195,21 @@ export function UsageTab(props: { onClose: () => void }) {
         return () => clearInterval(timer);
     }, [runtime]);
 
-    // The files and the events of the chosen one follow the appends of this instance
+    // The segments and the events of the chosen one follow the appends of this instance. Without a choice the tab shows
+    // the latest segment of this instance, or of the latest instance.
     const written = status?.flushedBytes ?? 0;
-    const shown = selected ?? status?.instanceId ?? null;
+    const instanceId = status?.instanceId ?? null;
     React.useEffect(() => {
         let live = true;
         const read = async () => {
             try {
                 const folder = await usageFolder();
                 const listed = await listUsageFiles(folder);
-                const instanceId = shown ?? listed[0]?.instanceId ?? null;
-                const read = instanceId != null && listed.some(file => file.instanceId === instanceId)
-                    ? readUsageEvents(instanceId, await readUsageFile(folder, instanceId))
-                    : null;
+                const name = (selected != null && listed.some(file => file.name === selected) ? selected : null)
+                    ?? listed.find(file => file.instanceId === instanceId)?.name
+                    ?? listed[0]?.name
+                    ?? null;
+                const read = name != null ? readUsageEvents(name, await readUsageFile(folder, name)) : null;
                 if (!live) return;
                 setFiles(listed);
                 setEvents(read);
@@ -215,7 +220,7 @@ export function UsageTab(props: { onClose: () => void }) {
         };
         void read();
         return () => { live = false; };
-    }, [written, shown]);
+    }, [written, instanceId, selected]);
 
     return <UsageView status={status} files={files} events={events} error={error} select={setSelected} onClose={props.onClose} />;
 }

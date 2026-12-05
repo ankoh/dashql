@@ -89,6 +89,8 @@ pub struct UsageStatus {
     pub flushed: u32,
     pub flushed_bytes: f64,
     pub flushes: u32,
+    /// The segment that the appends go to, counting from 0
+    pub segment: u32,
     /// Appends that failed, their events are lost
     pub failed_appends: u32,
     /// Attributes that were dropped since their kind doesn't have them
@@ -282,7 +284,7 @@ impl Usage {
             state.recorder.flush()
         };
         let append = match flushed {
-            Ok(Some(bytes)) => Some(self.platform.usage_append(&bytes)),
+            Ok(Some(flush)) => Some(self.platform.usage_append(flush.segment, &flush.bytes)),
             Ok(None) => None,
             Err(error) => {
                 self.failed(error.what().to_string());
@@ -318,6 +320,7 @@ impl Usage {
             flushed: statistics.flushed,
             flushed_bytes: statistics.flushed_bytes as f64,
             flushes: statistics.flushes,
+            segment: statistics.segment,
             failed_appends: state.failed_appends,
             dropped_attributes: statistics.dropped_attributes,
             last_append_at: state.last_append_at,

@@ -5,7 +5,7 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
-import { createRuntimeUsage, readUsageClientId, removeExpiredUsageFiles, usageFolder, uuidv7 } from '@akohn/dashql/platform/usage/usage_folder';
+import { cleanUpUsageFolder, createRuntimeUsage, holdUsageLock, readUsageClientId, usageFolder, uuidv7 } from '@akohn/dashql/platform/usage/usage_folder';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { COMPACT_WIDTH_QUERY } from '@akohn/dashql-react/dom/media_query';
 
@@ -34,7 +34,9 @@ async function setupAppUsage(): Promise<core.RuntimeUsage> {
     const folder = await usageFolder();
     const clientId = await readUsageClientId(folder);
     const instanceId = uuidv7();
-    void removeExpiredUsageFiles(folder, instanceId).catch(() => undefined);
+    // The cleanup of the folder keeps the segment that a running instance writes
+    holdUsageLock(instanceId);
+    void cleanUpUsageFolder(folder, { running: [instanceId] }).catch(() => undefined);
     return createRuntimeUsage({ folder, clientId, instanceId, appVersion: DASHQL_VERSION, buildMode: DASHQL_BUILD_MODE, platform: appUsagePlatform() });
 }
 

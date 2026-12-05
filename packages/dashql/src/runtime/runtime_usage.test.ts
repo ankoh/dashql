@@ -9,7 +9,7 @@ import { getOPFSRoot } from '../platform/opfs_root.js';
 import { createQueryResponseStreamMetrics, type QueryExecutionResponseStream } from '../platform/query/query_execution_state.js';
 import { tableFromArrays } from '../platform/testing/arrow_fixtures.js';
 import { openTestHyperDB } from '../platform/testing/test_hyperdb.js';
-import { createRuntimeUsage, listUsageFiles, readUsageClientId, readUsageFile, uuidv7 } from '../platform/usage/usage_folder.js';
+import { createRuntimeUsage, listUsageFiles, readUsageClientId, readUsageFile, usageFileName, uuidv7 } from '../platform/usage/usage_folder.js';
 import { createTestRuntime, type TestRuntime } from './testing/test_runtime.js';
 
 /// The events of a file as plain rows
@@ -86,9 +86,10 @@ describe('the usage events of a runtime', () => {
         expect(status.failedAppends).toBe(0);
 
         const files = await listUsageFiles(folder);
-        expect(files.map(file => file.instanceId)).toEqual([instanceId]);
+        expect(files.map(file => file.name)).toEqual([usageFileName(instanceId, 0)]);
+        expect(status.segment).toBe(0);
         expect(files[0].size).toBe(status.flushedBytes);
-        const events = readEvents(await readUsageFile(folder, instanceId));
+        const events = readEvents(await readUsageFile(folder, usageFileName(instanceId, 0)));
         expect(events.map(event => event.kind)).toEqual(['setup_step', 'setup_done', 'view_shown', 'script_run', 'run']);
         expect(events.map(event => event.event_index)).toEqual([0, 1, 2, 3, 4]);
         for (const event of events) {
@@ -116,12 +117,12 @@ describe('the usage events of a runtime', () => {
         const { runtime: rt, folder, instanceId } = await setup();
         rt.usage.record({ kind: 'view_shown', attributes: { view: 'feed' } });
         await rt.usage.flush();
-        const first = (await readUsageFile(folder, instanceId)).byteLength;
+        const first = (await readUsageFile(folder, usageFileName(instanceId, 0))).byteLength;
         await rt.usage.flush();
-        expect((await readUsageFile(folder, instanceId)).byteLength).toBe(first);
+        expect((await readUsageFile(folder, usageFileName(instanceId, 0))).byteLength).toBe(first);
         rt.usage.record({ kind: 'view_shown', attributes: { view: 'dashboard' } });
         await rt.usage.flush();
-        const events = readEvents(await readUsageFile(folder, instanceId));
+        const events = readEvents(await readUsageFile(folder, usageFileName(instanceId, 0)));
         expect(events.map(event => JSON.parse(event.attributes as string).view)).toEqual(['feed', 'dashboard']);
         expect(rt.usage.status()!.flushes).toBe(2);
     });

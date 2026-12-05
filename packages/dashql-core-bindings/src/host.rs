@@ -91,8 +91,11 @@ export interface RuntimeUsage {
     buildMode: string;
     /** `web`, `tauri-macos`, `tauri-ios` or `electron` */
     platform: string;
-    /** Append the bytes of a flush to the file of the instance. The appends land in the order of the calls. */
-    append(bytes: Uint8Array): Promise<void>;
+    /**
+     * Append the bytes of a flush to a segment of the instance, `usage/<instance>.<segment>.arrows`. The appends land in the order of the calls. The
+     * first append to a segment starts it with the schema, the segments before it are done and may be removed.
+     */
+    append(segment: number, bytes: Uint8Array): Promise<void>;
 }
 
 /** The timings and limits of a runtime that a host may choose, see `settings.rs` of the core runtime */
@@ -1183,10 +1186,15 @@ impl JsPlatform {
         self.member("usage").ok()
     }
 
-    /// Append the bytes of a flush of the usage events to the file of the instance
-    pub fn usage_append(&self, bytes: &[u8]) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
+    /// Append the bytes of a flush of the usage events to a segment of the instance
+    pub fn usage_append(
+        &self,
+        segment: u32,
+        bytes: &[u8],
+    ) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
         let usage = self.member("usage");
-        settled(usage.and_then(|usage| call(&usage, "append", &[Uint8Array::from(bytes).into()])))
+        let args = [JsValue::from_f64(f64::from(segment)), Uint8Array::from(bytes).into()];
+        settled(usage.and_then(|usage| call(&usage, "append", &args)))
     }
 
     /// A random id

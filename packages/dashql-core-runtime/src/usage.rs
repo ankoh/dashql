@@ -2,8 +2,10 @@
 //!
 //! The recorder collects the events of one instance: the services of the runtime and the page record them, each as a
 //! span of a trace. A flush encodes the events since the last one as a record batch of an Arrow IPC stream, the host
-//! appends the bytes to the file of the instance, `usage/<instance>.arrows`. The first flush starts with the schema, so
-//! the file is a stream without an end-of-stream marker that grows by appends.
+//! appends the bytes to the current segment of the instance, `usage/<instance>.<segment>.arrows`. The first flush of a
+//! segment starts with the schema, so a segment is a stream without an end-of-stream marker that grows by appends. A
+//! segment that reached `USAGE_SEGMENT_BYTES` is done, the next flush starts the next one: the host can remove the
+//! segments that are done to keep the usage folder small.
 //!
 //! An event holds ids, kinds, counts, sizes and durations, never text of the user: every kind has a fixed list of
 //! attributes, and the recorder drops the others.
@@ -21,6 +23,9 @@ use serde_json::{Map, Value};
 
 /// How long the events wait for their flush after the first event since the last flush, in milliseconds
 pub const USAGE_FLUSH_DELAY_MS: f64 = 5000.0;
+
+/// The size from which a segment is done, the next flush starts the next segment
+pub const USAGE_SEGMENT_BYTES: u64 = 1 << 20;
 
 /// A UUID as its 16 bytes
 pub type Uuid = [u8; 16];
@@ -151,10 +156,12 @@ pub struct UsageRecorderStatistics {
     pub recorded: u32,
     /// Events that a flush encoded
     pub flushed: u32,
-    /// The bytes of the flushes, the size of the file once the host appended them
+    /// The bytes of the flushes, the size of the segments once the host appended them
     pub flushed_bytes: u64,
     /// Flushes
     pub flushes: u32,
+    /// The current segment, counting from 0
+    pub segment: u32,
     /// Attributes dropped because their kind doesn't have them
     pub dropped_attributes: u32,
 }
@@ -197,8 +204,16 @@ pub struct UsageRecorder {
     ids: IdGenerator,
     next_index: u32,
     pending: Vec<PendingEvent>,
-    schema_written: bool,
+    /// The bytes of the current segment, 0 before its first flush wrote the schema
+    segment_bytes: u64,
     statistics: UsageRecorderStatistics,
+}
+
+/// The bytes of a flush and the segment they go to
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsageFlush {
+    pub segment: u32,
+    pub bytes: Vec<u8>,
 }
 
 impl UsageRecorder {
@@ -209,7 +224,7 @@ impl UsageRecorder {
             ids: IdGenerator(seed),
             next_index: 0,
             pending: Vec::new(),
-            schema_written: false,
+            segment_bytes: 0,
             statistics: UsageRecorderStatistics::default(),
         }
     }
@@ -261,27 +276,32 @@ impl UsageRecorder {
         self.end(span, now, kind, data)
     }
 
-    /// The bytes to append to the file of the instance: the schema message at the first flush, then a record batch of
-    /// the pending events. None without pending events.
-    pub fn flush(&mut self) -> Result<Option<Vec<u8>>> {
+    /// The bytes to append to the current segment of the instance: the schema message at the first flush of a segment,
+    /// then a record batch of the pending events. A segment that reached `USAGE_SEGMENT_BYTES` is done, the flush starts
+    /// the next one. None without pending events.
+    pub fn flush(&mut self) -> Result<Option<UsageFlush>> {
         if self.pending.is_empty() {
             return Ok(None);
         }
         let batch = self.batch()?;
+        if self.segment_bytes >= USAGE_SEGMENT_BYTES {
+            self.statistics.segment += 1;
+            self.segment_bytes = 0;
+        }
         let schema = usage_schema();
         let mut writer =
             arrow_ipc::writer::StreamWriter::try_new(Vec::new(), &schema).map_err(arrow_error("the usage schema"))?;
         let schema_len = writer.get_ref().len();
         writer.write(&batch).map_err(arrow_error("the usage events"))?;
         // Never finished: a stream that ends without its marker can grow by appends
-        let start = if self.schema_written { schema_len } else { 0 };
+        let start = if self.segment_bytes > 0 { schema_len } else { 0 };
         let bytes = writer.get_ref().get(start..).unwrap_or_default().to_vec();
-        self.schema_written = true;
+        self.segment_bytes += bytes.len() as u64;
         self.statistics.flushed += self.pending.len() as u32;
         self.statistics.flushed_bytes += bytes.len() as u64;
         self.statistics.flushes += 1;
         self.pending.clear();
-        Ok(Some(bytes))
+        Ok(Some(UsageFlush { segment: self.statistics.segment, bytes }))
     }
 
     /// The pending events as a record batch of the usage schema

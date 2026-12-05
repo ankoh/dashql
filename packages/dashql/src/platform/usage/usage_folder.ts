@@ -1,5 +1,5 @@
-// The usage folder of the origin private file system: the client id and a file of usage events per instance, see
-// docs/wip/usage_tracking.md
+// The usage folder of the origin private file system: the client id and the segments of the usage events of the
+// instances, see docs/wip/usage_tracking.md
 import type * as core from '../../core/index.js';
 import { getOPFSRoot } from '../opfs_root.js';
 
@@ -7,13 +7,19 @@ import { getOPFSRoot } from '../opfs_root.js';
 export const USAGE_FOLDER = 'usage';
 /// The file that keeps the id of the client
 export const USAGE_CLIENT_FILE = 'client.json';
-/// The extension of the files of the instances, Arrow IPC streams
+/// The extension of the segments of the instances, Arrow IPC streams
 export const USAGE_FILE_EXTENSION = '.arrows';
-/// How long the files of the instances stay
+/// How long the segments of the instances stay
 export const USAGE_RETENTION_DAYS = 90;
+/// The size that the segments of the folder keep below, the oldest go first
+export const USAGE_BUDGET_BYTES = 16 * 1024 * 1024;
+/// The prefix of the Web Lock that an instance holds while it runs
+export const USAGE_LOCK_PREFIX = 'dashql-usage-';
 
 const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/// A segment `<instance>.<segment>.arrows`; a file without a segment is segment 0, the name of the first version
+const SEGMENT_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.(0|[1-9][0-9]*))?\.arrows$/;
 
 /// A UUIDv7 (RFC 9562): the milliseconds since the epoch in the first 48 bits, then the version, 74 random bits and the
 /// variant. The ids of the instances of a client sort by the time they started.
@@ -58,9 +64,21 @@ export async function readUsageClientId(folder: FileSystemDirectoryHandle): Prom
     return clientId;
 }
 
-/// The name of the file of an instance
-export function usageFileName(instanceId: string): string {
-    return `${instanceId}${USAGE_FILE_EXTENSION}`;
+/// The name of a segment of an instance
+export function usageFileName(instanceId: string, segment: number): string {
+    return `${instanceId}.${segment}${USAGE_FILE_EXTENSION}`;
+}
+
+/// Hold the Web Lock of an instance for as long as the page lives: the cleanup keeps the segment that it writes
+export function holdUsageLock(instanceId: string): void {
+    void navigator.locks?.request(`${USAGE_LOCK_PREFIX}${instanceId}`, () => new Promise<void>(() => undefined));
+}
+
+/// The instances whose Web Lock is held
+async function runningUsageInstances(): Promise<Set<string>> {
+    const state = await navigator.locks?.query();
+    const names = [...(state?.held ?? []), ...(state?.pending ?? [])].map(lock => lock.name ?? '');
+    return new Set(names.filter(name => name.startsWith(USAGE_LOCK_PREFIX)).map(name => name.slice(USAGE_LOCK_PREFIX.length)));
 }
 
 /// Append bytes to the end of a file, creating it
@@ -89,29 +107,35 @@ export interface RuntimeUsageOptions {
     platform: string;
 }
 
-/// The usage of a runtime: the ids and the context of the instance, and the appends to its file in the order of the
-/// calls
+/// The usage of a runtime: the ids and the context of the instance, and the appends to its segments in the order of
+/// the calls. Once a segment is done, the folder is cleaned up.
 export function createRuntimeUsage(options: RuntimeUsageOptions): core.RuntimeUsage {
-    const name = usageFileName(options.instanceId);
     let appended: Promise<void> = Promise.resolve();
+    let current = 0;
     return {
         clientId: options.clientId,
         instanceId: options.instanceId,
         appVersion: options.appVersion,
         buildMode: options.buildMode,
         platform: options.platform,
-        append: (bytes: Uint8Array) => {
-            const append = appended.then(() => appendBytes(options.folder, name, bytes));
+        append: (segment: number, bytes: Uint8Array) => {
+            const started = segment > current;
+            current = Math.max(current, segment);
+            const append = appended.then(async () => {
+                await appendBytes(options.folder, usageFileName(options.instanceId, segment), bytes);
+                if (started) await cleanUpUsageFolder(options.folder, { running: [options.instanceId] }).catch(() => undefined);
+            });
             appended = append.catch(() => undefined);
             return append;
         },
     };
 }
 
-/// A file of the usage folder
+/// A segment of the usage folder
 export interface UsageFileEntry {
-    /// The instance of the file
+    /// The instance of the segment
     instanceId: string;
+    segment: number;
     name: string;
     /// The size in bytes
     size: number;
@@ -121,39 +145,76 @@ export interface UsageFileEntry {
     lastModified: number;
 }
 
-/// The files of the instances in the usage folder, the latest instance first
+/// The segments of the instances in the usage folder, the latest instance first, its latest segment first
 export async function listUsageFiles(folder: FileSystemDirectoryHandle): Promise<UsageFileEntry[]> {
     const entries: UsageFileEntry[] = [];
     for await (const [name, handle] of folder.entries()) {
-        if (handle.kind !== 'file' || !name.endsWith(USAGE_FILE_EXTENSION)) continue;
-        const instanceId = name.slice(0, -USAGE_FILE_EXTENSION.length);
-        if (!UUID.test(instanceId)) continue;
+        const match = handle.kind === 'file' ? SEGMENT_FILE.exec(name) : null;
+        if (match == null) continue;
+        const instanceId = match[1];
         const file = await (handle as FileSystemFileHandle).getFile();
-        entries.push({ instanceId, name, size: file.size, startedAt: uuidv7Time(instanceId), lastModified: file.lastModified });
+        entries.push({
+            instanceId,
+            segment: Number(match[2] ?? 0),
+            name,
+            size: file.size,
+            startedAt: uuidv7Time(instanceId),
+            lastModified: file.lastModified,
+        });
     }
-    return entries.sort((a, b) => (a.instanceId < b.instanceId ? 1 : a.instanceId > b.instanceId ? -1 : 0));
+    return entries.sort((a, b) => (a.instanceId !== b.instanceId ? (a.instanceId < b.instanceId ? 1 : -1) : b.segment - a.segment));
 }
 
-/// The bytes of the file of an instance
-export async function readUsageFile(folder: FileSystemDirectoryHandle, instanceId: string): Promise<Uint8Array> {
-    const file = await (await folder.getFileHandle(usageFileName(instanceId))).getFile();
+/// The bytes of a segment
+export async function readUsageFile(folder: FileSystemDirectoryHandle, name: string): Promise<Uint8Array> {
+    const file = await (await folder.getFileHandle(name)).getFile();
     return new Uint8Array(await file.arrayBuffer());
 }
 
-/// Remove the files of the instances that started longer ago than the retention, never the one of a running instance.
-/// Resolves with the instances whose files were removed.
-export async function removeExpiredUsageFiles(
-    folder: FileSystemDirectoryHandle,
-    running: string,
-    now: number = Date.now(),
-    retentionDays: number = USAGE_RETENTION_DAYS,
-): Promise<string[]> {
-    const removed: string[] = [];
-    for (const entry of await listUsageFiles(folder)) {
-        const started = entry.startedAt ?? entry.lastModified;
-        if (entry.instanceId === running || now - started <= retentionDays * DAY_MS) continue;
-        await folder.removeEntry(entry.name);
-        removed.push(entry.instanceId);
+/// The limits of the usage folder
+export interface UsageCleanupOptions {
+    /// The instances that run besides those whose Web Lock is held, e.g. the own one
+    running?: string[];
+    now?: number;
+    retentionDays?: number;
+    budgetBytes?: number;
+}
+
+/// The segments to remove: those of instances that started longer ago than the retention, then the oldest ones until
+/// the others fit into the budget. The latest segment of a running instance stays, the instance appends to it.
+export function usageFilesToRemove(
+    files: readonly UsageFileEntry[],
+    running: ReadonlySet<string>,
+    options: { now: number; retentionDays: number; budgetBytes: number },
+): UsageFileEntry[] {
+    const latest = new Map<string, number>();
+    for (const file of files) latest.set(file.instanceId, Math.max(latest.get(file.instanceId) ?? 0, file.segment));
+    const kept = (file: UsageFileEntry) => running.has(file.instanceId) && latest.get(file.instanceId) === file.segment;
+    // The oldest instance first, its first segment first
+    const oldestFirst = [...files].sort((a, b) => (a.instanceId !== b.instanceId ? (a.instanceId < b.instanceId ? -1 : 1) : a.segment - b.segment));
+    const removed: UsageFileEntry[] = [];
+    let size = files.reduce((sum, file) => sum + file.size, 0);
+    for (const file of oldestFirst) {
+        if (kept(file)) continue;
+        const started = file.startedAt ?? file.lastModified;
+        if (options.now - started > options.retentionDays * DAY_MS || size > options.budgetBytes) {
+            removed.push(file);
+            size -= file.size;
+        }
     }
     return removed;
+}
+
+/// Remove the segments of the instances that started longer ago than the retention, and the oldest ones while the
+/// folder is larger than its budget. Resolves with the removed segments.
+export async function cleanUpUsageFolder(folder: FileSystemDirectoryHandle, options: UsageCleanupOptions = {}): Promise<UsageFileEntry[]> {
+    const running = await runningUsageInstances();
+    for (const instanceId of options.running ?? []) running.add(instanceId);
+    const remove = usageFilesToRemove(await listUsageFiles(folder), running, {
+        now: options.now ?? Date.now(),
+        retentionDays: options.retentionDays ?? USAGE_RETENTION_DAYS,
+        budgetBytes: options.budgetBytes ?? USAGE_BUDGET_BYTES,
+    });
+    for (const file of remove) await folder.removeEntry(file.name);
+    return remove;
 }

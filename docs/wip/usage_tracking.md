@@ -185,13 +185,15 @@ Where they come from:
 <OPFS root>
 └── usage/
     ├── client.json                  { "clientId": "<uuid>" }
-    ├── <instance-uuidv7>.arrows     the events of one instance, an Arrow IPC stream
+    ├── <instance>.<segment>.arrows  the events of an instance, segments of 1 MiB, each an Arrow IPC stream
     └── sync.json                    what the clouds hold, see Sync (not yet)
 ```
 
-- **One file per instance, one writer per file.** Only the instance writes its file, so tabs never share a file and no
-  lock guards the appends. The appends of an instance land in the order of their calls (`createRuntimeUsage` of
-  `platform/usage/usage_folder.ts` chains them).
+- **Segments of an instance, one writer per segment.** Only the instance writes its segments, so tabs never share a
+  file and no lock guards the appends. The appends of an instance land in the order of their calls
+  (`createRuntimeUsage` of `platform/usage/usage_folder.ts` chains them). A segment that reached 1 MiB
+  (`USAGE_SEGMENT_BYTES` of the core) is done: the next flush starts the next segment with the schema, `event_index`
+  goes on across them. A file without a segment in its name, `<instance>.arrows` of the first version, is segment 0.
 - **The provider.** `AppUsageProvider` of the app reads the client id (`readUsageClientId`) and creates the id of the
   instance once per page load; the runtime waits for it. A folder that can't be read leaves the app without usage. A
   test that renders the runtime without the provider records nothing.
@@ -201,7 +203,7 @@ Where they come from:
   stream may end without one, and a marker would have to be cut off before the next append.
 - **No dictionaries.** A dictionary of a stream file can only grow by delta batches, which not every reader takes. The
   strings of an event are short and few, `Utf8` columns cost little.
-- **One schema per file.** The schema of a file is the one of the app version of its instance, an instance never
+- **One schema per file.** The schema of a segment is the one of the app version of its instance, an instance never
   changes it. A newer app adds columns at the end and reads older files by the names of their columns, a missing
   column reads as null.
 - **Debounced appends.** The recorder buffers events and flushes them as one batch 5 s after the first event since the
@@ -212,9 +214,14 @@ Where they come from:
 - **Torn appends.** A write that stopped halfway leaves a partial message at the end. Readers take the batches up to
   the first message that doesn't read, the rest of the file is ignored. Only a file whose instance ended can have a
   torn end, nobody appends to it again.
-- **Retention.** The startup of an instance removes the files of instances that started more than 90 days ago
-  (`removeExpiredUsageFiles`), by the time of their UUIDv7. With the sync it will also remove the files that every
-  cloud known to `sync.json` holds completely. A file of a few thousand events is some 100 KiB.
+- **Retention and budget.** The folder keeps below 16 MiB (`USAGE_BUDGET_BYTES`) and 90 days
+  (`cleanUpUsageFolder`, `usageFilesToRemove`): the segments of instances that started more than 90 days ago go, by
+  the time of their UUIDv7, then the oldest segments, by instance and segment, until the rest fits. The segment that a
+  running instance appends to stays: an instance holds the Web Lock `dashql-usage-<instance>` while its page lives
+  (`holdUsageLock`), and the latest segment of an instance whose lock is held is never removed. The cleanup runs when
+  an instance starts and whenever it starts a new segment, so a window that stays open for weeks keeps the folder
+  small too. With the sync it will also remove the segments that every cloud known to `sync.json` holds completely. An
+  event is some 150 bytes, a segment some 7000 events.
 
 ### Writing Arrow
 

@@ -7,7 +7,7 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 import type * as core from '@akohn/dashql';
 import { getOPFSRoot } from '@akohn/dashql/platform/opfs_root';
-import { createRuntimeUsage, readUsageFile, uuidv7, type UsageFileEntry } from '@akohn/dashql/platform/usage/usage_folder';
+import { createRuntimeUsage, readUsageFile, usageFileName, uuidv7, type UsageFileEntry } from '@akohn/dashql/platform/usage/usage_folder';
 import { createTestRuntime, type TestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 import { readUsageEvents, UsageView, type UsageFileEvents } from './usage_view.js';
 
@@ -34,9 +34,10 @@ describe('readUsageEvents', () => {
         await runtime.usage.flush();
         runtime.usage.record({ kind: 'view_shown', attributes: { view: 'feed' } });
         await runtime.usage.flush();
-        const bytes = await readUsageFile(folder, instanceId);
+        const name = usageFileName(instanceId, 0);
+        const bytes = await readUsageFile(folder, name);
 
-        const read = readUsageEvents(instanceId, bytes);
+        const read = readUsageEvents(name, bytes);
         expect(read.torn).toBe(false);
         expect(read.events.map(event => [event.index, event.kind, event.outcome, event.errorCode])).toEqual([
             [0, 'setup_step', 'ok', null],
@@ -48,7 +49,7 @@ describe('readUsageEvents', () => {
         expect(read.events[1].timestamp).toBe(1_000);
         expect(read.events[2].attributes).toBe('{"view":"feed"}');
 
-        const torn = readUsageEvents(instanceId, bytes.subarray(0, bytes.byteLength - 20));
+        const torn = readUsageEvents(name, bytes.subarray(0, bytes.byteLength - 20));
         expect(torn.torn).toBe(true);
         expect(torn.events.map(event => event.kind)).toEqual(['setup_step', 'setup_done']);
     });
@@ -77,34 +78,36 @@ describe('UsageView', () => {
         flushed: 2,
         flushedBytes: 2048,
         flushes: 1,
+        segment: 0,
         failedAppends: 0,
         droppedAttributes: 0,
         lastAppendAt: null,
         lastError: null,
     };
     const files: UsageFileEntry[] = [
-        { instanceId: status.instanceId, name: `${status.instanceId}.arrows`, size: 2048, startedAt: 1_733_400_000_000, lastModified: 1_733_400_000_000 },
-        { instanceId: '0193a1b2-0000-7e5f-8a6b-7c8d9e0f1a2c', name: 'older.arrows', size: 512, startedAt: 1_733_300_000_000, lastModified: 1_733_300_000_000 },
+        { instanceId: status.instanceId, segment: 0, name: `${status.instanceId}.0.arrows`, size: 2048, startedAt: 1_733_400_000_000, lastModified: 1_733_400_000_000 },
+        { instanceId: '0193a1b2-0000-7e5f-8a6b-7c8d9e0f1a2c', segment: 0, name: '0193a1b2-0000-7e5f-8a6b-7c8d9e0f1a2c.0.arrows', size: 512, startedAt: 1_733_300_000_000, lastModified: 1_733_300_000_000 },
     ];
     const events: UsageFileEvents = {
-        instanceId: status.instanceId,
+        name: `${status.instanceId}.0.arrows`,
         torn: false,
         events: [{ index: 0, timestamp: 1_733_400_000_000, kind: 'run', elapsed: 1.5, outcome: 'ok', errorCode: null, span: '0011223344556677', parent: null, workbookId: null, attributes: '{"trigger":"execute_all"}' }],
     };
 
     it('shows the status, the instances and the events of the chosen one', () => {
-        const select = vi.fn<(instanceId: string) => void>();
+        const select = vi.fn<(name: string) => void>();
         act(() => root.render(<UsageView status={status} files={files} events={events} error={null} select={select} onClose={() => {}} />));
         const text = container.textContent ?? '';
         expect(text).toContain(status.clientId);
         expect(text).toContain('3 recorded, 1 pending, 2 written');
+        expect(text).toContain('now to segment 0');
         expect(text).toContain(`${status.instanceId} (this)`);
         expect(text).toContain('{"trigger":"execute_all"}');
 
         const rows = container.querySelectorAll('table[aria-label="Usage files"] tbody tr');
         expect(rows).toHaveLength(2);
         act(() => (rows[1] as HTMLElement).click());
-        expect(select).toHaveBeenCalledWith(files[1].instanceId);
+        expect(select).toHaveBeenCalledWith(files[1].name);
     });
 
     it('says when the instance records no usage', () => {

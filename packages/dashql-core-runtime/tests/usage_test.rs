@@ -3,7 +3,7 @@ use arrow_array::types::{Float64Type, TimestampMillisecondType, UInt32Type};
 use arrow_array::{Array, RecordBatch};
 use dashql_core_runtime::usage::{
     parse_uuid, read_usage_file, usage_kind_attributes, usage_schema, UsageContext, UsageEventData, UsageOutcome,
-    UsageRecorder,
+    UsageRecorder, USAGE_SEGMENT_BYTES,
 };
 use serde_json::{json, Map, Value};
 
@@ -43,10 +43,10 @@ fn flushes_append_to_one_stream() {
     let mut usage = recorder();
     usage.record(None, 1000.0, "view_shown", UsageEventData::default()).unwrap();
     usage.record(None, 1500.0, "visible", UsageEventData::default()).unwrap();
-    let first = usage.flush().unwrap().unwrap();
+    let first = usage.flush().unwrap().unwrap().bytes;
     assert_eq!(usage.flush().unwrap(), None, "nothing pending, nothing to append");
     usage.record(None, 2000.0, "view_shown", UsageEventData::default()).unwrap();
-    let second = usage.flush().unwrap().unwrap();
+    let second = usage.flush().unwrap().unwrap().bytes;
 
     // The second flush is a batch without the schema
     assert!(second.len() < first.len());
@@ -76,9 +76,9 @@ fn flushes_append_to_one_stream() {
 fn a_torn_append_keeps_the_batches_before_it() {
     let mut usage = recorder();
     usage.record(None, 1000.0, "view_shown", UsageEventData::default()).unwrap();
-    let mut bytes = usage.flush().unwrap().unwrap();
+    let mut bytes = usage.flush().unwrap().unwrap().bytes;
     usage.record(None, 2000.0, "view_shown", UsageEventData::default()).unwrap();
-    let second = usage.flush().unwrap().unwrap();
+    let second = usage.flush().unwrap().unwrap().bytes;
     bytes.extend_from_slice(&second[..second.len() / 2]);
 
     let file = read_usage_file(&bytes);
@@ -109,7 +109,7 @@ fn spans_form_a_trace() {
     let other = usage.begin(None, 3000.0);
     assert_ne!(other.trace_id, run.trace_id);
 
-    let file = read_usage_file(&usage.flush().unwrap().unwrap());
+    let file = read_usage_file(&usage.flush().unwrap().unwrap().bytes);
     let batch = &file.batches[0];
     assert_eq!(indices(batch), vec![0, 1]);
     assert_eq!(strings(batch, "kind"), vec![Some("script_run".into()), Some("run".into())]);
@@ -151,7 +151,7 @@ fn kinds_keep_only_their_attributes() {
         .unwrap();
     assert_eq!(usage.statistics().dropped_attributes, 3);
 
-    let file = read_usage_file(&usage.flush().unwrap().unwrap());
+    let file = read_usage_file(&usage.flush().unwrap().unwrap().bytes);
     let batch = &file.batches[0];
     let recorded: Value = serde_json::from_str(strings(batch, "attributes")[0].as_deref().unwrap()).unwrap();
     assert_eq!(recorded, json!({ "connector": "trino", "rows": 12, "cached": true }));
@@ -190,4 +190,46 @@ fn uuids_parse_from_their_text() {
     assert_eq!(parse_uuid("00112233-4455-6677-8899-aabbccddeef"), None);
     assert_eq!(parse_uuid("+0112233-4455-6677-8899-aabbccddeeff"), None);
     assert_eq!(parse_uuid("00112233_4455-6677-8899-aabbccddeeff"), None);
+}
+
+#[test]
+fn a_full_segment_starts_the_next_one() {
+    let mut usage = recorder();
+    let mut segments: Vec<Vec<u8>> = Vec::new();
+    let mut index = 0;
+    // Events with long attributes fill a segment in a few flushes
+    let browser = "x".repeat(64 * 1024);
+    while segments.len() < 3 {
+        for _ in 0..4 {
+            let attributes = attributes(json!({ "browser": browser }));
+            usage
+                .record(None, 1000.0, "instance_started", UsageEventData { attributes, ..Default::default() })
+                .unwrap();
+        }
+        let flush = usage.flush().unwrap().unwrap();
+        let segment = flush.segment as usize;
+        assert!(segment == segments.len() || segment + 1 == segments.len(), "segments count up by one");
+        if segment == segments.len() {
+            segments.push(Vec::new());
+        }
+        segments[segment].extend_from_slice(&flush.bytes);
+        index += 4;
+    }
+    assert_eq!(usage.statistics().segment, 2);
+    // Every segment is a stream of its own with the schema, the indices go on across them
+    let mut indices_seen = Vec::new();
+    for (i, bytes) in segments.iter().enumerate() {
+        let file = read_usage_file(bytes);
+        assert!(!file.torn);
+        assert_eq!(file.batches[0].schema(), usage_schema());
+        if i < 2 {
+            assert!(bytes.len() as u64 >= USAGE_SEGMENT_BYTES, "a segment is done once it reached the size");
+            assert!(
+                (bytes.len() as u64) < USAGE_SEGMENT_BYTES + 512 * 1024,
+                "the flush after that starts the next one"
+            );
+        }
+        indices_seen.extend(file.batches.iter().flat_map(indices));
+    }
+    assert_eq!(indices_seen, (0..index).collect::<Vec<u32>>());
 }
