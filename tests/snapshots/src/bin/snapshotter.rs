@@ -35,14 +35,24 @@ use dashql_snapshots::trim_input;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+
+/// The errors of the run, a run with errors fails
+static ERRORS: AtomicUsize = AtomicUsize::new(0);
+
+/// Print an error of the run and count it
+fn error(message: impl std::fmt::Display) {
+    println!("  ERROR {message}");
+    ERRORS.fetch_add(1, Ordering::Relaxed);
+}
 
 /// The template files of a directory, sorted
 fn templates(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = match fs::read_dir(dir) {
         Ok(entries) => entries.filter_map(|e| e.ok().map(|e| e.path())).collect(),
         Err(e) => {
-            println!("cannot list {}: {e}", dir.display());
+            error(format!("cannot list {}: {e}", dir.display()));
             return Vec::new();
         }
     };
@@ -57,7 +67,7 @@ fn read_template(path: &Path, key: &str) -> Option<Node> {
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(_) => {
-            println!("[{file_name}] failed to read file");
+            error(format!("[{file_name}] failed to read file"));
             return None;
         }
     };
@@ -65,12 +75,12 @@ fn read_template(path: &Path, key: &str) -> Option<Node> {
         Ok(Some(root)) => root,
         Ok(None) => Node::map(),
         Err(e) => {
-            println!("[{file_name}] {e}");
+            error(format!("[{file_name}] {e}"));
             return None;
         }
     };
     if !root.has(key) {
-        println!("[{file_name}] no {key} key");
+        error(format!("[{file_name}] no {key} key"));
         return None;
     }
     Some(root)
@@ -91,7 +101,7 @@ fn write_first_entry(path: &Path, root: &Node) {
 fn write_snapshot(path: &Path, mut text: String) {
     ryml::inject_blank_lines(&mut text);
     if let Err(e) = fs::write(path, text) {
-        println!("cannot write {}: {e}", path.display());
+        error(format!("cannot write {}: {e}", path.display()));
     }
 }
 
@@ -105,22 +115,6 @@ fn snapshot_root(key: &str, cases: Vec<Node>) -> Node {
 /// The text of a scalar child, empty if missing or null (`node["key"].val()`)
 fn text<'a>(node: &'a Node, key: &str) -> &'a str {
     node.get(key).and_then(Node::val).unwrap_or("")
-}
-
-/// Parse the integer prefix of a text: leading whitespace, an optional sign, then digits
-fn atoi(text: &str) -> i64 {
-    let text = text.trim_start();
-    let (negative, digits) = match text.as_bytes().first() {
-        Some(b'-') => (true, &text[1..]),
-        Some(b'+') => (false, &text[1..]),
-        _ => (false, text),
-    };
-    let value = digits.bytes().take_while(u8::is_ascii_digit).fold(0i64, |v, d| v * 10 + (d - b'0') as i64);
-    if negative {
-        -value
-    } else {
-        value
-    }
 }
 
 /// Is a flag set (`true` or `1`)?
@@ -169,7 +163,7 @@ fn generate_parser_snapshots(dir: &Path) {
 // ---------------------------------------------------------------------------
 // Analyzer, completion and visualize: scripts against a catalog
 
-/// The input of a script node: the `input` of a mapping, or the scalar itself (`read_script_yml`)
+/// The input of a script node: the `input` of a mapping, or the scalar itself
 fn script_input(node: &Node) -> String {
     match node {
         Node::Map(..) if node.has("input") => trim_input(text(node, "input")),
@@ -184,13 +178,13 @@ fn analyze_script(catalog: &Catalog, input: &str) -> Option<AnalyzedScript> {
     match analyze(parsed, catalog) {
         Ok(analyzed) => Some(analyzed),
         Err(e) => {
-            println!("  ERROR {}", e.message);
+            error(&e.message);
             None
         }
     }
 }
 
-/// Build the catalog of a case from its `catalog.script` and append the analysis to that node (`read_catalog_yml`)
+/// Build the catalog of a case from its `catalog.script` and append the analysis to that node
 fn read_catalog(test: &mut Node) -> Catalog {
     let mut catalog = Catalog::new();
     // `capabilities: [vis, board]` offers only those, all without the key
@@ -204,7 +198,7 @@ fn read_catalog(test: &mut Node) -> Catalog {
     if let Some(analyzed) = analyze_script(&catalog, &script_input(script_node)) {
         append(script_node, analyzer::encode_catalog_script(&analyzed));
         if let Err(e) = dashql_snapshots::publish_catalog_script(&mut catalog, analyzed, functions_complete) {
-            println!("  ERROR {e}");
+            error(e);
         }
     }
     catalog
@@ -242,7 +236,7 @@ fn complete(
     let view = ScriptView { scanned: Some(scanned), parsed: Some(parsed), analyzed: Some(analyzed), catalog };
     let cursor = ScriptCursor::place(view, offset);
     if cursor.scanner_location.is_none() {
-        println!("  ERROR COMPLETION_MISSES_SCANNER_TOKEN");
+        error("COMPLETION_MISSES_SCANNER_TOKEN");
         return;
     }
     let completion = Completion::compute(&cursor, limit);
@@ -280,11 +274,11 @@ fn generate_completion_snapshots(dir: &Path) {
             let analyzed = match analyze(parsed.clone(), &catalog) {
                 Ok(analyzed) => Arc::new(analyzed),
                 Err(e) => {
-                    println!("  ERROR {}", e.message);
+                    error(&e.message);
                     continue;
                 }
             };
-            // The editor node becomes a mapping (`clear_val(); |= MAP`)
+            // The editor node becomes a mapping
             if !editor.is_map() {
                 *editor = Node::map();
             }
@@ -292,18 +286,19 @@ fn generate_completion_snapshots(dir: &Path) {
 
             let search = test.get("cursor").and_then(|c| c.get("search"));
             let search_text = search.map(|s| text(s, "text")).unwrap_or("");
-            let search_index = search.and_then(|s| s.get("index")).and_then(Node::val).map(atoi).unwrap_or(0) as usize;
+            let search_index =
+                search.and_then(|s| s.get("index")).and_then(Node::val).map_or(0, |v| v.trim().parse().unwrap_or(0));
             let Some(search_pos) = scanned.text.find(search_text) else {
-                println!("  ERROR couldn't locate cursor `{search_text}`");
+                error(format!("couldn't locate cursor `{search_text}`"));
                 continue;
             };
             let cursor_pos = search_pos + search_index;
             if cursor_pos > scanned.text.len() {
-                println!("  ERROR cursor index out of bounds");
+                error("cursor index out of bounds");
                 continue;
             }
             let Some(completions) = test.get_mut("completions") else { continue };
-            let limit = completions.get("limit").and_then(Node::val).map(atoi).unwrap_or(100) as usize;
+            let limit = completions.get("limit").and_then(Node::val).map_or(100, |v| v.trim().parse().unwrap_or(0));
             complete(completions, &catalog, (&scanned, &parsed, &analyzed), cursor_pos, limit);
         }
         write_first_entry(&out, &template);
@@ -346,48 +341,23 @@ fn generate_visualize_snapshots(dir: &Path) {
 }
 
 // ---------------------------------------------------------------------------
-// Planner
+// Planner and dataflow: fixtures of scripts, the encoded result replaces their `expected`
 
-fn generate_planner_snapshots(dir: &Path) -> Result<(), String> {
+fn generate_fixture_snapshots(dir: &Path, key: &str, encode: impl Fn(&Node) -> Result<Node, String>) {
     for path in templates(dir) {
-        let text =
-            fs::read_to_string(&path).map_err(|e| format!("cannot read planner template {}: {e}", path.display()))?;
-        let mut template = ryml::parse(&text)?.unwrap_or_else(Node::map);
+        let Some(mut template) = read_template(&path, key) else { continue };
         let out = output_path(&path);
         println!("FILE {}", out.display());
-        let fixtures = template.get_mut("planner-snapshots").ok_or("missing planner-snapshots")?;
-        for fixture in fixtures.children_mut() {
-            println!("  TEST {}", fixture.get("name").and_then(Node::val).unwrap_or(""));
+        for fixture in template.get_mut(key).unwrap().children_mut() {
+            println!("  TEST {}", text(fixture, "name"));
             fixture.remove("expected");
-            let expected = planner::encode_planner_fixture(&planner::Fixture::from_node(fixture))?;
-            fixture.push("expected", expected);
+            match encode(fixture) {
+                Ok(expected) => fixture.push("expected", expected),
+                Err(e) => error(e),
+            }
         }
         write_snapshot(&out, ryml::emit_root(&template));
     }
-    Ok(())
-}
-
-// ---------------------------------------------------------------------------
-// Dataflow
-
-fn generate_dataflow_snapshots(dir: &Path) -> Result<(), String> {
-    for path in templates(dir) {
-        let text =
-            fs::read_to_string(&path).map_err(|e| format!("cannot read dataflow template {}: {e}", path.display()))?;
-        let mut template = ryml::parse(&text)?.unwrap_or_else(Node::map);
-        let out = output_path(&path);
-        println!("FILE {}", out.display());
-        let fixtures = template.get_mut("dataflow-snapshots").ok_or("missing dataflow-snapshots")?;
-        for fixture in fixtures.children_mut() {
-            println!("  TEST {}", fixture.get("name").and_then(Node::val).unwrap_or(""));
-            fixture.remove("expected");
-            let expected =
-                dataflow::encode_dataflow_fixture(&planner::Fixture::from_node(fixture), dataflow::dense_of(fixture))?;
-            fixture.push("expected", expected);
-        }
-        write_snapshot(&out, ryml::emit_root(&template));
-    }
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -415,8 +385,8 @@ fn format_dialect(formatter: &mut Formatter, dialect_str: &str, dialect_node: &N
     if let Some(formatted) = dialect_node.get("formatted") {
         for f in formatted.children() {
             let mode = parse_formatting_mode(f.get("mode").map(|m| m.val().unwrap_or("")).unwrap_or("compact"));
-            let indent = f.get("indent").map(|v| atoi(v.val().unwrap_or("")) as usize);
-            let width = f.get("width").map(|v| atoi(v.val().unwrap_or("")) as usize);
+            let int = |key: &str| f.get(key).map(|v| v.val().unwrap_or("").trim().parse().unwrap_or(0));
+            let (indent, width) = (int("indent"), int("width"));
             overrides[mode_index(mode)] = Some((
                 indent.unwrap_or(FORMATTING_DEFAULT_INDENTATION_WIDTH),
                 width.unwrap_or(FORMATTING_DEFAULT_MAX_WIDTH),
@@ -514,7 +484,7 @@ fn generate_hyper_profile_snapshots(dir: &Path) {
             let encoded = match encode_hyper_profile(input) {
                 Ok(encoded) => encoded,
                 Err(e) => {
-                    println!("  ERROR {e}");
+                    error(e);
                     continue;
                 }
             };
@@ -547,7 +517,7 @@ fn generate_trino_progress_snapshots(dir: &Path, recordings: &Path) {
             let encoded = match encoded {
                 Ok(encoded) => encoded,
                 Err(e) => {
-                    println!("  ERROR {e}");
+                    error(e);
                     continue;
                 }
             };
@@ -583,7 +553,7 @@ fn generate_trino_profile_snapshots(dir: &Path, recordings: &Path) {
             let encoded = match encoded {
                 Ok(encoded) => encoded,
                 Err(e) => {
-                    println!("  ERROR {e}");
+                    error(e);
                     continue;
                 }
             };
@@ -617,7 +587,7 @@ fn generate_profile_progress_snapshots(dir: &Path) {
             let updates = match encode_profile_progress(plan, events) {
                 Ok(updates) => updates,
                 Err(e) => {
-                    println!("  ERROR {e}");
+                    error(e);
                     continue;
                 }
             };
@@ -662,34 +632,41 @@ fn generate_diff_snapshots(dir: &Path) {
 
 // ---------------------------------------------------------------------------
 
-/// The value of a flag: `--name=value`, `-name=value`, `--name value` or `-name value`
+/// The value of a flag `--name=value`
 fn flag(args: &[String], name: &str) -> Option<String> {
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        let Some(rest) = arg.strip_prefix("--").or_else(|| arg.strip_prefix('-')) else { continue };
-        if let Some(value) = rest.strip_prefix(name).and_then(|r| r.strip_prefix('=')) {
-            return Some(value.to_string());
-        }
-        if rest == name {
-            return iter.next().cloned();
-        }
-    }
-    None
+    args.iter().find_map(|arg| arg.strip_prefix("--")?.strip_prefix(name)?.strip_prefix('=').map(str::to_string))
 }
+
+/// The categories of `--filter`
+const CATEGORIES: [&str; 11] = [
+    "parser",
+    "analyzer",
+    "planner",
+    "dataflow",
+    "completion",
+    "formatter",
+    "hyper_profile",
+    "profile_progress",
+    "trino_profile",
+    "visualize",
+    "diff",
+];
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("Usage: snapshotter --source_dir <dir> [--filter <category>]");
-        println!(
-            "Categories: parser, analyzer, planner, dataflow, completion, formatter, hyper_profile, profile_progress, trino_profile, visualize, diff. Empty = all."
-        );
+        println!("Usage: snapshotter --source_dir=<dir> [--filter=<category>]");
+        println!("Categories: {}. Empty = all.", CATEGORIES.join(", "));
         return ExitCode::SUCCESS;
     }
     let source_dir = flag(&args, "source_dir").unwrap_or_default();
     let filter = flag(&args, "filter").unwrap_or_default();
     if source_dir.is_empty() || !Path::new(&source_dir).exists() {
         println!("Invalid source directory: {source_dir}");
+        return ExitCode::FAILURE;
+    }
+    if !filter.is_empty() && !CATEGORIES.contains(&filter.as_str()) {
+        println!("Unknown category: {filter}, expected one of {}", CATEGORIES.join(", "));
         return ExitCode::FAILURE;
     }
     let snapshots = Path::new(&source_dir).join("tests/snapshots");
@@ -701,16 +678,14 @@ fn main() -> ExitCode {
         generate_analyzer_snapshots(&snapshots.join("analyzer"));
     }
     if selected("planner") {
-        if let Err(e) = generate_planner_snapshots(&snapshots.join("planner")) {
-            println!("ERROR {e}");
-            return ExitCode::FAILURE;
-        }
+        generate_fixture_snapshots(&snapshots.join("planner"), "planner-snapshots", |fixture| {
+            planner::encode_planner_fixture(&planner::Fixture::from_node(fixture))
+        });
     }
     if selected("dataflow") {
-        if let Err(e) = generate_dataflow_snapshots(&snapshots.join("dataflow")) {
-            println!("ERROR {e}");
-            return ExitCode::FAILURE;
-        }
+        generate_fixture_snapshots(&snapshots.join("dataflow"), "dataflow-snapshots", |fixture| {
+            dataflow::encode_dataflow_fixture(&planner::Fixture::from_node(fixture), dataflow::dense_of(fixture))
+        });
     }
     if selected("completion") {
         generate_completion_snapshots(&snapshots.join("completion"));
@@ -735,5 +710,11 @@ fn main() -> ExitCode {
     if selected("diff") {
         generate_diff_snapshots(&snapshots.join("diff"));
     }
-    ExitCode::SUCCESS
+    match ERRORS.load(Ordering::Relaxed) {
+        0 => ExitCode::SUCCESS,
+        n => {
+            println!("{n} errors");
+            ExitCode::FAILURE
+        }
+    }
 }

@@ -83,18 +83,6 @@ fn scalar(node: &Yaml) -> Option<String> {
     }
 }
 
-/// Parse the integer prefix of a text: leading whitespace, an optional sign, then digits
-fn atoi(text: &str) -> usize {
-    let text = text.trim_start();
-    let (negative, digits) = match text.as_bytes().first() {
-        Some(b'-') => (true, &text[1..]),
-        Some(b'+') => (false, &text[1..]),
-        _ => (false, text),
-    };
-    let value: i64 = digits.bytes().take_while(u8::is_ascii_digit).fold(0, |v, d| v * 10 + (d - b'0') as i64);
-    (if negative { -value } else { value }) as usize
-}
-
 fn read_dialects(case: &Yaml) -> Vec<DialectExpectations> {
     let mut dialects = Vec::new();
     let Some(entries) = case["dialects"].as_hash() else { return dialects };
@@ -107,10 +95,12 @@ fn read_dialects(case: &Yaml) -> Vec<DialectExpectations> {
             let mut config = FormattingConfigT::default();
             config.dialect = parsed_dialect;
             config.mode = parse_formatting_mode(&scalar(&formatted["mode"]).unwrap_or_else(|| "compact".into()));
-            config.indentation_width =
-                scalar(&formatted["indent"]).map(|v| atoi(&v)).unwrap_or(FORMATTING_DEFAULT_INDENTATION_WIDTH) as u32;
-            config.max_width =
-                scalar(&formatted["width"]).map(|v| atoi(&v)).unwrap_or(FORMATTING_DEFAULT_MAX_WIDTH) as u32;
+            config.indentation_width = scalar(&formatted["indent"])
+                .map(|v| v.trim().parse().unwrap_or(0))
+                .unwrap_or(FORMATTING_DEFAULT_INDENTATION_WIDTH) as u32;
+            config.max_width = scalar(&formatted["width"])
+                .map(|v| v.trim().parse().unwrap_or(0))
+                .unwrap_or(FORMATTING_DEFAULT_MAX_WIDTH) as u32;
             let formatted = scalar(&formatted["expected"]).map(|v| trim_no_space(&v)).unwrap_or_default();
             expectations.push(Expectation { config, formatted });
         }
