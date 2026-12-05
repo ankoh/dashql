@@ -9,17 +9,15 @@
 //! ```
 //!
 //! A `@vis` tag starts with its kind. `vegalite` takes a Vega-Lite spec as JSON object without `data`, after an optional
-//! `highlight=..` arg on the line of the tag, the column of its emphasis,
-//! `markdown` takes a row template, `kpi` the columns of its value and of its x axis and its delta as `key=value`
-//! args, and `table` takes nothing. `@board` takes the dashboard placement as
+//! `highlight=..` arg on the line of the tag, the column of its emphasis, `markdown` takes a row template, `kpi` the
+//! columns of its value, of its x axis and of its base, its delta, its chart, the direction that is better and the
+//! d3-format of its numbers as `key=value` args, and `table` takes nothing. `@board` takes the dashboard placement as
 //! `key=value` args, on any statement: the board places a script by the `@board` of its last statement, a statement
 //! without a renderer is a collapsed card. A statement has at most one renderer (`vegalite`, `markdown`, `kpi` or
-//! `table`)
-//! and at most one board placement, the first one wins. `@flow` takes the placement of the script on the dataflow
-//! canvas as `x=.. y=.. width=.. height=..`, each part optional, on any statement, and a script has at most one, the
-//! first one in statement order wins.
-//! Older scripts write `@vis board` (or `@vis card`) and `@vis flow`, they are read like `@board` and
-//! `@flow`. Problems are warnings with a span inside the comment.
+//! `table`) and at most one board placement, the first one wins. `@flow` takes the placement of the script on the
+//! dataflow canvas as `x=.. y=.. width=.. height=..`, each part optional, on any statement, and a script has at most
+//! one, the first one in statement order wins. Older scripts write `@vis board` (or `@vis card`) and `@vis flow`, they
+//! are read like `@board` and `@flow`. Problems are warnings with a span inside the comment.
 
 use super::state::AnalysisState;
 use super::types::*;
@@ -287,13 +285,14 @@ fn read_column(
     }
 }
 
-/// The names of the values of a packed enum in lowercase, the values of the `delta` and the `chart` of `@vis kpi`
+/// The names of the values of a packed enum in lowercase, the values of the `delta`, the `chart` and the `better` of
+/// `@vis kpi`
 pub(crate) fn kpi_names<T: Copy>(values: &[T], name: fn(T) -> Option<&'static str>) -> Vec<String> {
     values.iter().map(|&value| name(value).unwrap_or_default().to_ascii_lowercase()).collect()
 }
 
-/// Read the `delta` or the `chart` of `@vis kpi`, a name of a value of its packed enum, the default when the arg is
-/// missing or names no value
+/// Read the `delta`, the `chart` or the `better` of `@vis kpi`, a name of a value of its packed enum, the default when
+/// the arg is missing or names no value
 fn read_kpi_choice<T: Copy + Default>(
     state: &mut AnalysisState,
     arg: Option<(ArgValue, TextSpan)>,

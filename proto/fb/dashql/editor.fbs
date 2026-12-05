@@ -231,7 +231,7 @@ table EditorScriptAnnotations {
     statement_descriptions: [EditorStatementDescription];
     referenced_table_names: [string];
     statements: [EditorStatement];
-    /// Absent if the script has no `@vis flow` tag
+    /// Absent if the script has no `@flow` tag
     flow_position: EditorFlowPosition;
     /// Does the script run only on request, its `@manual` tag? Runs of the whole session and of input changes leave
     /// it out.
