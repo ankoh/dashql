@@ -283,6 +283,7 @@ impl Runs {
                 connections: embedded.clone(),
                 online: embedded,
                 inputs: Vec::new(),
+                telemetry: telemetry.clone(),
             });
         });
         let runs = self.clone();

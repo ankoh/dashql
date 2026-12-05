@@ -82,6 +82,8 @@ struct HeldRun {
     online: Vec<String>,
     /// The inputs whose change the run applies, empty for a run of the whole workbook or of a script
     inputs: Vec<String>,
+    /// The telemetry events of the run, none without telemetry
+    telemetry: Option<RunTelemetry>,
 }
 
 /// A change of inputs that waits for the workbook
@@ -516,6 +518,7 @@ impl Runs {
                 connections,
                 online,
                 inputs: held_inputs,
+                telemetry: telemetry.clone(),
             });
         });
         let runs = self.clone();
@@ -622,6 +625,7 @@ impl Runs {
                 connections: Vec::new(),
                 online: Vec::new(),
                 inputs: Vec::new(),
+                telemetry: telemetry.clone(),
             });
         });
         let runs = self.clone();
@@ -841,7 +845,8 @@ impl Runs {
         state.is_some_and(|state| state.busy)
     }
 
-    /// Stop every run, e.g. when the runtime is destroyed. The changes of inputs that wait are dropped.
+    /// Stop every run, e.g. when the runtime is destroyed. The changes of inputs that wait are dropped. The telemetry
+    /// of a run records it as cancelled right away, the runs settle only after the shutdown cancelled their queries.
     pub fn stop_all(&self) {
         self.destroyed.set(true);
         let (handles, dropped) = {
@@ -852,15 +857,20 @@ impl Runs {
                 entry.revision = next_revision();
                 dropped = true;
             }
-            let handles: Vec<Rc<RunHandle<RuntimeRunHost>>> =
-                entries.iter().filter_map(|entry| entry.held.as_ref().map(|held| held.handle.clone())).collect();
+            let handles: Vec<(Rc<RunHandle<RuntimeRunHost>>, Option<RunTelemetry>)> = entries
+                .iter()
+                .filter_map(|entry| entry.held.as_ref().map(|held| (held.handle.clone(), held.telemetry.clone())))
+                .collect();
             (handles, dropped)
         };
         if dropped {
             self.platform.changed(Slice::Runs, true);
         }
-        for handle in handles {
+        for (handle, telemetry) in handles {
             handle.cancel();
+            if let Some(telemetry) = telemetry {
+                telemetry.stop();
+            }
         }
     }
 

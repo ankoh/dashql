@@ -337,9 +337,11 @@ pub(crate) struct RunTelemetry {
     workbook_id: Option<Uuid>,
     /// What started the run: `script`, `execute_all`, `input` or `agent`
     trigger: &'static str,
-    /// The spans of the scripts that started, by file
-    scripts: Rc<RefCell<HashMap<String, TelemetrySpan>>>,
+    /// The spans of the scripts that started with their connectors, by file
+    scripts: Rc<RefCell<HashMap<String, (TelemetrySpan, Option<&'static str>)>>>,
     counts: Rc<RunCounts>,
+    /// Was the `run` recorded? The events of the run that follow are dropped.
+    ended: Rc<Cell<bool>>,
 }
 
 /// What happened to the scripts of a run
@@ -371,6 +373,7 @@ impl RunTelemetry {
             trigger,
             scripts: Default::default(),
             counts: Default::default(),
+            ended: Default::default(),
         }
     }
 
@@ -384,6 +387,9 @@ impl RunTelemetry {
 
     /// An event of a script of the run, on the connector of the script
     pub fn script_event(&self, file: &str, event: &ScriptEvent, connector: Option<&'static str>) {
+        if self.ended.get() {
+            return;
+        }
         let mut attributes = serde_json::Map::new();
         if let Some(connector) = connector {
             attributes.insert("connector".into(), connector.into());
@@ -392,7 +398,7 @@ impl RunTelemetry {
         let (outcome, error_code) = match event {
             ScriptEvent::Started => {
                 let span = self.telemetry.begin(Some(&self.span), None);
-                self.scripts.borrow_mut().insert(file.to_string(), span);
+                self.scripts.borrow_mut().insert(file.to_string(), (span, connector));
                 return;
             }
             ScriptEvent::Planned { .. } => return,
@@ -419,7 +425,7 @@ impl RunTelemetry {
             }
         };
         // A script that never started, e.g. one that reused its stored result, is an event without a duration
-        let span = self.scripts.borrow_mut().remove(file);
+        let span = self.scripts.borrow_mut().remove(file).map(|(span, _)| span);
         let span = span.unwrap_or_else(|| self.telemetry.begin(Some(&self.span), None));
         let mut data = self.data(Some(outcome), attributes);
         data.error_code = error_code.map(str::to_string);
@@ -428,7 +434,26 @@ impl RunTelemetry {
 
     /// The run ended
     pub fn finish(&self, result: &RunResult) {
-        let (outcome, error_code) = match result.failure.as_ref().map(|failure| failure.kind) {
+        self.end(result.failure.as_ref().map(|failure| failure.kind));
+    }
+
+    /// The runtime shuts down and stopped the run: the scripts that started and the run end as cancelled now, so that
+    /// the flush of the shutdown writes their events. The run settles later, when the platform calls fail.
+    pub fn stop(&self) {
+        let started: Vec<(String, Option<&'static str>)> =
+            self.scripts.borrow().iter().map(|(file, (_, connector))| (file.clone(), *connector)).collect();
+        for (file, connector) in started {
+            self.script_event(&file, &ScriptEvent::Cancelled, connector);
+        }
+        self.end(Some(RunFailureKind::Cancelled));
+    }
+
+    /// Record the `run` once, by how it failed
+    fn end(&self, failure: Option<RunFailureKind>) {
+        if self.ended.replace(true) {
+            return;
+        }
+        let (outcome, error_code) = match failure {
             None => (TelemetryOutcome::Ok, None),
             Some(RunFailureKind::Cancelled) => (TelemetryOutcome::Cancelled, None),
             Some(kind) => (TelemetryOutcome::Failed, Some(failure_code(kind))),
