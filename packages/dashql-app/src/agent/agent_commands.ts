@@ -21,7 +21,8 @@ import { arrowTableToRows, CHART_ROWS } from '@akohn/dashql-react/vegalite/vegal
 
 import { createScriptFormatConfig, formatSqlText, formattingDialectForConnector } from '../workbook/scripts/script_format.js';
 import { agentConnections, type AgentConnection } from './agent_connections.js';
-import { describeKpi, diagnosticsText, plural, RunText, type AgentDiagnostic } from './agent_output.js';
+import { describeKpi, diagnosticsText, RunText, type AgentDiagnostic } from './agent_output.js';
+import { countOf } from '../utils/count.js';
 
 const LOG_CTX = 'agent_commands';
 
@@ -158,7 +159,7 @@ function listScripts(host: AgentCommandHost, call: AgentCall, reply: AgentReplyS
         const script = runtime.store.get('script', workbook.scriptRefs[fileName].scriptId);
         const text = script?.scriptSession.getText() ?? '';
         const lines = text.length === 0 ? 0 : text.split('\n').length;
-        out += `  ${scriptDisplayName(fileName)}  ${plural(lines, 'line')}  on ${script?.connectionId ?? '?'}\n`;
+        out += `  ${scriptDisplayName(fileName)}  ${countOf(lines, 'line')}  on ${script?.connectionId ?? '?'}\n`;
     }
     const attachments = workbook.attachments ?? [];
     out += attachments.length === 0
@@ -290,7 +291,7 @@ function printCatalog(host: AgentCommandHost, call: AgentCall, reply: AgentReply
     const sections = shown.map(connection => {
         const relations = (runtime.catalogRelationsFile(connection.connectionId) ?? '').trim();
         const tables = (relations.match(/^\s*create\s+table\b/gim) ?? []).length;
-        const lines = [`-- ${connectionLine(host, connection)}, ${plural(tables, 'table')}`];
+        const lines = [`-- ${connectionLine(host, connection)}, ${countOf(tables, 'table')}`];
         if (relations.length === 0) lines.push('-- No tables known yet: DashQL learns the catalog of a connection once it is set up and ran a statement');
         else if (relations.length > MAX_CATALOG_CHARS) {
             const end = relations.lastIndexOf('\n', MAX_CATALOG_CHARS);
@@ -481,7 +482,7 @@ async function visCommand(host: AgentCommandHost, call: AgentCall, reply: AgentR
     const columns = table?.schema.fields.map(field => field.name) ?? null;
     if (tag.spec != null) problems.push(...chartSpecProblems(tag.spec, columns));
     const resultRows = result?.rows ?? null;
-    let out = `${name}: @vis ${tag.renderer}${resultRows == null ? ', no result' : `, ${plural(resultRows, 'row')}`}${columns == null ? '' : `, columns ${columns.join(', ') || 'none'}`}\n`;
+    let out = `${name}: @vis ${tag.renderer}${resultRows == null ? ', no result' : `, ${countOf(resultRows, 'row')}`}${columns == null ? '' : `, columns ${columns.join(', ') || 'none'}`}\n`;
     for (const failure of failures) out += `  ${failure}\n`;
     if (result == null) problems.push('the script has no result, the chart is not rendered');
 

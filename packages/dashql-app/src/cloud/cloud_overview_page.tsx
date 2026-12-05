@@ -54,6 +54,7 @@ import { CLOUD_PAGE_SIZE, type CloudCursor, type CloudEntry, type CloudFolder } 
 import type { CloudWorkbook, CloudWorkbookVersion } from './cloud_store.js';
 import * as styles from './cloud_overview_page.module.css';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
+import { countOf } from '../utils/count.js';
 
 // The overview of a cloud in place of the feed: the cloud connection with its login and the installation of DashQL,
 // the counts of the cloud, and its folders and workbooks. See docs/design/cloud.md.
@@ -85,11 +86,6 @@ function rowDragListeners(listeners: ReturnType<typeof useDraggable>['listeners'
         const starts = eventName === 'onKeyDown' ? event.target === event.currentTarget : startsRowDrag(event);
         if (starts) handler(event);
     }]));
-}
-
-/// A count with its noun
-function countOf(count: number, noun: string): string {
-    return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 /// When something happened, relative and as the title the full time

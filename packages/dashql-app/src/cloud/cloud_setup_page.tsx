@@ -19,6 +19,7 @@ import { CloudConnectionRow } from './cloud_connection_row.js';
 import { useCloudState } from './cloud_state.js';
 import { useCloudRemoval } from './cloud_deletion.js';
 import type { CloudInstallation } from './cloud_store_schema.js';
+import { countOf } from '../utils/count.js';
 
 // The page that sets up the cloud, a card like the one of the app loader, shown before the workbench. See
 // docs/design/cloud.md.
@@ -37,11 +38,6 @@ export function cloudSetupStep(cloud: ConnectionState | null, configuring: boole
     if (cloud == null) return 'choose';
     if (cloud.connectionHealth === ConnectionHealth.ONLINE) return 'install';
     return configuring ? 'configure' : 'login';
-}
-
-/// A count with its noun
-function countOf(count: number, noun: string): string {
-    return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 export interface CloudSetupPageDependencies {

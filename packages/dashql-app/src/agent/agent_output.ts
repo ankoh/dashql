@@ -7,11 +7,7 @@ import type * as core from '@akohn/dashql';
 import { formatKpiChange, kpiBase, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
 import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
 import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
-
-/// "1 row", "2 rows"
-export function plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? '' : 's'}`;
-}
+import { countOf } from '../utils/count.js';
 
 /// A duration in seconds, e.g. `0.4 s`
 export function seconds(ms: number): string {
@@ -67,7 +63,7 @@ export function describeTable(table: arrow.Table, rows: number, total: number = 
 
 /// The row count of a result
 export function rowsText(rows: number | null): string {
-    return rows == null ? 'no result' : plural(rows, 'row');
+    return rows == null ? 'no result' : countOf(rows, 'row');
 }
 
 /// The line and the column that an error names, e.g. `line 1:8: Column 'x' cannot be resolved` of Trino
@@ -168,7 +164,7 @@ export function lineColumn(text: string, offset: number): [number, number] {
 export function diagnosticsText(name: string, text: string, diagnostics: readonly AgentDiagnostic[]): string {
     if (diagnostics.length === 0) return `${name}: no diagnostics\n`;
     const lines = text.split('\n');
-    let out = `${name}: ${plural(diagnostics.filter(d => d.severity === 'error').length, 'error')}, ${plural(diagnostics.filter(d => d.severity === 'warning').length, 'warning')}\n`;
+    let out = `${name}: ${countOf(diagnostics.filter(d => d.severity === 'error').length, 'error')}, ${countOf(diagnostics.filter(d => d.severity === 'warning').length, 'warning')}\n`;
     for (const diagnostic of diagnostics) {
         const [first, ...rest] = diagnostic.message.split('\n');
         if (diagnostic.offset == null) {

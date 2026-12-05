@@ -8,15 +8,11 @@ import { cloudDatabaseOf, useCloudQuery } from './cloud_query.js';
 import { useCloudState } from './cloud_state.js';
 import { cleanupCloud, type CloudCleanup } from './cloud_store.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
+import { countOf } from '../utils/count.js';
 
 // The cleanup of a cloud, in its setup (docs/design/cloud.md, Setting Up a Cloud). It removes the workbooks and folders
 // that were deleted more than 30 days ago, the versions that are being deleted and the uploads that were abandoned,
 // and moves the folders of a loop of parents to the top. It walks every folder with a parent, so it runs on request.
-
-/// A count with its noun
-function countOf(count: number, noun: string): string {
-    return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
 
 /// What a cleanup did, in a few words
 export function describeCloudCleanup(cleanup: CloudCleanup): string {
