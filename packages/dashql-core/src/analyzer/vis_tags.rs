@@ -42,7 +42,7 @@ pub(crate) const BOARD_TAG: &str = "board";
 /// The tag of the position of a script on the dataflow canvas
 pub(crate) const FLOW_TAG: &str = "flow";
 /// The renderers of a visualization, the kinds of `@vis` that visualize a query
-pub const RENDERERS: &[&str] = &["vegalite", "markdown", "kpi", "table"];
+pub(crate) const RENDERERS: &[&str] = &["vegalite", "markdown", "kpi", "table"];
 /// The args of `@board`
 pub(crate) const BOARD_ARGS: [&str; 4] = ["row", "column", "width", "height"];
 /// The args of `@flow`
@@ -288,7 +288,7 @@ fn read_column(
 }
 
 /// The names of the values of a packed enum in lowercase, the values of the `delta` and the `chart` of `@vis kpi`
-pub fn kpi_names<T: Copy>(values: &[T], name: fn(T) -> Option<&'static str>) -> Vec<String> {
+pub(crate) fn kpi_names<T: Copy>(values: &[T], name: fn(T) -> Option<&'static str>) -> Vec<String> {
     values.iter().map(|&value| name(value).unwrap_or_default().to_ascii_lowercase()).collect()
 }
 
@@ -407,13 +407,15 @@ fn read_args<const N: usize>(
     let mut values = [None; N];
     for ((value, arg), key) in values.iter_mut().zip(texts).zip(keys) {
         let Some((arg, span)) = arg else { continue };
-        match arg {
-            ArgValue::Number(number) if number.parse::<i64>().is_ok() => {
-                *value = number.parse().ok().map(|n| (n, span))
+        if let ArgValue::Number(number) = &arg {
+            if let Ok(n) = number.parse() {
+                *value = Some((n, span));
+                continue;
             }
-            // The scanner reported it
-            ArgValue::Invalid => {}
-            _ => warn(state, span, format!("@{kind} {key} must be an integer")),
+        }
+        // The scanner reported an invalid value
+        if arg != ArgValue::Invalid {
+            warn(state, span, format!("@{kind} {key} must be an integer"));
         }
     }
     values
@@ -437,15 +439,10 @@ fn read_arg_values<const N: usize>(
     for arg in scanned.args {
         let range = arg.range();
         let Some(slot) = keys.iter().position(|k| *k == arg.key) else {
-            let expected = match keys.split_last() {
-                Some((last, [])) => last.to_string(),
-                Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
-                None => String::new(),
-            };
             warnings.push((
                 range.start,
                 range.end,
-                format!("unknown @{kind} arg \"{}\", expected {expected}", arg.key),
+                format!("unknown @{kind} arg \"{}\", expected {}", arg.key, or_list(&keys)),
             ));
             continue;
         };
@@ -562,9 +559,10 @@ fn normalize_board(state: &mut AnalysisState, mut spec: DashboardSpec, args: Boa
     spec
 }
 
-/// The renderers for a message, `vegalite, markdown, kpi or table`
-fn renderer_names() -> String {
-    match RENDERERS.split_last() {
+/// Names for a message, `a, b or c`
+fn or_list(names: &[&str]) -> String {
+    match names.split_last() {
+        Some((last, [])) => last.to_string(),
         Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
         None => String::new(),
     }
@@ -611,7 +609,7 @@ fn tag_kind<'p>(parsed: &'p dashql_parser::parser::ParsedScript, block: &Comment
 
 /// Does a statement have a `@vis` tag that names a renderer? The compiler visualizes such a query. The board
 /// placement and the flow position are no visualization, a query with only a `@board` is a collapsed card.
-pub fn has_vis_tags(parsed: &dashql_parser::parser::ParsedScript, statement_id: usize) -> bool {
+pub(crate) fn has_vis_tags(parsed: &dashql_parser::parser::ParsedScript, statement_id: usize) -> bool {
     let descriptions = &parsed.descriptions;
     descriptions.get(statement_id).is_some_and(|d| {
         statement_tags(parsed, d, &[VIS_TAG])
@@ -620,7 +618,7 @@ pub fn has_vis_tags(parsed: &dashql_parser::parser::ParsedScript, statement_id: 
 }
 
 /// The output column names of an analyzed statement, for the completion of fields
-pub fn statement_output_columns(analyzed: &AnalyzedScript, statement_id: usize) -> Vec<std::sync::Arc<str>> {
+pub(crate) fn statement_output_columns(analyzed: &AnalyzedScript, statement_id: usize) -> Vec<std::sync::Arc<str>> {
     let statement = analyzed.parsed.statements.get(statement_id);
     statement.and_then(|s| analyzed.statement_output_scope(s.root)).map_or_else(Vec::new, NameScope::output_names)
 }
@@ -740,8 +738,8 @@ pub(super) fn analyze(state: &mut AnalysisState) {
                         out.spec = Some(VisRendererSpec::Table);
                     }
                 }
-                "" => warn(state, block.tag_span, format!("@vis needs a kind: {}", renderer_names())),
-                _ => warn(state, kind_span, format!("unknown @vis kind \"{kind}\", expected {}", renderer_names())),
+                "" => warn(state, block.tag_span, format!("@vis needs a kind: {}", or_list(RENDERERS))),
+                _ => warn(state, kind_span, format!("unknown @vis kind \"{kind}\", expected {}", or_list(RENDERERS))),
             }
         }
         // A KPI card is small unless its placement sizes it

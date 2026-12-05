@@ -60,12 +60,7 @@ impl Lines<'_> {
 }
 
 /// The tokens of the JSON of a tag, from `body` in the tag text, and the spans of its outermost objects
-fn json_tokens(
-    tag: &TagText,
-    body: usize,
-    out: &mut Vec<(TextSpan, ScannerTokenType)>,
-    mut objects: Option<&mut Vec<TextSpan>>,
-) {
+fn json_tokens(tag: &TagText, body: usize, out: &mut Vec<(TextSpan, ScannerTokenType)>, objects: &mut Vec<TextSpan>) {
     // A body past the tag text has no tokens
     let Some(json) = tag.text.as_bytes().get(body..) else { return };
     let mut object_begin = None;
@@ -77,7 +72,7 @@ fn json_tokens(
                 continue;
             }
             JsonTokenKind::ObjectEnd if token.depth == 0 => {
-                if let (Some(begin), Some(objects)) = (object_begin.take(), objects.as_deref_mut()) {
+                if let Some(begin) = object_begin.take() {
                     objects.push(tag.span(begin, end));
                 }
                 continue;
@@ -170,7 +165,7 @@ fn tag_tokens(parsed: &ParsedScript) -> (Vec<(TextSpan, ScannerTokenType)>, Vec<
             let text = TagText::new(&parsed.scanned.text, content, block.text_span);
             let json_begin = vegalite_args_end(&text.text, kind.len());
             lines.args(kind_end, first_begin + json_begin.min(first_line.len()));
-            json_tokens(&text, json_begin, &mut out, Some(&mut objects));
+            json_tokens(&text, json_begin, &mut out, &mut objects);
             continue;
         }
         for (i, line) in content.iter().enumerate() {
