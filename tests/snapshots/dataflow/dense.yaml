@@ -35,6 +35,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select tot..om :report"
           box: [0,208,160,56]
+      connections:
+        - name: default
+          box: [0,312,160,56]
       edges:
         - from: orders.0
           to: orders.1
@@ -105,6 +108,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..from sales"
           box: [197,312,160,56]
+      connections:
+        - name: default
+          box: [0,416,160,56]
       edges:
         - from: sales.0
           to: by_region.0
@@ -186,6 +192,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..from sales"
           box: [368,208,160,56]
+      connections:
+        - name: default
+          box: [0,312,160,56]
       edges:
         - from: sales.0
           to: by_region.0
@@ -236,12 +245,12 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select id,.. :min::int"
-          box: [0,104,160,56]
+          box: [92,104,160,56]
         - name: b
           statements:
             - type: SELECT
               text: "select cou..*) from :a"
-          box: [0,208,160,56]
+          box: [92,208,160,56]
         - name: other
           statements:
             - type: SELECT
@@ -252,14 +261,22 @@ dataflow-snapshots:
           type: "integer"
           value: "10"
           box: [0,0,160,56]
+      connections:
+        - name: default
+          box: [184,0,160,56]
       edges:
         - from: ":min"
           to: a.0
           kind: input
           name: min
-          route: [[80,56],[80,104]]
+          route: [[80,56],[80,80],[172,80],[172,104]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[264,56],[264,80],[172,80],[172,104]]
         - from: a.0
           to: b.0
           kind: inline
           name: a
-          route: [[80,160],[80,208]]
+          route: [[172,160],[172,208]]

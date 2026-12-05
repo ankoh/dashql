@@ -28,6 +28,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f..rom :b, :a"
           box: [848,48,280,80]
+      connections:
+        - name: default
+          box: [0,224,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -67,6 +70,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select x f..here x > 0"
           box: [424,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -98,6 +104,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select x from :a"
           box: [424,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: a.1
           to: b.0
@@ -128,18 +137,28 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select id,..rom orders"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select sum..om :remote"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
+      connections:
+        - name: trino
+          box: [0,0,200,80]
+        - name: local
+          box: [0,176,200,80]
       edges:
+        - from: trino
+          to: remote.0
+          kind: connection
+          name: orders
+          route: [[200,56],[344,56]]
         - from: remote.0
           to: report.0
           kind: scan
           name: remote
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
 
   - name: InvalidReferenceAcrossConnections
     connections:
@@ -168,6 +187,11 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from :a"
           box: [424,0,280,80]
+      connections:
+        - name: local
+          box: [0,176,200,80]
+        - name: trino
+          box: [248,176,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -204,6 +228,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou.. :filtered"
           box: [848,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: schema.0
           to: filtered.0
@@ -236,6 +263,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from :a"
           box: [24,0,280,80]
+      connections:
+        - name: default
+          box: [24,176,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -267,6 +297,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f..om :report"
           box: [328,0,280,80]
+      connections:
+        - name: default
+          box: [656,0,200,80]
       edges: []
 
   - name: InlinedAndDirectRead
@@ -298,6 +331,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f.. t.a = f.a"
           box: [848,48,280,80]
+      connections:
+        - name: default
+          box: [0,224,200,80]
       edges:
         - from: schema.0
           to: filtered.0
@@ -351,6 +387,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f.. l.x = r.x"
           box: [848,0,280,80]
+      connections:
+        - name: default
+          box: [0,304,200,80]
       edges:
         - from: base.0
           to: left.0
@@ -396,6 +435,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from :a"
           box: [424,0,280,112]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: a.0
           to: b.1
@@ -415,6 +457,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from :a"
           box: [0,0,280,80]
+      connections:
+        - name: default
+          box: [328,0,200,80]
       edges:
         - from: a.0
           to: a.0
@@ -457,6 +502,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from :a"
           box: [448,128,280,80]
+      connections:
+        - name: default
+          box: [24,304,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -499,6 +547,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f.. l.x = r.x"
           box: [424,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -526,6 +577,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select id ..om :ORDERS"
           box: [424,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: orders.0
           to: report.0
@@ -551,6 +605,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f..rom :empty"
           box: [328,0,280,80]
+      connections:
+        - name: default
+          box: [656,0,200,80]
       edges: []
 
   - name: InlineReferenceChain
@@ -589,6 +646,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select x +.. x from :c"
           box: [1272,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -633,28 +693,38 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select id,..mount > 10"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: remote_count
           statements:
             - type: SELECT
               text: "select cou.. from :big"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: local_sum
           statements:
             - type: SELECT
               text: "select sum.. from :big"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
+      connections:
+        - name: trino
+          box: [0,0,200,80]
+        - name: local
+          box: [0,304,200,80]
       edges:
+        - from: trino
+          to: big.0
+          kind: connection
+          name: orders
+          route: [[200,56],[344,56]]
         - from: big.0
           to: remote_count.0
           kind: inline
           name: big
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: big.0
           to: local_sum.0
           kind: scan
           name: big
-          route: [[280,56],[352,56],[352,184],[424,184]]
+          route: [[624,56],[696,56],[696,184],[768,184]]
 
   - name: CreateTableFromReference
     scripts:
@@ -685,6 +755,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select x from t"
           box: [848,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -726,6 +799,11 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f..all_orders"
           box: [424,0,280,80]
+      connections:
+        - name: trino
+          box: [0,176,200,80]
+        - name: local
+          box: [248,176,200,80]
       edges:
         - from: all_orders.0
           to: west.0
@@ -753,6 +831,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f..om :broken"
           box: [424,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: broken.0
           to: after.0
@@ -781,6 +862,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f..om :broken"
           box: [424,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: broken.0
           to: after.0
@@ -807,29 +891,37 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select a from t"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: write
           statements:
             - type: INSERT
               target: t
               text: "insert int..values (1)"
-          box: [0,128,280,80]
+          box: [344,128,280,80]
         - name: top
           statements:
             - type: SELECT
               text: "select * from :base"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
+      connections:
+        - name: default
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: base.0
+          kind: connection
+          name: t
+          route: [[200,56],[344,56]]
         - from: base.0
           to: top.0
           kind: inline
           name: base
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: write.0
           to: top.0
           kind: table
           name: t
-          route: [[280,184],[352,184],[352,56],[424,56]]
+          route: [[624,184],[696,184],[696,56],[768,56]]
 
   - name: InlinedChainReadsThroughFirstScript
     scripts:
@@ -868,6 +960,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from :mid"
           box: [1272,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: write.0
           to: base.0
@@ -935,6 +1030,11 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from u"
           box: [1272,0,280,112]
+      connections:
+        - name: trino
+          box: [0,208,200,80]
+        - name: local
+          box: [248,208,200,80]
       edges:
         - from: setup.0
           to: foo.0

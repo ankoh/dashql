@@ -4,8 +4,8 @@
 //! The boxes are laid out like the app lays them out on its first render: a script with a `@flow` tag is laid out
 //! from its position and the chart of its visualization follows its row, the visualization that the views of the app
 //! show (`compile_script_visualization`). The inputs follow the scripts as boxes of one row, the attachments follow
-//! the inputs the same way. A fixture with `dense`, the width of a narrow canvas, lays the boxes out as the tiles of
-//! the dense layout whose rows fit that width.
+//! the inputs and the connections follow the attachments the same way. A fixture with `dense`, the width of a narrow
+//! canvas, lays the boxes out as the tiles of the dense layout whose rows fit that width.
 
 use super::planner::{prepare_fixture, Fixture};
 use super::{location_text, Map};
@@ -31,12 +31,15 @@ pub fn dense_of(fixture: &Node) -> Option<f64> {
     fixture.get("dense").and_then(Node::val).and_then(|v| v.parse().ok())
 }
 
-/// The box of an edge source or target in the layout: the scripts, then the inputs, then the attachments
+/// The box of an edge source or target in the layout: the scripts, then the inputs, then the attachments, then the
+/// connections
 fn layout_box(dataflow: &Dataflow, kind: DataflowEdgeKind, script: u32) -> u32 {
     let (scripts, inputs) = (dataflow.scripts.len() as u32, dataflow.inputs.len() as u32);
+    let attachments = dataflow.attachments.len() as u32;
     match kind {
         DataflowEdgeKind::Input => scripts + script,
         DataflowEdgeKind::Attachment => scripts + inputs + script,
+        DataflowEdgeKind::Connection => scripts + inputs + attachments + script,
         _ => script,
     }
 }
@@ -69,6 +72,11 @@ fn layout(
         })
         .chain(dataflow.inputs.iter().map(|_| DataflowLayoutBox { statements: 1, input: true, ..Default::default() }))
         .chain(dataflow.attachments.iter().map(|_| DataflowLayoutBox {
+            statements: 1,
+            input: true,
+            ..Default::default()
+        }))
+        .chain(dataflow.connections.iter().map(|_| DataflowLayoutBox {
             statements: 1,
             input: true,
             ..Default::default()
@@ -163,6 +171,9 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
                 m.quoted("from", &format!(":{}", dataflow.inputs[e.from.script as usize].name));
             } else if e.kind == DataflowEdgeKind::Attachment {
                 m.plain("from", &dataflow.attachments[e.from.script as usize].file);
+            } else if e.kind == DataflowEdgeKind::Connection {
+                let connection = dataflow.connections[e.from.script as usize].connection;
+                m.plain("from", &prepared.connections[connection as usize].name);
             } else {
                 m.plain("from", &port(e.from.script, e.from.statement));
             }
@@ -176,6 +187,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
                     DataflowEdgeKind::Table => "table",
                     DataflowEdgeKind::Input => "input",
                     DataflowEdgeKind::Attachment => "attachment",
+                    DataflowEdgeKind::Connection => "connection",
                 },
             );
             m.plain("name", &e.name);
@@ -227,6 +239,18 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
             m.into_node()
         })
         .collect();
+    let connection_nodes: Vec<Node> = dataflow
+        .connections
+        .iter()
+        .enumerate()
+        .map(|(i, connection)| {
+            let mut m = Map::new();
+            m.plain("name", &prepared.connections[connection.connection as usize].name);
+            let (x, y, w, h) = boxes[script_count + dataflow.inputs.len() + dataflow.attachments.len() + i];
+            m.insert("box", Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect()));
+            m.into_node()
+        })
+        .collect();
     let mut out = Map::new();
     out.insert("scripts", Node::seq(scripts));
     if !input_nodes.is_empty() {
@@ -235,6 +259,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
     if !attachment_nodes.is_empty() {
         out.insert("attachments", Node::seq(attachment_nodes));
     }
+    out.insert("connections", Node::seq(connection_nodes));
     out.insert("edges", Node::seq(edges));
     Ok(out.into_node())
 }

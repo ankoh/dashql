@@ -208,7 +208,14 @@ table ScriptReferenceCheck {
 /// What carries the data of a dataflow edge
 /// An INPUT edge starts at an input, its from_script is the index of the input
 /// An ATTACHMENT edge starts at an attachment, its from_script is the index of the attachment
-enum DataflowEdgeKind: uint8 { INLINE_REFERENCE, SCAN_REFERENCE, INVALID_REFERENCE, TABLE, INPUT, ATTACHMENT }
+/// A CONNECTION edge starts at a connection, its from_script is the index of the connection
+enum DataflowEdgeKind: uint8 { INLINE_REFERENCE, SCAN_REFERENCE, INVALID_REFERENCE, TABLE, INPUT, ATTACHMENT, CONNECTION }
+
+/// A connection that a script of the session runs on, in the dataflow of a session
+table DataflowConnection {
+    /// The connection id of the host
+    connection_id: string;
+}
 
 /// An attachment in the dataflow of a session
 table DataflowAttachment {
@@ -297,4 +304,6 @@ table SessionDataflow {
     edges: [DataflowEdge];
     /// The attachments of the session, the sources of the ATTACHMENT edges
     attachments: [DataflowAttachment];
+    /// The connections of the scripts in the order of their first script, the sources of the CONNECTION edges
+    connections: [DataflowConnection];
 }

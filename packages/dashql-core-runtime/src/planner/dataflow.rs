@@ -16,6 +16,10 @@
 //!   an input edge starts at the input and ends at every statement that uses it.
 //! - A statement scans an attachment of the session with a table parameter `:sales`. The attachments are nodes of
 //!   their own, an attachment edge starts at the attachment and ends at the statement of the parameter.
+//! - A statement reads a relation that no statement of the session wrote before: the database of the connection of its
+//!   script provides it. The connections of the scripts are nodes of their own, a connection edge starts at the
+//!   connection and ends at the statement. A read only through the query of an inlined script reads through that
+//!   script, like a relation edge.
 //!
 //! The planner edges that only order statements (`WRITE_AFTER_READ`, `BARRIER`, `SEQUENCE`) and the edges of
 //! materializations, which the references stand for, are no dataflow.
@@ -47,6 +51,18 @@ pub enum DataflowEdgeKind {
     Input,
     /// A statement scans an attachment, the script of the source port is the index of the attachment
     Attachment,
+    /// A statement reads a relation that the database of the connection provides, the script of the source port is
+    /// the index of the connection
+    Connection,
+}
+
+/// A connection that a script of the session runs on
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DataflowConnection {
+    /// The index of the connection in the request
+    pub connection: u32,
+    /// The connection id of the host
+    pub id: String,
 }
 
 /// An attachment of the session
@@ -114,6 +130,9 @@ pub struct Dataflow {
     pub inputs: Vec<SessionInput>,
     /// The attachments of the request, the sources of the attachment edges
     pub attachments: Vec<DataflowAttachment>,
+    /// The connections of the scripts in the order of their first script, the sources of the connection edges. The
+    /// connection that a plan adds for the materialized results is none unless a script runs on it.
+    pub connections: Vec<DataflowConnection>,
     /// The edges, sorted and without duplicates
     pub edges: Vec<DataflowEdge>,
 }
@@ -286,10 +305,48 @@ fn derive_dataflow(request: &SessionPlanRequest) -> Dataflow {
         }
     }
 
+    // Connections: the reads of relations that no statement wrote before
+    let mut connections: Vec<DataflowConnection> = Vec::new();
+    let mut connection_of_script: Vec<u32> = Vec::with_capacity(request.scripts.len());
+    for script in request.scripts {
+        let index = match connections.iter().position(|c| c.connection == script.connection) {
+            Some(index) => index,
+            None => {
+                let id = request.connections.get(script.connection as usize).map_or("", |c| c.id);
+                connections.push(DataflowConnection { connection: script.connection, id: id.to_string() });
+                connections.len() - 1
+            }
+        };
+        connection_of_script.push(index as u32);
+    }
+    let mut written: BTreeSet<(u32, Relation)> = BTreeSet::new();
+    for e in graph.edges.iter().flatten() {
+        if matches!(e.reason, Reason::READ_AFTER_WRITE | Reason::DDL) {
+            if let Some(relation) = relation_of(e.entity, e.unresolved_reference) {
+                written.insert((e.to, relation));
+            }
+        }
+    }
+    for (i, node) in nodes.iter().enumerate() {
+        let Some(&connection) = connection_of_script.get(node.script as usize) else { continue };
+        for access in node.accesses.iter().flatten().filter(|a| a.mode == Mode::READ) {
+            let Some(relation) = relation_of(access.entity, access.unresolved_reference) else { continue };
+            if written.contains(&(i as u32, relation)) || plan.inherited.contains(&(i as u32, relation.0, relation.1)) {
+                continue;
+            }
+            edges.insert(DataflowEdge {
+                from: DataflowPort { script: connection, statement: 0 },
+                to: port(node),
+                kind: DataflowEdgeKind::Connection,
+                name: relation_name(graph, relation),
+            });
+        }
+    }
+
     let attachments = request
         .attachments
         .iter()
         .map(|a| DataflowAttachment { name: a.name.to_string(), file: a.file.to_string() })
         .collect();
-    Dataflow { scripts, inputs: plan.inputs.inputs, attachments, edges: edges.into_iter().collect() }
+    Dataflow { scripts, inputs: plan.inputs.inputs, attachments, connections, edges: edges.into_iter().collect() }
 }

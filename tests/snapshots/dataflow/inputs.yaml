@@ -29,17 +29,30 @@ dataflow-snapshots:
           type: "integer"
           value: "10"
           box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":min"
           to: a.0
           kind: input
           name: min
           route: [[200,56],[344,56]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
         - from: ":min"
           to: b.0
           kind: input
           name: min
           route: [[200,56],[272,56],[272,184],[344,184]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: orders
+          route: [[200,184],[344,184]]
 
   - name: InputsOfOneScript
     catalog: |
@@ -59,23 +72,31 @@ dataflow-snapshots:
               text: "create tem.. = :region"
             - type: SELECT
               text: "select * f..unt > :min"
-          box: [344,0,280,112]
+          box: [344,128,280,112]
       inputs:
         - name: region
           type: "text"
           cast: false
           value: "'EU'"
-          box: [0,0,200,80]
+          box: [0,128,200,80]
         - name: min
           type: "text"
           cast: false
-          box: [0,128,200,80]
+          box: [0,256,200,80]
+      connections:
+        - name: default
+          box: [0,0,200,80]
       edges:
         - from: ":region"
           to: a.0
           kind: input
           name: region
-          route: [[200,56],[344,56]]
+          route: [[200,184],[344,184]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,56],[272,56],[272,184],[344,184]]
         - from: a.0
           to: a.1
           kind: table
@@ -84,7 +105,7 @@ dataflow-snapshots:
           to: a.1
           kind: input
           name: min
-          route: [[200,184],[272,184],[272,88],[344,88]]
+          route: [[200,312],[272,312],[272,216],[344,216]]
 
   - name: InputWithReferences
     catalog: |
@@ -116,19 +137,27 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1"
-          box: [0,176,280,80]
+          box: [0,304,280,80]
       inputs:
         - name: min
           type: "bigint"
           cast: false
           value: "10"
           box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":min"
           to: a.0
           kind: input
           name: min
           route: [[200,56],[344,56]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
         - from: a.0
           to: b.0
           kind: inline
@@ -172,22 +201,40 @@ dataflow-snapshots:
           value: "10"
           warnings:
             - "input :min is cast to integer and to bigint"
+          box: [0,0,200,80]
+      connections:
+        - name: default
           box: [0,128,200,80]
       edges:
         - from: ":min"
           to: a.0
           kind: input
           name: min
+          route: [[200,56],[344,56]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
           route: [[200,184],[272,184],[272,56],[344,56]]
         - from: ":min"
           to: b.0
           kind: input
           name: min
+          route: [[200,56],[272,56],[272,184],[344,184]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: orders
           route: [[200,184],[344,184]]
         - from: ":min"
           to: c.0
           kind: input
           name: min
+          route: [[200,56],[272,56],[272,312],[344,312]]
+        - from: default
+          to: c.0
+          kind: connection
+          name: orders
           route: [[200,184],[272,184],[272,312],[344,312]]
 
   - name: UnusedParamTag
@@ -213,12 +260,20 @@ dataflow-snapshots:
           type: "integer"
           value: "10"
           box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":min"
           to: a.0
           kind: input
           name: min
           route: [[200,56],[344,56]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
 
   - name: InputUsedTwice
     catalog: |
@@ -243,18 +298,31 @@ dataflow-snapshots:
           type: "bigint"
           cast: false
           value: "5"
-          box: [0,32,200,80]
+          box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":n"
           to: a.0
           kind: input
           name: n
-          route: [[200,88],[272,88],[272,56],[344,56]]
+          route: [[200,56],[344,56]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
         - from: ":n"
           to: a.1
           kind: input
           name: n
-          route: [[200,88],[344,88]]
+          route: [[200,56],[272,56],[272,88],[344,88]]
+        - from: default
+          to: a.1
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,88],[344,88]]
 
   - name: InputLiteralTypes
     scripts:
@@ -313,6 +381,9 @@ dataflow-snapshots:
           cast: false
           value: "null"
           box: [0,768,200,80]
+      connections:
+        - name: default
+          box: [0,944,200,80]
       edges:
         - from: ":i"
           to: a.0
@@ -367,7 +438,7 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 10 as min"
-          box: [0,176,280,80]
+          box: [0,304,280,80]
         - name: a
           statements:
             - type: SELECT
@@ -378,12 +449,20 @@ dataflow-snapshots:
           type: "integer"
           value: "5"
           box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":min"
           to: a.0
           kind: input
           name: min
           route: [[200,56],[344,56]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
 
   - name: QuotedInputName
     catalog: |
@@ -406,12 +485,20 @@ dataflow-snapshots:
           cast: false
           value: "'EU'"
           box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":the region"
           to: a.0
           kind: input
           name: the region
           route: [[200,56],[344,56]]
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
 
   - name: InputInCommands
     catalog: |
@@ -445,13 +532,21 @@ dataflow-snapshots:
         - name: min
           type: "integer"
           value: "10"
-          box: [0,32,200,80]
+          box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":min"
           to: load.0
           kind: input
           name: min
-          route: [[200,88],[272,88],[272,56],[344,56]]
+          route: [[200,56],[344,56]]
+        - from: default
+          to: load.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
         - from: load.0
           to: load.1
           kind: table
@@ -460,7 +555,12 @@ dataflow-snapshots:
           to: load.1
           kind: input
           name: min
-          route: [[200,88],[344,88]]
+          route: [[200,56],[272,56],[272,88],[344,88]]
+        - from: default
+          to: load.1
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,88],[344,88]]
         - from: load.1
           to: report.0
           kind: table
@@ -484,7 +584,7 @@ dataflow-snapshots:
       scripts:
         - name: a
           analyzed: false
-          box: [0,176,280,32]
+          box: [0,304,280,32]
         - name: b
           statements:
             - type: SELECT
@@ -495,12 +595,20 @@ dataflow-snapshots:
           type: "integer"
           value: "20"
           box: [0,0,200,80]
+      connections:
+        - name: default
+          box: [0,128,200,80]
       edges:
         - from: ":max"
           to: b.0
           kind: input
           name: max
           route: [[200,56],[344,56]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: orders
+          route: [[200,184],[272,184],[272,56],[344,56]]
 
   - name: InputOrderOfFirstUse
     scripts:
@@ -535,6 +643,9 @@ dataflow-snapshots:
           type: "integer"
           value: "1"
           box: [0,128,200,80]
+      connections:
+        - name: default
+          box: [0,304,200,80]
       edges:
         - from: ":second"
           to: a.0

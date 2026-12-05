@@ -340,7 +340,7 @@ pub fn affected_scripts(dataflow: &Dataflow, inputs: &[String]) -> Vec<u32> {
     }
     while let Some(script) = pending.pop() {
         for edge in &dataflow.edges {
-            // The source of an input or an attachment edge is no script
+            // The source of an input, an attachment or a connection edge is no script
             let carries = matches!(
                 edge.kind,
                 DataflowEdgeKind::InlineReference | DataflowEdgeKind::ScanReference | DataflowEdgeKind::Table
@@ -374,7 +374,8 @@ pub fn required_scripts(dataflow: &Dataflow, targets: &[u32]) -> Vec<u32> {
             if edge.to.script != script || source == script {
                 continue;
             }
-            // The source of an input or an attachment edge is no script, an invalid reference reads nothing
+            // The source of an input, an attachment or a connection edge is no script, an invalid reference reads
+            // nothing
             let table = match edge.kind {
                 DataflowEdgeKind::Table => true,
                 DataflowEdgeKind::InlineReference | DataflowEdgeKind::ScanReference => false,
@@ -444,6 +445,7 @@ mod tests {
             scripts: vec![DataflowScript::default(); 5],
             inputs: vec![input("min"), input("region")],
             attachments: Vec::new(),
+            connections: Vec::new(),
             edges: vec![
                 edge(0, 1, DataflowEdgeKind::Input),
                 edge(1, 2, DataflowEdgeKind::InlineReference),
@@ -452,6 +454,8 @@ mod tests {
                 edge(0, 0, DataflowEdgeKind::InvalidReference),
                 // The source of an attachment edge is an attachment, the attachment 1 is no script
                 edge(1, 0, DataflowEdgeKind::Attachment),
+                // The source of a connection edge is a connection, the connection 1 is no script
+                edge(1, 0, DataflowEdgeKind::Connection),
             ],
         };
         let names = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
@@ -467,6 +471,7 @@ mod tests {
             scripts: vec![DataflowScript::default(); 7],
             inputs: vec![input("min")],
             attachments: Vec::new(),
+            connections: Vec::new(),
             edges: vec![
                 // 0 creates a table that 1 reads, 2 references 1, 3 reads a table that 2 writes
                 edge(0, 1, DataflowEdgeKind::Table),
@@ -502,6 +507,7 @@ mod tests {
             scripts,
             inputs: Vec::new(),
             attachments: Vec::new(),
+            connections: Vec::new(),
             edges: vec![
                 edge(0, 1, DataflowEdgeKind::Table),
                 edge(1, 2, DataflowEdgeKind::Table),
@@ -525,6 +531,7 @@ mod tests {
             scripts,
             inputs: Vec::new(),
             attachments: Vec::new(),
+            connections: Vec::new(),
             edges: vec![table(0, 2, "big"), table(1, 2, "t"), table(2, 3, "t")],
         };
         // 2 stays back, so nothing that runs reads big
@@ -541,6 +548,7 @@ mod tests {
             scripts,
             inputs: vec![input("min")],
             attachments: Vec::new(),
+            connections: Vec::new(),
             edges: vec![edge(0, 1, DataflowEdgeKind::Input), edge(1, 2, DataflowEdgeKind::ScanReference)],
         };
         assert_eq!(affected_scripts(&dataflow, &["min".to_string()]), vec![2]);

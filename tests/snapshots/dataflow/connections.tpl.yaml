@@ -1,0 +1,66 @@
+dataflow-snapshots:
+  # The connection feeds the statements that read its tables. A statement that reads a table of the session reads it
+  # from the statement that wrote it, also in another script.
+  - name: ConnectionFeedsItsReads
+    catalog: |
+      create table orders (id int, amount int, region text);
+      create table regions (name text, manager text);
+    scripts:
+      - name: a
+        input: |
+          create temp table big as select * from orders where amount > 100;
+          select b.region, r.manager from big b, regions r where b.region = r.name;
+      - name: b
+        input: |
+          select count(*) from big;
+
+  # The read of a table that the catalog doesn't know, e.g. before the connection is logged in, comes from the
+  # connection too
+  - name: ConnectionFeedsUnresolvedReads
+    scripts:
+      - name: a
+        input: |
+          select * from orders;
+
+  # A statement that reads a table only through an inlined query reads it through the inlined script, a statement
+  # that also reads it itself reads it from the connection
+  - name: ConnectionReadsThroughInlinedScripts
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: a
+        input: |
+          select id, amount from orders;
+      - name: b
+        input: |
+          select count(*) from :a;
+          select * from :a x, orders o where x.id = o.id;
+
+  # Every connection that a script runs on is a node, in the order of its first script. The LOCAL connection is one
+  # because a script runs on it, its scan of a result of another connection is no read of its tables. A declared
+  # connection without scripts is none.
+  - name: ConnectionsOfTheScripts
+    connections:
+      - name: unused
+        kind: REMOTE
+      - name: warehouse
+        kind: REMOTE
+        catalog: |
+          create table orders (id int, amount int);
+      - name: local
+        kind: LOCAL
+        catalog: |
+          create table targets (amount int);
+    scripts:
+      - name: remote
+        connection: warehouse
+        input: |
+          select id, amount from orders;
+      - name: report
+        connection: local
+        input: |
+          select sum(r.amount), max(t.amount) from :remote r, targets t;
+      - name: constant
+        connection: local
+        input: |
+          select 1;

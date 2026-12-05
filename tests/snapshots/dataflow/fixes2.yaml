@@ -30,6 +30,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from t"
           box: [848,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: setup.0
           to: load.0
@@ -73,6 +76,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select x from b"
           box: [1048,100,280,80]
+      connections:
+        - name: default
+          box: [200,276,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -116,6 +122,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select x from b"
           box: [800,100,280,80]
+      connections:
+        - name: default
+          box: [-48,276,200,80]
       edges:
         - from: a.0
           to: b.0
@@ -155,6 +164,11 @@ dataflow-snapshots:
             - type: SELECT
               text: "select 1 as x"
           box: [0,0,280,80]
+      connections:
+        - name: local
+          box: [0,176,200,80]
+        - name: trino
+          box: [248,176,200,80]
       edges:
         - from: foo.0
           to: bar.0

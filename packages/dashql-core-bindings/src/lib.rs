@@ -1350,6 +1350,7 @@ pub(crate) fn pack_dataflow(
                     Kind::Table => DataflowEdgeKind::TABLE,
                     Kind::Input => DataflowEdgeKind::INPUT,
                     Kind::Attachment => DataflowEdgeKind::ATTACHMENT,
+                    Kind::Connection => DataflowEdgeKind::CONNECTION,
                 };
                 t.name = Some(e.name);
                 t
@@ -1369,6 +1370,16 @@ pub(crate) fn pack_dataflow(
             })
             .collect();
         out.attachments = (!attachments.is_empty()).then_some(attachments);
+        let connections: Vec<_> = dataflow
+            .connections
+            .into_iter()
+            .map(|c| {
+                let mut t = dashql_buffers::execution::DataflowConnectionT::default();
+                t.connection_id = Some(c.id);
+                t
+            })
+            .collect();
+        out.connections = (!connections.is_empty()).then_some(connections);
         finish!(out)
     }
 }

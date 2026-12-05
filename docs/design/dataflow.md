@@ -35,6 +35,13 @@ in a run, from the analysis of every script:
   from the attachment to the statement of the parameter, also when an inlined query reads it. The attachments of the
   session follow the inputs, an `ATTACHMENT` edge starts at an attachment, its `from_script` is the index of the
   attachment. The canvas of the app draws no attachments yet, it leaves these edges out.
+- **Connections**: a statement that reads a relation that no statement of the session wrote before reads it from the
+  database of the connection of its script, also when the catalog doesn't know the relation, e.g. before a login. The
+  connections of the scripts follow the attachments, in the order of their first script, the connection that a plan
+  adds for the materialized results only if a script runs on it. A `CONNECTION` edge starts at a connection, its
+  `from_script` is the index of the connection, and ends at every statement with such a read, named after the
+  relation. A read only through the query of an inlined script reads through that script, like a relation edge. The
+  canvas of the app draws no connections yet, it leaves these edges out (`wip/workbook_connections.md`).
 
 Edges that only order statements (`WRITE_AFTER_READ`, `BARRIER`, `SEQUENCE`) and the edges of materializations,
 which the scan references stand for, are no dataflow. A relation that a statement reads before another statement
@@ -44,8 +51,9 @@ The snapshots in `tests/snapshots/dataflow/` have cases of their own, they descr
 (`connections`, `catalog`, `scripts`, `stale-prepend`, `attachments`, and `dense` with the width of a narrow canvas
 for the dense layout, see Layout; `targets` and `materialized` are ignored) and expect the statements of every script,
 the box of every script on the canvas (`box: [x, y, width, height]`, see Layout), the inputs with their type, value
-and box, the attachments with their file and box, and the edges, an input edge from `":min"`, an attachment edge from
-its file, an edge between boxes with its `route` (`bazel run //tests/snapshots/dataflow:update`).
+and box, the attachments with their file and box, the connections with their name and box, and the edges, an input
+edge from `":min"`, an attachment edge from its file, a connection edge from the name of the connection (`default`
+for the implicit one), an edge between boxes with its `route` (`bazel run //tests/snapshots/dataflow:update`).
 
 ## Layout
 

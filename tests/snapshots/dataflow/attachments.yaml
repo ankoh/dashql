@@ -40,6 +40,9 @@ dataflow-snapshots:
         - name: unused
           file: unused.parquet
           box: [0,224,200,80]
+      connections:
+        - name: local
+          box: [248,224,200,80]
       edges:
         - from: sales.parquet
           to: foo.0
@@ -85,6 +88,9 @@ dataflow-snapshots:
         - name: sales
           file: sales.parquet
           box: [328,0,200,80]
+      connections:
+        - name: trino
+          box: [576,0,200,80]
       edges: []
 
   - name: AttachmentNameCollision
@@ -119,6 +125,9 @@ dataflow-snapshots:
         - name: sales
           file: sales.parquet
           box: [656,0,200,80]
+      connections:
+        - name: local
+          box: [904,0,200,80]
       edges: []
 
   - name: AttachmentAndInput
@@ -155,6 +164,9 @@ dataflow-snapshots:
         - name: regions
           file: regions.parquet
           box: [0,256,200,80]
+      connections:
+        - name: local
+          box: [0,432,200,80]
       edges:
         - from: ":min"
           to: report.0

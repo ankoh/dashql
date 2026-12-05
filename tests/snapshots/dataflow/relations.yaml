@@ -37,6 +37,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..(*) from t"
           box: [848,32,280,80]
+      connections:
+        - name: default
+          box: [0,240,200,80]
       edges:
         - from: schema.0
           to: schema.1
@@ -71,14 +74,22 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select a from t"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: schema
           statements:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [328,0,280,80]
-      edges: []
+          box: [0,176,280,80]
+      connections:
+        - name: default
+          box: [0,0,200,80]
+      edges:
+        - from: default
+          to: read.0
+          kind: connection
+          name: t
+          route: [[200,56],[344,56]]
 
   - name: DropAndRecreate
     scripts:
@@ -118,6 +129,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select b from t"
           box: [424,32,280,80]
+      connections:
+        - name: default
+          box: [328,208,200,80]
       edges:
         - from: schema.0
           to: schema.1
@@ -146,18 +160,26 @@ dataflow-snapshots:
             - type: CREATE_TABLE_AS
               target: big
               text: "create tab..mount > 10"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select cou..) from big"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
+      connections:
+        - name: default
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: load.0
+          kind: connection
+          name: orders
+          route: [[200,56],[344,56]]
         - from: load.0
           to: report.0
           kind: table
           name: big
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
 
   - name: CatalogRelations
     catalog: |
@@ -172,8 +194,16 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select * f..rom orders"
-          box: [0,0,280,80]
-      edges: []
+          box: [344,0,280,80]
+      connections:
+        - name: default
+          box: [0,0,200,80]
+      edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: orders
+          route: [[200,56],[344,56]]
 
   - name: RelationsPerConnection
     connections:
@@ -200,17 +230,27 @@ dataflow-snapshots:
               text: "create tab.. t (a int)"
             - type: SELECT
               text: "select a from t"
-          box: [0,0,280,112]
+          box: [0,176,280,112]
         - name: local
           statements:
             - type: SELECT
               text: "select a from t"
-          box: [328,0,280,80]
+          box: [344,0,280,80]
+      connections:
+        - name: trino
+          box: [328,176,200,80]
+        - name: local
+          box: [0,0,200,80]
       edges:
         - from: remote.0
           to: remote.1
           kind: table
           name: t
+        - from: local
+          to: local.0
+          kind: connection
+          name: t
+          route: [[200,56],[344,56]]
 
   - name: StaleAnalysis
     scripts:
@@ -240,6 +280,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select a from t"
           box: [424,0,280,80]
+      connections:
+        - name: default
+          box: [328,176,200,80]
       edges:
         - from: schema.0
           to: other.0
@@ -271,6 +314,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from t"
           box: [0,0,280,176]
+      connections:
+        - name: default
+          box: [328,0,200,80]
       edges:
         - from: schema.0
           to: schema.1
@@ -309,6 +355,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..(*) from t"
           box: [424,32,280,80]
+      connections:
+        - name: default
+          box: [328,208,200,80]
       edges:
         - from: schema.0
           to: schema.1
@@ -354,6 +403,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..(*) from t"
           box: [848,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: schema.0
           to: schema.1
@@ -408,6 +460,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select a from t"
           box: [848,128,280,80]
+      connections:
+        - name: default
+          box: [0,304,200,80]
       edges:
         - from: schema.0
           to: read.0
@@ -459,6 +514,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from dst"
           box: [848,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: schema.0
           to: copy.0
@@ -515,6 +573,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou...id = l.id"
           box: [848,0,280,80]
+      connections:
+        - name: default
+          box: [0,304,200,80]
       edges:
         - from: base.0
           to: small.0
@@ -561,6 +622,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select now()"
           box: [328,0,280,112]
+      connections:
+        - name: default
+          box: [656,0,200,80]
       edges: []
 
   - name: DropCatalogTable
@@ -579,14 +643,22 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select * f..rom orders"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: drop
           statements:
             - type: DROP_TABLE
               target: orders
               text: "drop table orders"
-          box: [328,0,280,80]
-      edges: []
+          box: [0,176,280,80]
+      connections:
+        - name: default
+          box: [0,0,200,80]
+      edges:
+        - from: default
+          to: read.0
+          kind: connection
+          name: orders
+          route: [[200,56],[344,56]]
 
   - name: CreateUseDrop
     scripts:
@@ -620,6 +692,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select a from tmp"
           box: [328,0,280,80]
+      connections:
+        - name: default
+          box: [656,0,200,80]
       edges:
         - from: work.0
           to: work.1
@@ -660,6 +735,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from v"
           box: [848,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: schema.0
           to: view.0
@@ -702,6 +780,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select a from t2"
           box: [848,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: schema.0
           to: copy.0
@@ -735,6 +816,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * f..om nowhere"
           box: [424,0,280,80]
+      connections:
+        - name: default
+          box: [0,176,200,80]
       edges:
         - from: write.0
           to: read.0
@@ -798,6 +882,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from log"
           box: [1696,128,280,80]
+      connections:
+        - name: default
+          box: [0,304,200,80]
       edges:
         - from: schema.0
           to: first.0
@@ -865,6 +952,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..(*) from t"
           box: [848,64,280,80]
+      connections:
+        - name: default
+          box: [0,272,200,80]
       edges:
         - from: schema.0
           to: load.1
@@ -915,6 +1005,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from t"
           box: [848,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: schema.0
           to: schema.1
@@ -974,6 +1067,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..(*) from t"
           box: [1272,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: load.0
           to: load.1
@@ -1035,6 +1131,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select cou..(*) from t"
           box: [848,64,280,80]
+      connections:
+        - name: default
+          box: [0,240,200,80]
       edges:
         - from: schema.0
           to: sync.0
@@ -1090,6 +1189,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from t"
           box: [848,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: schema.0
           to: bump.0
@@ -1145,6 +1247,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from t"
           box: [1272,48,280,80]
+      connections:
+        - name: default
+          box: [0,224,200,80]
       edges:
         - from: schema.0
           to: foo.0
@@ -1200,6 +1305,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from t"
           box: [848,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: schema.0
           to: plans.0
@@ -1251,6 +1359,9 @@ dataflow-snapshots:
             - type: SELECT
               text: "select * from a, b"
           box: [848,32,280,80]
+      connections:
+        - name: default
+          box: [0,208,200,80]
       edges:
         - from: setup.0
           to: clear.0

@@ -162,8 +162,9 @@ function computeDataflowGraph(derived: WorkbookDerived, scriptMap: ScriptDataMap
         type: readWorkbookInputType(input.sqlType, input.typeSource),
     }));
     const edges: DataflowEdge[] = dataflow.edges.flatMap(edge => {
-        // The canvas draws no attachments yet
+        // The canvas draws no attachments and no connections yet
         if (edge.kind === core.buffers.execution.DataflowEdgeKind.ATTACHMENT) return [];
+        if (edge.kind === core.buffers.execution.DataflowEdgeKind.CONNECTION) return [];
         const kind = edgeKind(edge.kind);
         const toScript = scripts[edge.toScript];
         const source = kind === DataflowEdgeKind.Input ? inputs[edge.fromScript] : null;
