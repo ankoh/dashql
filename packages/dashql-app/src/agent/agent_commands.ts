@@ -6,7 +6,7 @@ import * as core from '@akohn/dashql';
 
 import { ConnectionHealth, connectorInfoOf, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { CHART_IMAGE_HEIGHT, CHART_IMAGE_SCALE, CHART_IMAGE_WIDTH, chartSpecProblems, compileProblems, type VegaLiteCompile } from '@akohn/dashql/platform/workbook/chart_config';
+import { CHART_IMAGE_HEIGHT, CHART_IMAGE_WIDTH, chartSpecProblems, compileProblems, type VegaLiteCompile } from '@akohn/dashql/platform/workbook/chart_config';
 import { KPI_CARD_ROWS, kpiProblems, readKpi } from '@akohn/dashql/platform/workbook/kpi_reading';
 import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
@@ -432,7 +432,6 @@ async function visCommand(host: AgentCommandHost, call: AgentCall, reply: AgentR
     const size = {
         width: integerArg(call.args, 'width', CHART_IMAGE_WIDTH, 1, 4096),
         height: integerArg(call.args, 'height', CHART_IMAGE_HEIGHT, 1, 4096),
-        scale: CHART_IMAGE_SCALE,
     };
     // The chart as the page analyzed it, with the problems of its tags, e.g. a spec that is no JSON
     const analyzed = await scriptDiagnostics(runtime, call.workbookId, script.scriptKey);
