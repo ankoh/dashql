@@ -101,7 +101,7 @@
         },
         "cloudEnabled": {
           "type": "boolean",
-          "description": "Enable the clouds, off when unset"
+          "description": "No longer read: the clouds are always enabled. Kept so that older manifests stay valid."
         },
         "experimental_wasm_backend": {
           "type": "boolean"

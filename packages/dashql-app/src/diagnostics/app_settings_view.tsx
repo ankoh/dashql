@@ -26,7 +26,6 @@ type ToggleSettingKey =
     | 'scriptDebugMode'
     | 'formattingDebugMode'
     | 'forceReLogin'
-    | 'cloudEnabled'
     | 'experimental_file_attachments';
 
 /// The devices that the app is laid out for, the one that it runs on first
@@ -301,7 +300,6 @@ export function AppSettings(props: { onClose: () => void; }) {
                     </div>
                 </SettingsSection>
                 <SettingsSection title="Experimental">
-                    {toggle('cloudEnabled', 'Cloud')}
                     {toggle('experimental_file_attachments', 'File Attachments')}
                     <div
                         id="app-setting-experimental-wasm-backend"

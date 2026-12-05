@@ -9,7 +9,7 @@ import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore } from './cloud_sto
 import { createCloudFolder, deleteCloudFolder } from './cloud_folders.js';
 import { describeCloudCleanup } from './cloud_cleanup.js';
 import { isCloudLink, useCloudSetupGate } from '../app/loading/cloud_setup_gate.js';
-import { AppConfigProvider, useAppConfig, useAppReconfigure, type AppConfig } from '../config/app_config.js';
+import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider } from '../config/flavor_provider.js';
 import { ConnectionHealth, ConnectionStatus, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
@@ -86,7 +86,6 @@ function hyperConnection(connectionId: string, health: ConnectionHealth, local =
 describe('cloud setup page', () => {
     let root: ReturnType<typeof createTestRoot>;
     let config: AppConfig | null;
-    let reconfigure: ReturnType<typeof useAppReconfigure> | null;
     let clouds: CloudsApi | null;
     let logins: string[];
 
@@ -97,7 +96,6 @@ describe('cloud setup page', () => {
     function Capture() {
         appRuntime = useRuntime();
         config = useAppConfig();
-        reconfigure = useAppReconfigure();
         clouds = useClouds();
         const [count, setCountState] = React.useState(0);
         renderedCount = count;
@@ -140,7 +138,6 @@ describe('cloud setup page', () => {
         await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
         root = createTestRoot();
         config = null;
-        reconfigure = null;
         clouds = null;
         logins = [];
     });
@@ -180,7 +177,6 @@ describe('cloud setup page', () => {
                 });
             }
         });
-        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: true } }));
     }
 
     /// The page with the cloud it sets up, choosing a cloud sets up that one
@@ -343,19 +339,6 @@ describe('cloud setup page', () => {
         await renderPending();
         expect(page()).toBeNull();
         expect(logins).toEqual([]);
-    });
-
-    it('ignores a cloud link while the clouds are disabled', async () => {
-        function Gate() {
-            return useCloudSetupGate(true, true, dependencies) ?? <div data-testid="workbench" />;
-        }
-        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)]);
-        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: false } }));
-        await root.render(tree(<Gate />));
-        await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
-        await renderPending();
-        expect(page()).toBeNull();
-        expect(clouds!.clouds).toEqual([]);
     });
 
     it('reads a cloud link from the query of the document', () => {

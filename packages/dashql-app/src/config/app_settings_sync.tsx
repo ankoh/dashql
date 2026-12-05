@@ -43,6 +43,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                 // The tables always show their column plots.
                 // The former window layouts and the former switch of the macOS layout become the devices they showed.
                 // The clouds are the clouds of the manifest, the connections that the list named stay connections.
+                // The clouds are always enabled.
                 const {
                     lastOpenedWorkbookId: _lastOpenedWorkbookId,
                     aiProvider: _aiProvider,
@@ -56,6 +57,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     agentEffort: _agentEffort,
                     enableTableColumnPlots: _enableTableColumnPlots,
                     cloudConnectionIds: _cloudConnectionIds,
+                    cloudEnabled: _cloudEnabled,
                     windowLayout,
                     macWindowLayout,
                     ...settings
@@ -71,6 +73,8 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     agentModel?: string;
                     agentEffort?: string;
                     enableTableColumnPlots?: boolean;
+                    cloudConnectionIds?: string[];
+                    cloudEnabled?: boolean;
                     device?: Device;
                     windowLayout?: 'mac' | 'iphone';
                     macWindowLayout?: boolean;

@@ -113,7 +113,7 @@ interface Props {
     dependencies?: CloudOverviewPageDependencies;
 }
 
-/// The overview of a cloud. Closes itself once the cloud is gone or the clouds are disabled.
+/// The overview of a cloud. Closes itself once the cloud is gone.
 export const CloudOverviewPage: React.FC<Props> = ({ connectionId, onClose, dependencies = DEFAULT_DEPENDENCIES }) => {
     const cloud = useCloudState(connectionId);
     const noCloud = cloud == null;

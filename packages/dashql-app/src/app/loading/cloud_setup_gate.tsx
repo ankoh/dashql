@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { CloudSetupPage, type CloudSetupPageDependencies } from '../../cloud/cloud_setup_page.js';
 import { useClouds } from '../../cloud/cloud_state.js';
-import { useCloudConnections, useCloudEnabled } from '../../connections/cloud_connection.js';
+import { useCloudConnections } from '../../connections/cloud_connection.js';
 
 /// The parameter of a link that points to the cloud, e.g. `https://dashql.app/?cloud`
 export const CLOUD_QUERY_PARAMETER = 'cloud';
@@ -16,9 +16,9 @@ export function isCloudLink(search: string): boolean {
 type CloudSetupReason = 'startup' | 'requested';
 
 /// Show the page of the cloud setup before the workbench: once at the start of the app when a link points to the cloud,
-/// and whenever the Clouds of the sidebar or the overview of a cloud ask for it. Any other start goes to the workbench.
-/// The start considers the cloud link once the app restored its state (`ready`), while the clouds are disabled it
-/// ignores the link. Returns the page, null when it doesn't show.
+/// and whenever Cloud Workbooks of the sidebar or the overview of a cloud ask for it. Any other start goes to the
+/// workbench. The start considers the cloud link once the app restored its state (`ready`). Returns the page, null when
+/// it doesn't show.
 export function useCloudSetupGate(ready: boolean, cloudLink: boolean, dependencies?: CloudSetupPageDependencies): React.ReactElement | null {
     const { setupRequest } = useClouds();
     const [reason, setReason] = React.useState<CloudSetupReason | null>(null);
@@ -28,15 +28,14 @@ export function useCloudSetupGate(ready: boolean, cloudLink: boolean, dependenci
     // The start of the app shows the page once after the setup, if a link points to the cloud. With a single cloud the
     // page sets up that one, otherwise it lets the user choose.
     const clouds = useCloudConnections();
-    const cloudEnabled = useCloudEnabled();
     const startupConsidered = React.useRef(false);
     React.useEffect(() => {
         if (!ready || startupConsidered.current) return;
         startupConsidered.current = true;
-        if (!cloudLink || !cloudEnabled) return;
+        if (!cloudLink) return;
         setTarget(clouds.length === 1 ? clouds[0].connectionId : null);
         setReason('startup');
-    }, [ready, cloudLink, cloudEnabled, clouds]);
+    }, [ready, cloudLink, clouds]);
 
     // The app asks for the page
     const seenRequest = React.useRef(setupRequest?.id ?? 0);

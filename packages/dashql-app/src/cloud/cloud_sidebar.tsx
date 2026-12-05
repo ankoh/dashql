@@ -34,8 +34,8 @@ import { useCloudWorkbooks } from './cloud_workbooks.js';
 import { useCloudLogin } from './cloud_login.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 
-// The clouds in the workbook list of the sidebar: a folder Clouds at the top level, above the folder of the local
-// workbooks, with a row per cloud. See docs/design/cloud.md.
+// The clouds in the workbook list of the sidebar: a folder Cloud Workbooks at the top level, above the folder of the
+// local workbooks, with a row per cloud. See docs/design/cloud.md.
 //
 // The sidebar never lists the workbooks of a cloud, a cloud may hold very many. A click on a cloud opens its overview in
 // place of the feed, which reads them a page at a time and searches them. Only the preview that is open is listed, below
@@ -73,7 +73,6 @@ export const CloudsFolder: React.FC<Props> = (props) => {
         <>
             <CloudsRootRow
                 expanded={expanded}
-                count={clouds.length}
                 onToggle={() => setExpanded(value => !value)}
                 onAdd={() => openSetup()}
             />
@@ -100,14 +99,12 @@ export const CloudsFolder: React.FC<Props> = (props) => {
 
 interface CloudsRootRowProps {
     expanded: boolean;
-    /// The number of clouds
-    count: number;
     onToggle: () => void;
     onAdd: () => void;
 }
 
-/// The folder of the clouds at the top level of the workbook list: caret, cloud icon, Clouds, the number of clouds and a
-/// menu that adds one
+/// The folder of the clouds at the top level of the workbook list: caret, cloud icon, Cloud Workbooks and a menu that adds
+/// a cloud
 const CloudsRootRow: React.FC<CloudsRootRowProps> = (props) => {
     const contextMenu = useRowContextMenu();
     const Caret = props.expanded ? ChevronDownIcon : ChevronRightIcon;
@@ -127,15 +124,10 @@ const CloudsRootRow: React.FC<CloudsRootRowProps> = (props) => {
             >
                 <span className={sidebarStyles.tree_caret} aria-hidden="true"><Caret size={12} /></span>
                 <svg width="14" height="14" aria-hidden="true"><use xlinkHref={`${symbols}#cloud`} /></svg>
-                <span className={sidebarStyles.workbook_name}>Clouds</span>
-                <span
-                    className={sidebarStyles.root_count}
-                    data-testid="cloud-count"
-                    aria-label={`${props.count} ${props.count === 1 ? 'cloud' : 'clouds'}`}
-                >{props.count}</span>
+                <span className={sidebarStyles.workbook_name}>Cloud Workbooks</span>
             </button>
             <CloudRowMenu
-                label="Clouds"
+                label="Cloud Workbooks"
                 contextMenu={contextMenu}
                 className={sidebarStyles.workbook_menu_button}
                 items={[{ action: 'add', icon: PlusIcon, text: 'Add cloud', run: props.onAdd }]}

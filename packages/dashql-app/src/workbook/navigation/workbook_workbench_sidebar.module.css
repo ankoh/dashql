@@ -268,9 +268,9 @@
     cursor: pointer;
 }
 
-/* The folders of the local workbooks and of the cloud at the top level: caret, icon, name and the number of workbooks */
+/* The folders of the local and the cloud workbooks at the top level: caret, icon and name */
 .root_button {
-    grid-template-columns: 12px 14px minmax(0, 1fr) max-content;
+    grid-template-columns: 12px 14px minmax(0, 1fr);
     padding-right: 4px;
 }
 
@@ -278,11 +278,6 @@
     color: var(--color_fg_muted);
     font-size: 11px;
     white-space: nowrap;
-}
-
-/* The width of a row menu button with its margin */
-.root_menu_spacer {
-    width: 30px;
 }
 
 .tree_caret {

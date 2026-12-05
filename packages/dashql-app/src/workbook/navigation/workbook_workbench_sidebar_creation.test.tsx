@@ -100,7 +100,7 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL, ['attached-database']);
         render();
 
-        expect(byTestId('local-workbook-count')?.textContent).toBe('1');
+        expect(byTestId('local-folder')?.textContent).toBe('Local Workbooks');
         expect(connectionRows()).toHaveLength(2);
     });
 

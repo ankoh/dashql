@@ -18,7 +18,7 @@ import {
 } from './cloud_folders.js';
 import { listCloudWorkbookVersions, publishCloudWorkbook } from './cloud_store.js';
 import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore, type CloudQuery } from './cloud_store_schema.js';
-import { AppConfigProvider, useAppConfig, useAppReconfigure, type AppConfig } from '../config/app_config.js';
+import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider } from '../config/flavor_provider.js';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { QueryExecutor } from '@akohn/dashql/platform/connections/query_execution_args';
@@ -118,12 +118,10 @@ function useTestWorkbooks(): CloudWorkbooks {
 describe('CloudOverviewPage', () => {
     let root: ReturnType<typeof createTestRoot>;
     let config: AppConfig | null;
-    let reconfigure: ReturnType<typeof useAppReconfigure> | null;
 
     function Capture() {
         appRuntime = useRuntime();
         config = useAppConfig();
-        reconfigure = useAppReconfigure();
         return null;
     }
 
@@ -134,7 +132,6 @@ describe('CloudOverviewPage', () => {
         await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
         root = createTestRoot();
         config = null;
-        reconfigure = null;
     });
     afterEach(async () => {
         root.unmount();
@@ -167,7 +164,6 @@ describe('CloudOverviewPage', () => {
         await root.render(tree(null));
         await vi.waitFor(() => expect(config).not.toBeNull());
         await act(async () => { await cloudConnection(appRuntime!, health); });
-        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: true } }));
         await root.render(tree(page));
     }
 
@@ -276,15 +272,12 @@ describe('CloudOverviewPage', () => {
         await vi.waitFor(() => expect(find('cloud-fact-folders')!.textContent).toBe('2'));
     });
 
-    it('closes itself when the clouds are disabled', async () => {
-        onClose.mockClear();
+    it('deletes a local cloud rather than removing it', async () => {
         await installCloudStore(query);
         await renderCloud(ConnectionHealth.ONLINE);
         await vi.waitFor(() => expect(find('cloud-overview')).not.toBeNull());
         // A local cloud is deleted with its database, a cloud on a server only removed
         expect(find('cloud-remove')).toBeNull();
         expect(find('cloud-delete')!.getAttribute('aria-label')).toBe('Delete local cloud');
-        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: false } }));
-        await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     });
 });

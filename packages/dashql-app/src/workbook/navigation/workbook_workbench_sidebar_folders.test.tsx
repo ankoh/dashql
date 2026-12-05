@@ -126,10 +126,13 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         app.unmount();
     });
 
-    it('shows Local without the Clouds while the clouds are disabled', () => {
+    it('shows Cloud Workbooks, then Local Workbooks', () => {
         render();
-        expect(container().querySelector('[data-testid="local-folder"]')).not.toBeNull();
-        expect(container().querySelector('[data-testid="clouds-folder"]')).toBeNull();
+        const local = container().querySelector('[data-testid="local-folder"]')!;
+        const clouds = container().querySelector('[data-testid="clouds-folder"]')!;
+        expect(local.textContent).toBe('Local Workbooks');
+        expect(clouds.textContent).toContain('Cloud Workbooks');
+        expect(clouds.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('shows the folders before the workbooks with an indent per level', () => {
@@ -271,9 +274,6 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         function ephemeralRow(): HTMLElement | null {
             return container().querySelector('[data-testid="workbook-ephemeral-row"]');
         }
-        function workbookCount(): string | null | undefined {
-            return container().querySelector('[data-testid="local-workbook-count"]')?.textContent;
-        }
         /// The workbook that the greeter shows
         function greeterWorkbookId(): string | undefined {
             return app.location.pathname === '/' ? (app.location.state as { workbookId?: string } | null)?.workbookId : undefined;
@@ -284,7 +284,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
             await act(async () => { await backend.initialize(); });
         }
 
-        it('shows the row at the end of the list, without a menu and outside the count', async () => {
+        it('shows the row at the end of the list, without a menu', async () => {
             await registerInTree(GREETER_WORKBOOK, true);
             addEphemeralWorkbook(GREETER_WORKBOOK);
             render(GREETER_WORKBOOK);
@@ -298,7 +298,6 @@ describe('WorkbookWorkbenchSidebar folders', () => {
             expect(row.querySelector('button')!.className).toBe(workbookRow('Root').querySelector(':scope > button')!.className);
             expect(row.textContent).toBe(EPHEMERAL_WORKBOOK_NAME);
             expect(row.querySelector('[data-testid="workbook-row-menu"]')).toBeNull();
-            expect(workbookCount()).toBe('3');
             expect(row.querySelector('button')!.getAttribute('aria-current')).toBe('page');
 
             render(ROOT_WORKBOOK);

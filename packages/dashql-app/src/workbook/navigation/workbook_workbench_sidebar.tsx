@@ -49,7 +49,6 @@ import { useNewWorkbookConnection } from '../../connections/embedded_connection_
 import { CloudsFolder } from '../../cloud/cloud_sidebar.js';
 import { useClouds } from '../../cloud/cloud_state.js';
 import { useCloudWorkbooks } from '../../cloud/cloud_workbooks.js';
-import { useCloudEnabled } from '../../connections/cloud_connection.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
 import { VerticalSplit } from '@akohn/dashql-react/components/vertical_split';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
@@ -532,9 +531,9 @@ const InvalidWorkbookRow: React.FC<{ item: InvalidWorkbookItem; depth: number; o
     </li>
 );
 
-/// The folder of the local workbooks at the top level, next to the folder of the cloud. It only groups the rows, the
-/// folders and workbooks inside are the top level of the workbook tree.
-const LocalWorkbookFolderRow: React.FC<{ expanded: boolean; count: number; onToggle: () => void }> = ({ expanded, count, onToggle }) => {
+/// The folder of the local workbooks at the top level, next to the folder of the cloud workbooks. It only groups the
+/// rows, the folders and workbooks inside are the top level of the workbook tree.
+const LocalWorkbookFolderRow: React.FC<{ expanded: boolean; onToggle: () => void }> = ({ expanded, onToggle }) => {
     const Caret = expanded ? ChevronDownIcon : ChevronRightIcon;
     const deviceSymbol = useDeviceSymbol();
     return (
@@ -552,11 +551,8 @@ const LocalWorkbookFolderRow: React.FC<{ expanded: boolean; count: number; onTog
             >
                 <span className={styles.tree_caret} aria-hidden="true"><Caret size={12} /></span>
                 <svg width="14" height="14" aria-hidden="true"><use xlinkHref={`${symbols}#${deviceSymbol}`} /></svg>
-                <span className={styles.workbook_name}>Local</span>
-                <span className={styles.root_count} data-testid="local-workbook-count" aria-label={`${count} local ${count === 1 ? 'workbook' : 'workbooks'}`}>{count}</span>
+                <span className={styles.workbook_name}>Local Workbooks</span>
             </button>
-            {/* Where the menu of the cloud is, the counts line up */}
-            <span className={styles.root_menu_spacer} aria-hidden="true" />
         </li>
     );
 };
@@ -662,7 +658,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             invalidReason: invalid.description,
         };
     }), [invalidWorkbooks, storageReader]);
-    const workbookCount = workbooks.length + invalidItems.length;
 
     const dndSensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -888,7 +883,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         closeAfterSelection?.();
     }, [onOpenOverview, closeAfterSelection]);
 
-    const cloudEnabled = useCloudEnabled();
     // A preview that was selected below its cloud replaces an open overview
     const openedFromCloud = React.useCallback(() => {
         onOpenOverview?.(null);
@@ -973,18 +967,15 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                             >
                                 <SortableContext items={localExpanded ? rows.map(row => row.id) : []} strategy={KEEP_ROWS_IN_PLACE}>
                                     <ul ref={workbookListRef} className={styles.workbook_list} aria-label="Workbooks" data-electron-drag-region="false">
-                                        {/* The clouds, a folder above the local workbooks, while they are enabled */}
-                                        {cloudEnabled && (
-                                            <CloudsFolder
-                                                openCloudId={props.openCloudId ?? null}
-                                                currentWorkbookId={overviewShown ? null : props.workbookScripts.workbookId}
-                                                onOpenCloud={openCloud}
-                                                onOpened={openedFromCloud}
-                                            />
-                                        )}
+                                        {/* The clouds, a folder above the local workbooks */}
+                                        <CloudsFolder
+                                            openCloudId={props.openCloudId ?? null}
+                                            currentWorkbookId={overviewShown ? null : props.workbookScripts.workbookId}
+                                            onOpenCloud={openCloud}
+                                            onOpened={openedFromCloud}
+                                        />
                                         <LocalWorkbookFolderRow
                                             expanded={localExpanded}
-                                            count={workbookCount}
                                             onToggle={() => setLocalExpanded(value => !value)}
                                         />
                                         {localExpanded && rows.map(row => row.kind === 'folder' ? (

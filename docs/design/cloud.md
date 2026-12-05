@@ -62,10 +62,8 @@ connection view:
   connections of `connections` that were clouds. The app drops the setting when it reads the settings, those
   connections stay ordinary connections, and the clouds are added again.
 
-All clouds are equal: none is a default. `cloudEnabled` of the app settings (Cloud under Experimental of the App
-Settings) turns the clouds on, they are off when it is unset. While they are off, `useCloudConnections` reads no clouds
-and the manifest keeps them: the sidebar shows Local without the Clouds, workbooks offer no publishing, the app looks at
-no cloud, and a cloud link opens the workbench.
+All clouds are equal: none is a default. The clouds are always enabled; `cloudEnabled`, the former setting that turned
+them on, is no longer read and the app drops it when it reads the settings.
 
 - **Which connections.** A Hyper server that speaks `V3_GRPC` or `V3_HTTP`, Database.com, or a local cloud
   (`cloudCapable` of the connection view, `is_cloud_capable` of `connections/label.rs` in the core runtime). All speak Hyper SQL, so a `.dashql` file, a hyperd, Database.com and the local cloud share one set
@@ -95,7 +93,7 @@ no cloud, and a cloud link opens the workbench.
   empties once the session detaches the database and goes away when the database is dropped. It costs about 15% of the
   written data and well under a millisecond per small write. The setting applies to the engine, so the databases of
   the instance folder keep a log as well. `host/hyperdb/integration/redo_log.test.ts` and `cloud/local_cloud.test.ts` cover the reload.
-- **Deleting a local cloud.** Delete Local Cloud in its row of Clouds, its overview and the setup page deletes it with
+- **Deleting a local cloud.** Delete Local Cloud in its row of Cloud Workbooks, its overview and the setup page deletes it with
   the workbooks published to it, after a confirmation (`useCloudRemoval`). Deleting a connection of the embedded Hyper
   closes its session and then drops the databases of the `clouds` folder that it attached, unless another connection
   attaches them (`useDeleteConnection`, `HyperDB.dropAttachedDatabase`), e.g. a connection of an earlier version that
@@ -206,12 +204,13 @@ table of the workbook tables with the columns of the store after its columns, a 
 
 ### Workbooks in the App
 
-The workbook list of the sidebar always has two folders at the top level: Clouds with a row per cloud
-(`cloud/cloud_sidebar.tsx`), empty without one, and Local with the local workbooks and folders below it. Local only
-groups the rows, its folders and workbooks are the top level of the workbook tree.
+The workbook list of the sidebar has two folders at the top level: Cloud Workbooks with a row per cloud
+(`cloud/cloud_sidebar.tsx`), empty without one, then Local Workbooks with the local workbooks and folders below it. Local
+Workbooks only groups the rows, its folders and workbooks are the top level of the workbook tree. Neither row shows a
+count.
 
-- **Clouds.** Clouds is expanded at first and its row shows the number of clouds. Its menu, also on a right click, adds
-  one: Add Cloud opens the setup page. The row of a cloud shows the logo of its connector, its name, its health and the
+- **Cloud Workbooks.** Cloud Workbooks is expanded at first. Its menu, also on a right click, adds a cloud: Add Cloud
+  opens the setup page. The row of a cloud shows the logo of its connector, its name, its health and the
   number of its workbooks once they were counted. Its menu opens the overview, logs in, refreshes, opens the setup page
   for the cloud and removes it. A click on a local cloud also logs it in, it needs no credentials. Nothing logs it
   in at the start of the app: its session would attach its database before anyone asked for the cloud. The sidebar never

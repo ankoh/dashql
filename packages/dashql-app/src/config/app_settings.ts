@@ -22,9 +22,6 @@ export interface AppSettings {
     /// Force the OAuth identity provider to re-prompt for login instead of silently reusing an
     /// existing browser session. Adds `prompt=login` to the authorization request.
     forceReLogin?: boolean;
-    /// Enable the clouds: the Clouds of the sidebar, publishing, the cloud links. Off when unset, the app then leaves the
-    /// clouds alone and keeps them (docs/design/cloud.md)
-    cloudEnabled?: boolean;
     minLogLevel?: number;
     /// The id of the app flavor, the flavor query parameter of the url wins
     flavor?: string;
