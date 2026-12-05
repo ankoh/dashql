@@ -1,0 +1,267 @@
+# Usage Tracking
+
+Status: design, nothing built. DashQL records anonymous usage events in the OPFS of the app and uploads them to the
+clouds that it connects to. A client learns from the cloud which of its events the cloud lacks and sends only those. The
+upload runs in the background, and a tab of the internals shows how far it got. This doc collects the decisions and
+what is still open. [monitoring.md](monitoring.md) weighs heartbeats to Cloudflare for the web app. Usage tracking needs
+no server of ours: the events go to the clouds of the user ([cloud.md](../design/cloud.md)), next to the published
+workbooks.
+
+## What we want to know
+
+- **Setup.** How long an app instance takes to start, step by step: the core, the migrations, the restore, the
+  embedded Hyper. Per platform, browser and width class.
+- **Workbooks.** How often workbooks are opened, imported, created, published and opened from a cloud, and how large
+  they are (counts of scripts, attachments, results).
+- **Runs.** Single scripts and Execute All: how long they take, how many scripts run, fail, are cancelled or are served
+  from stored results, and how large the results are (rows and bytes). Per kind of connector.
+- **Connections.** Logins and catalog refreshes per connector, their duration and outcome.
+- **Time.** How long instances live and how long they are visible.
+- **Errors.** Which kinds of failures happen, by code, never by message.
+
+## What never goes in
+
+An event holds ids, kinds, counts, sizes and durations. It never holds:
+
+- the text of a script or of a statement, the names of scripts, workbooks, folders, attachments, tables or columns;
+- the values of inputs or of results;
+- hosts, URLs, ports, accounts, logins, tokens or the params of connections;
+- the text of an error. An error becomes a code that the core gives it (the kind of the error, the connector, the
+  phase), a message may carry SQL or names;
+- the ids of workbooks, scripts or connections as they are stored. An event that needs to tell two of them apart within
+  an instance uses an ordinal that the recorder hands out per instance (`workbook: 3`), which says nothing outside it.
+
+The kinds and attributes of the events are a fixed list in the core (below). A new attribute is a change of the code,
+reviewed against this list, not a free-form field that a caller fills.
+
+## Ids
+
+- **The client.** A UUID that stays with the OPFS of the origin: every tab and every launch of the app on one browser
+  profile, or of one desktop app, shares it. It is created once, a v4 UUID, and kept in `usage/client.json`. It is not
+  in the manifest: "Clear all data" keeps it unless the user asks to forget the usage too (Open).
+- **The instance.** A UUIDv7 per instance, i.e. per page load of a tab and per window of the desktop app. v7 starts with
+  the milliseconds of its creation, so the ids of a client sort by time and the files of the usage folder list in the
+  order of the instances. The instance folder of the embedded Hyper (`instances/<uuid>/`, today a v4 from
+  `crypto.randomUUID()` in `hyperdb_opfs_instance.ts`) takes the same id, so one id names an instance everywhere.
+- **The sequence.** Every event of an instance carries `seq`, counting from 0 without gaps. `(instance_id, seq)` is the
+  key of an event, here and in the cloud.
+
+`crypto.randomUUID()` gives only v4. A v7 is 48 bits of `Date.now()`, the version and variant bits and 74 random bits
+of `crypto.getRandomValues`: a dozen lines in the core, no package. The client id needs no order and stays a v4.
+
+## Events
+
+An event is one row of a single schema: a fixed envelope, a few generic measures, and attributes from the fixed list of
+its kind.
+
+| Column | Arrow type | |
+|--------|------------|-|
+| `seq` | `UInt32` | the number of the event in its instance |
+| `at` | `Timestamp(ms, UTC)` | when it happened |
+| `kind` | `Utf8` | e.g. `script_run` |
+| `ms` | `Float64`, nullable | a duration |
+| `n` | `Int64`, nullable | a count: scripts, rows, workbooks |
+| `bytes` | `Int64`, nullable | a size |
+| `outcome` | `Utf8`, nullable | `ok`, `failed`, `cancelled`, `cached`, or an error code |
+| `attrs` | `Utf8`, nullable | a JSON object of the other attributes of the kind |
+
+The client id and the instance id are not columns of the file, its name and its first event carry them. They are columns
+of the cloud table.
+
+A first list of kinds:
+
+| Kind | Measures | Attributes |
+|------|----------|------------|
+| `instance_started` | | `client`, `app_version`, `platform` (`web`, `tauri-macos`, `tauri-ios`, `electron`), `browser`, `os`, `width_class`, `cores`, `memory_gb` (rounded), `storage_version` |
+| `setup_step` | `ms` | `step` (the steps of the app setup page: core, migrations, restore, hyper, …), `outcome` |
+| `setup_done` | `ms` from navigation start, `n` workbooks restored | |
+| `visible` | `ms` visible since the last one | sent with the next flush, so the time of an instance is the sum |
+| `workbook_opened` | `ms`, `n` scripts | `origin` (`local`, `native`, `import`, `cloud_preview`), `scripts`, `attachments`, `results` |
+| `workbook_created`, `workbook_deleted`, `workbook_imported`, `workbook_exported` | `bytes` of a file | `format` |
+| `workbook_published` | `ms`, `bytes` | `outcome`, `results_included` |
+| `run` | `ms`, `n` scripts | `trigger` (`script`, `execute_all`, `input`, `agent`), `ok`, `failed`, `cancelled`, `cached`, `not_run` |
+| `script_run` | `ms`, `n` rows, `bytes` of the stored result | `connector`, `outcome`, `statements` |
+| `connection_login` | `ms` | `connector`, `outcome` |
+| `catalog_refresh` | `ms`, `n` tables | `connector`, `outcome` |
+| `view_shown` | | `view` (`feed`, `dashboard`, `dataflow`, `cloud_overview`, `internals`, …) |
+| `agent_question` | `ms` until the answer | `outcome`, `tool_calls` (a count, never the question) |
+| `usage_synced` | `ms`, `n` events | `outcome`, the cloud as an ordinal |
+
+`script_run` events of a run follow its `run` event; they carry the ordinal of the run in `attrs` (`run: 12`).
+
+Where they come from:
+
+- **The core.** Runs, scripts, workbooks, imports, exports and catalog refreshes are the state of the runtime
+  ([core_first.md](../agents/core_first.md)): the runtime records their events where it reports them today, e.g. the
+  `RunEvent`s of `platform/workbook/run_events.ts` and the spans of the perf marks (`run:workbook`, `query:run`,
+  `results:write`, [dashql_runtime.md](../design/dashql_runtime.md#perf-marks)). The recorder is a part of the runtime
+  that its services push events into, unlike the perf marks it is always on.
+- **The host.** What only the page knows, the setup steps before the core exists, visibility, the width class and the
+  views, goes to the recorder through one action of the runtime (`recordUsage`) with a kind and attributes of the fixed
+  list. The core validates the kind and drops unknown attributes. Setup steps that happen before the module is
+  instantiated are kept by the page and recorded once it is.
+
+## The usage folder
+
+```
+<OPFS root>
+└── usage/
+    ├── client.json                  { "clientId": "<uuid>" }
+    ├── <instance-uuidv7>.arrows     the events of one instance, an Arrow IPC stream
+    └── sync.json                    what the clouds hold, see Sync
+```
+
+- **One file per instance, one writer per file.** Only the instance writes its file, so tabs never share a file and no
+  lock guards the appends. The Web Lock `dashql-instance-<uuid>` that the instance holds already tells whether a file is
+  still being written.
+- **The format.** An Arrow IPC stream (`.arrows`, the media type `application/vnd.apache.arrow.stream`): the schema
+  message, then record batches, each an encapsulated message (`0xFFFFFFFF`, the length of the metadata, the FlatBuffer,
+  the body). Appending a batch appends its message, nothing before it changes. A file holds no end-of-stream marker: a
+  stream may end without one, and a marker would have to be cut off before the next append.
+- **No dictionaries.** A dictionary of a stream file can only grow by delta batches, which not every reader takes. The
+  strings of an event are short and few, `Utf8` columns cost little.
+- **One schema per file.** The schema of a file is the one of the app version of its instance, an instance never
+  changes it. A newer app adds columns at the end and reads older files by the names of their columns, a missing
+  column reads as null.
+- **Debounced appends.** The recorder buffers events and flushes them as one batch 5 s after the first event since the
+  last flush, at most every 5 s, and right away on `visibilitychange` to hidden. `pagehide` gets no time for an append,
+  the events after the last flush of a closed tab are lost; hiding the page flushes first in most cases.
+- **Torn appends.** A write that stopped halfway leaves a partial message at the end. Readers take the batches up to
+  the first message that doesn't read, the rest of the file is ignored. Only a file whose instance ended can have a
+  torn end, nobody appends to it again.
+- **Retention.** The startup of an instance removes the files of instances whose lock is free and that every cloud
+  known to `sync.json` holds completely, and any file older than 90 days. Without a cloud, the folder keeps 90 days.
+  A file of a few thousand events is some 100 KiB.
+
+### Writing Arrow
+
+The core has `arrow-ipc` already (`executor/ipc.rs`, `workbook_format/tables.rs`), so the core encodes and the page only
+moves bytes ([core_first.md](../agents/core_first.md)):
+
+- The first flush of an instance returns the schema message and the first batch, each later one a batch message. With
+  `arrow_ipc::writer::IpcDataGenerator::encoded_batch` and `write_message` the core encodes one message at a time into a
+  `Vec<u8>`, without a `StreamWriter` that would hold the stream open between flushes. The `StreamWriter` would do as
+  well: it writes the schema when it is created and a batch on each `write`, and the bytes after the last flush are the
+  new message, `finish` is never called.
+- The page appends the bytes: `createWritable({ keepExistingData: true })`, `seek(size)`, `write`, `close`
+  (`directory_files.ts` writes the other files of the app the same way). Chromium copies the file into a swap file
+  `<name>.crswap` on every `createWritable` and moves it back on `close`, so an append costs the size of the file: fine
+  for a file per instance, it would not be for one file of all instances. A `FileSystemSyncAccessHandle` in a worker
+  appends in place, but needs a worker and holds an exclusive lock, there's no need for it at this size.
+
+In TypeScript alone, `apache-arrow` (21.2, already a dependency) could do it: `tableToIPC(table, 'stream')` of a table of
+the new events is the schema message, the batch and the end-of-stream marker; the batch is that minus the bytes of
+`tableToIPC` of an empty table of the same schema (schema and marker) and minus the 8 bytes of the marker. It works, but
+puts the schema of the events into TypeScript, a second copy of what the core knows.
+
+Reading: `arrow_ipc::reader::StreamReader` returns the batches one by one and ends at the end of the bytes without a
+marker; a torn message is an error after the batches before it. `apache-arrow`'s `RecordBatchReader` does the same in
+the internals tab, which shows the events of a file.
+
+## The cloud table
+
+The fourth migration of the cloud store (`CLOUD_MIGRATIONS` of `cloud/cloud_store_schema.ts`) adds one table:
+
+```
+dashql.dashql.usage_events
+```
+
+| Column | Type | |
+|--------|------|-|
+| `client_id` | `uuid` | |
+| `instance_id` | `uuid` | |
+| `seq` | `integer` | |
+| `at` | `timestamptz` | |
+| `kind` | `text` | |
+| `ms` | `double precision` | |
+| `n` | `bigint` | |
+| `bytes` | `bigint` | |
+| `outcome` | `text` | |
+| `attrs` | `text` | JSON, read with `attrs::json->>'connector'` |
+| `uploaded_at` | `timestamptz` | when the cloud received it |
+
+- **A flexible schema.** The envelope and the three measures are what nearly every query groups and sums by, the rest
+  is JSON. A new kind or a new attribute needs no migration. A migration adds a column only for an attribute that many
+  queries need as a column, and clients fill it and `attrs` both from then on. The migrations of the store only add
+  tables and nullable columns ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
+- **JSON in Hyper.** Hyper reads JSON with `->` and `->>` (`host/hyperdb/integration/iceberg.test.ts`). Whether `text`
+  casts to `json` on Database.com and on a Hyper server the same way is to check (Open).
+- **The instances.** The attributes of an instance are in its `instance_started` event. A view `usage_instances` (or a
+  query of the workbook that reads the usage) picks them out, no second table to keep.
+- **Ids as text.** Like the other tables of the store, the ids are `uuid` and selected as text
+  ([cloud.md](../design/cloud.md#published-workbooks)).
+- **Duplicates.** An `INSERT` whose answer got lost may have landed, the next sync sends its events again. Queries count
+  `DISTINCT (instance_id, seq)`, or a cleanup of the cloud setup removes duplicates. No unique key: Hyper has none to
+  enforce it.
+- **Readers.** A cloud is the place to read usage: a workbook of queries over `usage_events` is the dashboard, published
+  to the cloud like any workbook.
+
+## Sync
+
+Whenever a cloud comes online and its tables are current (`CloudStateProvider`), and every 10 minutes while it stays
+online, the sync of that cloud runs in the background:
+
+1. **Ask the cloud.** `SELECT instance_id::text, max(seq) FROM dashql.usage_events WHERE client_id = $client GROUP BY
+   instance_id`: what the cloud holds of this client, one row per instance. A cloud without the table (the tables are
+   older than the fourth migration) is skipped, the installer offers the update as for any migration.
+2. **Compare.** For every file of the usage folder, the events after the `max(seq)` of its instance are missing, all of
+   them for an instance that the cloud doesn't list. The events of the running instance count up to its last flush.
+3. **Upload.** The missing events, in the order of their instance and seq, as `INSERT INTO ... SELECT CAST(...) FROM
+   (VALUES ...)` statements of at most 512 KiB, the way the store inserts rows (`cloud_sql.ts`). Statements run one at
+   a time, each lands whole or not at all, and the `max(seq)` of the next sync starts after the last one that landed.
+4. **Remember.** `sync.json` keeps per cloud connection the `max(seq)` per instance that the cloud answered or that the
+   upload reached, and when the sync ran. It only saves work: step 1 is the truth, a lost `sync.json` costs a full
+   comparison, not a duplicate.
+
+- **One tab syncs.** The sync of a cloud holds the Web Lock `dashql-usage-sync-<connection-id>`, a tab that doesn't get
+  it skips the round.
+- **All clouds.** Every cloud with the table gets the events of the client, each compared on its own.
+- **The cost.** Step 1 is a scan of the client's rows: a client of years has some 10⁵–10⁶ events, `max` over them is
+  cheap for Hyper. The upload of an instance is a few statements.
+- **Which code.** The comparison and the statements are rules of the runtime, the core reads the files (bytes the page
+  hands it) and the answer of step 1 and returns the statements. The page runs them through the query executor like
+  every statement of the store, so they show in the queries viewer. Today the store is TypeScript of the app
+  (`cloud/`); the sync starts next to it and moves into the core with it.
+- **Turning it off.** `usageTracking` of the app settings, on by default: off stops recording and syncing, the folder
+  stays until it ages out. A cloud can refuse usage by not having the table: the installer offers the fourth migration
+  as optional (Open).
+
+## The internals tab
+
+A tab Usage in the internals overlay (`diagnostics/internals_overlay.tsx`):
+
+- The client id, the id of this instance, the number of events and the size of its file, the time of the last flush.
+- The instances of the usage folder: id, start, events, size, whether their instance is still running.
+- Per cloud: whether it has the table, when it last synced, the state of the running sync (asking, uploading
+  `k / n` statements), the last error, and per instance how many events it holds of how many. A button syncs now.
+- The events of a chosen instance as a table, read from its file: what is recorded is visible to the user.
+
+## Plan
+
+1. The recorder in the core: the schema, the kinds, the buffer, the encoding of flushes, the v7 ids. Snapshot tests of
+   the bytes, a reader test of torn ends.
+2. The usage folder in `@akohn/dashql`: the client id, the appends, the debounce, the retention. Browser tests on OPFS.
+3. The events of the core (runs, scripts, workbooks, imports, exports, catalogs) and of the page (setup, visibility,
+   views).
+4. The internals tab with the local files.
+5. The fourth cloud migration, the sync, its state in the internals tab. Tests against the embedded Hyper like
+   `cloud_store.test.ts`.
+6. A workbook of usage queries, published to the local cloud in the examples.
+
+## Open
+
+- **Clear all data.** Whether it removes `usage/` and the client id with the rest, or keeps the client so its history
+  in the clouds goes on. Leaning: remove both, a user who clears the data starts fresh.
+- **Consent.** A line in the privacy notice. Whether recording is on by default in the web app and the desktop app, and
+  whether the first cloud that has the table asks before the first upload.
+- **Whose cloud.** A cloud of a company receives the usage of personal workbooks of the same browser profile. The
+  events hold no names, but the counts and times are still the user's. Opt-in per cloud may be the cleaner rule.
+- **Optional migration.** The store's migrations run in order and all of them; a cloud that wants no usage table needs
+  either an optional migration, the first of its kind, or the table outside `CLOUD_MIGRATIONS`, created on request.
+- **JSON across hosts.** `attrs::json` on Database.com and a Hyper server, and whether `json` as the column type is
+  better than `text`.
+- **Error codes.** The core has no stable codes of errors yet, `outcome` needs a short list per connector and phase.
+- **Timing of setup.** The steps before the core loads (fetching and compiling the Wasm) are measured by the page with
+  `performance.now()` against navigation start; the Tauri app may need its own start time.
+- **The width class and the browser.** `navigator.userAgentData` is Chromium-only; elsewhere a parse of the user agent
+  into a few families, nothing more precise.
