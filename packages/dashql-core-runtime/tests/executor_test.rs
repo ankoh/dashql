@@ -37,7 +37,7 @@ use dashql_core_runtime::trino::{
     DEFAULT_TRINO_RETRY_POLICY, TARGET_RESULT_SIZE,
 };
 
-use crate::support::Executor;
+use dashql_snapshots::executor::Executor;
 
 const TRINO: &str = "https://trino.example.com";
 const HYPER: &str = "https://hyper.example";

@@ -4,6 +4,7 @@
 //! produced YAML structurally against the `expected` node of a case.
 
 pub mod encode;
+pub mod executor;
 pub mod formatter;
 pub mod ryml;
 

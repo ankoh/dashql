@@ -152,7 +152,7 @@ fn no_rows() -> Vec<RecordBatch> {
 
 /// The steps of an update answer at once
 fn block_on<F: Future>(future: F) -> F::Output {
-    crate::support::block_on(&crate::support::Executor::default(), future)
+    dashql_snapshots::executor::block_on(&dashql_snapshots::executor::Executor::default(), future)
 }
 
 /// The answers of the fetches of an update

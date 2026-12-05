@@ -29,7 +29,7 @@ use dashql_core_runtime::salesforce::{
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::trino::TrinoRequest;
 
-use crate::support::{self, Executor};
+use dashql_snapshots::executor::{self, Executor};
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The executor: the fake host answers at once or after the token was cancelled
@@ -40,7 +40,7 @@ thread_local! {
 }
 
 fn block_on<F: Future>(future: F) -> F::Output {
-    EXECUTOR.with(|executor| support::block_on(executor, future))
+    EXECUTOR.with(|tasks| executor::block_on(tasks, future))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

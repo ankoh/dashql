@@ -11,7 +11,7 @@ use dashql_core_runtime::host::{Host, LocalTask, LogLevel};
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::visible_scripts::{ScriptAnalyses, VisibleScripts, BACKGROUND_ANALYSIS_DELAY_MS};
 
-use crate::support::Executor;
+use dashql_snapshots::executor::Executor;
 
 // The clock
 

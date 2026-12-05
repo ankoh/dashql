@@ -28,7 +28,7 @@ use dashql_core_runtime::settings::RuntimeSettings;
 
 use crate::compute_tasks_test::ipc_stream;
 
-use crate::support::Executor;
+use dashql_snapshots::executor::Executor;
 
 // The compute database
 

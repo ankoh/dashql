@@ -21,7 +21,7 @@ use dashql_core_runtime::workbook_run::{
     ScriptEvent, ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult,
 };
 
-use crate::support::Executor;
+use dashql_snapshots::executor::Executor;
 
 // The host
 
@@ -1079,7 +1079,7 @@ fn a_result_over_an_outdated_result_upstream_is_outdated_downstream_of_it() {
 
 /// Run a future on the executor of a test, its output
 fn block_on<T>(s: &Setup, future: impl Future<Output = T>) -> T {
-    crate::support::block_on(&s.executor, future)
+    dashql_snapshots::executor::block_on(&s.executor, future)
 }
 
 #[test]

@@ -29,7 +29,7 @@ use dashql_core_runtime::query::{
 use dashql_core_runtime::salesforce::api::SALESFORCE_METADATA_ENTITY_TYPES;
 use dashql_core_runtime::settings::RuntimeSettings;
 
-use crate::support::Executor;
+use dashql_snapshots::executor::Executor;
 
 /// 2026-01-01T00:00:00.000Z
 const NOW: Timestamp = 1_767_225_600_000.0;

@@ -1,5 +1,5 @@
-// What the tests share: an executor of a single thread that polls its tasks until none can make progress, and a
-// `block_on` on it
+//! An executor of a single thread that polls its tasks until none can make progress, and a `block_on` on it: the
+//! runtime tests and the snapshot encoders that drive the runtime share it
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
