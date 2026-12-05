@@ -18,32 +18,37 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: load
           statements:
             - type: COPY
               target: t
               text: "copy t fro..tmp/t.csv'"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select * from t"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
       connections:
         - name: default
-          box: [0,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: setup.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: setup.0
           to: load.0
           kind: table
           name: t
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: load.0
           to: read.0
           kind: table
           name: t
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
 
   - name: LayoutChainAfterPositionedBox
     scripts:
@@ -78,8 +83,13 @@ dataflow-snapshots:
           box: [1048,100,280,80]
       connections:
         - name: default
-          box: [200,276,200,80]
+          box: [-144,100,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[56,156],[200,156]]
         - from: a.0
           to: b.0
           kind: table
@@ -124,8 +134,13 @@ dataflow-snapshots:
           box: [800,100,280,80]
       connections:
         - name: default
-          box: [-48,276,200,80]
+          box: [-392,100,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[-192,156],[-48,156]]
         - from: a.0
           to: b.0
           kind: table
@@ -158,20 +173,25 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select cou.. from :foo"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: foo
           statements:
             - type: SELECT
               text: "select 1 as x"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
       connections:
         - name: local
           box: [0,176,200,80]
         - name: trino
-          box: [248,176,200,80]
+          box: [0,0,200,80]
       edges:
         - from: foo.0
           to: bar.0
           kind: invalid
           name: foo
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
+        - from: trino
+          to: foo.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]

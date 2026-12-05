@@ -21,11 +21,13 @@ in a run, from the analysis of every script:
   plan of a run reports it. A script that does not parse is one statement, the
   edge starts there.
 - **Relations**: the planner edges `READ_AFTER_WRITE`, `WRITE_AFTER_WRITE` and `DDL` of a relation whose source wrote
-  the relation are `TABLE` edges, labeled with the relation name. A write continues the flow, so the `create`,
-  `insert` and `select` of a table form a chain, also within one script. A drop neither produces nor reads data, it
-  ends no edge and starts none. A statement that reads a relation only through the query of an inlined script reads
-  it through that script: the edge into the statement is left out, the edge into the script stays. A statement that
-  also reads or writes the relation itself keeps its edge. The plan tells the reads of a statement from those it
+  the relation are `TABLE` edges, labeled with the relation name. The source wrote it if it wrote a relation of the same
+  qualified name, the defaults of the connection fill the parts a name leaves out: a script creates `orders`, the
+  catalog knows `hyper.public.orders` once the script ran, and both are one relation. A write continues the flow, so the
+  `create`, `insert` and `select` of a table form a chain, also within one script. A drop neither produces nor reads
+  data, it ends no edge and starts none. A statement that reads a relation only through the query of an inlined script
+  reads it through that script: the edge into the statement is left out, the edge into the script stays. A statement
+  that also reads or writes the relation itself keeps its edge. The plan tells the reads of a statement from those it
   inherits from inlined queries.
 
 - **Inputs**: a named scalar parameter `:min` is an input of the session (`workbook_inputs.md`), the inputs follow the
@@ -40,8 +42,13 @@ in a run, from the analysis of every script:
   connections of the scripts follow the attachments, in the order of their first script, the connection that a plan
   adds for the materialized results only if a script runs on it. A `CONNECTION` edge starts at a connection, its
   `from_script` is the index of the connection, and ends at every statement with such a read, named after the
-  relation. A read only through the query of an inlined script reads through that script, like a relation edge. The
-  canvas of the app draws no connections yet, it leaves these edges out (`wip/workbook_connections.md`).
+  relation. A read only through the query of an inlined script reads through that script, like a relation edge. A
+  statement that gets no data from a script, an attachment or a relation computes it on its connection, e.g. of a table
+  function or of constants: it has a connection edge without a name. An input is a parameter, no data; a drop has
+  none. The canvas draws a connection as a box of one row like an input, its connector and label in the header, its
+  health in a card like the rows of a script with the port on its right border; a selected connection keeps the
+  statements that read its tables in the lineage
+  (`wip/workbook_connections.md`).
 
 Edges that only order statements (`WRITE_AFTER_READ`, `BARRIER`, `SEQUENCE`) and the edges of materializations,
 which the scan references stand for, are no dataflow. A relation that a statement reads before another statement

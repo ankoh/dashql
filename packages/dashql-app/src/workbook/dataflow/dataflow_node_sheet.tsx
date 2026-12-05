@@ -25,6 +25,8 @@ export interface DataflowNodeSheetProps {
     /// The name of the script, or of the input with its colon
     title: string;
     status: DataflowTileStatus;
+    /// The words of the status, those of a script by default, e.g. the health of a connection
+    statusText?: string;
     /// The line about the result, as the tile shows it
     summary: React.ReactNode;
     /// The value of an input, its card
@@ -57,7 +59,7 @@ export function DataflowNodeSheet(props: DataflowNodeSheetProps): React.ReactEle
                         {list.map(neighbor => {
                             const name = props.nameOf(neighbor);
                             return (
-                                <li key={neighbor.input != null ? `:${neighbor.input}` : neighbor.scriptKey}>
+                                <li key={neighbor.input != null ? `:${neighbor.input}` : neighbor.connection != null ? `@${neighbor.connection}` : neighbor.scriptKey}>
                                     <button type="button" className={styles.neighbor} onClick={() => props.onSelect(neighbor)}>{name}</button>
                                 </li>
                             );
@@ -71,7 +73,7 @@ export function DataflowNodeSheet(props: DataflowNodeSheetProps): React.ReactEle
         <Sheet title={props.title} onClose={props.onClose} data-testid="dataflow-node-sheet">
             <div className={styles.status} data-status={props.status} data-testid="dataflow-node-status">
                 <span className={styles.dot} aria-hidden="true" />
-                <span>{STATUS_TEXT[props.status]}</span>
+                <span>{props.statusText ?? STATUS_TEXT[props.status]}</span>
                 <span className={styles.summary}>{props.summary}</span>
             </div>
             {props.value}

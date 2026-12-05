@@ -15,7 +15,7 @@ its connection. A workbook that someone shared then says what it needs before it
 | The board: the same section above the inputs | done |
 | The bar of the workbook without the logos of the connections | done |
 | A button Connections in the stripe at the top right with an overlay of every connection, in place of the section of the left sidebar (`WorkbookConnectionsOverlay`) | done |
-| The dataflow canvas: a box per connection with its edges | planned |
+| The dataflow canvas: a box per connection with its edges | done |
 | Replace a connection that is gone from its row | planned |
 
 ## Which connections
@@ -50,11 +50,13 @@ online, is left for later, together with the script cards.
 ## The dataflow
 
 A connection is a box of the canvas like an input, with an edge to every statement that reads a relation that the
-database of the connection provides: a relation that no statement of the session wrote before, also one that the
-catalog doesn't know yet. A script that reads only the result of another script gets its data from that script, not
-from the connection, and has no edge from the connection. The edges are derived from the tolerant plan of the
-session like the other edges of the dataflow (`dataflow::derive_session_dataflow`). The runs ignore them: a change of
-an input and a run of targets follow only the references and the relation edges (`workbook_run/plan.rs`).
+database of the connection provides: a relation that no statement of the session wrote before, also one that the catalog
+doesn't know yet. A statement without another source of data computes it on its connection and has an edge from it too,
+so every chain of scripts starts at the connection that it runs on. A script that reads only the result of another
+script gets its data from that script, not from the connection, and has no edge from the connection. The edges are
+derived from the tolerant plan of the session like the other edges of the dataflow
+(`dataflow::derive_session_dataflow`). The runs ignore them: a change of an input and a run of targets follow only the
+references and the relation edges (`workbook_run/plan.rs`).
 
 ## The connections of the app
 

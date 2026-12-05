@@ -17,6 +17,8 @@ export enum DataflowEdgeKind {
     Table = 'table',
     /// A statement uses an input, a named scalar parameter
     Input = 'input',
+    /// A statement reads a relation that the database of the connection of its script provides
+    Connection = 'connection',
 }
 
 /// A statement of a script on the canvas
@@ -48,7 +50,13 @@ export interface DataflowInput {
     type: WorkbookInputType;
 }
 
-/// The script key of the source port of an input edge, the input of the edge names its source
+/// A connection that a script of the workbook runs on, the source of the connection edges
+export interface DataflowConnection {
+    connectionId: string;
+}
+
+/// The script key of the source port of an input or a connection edge, the input or the connection of the edge names
+/// its source
 export const INPUT_PORT_SCRIPT_KEY = -1;
 
 /// An end of an edge
@@ -64,10 +72,13 @@ export interface DataflowEdge {
     from: DataflowPort;
     to: DataflowPort;
     kind: DataflowEdgeKind;
-    /// The parameter name of a reference, the relation name of a table edge, the name of the input of an input edge
+    /// The parameter name of a reference, the relation name of a table or a connection edge, the name of the input of
+    /// an input edge
     name: string;
     /// The input that an input edge starts at, null for the other edges
     input: string | null;
+    /// The connection that a connection edge starts at, null for the other edges
+    connection: string | null;
 }
 
 /// The dataflow of a workbook
@@ -76,10 +87,12 @@ export interface DataflowGraph {
     scripts: DataflowScript[];
     /// The inputs in the order of their first use
     inputs: DataflowInput[];
+    /// The connections of the scripts in the order of their first script
+    connections: DataflowConnection[];
     edges: DataflowEdge[];
 }
 
-const EMPTY_GRAPH: DataflowGraph = { scripts: [], inputs: [], edges: [] };
+const EMPTY_GRAPH: DataflowGraph = { scripts: [], inputs: [], connections: [], edges: [] };
 const NO_STATEMENTS: DataflowStatement[] = [];
 
 /// The short name of a statement type, e.g. `CREATE` of `CREATE_TABLE_AS`
@@ -117,12 +130,14 @@ function edgeKind(kind: core.buffers.execution.DataflowEdgeKind): DataflowEdgeKi
         case core.buffers.execution.DataflowEdgeKind.SCAN_REFERENCE: return DataflowEdgeKind.Scan;
         case core.buffers.execution.DataflowEdgeKind.INVALID_REFERENCE: return DataflowEdgeKind.Invalid;
         case core.buffers.execution.DataflowEdgeKind.INPUT: return DataflowEdgeKind.Input;
+        case core.buffers.execution.DataflowEdgeKind.CONNECTION: return DataflowEdgeKind.Connection;
         default: return DataflowEdgeKind.Table;
     }
 }
 
-function edgeKey(from: DataflowPort, to: DataflowPort, kind: DataflowEdgeKind, name: string): string {
+function edgeKey(from: DataflowPort, to: DataflowPort, kind: DataflowEdgeKind, name: string, connection: string | null): string {
     if (kind === DataflowEdgeKind.Input) return `:${name}>${to.scriptKey}.${to.statementId}:${kind}`;
+    if (connection != null) return `@${connection}>${to.scriptKey}.${to.statementId}:${kind}:${name}`;
     return `${from.scriptKey}.${from.statementId}>${to.scriptKey}.${to.statementId}:${kind}:${name}`;
 }
 
@@ -161,23 +176,27 @@ function computeDataflowGraph(derived: WorkbookDerived, scriptMap: ScriptDataMap
         name: String(input.name ?? ''),
         type: readWorkbookInputType(input.sqlType, input.typeSource),
     }));
+    const connections: DataflowConnection[] = (dataflow.connections ?? []).map(connection => ({
+        connectionId: String(connection.connectionId ?? ''),
+    }));
     const edges: DataflowEdge[] = dataflow.edges.flatMap(edge => {
-        // The canvas draws no attachments and no connections yet
+        // The canvas draws no attachments yet
         if (edge.kind === core.buffers.execution.DataflowEdgeKind.ATTACHMENT) return [];
-        if (edge.kind === core.buffers.execution.DataflowEdgeKind.CONNECTION) return [];
         const kind = edgeKind(edge.kind);
         const toScript = scripts[edge.toScript];
-        const source = kind === DataflowEdgeKind.Input ? inputs[edge.fromScript] : null;
-        const fromScript = kind === DataflowEdgeKind.Input ? null : scripts[edge.fromScript];
-        if (toScript == null || (source == null && fromScript == null)) return [];
+        const input = kind === DataflowEdgeKind.Input ? inputs[edge.fromScript] : null;
+        const connection = kind === DataflowEdgeKind.Connection ? connections[edge.fromScript] : null;
+        const fromScript = kind === DataflowEdgeKind.Input || kind === DataflowEdgeKind.Connection ? null : scripts[edge.fromScript];
+        if (toScript == null || (input == null && connection == null && fromScript == null)) return [];
         const from = fromScript != null
             ? { scriptKey: fromScript.scriptKey, statementId: edge.fromStatement }
             : { scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: 0 };
         const to = { scriptKey: toScript.scriptKey, statementId: edge.toStatement };
         const name = String(edge.name ?? '');
-        return [{ key: edgeKey(from, to, kind, name), from, to, kind, name, input: source?.name ?? null }];
+        const connectionId = connection?.connectionId ?? null;
+        return [{ key: edgeKey(from, to, kind, name, connectionId), from, to, kind, name, input: input?.name ?? null, connection: connectionId }];
     });
-    return { scripts: out, inputs, edges };
+    return { scripts: out, inputs, connections, edges };
 }
 
 function sameStatements(l: DataflowStatement[], r: DataflowStatement[]): boolean {
@@ -214,7 +233,7 @@ export function mergeDataflowGraph(previous: DataflowGraph | null, next: Dataflo
     const keys = new Set(edges.map(e => e.key));
     for (const edge of previous.edges) {
         if (keys.has(edge.key)) continue;
-        if ((stale.has(edge.from.scriptKey) || stale.has(edge.to.scriptKey)) && (edge.input != null || exists(edge.from)) && exists(edge.to)) {
+        if ((stale.has(edge.from.scriptKey) || stale.has(edge.to.scriptKey)) && (edge.input != null || edge.connection != null || exists(edge.from)) && exists(edge.to)) {
             edges.push(edge);
             keys.add(edge.key);
         }
@@ -235,10 +254,24 @@ export function mergeDataflowGraph(previous: DataflowGraph | null, next: Dataflo
             }
         }
     }
+    // The connections of a script that is being edited stay with its edges, like its inputs
+    const connectionsBefore = new Map(previous.connections.map(c => [c.connectionId, c]));
+    const connections: DataflowConnection[] = next.connections.map(c => connectionsBefore.get(c.connectionId) ?? c);
+    const connectionIds = new Set(connections.map(c => c.connectionId));
+    for (const edge of edges) {
+        if (edge.connection != null && !connectionIds.has(edge.connection)) {
+            const last = connectionsBefore.get(edge.connection);
+            if (last != null) {
+                connections.push(last);
+                connectionIds.add(last.connectionId);
+            }
+        }
+    }
     const unchanged = scripts.length === previous.scripts.length && scripts.every((s, i) => s === previous.scripts[i])
         && inputs.length === previous.inputs.length && inputs.every((input, i) => input === previous.inputs[i])
+        && connections.length === previous.connections.length && connections.every((c, i) => c === previous.connections[i])
         && edges.length === previous.edges.length && edges.every(e => edgesBefore.get(e.key) === e);
-    return unchanged ? previous : { scripts, inputs, edges };
+    return unchanged ? previous : { scripts, inputs, connections, edges };
 }
 
 /// The dataflow of the scripts of a workbook from the derived view of the runtime, merged into the previous graph,

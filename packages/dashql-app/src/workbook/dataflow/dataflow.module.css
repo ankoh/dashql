@@ -279,6 +279,23 @@
     overflow: visible;
 }
 
+/* The name of a connection in the header of its box, in the font of the labels of connections */
+.connection_title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    dominant-baseline: central;
+    fill: var(--color_fg);
+    pointer-events: none;
+}
+
+/* The health of a connection in the card of its row, after its dot */
+.connection_health {
+    font-size: 0.72rem;
+    dominant-baseline: central;
+    fill: var(--color_fg_muted);
+    pointer-events: none;
+}
+
 /* The resize handle in the bottom right corner of a box, a small triangle like on the cards of the board */
 .resize_handle {
     cursor: ew-resize;

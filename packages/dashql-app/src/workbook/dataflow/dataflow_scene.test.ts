@@ -44,10 +44,10 @@ function script(scriptKey: number, statements: number): DataflowScript {
 
 const GRAPH: DataflowGraph = {
     scripts: [script(1, 2), script(2, 1)],
-    inputs: [],
+    inputs: [], connections: [],
     edges: [
-        { key: 'a', from: { scriptKey: 1, statementId: 0 }, to: { scriptKey: 1, statementId: 1 }, kind: DataflowEdgeKind.Table, name: 't', input: null },
-        { key: 'b', from: { scriptKey: 1, statementId: 1 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 't', input: null },
+        { key: 'a', from: { scriptKey: 1, statementId: 0 }, to: { scriptKey: 1, statementId: 1 }, kind: DataflowEdgeKind.Table, name: 't', input: null, connection: null },
+        { key: 'b', from: { scriptKey: 1, statementId: 1 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 't', input: null, connection: null },
     ],
 };
 
@@ -190,15 +190,15 @@ describe('dataflow scene', () => {
     it('follows the lineage of a selection through the edges, upstream and downstream', () => {
         const type = { kind: core.buffers.analyzer.SqlTypeKind.INT4, sql: 'integer', arrayDimensions: 0, withTimeZone: false, cast: true, known: true };
         // 1.0 -> 1.1 -> 2.0 -> 3.0, an input into 3, and a script 4 that only 1.0 feeds
-        const edge = (key: string, from: [number, number], to: [number, number]) => ({ key, from: { scriptKey: from[0], statementId: from[1] }, to: { scriptKey: to[0], statementId: to[1] }, kind: DataflowEdgeKind.Table, name: 't', input: null });
+        const edge = (key: string, from: [number, number], to: [number, number]) => ({ key, from: { scriptKey: from[0], statementId: from[1] }, to: { scriptKey: to[0], statementId: to[1] }, kind: DataflowEdgeKind.Table, name: 't', input: null, connection: null });
         const graph: DataflowGraph = {
             scripts: [script(1, 2), script(2, 1), script(3, 1), script(4, 1), script(5, 1)],
-            inputs: [{ name: 'min', type }],
+            inputs: [{ name: 'min', type }], connections: [],
             edges: [
                 ...GRAPH.edges,
                 edge('c', [2, 0], [3, 0]),
                 edge('d', [1, 0], [4, 0]),
-                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 3, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min' },
+                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 3, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min', connection: null },
             ],
         };
         const positions = [...graph.scripts.map((_, i) => ({ x: i * 400, y: 0, width: 280, height: 80, rows: [40, 72] })), { x: 0, y: 400, width: 200, height: 80, rows: [40] }];
@@ -217,6 +217,48 @@ describe('dataflow scene', () => {
         expect(dataflowNeighbors(scene, { scriptKey: 3 })).toEqual({ reads: [{ scriptKey: 2 }, { input: 'min' }], readBy: [] });
         expect(dataflowNeighbors(scene, { scriptKey: 1 })).toEqual({ reads: [], readBy: [{ scriptKey: 2 }, { scriptKey: 4 }] });
         expect(dataflowNeighbors(scene, { input: 'min' })).toEqual({ reads: [], readBy: [{ scriptKey: 3 }] });
+    });
+
+    it('lays out a connection after the inputs and follows the lineage from the statements that read its tables', () => {
+        const type = { kind: core.buffers.analyzer.SqlTypeKind.INT4, sql: 'integer', arrayDimensions: 0, withTimeZone: false, cast: true, known: true };
+        // The connection feeds 1.0, which hands its rows on to 2.0, the input feeds 2.0 too
+        const graph: DataflowGraph = {
+            ...GRAPH,
+            inputs: [{ name: 'min', type }],
+            connections: [{ connectionId: 'warehouse' }],
+            edges: [
+                ...GRAPH.edges,
+                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min', connection: null },
+                { key: 'w', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Connection, name: 'orders', input: null, connection: 'warehouse' },
+            ],
+        };
+        const input = dataflowLayoutInput(graph, () => null, () => null, () => null, () => null, () => ({ x: 8, y: 400 }));
+        // The scripts, the input, then the connection
+        expect(input.boxes[3]).toEqual({ statements: 1, input: true, hint: { x: 8, y: 400 } });
+        expect(input.edges).toContainEqual({ fromBox: 3, fromStatement: 0, toBox: 0, toStatement: 0 });
+        const positions = [
+            { ...POSITIONS[0], x: 296 },
+            { ...POSITIONS[1], x: 672 },
+            { x: 0, y: 200, width: INPUT_BOX_WIDTH, height: 80, rows: [40] },
+            { x: 0, y: 400, width: INPUT_BOX_WIDTH, height: 80, rows: [40] },
+        ];
+        const scene = buildDataflowScene(graph, positions, () => null, config, routing);
+        expect(scene.connections.map(c => [c.connection.connectionId, c.rowY, c.output])).toEqual([['warehouse', 440, true]]);
+        const edge = scene.edges.find(e => e.key === 'w')!;
+        expect(edge.connection).toBe('warehouse');
+        expect(start(edge.path)).toEqual([outX(positions[3]), portY(400, 40)]);
+        expect(scene.boxes[0].rows[0].input).toBe(true);
+        expect(selectedEdges(scene, { node: { connection: 'warehouse' }, statementId: null }).map(e => e.key)).toEqual(['w']);
+        // The connection reaches every statement that reads what it provides, the input stays out
+        const lineage = dataflowLineage(scene, { node: { connection: 'warehouse' }, statementId: null })!;
+        expect([...lineage.edges].map(e => e.key).sort()).toEqual(['a', 'b', 'w']);
+        expect([...lineage.scripts].sort()).toEqual([1, 2]);
+        expect([...lineage.connections]).toEqual(['warehouse']);
+        expect([...lineage.inputs]).toEqual([]);
+        // A script reads the connection, the connection is read by the script
+        expect(dataflowNeighbors(scene, { scriptKey: 1 }).reads).toEqual([{ connection: 'warehouse' }]);
+        expect(dataflowNeighbors(scene, { connection: 'warehouse' })).toEqual({ reads: [], readBy: [{ scriptKey: 1 }] });
+        expect(scene.bounds.y + scene.bounds.height).toBe(480);
     });
 
     it('draws the tiles of the dense layout with edges from the bottom of a tile to the top of the next', () => {
@@ -239,10 +281,10 @@ describe('dataflow scene', () => {
         // 3.0 -> 1.0 -> 1.1 -> 2.0: the chain passes the edge inside the box of 1
         const graph: DataflowGraph = {
             scripts: [...GRAPH.scripts, script(3, 1)],
-            inputs: [],
+            inputs: [], connections: [],
             edges: [
                 ...GRAPH.edges,
-                { key: 'c', from: { scriptKey: 3, statementId: 0 }, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 'raw', input: null },
+                { key: 'c', from: { scriptKey: 3, statementId: 0 }, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 'raw', input: null, connection: null },
             ],
         };
         const tile = (y: number) => ({ x: 0, y, width: TILE_WIDTH, height: TILE_HEIGHT, rows: [0, 0] });
@@ -256,10 +298,10 @@ describe('dataflow scene', () => {
         const type = { kind: core.buffers.analyzer.SqlTypeKind.INT4, sql: 'integer', arrayDimensions: 0, withTimeZone: false, cast: true, known: true };
         const graph: DataflowGraph = {
             ...GRAPH,
-            inputs: [{ name: 'min', type }],
+            inputs: [{ name: 'min', type }], connections: [],
             edges: [
                 ...GRAPH.edges,
-                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min' },
+                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min', connection: null },
             ],
         };
         const input = dataflowLayoutInput(graph, () => null, () => null, () => ({ x: 8, y: 16 }));
@@ -280,14 +322,14 @@ describe('dataflow scene', () => {
         // A base box and five consumers in a grid of three columns, like the core lays them out
         const graph: DataflowGraph = {
             scripts: [script(1, 1), ...[2, 3, 4, 5, 6].map(key => script(key, 1))],
-            inputs: [],
+            inputs: [], connections: [],
             edges: [2, 3, 4, 5, 6].map(key => ({
                 key: `e${key}`,
                 from: { scriptKey: 1, statementId: 0 },
                 to: { scriptKey: key, statementId: 0 },
                 kind: DataflowEdgeKind.Table,
                 name: 'base',
-                input: null,
+                input: null, connection: null,
             })),
         };
         const cell = (x: number, y: number) => ({ x, y, width: 280, height: 288, rows: [40] });

@@ -64,3 +64,24 @@ dataflow-snapshots:
         connection: local
         input: |
           select 1;
+
+  # A table that a script creates and that the catalog knows already, e.g. after the script ran, is read from the
+  # script, not from the connection: the name of the script and the one of the catalog are one relation with the
+  # defaults of the connection
+  - name: CreatedTableThatTheCatalogKnows
+    connections:
+      - name: local
+        kind: LOCAL
+        default-database: hyper
+        default-schema: public
+        catalog: |
+          create table hyper.public.orders (id int, amount int);
+    scripts:
+      - name: create
+        connection: local
+        input: |
+          create table orders as select i as id, i * 7 % 100 as amount from generate_series(1, 50) as t(i);
+      - name: read
+        connection: local
+        input: |
+          select id, amount from orders where amount > 10;

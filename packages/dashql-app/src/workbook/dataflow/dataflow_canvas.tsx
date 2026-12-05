@@ -5,7 +5,11 @@ import { select, zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } fro
 import { ButtonGroup } from '@akohn/dashql-react/components/button_group';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { PlusIcon, SymbolIcon, ZoomInIcon, ZoomOutIcon } from '@akohn/dashql-react/components/symbol_icon';
-import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import { ConnectionHealth, connectorInfoOf, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import symbols from '@akohn/dashql-svg-symbols';
+import { CONNECTION_HEALTH_COLORS, CONNECTION_HEALTH_NAMES } from '../../connections/connection_status.js';
+import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
+import { useConnectionLabeler } from '../connections/connection_labels.js';
 import { VisualizationPanel } from '../../results/visualization_panel.js';
 import { GraphPort } from '@akohn/dashql-react/components/graph_port';
 import * as graphStyles from '@akohn/dashql-react/components/graph.module.css';
@@ -23,6 +27,7 @@ import {
     dataflowNeighbors,
     dataflowRouteKey,
     type DataflowNode,
+    nodeKeyOfConnection,
     nodeKeyOfInput,
     nodeKeyOfScript,
     type DataflowHint,
@@ -37,6 +42,7 @@ import {
     type DataflowBoxPosition,
     type DataflowBoxSize,
     type DataflowSceneBox,
+    type DataflowSceneConnection,
     type DataflowSceneEdge,
     type DataflowSceneInput,
     type DataflowSelection,
@@ -53,7 +59,7 @@ import { useDataflowModule } from './dataflow_module.js';
 import { QueryStatusPlaceholder } from '@akohn/dashql-react/components/card_placeholder';
 import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 import { NARROW_CONTAINER_WIDTH } from '@akohn/dashql-react/dom/media_query';
-import { DataflowTile, dataflowScriptSummary } from './dataflow_tile.js';
+import { DataflowTile, dataflowScriptSummary, type DataflowTileStatus } from './dataflow_tile.js';
 import * as styles from './dataflow.module.css';
 import { quoteIdentifier as quoteSqlIdentifier } from '@akohn/dashql/platform/utils/sql_quote';
 
@@ -95,7 +101,7 @@ const DEFAULT_DEPENDENCIES: DataflowCanvasDependencies = {
 
 const NO_REFERENCES: ReadonlyMap<number, ScriptReferenceReport> = new Map();
 const NO_INPUTS: WorkbookInput[] = [];
-const EMPTY_GRAPH: DataflowGraph = { scripts: [], inputs: [], edges: [] };
+const EMPTY_GRAPH: DataflowGraph = { scripts: [], inputs: [], connections: [], edges: [] };
 
 interface Props {
     workbookScripts: WorkbookScripts;
@@ -188,8 +194,10 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     // the workbook changes, so that only new boxes are placed. A box that a growing neighbour would overlap is placed
     // again, a tag always wins.
     const placedRef = React.useRef(new Map<number, Position>());
-    // Where the layout or a drag placed the inputs, by name. No script holds the position of an input.
+    // Where the layout or a drag placed the inputs, by name, and the connections, by id. No script holds the position
+    // of an input or a connection.
     const placedInputsRef = React.useRef(new Map<string, Position>());
+    const placedConnectionsRef = React.useRef(new Map<string, Position>());
     // A drop or a resize that waits for its layout: the dropped box and where it was dropped, or the resized script
     // and its size. The layout after it is saved.
     const commitRef = React.useRef<{ node: DataflowNode; position: Position | null; size: ResizedBox | null } | null>(null);
@@ -215,6 +223,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const layout = React.useMemo((): { boxes: DataflowBoxPosition[]; laidOut: ReadonlyMap<string, DataflowLaidOutRoute> } => {
         const placed = placedRef.current;
         const placedInputs = placedInputsRef.current;
+        const placedConnections = placedConnectionsRef.current;
         const commit = commitRef.current;
         const arranging = arrangingRef.current;
         arrangingRef.current = false;
@@ -231,20 +240,26 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             return flow != null ? { width: flow.width, chartHeight: flow.height } : null;
         };
         const hintOf = (node: DataflowNode, last: Position | undefined, saved: Position | null): DataflowHint | null => {
-            if (commit?.position != null && commit.node.scriptKey === node.scriptKey && commit.node.input === node.input) {
+            if (commit?.position != null && commit.node.scriptKey === node.scriptKey && commit.node.input === node.input
+                && commit.node.connection === node.connection) {
                 return { ...commit.position, dropped: true };
             }
             const at = last ?? saved;
             return at == null ? null : { x: at.x, y: at.y };
         };
         if (graph.scripts.length === 0 || viewportSize == null) return { boxes: [], laidOut: new Map() };
-        const keys = [...graph.scripts.map(script => nodeKeyOfScript(script.scriptKey)), ...graph.inputs.map(input => nodeKeyOfInput(input.name))];
+        const keys = [
+            ...graph.scripts.map(script => nodeKeyOfScript(script.scriptKey)),
+            ...graph.inputs.map(input => nodeKeyOfInput(input.name)),
+            ...graph.connections.map(c => nodeKeyOfConnection(c.connectionId)),
+        ];
         const input = dataflowLayoutInput(
             graph,
             script => hintOf({ scriptKey: script.scriptKey }, placed.get(script.scriptKey), tagOf(script)),
             chartStatement,
             input => hintOf({ input: input.name }, placedInputs.get(input.name), null),
             sizeOf,
+            c => hintOf({ connection: c.connectionId }, placedConnections.get(c.connectionId), null),
         );
         const result = layoutModule.computeDataflowLayoutWithRoutes(input.boxes, input.edges, { dense, width: denseWidth });
         const boxes = result.boxes;
@@ -264,6 +279,11 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         graph.inputs.forEach((input, i) => {
             const p = boxes[graph.scripts.length + i];
             if (p != null) placedInputs.set(input.name, { x: p.x, y: p.y });
+        });
+        placedConnections.clear();
+        graph.connections.forEach((c, i) => {
+            const p = boxes[graph.scripts.length + graph.inputs.length + i];
+            if (p != null) placedConnections.set(c.connectionId, { x: p.x, y: p.y });
         });
         return { boxes, laidOut };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- a drop, a resize and arrange lay out again by a new revision, the layout reads them from refs; a dense layout changes with `denseColumns`, not with the width
@@ -299,7 +319,12 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         if (drag != null) {
             const { node } = drag;
             const inputIndex = graph.inputs.findIndex(i => i.name === node.input);
-            const index = node.input == null ? graph.scripts.findIndex(s => s.scriptKey === node.scriptKey) : inputIndex >= 0 ? graph.scripts.length + inputIndex : -1;
+            const connectionIndex = graph.connections.findIndex(c => c.connectionId === node.connection);
+            const index = node.input != null
+                ? (inputIndex >= 0 ? graph.scripts.length + inputIndex : -1)
+                : node.connection != null
+                  ? (connectionIndex >= 0 ? graph.scripts.length + graph.inputs.length + connectionIndex : -1)
+                  : graph.scripts.findIndex(s => s.scriptKey === node.scriptKey);
             if (index >= 0 && out[index] != null) out[index] = { ...out[index], x: drag.position.x, y: drag.position.y };
         }
         if (resize != null) {
@@ -309,7 +334,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             }
         }
         return out;
-    }, [positions, drag, resize, graph.scripts, graph.inputs, chartStatement, config]);
+    }, [positions, drag, resize, graph.scripts, graph.inputs, graph.connections, chartStatement, config]);
     // The edges between boxes go around the other boxes, routed by the core
     // Edges follow the routes of the layout, the edges of a dragged or resized box are routed around the boxes
     const routing: DataflowRouting = React.useMemo(
@@ -325,6 +350,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const lineage = React.useMemo(() => dataflowLineage(scene, selection), [scene, selection]);
     const fadedScript = (scriptKey: number) => lineage != null && !lineage.scripts.has(scriptKey);
     const fadedInput = (name: string) => lineage != null && !lineage.inputs.has(name);
+    const fadedConnection = (connectionId: string) => lineage != null && !lineage.connections.has(connectionId);
     const fadedEdge = (edge: DataflowSceneEdge) => lineage != null && !lineage.edges.has(edge);
     // The edges of the lineage and of the hovered box, a drag hides the ones of the hovered box
     const dragging = drag != null;
@@ -573,6 +599,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const arrange = React.useCallback(() => {
         placedRef.current.clear();
         placedInputsRef.current.clear();
+        placedConnectionsRef.current.clear();
         // The tags are removed with the next analysis, the next layout ignores them already
         arrangingRef.current = true;
         const scripts = graph.scripts.map(scriptOf).filter((s): s is ScriptData => s != null);
@@ -594,7 +621,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
 
     const internal = scene.edges.filter(e => e.internal);
     const between = scene.edges.filter(e => !e.internal);
-    const solid = (e: DataflowSceneEdge) => e.kind === DataflowEdgeKind.Inline || e.kind === DataflowEdgeKind.Table || e.kind === DataflowEdgeKind.Input;
+    const solid = (e: DataflowSceneEdge) => e.kind === DataflowEdgeKind.Inline || e.kind === DataflowEdgeKind.Table
+        || e.kind === DataflowEdgeKind.Input || e.kind === DataflowEdgeKind.Connection;
     const renderHighlight = (edge: DataflowSceneEdge) => (
         <path
             key={edge.key}
@@ -626,6 +654,13 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     );
     // The inputs as the feed and the dashboard show them, with their warnings
     const workbookInputs = derived?.inputs ?? NO_INPUTS;
+    // The connections by their views, with their labels and health
+    const labelOf = useConnectionLabeler();
+    const connectionOf = (connectionId: string) => props.scriptConnections.get(connectionId) ?? null;
+    const connectionName = (connectionId: string) => {
+        const connection = connectionOf(connectionId);
+        return connection != null ? labelOf(connection).text : connectionId;
+    };
     // A tap on a tile selects it and opens the sheet of the selection, on a narrow canvas and on a zoomed out one. The
     // sheet is modal, the selection changes only from within it while it is open.
     const selectTile = (node: DataflowNode) => {
@@ -672,6 +707,20 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 className={styles.card}
                                 data-faded={fadedInput(box.input.name) || undefined}
                                 data-selected={selection?.node.input === box.input.name}
+                                x={box.x}
+                                y={box.y}
+                                width={box.width}
+                                height={box.height}
+                                rx={8}
+                                ry={8}
+                            />
+                        ))}
+                        {!tiled && scene.connections.map(box => (
+                            <rect
+                                key={nodeKeyOfConnection(box.connection.connectionId)}
+                                className={styles.card}
+                                data-faded={fadedConnection(box.connection.connectionId) || undefined}
+                                data-selected={selection?.node.connection === box.connection.connectionId}
                                 x={box.x}
                                 y={box.y}
                                 width={box.width}
@@ -746,6 +795,32 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                     />
                                 );
                             })}
+                            {scene.connections.map(box => {
+                                const connectionId = box.connection.connectionId;
+                                const health = connectionOf(connectionId)?.connectionHealth ?? ConnectionHealth.NOT_STARTED;
+                                const name = connectionName(connectionId);
+                                return (
+                                    <DataflowTile
+                                        key={connectionId}
+                                        x={box.x}
+                                        y={box.y}
+                                        width={box.width}
+                                        height={box.height}
+                                        name={name}
+                                        status={connectionTileStatus(health)}
+                                        summary={CONNECTION_HEALTH_NAMES[health]}
+                                        dense={dense}
+                                        selected={selection?.node.connection === connectionId}
+                                        faded={fadedConnection(connectionId)}
+                                        aria-label={`Connection ${name}, ${CONNECTION_HEALTH_NAMES[health]}`}
+                                        data-testid="dataflow-connection-tile"
+                                        data-dataflow-tile={nodeKeyOfConnection(connectionId)}
+                                        onSelect={() => selectTile({ connection: connectionId })}
+                                        onPointerDown={dense ? undefined : event => startDrag(event, { connection: connectionId }, box)}
+                                        onHover={hovered => setHover(hovered ? { node: { connection: connectionId }, statementId: null } : null)}
+                                    />
+                                );
+                            })}
                         </g>
                     )}
                     <g>
@@ -791,6 +866,21 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 onCommit={applyInput}
                             />
                         ))}
+                        {!tiled && scene.connections.map(box => (
+                            <DataflowConnectionBox
+                                config={config}
+                                key={box.connection.connectionId}
+                                box={box}
+                                connection={connectionOf(box.connection.connectionId)}
+                                name={connectionName(box.connection.connectionId)}
+                                selected={selection?.node.connection === box.connection.connectionId}
+                                faded={fadedConnection(box.connection.connectionId)}
+                                dragging={drag?.node.connection === box.connection.connectionId}
+                                onHandleDown={startDrag}
+                                onSelect={setSelection}
+                                onHover={setHover}
+                            />
+                        ))}
                     </g>
                     {/* The highlighted edges and their badges are drawn on top of the boxes */}
                     <g className={graphStyles.edgeHighlightLayer} aria-hidden="true" data-dataflow-highlight-layer>
@@ -806,6 +896,14 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 box={box}
                                 config={config}
                                 highlighted={highlighted.length > 0 && highlighted.some(e => e.input === box.input.name)}
+                            />
+                        ))}
+                        {scene.connections.map(box => (
+                            <DataflowInputPorts
+                                key={box.connection.connectionId}
+                                box={box}
+                                config={config}
+                                highlighted={highlighted.length > 0 && highlighted.some(e => e.connection === box.connection.connectionId)}
                             />
                         ))}
                     </g>}
@@ -832,6 +930,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                     scripts={scripts}
                     input={sheetNode.input != null ? workbookInputs.find(i => i.name === sheetNode.input) ?? null : null}
                     busy={sheetNode.input != null && busyInputs.has(sheetNode.input)}
+                    connection={sheetNode.connection != null ? connectionOf(sheetNode.connection) : null}
+                    connectionName={connectionName}
                     literalOf={literalOf}
                     onCommitInput={applyInput}
                     dependencies={dependencies}
@@ -862,6 +962,9 @@ function DataflowSheet(props: {
     busy: boolean;
     literalOf: (input: WorkbookInput, value: string) => { literal: string } | { error: string };
     onCommitInput: (name: string, literal: string) => void;
+    /// The view of the connection of the sheet, null for other nodes
+    connection: ConnectionState | null;
+    connectionName: (connectionId: string) => string;
     dependencies: DataflowCanvasDependencies;
     onSelect: (neighbor: DataflowNode) => void;
     onEdit?: (scriptKey: number) => void;
@@ -875,9 +978,26 @@ function DataflowSheet(props: {
     const { reads, readBy } = React.useMemo(() => dataflowNeighbors(scene, node), [scene, node]);
     const nameOf = (neighbor: DataflowNode) => {
         if (neighbor.input != null) return `:${neighbor.input}`;
+        if (neighbor.connection != null) return props.connectionName(neighbor.connection);
         const fileName = scripts[neighbor.scriptKey]?.fileName;
         return fileName != null ? scriptDisplayName(fileName) : String(neighbor.scriptKey);
     };
+    if (node.connection != null) {
+        const health = props.connection?.connectionHealth ?? ConnectionHealth.NOT_STARTED;
+        return (
+            <DataflowNodeSheet
+                title={nameOf(node)}
+                status={connectionTileStatus(health)}
+                statusText={CONNECTION_HEALTH_NAMES[health]}
+                summary={`${readBy.length} ${readBy.length === 1 ? 'script reads' : 'scripts read'} its tables`}
+                reads={reads}
+                readBy={readBy}
+                nameOf={nameOf}
+                onSelect={props.onSelect}
+                onClose={props.onClose}
+            />
+        );
+    }
     if (node.input != null) {
         return (
             <DataflowNodeSheet
@@ -975,8 +1095,8 @@ function DataflowBoxPorts(props: { box: DataflowSceneBox; highlighted: DataflowS
     );
 }
 
-/// The output port of an input box, on its value row
-function DataflowInputPorts(props: { box: DataflowSceneInput; highlighted: boolean; config: core.DataflowLayoutConfig }): React.ReactElement | null {
+/// The output port of an input or a connection box, on its row
+function DataflowInputPorts(props: { box: DataflowSceneInput | DataflowSceneConnection; highlighted: boolean; config: core.DataflowLayoutConfig }): React.ReactElement | null {
     const { box } = props;
     const config = props.config;
     if (!box.output) return null;
@@ -1272,3 +1392,87 @@ function DataflowInputBox(props: InputBoxProps): React.ReactElement {
         </g>
     );
 }
+
+/// The status of the tile of a connection by its health
+function connectionTileStatus(health: ConnectionHealth): DataflowTileStatus {
+    switch (health) {
+        case ConnectionHealth.ONLINE: return 'succeeded';
+        case ConnectionHealth.CONNECTING: return 'running';
+        case ConnectionHealth.FAILED: return 'failed';
+        default: return 'idle';
+    }
+}
+
+interface ConnectionBoxProps {
+    box: DataflowSceneConnection;
+    config: core.DataflowLayoutConfig;
+    /// The view of the connection, null while the connections follow the graph
+    connection: ConnectionState | null;
+    /// The label of the connection
+    name: string;
+    selected: boolean;
+    faded: boolean;
+    dragging: boolean;
+    onHandleDown: (event: React.PointerEvent, node: DataflowNode, origin: Position) => void;
+    onSelect: (selection: DataflowSelection) => void;
+    /// The pointer enters a box with its selection or leaves it with null
+    onHover: (selection: DataflowSelection | null) => void;
+}
+
+/// The box of a connection: the header with the connector and the name, and the health in its row. Its edges run to
+/// the statements that read the tables of its database (docs/design/dataflow.md).
+function DataflowConnectionBox(props: ConnectionBoxProps): React.ReactElement {
+    const { box, config, connection } = props;
+    const connectorIcon = useConnectorIcon();
+    const connectionId = box.connection.connectionId;
+    const health = connection?.connectionHealth ?? ConnectionHealth.NOT_STARTED;
+    const node: DataflowNode = { connection: connectionId };
+    const select = () => props.onSelect({ node, statementId: null });
+    const rowMiddle = box.rowY + config.rowHeight / 2;
+    return (
+        <g
+            className={styles.box}
+            data-dataflow-connection={connectionId}
+            data-selected={props.selected}
+            data-faded={props.faded || undefined}
+            data-dragging={props.dragging || undefined}
+            onPointerEnter={() => props.onHover({ node, statementId: null })}
+            onPointerLeave={() => props.onHover(null)}
+        >
+            <rect className={styles.hover_hit} x={box.x} y={box.y} width={box.width} height={box.height} rx={8} ry={8} />
+            <g
+                className={styles.header}
+                data-dataflow-handle
+                role="button"
+                tabIndex={0}
+                aria-label={`Connection ${props.name}, ${CONNECTION_HEALTH_NAMES[health]}`}
+                onPointerDown={event => props.onHandleDown(event, node, box)}
+                onKeyDown={event => {
+                    if (event.key !== ' ' && event.key !== 'Enter') return;
+                    event.preventDefault();
+                    select();
+                }}
+            >
+                <rect x={box.x} y={box.y} width={box.width} height={config.headerHeight} rx={8} ry={8} className={styles.header_hit} />
+                {connection != null && (
+                    <use
+                        href={`${symbols}#${connectorIcon(connectorInfoOf(connection))}`}
+                        x={box.x + 12}
+                        y={box.y + config.headerHeight / 2 - 7}
+                        width={14}
+                        height={14}
+                        style={CONNECTOR_ICON_STYLE}
+                    />
+                )}
+                <text className={styles.connection_title} x={box.x + 32} y={box.y + config.headerHeight / 2}>{truncate(props.name, 22)}</text>
+            </g>
+            {/* The health in a card of its own like the rows of a script, the port of the edges is on its right border */}
+            <rect className={graphStyles.node_frame} x={box.x + config.rowPadding} y={box.rowY} width={box.width - 2 * config.rowPadding} height={config.rowHeight} rx={6} ry={6} />
+            <circle cx={box.x + config.rowPadding + 14} cy={rowMiddle} r={4} style={{ fill: CONNECTION_HEALTH_COLORS[health] }} />
+            <text className={styles.connection_health} x={box.x + config.rowPadding + 26} y={rowMiddle} data-dataflow-connection-health>
+                {CONNECTION_HEALTH_NAMES[health]}
+            </text>
+        </g>
+    );
+}
+

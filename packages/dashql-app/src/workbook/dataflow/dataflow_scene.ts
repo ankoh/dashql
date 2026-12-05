@@ -1,6 +1,6 @@
 import type * as core from '@akohn/dashql';
 
-import { DataflowEdgeKind, type DataflowGraph, type DataflowInput, type DataflowPort, type DataflowScript, type DataflowStatement } from './dataflow_graph.js';
+import { DataflowEdgeKind, type DataflowConnection, type DataflowGraph, type DataflowInput, type DataflowPort, type DataflowScript, type DataflowStatement } from './dataflow_graph.js';
 import { revealShift } from '../../utils/reveal.js';
 
 /// The space between an edge inside a box and the left border of the box, per statement that it spans
@@ -48,6 +48,15 @@ export interface DataflowSceneInput extends Rect {
     output: boolean;
 }
 
+/// The box of a connection: a header with the connector and the name, and one row with the health
+export interface DataflowSceneConnection extends Rect {
+    connection: DataflowConnection;
+    /// The top of the row of the health on the canvas
+    rowY: number;
+    /// Does an edge start at the connection?
+    output: boolean;
+}
+
 /// An edge
 export interface DataflowSceneEdge {
     key: string;
@@ -56,6 +65,8 @@ export interface DataflowSceneEdge {
     to: DataflowPort;
     /// The input that an input edge starts at
     input: string | null;
+    /// The connection that a connection edge starts at
+    connection: string | null;
     /// Do both ends lie in one box?
     internal: boolean;
     path: string;
@@ -66,6 +77,7 @@ export interface DataflowSceneEdge {
 export interface DataflowScene {
     boxes: DataflowSceneBox[];
     inputs: DataflowSceneInput[];
+    connections: DataflowSceneConnection[];
     edges: DataflowSceneEdge[];
     /// The bounds of the boxes
     bounds: Rect;
@@ -94,18 +106,21 @@ export interface DataflowHint {
     dropped?: boolean;
 }
 
-/// The inputs of the layout of a graph: a box per script, then a box of one row per input, and the edges between
-/// statements of different boxes. Boxes with hints keep their columns, their order in a column and their y.
+/// The inputs of the layout of a graph: a box per script, then a box of one row per input and per connection, and the
+/// edges between statements of different boxes. Boxes with hints keep their columns, their order in a column and their
+/// y.
 export function dataflowLayoutInput(
     graph: DataflowGraph,
     hint: (script: DataflowScript) => DataflowHint | null,
     chartStatement: (script: DataflowScript) => number | null,
     hintInput: (input: DataflowInput) => DataflowHint | null = () => null,
     size: (script: DataflowScript) => DataflowBoxSize | null = () => null,
+    hintConnection: (connection: DataflowConnection) => DataflowHint | null = () => null,
 ): { boxes: core.DataflowLayoutBox[]; edges: core.DataflowLayoutEdge[] } {
     const hintOf = (h: DataflowHint | null) => (h == null ? {} : { hint: { x: h.x, y: h.y }, ...(h.dropped ? { dropped: true } : {}) });
     const index = new Map(graph.scripts.map((s, i) => [s.scriptKey, i]));
     const inputIndex = new Map(graph.inputs.map((input, i) => [input.name, graph.scripts.length + i]));
+    const connectionIndex = new Map(graph.connections.map((c, i) => [c.connectionId, graph.scripts.length + graph.inputs.length + i]));
     const boxes: core.DataflowLayoutBox[] = graph.scripts.map(script => {
         const sized = size(script);
         return {
@@ -119,8 +134,13 @@ export function dataflowLayoutInput(
     for (const input of graph.inputs) {
         boxes.push({ statements: 1, input: true, ...hintOf(hintInput(input)) });
     }
+    for (const connection of graph.connections) {
+        boxes.push({ statements: 1, input: true, ...hintOf(hintConnection(connection)) });
+    }
     const edges = graph.edges.flatMap(edge => {
-        const fromBox = edge.input != null ? inputIndex.get(edge.input) : index.get(edge.from.scriptKey);
+        const fromBox = edge.input != null
+            ? inputIndex.get(edge.input)
+            : edge.connection != null ? connectionIndex.get(edge.connection) : index.get(edge.from.scriptKey);
         const toBox = index.get(edge.to.scriptKey);
         if (fromBox == null || toBox == null || fromBox === toBox) return [];
         return [{ fromBox, fromStatement: edge.from.statementId, toBox, toStatement: edge.to.statementId }];
@@ -202,6 +222,11 @@ export function nodeKeyOfScript(scriptKey: number): string {
 /// The key of the box of an input on the canvas
 export function nodeKeyOfInput(name: string): string {
     return `input:${name}`;
+}
+
+/// The key of the box of a connection on the canvas
+export function nodeKeyOfConnection(connectionId: string): string {
+    return `connection:${connectionId}`;
 }
 
 /// The key of the route of an edge between the rows of two boxes
@@ -298,7 +323,8 @@ function edgeBadgeWidth(text: string): number {
     return Math.max(EDGE_BADGE_MIN_WIDTH, text.length * 6 + 10);
 }
 
-/// The scene of a graph with the positions of its boxes, in the order of the scripts, then the inputs
+/// The scene of a graph with the positions of its boxes, in the order of the scripts, then the inputs, then the
+/// connections
 export function buildDataflowScene(
     graph: DataflowGraph,
     positions: DataflowBoxPosition[],
@@ -329,7 +355,16 @@ export function buildDataflowScene(
         return [{ input, x: p.x, y: p.y, width: p.width, height: p.height, rowY: p.y + (p.rows[0] ?? 0), output: false }];
     });
     const inputOf = new Map(inputs.map(i => [i.input.name, i]));
-    if (dense) return { boxes, inputs, edges: denseEdges(graph, boxes, inputs, routing), bounds: sceneBounds([...boxes, ...inputs]) };
+    const connections: DataflowSceneConnection[] = graph.connections.flatMap((connection, i) => {
+        const p = positions[graph.scripts.length + graph.inputs.length + i];
+        if (p == null) return [];
+        return [{ connection, x: p.x, y: p.y, width: p.width, height: p.height, rowY: p.y + (p.rows[0] ?? 0), output: false }];
+    });
+    const connectionOf = new Map(connections.map(c => [c.connection.connectionId, c]));
+    if (dense) {
+        const edges = denseEdges(graph, boxes, inputs, connections, routing);
+        return { boxes, inputs, connections, edges, bounds: sceneBounds([...boxes, ...inputs, ...connections]) };
+    }
 
     const edges: DataflowSceneEdge[] = [];
     // The edges between boxes: the edge, the key of its route, its ends, and the bus of a table edge, its source port
@@ -340,15 +375,17 @@ export function buildDataflowScene(
         if (to == null) continue;
         const toY = portY(to, edge.to.statementId, config);
         const toRow = to.rows[edge.to.statementId];
-        if (edge.input != null) {
-            const source = inputOf.get(edge.input);
+        // An input or a connection is a box of one row, its edges start at the row
+        const source = edge.input != null ? inputOf.get(edge.input) : edge.connection != null ? connectionOf.get(edge.connection) : undefined;
+        if (edge.input != null || edge.connection != null) {
             if (source == null) continue;
             source.output = true;
             if (toRow == null) to.input = true;
             else toRow.input = true;
-            const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: edge.input, internal: false, path: '', badge: null };
+            const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: edge.input, connection: edge.connection, internal: false, path: '', badge: null };
             edges.push(sceneEdge);
-            const key = dataflowRouteKey(nodeKeyOfInput(edge.input), edge.from.statementId, nodeKeyOfScript(to.script.scriptKey), edge.to.statementId);
+            const sourceKey = edge.input != null ? nodeKeyOfInput(edge.input) : nodeKeyOfConnection(edge.connection!);
+            const key = dataflowRouteKey(sourceKey, edge.from.statementId, nodeKeyOfScript(to.script.scriptKey), edge.to.statementId);
             routable.push({ edge: sceneEdge, key, from: source, fromY: source.rowY + config.rowHeight / 2, to, toY, name: edge.name, bus: null });
             continue;
         }
@@ -364,7 +401,7 @@ export function buildDataflowScene(
         if (toRow == null) to.input = true;
         else toRow.input = true;
         const path = internal ? internalEdgePath(from, fromY, toY, Math.abs(edge.to.statementId - edge.from.statementId), config) : '';
-        const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: null, internal, path, badge: null };
+        const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: null, connection: null, internal, path, badge: null };
         edges.push(sceneEdge);
         if (internal) continue;
         const key = dataflowRouteKey(nodeKeyOfScript(from.script.scriptKey), edge.from.statementId, nodeKeyOfScript(to.script.scriptKey), edge.to.statementId);
@@ -374,7 +411,7 @@ export function buildDataflowScene(
 
     // Edges between boxes follow the routes of the layout while those still fit, the router routes the others around
     // the boxes. Routes are drawn with rounded corners from the port of the source row to the port of the target row.
-    const obstacles: Rect[] = [...boxes, ...inputs];
+    const obstacles: Rect[] = [...boxes, ...inputs, ...connections];
     const ends = routable.map(r => ({ from: [r.from.x + r.from.width, r.fromY] as core.DataflowPoint, to: [r.to.x, r.toY] as core.DataflowPoint }));
     const points = routable.map((r, i): core.DataflowPoint[] | null => {
         const laidOut = routing.laidOut.get(r.key);
@@ -406,7 +443,7 @@ export function buildDataflowScene(
         r.edge.badge = { x, y, width, text: r.name };
     });
 
-    return { boxes, inputs, edges, bounds: sceneBounds([...boxes, ...inputs]) };
+    return { boxes, inputs, connections, edges, bounds: sceneBounds([...boxes, ...inputs, ...connections]) };
 }
 
 /// The bounds of boxes
@@ -425,31 +462,45 @@ function sceneBounds(rects: Rect[]): Rect {
 /// to the middle of the top of the target, along the route of the layout; tiles stay where the layout put them. A
 /// tile has no rows and no badges, the ports of a tile are its box. The edges inside a box have no path, a tile draws
 /// none, but the lineage walks through them like on a wide canvas.
-function denseEdges(graph: DataflowGraph, boxes: DataflowSceneBox[], inputs: DataflowSceneInput[], routing: DataflowRouting): DataflowSceneEdge[] {
+function denseEdges(
+    graph: DataflowGraph,
+    boxes: DataflowSceneBox[],
+    inputs: DataflowSceneInput[],
+    connections: DataflowSceneConnection[],
+    routing: DataflowRouting,
+): DataflowSceneEdge[] {
     const boxOf = new Map(boxes.map(b => [b.script.scriptKey, b]));
     const inputOf = new Map(inputs.map(i => [i.input.name, i]));
+    const connectionOf = new Map(connections.map(c => [c.connection.connectionId, c]));
     const edges: DataflowSceneEdge[] = [];
     for (const edge of graph.edges) {
         const to = boxOf.get(edge.to.scriptKey);
-        const from = edge.input != null ? inputOf.get(edge.input) : boxOf.get(edge.from.scriptKey);
+        const from = edge.input != null
+            ? inputOf.get(edge.input)
+            : edge.connection != null ? connectionOf.get(edge.connection) : boxOf.get(edge.from.scriptKey);
         if (to == null || from == null) continue;
         if (from === to) {
-            edges.push({ key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: null, internal: true, path: '', badge: null });
+            edges.push({ key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: null, connection: null, internal: true, path: '', badge: null });
             continue;
         }
         if ('output' in from) from.output = true;
         to.input = true;
-        const fromKey = edge.input != null ? nodeKeyOfInput(edge.input) : nodeKeyOfScript(edge.from.scriptKey);
+        const fromKey = edge.input != null
+            ? nodeKeyOfInput(edge.input)
+            : edge.connection != null ? nodeKeyOfConnection(edge.connection) : nodeKeyOfScript(edge.from.scriptKey);
         const key = dataflowRouteKey(fromKey, edge.from.statementId, nodeKeyOfScript(edge.to.scriptKey), edge.to.statementId);
         const laidOut = routing.laidOut.get(key);
         const path = laidOut != null ? orthogonalPath(laidOut.points, ROUTE_CORNER_RADIUS) : '';
-        edges.push({ key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: edge.input, internal: false, path, badge: null });
+        edges.push({ key: edge.key, kind: edge.kind, from: edge.from, to: edge.to, input: edge.input, connection: edge.connection, internal: false, path, badge: null });
     }
     return edges;
 }
 
-/// A node of the canvas: a script by its key, or an input by its name
-export type DataflowNode = { scriptKey: number; input?: undefined } | { input: string; scriptKey?: undefined };
+/// A node of the canvas: a script by its key, an input by its name, or a connection by its id
+export type DataflowNode =
+    | { scriptKey: number; input?: undefined; connection?: undefined }
+    | { input: string; scriptKey?: undefined; connection?: undefined }
+    | { connection: string; scriptKey?: undefined; input?: undefined };
 
 /// What is selected on the canvas: a box or an input, or a statement of a box
 export interface DataflowSelection {
@@ -458,34 +509,41 @@ export interface DataflowSelection {
     statementId: number | null;
 }
 
-/// The edges of a selection: of the selected statement, or of every statement of the selected box, or of the input
+/// The edges of a selection: of the selected statement, or of every statement of the selected box, or of the input or
+/// the connection
 export function selectedEdges(scene: DataflowScene, selection: DataflowSelection | null): DataflowSceneEdge[] {
     if (selection == null) return [];
     const { node, statementId } = selection;
     if (node.input != null) return scene.edges.filter(edge => edge.input === node.input);
+    if (node.connection != null) return scene.edges.filter(edge => edge.connection === node.connection);
     const touches = (port: DataflowPort) => port.scriptKey === node.scriptKey && (statementId == null || port.statementId === statementId);
     return scene.edges.filter(edge => touches(edge.from) || touches(edge.to));
 }
 
-/// The lineage of a selection: the edges, scripts and inputs that it reads, directly or through others, and those that
-/// read it. The walk follows the edges of the scene from statement to statement, so a box reads only what its
+/// The lineage of a selection: the edges, scripts, inputs and connections that it reads, directly or through others,
+/// and those that read it. The walk follows the edges of the scene from statement to statement, so a box reads only what its
 /// statements read; a selected box starts from all its statements. Null without a selection.
 export interface DataflowLineage {
     edges: ReadonlySet<DataflowSceneEdge>;
     scripts: ReadonlySet<number>;
     inputs: ReadonlySet<string>;
+    connections: ReadonlySet<string>;
 }
 
 export function dataflowLineage(scene: DataflowScene, selection: DataflowSelection | null): DataflowLineage | null {
     if (selection == null) return null;
     const { node, statementId } = selection;
-    const sourceOf = (edge: DataflowSceneEdge) => (edge.input != null ? `:${edge.input}` : `${edge.from.scriptKey}.${edge.from.statementId}`);
+    const sourceOf = (edge: DataflowSceneEdge) => (edge.input != null
+        ? `:${edge.input}`
+        : edge.connection != null ? `@${edge.connection}` : `${edge.from.scriptKey}.${edge.from.statementId}`);
     const targetOf = (edge: DataflowSceneEdge) => `${edge.to.scriptKey}.${edge.to.statementId}`;
     const selected = (port: string) => (node.input != null
         ? port === `:${node.input}`
-        : statementId != null
-          ? port === `${node.scriptKey}.${statementId}`
-          : port.startsWith(`${node.scriptKey}.`));
+        : node.connection != null
+          ? port === `@${node.connection}`
+          : statementId != null
+            ? port === `${node.scriptKey}.${statementId}`
+            : port.startsWith(`${node.scriptKey}.`));
     const edges = new Set<DataflowSceneEdge>();
     const reached = new Set<string>();
     // Downstream along the edges, then upstream against them, until nothing new is reached
@@ -509,17 +567,20 @@ export function dataflowLineage(scene: DataflowScene, selection: DataflowSelecti
     }
     const scripts = new Set<number>();
     const inputs = new Set<string>();
+    const connections = new Set<string>();
     if (node.input != null) inputs.add(node.input);
+    else if (node.connection != null) connections.add(node.connection);
     else scripts.add(node.scriptKey);
     for (const port of reached) {
         if (port.startsWith(':')) inputs.add(port.slice(1));
+        else if (port.startsWith('@')) connections.add(port.slice(1));
         else scripts.add(Number(port.slice(0, port.indexOf('.'))));
     }
-    return { edges, scripts, inputs };
+    return { edges, scripts, inputs, connections };
 }
 
-/// The neighbors of a script or an input on the canvas: the scripts and inputs that it reads directly and the scripts
-/// that read it, in the order of the edges, each once
+/// The neighbors of a script, an input or a connection on the canvas: the scripts, inputs and connections that it reads
+/// directly and the scripts that read it, in the order of the edges, each once
 export interface DataflowNeighbors {
     reads: DataflowNode[];
     readBy: DataflowNode[];
@@ -530,17 +591,26 @@ export function dataflowNeighbors(scene: DataflowScene, node: DataflowNode): Dat
     const readBy: DataflowNode[] = [];
     const seen = new Set<string>();
     const add = (list: DataflowNode[], neighbor: DataflowNode, side: string) => {
-        const key = `${side}${neighbor.input != null ? `:${neighbor.input}` : neighbor.scriptKey}`;
+        const key = `${side}${neighbor.input != null ? `:${neighbor.input}` : neighbor.connection != null ? `@${neighbor.connection}` : neighbor.scriptKey}`;
         if (seen.has(key)) return;
         seen.add(key);
         list.push(neighbor);
     };
     for (const edge of scene.edges) {
         if (edge.internal) continue;
-        const fromThis = node.input != null ? edge.input === node.input : edge.input == null && edge.from.scriptKey === node.scriptKey;
+        const fromThis = node.input != null
+            ? edge.input === node.input
+            : node.connection != null
+              ? edge.connection === node.connection
+              : edge.input == null && edge.connection == null && edge.from.scriptKey === node.scriptKey;
         const toThis = node.scriptKey != null && edge.to.scriptKey === node.scriptKey;
         if (fromThis) add(readBy, { scriptKey: edge.to.scriptKey }, '>');
-        if (toThis) add(reads, edge.input != null ? { input: edge.input } : { scriptKey: edge.from.scriptKey }, '<');
+        if (toThis) {
+            const source: DataflowNode = edge.input != null
+                ? { input: edge.input }
+                : edge.connection != null ? { connection: edge.connection } : { scriptKey: edge.from.scriptKey };
+            add(reads, source, '<');
+        }
     }
     return { reads, readBy };
 }

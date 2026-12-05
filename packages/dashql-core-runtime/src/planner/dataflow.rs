@@ -19,7 +19,8 @@
 //! - A statement reads a relation that no statement of the session wrote before: the database of the connection of its
 //!   script provides it. The connections of the scripts are nodes of their own, a connection edge starts at the
 //!   connection and ends at the statement. A read only through the query of an inlined script reads through that
-//!   script, like a relation edge.
+//!   script, like a relation edge. A statement that gets no data from anywhere else computes it on its connection and
+//!   has a connection edge without a name.
 //!
 //! The planner edges that only order statements (`WRITE_AFTER_READ`, `BARRIER`, `SEQUENCE`) and the edges of
 //! materializations, which the references stand for, are no dataflow.
@@ -51,8 +52,8 @@ pub enum DataflowEdgeKind {
     Input,
     /// A statement scans an attachment, the script of the source port is the index of the attachment
     Attachment,
-    /// A statement reads a relation that the database of the connection provides, the script of the source port is
-    /// the index of the connection
+    /// A statement reads a relation that the database of the connection provides, or computes its data on the
+    /// connection without another source; the script of the source port is the index of the connection
     Connection,
 }
 
@@ -152,6 +153,33 @@ fn relation_name(graph: &ExecutionGraphT, (entity, unresolved): Relation) -> Str
         graph.unresolved_references.as_ref().and_then(|r| r.get(unresolved as usize)).and_then(|r| r.name.clone())
     };
     name.unwrap_or_default()
+}
+
+/// The qualified name of a relation of the graph, with the defaults of its connection for the parts that it leaves out.
+/// A table that a script creates as `orders` and the table `hyper.public.orders` of the catalog, e.g. once the script
+/// ran, are two entities of one relation, like the timelines of the planner see them.
+fn relation_qualified_name(
+    graph: &ExecutionGraphT,
+    request: &SessionPlanRequest,
+    (entity, unresolved): Relation,
+) -> Option<(String, String, String)> {
+    let (database, schema, name, connection) = if entity != NONE {
+        let entity = graph.entities.as_ref()?.get(entity as usize)?;
+        (&entity.database_name, &entity.schema_name, &entity.name, entity.connection)
+    } else {
+        let reference = graph.unresolved_references.as_ref()?.get(unresolved as usize)?;
+        (&reference.database_name, &reference.schema_name, &reference.name, reference.connection)
+    };
+    let defaults = request.connections.get(connection as usize);
+    let part = |value: &Option<String>, default: Option<&str>| match value.as_deref().filter(|v| !v.is_empty()) {
+        Some(value) => value.to_string(),
+        None => default.unwrap_or_default().to_string(),
+    };
+    Some((
+        part(database, defaults.map(|c| c.default_database)),
+        part(schema, defaults.map(|c| c.default_schema)),
+        part(name, None),
+    ))
 }
 
 /// The relations that a node writes or creates
@@ -266,7 +294,11 @@ fn derive_dataflow(request: &SessionPlanRequest) -> Dataflow {
         let drop = |node: &ExecutionGraphNodeT| {
             matches!(node.statement_type, StatementType::DROP_TABLE | StatementType::DROP_VIEW)
         };
-        if !writes(from).any(|r| r == relation) || drop(from) || drop(to) {
+        // The source writes the relation: the same entity, or one of the same qualified name
+        let name = relation_qualified_name(graph, request, relation);
+        let wrote = writes(from)
+            .any(|r| r == relation || (name.is_some() && relation_qualified_name(graph, request, r) == name));
+        if !wrote || drop(from) || drop(to) {
             continue;
         }
         table_edges.entry((e.from, relation)).or_default().insert(e.to);
@@ -341,6 +373,23 @@ fn derive_dataflow(request: &SessionPlanRequest) -> Dataflow {
                 name: relation_name(graph, relation),
             });
         }
+    }
+    // A statement that gets no data from a script, an attachment or a relation computes it on its connection, e.g. of
+    // a table function or of constants. An input is a parameter, no data. A drop neither produces nor reads data.
+    let fed: BTreeSet<DataflowPort> =
+        edges.iter().filter(|e| e.kind != DataflowEdgeKind::Input).map(|e| e.to).collect();
+    for node in nodes {
+        let drop = matches!(node.statement_type, StatementType::DROP_TABLE | StatementType::DROP_VIEW);
+        let Some(&connection) = connection_of_script.get(node.script as usize) else { continue };
+        if drop || fed.contains(&port(node)) {
+            continue;
+        }
+        edges.insert(DataflowEdge {
+            from: DataflowPort { script: connection, statement: 0 },
+            to: port(node),
+            kind: DataflowEdgeKind::Connection,
+            name: String::new(),
+        });
     }
 
     let attachments = request

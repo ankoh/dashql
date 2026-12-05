@@ -26,21 +26,31 @@ dataflow-snapshots:
             - type: INSERT
               target: orders
               text: "insert int..es (1, 10)"
-          box: [0,0,280,144]
+          box: [344,0,280,144]
         - name: report
           statements:
             - type: SELECT
               text: "select sum..rom orders"
-          box: [424,64,280,80]
+          box: [768,64,280,80]
         - name: chart
           statements:
             - type: SELECT
               text: "select tot..om :report"
-          box: [848,64,280,80]
+          box: [1192,64,280,80]
       connections:
         - name: default
-          box: [0,240,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,56],[344,56]]
+        - from: default
+          to: orders.1
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
         - from: orders.0
           to: orders.2
           kind: table
@@ -49,12 +59,12 @@ dataflow-snapshots:
           to: report.0
           kind: table
           name: orders
-          route: [[280,120],[424,120]]
+          route: [[624,120],[768,120]]
         - from: report.0
           to: chart.0
           kind: inline
           name: report
-          route: [[704,120],[848,120]]
+          route: [[1048,120],[1192,120]]
 
   - name: LayoutChart
     scripts:
@@ -75,31 +85,36 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: sales
               text: "create tab..mount int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: by_region
           statements:
             - type: SELECT
               text: "select reg.. by region"
-          box: [424,0,480,288]
+          box: [768,0,480,288]
         - name: top
           statements:
             - type: SELECT
               text: "select * f..:by_region"
-          box: [1048,0,280,80]
+          box: [1392,0,280,80]
       connections:
         - name: default
-          box: [0,384,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: sales.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: sales.0
           to: by_region.0
           kind: table
           name: sales
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: by_region.0
           to: top.0
           kind: inline
           name: by_region
-          route: [[904,56],[1048,56]]
+          route: [[1248,56],[1392,56]]
 
   - name: LayoutFanout
     scripts:
@@ -119,31 +134,36 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: orders
               text: "create tab..s (id int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: by_id
           statements:
             - type: SELECT
               text: "select id ..rom orders"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: count
           statements:
             - type: SELECT
               text: "select cou..rom orders"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: orders.0
           to: by_id.0
           kind: table
           name: orders
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: orders.0
           to: count.0
           kind: table
           name: orders
-          route: [[280,56],[352,56],[352,184],[424,184]]
+          route: [[624,56],[696,56],[696,184],[768,184]]
 
   - name: LayoutFanoutGrid
     scripts:
@@ -179,76 +199,81 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: sales
               text: "create tab..mount int)"
-          box: [0,672,280,80]
+          box: [344,672,280,80]
         - name: by_region
           statements:
             - type: SELECT
               text: "select reg.. by region"
-          box: [424,0,480,288]
+          box: [768,0,480,288]
         - name: total
           statements:
             - type: SELECT
               text: "select sum..from sales"
-          box: [424,672,480,288]
+          box: [768,672,480,288]
         - name: top
           statements:
             - type: SELECT
               text: "select reg..c limit 10"
-          box: [424,336,480,288]
+          box: [768,336,480,288]
         - name: regions
           statements:
             - type: SELECT
               text: "select dis..from sales"
-          box: [424,1008,480,288]
+          box: [768,1008,480,288]
         - name: count
           statements:
             - type: SELECT
               text: "select cou..from sales"
-          box: [424,1344,480,288]
+          box: [768,1344,480,288]
       inputs:
         - name: min
           type: "integer"
           value: "10"
-          box: [80,336,200,80]
+          box: [424,0,200,80]
       connections:
         - name: default
-          box: [0,1728,200,80]
+          box: [0,672,200,80]
       edges:
+        - from: default
+          to: sales.0
+          kind: connection
+          name: ''
+          route: [[200,728],[344,728]]
         - from: sales.0
           to: by_region.0
           kind: table
           name: sales
-          route: [[280,728],[352,728],[352,56],[424,56]]
+          route: [[624,728],[696,728],[696,56],[768,56]]
         - from: ":min"
           to: by_region.0
           kind: input
           name: min
-          route: [[280,392],[352,392],[352,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: sales.0
           to: total.0
           kind: table
           name: sales
-          route: [[280,728],[424,728]]
+          route: [[624,728],[768,728]]
         - from: sales.0
           to: top.0
           kind: table
           name: sales
-          route: [[280,728],[352,728],[352,392],[424,392]]
+          route: [[624,728],[696,728],[696,392],[768,392]]
         - from: ":min"
           to: top.0
           kind: input
           name: min
-          route: [[280,392],[424,392]]
+          route: [[624,56],[696,56],[696,392],[768,392]]
         - from: sales.0
           to: regions.0
           kind: table
           name: sales
-          route: [[280,728],[352,728],[352,1064],[424,1064]]
+          route: [[624,728],[696,728],[696,1064],[768,1064]]
         - from: sales.0
           to: count.0
           kind: table
           name: sales
-          route: [[280,728],[352,728],[352,1400],[424,1400]]
+          route: [[624,728],[696,728],[696,1400],[768,1400]]
 
   - name: LayoutFanoutBelowThreshold
     scripts:
@@ -274,41 +299,46 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: sales
               text: "create tab..mount int)"
-          box: [0,336,280,80]
+          box: [344,336,280,80]
         - name: by_region
           statements:
             - type: SELECT
               text: "select reg.. by region"
-          box: [424,0,480,288]
+          box: [768,0,480,288]
         - name: total
           statements:
             - type: SELECT
               text: "select sum..from sales"
-          box: [424,336,480,288]
+          box: [768,336,480,288]
         - name: count
           statements:
             - type: SELECT
               text: "select cou..from sales"
-          box: [424,672,480,288]
+          box: [768,672,480,288]
       connections:
         - name: default
-          box: [0,1056,200,80]
+          box: [0,336,200,80]
       edges:
+        - from: default
+          to: sales.0
+          kind: connection
+          name: ''
+          route: [[200,392],[344,392]]
         - from: sales.0
           to: by_region.0
           kind: table
           name: sales
-          route: [[280,392],[352,392],[352,56],[424,56]]
+          route: [[624,392],[696,392],[696,56],[768,56]]
         - from: sales.0
           to: total.0
           kind: table
           name: sales
-          route: [[280,392],[424,392]]
+          route: [[624,392],[768,392]]
         - from: sales.0
           to: count.0
           kind: table
           name: sales
-          route: [[280,392],[352,392],[352,728],[424,728]]
+          route: [[624,392],[696,392],[696,728],[768,728]]
 
   - name: LayoutLateSource
     scripts:
@@ -331,42 +361,52 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: orders
               text: "create tab..egion int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: filtered
           statements:
             - type: SELECT
               text: "select id,..ere id > 1"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: regions
           statements:
             - type: CREATE_TABLE
               target: regions
               text: "create tab..name text)"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select f.i..ion = r.id"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: orders.0
           to: filtered.0
           kind: table
           name: orders
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
+        - from: default
+          to: regions.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,104],[696,104],[696,184],[768,184]]
         - from: filtered.0
           to: report.0
           kind: inline
           name: filtered
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
         - from: regions.0
           to: report.0
           kind: table
           name: regions
-          route: [[704,184],[776,184],[776,56],[848,56]]
+          route: [[1048,184],[1120,184],[1120,56],[1192,56]]
 
   - name: LayoutSeparateParts
     scripts:
@@ -389,37 +429,47 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: a
               text: "create tab.. a (x int)"
-          box: [0,0,280,80]
+          box: [344,128,280,80]
         - name: b
           statements:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [0,176,280,80]
+          box: [344,0,280,80]
         - name: from_b
           statements:
             - type: SELECT
               text: "select x from b"
-          box: [424,176,280,80]
+          box: [768,0,280,80]
         - name: from_a
           statements:
             - type: SELECT
               text: "select x from a"
-          box: [424,0,280,80]
+          box: [768,128,280,80]
       connections:
         - name: default
-          box: [0,352,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,184],[344,184]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: a.0
           to: from_a.0
           kind: table
           name: a
-          route: [[280,56],[424,56]]
+          route: [[624,184],[768,184]]
         - from: b.0
           to: from_b.0
           kind: table
           name: b
-          route: [[280,232],[424,232]]
+          route: [[624,56],[768,56]]
 
   - name: LayoutCycle
     scripts:
@@ -493,64 +543,104 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: a
               text: "create tab.. a (x int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: from_a
           statements:
             - type: SELECT
               text: "select x from a"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: b
           statements:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [0,176,280,80]
+          box: [344,128,280,80]
         - name: from_b
           statements:
             - type: SELECT
               text: "select x from b"
-          box: [424,176,280,80]
+          box: [768,128,280,80]
         - name: alone_1
           statements:
             - type: SELECT
               text: "select 1"
             - type: SELECT
               text: "select 2"
-          box: [0,352,280,112]
+          box: [344,256,280,112]
         - name: alone_2
           statements:
             - type: SELECT
               text: "select 3"
-          box: [328,352,280,80]
+          box: [344,416,280,80]
         - name: alone_3
           statements:
             - type: SELECT
               text: "select 4"
-          box: [656,352,280,80]
+          box: [344,544,280,80]
         - name: alone_4
           statements:
             - type: SELECT
               text: "select 5"
-          box: [984,352,280,80]
+          box: [344,672,280,80]
         - name: alone_5
           statements:
             - type: SELECT
               text: "select 6"
-          box: [0,512,280,80]
+          box: [344,800,280,80]
       connections:
         - name: default
-          box: [328,512,200,80]
+          box: [0,288,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[200,344],[272,344],[272,56],[344,56]]
         - from: a.0
           to: from_a.0
           kind: table
           name: a
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[200,344],[272,344],[272,184],[344,184]]
+        - from: default
+          to: alone_1.0
+          kind: connection
+          name: ''
+          route: [[200,344],[272,344],[272,312],[344,312]]
+        - from: default
+          to: alone_1.1
+          kind: connection
+          name: ''
+          route: [[200,344],[344,344]]
+        - from: default
+          to: alone_2.0
+          kind: connection
+          name: ''
+          route: [[200,344],[272,344],[272,472],[344,472]]
+        - from: default
+          to: alone_3.0
+          kind: connection
+          name: ''
+          route: [[200,344],[272,344],[272,600],[344,600]]
+        - from: default
+          to: alone_4.0
+          kind: connection
+          name: ''
+          route: [[200,344],[272,344],[272,728],[344,728]]
+        - from: default
+          to: alone_5.0
+          kind: connection
+          name: ''
+          route: [[200,344],[272,344],[272,856],[344,856]]
         - from: b.0
           to: from_b.0
           kind: table
           name: b
-          route: [[280,232],[424,232]]
+          route: [[624,184],[768,184]]
 
   - name: LayoutRightOfFixedProducers
     scripts:
@@ -586,8 +676,18 @@ dataflow-snapshots:
           box: [824,100,280,80]
       connections:
         - name: default
-          box: [400,976,200,80]
+          box: [56,800,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[256,856],[400,856]]
+        - from: default
+          to: regions.0
+          kind: connection
+          name: ''
+          route: [[256,856],[328,856],[328,156],[400,156]]
         - from: orders.0
           to: report.0
           kind: table
@@ -616,7 +716,7 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: orders
               text: "create tab..s (id int)"
-          box: [176,72,280,80]
+          box: [176,121,280,80]
         - name: report
           statements:
             - type: CREATE_TABLE
@@ -627,13 +727,23 @@ dataflow-snapshots:
           box: [600,40,280,112]
       connections:
         - name: default
-          box: [176,248,200,80]
+          box: [-168,72,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[32,128],[104,128],[104,177],[176,177]]
+        - from: default
+          to: report.0
+          kind: connection
+          name: ''
+          route: [[32,128],[104,128],[104,96],[600,96]]
         - from: orders.0
           to: report.1
           kind: table
           name: orders
-          route: [[456,128],[600,128]]
+          route: [[456,177],[528,177],[528,128],[600,128]]
 
   - name: LayoutSizedBoxes
     scripts:
@@ -663,8 +773,13 @@ dataflow-snapshots:
           box: [600,0,320,184]
       connections:
         - name: default
-          box: [56,280,200,80]
+          box: [-288,0,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[-88,56],[56,56]]
         - from: orders.0
           to: report.0
           kind: table
@@ -703,8 +818,13 @@ dataflow-snapshots:
           box: [424,128,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [-344,0,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[0,56]]
         - from: orders.0
           to: by_id.0
           kind: table
@@ -745,16 +865,36 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1"
-          box: [480,200,280,80]
+          box: [544,72,280,80]
         - name: alone
           statements:
             - type: SELECT
               text: "select 2"
-          box: [120,376,280,80]
+          box: [120,-128,280,80]
       connections:
         - name: default
-          box: [448,376,200,80]
-      edges: []
+          box: [-224,-128,200,80]
+      edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[-24,-72],[48,-72],[48,56],[120,56]]
+        - from: default
+          to: orders.1
+          kind: connection
+          name: ''
+          route: [[-24,-72],[48,-72],[48,88],[120,88]]
+        - from: default
+          to: report.0
+          kind: connection
+          name: ''
+          route: [[-24,-72],[48,-72],[48,136],[472,136],[472,128],[544,128]]
+        - from: default
+          to: alone.0
+          kind: connection
+          name: ''
+          route: [[-24,-72],[120,-72]]
 
   - name: LayoutCrossing
     scripts:
@@ -777,42 +917,52 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: a
               text: "create tab.. a (x int)"
-          box: [0,128,280,80]
+          box: [344,128,280,80]
         - name: b
           statements:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: from_b
           statements:
             - type: SELECT
               text: "select x from b"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: from_a
           statements:
             - type: SELECT
               text: "select a.x.. from a, b"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,184],[344,184]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: a.0
           to: from_a.0
           kind: table
           name: a
-          route: [[280,184],[424,184]]
+          route: [[624,184],[768,184]]
         - from: b.0
           to: from_b.0
           kind: table
           name: b
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: b.0
           to: from_a.0
           kind: table
           name: b
-          route: [[280,56],[352,56],[352,184],[424,184]]
+          route: [[624,56],[696,56],[696,184],[768,184]]
 
   - name: LayoutLongEdge
     scripts:
@@ -832,36 +982,41 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: a
               text: "create tab.. a (x int)"
-          box: [0,48,280,80]
+          box: [344,48,280,80]
         - name: b
           statements:
             - type: SELECT
               text: "select x from a"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: c
           statements:
             - type: SELECT
               text: "select * from a, :b"
-          box: [848,48,280,80]
+          box: [1192,48,280,80]
       connections:
         - name: default
-          box: [0,224,200,80]
+          box: [0,48,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[200,104],[344,104]]
         - from: a.0
           to: b.0
           kind: table
           name: a
-          route: [[280,104],[352,104],[352,56],[424,56]]
+          route: [[624,104],[696,104],[696,56],[768,56]]
         - from: a.0
           to: c.0
           kind: table
           name: a
-          route: [[280,104],[848,104]]
+          route: [[624,104],[1192,104]]
         - from: b.0
           to: c.0
           kind: inline
           name: b
-          route: [[704,56],[776,56],[776,104],[848,104]]
+          route: [[1048,56],[1120,56],[1120,104],[1192,104]]
 
   - name: LayoutDiamond
     scripts:
@@ -884,46 +1039,51 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: base
               text: "create tab..e (id int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: left
           statements:
             - type: SELECT
               text: "select id ..ere id > 0"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: right
           statements:
             - type: SELECT
               text: "select id ..re id < 10"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: joined
           statements:
             - type: SELECT
               text: "select * f...id = r.id"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: base.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: base.0
           to: left.0
           kind: table
           name: base
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: base.0
           to: right.0
           kind: table
           name: base
-          route: [[280,56],[352,56],[352,184],[424,184]]
+          route: [[624,56],[696,56],[696,184],[768,184]]
         - from: left.0
           to: joined.0
           kind: inline
           name: left
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
         - from: right.0
           to: joined.0
           kind: inline
           name: right
-          route: [[704,184],[776,184],[776,56],[848,56]]
+          route: [[1048,184],[1120,184],[1120,56],[1192,56]]
 
   - name: LayoutLongChain
     scripts:
@@ -957,81 +1117,86 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1 as x"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: s2
           statements:
             - type: SELECT
               text: "select x from :s1"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: s3
           statements:
             - type: SELECT
               text: "select x from :s2"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
         - name: s4
           statements:
             - type: SELECT
               text: "select x from :s3"
-          box: [1272,0,280,80]
+          box: [1616,0,280,80]
         - name: s5
           statements:
             - type: SELECT
               text: "select x from :s4"
-          box: [1696,0,280,80]
+          box: [2040,0,280,80]
         - name: s6
           statements:
             - type: SELECT
               text: "select x from :s5"
-          box: [2120,0,280,80]
+          box: [2464,0,280,80]
         - name: s7
           statements:
             - type: SELECT
               text: "select x from :s6"
-          box: [2544,0,280,80]
+          box: [2888,0,280,80]
         - name: s8
           statements:
             - type: SELECT
               text: "select x from :s7"
-          box: [2968,0,280,80]
+          box: [3312,0,280,80]
       connections:
         - name: default
-          box: [0,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: s1.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: s1.0
           to: s2.0
           kind: inline
           name: s1
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: s2.0
           to: s3.0
           kind: inline
           name: s2
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
         - from: s3.0
           to: s4.0
           kind: inline
           name: s3
-          route: [[1128,56],[1272,56]]
+          route: [[1472,56],[1616,56]]
         - from: s4.0
           to: s5.0
           kind: inline
           name: s4
-          route: [[1552,56],[1696,56]]
+          route: [[1896,56],[2040,56]]
         - from: s5.0
           to: s6.0
           kind: inline
           name: s5
-          route: [[1976,56],[2120,56]]
+          route: [[2320,56],[2464,56]]
         - from: s6.0
           to: s7.0
           kind: inline
           name: s6
-          route: [[2400,56],[2544,56]]
+          route: [[2744,56],[2888,56]]
         - from: s7.0
           to: s8.0
           kind: inline
           name: s7
-          route: [[2824,56],[2968,56]]
+          route: [[3168,56],[3312,56]]
 
   - name: LayoutManyNodes
     scripts:
@@ -1072,108 +1237,123 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: orders
               text: "create tab..mount int)"
-          box: [0,256,280,80]
+          box: [344,0,280,80]
         - name: customers
           statements:
             - type: CREATE_TABLE
               target: customers
               text: "create tab..gion text)"
-          box: [0,128,280,80]
+          box: [344,128,280,80]
         - name: products
           statements:
             - type: CREATE_TABLE
               target: products
               text: "create tab..name text)"
-          box: [424,0,280,80]
+          box: [768,256,280,80]
         - name: big_orders
           statements:
             - type: SELECT
               text: "select * f..ount > 100"
-          box: [424,256,280,80]
+          box: [768,0,280,80]
         - name: eu_customers
           statements:
             - type: SELECT
               text: "select * f..ion = 'EU'"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: eu_orders
           statements:
             - type: SELECT
               text: "select o.*..mer = c.id"
-          box: [848,128,280,80]
+          box: [1192,128,280,80]
         - name: product_names
           statements:
             - type: SELECT
               text: "select nam..m products"
-          box: [848,0,280,80]
+          box: [1192,256,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select cou..duct_names"
-          box: [1272,128,280,80]
+          box: [1616,128,280,80]
         - name: totals
           statements:
             - type: SELECT
               text: "select sum..big_orders"
-          box: [1272,256,280,80]
+          box: [1616,0,280,80]
         - name: summary
           statements:
             - type: SELECT
               text: "select * f..t, :totals"
-          box: [1696,128,280,80]
+          box: [2040,0,280,80]
       connections:
         - name: default
-          box: [0,432,200,80]
+          box: [0,128,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,56],[344,56]]
+        - from: default
+          to: customers.0
+          kind: connection
+          name: ''
+          route: [[200,184],[344,184]]
+        - from: default
+          to: products.0
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,232],[696,232],[696,312],[768,312]]
         - from: orders.0
           to: big_orders.0
           kind: table
           name: orders
-          route: [[280,312],[424,312]]
+          route: [[624,56],[768,56]]
         - from: customers.0
           to: eu_customers.0
           kind: table
           name: customers
-          route: [[280,184],[424,184]]
+          route: [[624,184],[768,184]]
         - from: products.0
           to: product_names.0
           kind: table
           name: products
-          route: [[704,56],[848,56]]
+          route: [[1048,312],[1192,312]]
         - from: big_orders.0
           to: eu_orders.0
           kind: inline
           name: big_orders
-          route: [[704,312],[776,312],[776,184],[848,184]]
+          route: [[1048,56],[1120,56],[1120,184],[1192,184]]
         - from: big_orders.0
           to: totals.0
           kind: inline
           name: big_orders
-          route: [[704,312],[1272,312]]
+          route: [[1048,56],[1616,56]]
         - from: eu_customers.0
           to: eu_orders.0
           kind: inline
           name: eu_customers
-          route: [[704,184],[848,184]]
+          route: [[1048,184],[1192,184]]
         - from: eu_orders.0
           to: report.0
           kind: inline
           name: eu_orders
-          route: [[1128,184],[1272,184]]
+          route: [[1472,184],[1616,184]]
         - from: product_names.0
           to: report.0
           kind: inline
           name: product_names
-          route: [[1128,56],[1200,56],[1200,184],[1272,184]]
+          route: [[1472,312],[1544,312],[1544,184],[1616,184]]
         - from: report.0
           to: summary.0
           kind: inline
           name: report
-          route: [[1552,184],[1696,184]]
+          route: [[1896,184],[1968,184],[1968,56],[2040,56]]
         - from: totals.0
           to: summary.0
           kind: inline
           name: totals
-          route: [[1552,312],[1624,312],[1624,184],[1696,184]]
+          route: [[1896,56],[2040,56]]
 
   - name: LayoutManyNodesReordered
     scripts:
@@ -1214,108 +1394,123 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: orders
               text: "create tab..mount int)"
-          box: [0,0,280,80]
+          box: [344,256,280,80]
         - name: customers
           statements:
             - type: CREATE_TABLE
               target: customers
               text: "create tab..gion text)"
-          box: [0,128,280,80]
+          box: [344,81,280,80]
         - name: products
           statements:
             - type: CREATE_TABLE
               target: products
               text: "create tab..name text)"
-          box: [424,256,280,80]
+          box: [768,0,280,80]
         - name: summary
           statements:
             - type: SELECT
               text: "select * f..t, :totals"
-          box: [1696,0,280,80]
+          box: [2040,128,280,80]
         - name: totals
           statements:
             - type: SELECT
               text: "select sum..big_orders"
-          box: [1272,0,280,80]
+          box: [1616,256,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select cou..duct_names"
-          box: [1272,128,280,80]
+          box: [1616,128,280,80]
         - name: product_names
           statements:
             - type: SELECT
               text: "select nam..m products"
-          box: [848,256,280,80]
+          box: [1192,0,280,80]
         - name: eu_orders
           statements:
             - type: SELECT
               text: "select o.*..mer = c.id"
-          box: [848,128,280,80]
+          box: [1192,128,280,80]
         - name: eu_customers
           statements:
             - type: SELECT
               text: "select * f..ion = 'EU'"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: big_orders
           statements:
             - type: SELECT
               text: "select * f..ount > 100"
-          box: [424,0,280,80]
+          box: [768,256,280,80]
       connections:
         - name: default
-          box: [0,432,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,312],[344,312]]
+        - from: default
+          to: customers.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,137],[344,137]]
+        - from: default
+          to: products.0
+          kind: connection
+          name: ''
+          route: [[200,56],[768,56]]
         - from: orders.0
           to: big_orders.0
           kind: table
           name: orders
-          route: [[280,56],[424,56]]
+          route: [[624,312],[768,312]]
         - from: customers.0
           to: eu_customers.0
           kind: table
           name: customers
-          route: [[280,184],[424,184]]
+          route: [[624,137],[696,137],[696,184],[768,184]]
         - from: products.0
           to: product_names.0
           kind: table
           name: products
-          route: [[704,312],[848,312]]
+          route: [[1048,56],[1192,56]]
         - from: totals.0
           to: summary.0
           kind: inline
           name: totals
-          route: [[1552,56],[1696,56]]
+          route: [[1896,312],[1968,312],[1968,184],[2040,184]]
         - from: report.0
           to: summary.0
           kind: inline
           name: report
-          route: [[1552,184],[1624,184],[1624,56],[1696,56]]
+          route: [[1896,184],[2040,184]]
         - from: product_names.0
           to: report.0
           kind: inline
           name: product_names
-          route: [[1128,312],[1200,312],[1200,184],[1272,184]]
+          route: [[1472,56],[1544,56],[1544,184],[1616,184]]
         - from: eu_orders.0
           to: report.0
           kind: inline
           name: eu_orders
-          route: [[1128,184],[1272,184]]
+          route: [[1472,184],[1616,184]]
         - from: eu_customers.0
           to: eu_orders.0
           kind: inline
           name: eu_customers
-          route: [[704,184],[848,184]]
+          route: [[1048,184],[1192,184]]
         - from: big_orders.0
           to: totals.0
           kind: inline
           name: big_orders
-          route: [[704,56],[1272,56]]
+          route: [[1048,312],[1616,312]]
         - from: big_orders.0
           to: eu_orders.0
           kind: inline
           name: big_orders
-          route: [[704,56],[776,56],[776,184],[848,184]]
+          route: [[1048,312],[1120,312],[1120,184],[1192,184]]
 
   - name: LayoutDisconnectedParts
     scripts:
@@ -1352,82 +1547,97 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1 as x"
-          box: [0,176,280,80]
+          box: [344,0,280,80]
         - name: a2
           statements:
             - type: SELECT
               text: "select x from :a1"
-          box: [424,176,280,80]
+          box: [768,0,280,80]
         - name: a3
           statements:
             - type: SELECT
               text: "select x from :a2"
-          box: [848,176,280,80]
+          box: [1192,0,280,80]
         - name: b1
           statements:
             - type: SELECT
               text: "select 2 as y"
-          box: [0,0,280,80]
+          box: [344,128,280,80]
         - name: b2
           statements:
             - type: SELECT
               text: "select y from :b1"
-          box: [424,0,280,80]
+          box: [768,128,280,80]
         - name: c1
           statements:
             - type: CREATE_TABLE
               target: c
               text: "create tab.. c (z int)"
-          box: [0,480,280,80]
+          box: [344,256,280,80]
         - name: c2
           statements:
             - type: SELECT
               text: "select z from c"
-          box: [424,352,280,80]
+          box: [768,256,280,80]
         - name: c3
           statements:
             - type: SELECT
               text: "select cou..(*) from c"
-          box: [424,480,280,80]
+          box: [768,384,280,80]
         - name: c4
           statements:
             - type: SELECT
               text: "select max..(z) from c"
-          box: [424,608,280,80]
+          box: [768,512,280,80]
       connections:
         - name: default
-          box: [0,784,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: a1.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: a1.0
           to: a2.0
           kind: inline
           name: a1
-          route: [[280,232],[424,232]]
+          route: [[624,56],[768,56]]
+        - from: default
+          to: b1.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,184],[344,184]]
+        - from: default
+          to: c1.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,312],[344,312]]
         - from: a2.0
           to: a3.0
           kind: inline
           name: a2
-          route: [[704,232],[848,232]]
+          route: [[1048,56],[1192,56]]
         - from: b1.0
           to: b2.0
           kind: inline
           name: b1
-          route: [[280,56],[424,56]]
+          route: [[624,184],[768,184]]
         - from: c1.0
           to: c2.0
           kind: table
           name: c
-          route: [[280,536],[352,536],[352,408],[424,408]]
+          route: [[624,312],[768,312]]
         - from: c1.0
           to: c3.0
           kind: table
           name: c
-          route: [[280,536],[424,536]]
+          route: [[624,312],[696,312],[696,440],[768,440]]
         - from: c1.0
           to: c4.0
           kind: table
           name: c
-          route: [[280,536],[352,536],[352,664],[424,664]]
+          route: [[624,312],[696,312],[696,568],[768,568]]
 
   - name: LayoutSelfReference
     scripts:
@@ -1443,20 +1653,25 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select * from :a"
-          box: [0,0,280,80]
+          box: [0,176,280,80]
         - name: b
           statements:
             - type: SELECT
               text: "select 1"
-          box: [328,0,280,80]
+          box: [344,0,280,80]
       connections:
         - name: default
-          box: [656,0,200,80]
+          box: [0,0,200,80]
       edges:
         - from: a.0
           to: a.0
           kind: invalid
           name: a
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
 
   - name: LayoutPortsOfSeveralRows
     scripts:
@@ -1487,41 +1702,56 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: c
               text: "create tab.. c (x int)"
-          box: [0,96,280,144]
+          box: [344,96,280,144]
         - name: from_c
           statements:
             - type: SELECT
               text: "select x from c"
-          box: [424,256,280,80]
+          box: [768,256,280,80]
         - name: from_a
           statements:
             - type: SELECT
               text: "select x from a"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: from_b
           statements:
             - type: SELECT
               text: "select x from b"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
       connections:
         - name: default
-          box: [0,432,200,80]
+          box: [0,128,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,152],[344,152]]
+        - from: default
+          to: schema.1
+          kind: connection
+          name: ''
+          route: [[200,184],[344,184]]
+        - from: default
+          to: schema.2
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,216],[344,216]]
         - from: schema.0
           to: from_a.0
           kind: table
           name: a
-          route: [[280,152],[352,152],[352,56],[424,56]]
+          route: [[624,152],[696,152],[696,56],[768,56]]
         - from: schema.1
           to: from_b.0
           kind: table
           name: b
-          route: [[280,184],[424,184]]
+          route: [[624,184],[768,184]]
         - from: schema.2
           to: from_c.0
           kind: table
           name: c
-          route: [[280,216],[352,216],[352,312],[424,312]]
+          route: [[624,216],[696,216],[696,312],[768,312]]
 
   - name: LayoutCycleWithPositions
     scripts:
@@ -1594,8 +1824,13 @@ dataflow-snapshots:
           box: [424,128,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [-344,0,200,80]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[0,56]]
         - from: orders.0
           to: by_id.0
           kind: table
@@ -1641,26 +1876,36 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [200,276,280,80]
+          box: [200,228,280,80]
         - name: from_b
           statements:
             - type: SELECT
               text: "select x from b"
-          box: [624,276,280,80]
+          box: [624,228,280,80]
       connections:
         - name: default
-          box: [200,452,200,80]
+          box: [-144,100,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[56,156],[200,156]]
         - from: a.0
           to: from_a.0
           kind: table
           name: a
           route: [[480,156],[624,156]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[56,156],[128,156],[128,284],[200,284]]
         - from: b.0
           to: from_b.0
           kind: table
           name: b
-          route: [[480,332],[624,332]]
+          route: [[480,284],[624,284]]
 
   - name: LayoutInputsAcrossLayers
     scripts:
@@ -1682,55 +1927,60 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select x f.. :min::int"
-          box: [344,0,280,80]
+          box: [344,80,280,80]
         - name: derived
           statements:
             - type: SELECT
               text: "select x f.. :min::int"
-          box: [768,48,280,80]
+          box: [768,128,280,80]
         - name: other
           statements:
             - type: SELECT
               text: "select x f.. :max::int"
-          box: [1192,48,280,80]
+          box: [1192,128,280,80]
       inputs:
         - name: min
           type: "integer"
           value: "1"
-          box: [0,48,200,80]
+          box: [0,128,200,80]
         - name: max
           type: "integer"
           value: "5"
-          box: [848,176,200,80]
+          box: [848,256,200,80]
       connections:
         - name: default
-          box: [0,352,200,80]
+          box: [0,0,200,80]
       edges:
         - from: ":min"
           to: base.0
           kind: input
           name: min
-          route: [[200,104],[272,104],[272,56],[344,56]]
+          route: [[200,184],[272,184],[272,136],[344,136]]
+        - from: default
+          to: base.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,136],[344,136]]
         - from: base.0
           to: derived.0
           kind: inline
           name: base
-          route: [[624,56],[696,56],[696,104],[768,104]]
+          route: [[624,136],[696,136],[696,184],[768,184]]
         - from: ":min"
           to: derived.0
           kind: input
           name: min
-          route: [[200,104],[768,104]]
+          route: [[200,184],[768,184]]
         - from: derived.0
           to: other.0
           kind: inline
           name: derived
-          route: [[1048,104],[1192,104]]
+          route: [[1048,184],[1192,184]]
         - from: ":max"
           to: other.0
           kind: input
           name: max
-          route: [[1048,232],[1120,232],[1120,104],[1192,104]]
+          route: [[1048,312],[1120,312],[1120,184],[1192,184]]
 
   - name: LayoutWideFanIn
     scripts:
@@ -1762,76 +2012,106 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t1
               text: "create tab..t1 (x int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: t2
           statements:
             - type: CREATE_TABLE
               target: t2
               text: "create tab..t2 (x int)"
-          box: [0,128,280,80]
+          box: [344,128,280,80]
         - name: t3
           statements:
             - type: CREATE_TABLE
               target: t3
               text: "create tab..t3 (x int)"
-          box: [0,256,280,80]
+          box: [344,256,280,80]
         - name: t4
           statements:
             - type: CREATE_TABLE
               target: t4
               text: "create tab..t4 (x int)"
-          box: [0,384,280,80]
+          box: [344,384,280,80]
         - name: t5
           statements:
             - type: CREATE_TABLE
               target: t5
               text: "create tab..t5 (x int)"
-          box: [0,512,280,80]
+          box: [344,512,280,80]
         - name: t6
           statements:
             - type: CREATE_TABLE
               target: t6
               text: "create tab..t6 (x int)"
-          box: [0,640,280,80]
+          box: [344,640,280,80]
         - name: joined
           statements:
             - type: SELECT
               text: "select * f..t4, t5, t6"
-          box: [424,256,280,80]
+          box: [768,256,280,80]
       connections:
         - name: default
-          box: [0,816,200,80]
+          box: [0,256,200,80]
       edges:
+        - from: default
+          to: t1.0
+          kind: connection
+          name: ''
+          route: [[200,312],[272,312],[272,56],[344,56]]
+        - from: default
+          to: t2.0
+          kind: connection
+          name: ''
+          route: [[200,312],[272,312],[272,184],[344,184]]
+        - from: default
+          to: t3.0
+          kind: connection
+          name: ''
+          route: [[200,312],[344,312]]
+        - from: default
+          to: t4.0
+          kind: connection
+          name: ''
+          route: [[200,312],[272,312],[272,440],[344,440]]
+        - from: default
+          to: t5.0
+          kind: connection
+          name: ''
+          route: [[200,312],[272,312],[272,568],[344,568]]
+        - from: default
+          to: t6.0
+          kind: connection
+          name: ''
+          route: [[200,312],[272,312],[272,696],[344,696]]
         - from: t1.0
           to: joined.0
           kind: table
           name: t1
-          route: [[280,56],[352,56],[352,312],[424,312]]
+          route: [[624,56],[696,56],[696,312],[768,312]]
         - from: t2.0
           to: joined.0
           kind: table
           name: t2
-          route: [[280,184],[352,184],[352,312],[424,312]]
+          route: [[624,184],[696,184],[696,312],[768,312]]
         - from: t3.0
           to: joined.0
           kind: table
           name: t3
-          route: [[280,312],[424,312]]
+          route: [[624,312],[768,312]]
         - from: t4.0
           to: joined.0
           kind: table
           name: t4
-          route: [[280,440],[352,440],[352,312],[424,312]]
+          route: [[624,440],[696,440],[696,312],[768,312]]
         - from: t5.0
           to: joined.0
           kind: table
           name: t5
-          route: [[280,568],[352,568],[352,312],[424,312]]
+          route: [[624,568],[696,568],[696,312],[768,312]]
         - from: t6.0
           to: joined.0
           kind: table
           name: t6
-          route: [[280,696],[352,696],[352,312],[424,312]]
+          route: [[624,696],[696,696],[696,312],[768,312]]
 
   - name: LayoutOnlyIsolatedBoxes
     scripts:
@@ -1872,7 +2152,7 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: b
           statements:
             - type: SELECT
@@ -1881,46 +2161,101 @@ dataflow-snapshots:
               text: "select 2"
             - type: SELECT
               text: "select 3"
-          box: [328,0,280,144]
+          box: [344,128,280,144]
         - name: c
           statements:
             - type: SELECT
               text: "select 1 as x"
-          box: [656,0,480,288]
+          box: [344,320,480,288]
         - name: d
           statements:
             - type: SELECT
               text: "select 1"
-          box: [1184,0,280,80]
+          box: [344,656,280,80]
         - name: e
           statements: []
-          box: [0,336,280,32]
+          box: [0,1376,280,32]
         - name: f
           statements:
             - type: SELECT
               text: "select 1"
             - type: SELECT
               text: "select 2"
-          box: [328,336,280,112]
+          box: [344,784,280,112]
         - name: g
           statements:
             - type: SELECT
               text: "select 1"
-          box: [656,336,280,80]
+          box: [344,944,280,80]
         - name: h
           statements:
             - type: SELECT
               text: "select 1"
-          box: [984,336,280,80]
+          box: [344,1072,280,80]
         - name: i
           statements:
             - type: SELECT
               text: "select 1"
-          box: [0,496,280,80]
+          box: [344,1200,280,80]
       connections:
         - name: default
-          box: [328,496,200,80]
-      edges: []
+          box: [0,656,200,80]
+      edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,56],[344,56]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,184],[344,184]]
+        - from: default
+          to: b.1
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,216],[344,216]]
+        - from: default
+          to: b.2
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,248],[344,248]]
+        - from: default
+          to: c.0
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,376],[344,376]]
+        - from: default
+          to: d.0
+          kind: connection
+          name: ''
+          route: [[200,712],[344,712]]
+        - from: default
+          to: f.0
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,840],[344,840]]
+        - from: default
+          to: f.1
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,872],[344,872]]
+        - from: default
+          to: g.0
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,1000],[344,1000]]
+        - from: default
+          to: h.0
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,1128],[344,1128]]
+        - from: default
+          to: i.0
+          kind: connection
+          name: ''
+          route: [[200,712],[272,712],[272,1256],[344,1256]]
 
   - name: LayoutTwoEdgesBetweenTwoBoxes
     scripts:
@@ -1942,28 +2277,38 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [0,32,280,112]
+          box: [344,32,280,112]
         - name: report
           statements:
             - type: SELECT
               text: "select x from b"
             - type: SELECT
               text: "select x from a"
-          box: [424,0,280,112]
+          box: [768,0,280,112]
       connections:
         - name: default
-          box: [0,240,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
+        - from: default
+          to: schema.1
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,120],[344,120]]
         - from: schema.0
           to: report.1
           kind: table
           name: a
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: schema.1
           to: report.0
           kind: table
           name: b
-          route: [[280,120],[352,120],[352,56],[424,56]]
+          route: [[624,120],[696,120],[696,56],[768,56]]
 
   - name: LayoutBetweenFixedBoxes
     scripts:
@@ -1999,8 +2344,13 @@ dataflow-snapshots:
           box: [848,300,280,80]
       connections:
         - name: default
-          box: [0,476,200,80]
+          box: [-344,0,200,80]
       edges:
+        - from: default
+          to: producer.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[0,56]]
         - from: producer.0
           to: middle.0
           kind: table
@@ -2046,13 +2396,23 @@ dataflow-snapshots:
           box: [-600,400,280,80]
       connections:
         - name: default
-          box: [-600,576,200,80]
+          box: [-944,-200,200,80]
       edges:
+        - from: default
+          to: producer.0
+          kind: connection
+          name: ''
+          route: [[-744,-144],[-600,-144]]
         - from: producer.0
           to: consumer.0
           kind: table
           name: t
           route: [[-320,-144],[-176,-144]]
+        - from: default
+          to: alone.0
+          kind: connection
+          name: ''
+          route: [[-744,-144],[-672,-144],[-672,456],[-600,456]]
 
   - name: LayoutInputOfFixedBox
     scripts:
@@ -2084,13 +2444,18 @@ dataflow-snapshots:
           box: [56,100,200,80]
       connections:
         - name: default
-          box: [56,276,200,80]
+          box: [56,228,200,80]
       edges:
         - from: ":min"
           to: report.0
           kind: input
           name: min
           route: [[256,156],[400,156]]
+        - from: default
+          to: report.0
+          kind: connection
+          name: ''
+          route: [[256,284],[328,284],[328,156],[400,156]]
         - from: report.0
           to: chart.0
           kind: inline
@@ -2120,16 +2485,21 @@ dataflow-snapshots:
             - type: INSERT
               target: t
               text: "insert int..values (1)"
-          box: [0,0,280,144]
+          box: [344,0,280,144]
         - name: consumer
           statements:
             - type: SELECT
               text: "select x from t"
-          box: [424,64,280,80]
+          box: [768,64,280,80]
       connections:
         - name: default
-          box: [0,240,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: base.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: base.0
           to: base.1
           kind: table
@@ -2142,7 +2512,7 @@ dataflow-snapshots:
           to: consumer.0
           kind: table
           name: t
-          route: [[280,120],[424,120]]
+          route: [[624,120],[768,120]]
 
   - name: LayoutChartInChain
     scripts:
@@ -2167,21 +2537,26 @@ dataflow-snapshots:
             - type: INSERT
               target: t
               text: "insert int..values (1)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: chart
           statements:
             - type: SELECT
               text: "select x from t"
-          box: [424,32,480,288]
+          box: [768,32,480,288]
         - name: after
           statements:
             - type: SELECT
               text: "select * f..rom :chart"
-          box: [1048,32,280,80]
+          box: [1392,32,280,80]
       connections:
         - name: default
-          box: [0,416,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: base.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: base.0
           to: base.1
           kind: table
@@ -2190,12 +2565,12 @@ dataflow-snapshots:
           to: chart.0
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: chart.0
           to: after.0
           kind: inline
           name: chart
-          route: [[904,88],[1048,88]]
+          route: [[1248,88],[1392,88]]
 
   - name: LayoutWideBoxSpansColumns
     scripts:
@@ -2231,8 +2606,13 @@ dataflow-snapshots:
           box: [424,300,900,80]
       connections:
         - name: default
-          box: [0,476,200,80]
+          box: [-344,0,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[0,56]]
         - from: a.0
           to: b.0
           kind: table
@@ -2273,71 +2653,76 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1 as x"
-          box: [0,128,280,80]
+          box: [344,128,280,80]
         - name: l
           statements:
             - type: SELECT
               text: "select x f..here x > 0"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: r
           statements:
             - type: SELECT
               text: "select x f..ere x <= 0"
-          box: [424,256,280,80]
+          box: [768,256,280,80]
         - name: ll
           statements:
             - type: SELECT
               text: "select x f..ere x > 10"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
         - name: lr
           statements:
             - type: SELECT
               text: "select x f..re x <= 10"
-          box: [848,128,280,80]
+          box: [1192,128,280,80]
         - name: rl
           statements:
             - type: SELECT
               text: "select x f..re x > -10"
-          box: [848,256,280,80]
+          box: [1192,256,280,80]
         - name: rr
           statements:
             - type: SELECT
               text: "select x f..e x <= -10"
-          box: [848,384,280,80]
+          box: [1192,384,280,80]
       connections:
         - name: default
-          box: [0,560,200,80]
+          box: [0,128,200,80]
       edges:
+        - from: default
+          to: root.0
+          kind: connection
+          name: ''
+          route: [[200,184],[344,184]]
         - from: root.0
           to: l.0
           kind: inline
           name: root
-          route: [[280,184],[424,184]]
+          route: [[624,184],[768,184]]
         - from: root.0
           to: r.0
           kind: inline
           name: root
-          route: [[280,184],[352,184],[352,312],[424,312]]
+          route: [[624,184],[696,184],[696,312],[768,312]]
         - from: l.0
           to: ll.0
           kind: inline
           name: l
-          route: [[704,184],[776,184],[776,56],[848,56]]
+          route: [[1048,184],[1120,184],[1120,56],[1192,56]]
         - from: l.0
           to: lr.0
           kind: inline
           name: l
-          route: [[704,184],[848,184]]
+          route: [[1048,184],[1192,184]]
         - from: r.0
           to: rl.0
           kind: inline
           name: r
-          route: [[704,312],[848,312]]
+          route: [[1048,312],[1192,312]]
         - from: r.0
           to: rr.0
           kind: inline
           name: r
-          route: [[704,312],[776,312],[776,440],[848,440]]
+          route: [[1048,312],[1120,312],[1120,440],[1192,440]]
 
   - name: LayoutConsumerLeftOfProducer
     scripts:
@@ -2361,16 +2746,21 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select x from t"
-          box: [376,400,280,80]
+          box: [32,400,280,80]
       connections:
         - name: default
-          box: [376,576,200,80]
+          box: [456,0,200,80]
       edges:
+        - from: default
+          to: producer.0
+          kind: connection
+          name: ''
+          route: [[656,56],[800,56]]
         - from: producer.0
           to: consumer.0
           kind: table
           name: t
-          route: [[1080,56],[1104,56],[1104,-24],[352,-24],[352,456],[376,456]]
+          route: [[1080,56],[1104,56],[1104,-24],[728,-24],[728,258],[384,258],[384,-24],[8,-24],[8,456],[32,456]]
 
   - name: LayoutCycleOfThree
     scripts:
@@ -2456,91 +2846,96 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: base
               text: "create tab..se (x int)"
-          box: [0,384,280,80]
+          box: [344,384,280,80]
         - name: c1
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: c2
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: c3
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,256,280,80]
+          box: [768,256,280,80]
         - name: c4
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,384,280,80]
+          box: [768,384,280,80]
         - name: c5
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,512,280,80]
+          box: [768,512,280,80]
         - name: c6
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,640,280,80]
+          box: [768,640,280,80]
         - name: c7
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,768,280,80]
+          box: [768,768,280,80]
         - name: c8
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [424,896,280,80]
+          box: [768,896,280,80]
       connections:
         - name: default
-          box: [0,1072,200,80]
+          box: [0,384,200,80]
       edges:
+        - from: default
+          to: base.0
+          kind: connection
+          name: ''
+          route: [[200,440],[344,440]]
         - from: base.0
           to: c1.0
           kind: table
           name: base
-          route: [[280,440],[352,440],[352,56],[424,56]]
+          route: [[624,440],[696,440],[696,56],[768,56]]
         - from: base.0
           to: c2.0
           kind: table
           name: base
-          route: [[280,440],[352,440],[352,184],[424,184]]
+          route: [[624,440],[696,440],[696,184],[768,184]]
         - from: base.0
           to: c3.0
           kind: table
           name: base
-          route: [[280,440],[352,440],[352,312],[424,312]]
+          route: [[624,440],[696,440],[696,312],[768,312]]
         - from: base.0
           to: c4.0
           kind: table
           name: base
-          route: [[280,440],[424,440]]
+          route: [[624,440],[768,440]]
         - from: base.0
           to: c5.0
           kind: table
           name: base
-          route: [[280,440],[352,440],[352,568],[424,568]]
+          route: [[624,440],[696,440],[696,568],[768,568]]
         - from: base.0
           to: c6.0
           kind: table
           name: base
-          route: [[280,440],[352,440],[352,696],[424,696]]
+          route: [[624,440],[696,440],[696,696],[768,696]]
         - from: base.0
           to: c7.0
           kind: table
           name: base
-          route: [[280,440],[352,440],[352,824],[424,824]]
+          route: [[624,440],[696,440],[696,824],[768,824]]
         - from: base.0
           to: c8.0
           kind: table
           name: base
-          route: [[280,440],[352,440],[352,952],[424,952]]
+          route: [[624,440],[696,440],[696,952],[768,952]]
 
   - name: LayoutBowtie
     scripts:
@@ -2572,74 +2967,89 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: a
               text: "create tab.. a (x int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: b
           statements:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [0,128,280,80]
+          box: [344,128,280,80]
         - name: c
           statements:
             - type: CREATE_TABLE
               target: c
               text: "create tab.. c (x int)"
-          box: [0,256,280,80]
+          box: [344,256,280,80]
         - name: hub
           statements:
             - type: CREATE_TABLE_AS
               target: hub
               text: "create tab..om a, b, c"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: o1
           statements:
             - type: SELECT
               text: "select x from hub"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
         - name: o2
           statements:
             - type: SELECT
               text: "select x from hub"
-          box: [848,128,280,80]
+          box: [1192,128,280,80]
         - name: o3
           statements:
             - type: SELECT
               text: "select x from hub"
-          box: [848,256,280,80]
+          box: [1192,256,280,80]
       connections:
         - name: default
-          box: [0,432,200,80]
+          box: [0,128,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,56],[344,56]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[200,184],[344,184]]
+        - from: default
+          to: c.0
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,312],[344,312]]
         - from: a.0
           to: hub.0
           kind: table
           name: a
-          route: [[280,56],[352,56],[352,184],[424,184]]
+          route: [[624,56],[696,56],[696,184],[768,184]]
         - from: b.0
           to: hub.0
           kind: table
           name: b
-          route: [[280,184],[424,184]]
+          route: [[624,184],[768,184]]
         - from: c.0
           to: hub.0
           kind: table
           name: c
-          route: [[280,312],[352,312],[352,184],[424,184]]
+          route: [[624,312],[696,312],[696,184],[768,184]]
         - from: hub.0
           to: o1.0
           kind: table
           name: hub
-          route: [[704,184],[776,184],[776,56],[848,56]]
+          route: [[1048,184],[1120,184],[1120,56],[1192,56]]
         - from: hub.0
           to: o2.0
           kind: table
           name: hub
-          route: [[704,184],[848,184]]
+          route: [[1048,184],[1192,184]]
         - from: hub.0
           to: o3.0
           kind: table
           name: hub
-          route: [[704,184],[776,184],[776,312],[848,312]]
+          route: [[1048,184],[1120,184],[1120,312],[1192,312]]
 
   - name: LayoutEdgeSkipsLayers
     scripts:
@@ -2665,59 +3075,64 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t1
               text: "create tab..t1 (x int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: s2
           statements:
             - type: CREATE_TABLE_AS
               target: t2
               text: "create tab.. x from t1"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: s3
           statements:
             - type: CREATE_TABLE_AS
               target: t3
               text: "create tab.. x from t2"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
         - name: s4
           statements:
             - type: CREATE_TABLE_AS
               target: t4
               text: "create tab.. x from t3"
-          box: [1272,0,280,80]
+          box: [1616,0,280,80]
         - name: s5
           statements:
             - type: SELECT
               text: "select * f..rom t4, t1"
-          box: [1696,0,280,80]
+          box: [2040,0,280,80]
       connections:
         - name: default
-          box: [0,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: s1.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: s1.0
           to: s2.0
           kind: table
           name: t1
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: s1.0
           to: s5.0
           kind: table
           name: t1
-          route: [[280,56],[352,56],[352,104],[1624,104],[1624,56],[1696,56]]
+          route: [[624,56],[696,56],[696,104],[1968,104],[1968,56],[2040,56]]
         - from: s2.0
           to: s3.0
           kind: table
           name: t2
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
         - from: s3.0
           to: s4.0
           kind: table
           name: t3
-          route: [[1128,56],[1272,56]]
+          route: [[1472,56],[1616,56]]
         - from: s4.0
           to: s5.0
           kind: table
           name: t4
-          route: [[1552,56],[1696,56]]
+          route: [[1896,56],[2040,56]]
 
   - name: LayoutFanInFromRowsOfOneBox
     scripts:
@@ -2742,31 +3157,46 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: c
               text: "create tab.. c (x int)"
-          box: [0,0,280,144]
+          box: [344,0,280,144]
         - name: report
           statements:
             - type: SELECT
               text: "select * f..om a, b, c"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
       connections:
         - name: default
-          box: [0,240,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,56],[344,56]]
+        - from: default
+          to: schema.1
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
+        - from: default
+          to: schema.2
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,120],[344,120]]
         - from: schema.0
           to: report.0
           kind: table
           name: a
-          route: [[280,56],[352,56],[352,88],[424,88]]
+          route: [[624,56],[696,56],[696,88],[768,88]]
         - from: schema.1
           to: report.0
           kind: table
           name: b
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: schema.2
           to: report.0
           kind: table
           name: c
-          route: [[280,120],[352,120],[352,88],[424,88]]
+          route: [[624,120],[696,120],[696,88],[768,88]]
 
   - name: LayoutTwoEdgesRightToLeft
     scripts:
@@ -2800,21 +3230,31 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select * from t, u"
-          box: [376,300,280,80]
+          box: [32,300,280,80]
       connections:
         - name: default
-          box: [376,476,200,80]
+          box: [456,0,200,80]
       edges:
+        - from: default
+          to: p1.0
+          kind: connection
+          name: ''
+          route: [[656,56],[800,56]]
+        - from: default
+          to: p2.0
+          kind: connection
+          name: ''
+          route: [[656,56],[736,56],[736,256],[800,256]]
         - from: p1.0
           to: consumer.0
           kind: table
           name: t
-          route: [[1080,56],[1104,56],[1104,-40],[352,-40],[352,356],[376,356]]
+          route: [[1080,56],[1104,56],[1104,-40],[720,-40],[720,207],[384,207],[384,-40],[8,-40],[8,356],[32,356]]
         - from: p2.0
           to: consumer.0
           kind: table
           name: u
-          route: [[1080,256],[1104,256],[1104,-40],[352,-40],[352,356],[376,356]]
+          route: [[1080,256],[1104,256],[1104,-40],[720,-40],[720,207],[384,207],[384,-40],[8,-40],[8,356],[32,356]]
 
   - name: LayoutFixedPartFreshPartAndLooseBoxes
     scripts:
@@ -2857,36 +3297,56 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [0,776,280,80]
+          box: [0,128,280,80]
         - name: from_b
           statements:
             - type: SELECT
               text: "select x from b"
-          box: [424,776,280,80]
+          box: [424,128,280,80]
         - name: pinned
           statements:
             - type: SELECT
               text: "select 1"
-          box: [1200,600,280,80]
+          box: [848,600,280,80]
         - name: loose
           statements:
             - type: SELECT
               text: "select 2"
-          box: [0,952,280,80]
+          box: [0,256,280,80]
       connections:
         - name: default
-          box: [328,952,200,80]
+          box: [-344,0,200,80]
       edges:
+        - from: default
+          to: a.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[0,56]]
         - from: a.0
           to: from_a.0
           kind: table
           name: a
           route: [[280,56],[424,56]]
+        - from: default
+          to: b.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[-72,56],[-72,184],[0,184]]
+        - from: default
+          to: pinned.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[-72,56],[-72,360],[352,360],[352,417],[776,417],[776,656],[848,656]]
+        - from: default
+          to: loose.0
+          kind: connection
+          name: ''
+          route: [[-144,56],[-72,56],[-72,312],[0,312]]
         - from: b.0
           to: from_b.0
           kind: table
           name: b
-          route: [[280,832],[424,832]]
+          route: [[280,184],[424,184]]
 
   - name: LayoutSizesOutsideTheResizeBounds
     scripts:
@@ -2905,18 +3365,23 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: base
               text: "create tab..se (x int)"
-          box: [0,0,2000,80]
+          box: [344,0,2000,80]
         - name: tiny
           statements:
             - type: SELECT
               text: "select x from base"
-          box: [2144,0,10,80]
+          box: [2488,0,10,80]
       connections:
         - name: default
-          box: [0,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: base.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: base.0
           to: tiny.0
           kind: table
           name: base
-          route: [[2000,56],[2144,56]]
+          route: [[2344,56],[2488,56]]

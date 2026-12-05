@@ -25,22 +25,27 @@ dataflow-snapshots:
               text: "insert int..values (1)"
             - type: SELECT
               text: "select a from t"
-          box: [0,0,280,144]
+          box: [344,0,280,144]
         - name: more
           statements:
             - type: INSERT
               target: t
               text: "insert int..+ 1 from t"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select cou..(*) from t"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
       connections:
         - name: default
-          box: [0,240,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: schema.1
           kind: table
@@ -53,12 +58,12 @@ dataflow-snapshots:
           to: more.0
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: more.0
           to: read.0
           kind: table
           name: t
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
 
   - name: ReadBeforeTheWriter
     scripts:
@@ -80,7 +85,7 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,176,280,80]
+          box: [344,128,280,80]
       connections:
         - name: default
           box: [0,0,200,80]
@@ -90,6 +95,11 @@ dataflow-snapshots:
           kind: connection
           name: t
           route: [[200,56],[344,56]]
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,184],[344,184]]
 
   - name: DropAndRecreate
     scripts:
@@ -114,7 +124,7 @@ dataflow-snapshots:
             - type: INSERT
               target: t
               text: "insert int..values (1)"
-          box: [0,208,280,112]
+          box: [344,0,280,112]
         - name: drop
           statements:
             - type: DROP_TABLE
@@ -123,25 +133,35 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (b int)"
-          box: [0,0,280,112]
+          box: [344,160,280,112]
         - name: read
           statements:
             - type: SELECT
               text: "select b from t"
-          box: [424,32,280,80]
+          box: [768,192,280,80]
       connections:
         - name: default
-          box: [328,208,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: schema.1
           kind: table
           name: t
+        - from: default
+          to: drop.1
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,248],[344,248]]
         - from: drop.1
           to: read.0
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,248],[768,248]]
 
   - name: CreateTableAs
     catalog: |
@@ -230,7 +250,7 @@ dataflow-snapshots:
               text: "create tab.. t (a int)"
             - type: SELECT
               text: "select a from t"
-          box: [0,176,280,112]
+          box: [344,176,280,112]
         - name: local
           statements:
             - type: SELECT
@@ -238,10 +258,15 @@ dataflow-snapshots:
           box: [344,0,280,80]
       connections:
         - name: trino
-          box: [328,176,200,80]
+          box: [0,176,200,80]
         - name: local
           box: [0,0,200,80]
       edges:
+        - from: trino
+          to: remote.0
+          kind: connection
+          name: ''
+          route: [[200,232],[344,232]]
         - from: remote.0
           to: remote.1
           kind: table
@@ -271,7 +296,7 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: read
           analyzed: false
           box: [0,176,280,32]
@@ -279,16 +304,21 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select a from t"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
       connections:
         - name: default
-          box: [328,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: other.0
           kind: table
           name: t
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
 
   - name: ReadAfterDrop
     scripts:
@@ -313,15 +343,25 @@ dataflow-snapshots:
               text: "drop table t"
             - type: SELECT
               text: "select * from t"
-          box: [0,0,280,176]
+          box: [344,0,280,176]
       connections:
         - name: default
-          box: [328,0,200,80]
+          box: [0,96,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,152],[272,152],[272,56],[344,56]]
         - from: schema.0
           to: schema.1
           kind: table
           name: t
+        - from: default
+          to: schema.3
+          kind: connection
+          name: ''
+          route: [[200,152],[344,152]]
 
   - name: StaleWriter
     scripts:
@@ -346,7 +386,7 @@ dataflow-snapshots:
             - type: INSERT
               target: t
               text: "insert int..values (1)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: more
           analyzed: false
           box: [0,208,280,32]
@@ -354,11 +394,16 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select cou..(*) from t"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
       connections:
         - name: default
-          box: [328,208,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: schema.1
           kind: table
@@ -367,7 +412,7 @@ dataflow-snapshots:
           to: read.0
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
 
   - name: DeleteWrites
     scripts:
@@ -391,22 +436,27 @@ dataflow-snapshots:
             - type: INSERT
               target: t
               text: "insert int..s (1), (2)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: prune
           statements:
             - type: DELETE
               target: t
               text: "delete fro..here a > 2"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select cou..(*) from t"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
       connections:
         - name: default
-          box: [0,208,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: schema.1
           kind: table
@@ -415,12 +465,12 @@ dataflow-snapshots:
           to: prune.0
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: prune.0
           to: read.0
           kind: table
           name: t
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
 
   - name: WriteAfterRead
     scripts:
@@ -443,42 +493,47 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select a from t"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: write
           statements:
             - type: INSERT
               target: t
               text: "insert int..values (1)"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: read_again
           statements:
             - type: SELECT
               text: "select a from t"
-          box: [848,128,280,80]
+          box: [1192,128,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: read.0
           kind: table
           name: t
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: schema.0
           to: write.0
           kind: table
           name: t
-          route: [[280,56],[352,56],[352,184],[424,184]]
+          route: [[624,56],[696,56],[696,184],[768,184]]
         - from: write.0
           to: read_again.0
           kind: table
           name: t
-          route: [[704,184],[848,184]]
+          route: [[1048,184],[1192,184]]
 
   - name: InsertFromAnotherTable
     scripts:
@@ -502,37 +557,47 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: dst
               text: "create tab..st (a int)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: copy
           statements:
             - type: INSERT
               target: dst
               text: "insert int..a from src"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select * from dst"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
       connections:
         - name: default
-          box: [0,208,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,56],[344,56]]
+        - from: default
+          to: schema.1
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
         - from: schema.0
           to: copy.0
           kind: table
           name: src
-          route: [[280,56],[352,56],[352,88],[424,88]]
+          route: [[624,56],[696,56],[696,88],[768,88]]
         - from: schema.1
           to: copy.0
           kind: table
           name: dst
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: copy.0
           to: read.0
           kind: table
           name: dst
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
 
   - name: TableDiamond
     scripts:
@@ -555,48 +620,53 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: base
               text: "create tab..mount int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: small
           statements:
             - type: CREATE_TABLE_AS
               target: small
               text: "create tab..mount < 10"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: large
           statements:
             - type: CREATE_TABLE_AS
               target: large
               text: "create tab..ount >= 10"
-          box: [424,128,280,80]
+          box: [768,128,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select cou...id = l.id"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: base.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: base.0
           to: small.0
           kind: table
           name: base
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: base.0
           to: large.0
           kind: table
           name: base
-          route: [[280,56],[352,56],[352,184],[424,184]]
+          route: [[624,56],[696,56],[696,184],[768,184]]
         - from: small.0
           to: report.0
           kind: table
           name: small
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
         - from: large.0
           to: report.0
           kind: table
           name: large
-          route: [[704,184],[776,184],[776,56],[848,56]]
+          route: [[1048,184],[1120,184],[1120,56],[1192,56]]
 
   - name: NoRelations
     scripts:
@@ -614,18 +684,33 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: constant
           statements:
             - type: SELECT
               text: "select 1 + 1"
             - type: SELECT
               text: "select now()"
-          box: [328,0,280,112]
+          box: [344,128,280,112]
       connections:
         - name: default
-          box: [656,0,200,80]
-      edges: []
+          box: [0,128,200,80]
+      edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,56],[344,56]]
+        - from: default
+          to: constant.0
+          kind: connection
+          name: ''
+          route: [[200,184],[344,184]]
+        - from: default
+          to: constant.1
+          kind: connection
+          name: ''
+          route: [[200,184],[272,184],[272,216],[344,216]]
 
   - name: DropCatalogTable
     catalog: |
@@ -686,20 +771,30 @@ dataflow-snapshots:
             - type: DROP_TABLE
               target: tmp
               text: "drop table tmp"
-          box: [0,0,280,176]
+          box: [344,0,280,176]
         - name: later
           statements:
             - type: SELECT
               text: "select a from tmp"
-          box: [328,0,280,80]
+          box: [344,224,280,80]
       connections:
         - name: default
-          box: [656,0,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: work.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: work.0
           to: work.1
           kind: table
           name: tmp
+        - from: default
+          to: later.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,280],[344,280]]
         - from: work.1
           to: work.2
           kind: table
@@ -723,32 +818,37 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: view
           statements:
             - type: CREATE_VIEW
               target: v
               text: "create vie..t a from t"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select * from v"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
       connections:
         - name: default
-          box: [0,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: view.0
           kind: table
           name: t
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: view.0
           to: read.0
           kind: table
           name: v
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
 
   - name: SelectInto
     scripts:
@@ -768,32 +868,37 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: copy
           statements:
             - type: SELECT_INTO
               target: t2
               text: "select a i.. t2 from t"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select a from t2"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
       connections:
         - name: default
-          box: [0,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: copy.0
           kind: table
           name: t
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: copy.0
           to: read.0
           kind: table
           name: t2
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
 
   - name: UnresolvedRelation
     scripts:
@@ -810,21 +915,26 @@ dataflow-snapshots:
             - type: INSERT
               target: nowhere
               text: "insert int..values (1)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select * f..om nowhere"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
       connections:
         - name: default
-          box: [0,176,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: write.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: write.0
           to: read.0
           kind: table
           name: nowhere
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
 
   - name: ManyWritersOneTable
     scripts:
@@ -853,64 +963,69 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: log
               text: "create tab..(msg text)"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: first
           statements:
             - type: INSERT
               target: log
               text: "insert int..lues ('a')"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: second
           statements:
             - type: INSERT
               target: log
               text: "insert int..lues ('b')"
-          box: [848,0,280,80]
+          box: [1192,0,280,80]
         - name: between
           statements:
             - type: SELECT
               text: "select cou..) from log"
-          box: [1272,0,280,80]
+          box: [1616,0,280,80]
         - name: third
           statements:
             - type: INSERT
               target: log
               text: "insert int..lues ('c')"
-          box: [1272,128,280,80]
+          box: [1616,128,280,80]
         - name: last
           statements:
             - type: SELECT
               text: "select * from log"
-          box: [1696,128,280,80]
+          box: [2040,128,280,80]
       connections:
         - name: default
-          box: [0,304,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: first.0
           kind: table
           name: log
-          route: [[280,56],[424,56]]
+          route: [[624,56],[768,56]]
         - from: first.0
           to: second.0
           kind: table
           name: log
-          route: [[704,56],[848,56]]
+          route: [[1048,56],[1192,56]]
         - from: second.0
           to: between.0
           kind: table
           name: log
-          route: [[1128,56],[1272,56]]
+          route: [[1472,56],[1616,56]]
         - from: second.0
           to: third.0
           kind: table
           name: log
-          route: [[1128,56],[1200,56],[1200,184],[1272,184]]
+          route: [[1472,56],[1544,56],[1544,184],[1616,184]]
         - from: third.0
           to: last.0
           kind: table
           name: log
-          route: [[1552,184],[1696,184]]
+          route: [[1896,184],[2040,184]]
 
   - name: Transaction
     scripts:
@@ -933,7 +1048,7 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,32,280,80]
+          box: [344,48,280,80]
         - name: load
           statements:
             - type: TRANSACTION
@@ -946,21 +1061,36 @@ dataflow-snapshots:
               text: "insert int..values (2)"
             - type: TRANSACTION
               text: "commit"
-          box: [424,0,280,176]
+          box: [768,0,280,176]
         - name: read
           statements:
             - type: SELECT
               text: "select cou..(*) from t"
-          box: [848,64,280,80]
+          box: [1192,64,280,80]
       connections:
         - name: default
-          box: [0,272,200,80]
+          box: [0,48,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,104],[344,104]]
+        - from: default
+          to: load.0
+          kind: connection
+          name: ''
+          route: [[200,104],[272,104],[272,23],[696,23],[696,56],[768,56]]
         - from: schema.0
           to: load.1
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,104],[696,104],[696,88],[768,88]]
+        - from: default
+          to: load.3
+          kind: connection
+          name: ''
+          route: [[200,104],[272,104],[272,152],[768,152]]
         - from: load.1
           to: load.2
           kind: table
@@ -969,7 +1099,7 @@ dataflow-snapshots:
           to: read.0
           kind: table
           name: t
-          route: [[704,120],[848,120]]
+          route: [[1048,120],[1192,120]]
 
   - name: DeleteReturning
     scripts:
@@ -993,22 +1123,27 @@ dataflow-snapshots:
             - type: INSERT
               target: t
               text: "insert int..values (1)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: pop
           statements:
             - type: DELETE
               target: t
               text: "delete fro..eturning a"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select * from t"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
       connections:
         - name: default
-          box: [0,208,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: schema.0
           to: schema.1
           kind: table
@@ -1017,12 +1152,12 @@ dataflow-snapshots:
           to: pop.0
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: pop.0
           to: read.0
           kind: table
           name: t
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
 
   - name: InsertUpdateDeleteSelect
     scripts:
@@ -1049,28 +1184,33 @@ dataflow-snapshots:
             - type: INSERT
               target: t
               text: "insert int..1), (2, 2)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: bump
           statements:
             - type: UPDATE
               target: t
               text: "update t s..here a > 1"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
         - name: prune
           statements:
             - type: DELETE
               target: t
               text: "delete fro..here b > 2"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select cou..(*) from t"
-          box: [1272,32,280,80]
+          box: [1616,32,280,80]
       connections:
         - name: default
-          box: [0,208,200,80]
+          box: [0,0,200,80]
       edges:
+        - from: default
+          to: load.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
         - from: load.0
           to: load.1
           kind: table
@@ -1079,17 +1219,17 @@ dataflow-snapshots:
           to: bump.0
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: bump.0
           to: prune.0
           kind: table
           name: t
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
         - from: prune.0
           to: read.0
           kind: table
           name: t
-          route: [[1128,88],[1272,88]]
+          route: [[1472,88],[1616,88]]
 
   - name: MergeWritesTarget
     scripts:
@@ -1119,27 +1259,37 @@ dataflow-snapshots:
             - type: INSERT
               target: u
               text: "insert int..ues (1, 1)"
-          box: [0,0,280,144]
+          box: [344,0,280,144]
         - name: sync
           statements:
             - type: MERGE
               target: t
               text: "merge into..(u.a, u.c)"
-          box: [424,64,280,80]
+          box: [768,64,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select cou..(*) from t"
-          box: [848,64,280,80]
+          box: [1192,64,280,80]
       connections:
         - name: default
-          box: [0,240,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,56],[344,56]]
+        - from: default
+          to: schema.1
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
         - from: schema.0
           to: sync.0
           kind: table
           name: t
-          route: [[280,56],[352,56],[352,120],[424,120]]
+          route: [[624,56],[696,56],[696,120],[768,120]]
         - from: schema.1
           to: schema.2
           kind: table
@@ -1148,12 +1298,12 @@ dataflow-snapshots:
           to: sync.0
           kind: table
           name: u
-          route: [[280,120],[424,120]]
+          route: [[624,120],[768,120]]
         - from: sync.0
           to: read.0
           kind: table
           name: t
-          route: [[704,120],[848,120]]
+          route: [[1048,120],[1192,120]]
 
   - name: UpdateFromAnotherTable
     scripts:
@@ -1177,37 +1327,47 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: u
               text: "create tab..nt, c int)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: bump
           statements:
             - type: UPDATE
               target: t
               text: "update t s..urning t.a"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select * from t"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
       connections:
         - name: default
-          box: [0,208,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,56],[344,56]]
+        - from: default
+          to: schema.1
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
         - from: schema.0
           to: bump.0
           kind: table
           name: t
-          route: [[280,56],[352,56],[352,88],[424,88]]
+          route: [[624,56],[696,56],[696,88],[768,88]]
         - from: schema.1
           to: bump.0
           kind: table
           name: u
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: bump.0
           to: read.0
           kind: table
           name: t
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
 
   - name: InlinedReadAndOwnWrite
     scripts:
@@ -1230,47 +1390,52 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,48,280,80]
+          box: [344,48,280,80]
         - name: foo
           statements:
             - type: SELECT
               text: "select a from t"
-          box: [424,0,280,80]
+          box: [768,0,280,80]
         - name: bar
           statements:
             - type: INSERT
               target: t
               text: "insert int.. from :foo"
-          box: [848,48,280,80]
+          box: [1192,48,280,80]
         - name: read
           statements:
             - type: SELECT
               text: "select * from t"
-          box: [1272,48,280,80]
+          box: [1616,48,280,80]
       connections:
         - name: default
-          box: [0,224,200,80]
+          box: [0,48,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,104],[344,104]]
         - from: schema.0
           to: foo.0
           kind: table
           name: t
-          route: [[280,104],[352,104],[352,56],[424,56]]
+          route: [[624,104],[696,104],[696,56],[768,56]]
         - from: schema.0
           to: bar.0
           kind: table
           name: t
-          route: [[280,104],[848,104]]
+          route: [[624,104],[1192,104]]
         - from: foo.0
           to: bar.0
           kind: inline
           name: foo
-          route: [[704,56],[776,56],[776,104],[848,104]]
+          route: [[1048,56],[1120,56],[1120,104],[1192,104]]
         - from: bar.0
           to: read.0
           kind: table
           name: t
-          route: [[1128,104],[1272,104]]
+          route: [[1472,104],[1616,104]]
 
   - name: ExplainOfTable
     scripts:
@@ -1291,7 +1456,7 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: t
               text: "create tab.. t (a int)"
-          box: [0,32,280,80]
+          box: [344,32,280,80]
         - name: plans
           statements:
             - type: EXPLAIN
@@ -1299,31 +1464,36 @@ dataflow-snapshots:
             - type: EXPLAIN
               target: t
               text: "explain (a..values (1)"
-          box: [424,0,280,112]
+          box: [768,0,280,112]
         - name: read
           statements:
             - type: SELECT
               text: "select * from t"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
       connections:
         - name: default
-          box: [0,208,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: schema.0
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
         - from: schema.0
           to: plans.0
           kind: table
           name: t
-          route: [[280,88],[352,88],[352,56],[424,56]]
+          route: [[624,88],[696,88],[696,56],[768,56]]
         - from: schema.0
           to: plans.1
           kind: table
           name: t
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: plans.1
           to: read.0
           kind: table
           name: t
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
 
   - name: TruncateContinuesTheFlow
     scripts:
@@ -1347,39 +1517,49 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: b
               text: "create tab.. b (x int)"
-          box: [0,0,280,112]
+          box: [344,0,280,112]
         - name: clear
           statements:
             - type: TRUNCATE
               target: a
               text: "truncate a, b"
-          box: [424,32,280,80]
+          box: [768,32,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select * from a, b"
-          box: [848,32,280,80]
+          box: [1192,32,280,80]
       connections:
         - name: default
-          box: [0,208,200,80]
+          box: [0,32,200,80]
       edges:
+        - from: default
+          to: setup.0
+          kind: connection
+          name: ''
+          route: [[200,88],[272,88],[272,56],[344,56]]
+        - from: default
+          to: setup.1
+          kind: connection
+          name: ''
+          route: [[200,88],[344,88]]
         - from: setup.0
           to: clear.0
           kind: table
           name: a
-          route: [[280,56],[352,56],[352,88],[424,88]]
+          route: [[624,56],[696,56],[696,88],[768,88]]
         - from: setup.1
           to: clear.0
           kind: table
           name: b
-          route: [[280,88],[424,88]]
+          route: [[624,88],[768,88]]
         - from: clear.0
           to: report.0
           kind: table
           name: a
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]
         - from: clear.0
           to: report.0
           kind: table
           name: b
-          route: [[704,88],[848,88]]
+          route: [[1048,88],[1192,88]]

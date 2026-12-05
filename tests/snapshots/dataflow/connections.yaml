@@ -164,7 +164,7 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1"
-          box: [0,304,280,80]
+          box: [768,128,280,80]
       connections:
         - name: warehouse
           box: [0,0,200,80]
@@ -186,3 +186,53 @@ dataflow-snapshots:
           kind: connection
           name: targets
           route: [[624,184],[696,184],[696,56],[768,56]]
+        - from: local
+          to: constant.0
+          kind: connection
+          name: ''
+          route: [[624,184],[768,184]]
+
+  - name: CreatedTableThatTheCatalogKnows
+    connections:
+      - name: local
+        kind: LOCAL
+        default-database: hyper
+        default-schema: public
+        catalog: |
+          create table hyper.public.orders (id int, amount int);
+    scripts:
+      - name: create
+        connection: local
+        input: |
+          create table orders as select i as id, i * 7 % 100 as amount from generate_series(1, 50) as t(i);
+      - name: read
+        connection: local
+        input: |
+          select id, amount from orders where amount > 10;
+    expected:
+      scripts:
+        - name: create
+          statements:
+            - type: CREATE_TABLE_AS
+              target: orders
+              text: "create tab..0) as t(i)"
+          box: [344,0,280,80]
+        - name: read
+          statements:
+            - type: SELECT
+              text: "select id,..mount > 10"
+          box: [768,0,280,80]
+      connections:
+        - name: local
+          box: [0,0,200,80]
+      edges:
+        - from: local
+          to: create.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
+        - from: create.0
+          to: read.0
+          kind: table
+          name: orders
+          route: [[624,56],[768,56]]

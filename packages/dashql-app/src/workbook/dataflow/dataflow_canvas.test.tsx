@@ -126,8 +126,10 @@ describe('DataflowCanvas', () => {
         expect(box('report.sql')).not.toBeNull();
         expect(box('schema.sql').querySelectorAll('[data-dataflow-statement]').length).toBe(2);
         const edges = [...container.querySelectorAll('[data-dataflow-edge]')].map(e => e.getAttribute('data-kind'));
-        expect(edges).toEqual(['table', 'table']);
+        // The create starts at the connection that it runs on, the statements after it read its table
+        expect(edges).toEqual(['connection', 'table', 'table']);
         expect([...container.querySelectorAll('[data-dataflow-badge] text')].map(t => t.textContent)).toEqual(['t']);
+        expect(container.querySelector('[data-dataflow-connection="main"]')).not.toBeNull();
     });
 
     it('draws the edges on the outlines of the boxes and below their statements', () => {
@@ -139,7 +141,7 @@ describe('DataflowCanvas', () => {
         const betweenKey = badge.getAttribute('data-dataflow-badge')!;
         const edges = [...container.querySelectorAll('[data-dataflow-edge]')];
         const between = edges.filter(e => e.getAttribute('data-dataflow-edge') === betweenKey);
-        const inside = edges.filter(e => e.getAttribute('data-dataflow-edge') !== betweenKey);
+        const inside = edges.filter(e => e.getAttribute('data-dataflow-edge') !== betweenKey && e.getAttribute('data-kind') !== 'connection');
         expect([between.length, inside.length]).toEqual([1, 1]);
         expect(precedes(card, between[0])).toBe(true);
         expect(precedes(card, badge)).toBe(true);
@@ -177,7 +179,8 @@ describe('DataflowCanvas', () => {
         const insert = box('schema.sql').querySelectorAll<SVGGElement>('[data-dataflow-statement]')[1];
         act(() => insert.dispatchEvent(new MouseEvent('click', { bubbles: true })));
         expect(insert.getAttribute('data-selected')).toBe('true');
-        expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(2);
+        // What it reads back to the connection, and what reads it
+        expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(3);
         expect(ports('report.sql').querySelector('[data-dataflow-port="input"]')?.getAttribute('data-highlighted')).toBe('true');
     });
 
@@ -211,8 +214,8 @@ describe('DataflowCanvas', () => {
         expect(box('report.sql').hasAttribute('data-faded')).toBe(false);
         expect(box('schema.sql').hasAttribute('data-faded')).toBe(false);
         expect(box('other.sql').getAttribute('data-faded')).toBe('true');
-        // The edges of the lineage are highlighted, the edge inside the box it reads as well
-        expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(2);
+        // The edges of the lineage are highlighted, the edge inside the box it reads and the edge of the connection as well
+        expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(3);
         // A click on the free canvas ends the focus
         act(() => container.querySelector('[data-testid="dataflow-canvas"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
         expect(container.querySelectorAll('[data-faded]').length).toBe(0);
@@ -261,13 +264,15 @@ describe('DataflowCanvas', () => {
         expect(frame('report.sql').getAttribute('width')).toBe(frame('schema.sql').getAttribute('width'));
         expect(frame('report.sql').getAttribute('height')).toBe(`${tileHeight}`);
         expect(top('report.sql')).toBeGreaterThan(top('schema.sql') + tileHeight);
-        // One edge between the tiles, the edge inside the box is left out
-        expect(container.querySelectorAll('[data-dataflow-edge]').length).toBe(1);
+        // One edge between the tiles and one from the connection to each script that starts there, the edge inside the
+        // box is left out
+        expect(container.querySelectorAll('[data-dataflow-edge]').length).toBe(3);
         act(() => tile('report.sql').dispatchEvent(new MouseEvent('click', { bubbles: true })));
         expect(tile('report.sql').getAttribute('data-selected')).toBe('true');
         expect(tile('other.sql').getAttribute('data-faded')).toBe('true');
         expect(tile('schema.sql').hasAttribute('data-faded')).toBe(false);
-        expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(1);
+        expect(container.querySelector('[data-dataflow-tile="connection:main"]')!.hasAttribute('data-faded')).toBe(false);
+        expect(container.querySelectorAll('[data-dataflow-edge-highlight]').length).toBe(2);
         // There is no Arrange, and a double click creates a script without a position, the full layout places it
         expect(container.querySelector('[data-testid="dataflow-arrange"]')).toBeNull();
         const viewport = container.querySelector('[data-testid="dataflow-canvas"]')!;
@@ -458,6 +463,8 @@ describe('DataflowCanvas', () => {
     });
 
     it('resizes a box by the handle in its bottom right corner and writes the width into its @flow tag', () => {
+        // The canvas fits the scene at its real size, a move of the pointer is a move of the box
+        container.style.width = '1600px';
         render();
         const card = () => container.querySelectorAll('rect[data-dataflow-card]')[workbook.scriptOrder.indexOf('report.sql')];
         const handle = box('report.sql').querySelector<SVGGElement>('[data-dataflow-resize]')!;

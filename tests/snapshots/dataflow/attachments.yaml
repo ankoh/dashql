@@ -83,15 +83,20 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select * f..rom :sales"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
       attachments:
         - name: sales
           file: sales.parquet
-          box: [328,0,200,80]
+          box: [0,176,200,80]
       connections:
         - name: trino
-          box: [576,0,200,80]
-      edges: []
+          box: [0,0,200,80]
+      edges:
+        - from: trino
+          to: bar.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
 
   - name: AttachmentNameCollision
     connections:
@@ -115,20 +120,30 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select 1 as amount"
-          box: [0,0,280,80]
+          box: [344,0,280,80]
         - name: report
           statements:
             - type: SELECT
               text: "select * f..rom :sales"
-          box: [328,0,280,80]
+          box: [344,128,280,80]
       attachments:
         - name: sales
           file: sales.parquet
-          box: [656,0,200,80]
+          box: [0,304,200,80]
       connections:
         - name: local
-          box: [904,0,200,80]
-      edges: []
+          box: [0,0,200,80]
+      edges:
+        - from: local
+          to: sales.0
+          kind: connection
+          name: ''
+          route: [[200,56],[344,56]]
+        - from: local
+          to: report.0
+          kind: connection
+          name: ''
+          route: [[200,56],[272,56],[272,184],[344,184]]
 
   - name: AttachmentAndInput
     connections:

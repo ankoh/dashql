@@ -24,21 +24,26 @@ dataflow-snapshots:
             - type: INSERT
               target: orders
               text: "insert int..es (1, 10)"
-          box: [0,0,160,56]
+          box: [0,104,160,56]
         - name: report
           statements:
             - type: SELECT
               text: "select sum..rom orders"
-          box: [0,104,160,56]
+          box: [0,208,160,56]
         - name: chart
           statements:
             - type: SELECT
               text: "select tot..om :report"
-          box: [0,208,160,56]
+          box: [0,312,160,56]
       connections:
         - name: default
-          box: [0,312,160,56]
+          box: [0,0,160,56]
       edges:
+        - from: default
+          to: orders.0
+          kind: connection
+          name: ''
+          route: [[80,56],[80,104]]
         - from: orders.0
           to: orders.1
           kind: table
@@ -47,12 +52,12 @@ dataflow-snapshots:
           to: report.0
           kind: table
           name: orders
-          route: [[80,56],[80,104]]
+          route: [[80,160],[80,208]]
         - from: report.0
           to: chart.0
           kind: inline
           name: report
-          route: [[80,160],[80,208]]
+          route: [[80,264],[80,312]]
 
   - name: DenseFanoutPhone
     dense: 358
@@ -82,61 +87,66 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: sales
               text: "create tab..mount int)"
-          box: [105,0,160,56]
+          box: [105,104,160,56]
         - name: by_region
           statements:
             - type: SELECT
               text: "select reg.. by region"
-          box: [92,104,160,56]
+          box: [92,208,160,56]
         - name: total
           statements:
             - type: SELECT
               text: "select sum..from sales"
-          box: [0,208,160,56]
+          box: [0,312,160,56]
         - name: top
           statements:
             - type: SELECT
               text: "select reg..c limit 10"
-          box: [184,208,160,56]
+          box: [184,312,160,56]
         - name: regions
           statements:
             - type: SELECT
               text: "select dis..from sales"
-          box: [13,312,160,56]
+          box: [13,416,160,56]
         - name: count
           statements:
             - type: SELECT
               text: "select cou..from sales"
-          box: [197,312,160,56]
+          box: [197,416,160,56]
       connections:
         - name: default
-          box: [0,416,160,56]
+          box: [105,0,160,56]
       edges:
+        - from: default
+          to: sales.0
+          kind: connection
+          name: ''
+          route: [[185,56],[185,104]]
         - from: sales.0
           to: by_region.0
           kind: table
           name: sales
-          route: [[185,56],[185,80],[172,80],[172,104]]
+          route: [[185,160],[185,184],[172,184],[172,208]]
         - from: sales.0
           to: total.0
           kind: table
           name: sales
-          route: [[185,56],[185,80],[276,80],[276,184],[80,184],[80,208]]
+          route: [[185,160],[185,184],[276,184],[276,288],[80,288],[80,312]]
         - from: sales.0
           to: top.0
           kind: table
           name: sales
-          route: [[185,56],[185,80],[276,80],[276,184],[264,184],[264,208]]
+          route: [[185,160],[185,184],[276,184],[276,288],[264,288],[264,312]]
         - from: sales.0
           to: regions.0
           kind: table
           name: sales
-          route: [[185,56],[185,80],[276,80],[276,184],[368,184],[368,288],[93,288],[93,312]]
+          route: [[185,160],[185,184],[276,184],[276,288],[368,288],[368,392],[93,392],[93,416]]
         - from: sales.0
           to: count.0
           kind: table
           name: sales
-          route: [[185,56],[185,80],[276,80],[276,184],[368,184],[368,288],[277,288],[277,312]]
+          route: [[185,160],[185,184],[276,184],[276,288],[368,288],[368,392],[277,392],[277,416]]
 
   - name: DenseFanoutWider
     dense: 560
@@ -166,61 +176,66 @@ dataflow-snapshots:
             - type: CREATE_TABLE
               target: sales
               text: "create tab..mount int)"
-          box: [184,0,160,56]
+          box: [184,104,160,56]
         - name: by_region
           statements:
             - type: SELECT
               text: "select reg.. by region"
-          box: [80,104,160,56]
+          box: [80,208,160,56]
         - name: total
           statements:
             - type: SELECT
               text: "select sum..from sales"
-          box: [264,104,160,56]
+          box: [264,208,160,56]
         - name: top
           statements:
             - type: SELECT
               text: "select reg..c limit 10"
-          box: [0,208,160,56]
+          box: [0,312,160,56]
         - name: regions
           statements:
             - type: SELECT
               text: "select dis..from sales"
-          box: [184,208,160,56]
+          box: [184,312,160,56]
         - name: count
           statements:
             - type: SELECT
               text: "select cou..from sales"
-          box: [368,208,160,56]
+          box: [368,312,160,56]
       connections:
         - name: default
-          box: [0,312,160,56]
+          box: [184,0,160,56]
       edges:
+        - from: default
+          to: sales.0
+          kind: connection
+          name: ''
+          route: [[264,56],[264,104]]
         - from: sales.0
           to: by_region.0
           kind: table
           name: sales
-          route: [[264,56],[264,80],[160,80],[160,104]]
+          route: [[264,160],[264,184],[160,184],[160,208]]
         - from: sales.0
           to: total.0
           kind: table
           name: sales
-          route: [[264,56],[264,80],[344,80],[344,104]]
+          route: [[264,160],[264,184],[344,184],[344,208]]
         - from: sales.0
           to: top.0
           kind: table
           name: sales
-          route: [[264,56],[264,80],[448,80],[448,184],[80,184],[80,208]]
+          route: [[264,160],[264,184],[448,184],[448,288],[80,288],[80,312]]
         - from: sales.0
           to: regions.0
           kind: table
           name: sales
-          route: [[264,56],[264,80],[448,80],[448,184],[264,184],[264,208]]
+          route: [[264,160],[264,184],[448,184],[448,288],[264,288],[264,312]]
         - from: sales.0
           to: count.0
           kind: table
           name: sales
-          route: [[264,56],[264,80],[448,80],[448,184],[448,184],[448,208]]
+          route: [[264,160],[264,184],[448,184],[448,288],[448,288],[448,312]]
 
   - name: DenseIgnoresPositions
     dense: 358
@@ -245,17 +260,17 @@ dataflow-snapshots:
           statements:
             - type: SELECT
               text: "select id,.. :min::int"
-          box: [92,104,160,56]
+          box: [80,104,160,56]
         - name: b
           statements:
             - type: SELECT
               text: "select cou..*) from :a"
-          box: [92,208,160,56]
+          box: [0,208,160,56]
         - name: other
           statements:
             - type: SELECT
               text: "select 1"
-          box: [0,312,160,56]
+          box: [184,208,160,56]
       inputs:
         - name: min
           type: "integer"
@@ -269,14 +284,19 @@ dataflow-snapshots:
           to: a.0
           kind: input
           name: min
-          route: [[80,56],[80,80],[172,80],[172,104]]
+          route: [[80,56],[80,80],[160,80],[160,104]]
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[264,56],[264,80],[172,80],[172,104]]
+          route: [[264,56],[264,80],[160,80],[160,104]]
         - from: a.0
           to: b.0
           kind: inline
           name: a
-          route: [[172,160],[172,208]]
+          route: [[160,160],[160,184],[80,184],[80,208]]
+        - from: default
+          to: other.0
+          kind: connection
+          name: ''
+          route: [[264,56],[264,80],[264,80],[264,184],[264,184],[264,208]]
