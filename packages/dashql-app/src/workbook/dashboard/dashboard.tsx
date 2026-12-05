@@ -61,6 +61,8 @@ function sharePlacements(next: DashboardPlacement[], previous: DashboardPlacemen
 
 /// The functions and components that tests replace
 export interface DashboardDependencies {
+    /// The scripts of the workbook by key
+    useWorkbookScriptMap: typeof useWorkbookScriptMap;
     /// The model of a script: a card runs, stops, accepts and rejects through it
     useScriptModel: typeof useScriptModel;
     /// The editor dialog of a script, the one of the feed and the dataflow
@@ -72,6 +74,7 @@ export interface DashboardDependencies {
 }
 
 const DEFAULT_DEPENDENCIES: DashboardDependencies = {
+    useWorkbookScriptMap,
     useScriptModel,
     ScriptEditorDialog,
     DashboardTableOverlay,
@@ -80,8 +83,6 @@ const DEFAULT_DEPENDENCIES: DashboardDependencies = {
 
 interface Props {
     workbookScripts: WorkbookScripts;
-    /// The scripts of the workbook by key, the ones of the runtime without
-    scripts?: ScriptDataMap;
     modifyWorkbookScripts: ModifyWorkbookScripts;
     /// The connections that the scripts run on, a card refreshes while its connection is online
     scriptConnections: ReadonlyMap<string, ConnectionState>;
@@ -143,8 +144,7 @@ export function Dashboard(props: Props): React.ReactElement {
     const scrollRef = React.useRef<HTMLDivElement | null>(null);
     const getScrollElement = React.useCallback(() => scrollRef.current, []);
     const resizeBaselineRef = React.useRef<DashboardPlacement[] | null>(null);
-    const liveScripts = useWorkbookScriptMap(props.workbookScripts.workbookId);
-    const scriptMap = props.scripts ?? liveScripts;
+    const scriptMap = dependencies.useWorkbookScriptMap(props.workbookScripts.workbookId);
     const scripts = readScripts(props.workbookScripts, scriptMap);
     const layoutSourceKey = scripts.map(script => {
         const spec = preferredPlacement(script);

@@ -128,6 +128,7 @@ describe('Dashboard', () => {
         executor = { execute: vi.fn(), cancel: vi.fn(), watchProfile: vi.fn() } as unknown as TestQueryExecutorFunctions;
         for (const operation of Object.values(operations)) operation.mockReset();
         dependencies = {
+            useWorkbookScriptMap: () => shownScripts,
             useScriptModel: useFakeScriptModel,
             ScriptEditorDialog: (props: { scriptKey: number; onClose: () => void }) => (
                 <div data-testid="editor-overlay" data-script={shownScripts[props.scriptKey].fileName}>
@@ -167,7 +168,6 @@ describe('Dashboard', () => {
                         <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
                             <WithResultTables><Dashboard
                                 workbookScripts={workbookScripts}
-                                scripts={workbookScripts.scripts}
                                 modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
                                 scriptConnections={extra.scriptConnections ?? online}
                                 revealRequest={extra.revealRequest}
