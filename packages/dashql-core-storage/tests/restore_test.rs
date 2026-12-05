@@ -104,6 +104,16 @@ struct Store {
     progress: Vec<RestoreProgress>,
 }
 
+impl Store {
+    /// The entries of a list of the app manifest
+    fn list_mut(&mut self, list: ManifestList) -> &mut Option<Vec<Value>> {
+        match list {
+            ManifestList::Connections => &mut self.connections,
+            ManifestList::Clouds => &mut self.clouds,
+        }
+    }
+}
+
 #[derive(Clone)]
 struct FakeHost {
     executor: Rc<Executor>,
@@ -185,17 +195,11 @@ impl StorageHost for FakeHost {
     }
 
     async fn update_connections(&self, list: ManifestList, mut update: ConnectionsUpdate) -> Result<(), HostError> {
-        let current = match list {
-            ManifestList::Connections => self.store.borrow().connections.clone(),
-            ManifestList::Clouds => self.store.borrow().clouds.clone(),
-        };
+        let current = self.store.borrow_mut().list_mut(list).clone();
         if let Some(next) = update(current) {
             let mut store = self.store.borrow_mut();
             store.calls.push(list.key().to_string());
-            match list {
-                ManifestList::Connections => store.connections = Some(next),
-                ManifestList::Clouds => store.clouds = Some(next),
-            }
+            *store.list_mut(list) = Some(next);
         }
         Ok(())
     }
@@ -230,11 +234,7 @@ impl RestoreHost for FakeHost {
     }
 
     async fn load_manifest_connections(&self, list: ManifestList) -> Result<Option<Vec<Value>>, HostError> {
-        let store = self.store.borrow();
-        Ok(match list {
-            ManifestList::Connections => store.connections.clone(),
-            ManifestList::Clouds => store.clouds.clone(),
-        })
+        Ok(self.store.borrow_mut().list_mut(list).clone())
     }
 
     async fn load_scripts(&self, workbook_id: &str) -> Result<Vec<(String, String)>, HostError> {

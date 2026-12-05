@@ -158,6 +158,14 @@ struct Store {
 }
 
 impl Store {
+    /// The entries of a list of the app manifest
+    fn list_mut(&mut self, list: ManifestList) -> &mut Option<Vec<Value>> {
+        match list {
+            ManifestList::Connections => &mut self.connections,
+            ManifestList::Clouds => &mut self.clouds,
+        }
+    }
+
     fn key(&self, name: &str) -> String {
         if self.case_insensitive {
             name.to_lowercase()
@@ -350,17 +358,11 @@ impl StorageHost for FakeHost {
     }
 
     async fn update_connections(&self, list: ManifestList, mut update: ConnectionsUpdate) -> Result<(), HostError> {
-        let current = match list {
-            ManifestList::Connections => self.store.borrow().connections.clone(),
-            ManifestList::Clouds => self.store.borrow().clouds.clone(),
-        };
+        let current = self.store.borrow_mut().list_mut(list).clone();
         if let Some(next) = update(current) {
             let mut store = self.store.borrow_mut();
             store.calls.push(list.key().to_string());
-            match list {
-                ManifestList::Connections => store.connections = Some(next),
-                ManifestList::Clouds => store.clouds = Some(next),
-            }
+            *store.list_mut(list) = Some(next);
         }
         Ok(())
     }
