@@ -186,6 +186,16 @@ async function hyperProbe(setup: TestSetup): Promise<HttpFetchResult> {
     }
 }
 
+/// Wait task by task until the health of a connection holds, the store takes the changes at the end of a task. Throws
+/// with the reason if it doesn't within a thousand tasks.
+async function waitForHealth(runtime: Runtime, connectionId: string, holds: (health: ConnectionHealth | undefined) => boolean, reason: () => string): Promise<void> {
+    for (let i = 0; i < 1000; ++i) {
+        if (holds(runtime.connection(connectionId)?.connectionHealth)) return;
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    throw new Error(`the connection ${connectionId} of the test waited in vain: ${reason()}`);
+}
+
 /// Set a connection of a test up with a channel: the runtime connects the channel and checks its health, the setup
 /// ends with the health. A connecting setup runs until the runtime cancels it. Returns the connection as the runtime
 /// holds it after the setup, or once it is connecting.
@@ -207,11 +217,10 @@ export async function setupTestConnection(runtime: Runtime, connectionId: string
     // The setup of the module, a test may replace the one of the runtime to see what the app asks for
     const done = runtime.module.setupConnection(connectionId, {}).finally(() => { setup.probing = false; });
     if (setup.health === ConnectionHealth.CONNECTING) {
-        // The setup runs until the runtime cancels it
-        void done.catch(() => { });
-        for (let i = 0; i < 1000 && runtime.connection(connectionId)?.connectionHealth !== ConnectionHealth.CONNECTING; ++i) {
-            await new Promise(resolve => setTimeout(resolve, 0));
-        }
+        // The setup runs until the runtime cancels it, the wait names how a setup ended that never was connecting
+        let ended = 'the setup runs';
+        void done.then(() => { ended = 'the setup ended'; }, (e: unknown) => { ended = `the setup failed: ${String(e)}`; });
+        await waitForHealth(runtime, connectionId, health => health === ConnectionHealth.CONNECTING, () => `not connecting, ${ended}`);
     } else {
         await done;
     }
@@ -229,9 +238,7 @@ export async function finishTestSetup(runtime: Runtime, connectionId: string, he
     const finish = setup.finish;
     setup.finish = null;
     finish();
-    for (let i = 0; i < 1000 && runtime.connection(connectionId)?.connectionHealth === ConnectionHealth.CONNECTING; ++i) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-    }
+    await waitForHealth(runtime, connectionId, current => current !== ConnectionHealth.CONNECTING, () => 'still connecting');
     runtime.flush();
     return runtime.connection(connectionId)!;
 }
