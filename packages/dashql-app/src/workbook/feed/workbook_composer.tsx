@@ -109,7 +109,7 @@ type DraftChange = { from: number; to: number; insert: string };
 /// The changes that rename the references to a script in a SQL draft: the table parameters of its analysis that find
 /// the script among the names before the rename, like the planner does. String literals and comments keep their text.
 /// `names` are the display names of the workbook scripts, before or after the rename.
-export function renameSqlDraftReferences(workbook: core.DashQLScriptSession, names: readonly string[], from: string, to: string, instance: core.DashQL): DraftChange[] {
+function renameSqlDraftReferences(workbook: core.DashQLScriptSession, names: readonly string[], from: string, to: string, instance: core.DashQL): DraftChange[] {
     const before = names.map(name => name === to ? from : name);
     if (!before.includes(from)) before.push(from);
     const renamed = before.indexOf(from);
@@ -120,7 +120,7 @@ export function renameSqlDraftReferences(workbook: core.DashQLScriptSession, nam
 }
 
 /// Takes the draft out of a composer editor and clears it, returns null when the draft is blank
-export function takeComposerDraft(view: EditorView): string | null {
+function takeComposerDraft(view: EditorView): string | null {
     const text = view.state.doc.toString();
     if (text.trim().length === 0) {
         return null;

@@ -73,7 +73,7 @@ const CHART_BORDER = 1;
 const RESIZE_HANDLE = 16;
 export const RESIZE_KEY_STEP = 16;
 /// Below this scale the text of a box would be too small to read, the boxes are drawn as tiles
-export const TILE_SCALE = 0.6;
+const TILE_SCALE = 0.6;
 /// The least scale that fits the dense layout, its text stays legible and a wide layout pans
 const DENSE_MIN_SCALE = 0.75;
 /// The space around the dense layout when it is fitted

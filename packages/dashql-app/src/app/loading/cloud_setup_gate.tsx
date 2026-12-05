@@ -5,7 +5,7 @@ import { useClouds } from '../../cloud/cloud_state.js';
 import { useCloudConnections } from '../../connections/cloud_connection.js';
 
 /// The parameter of a link that points to the cloud, e.g. `https://dashql.app/?cloud`
-export const CLOUD_QUERY_PARAMETER = 'cloud';
+const CLOUD_QUERY_PARAMETER = 'cloud';
 
 /// Does a query string point to the cloud?
 export function isCloudLink(search: string): boolean {

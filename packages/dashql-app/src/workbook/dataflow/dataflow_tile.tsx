@@ -13,7 +13,7 @@ import * as styles from './dataflow.module.css';
 // line about the result at a size that stays legible, no rows and no renderers of the result.
 
 /// The text of a tile at the scale of 1, the text of a zoomed out tile keeps this size on the screen
-export const TILE_FONT_SIZE = 12;
+const TILE_FONT_SIZE = 12;
 
 /// The status of the script of a tile: its latest query, or its stored result
 export type DataflowTileStatus = 'idle' | 'running' | 'succeeded' | 'failed' | 'stale';

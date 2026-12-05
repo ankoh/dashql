@@ -11,7 +11,7 @@ import { useConnections, useOptionalRuntime } from '@akohn/dashql-react/hooks';
 // docs/design/cloud.md.
 
 /// The name of a new local cloud
-export const LOCAL_CLOUD_NAME = 'Local Cloud';
+const LOCAL_CLOUD_NAME = 'Local Cloud';
 
 /// The kinds of a new cloud: a Hyper server, Database.com, or the local cloud on the embedded Hyper
 export type NewCloudKind = ConnectorType.HYPER | ConnectorType.DBCOM | 'local';
