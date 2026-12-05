@@ -67,12 +67,12 @@ attributes from the fixed list of its kind.
 | `span_id` | `FixedSizeBinary(8)` | the span of the event, random, given when it begins |
 | `parent_span_id` | `FixedSizeBinary(8)`, nullable | the span that this one is a part of, null at the top |
 | `event_timestamp` | `Timestamp(ms, UTC)` | when the event began, milliseconds since the Unix epoch |
+| `elapsed` | `Float64` | how long the event took in seconds, with the fraction; 0 for an event without a duration |
 | `app_version` | `Utf8` | `DASHQL_VERSION` |
 | `build_mode` | `Utf8` | `DASHQL_BUILD_MODE`: `production` or `development`, the dev server and test runs |
 | `platform` | `Utf8` | `web`, `tauri-macos`, `tauri-ios`, `electron` |
 | `kind` | `Utf8` | e.g. `script_run` |
 | `workbook_id` | `FixedSizeBinary(16)`, extension `arrow.uuid`, nullable | the local workbook that the event belongs to |
-| `elapsed` | `Float64` | how long the event took in seconds, with the fraction; 0 for an event without a duration |
 | `outcome` | `Utf8`, nullable | `ok`, `failed` or `cancelled`; null for an event that can't fail |
 | `error_code` | `Utf8`, nullable | why it failed, e.g. `connection.auth`, `query.syntax`, `query.timeout`; null unless `failed` |
 | `attributes` | `Utf8`, extension `arrow.json`, nullable | a JSON object of the other attributes of the kind, by name: `{"rows": 48211, "result_bytes": 3145728}` |
@@ -119,7 +119,7 @@ A first list of kinds:
 | `catalog_refresh` | the refresh | `connector`, `tables`, `columns` |
 | `view_shown` | | `view` (`feed`, `dashboard`, `dataflow`, `cloud_overview`, `internals`, …) |
 | `agent_question` | until the answer | `tool_calls` (a count, never the question) |
-| `telemetry_synced` | the sync | `events`, `statements`, the cloud as an ordinal |
+| `telemetry_synced` (planned, with the sync; not a kind of the core yet) | the sync | `events`, `statements`, the cloud as an ordinal |
 
 `outcome` is set for every event that can fail, `error_code` for every one that failed. A count or a size is named for
 what it counts, also when two kinds count the same thing: `scripts` of a `run` and of `workbook_opened`, never a generic

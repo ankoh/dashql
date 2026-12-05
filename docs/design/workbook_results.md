@@ -274,7 +274,7 @@ without a result removes its files at once (Storing Results).
 
 A script that references a script of another connection reads the result of that script as a Parquet file of the
 results of the workbook (`script_references.md`). The planner takes the file names from the host
-(`materializationFile`) and scans `/mnt/external/results/<workbook-id>/<name>`:
+(`materialization_file` of the planner request) and scans `/mnt/external/results/<workbook-id>/<name>`:
 
 - A run scans the stored file of a script whose key is reusable and matches, the producer doesn't run unless it
   follows a script of the plan that runs (`script_references.md`). The run pins the file from the lookup on until it

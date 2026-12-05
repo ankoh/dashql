@@ -168,7 +168,7 @@ Decided by the user:
   Smoke and test-control runs print the error and exit without a dialog. On iOS an app must not quit, so it shows a
   native error view instead of the webview.
 - The `host` command with `startup.report`, and the one capability.
-- The renderer: the bundle of `//packages/dashql-app:native_bundle` (Vite mode `native`, once `electron`), shared by
+- The renderer: the bundle of `//packages/dashql-app:native_bundle` (Vite mode `native`), shared by
   both hosts while Electron lives.
 - An explicit `--smoke-test` argument prints the startup result `__DASHQL_STARTUP__` to stdout:
   `embeddedDatabase === 'hyperdb-wasm'`, `crossOriginIsolated`, and the hook state. Then the app exits. Don't use an
@@ -234,7 +234,7 @@ Each member is ported from `packages/dashql-native/src/`, with its tests, into `
 | deep links | `deep_link.ts` `DeepLinkQueue` | `RunEvent::Opened`, the same queue, `CFBundleURLTypes` `dashql` |
 | `nativeProxyRequest` | `native_proxy.ts`, a utility process, N-API | a direct call of `proxy_router` |
 | `oauthLoopback` | `oauth_loopback.ts` | a server on `127.0.0.1` (plain HTTP like today, it only receives a redirect) |
-| `onFlush` | `dashql:flush`, 5 s | `WindowEvent::CloseRequested` and `RunEvent::ExitRequested` are held until the page answers, at most 5 s |
+| `onFlush` | `dashql:flush`, 5 s | `WindowEvent::CloseRequested` and the quit (`applicationShouldTerminate:`, `flush::quit`) are held until the page answers, at most 5 s; `RunEvent::ExitRequested` is only prevented, the app outlives its window |
 | `setColorScheme` | `nativeTheme` | `Window::set_theme` |
 | `updates` | `updater.ts`, `update_feed.ts` | `tauri-plugin-updater`, feed `get.dashql.app/channels/<ch>/macos/latest.json` |
 | `agent` | `agent/agent_host.ts`, `agent_server.ts`, `harness.ts`, `readers.ts` | a Rust port (below) |

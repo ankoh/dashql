@@ -137,14 +137,15 @@ hours, is marked and not written.
   The other inputs, numbers, text and booleans, edit their value in place in the row. The prompt shows the inputs of its
   draft the same way.
 - **Feed and dashboard.** The views are boards: every section stands on the stage without a bar, its label written above
-  it (`StageSection`). In the feed the parameters and the attachments are the head of the document: they stand above the
-  first script and scroll away with the scripts (a child of the list, the first row leaves their height free, `topInset`
-  of `FeedRowHeightCache`). The head ends with the label "Scripts", the first script stands below it like the content of
-  a section (`feedTopSpace`). A section shows only with content, "Parameters" with at least one parameter. On the
-  landing view of an empty workbook they stand above the greeting. The dashboard has the sections "Parameters",
-  "Scripts" (the scripts without a visualization) and "Visualizations", they scroll alike. The inputs belong to the
-  scripts, not to the prompt, so they stay apart from it. The docked prompt floats over the bottom of the feed with a
-  shadow and stands out of the scripts by the same width left and right, the cards of the scripts lie flat.
+  it (`StageSection`). In the feed the connections (`wip/workbook_connections.md`), the attachments and the parameters
+  are the head of the document: they stand above the first script and scroll away with the scripts (a child of the list,
+  the first row leaves their height free, `topInset` of `FeedRowHeightCache`). The head ends with the label "Scripts",
+  the first script stands below it like the content of a section (`feedTopSpace`). A section shows only with content,
+  "Parameters" with at least one parameter. On the landing view of an empty workbook they stand above the greeting. The
+  dashboard has the sections "Connections", "Parameters", "Scripts" (the scripts without a visualization) and
+  "Visualizations", they scroll alike. The inputs belong to the scripts, not to the prompt, so they stay apart from it.
+  The docked prompt floats over the bottom of the feed with a shadow and stands out of the scripts by the same width
+  left and right, the cards of the scripts lie flat.
 - **Parameters in the scripts.** A click on a scalar parameter in the editor of a script in the feed opens its input in
   an overlay below the parameter (`WorkbookInputOverlay`), the same control as in the filter row, the presets with the
   custom value in the footer for a time input, so an input that scrolled away stays at hand. A picked preset closes

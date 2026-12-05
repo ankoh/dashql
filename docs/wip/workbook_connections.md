@@ -13,8 +13,8 @@ its connection. A workbook that someone shared then says what it needs before it
 | The feed: a section Connections above the inputs, one row per connection (`WorkbookConnectionStrip`) | done |
 | The console: the same rows in its sidebar, above the inputs | done |
 | The board: the same section above the inputs | done |
-| The bar of the workbook without the logos of the connections | done |
-| A button Connections in the stripe at the top right with an overlay of every connection, in place of the section of the left sidebar (`WorkbookConnectionsOverlay`) | done |
+| The health of a connection of the workbook shows in its card alone, the bar of the workbook shows none | done |
+| A button Connections in the stripe at the top right with an overlay of every connection (`WorkbookConnectionsOverlay`); the left sidebar holds no connections | done |
 | The dataflow canvas: a box per connection with its edges | done |
 | Replace a connection that is gone from its row | planned |
 
@@ -37,12 +37,12 @@ picking it for a script, in the header of the script or in the composer; the sec
 
 A connection is a small card of one line, the cards wrap in a row like the filters of the parameters: the logo of the
 connector and the label of the connection, its health at the right like in the rows of the connection tree (a dot, a
-spinner while it connects), in words in its tooltip. A click on the card opens the
-settings of the connection (`ConnectionSettingsOverlay`), where it connects, nothing connects by itself; the arrow at
-its end opens the overview with the catalog and the queries in place of the view. A preview of a published workbook shows its
-connections locked until the import, they open nothing. A hovered run button that a connection blocks pulses the rows
-that are not connected. The rows replace the logos of the connections in the bar of the workbook, there is one place
-that shows the health of a connection of the workbook. A connection that is gone has no row yet, the import maps it.
+spinner while it connects), in words in its tooltip. A click on the card opens the settings of the connection
+(`ConnectionSettingsOverlay`), where it connects, nothing connects by itself; the arrow at its end opens the overview
+with the catalog and the queries in place of the view. A preview of a published workbook shows its connections locked
+until the import, they open nothing. A hovered run button that a connection blocks pulses the rows that are not
+connected. The cards are the one place that shows the health of a connection of the workbook. A connection that is gone
+has no row yet, the import maps it.
 
 The board shows the same section as the feed. Collapsing the sections by themselves, e.g. while every connection is
 online, is left for later, together with the script cards.
