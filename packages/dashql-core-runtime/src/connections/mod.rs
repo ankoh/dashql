@@ -10,6 +10,7 @@
 //! The query executions of a connection and the query actions are the history of `crate::query`, the
 //! binding of the core module holds both and clears the history on `ConnectionEffect::StopQueries`.
 
+pub mod authentication;
 mod catalog_updates;
 pub mod connector;
 mod details;

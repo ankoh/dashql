@@ -14,8 +14,9 @@ use std::task::{Context, Poll, Wake, Waker};
 use serde_json::{json, Value};
 
 use dashql_core_runtime::connection_setup::{
-    authenticate_salesforce, check_health, login_step_name, setup_hyper, setup_salesforce, setup_trino,
-    HyperChannelKind, HyperChannelRequest, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult, SetupFailure, SetupHost,
+    authenticate_salesforce, check_health, login_step_name, setup_hyper, setup_salesforce,
+    setup_salesforce_with_credentials, setup_trino, setup_trino_with_credentials, HyperChannelKind,
+    HyperChannelRequest, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult, SetupFailure, SetupHost,
 };
 use dashql_core_runtime::connections::{
     ChannelId, ConnectionAction, ConnectionChannel, ConnectionHealth, ConnectionParams, ConnectionState, ConnectorType,
@@ -1182,4 +1183,125 @@ fn salesforce_keeps_the_tokens_of_a_failed_refresh() {
     host.now.set(1_767_225_600_000.0);
     assert_eq!(block_on(expiring_salesforce_channel("2026-01-01T02:00:00.000Z").fresh(&host)), Ok(()));
     assert!(host.sent.borrow().is_empty());
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The connections of one authentication share the credentials of its login (docs/wip/connection_authentication.md)
+
+#[test]
+fn salesforce_sets_up_a_connection_with_the_login_of_another_without_an_oauth_flow() {
+    // The Data Cloud connection that logged in, its token is fresh
+    let data_cloud = expiring_salesforce_channel("2099-01-01T00:00:00.000Z");
+    let host = Rc::new(FakeHost::default());
+    host.now.set(1_767_225_600_000.0);
+    let params = object(json!({ "instanceUrl": "https://example.my.salesforce.com", "appConsumerKey": "consumer-key",
+                                 "databaseName": "lakehouse" }));
+    let credentials = data_cloud.credentials().clone();
+    block_on(setup_salesforce_with_credentials(
+        host.clone(),
+        ConnectorType::Dbcom,
+        params,
+        credentials,
+        CancellationToken::new(),
+    ))
+    .unwrap();
+    assert_eq!(
+        host.actions(),
+        ["salesforce:SETUP_STARTED", "salesforce:SF_CHANNEL_SETUP_STARTED", "salesforce:SF_CHANNEL_READY"]
+    );
+    // No login page and no request
+    assert!(host.opened.borrow().is_empty());
+    assert!(host.sent.borrow().is_empty());
+    // The Database.com connection has a channel of its own on the same credentials
+    let ConnectionChannel::Salesforce(dbcom) = host.ready_channel() else { panic!("a Salesforce channel") };
+    assert!(dbcom.credentials().same(data_cloud.credentials()));
+    assert!(!dbcom.same(&data_cloud));
+    assert_eq!(dbcom.hyper().context().attached_databases.len(), 1, "Database.com attaches its database");
+    assert!(data_cloud.hyper().context().attached_databases.is_empty());
+    assert_eq!(dbcom.auth(), data_cloud.auth());
+}
+
+#[test]
+fn salesforce_refreshes_shared_credentials_once_for_every_connection() {
+    // The token of the login expires in 30 seconds, the setup of the second connection refreshes it
+    let first = expiring_salesforce_channel("2026-01-01T00:00:30.000Z");
+    let host = Rc::new(FakeHost::default());
+    host.now.set(1_767_225_600_000.0);
+    {
+        let mut responses = host.responses.borrow_mut();
+        responses.push_back(json_response(
+            json!({ "access_token": "core-2", "instance_url": "https://example.my.salesforce.com" }),
+        ));
+        responses.push_back(json_response(json!({
+            "access_token": "eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjE4MDAwMDAwMDAsImF1ZGllbmNlVGVuYW50SWQiOiJ0ZW5hbnQifQ.c2ln",
+            "instance_url": "tenant.c360a.salesforce.com", "token_type": "Bearer", "expires_in": 7200,
+        })));
+    }
+    let params =
+        object(json!({ "instanceUrl": "https://example.my.salesforce.com", "appConsumerKey": "consumer-key" }));
+    block_on(setup_salesforce_with_credentials(
+        host.clone(),
+        ConnectorType::SalesforceDataCloud,
+        params,
+        first.credentials().clone(),
+        CancellationToken::new(),
+    ))
+    .unwrap();
+    assert_eq!(host.sent.borrow().len(), 2);
+    // The first connection sees the tokens of the refresh, it refreshes nothing again
+    assert_eq!(first.tokens().core.access_token, "core-2");
+    assert_eq!(block_on(first.fresh(&host)), Ok(()));
+    assert_eq!(host.sent.borrow().len(), 2);
+}
+
+#[test]
+fn salesforce_fails_a_setup_whose_shared_login_cannot_be_refreshed() {
+    let first = expiring_salesforce_channel("2026-01-01T00:00:30.000Z");
+    let host = Rc::new(FakeHost::default());
+    host.now.set(1_767_225_600_000.0);
+    host.responses
+        .borrow_mut()
+        .push_back(HttpResponse { status: 400, ..json_response(json!({ "error": "invalid_grant" })) });
+    let params =
+        object(json!({ "instanceUrl": "https://example.my.salesforce.com", "appConsumerKey": "consumer-key" }));
+    let result = block_on(setup_salesforce_with_credentials(
+        host.clone(),
+        ConnectorType::SalesforceDataCloud,
+        params,
+        first.credentials().clone(),
+        CancellationToken::new(),
+    ));
+    assert!(result.is_err());
+    assert_eq!(host.actions(), ["salesforce:SETUP_STARTED", "salesforce:SETUP_FAILED"]);
+}
+
+#[test]
+fn trino_sets_up_a_connection_with_the_token_of_another_and_its_own_catalog() {
+    use dashql_core_runtime::trino::protocol::{TrinoAccessToken, TrinoChannel};
+    use dashql_core_runtime::trino::SharedTrinoChannel;
+    let mut channel = TrinoChannel::from_params(&trino_oauth_params());
+    channel.access_token = Some(TrinoAccessToken {
+        created_at: 0,
+        access_token: "token-1".into(),
+        token_type: "Bearer".into(),
+        refresh_token: None,
+        expires_at: None,
+        scope: None,
+    });
+    let first = SharedTrinoChannel::new(channel);
+    let host = Rc::new(FakeHost::default());
+    let mut params = trino_oauth_params();
+    params.insert("defaultCatalog".into(), json!("iceberg"));
+    params.insert("draftRows".into(), json!([]));
+    block_on(setup_trino_with_credentials(host.clone(), params, first.credentials().clone(), CancellationToken::new()))
+        .unwrap();
+    assert_eq!(host.actions(), ["trino:TRINO_CHANNEL_SETUP_STARTED", "trino:TRINO_CHANNEL_READY"]);
+    assert!(host.opened.borrow().is_empty());
+    assert!(host.params("trino:TRINO_CHANNEL_SETUP_STARTED").get("draftRows").is_none());
+    let ConnectionChannel::Trino(second) = host.ready_channel() else { panic!("a Trino channel") };
+    assert!(second.credentials().same(first.credentials()));
+    assert!(!second.same(&first));
+    assert_eq!(second.access_token().map(|token| token.access_token), Some("token-1".to_string()));
+    assert_eq!(second.channel().defaults.catalog.as_deref(), Some("iceberg"));
+    assert_eq!(first.channel().defaults.catalog, None);
 }

@@ -75,6 +75,17 @@ impl Connector for HyperConnector {
         }
     }
 
+    /// A server by its protocol, endpoint, TLS and headers. The embedded Hyper has nothing to authenticate, the Hyper
+    /// of a link authenticates with the token of its link.
+    fn authentication(&self, params: &JsonObject) -> Option<JsonObject> {
+        match HyperProtocol::of_params(Some(params)) {
+            HyperProtocol::V3Grpc | HyperProtocol::V3Http => {
+                Some(without(params, &["draftRows", "attachedDatabases", "queryParameters"]))
+            }
+            HyperProtocol::Wasm | HyperProtocol::V3HttpLink => None,
+        }
+    }
+
     /// The endpoint of a server, none for the embedded Hyper
     fn label_location(&self, params: &JsonObject) -> Option<String> {
         is_server(Some(params)).then(|| params.get("endpoint").and_then(Value::as_str).unwrap_or("").to_string())

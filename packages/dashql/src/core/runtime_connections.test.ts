@@ -425,6 +425,75 @@ describe('The connections of the runtime', () => {
         expect(platform.connected).toHaveLength(1);
         runtime.free();
     });
+
+    it('connects the connections of an authentication together and disconnects them together', async () => {
+        const platform = new TestPlatform();
+        const runtime = createRuntime(platform);
+        // The same Trino server as the same user, another catalog: the authentication of 'trino'
+        const created = runtime.dispatch('app', {
+            kind: 'createConnection',
+            value: { connectionId: 'iceberg', connectorType: dashql.ConnectorType.TRINO, setupParams: { endpoint: TRINO, defaultCatalog: 'iceberg' } },
+        });
+        expect(created).toMatchObject({ ok: true });
+        // Another server is another authentication
+        runtime.dispatch('app', {
+            kind: 'createConnection',
+            value: { connectionId: 'other', connectorType: dashql.ConnectorType.TRINO, setupParams: { endpoint: 'https://other.example.com' } },
+        });
+        const health = (id: string) => viewOf(runtime, 'connection', id)!.connectionHealth;
+        expect(await runtime.setupConnection('trino')).toMatchObject({ status: 'succeeded' });
+        await vi.waitFor(() => expect(health('iceberg')).toBe(dashql.ConnectionHealth.ONLINE));
+        expect(health('other')).toBe(dashql.ConnectionHealth.NOT_STARTED);
+        expect(health('main')).toBe(dashql.ConnectionHealth.NOT_STARTED);
+        // Each connection keeps its own catalog
+        expect(viewOf(runtime, 'connection', 'iceberg')!.params).toMatchObject({ trino: { defaultCatalog: 'iceberg' } });
+        // A disconnect closes every connection of the authentication
+        expect(runtime.dispatch({ connection: 'iceberg' }, { kind: 'resetConnection' })).toMatchObject({ ok: true });
+        expect(health('iceberg')).toBe(dashql.ConnectionHealth.NOT_STARTED);
+        expect(health('trino')).toBe(dashql.ConnectionHealth.NOT_STARTED);
+        runtime.free();
+    });
+
+    it('runs one OAuth flow for the connections of an authentication', async () => {
+        const platform = new TestPlatform();
+        const tokenUrl = 'https://idp.example.com/token';
+        const flows: string[] = [];
+        platform.platform.oauth = {
+            ...platform.platform.oauth,
+            pkce: async () => ({ value: 'challenge', verifier: 'verifier' }),
+            authorizeWithLoopback: async (_setupId, _flow, url) => {
+                flows.push(url);
+                return { code: 'code', state: new URL(url).searchParams.get('state') };
+            },
+        };
+        const tokenRequests: string[] = [];
+        const trino = platform.fetch;
+        platform.fetch = async request => {
+            if (request.url !== tokenUrl) return await trino(request);
+            tokenRequests.push(request.url);
+            const body = new TextEncoder().encode(JSON.stringify({ access_token: 'token', token_type: 'Bearer', expires_in: 3600 }));
+            return { status: 200, statusText: 'OK', headers: [], body };
+        };
+        const runtime = createRuntime(platform);
+        const oauth = { authType: 'AUTH_OAUTH', oauth: { authorizationUrl: 'https://idp.example.com/auth', tokenUrl, clientId: 'dashql' } };
+        for (const [connectionId, defaultCatalog] of [['lake', 'iceberg'], ['warehouse', 'hive']]) {
+            const outcome = runtime.dispatch('app', {
+                kind: 'createConnection',
+                value: { connectionId, connectorType: dashql.ConnectorType.TRINO, setupParams: { endpoint: TRINO, defaultCatalog, auth: oauth } },
+            });
+            expect(outcome).toMatchObject({ ok: true });
+        }
+        expect(await runtime.setupConnection('lake')).toMatchObject({ status: 'succeeded' });
+        await vi.waitFor(() => expect(viewOf(runtime, 'connection', 'warehouse')!.connectionHealth).toBe(dashql.ConnectionHealth.ONLINE));
+        // The login ran once, the second connection took its token
+        expect(flows).toHaveLength(1);
+        expect(tokenRequests).toHaveLength(1);
+        expect(JSON.parse(runtime.revealConnectionSecrets('warehouse').accessToken!)).toMatchObject({ accessToken: 'token' });
+        // A disconnect of one closes the login of both
+        runtime.dispatch({ connection: 'warehouse' }, { kind: 'resetConnection' });
+        expect(viewOf(runtime, 'connection', 'lake')!.connectionHealth).toBe(dashql.ConnectionHealth.NOT_STARTED);
+        runtime.free();
+    });
 });
 
 describe('The queries of the runtime', () => {

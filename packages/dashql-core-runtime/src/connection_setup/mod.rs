@@ -43,8 +43,11 @@ use crate::query::QueryMetadata;
 pub use health_check::check_health;
 pub use hyper::{setup_hyper, HyperChannelKind, HyperChannelRequest};
 pub use oauth::{OAuthCallback, OAuthEvents, OAuthHost};
-pub use salesforce::{authenticate_salesforce, login_step_name, setup_salesforce, SalesforceAuthentication};
-pub use trino::setup_trino;
+pub use salesforce::{
+    authenticate_salesforce, login_step_name, setup_salesforce, setup_salesforce_with_credentials,
+    SalesforceAuthentication,
+};
+pub use trino::{setup_trino, setup_trino_with_credentials};
 
 /// The target of the log messages of the setups
 pub const LOG_TARGET: &str = "connection_setup";

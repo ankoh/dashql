@@ -11,5 +11,5 @@ pub mod types;
 
 pub use api::{SalesforceError, SalesforceMetadataLoad};
 pub use auth::{OAuthFlowEvent, OAuthFlowInfo, OAuthRedirectData, OAuthState};
-pub use shared::SharedSalesforceChannel;
+pub use shared::{SalesforceCredentials, SharedSalesforceChannel};
 pub use types::*;

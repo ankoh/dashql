@@ -31,5 +31,5 @@ pub use protocol::{
     TrinoOAuthParams, TrinoQueryError, TrinoQueryResult, TrinoRequest, TrinoRetryPolicy, DEFAULT_TRINO_RETRY_POLICY,
     TARGET_RESULT_SIZE,
 };
-pub use shared::{refresh_outcome, SharedTrinoChannel, TokenCheck};
+pub use shared::{refresh_outcome, SharedTrinoChannel, TokenCheck, TrinoCredentials};
 pub use stream::{RequestId, StreamOutput, TimerId, TrinoQuery, TrinoQueryOptions};

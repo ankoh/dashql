@@ -24,7 +24,7 @@ use crate::salesforce::auth::{
     OAuthFlowEvent, OAuthState,
 };
 use crate::salesforce::{
-    SalesforceConnectionParams, SalesforceCoreUserInfo, SalesforceOAuthConfig, SalesforceTokens,
+    SalesforceConnectionParams, SalesforceCoreUserInfo, SalesforceCredentials, SalesforceOAuthConfig, SalesforceTokens,
     SharedSalesforceChannel,
 };
 
@@ -241,6 +241,43 @@ pub async fn setup_salesforce<H: SetupHost>(
     dispatch(SalesforceAction::ChannelSetupStarted);
     dispatch(SalesforceAction::ChannelReady(channel));
     Ok(SalesforceAuthentication { tokens, user_info })
+}
+
+/// Set up a Salesforce or Database.com connection with the credentials of a login that another connection of its
+/// authentication holds (docs/wip/connection_authentication.md): no OAuth flow, the tokens are refreshed if they expire
+/// soon and the connection takes a channel of its own with them. A failed refresh fails the setup, the login has to run
+/// again.
+pub async fn setup_salesforce_with_credentials<H: SetupHost>(
+    host: Rc<H>,
+    connector: ConnectorType,
+    params: JsonObject,
+    credentials: SalesforceCredentials,
+    cancellation: CancellationToken,
+) -> Result<(), SetupFailure> {
+    let dispatch = |action: SalesforceAction| host.dispatch(&ConnectionAction::Salesforce(action));
+    let fail = |message: String| {
+        dispatch(SalesforceAction::SetupFailed(DetailedError::new(message.clone())));
+        host.log(
+            LogLevel::Warn,
+            "Failed to reuse the Salesforce login",
+            &[("target", LOG_TARGET), ("error", &message)],
+        );
+        SetupFailure::failed(message)
+    };
+    dispatch(SalesforceAction::SetupStarted { params: params.clone() });
+    match cancellation.run(credentials.fresh(&host)).await {
+        None => {
+            dispatch(SalesforceAction::SetupCancelled(DetailedError::new(CANCELLED_MESSAGE)));
+            return Err(SetupFailure::cancelled());
+        }
+        Some(Err(message)) => return Err(fail(message)),
+        Some(Ok(())) => {}
+    }
+    let sf_params = SalesforceConnectionParams::from_object(&params);
+    let channel = SharedSalesforceChannel::with_credentials(connector, &sf_params, credentials).map_err(fail)?;
+    dispatch(SalesforceAction::ChannelSetupStarted);
+    dispatch(SalesforceAction::ChannelReady(channel));
+    Ok(())
 }
 
 /// The parameters of the authorization request and its state for the log: the state, the challenge and the login hint

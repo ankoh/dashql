@@ -7,6 +7,7 @@ use crate::catalog_loader::hyper::HyperCatalogUpdate;
 use crate::catalog_loader::salesforce::SalesforceCatalogUpdate;
 use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
 use crate::connections::connector::Connector;
+use crate::connections::sharing::without;
 use crate::connections::{
     object, CatalogNameDefaults, ConnectionDetails, ConnectorType, JsonObject, RelationName, Timestamp,
     HYPER_CLOUD_DEFAULT_DATABASE_NAME, SALESFORCE_CATALOG_DATABASE, SALESFORCE_CATALOG_SCHEMA,
@@ -65,6 +66,11 @@ impl Connector for SalesforceConnector {
             salesforce.insert("login".into(), json!(""));
         }
         salesforce
+    }
+
+    /// The org, the connected app and the login, without the Hyper Cloud database of Database.com
+    fn authentication(&self, params: &JsonObject) -> Option<JsonObject> {
+        Some(without(params, &["databaseName"]))
     }
 
     /// The login, none if it is empty

@@ -40,8 +40,9 @@ start with `packages/`.
 - Views: `design/narrow_layouts.md` (width classes, one UI from phones to desktops), `design/dataflow.md`,
   `design/trino_plan.md` (query profiles), `design/vegalite_crossfilter.md`, `design/examples.md` (demos),
   `design/ui_icons.md` (the SVG symbol atlas), `design/app_theme.md` (colors)
-- Connections: `design/oauth_salesforce.md`, `misc/setup_data_cloud.md`, `misc/salesforce_v3_http.md`,
-  `design/hyper_links.md`, `misc/setup_hyperd.md`
+- Connections: `wip/connection_authentication.md` (connections of one server and user share an authentication),
+  `design/oauth_salesforce.md`, `misc/setup_data_cloud.md`, `misc/salesforce_v3_http.md`, `design/hyper_links.md`,
+  `misc/setup_hyperd.md`
 - Agents: `design/agent_integration.md` (start here: the desktop app runs a harness per question, the agent calls the
   page with `dashql`), `design/agent_integration_tests.md`, `packages/dashql-cli/README.md` (the `dashql` commands)
 - hyperdb-edge: `wip/hyperdb_edge.md`, `wip/hyperdb_edge_stores.md`

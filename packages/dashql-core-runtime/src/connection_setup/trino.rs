@@ -10,14 +10,16 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use super::{OAuthCallback, OAuthEvents, OAuthHost, SetupFailure, SetupHost, LOG_TARGET};
-use crate::connections::{ConnectionAction, DetailedError, JsonObject, OAuthPkceChallenge, TrinoAction};
+use crate::connections::{
+    trino_session_defaults, ConnectionAction, DetailedError, JsonObject, OAuthPkceChallenge, TrinoAction,
+};
 use crate::executor::HostValue;
 use crate::host::{HostError, LogLevel};
 use crate::http::url::form_encode;
 use crate::http::{CancellationToken, FetchOutcome};
 use crate::salesforce::OAuthFlowEvent;
 use crate::trino::protocol::{read_token_response, token_request, TrinoAuthType, TrinoChannel, TrinoOAuthParams};
-use crate::trino::SharedTrinoChannel;
+use crate::trino::{SharedTrinoChannel, TrinoCredentials};
 
 /// The redirect of the OAuth flow if the connection doesn't configure one: the loopback server of the platform
 pub const DEFAULT_OAUTH_CALLBACK_URL: &str = "http://localhost:56512/Callback";
@@ -142,6 +144,27 @@ pub async fn setup_trino<H: SetupHost>(
     channel.access_token = Some(token);
     dispatch(TrinoAction::ChannelSetupStarted { params });
     dispatch(TrinoAction::ChannelReady(SharedTrinoChannel::new(channel)));
+    Ok(())
+}
+
+/// Set up a Trino connection with the credentials of a login that another connection of its authentication holds
+/// (docs/wip/connection_authentication.md): no OAuth flow, the connection takes a channel of its own with its catalog
+/// and schema. The queries refresh the shared token when it expires.
+pub async fn setup_trino_with_credentials<H: SetupHost>(
+    host: Rc<H>,
+    mut params: JsonObject,
+    credentials: TrinoCredentials,
+    cancellation: CancellationToken,
+) -> Result<(), SetupFailure> {
+    params.remove("draftRows");
+    let defaults = trino_session_defaults(&params);
+    let dispatch = |action: TrinoAction| host.dispatch(&ConnectionAction::Trino(action));
+    dispatch(TrinoAction::ChannelSetupStarted { params });
+    if cancellation.is_cancelled() {
+        dispatch(TrinoAction::ChannelSetupCancelled(DetailedError::new("The setup was aborted")));
+        return Err(cancelled(&*host));
+    }
+    dispatch(TrinoAction::ChannelReady(SharedTrinoChannel::with_credentials(credentials, defaults)));
     Ok(())
 }
 

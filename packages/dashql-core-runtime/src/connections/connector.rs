@@ -49,6 +49,12 @@ pub trait Connector: Sync {
     /// without the rows of a draft. The identity of the database (endpoints, instance URLs, consumer keys) stays.
     fn shared_params(&self, params: &JsonObject, with_login_hint: bool) -> JsonObject;
 
+    /// The params that authenticate a connection: where it connects and as whom, without its scope, what only shapes
+    /// its queries and its catalog (e.g. the databases that a Hyper connection attaches). Connections of equal
+    /// authentications share one, see `connections::authentication`. None for a connection that authenticates on its
+    /// own, e.g. the embedded Hyper.
+    fn authentication(&self, params: &JsonObject) -> Option<JsonObject>;
+
     /// The login hint of the params, e.g. the user that logs in, none if there is none
     fn login_hint(&self, _params: &JsonObject) -> Option<String> {
         None

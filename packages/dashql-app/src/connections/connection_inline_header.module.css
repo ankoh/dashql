@@ -94,3 +94,10 @@
     font-weight: 300;
     color: var(--color_fg_subtle);
 }
+
+/* The connections of the same authentication below the status */
+.shared_with {
+    padding: 0 20px 8px;
+    color: var(--color_fg_muted);
+    font-size: 0.8rem;
+}

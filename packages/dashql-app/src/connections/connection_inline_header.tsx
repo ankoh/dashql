@@ -14,6 +14,7 @@ import { SegmentedControl } from '@akohn/dashql-react/components/segmented_contr
 import { getConnectionHealthIndicator, getConnectionStatusText } from './connection_status.js';
 import { useLogger } from '../host/logger_provider.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from './connector_icon.js';
+import { useConnectionsOfAuthentication } from './connection_authentication.js';
 
 
 interface Props {
@@ -46,6 +47,8 @@ const PROTOCOL_LABELS: Record<connection.HyperProtocol, string> = {
 export function ConnectionInlineHeader(props: Props): React.ReactElement {
     const connectorIcon = useConnectorIcon();
     const logger = useLogger();
+    // The connections that share the login connect and disconnect with this one
+    const sharedWith = useConnectionsOfAuthentication(props.connection);
 
     // Get the action button.
     // Suppress the header button when no setup/cancel/reset handler is provided.
@@ -189,6 +192,17 @@ export function ConnectionInlineHeader(props: Props): React.ReactElement {
                     {connectButton}
                 </div>
             </div>
+            {sharedWith.length > 0 && (
+                <div className={style.shared_with} data-testid="connection-shared-authentication">
+                    Shares its login with {joinNames(sharedWith)}, they connect and disconnect together
+                </div>
+            )}
         </div>
     );
+}
+
+/// Names joined for a sentence: `a`, `a and b`, `a, b and c`
+function joinNames(names: string[]): string {
+    if (names.length <= 1) return names.join('');
+    return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }

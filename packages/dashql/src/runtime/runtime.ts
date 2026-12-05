@@ -485,6 +485,13 @@ export class Runtime {
         return this.live().connectionUsage(connectionId);
     }
 
+    /// The other connections of the authentication of a connection: the same server as the same user, they connect and
+    /// disconnect with it and share its login (docs/wip/connection_authentication.md). Empty for a connection that
+    /// authenticates on its own, e.g. the embedded Hyper.
+    connectionsOfAuthentication(connectionId: string): string[] {
+        return this.live().connectionsOfAuthentication(connectionId);
+    }
+
     // The setups
 
     /// Set up a connection with its connector: the channel of its params or of the params of the options, then the

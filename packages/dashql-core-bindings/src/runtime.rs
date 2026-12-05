@@ -554,8 +554,13 @@ impl Runtime {
                 ConnectionAction::RelationsTouched(names.into_iter().map(Into::into).collect())
             }
         };
+        // A disconnect closes the login of the authentication, so every connection of it
+        let reset = action == ConnectionAction::Reset;
         // The host logs a refused action
         let outcome = connections.apply(&connection_id, action, None);
+        if reset && outcome.is_ok() {
+            connections.reset_with(&connection_id);
+        }
         Ok(self.connection_outcome(outcome))
     }
 
@@ -1217,6 +1222,16 @@ impl Runtime {
             blocking_workbook_count: usage.blocking_workbooks as u32,
             deletable: usage.deletable,
         })
+    }
+
+    /// The other connections of the authentication of a connection, in the order of registration: they connect and
+    /// disconnect with it and share its login (docs/wip/connection_authentication.md). Empty for a connection that
+    /// authenticates on its own.
+    #[wasm_bindgen(js_name = connectionsOfAuthentication)]
+    pub fn connections_of_authentication(&self, connection_id: &str) -> Result<Vec<String>, JsError> {
+        let registry =
+            self.connections.registry.try_borrow().map_err(|_| JsError::new("the connections are in use"))?;
+        Ok(registry.authentication_siblings(connection_id))
     }
 
     /// Replace connections with a target connection in every workbook, e.g. to merge connections that describe the same

@@ -1,10 +1,11 @@
 //! The channel of a Salesforce connection, shared by every query that runs on the connection.
 //!
 //! The connection owns the channel from the moment its setup made it ready (`SalesforceAction::ChannelReady`): the HTTP
-//! API of the Hyper of Data Cloud and the tokens of the login, the core token and the Data Cloud token. The channel is
-//! the one owner of the tokens: the queries and the catalog loader read them from it. A Data
-//! Cloud token about to expire is refreshed once for all of them with the refresh token of the core login: the first
-//! caller starts the refresh in a task of its own that runs to its end, the others wait for its outcome.
+//! API of the Hyper of Data Cloud and the credentials of the login, the core token and the Data Cloud token. The
+//! credentials are the one owner of the tokens: the queries and the catalog loader read them through the channel, and
+//! the connections of one authentication share them (docs/wip/connection_authentication.md). A Data Cloud token about
+//! to expire is refreshed once for all of them with the refresh token of the core login: the first caller starts the
+//! refresh in a task of its own that runs to its end, the others wait for its outcome.
 
 use std::cell::RefCell;
 use std::fmt;
@@ -34,23 +35,6 @@ pub const READ_AFTER_WRITE_DATA_CONSISTENCY: &str = "read_after_write_data_consi
 /// The outcome of a refresh as the waiting callers see it, the message of a failure
 pub type RefreshOutcome = Result<(), String>;
 
-struct SharedState {
-    /// The HTTP API of the Hyper of Data Cloud
-    hyper: HyperHttpChannel,
-    /// The tokens of the login
-    tokens: SalesforceTokens,
-    /// The connected app that refreshes the core token
-    params: SalesforceConnectionParams,
-    /// The callers that wait for the refresh that runs, none if no refresh runs
-    refresh: Option<Vec<Sender<RefreshOutcome>>>,
-}
-
-/// The channel of a Salesforce connection. Clones refer to the same channel.
-#[derive(Clone)]
-pub struct SharedSalesforceChannel {
-    state: Rc<RefCell<SharedState>>,
-}
-
 /// What a caller does before it uses the tokens
 enum TokenCheck {
     /// The tokens are fresh, or they can't be refreshed
@@ -61,38 +45,38 @@ enum TokenCheck {
     Pending(Receiver<RefreshOutcome>),
 }
 
-impl SharedSalesforceChannel {
-    /// The channel of a connection with the tokens of its login: the Hyper of the Data Cloud tenant, the Hyper Cloud
-    /// database of a Database.com connection. Database.com reads its own writes: every query sets
-    /// `read_after_write_data_consistency`.
-    pub fn new(
-        connector: ConnectorType,
-        params: &SalesforceConnectionParams,
-        tokens: SalesforceTokens,
-    ) -> Result<Self, String> {
-        let context = if connector == ConnectorType::Dbcom {
-            let attached_databases = vec![params.hyper_cloud_database()];
-            let mut query_parameters = serde_json::Map::new();
-            query_parameters.insert(READ_AFTER_WRITE_DATA_CONSISTENCY.to_string(), Value::String("on".to_string()));
-            HyperChannelContext { attached_databases, query_parameters, ..Default::default() }
-        } else {
-            HyperChannelContext::default()
-        };
-        let mut endpoint = serde_json::Map::new();
-        endpoint.insert("endpoint".to_string(), Value::String(tokens.data_cloud.instance_url.clone()));
-        let hyper = HyperHttpChannel::connect(&endpoint, context, None).map_err(|error| error.message())?;
-        let state = SharedState { hyper, tokens, params: params.clone(), refresh: None };
-        Ok(Self { state: Rc::new(RefCell::new(state)) })
-    }
+struct CredentialsState {
+    /// The tokens of the login
+    tokens: SalesforceTokens,
+    /// The connected app that refreshes the core token
+    params: SalesforceConnectionParams,
+    /// The callers that wait for the refresh that runs, none if no refresh runs
+    refresh: Option<Vec<Sender<RefreshOutcome>>>,
+}
 
-    /// The HTTP API of the Hyper of Data Cloud
-    pub fn hyper(&self) -> HyperHttpChannel {
-        self.state.borrow().hyper.clone()
+/// The credentials of a Salesforce login: the tokens and the connected app that refreshes them. The channels of the
+/// connections of one authentication hold the same credentials (docs/wip/connection_authentication.md), a refresh runs
+/// once for all of them. Clones refer to the same credentials.
+#[derive(Clone)]
+pub struct SalesforceCredentials {
+    state: Rc<RefCell<CredentialsState>>,
+}
+
+impl SalesforceCredentials {
+    /// The credentials of a login with its tokens
+    pub fn new(params: &SalesforceConnectionParams, tokens: SalesforceTokens) -> Self {
+        let state = CredentialsState { tokens, params: params.clone(), refresh: None };
+        Self { state: Rc::new(RefCell::new(state)) }
     }
 
     /// The tokens as they are now
     pub fn tokens(&self) -> SalesforceTokens {
         self.state.borrow().tokens.clone()
+    }
+
+    /// The params of the connected app of the login
+    pub fn params(&self) -> SalesforceConnectionParams {
+        self.state.borrow().params.clone()
     }
 
     /// The headers of every request to the Hyper of Data Cloud: the tenant as the audience and the Data Cloud JWT
@@ -139,14 +123,14 @@ impl SharedSalesforceChannel {
             TokenCheck::Fresh => return Ok(()),
             TokenCheck::Pending(refreshed) => refreshed,
             TokenCheck::Started { core, refreshed } => {
-                let channel = self.clone();
+                let credentials = self.clone();
                 let task_host = host.clone();
                 host.spawn(Box::pin(async move {
                     let outcome =
-                        timeout(&*task_host, TOKEN_REFRESH_TIMEOUT_MS, channel.refresh(&task_host, core)).await;
+                        timeout(&*task_host, TOKEN_REFRESH_TIMEOUT_MS, credentials.refresh(&task_host, core)).await;
                     let outcome =
                         outcome.unwrap_or_else(|| Err("The refresh of the Salesforce tokens timed out".to_string()));
-                    channel.finish(outcome);
+                    credentials.finish(outcome);
                 }));
                 refreshed
             }
@@ -162,7 +146,7 @@ impl SharedSalesforceChannel {
         host: &Rc<H>,
         core: SalesforceCoreAccessToken,
     ) -> Result<SalesforceTokens, String> {
-        let params = self.state.borrow().params.clone();
+        let params = self.params();
         let request = core_refresh_request(&params, &core);
         let response = host
             .fetch(request.clone(), &CancellationToken::new())
@@ -196,14 +180,87 @@ impl SharedSalesforceChannel {
         }
     }
 
-    /// The params of the connected app of the login
-    pub fn params(&self) -> SalesforceConnectionParams {
-        self.state.borrow().params.clone()
+    /// Do two values refer to the same credentials?
+    pub fn same(&self, other: &SalesforceCredentials) -> bool {
+        Rc::ptr_eq(&self.state, &other.state)
+    }
+}
+
+/// The channel of a Salesforce connection: the Hyper of Data Cloud with the scope of the connection, and the
+/// credentials of its login. Clones refer to the same channel.
+#[derive(Clone)]
+pub struct SharedSalesforceChannel {
+    /// The HTTP API of the Hyper of Data Cloud, with the databases that the connection attaches
+    hyper: HyperHttpChannel,
+    /// The credentials of the login, shared with the connections of the same authentication
+    credentials: SalesforceCredentials,
+}
+
+impl SharedSalesforceChannel {
+    /// The channel of a connection with the tokens of a login of its own, see `with_credentials`
+    pub fn new(
+        connector: ConnectorType,
+        params: &SalesforceConnectionParams,
+        tokens: SalesforceTokens,
+    ) -> Result<Self, String> {
+        Self::with_credentials(connector, params, SalesforceCredentials::new(params, tokens))
     }
 
-    /// Do two values refer to the same channel?
+    /// The channel of a connection with the credentials of a login: the Hyper of the Data Cloud tenant, the Hyper Cloud
+    /// database of a Database.com connection. Database.com reads its own writes: every query sets
+    /// `read_after_write_data_consistency`.
+    pub fn with_credentials(
+        connector: ConnectorType,
+        params: &SalesforceConnectionParams,
+        credentials: SalesforceCredentials,
+    ) -> Result<Self, String> {
+        let context = if connector == ConnectorType::Dbcom {
+            let attached_databases = vec![params.hyper_cloud_database()];
+            let mut query_parameters = serde_json::Map::new();
+            query_parameters.insert(READ_AFTER_WRITE_DATA_CONSISTENCY.to_string(), Value::String("on".to_string()));
+            HyperChannelContext { attached_databases, query_parameters, ..Default::default() }
+        } else {
+            HyperChannelContext::default()
+        };
+        let mut endpoint = serde_json::Map::new();
+        endpoint.insert("endpoint".to_string(), Value::String(credentials.tokens().data_cloud.instance_url));
+        let hyper = HyperHttpChannel::connect(&endpoint, context, None).map_err(|error| error.message())?;
+        Ok(Self { hyper, credentials })
+    }
+
+    /// The HTTP API of the Hyper of Data Cloud
+    pub fn hyper(&self) -> HyperHttpChannel {
+        self.hyper.clone()
+    }
+
+    /// The credentials of the login
+    pub fn credentials(&self) -> &SalesforceCredentials {
+        &self.credentials
+    }
+
+    /// The tokens as they are now
+    pub fn tokens(&self) -> SalesforceTokens {
+        self.credentials.tokens()
+    }
+
+    /// The headers of every request to the Hyper of Data Cloud, see `SalesforceCredentials::auth`
+    pub fn auth(&self) -> Headers {
+        self.credentials.auth()
+    }
+
+    /// Make sure that the tokens are fresh before a caller uses them, see `SalesforceCredentials::fresh`
+    pub async fn fresh<H: HttpHost>(&self, host: &Rc<H>) -> RefreshOutcome {
+        self.credentials.fresh(host).await
+    }
+
+    /// The params of the connected app of the login
+    pub fn params(&self) -> SalesforceConnectionParams {
+        self.credentials.params()
+    }
+
+    /// Do two values refer to the same channel: the same credentials and the same Hyper?
     pub fn same(&self, other: &SharedSalesforceChannel) -> bool {
-        Rc::ptr_eq(&self.state, &other.state)
+        self.credentials.same(&other.credentials) && self.hyper == other.hyper
     }
 }
 
@@ -231,8 +288,12 @@ impl PartialEq for SharedSalesforceChannel {
 /// Names the endpoint only, never the tokens
 impl fmt::Debug for SharedSalesforceChannel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let endpoint =
-            self.state.try_borrow().map(|state| state.tokens.data_cloud.instance_url.clone()).unwrap_or_default();
+        let endpoint = self
+            .credentials
+            .state
+            .try_borrow()
+            .map(|state| state.tokens.data_cloud.instance_url.clone())
+            .unwrap_or_default();
         f.debug_struct("SharedSalesforceChannel").field("endpoint", &endpoint).finish()
     }
 }

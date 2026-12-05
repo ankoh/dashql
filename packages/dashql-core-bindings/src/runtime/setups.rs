@@ -15,10 +15,11 @@ use std::future::Future;
 use std::rc::{Rc, Weak};
 
 use dashql_core_runtime::connection_setup::{
-    authenticate_salesforce, check_health, login_step_name, setup_hyper, setup_salesforce, setup_trino,
-    HyperChannelKind, HyperChannelRequest, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult, SetupFailure, SetupHost,
-    LOG_TARGET,
+    authenticate_salesforce, check_health, login_step_name, setup_hyper, setup_salesforce,
+    setup_salesforce_with_credentials, setup_trino, setup_trino_with_credentials, HyperChannelKind,
+    HyperChannelRequest, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult, SetupFailure, SetupHost, LOG_TARGET,
 };
+use dashql_core_runtime::connections::authentication::SharedCredentials;
 use dashql_core_runtime::connections::open_setup::OpenSetup;
 use dashql_core_runtime::connections::{
     ChannelId, ConnectionAction, ConnectionHealth, ConnectorType, DetailedError, HyperAction, JsonObject,
@@ -476,11 +477,25 @@ impl Connections {
         })
     }
 
-    /// Set up a connection with its connector and check its health, see `Runtime.setupConnection`
+    /// Set up a connection with its connector and check its health, see `Runtime.setupConnection`. The connections of
+    /// its authentication connect with it (docs/wip/connection_authentication.md).
     pub(crate) fn setup(
         self: &Rc<Self>,
         connection_id: String,
         options: SetupOptions,
+    ) -> impl Future<Output = SetupOutcome> + 'static {
+        self.setup_of(connection_id, options, false)
+    }
+
+    /// Set up a connection. A connection of an authentication whose login another connection holds takes its
+    /// credentials, no OAuth flow runs. Credentials that no longer refresh run the login again, unless the setup is the
+    /// one of a connection that connects with another (`with_other`): it fails then. A setup that succeeded sets up the
+    /// other connections of the authentication that are neither online nor setting up.
+    fn setup_of(
+        self: &Rc<Self>,
+        connection_id: String,
+        options: SetupOptions,
+        with_other: bool,
     ) -> impl Future<Output = SetupOutcome> + 'static {
         let prepared = (|| -> Result<(ConnectorType, JsonObject, Option<JsonObject>), String> {
             let registry = self.registry.borrow();
@@ -505,22 +520,49 @@ impl Connections {
             let host = self.setup_host(&connection_id, Some(connection_id.clone()), kept, None);
             (connector, params, number, token, host)
         });
+        let force_relogin = options.force_relogin.unwrap_or(false);
+        // The credentials of the login of the authentication, unless the user logs in again
+        let credentials = if force_relogin { None } else { self.registry.borrow().shared_credentials(&connection_id) };
         let connections = self.clone();
         async move {
             let (connector, params, number, token, host) = match started {
                 Ok(started) => started,
                 Err(message) => return SetupOutcome::of(SetupFailure::failed(message)),
             };
-            let force_relogin = options.force_relogin.unwrap_or(false);
+            let oauth_redirect = options.oauth_redirect.clone();
             let config = SalesforceOAuthConfig { oauth_redirect: options.oauth_redirect.unwrap_or_default() };
-            let ready = match connector {
-                ConnectorType::Hyper => setup_hyper(host.clone(), params, token.clone()).await,
-                ConnectorType::Trino => setup_trino(host.clone(), params, force_relogin, token.clone()).await,
-                ConnectorType::SalesforceDataCloud | ConnectorType::Dbcom => {
-                    setup_salesforce(host.clone(), connector, params, config, force_relogin, token.clone())
-                        .await
-                        .map(|_| ())
+            let shared = match (connector, credentials) {
+                (ConnectorType::Trino, Some(SharedCredentials::Trino(credentials))) => {
+                    Some(setup_trino_with_credentials(host.clone(), params.clone(), credentials, token.clone()).await)
                 }
+                (
+                    ConnectorType::SalesforceDataCloud | ConnectorType::Dbcom,
+                    Some(SharedCredentials::Salesforce(credentials)),
+                ) => Some(
+                    setup_salesforce_with_credentials(
+                        host.clone(),
+                        connector,
+                        params.clone(),
+                        credentials,
+                        token.clone(),
+                    )
+                    .await,
+                ),
+                _ => None,
+            };
+            let ready = match shared {
+                Some(Ok(())) => Ok(()),
+                Some(Err(failure)) if failure.cancelled || with_other => Err(failure),
+                // The login runs again: the shared credentials no longer refresh, or there are none
+                Some(Err(_)) | None => match connector {
+                    ConnectorType::Hyper => setup_hyper(host.clone(), params, token.clone()).await,
+                    ConnectorType::Trino => setup_trino(host.clone(), params, force_relogin, token.clone()).await,
+                    ConnectorType::SalesforceDataCloud | ConnectorType::Dbcom => {
+                        setup_salesforce(host.clone(), connector, params, config, force_relogin, token.clone())
+                            .await
+                            .map(|_| ())
+                    }
+                },
             };
             // A channel that is ready but not online yet answers a probe first
             let outcome = match ready {
@@ -536,8 +578,58 @@ impl Connections {
             };
             connections.end_setup(&connection_id, number);
             match outcome {
-                Ok(()) => SetupOutcome::succeeded(None),
+                Ok(()) => {
+                    if !with_other {
+                        connections.set_up_with(&connection_id, oauth_redirect);
+                    }
+                    SetupOutcome::succeeded(None)
+                }
                 Err(failure) => SetupOutcome::of(failure),
+            }
+        }
+    }
+
+    /// Set up the other connections of the authentication of a connection that came online, those that are neither
+    /// online nor setting up. They take its credentials, a failure is in their view and in the log.
+    fn set_up_with(self: &Rc<Self>, connection_id: &str, oauth_redirect: Option<String>) {
+        let siblings = self.registry.borrow().authentication_siblings(connection_id);
+        for sibling in siblings {
+            let health = self.health_of(&sibling);
+            if health == Some(ConnectionHealth::Online)
+                || health == Some(ConnectionHealth::Connecting)
+                || self.setup_running(&sibling)
+            {
+                continue;
+            }
+            let options = SetupOptions { oauth_redirect: oauth_redirect.clone(), ..Default::default() };
+            let setup = self.setup_of(sibling.clone(), options, true);
+            let connections = Rc::downgrade(self);
+            let connection_id = connection_id.to_string();
+            self.platform.spawn(Box::pin(async move {
+                let outcome = setup.await;
+                if let (Some(connections), "failed") = (connections.upgrade(), outcome.status) {
+                    let error = outcome.message.unwrap_or_default();
+                    connections.log(
+                        LogLevel::Warn,
+                        "The setup of a connection of the same authentication failed",
+                        &[("connectionId", &sibling), ("with", &connection_id), ("error", &error)],
+                    );
+                }
+            }));
+        }
+    }
+
+    /// Disconnect the other connections of the authentication of a connection that was disconnected: they share its
+    /// login. The connections that are not connected keep their state.
+    pub(crate) fn reset_with(self: &Rc<Self>, connection_id: &str) {
+        let siblings = self.registry.borrow().authentication_siblings(connection_id);
+        for sibling in siblings {
+            let health = self.health_of(&sibling);
+            if health != Some(ConnectionHealth::Online) && health != Some(ConnectionHealth::Connecting) {
+                continue;
+            }
+            if let Err(error) = self.apply(&sibling, ConnectionAction::Reset, None) {
+                self.log(LogLevel::Warn, error.what(), &[("connectionId", &sibling)]);
             }
         }
     }
