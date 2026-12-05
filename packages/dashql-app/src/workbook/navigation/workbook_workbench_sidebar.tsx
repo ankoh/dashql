@@ -50,7 +50,6 @@ import { CloudsFolder } from '../../cloud/cloud_sidebar.js';
 import { useClouds } from '../../cloud/cloud_state.js';
 import { useCloudWorkbooks } from '../../cloud/cloud_workbooks.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
-import { VerticalSplit } from '@akohn/dashql-react/components/vertical_split';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
 import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.js';
@@ -84,7 +83,6 @@ import { useAppFlavor } from '../../config/flavor_provider.js';
 import { WorkbookURLShareOverlay } from '../persistence/workbook_url_share_overlay.js';
 import { WorkbookFileSaveOverlay } from '../persistence/workbook_file_save_overlay.js';
 import * as styles from './workbook_workbench_sidebar.module.css';
-import { WorkbookConnectionsSection } from './workbook_connections_section.js';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
 import { useDashQLCoreSetup } from '../../host/core_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
@@ -115,11 +113,6 @@ const VERTICAL_DRAG: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 /// The local workbooks are a folder of their own next to the folder of the clouds
 const LOCAL_WORKBOOK_DEPTH = 1;
-
-/// The slim bar between the workbooks and the connections
-const SECTION_SEPARATOR_SIZE = 7;
-/// The header and about two rows stay visible in a section
-const SECTION_MIN_SIZE = 96;
 
 /// The drop target is the row under the pointer, the keyboard picks the closest row
 const WORKBOOK_LIST_COLLISIONS: CollisionDetection = args => {
@@ -878,11 +871,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const workbookListRef = React.useRef<HTMLUListElement>(null);
     const getWorkbookScrollElement = React.useCallback(() => workbookListRef.current, []);
 
-    const openConnectionOverview = React.useCallback((connectionId: string) => {
-        onOpenOverview?.(connectionId);
-        closeAfterSelection?.();
-    }, [onOpenOverview, closeAfterSelection]);
-
     // A preview that was selected below its cloud replaces an open overview
     const openedFromCloud = React.useCallback(() => {
         onOpenOverview?.(null);
@@ -896,151 +884,135 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
 
     return (
         <nav className={styles.workbench} aria-label="Workbook workbench" data-electron-drag-region>
-            <VerticalSplit
-                className={styles.section_split}
-                separatorClassName={styles.section_separator}
-                separatorSize={SECTION_SEPARATOR_SIZE}
-                defaultRatio={0.42}
-                minFirstSize={SECTION_MIN_SIZE}
-                minSecondSize={SECTION_MIN_SIZE}
-                separatorLabel="Resize workbooks and connections"
-                first={(
-                    <section className={styles.section} aria-labelledby="workbench-workbooks-heading">
-                        <header className={styles.section_header}>
-                            <div className={styles.section_title}>
-                                <h2 id="workbench-workbooks-heading" className={styles.section_heading}>Workbooks</h2>
-                            </div>
-                            <div className={styles.section_actions}>
-                                {storageReader.workbookFolders != null && (
-                                    <>
-                                        <IconButton
-                                            ref={folderButtonRef}
-                                            size={ButtonSize.Small}
-                                            variant={ButtonVariant.Invisible}
-                                            aria-label="Open workbook folder"
-                                            onClick={openWorkbookFolder}
-                                        >
-                                            <UploadIcon size={14} />
-                                        </IconButton>
-                                        {globalThis.dashqlHost?.openDirectory === undefined && (
-                                            <input
-                                                ref={folderInputRef}
-                                                className={styles.folder_input}
-                                                type="file"
-                                                multiple
-                                                {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-                                                tabIndex={-1}
-                                                aria-hidden="true"
-                                                onChange={openBrowserWorkbookFolder}
-                                            />
-                                        )}
-                                    </>
-                                )}
-                                {storageReader.workbookFolders != null && (
-                                    <IconButton
-                                        data-testid="create-folder"
-                                        size={ButtonSize.Small}
-                                        variant={ButtonVariant.Invisible}
-                                        aria-label="Create folder"
-                                        onClick={() => createFolder([])}
-                                    ><FileDirectoryPlusIcon size={14} /></IconButton>
-                                )}
+            <section className={styles.section} aria-labelledby="workbench-workbooks-heading">
+                <header className={styles.section_header}>
+                    <div className={styles.section_title}>
+                        <h2 id="workbench-workbooks-heading" className={styles.section_heading}>Workbooks</h2>
+                    </div>
+                    <div className={styles.section_actions}>
+                        {storageReader.workbookFolders != null && (
+                            <>
                                 <IconButton
-                                    ref={createButtonRef}
-                                    data-testid="create-workbook"
+                                    ref={folderButtonRef}
                                     size={ButtonSize.Small}
                                     variant={ButtonVariant.Invisible}
-                                    aria-label="Create workbook"
-                                    disabled={ephemeralWorkbookSelected}
-                                    onClick={openGreeter}
-                                ><StackPlusIcon size={14} /></IconButton>
-                            </div>
-                        </header>
-                        <div className={styles.scroll_shadow_container}>
-                            <DndContext
-                                sensors={dndSensors}
-                                collisionDetection={WORKBOOK_LIST_COLLISIONS}
-                                modifiers={[VERTICAL_DRAG]}
-                                onDragMove={showDrop}
-                                onDragEnd={dropRow}
-                                onDragCancel={endDrag}
-                            >
-                                <SortableContext items={localExpanded ? rows.map(row => row.id) : []} strategy={KEEP_ROWS_IN_PLACE}>
-                                    <ul ref={workbookListRef} className={styles.workbook_list} aria-label="Workbooks" data-electron-drag-region="false">
-                                        {/* The clouds, a folder above the local workbooks */}
-                                        <CloudsFolder
-                                            openCloudId={props.openCloudId ?? null}
-                                            currentWorkbookId={overviewShown ? null : props.workbookScripts.workbookId}
-                                            onOpenCloud={openCloud}
-                                            onOpened={openedFromCloud}
-                                        />
-                                        <LocalWorkbookFolderRow
-                                            expanded={localExpanded}
-                                            onToggle={() => setLocalExpanded(value => !value)}
-                                        />
-                                        {localExpanded && rows.map(row => row.kind === 'folder' ? (
-                                            <WorkbookFolderRow
-                                                key={row.id}
-                                                rowId={row.id}
-                                                folder={row.folder}
-                                                depth={row.depth + LOCAL_WORKBOOK_DEPTH}
-                                                expanded={row.expanded}
-                                                renaming={renamingFolder === folderPathKey(row.folder.path)}
-                                                onToggle={() => toggleFolder(row.folder)}
-                                                onStartRename={() => setRenamingFolder(folderPathKey(row.folder.path))}
-                                                onRename={name => renameFolder(row.folder, name)}
-                                                onCancelRename={() => setRenamingFolder(null)}
-                                                onNewWorkbook={() => createWorkbookInFolder(row.folder.path)}
-                                                onMoveToTopLevel={row.depth === 0 ? null : () => changeWorkbookTree('move the folder', folders => folders.moveFolder(row.folder.path, []))}
-                                                onDelete={() => deleteFolder(row.folder)}
-                                                dropTarget={drop?.targetId === row.id}
-                                            />
-                                        ) : (
-                                            <WorkbookRow
-                                                key={row.id}
-                                                item={row.item}
-                                                depth={row.depth + LOCAL_WORKBOOK_DEPTH}
-                                                // An open connection overview replaces the workbook
-                                                selected={!overviewShown && row.item.workbookId === props.workbookScripts.workbookId}
-                                                onOpen={() => openWorkbook(row.item)}
-                                                onDuplicate={() => { void duplicateWorkbook(row.item); }}
-                                                onDelete={() => { void deleteWorkbook(row.item); }}
-                                                dropPosition={drop?.targetId === row.id && drop.position !== 'into' ? drop.position : null}
-                                                expanded={expandedWorkbook === row.item.workbookId}
-                                                onToggle={() => toggleWorkbook(row.item.workbookId)}
-                                                onOpenScript={fileName => openScript(row.item, fileName)}
-                                            />
-                                        ))}
-                                        {localExpanded && invalidItems.map(item => (
-                                            <InvalidWorkbookRow
-                                                key={item.workbookId}
-                                                item={item}
-                                                depth={LOCAL_WORKBOOK_DEPTH}
-                                                onDelete={() => { void deleteInvalidWorkbook(item.workbookId); }}
-                                            />
-                                        ))}
-                                        {localExpanded && ephemeralWorkbook != null && (
-                                            <EphemeralWorkbookRow selected={ephemeralWorkbookSelected} depth={LOCAL_WORKBOOK_DEPTH} onOpen={openGreeter} />
-                                        )}
-                                        {storageReader.workbookFolders != null && (
-                                            <TopLevelDropZone targeted={drop?.targetId === TOP_LEVEL_DROP_ID} depth={LOCAL_WORKBOOK_DEPTH} />
-                                        )}
-                                    </ul>
-                                </SortableContext>
-                            </DndContext>
-                            <VerticalScrollShadows
-                                getScrollElement={getWorkbookScrollElement}
-                                refreshKey={`${rows.length}:${invalidItems.length}`}
-                            />
-                        </div>
-                    </section>
-                )}
-                second={<WorkbookConnectionsSection
-                    workbookScripts={props.workbookScripts}
-                    openOverviewId={props.openOverviewId ?? null}
-                    onOpenOverview={openConnectionOverview}
-                />}
-            />
+                                    aria-label="Open workbook folder"
+                                    onClick={openWorkbookFolder}
+                                >
+                                    <UploadIcon size={14} />
+                                </IconButton>
+                                {globalThis.dashqlHost?.openDirectory === undefined && (
+                                    <input
+                                        ref={folderInputRef}
+                                        className={styles.folder_input}
+                                        type="file"
+                                        multiple
+                                        {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+                                        tabIndex={-1}
+                                        aria-hidden="true"
+                                        onChange={openBrowserWorkbookFolder}
+                                    />
+                                )}
+                            </>
+                        )}
+                        {storageReader.workbookFolders != null && (
+                            <IconButton
+                                data-testid="create-folder"
+                                size={ButtonSize.Small}
+                                variant={ButtonVariant.Invisible}
+                                aria-label="Create folder"
+                                onClick={() => createFolder([])}
+                            ><FileDirectoryPlusIcon size={14} /></IconButton>
+                        )}
+                        <IconButton
+                            ref={createButtonRef}
+                            data-testid="create-workbook"
+                            size={ButtonSize.Small}
+                            variant={ButtonVariant.Invisible}
+                            aria-label="Create workbook"
+                            disabled={ephemeralWorkbookSelected}
+                            onClick={openGreeter}
+                        ><StackPlusIcon size={14} /></IconButton>
+                    </div>
+                </header>
+                <div className={styles.scroll_shadow_container}>
+                    <DndContext
+                        sensors={dndSensors}
+                        collisionDetection={WORKBOOK_LIST_COLLISIONS}
+                        modifiers={[VERTICAL_DRAG]}
+                        onDragMove={showDrop}
+                        onDragEnd={dropRow}
+                        onDragCancel={endDrag}
+                    >
+                        <SortableContext items={localExpanded ? rows.map(row => row.id) : []} strategy={KEEP_ROWS_IN_PLACE}>
+                            <ul ref={workbookListRef} className={styles.workbook_list} aria-label="Workbooks" data-electron-drag-region="false">
+                                {/* The clouds, a folder above the local workbooks */}
+                                <CloudsFolder
+                                    openCloudId={props.openCloudId ?? null}
+                                    currentWorkbookId={overviewShown ? null : props.workbookScripts.workbookId}
+                                    onOpenCloud={openCloud}
+                                    onOpened={openedFromCloud}
+                                />
+                                <LocalWorkbookFolderRow
+                                    expanded={localExpanded}
+                                    onToggle={() => setLocalExpanded(value => !value)}
+                                />
+                                {localExpanded && rows.map(row => row.kind === 'folder' ? (
+                                    <WorkbookFolderRow
+                                        key={row.id}
+                                        rowId={row.id}
+                                        folder={row.folder}
+                                        depth={row.depth + LOCAL_WORKBOOK_DEPTH}
+                                        expanded={row.expanded}
+                                        renaming={renamingFolder === folderPathKey(row.folder.path)}
+                                        onToggle={() => toggleFolder(row.folder)}
+                                        onStartRename={() => setRenamingFolder(folderPathKey(row.folder.path))}
+                                        onRename={name => renameFolder(row.folder, name)}
+                                        onCancelRename={() => setRenamingFolder(null)}
+                                        onNewWorkbook={() => createWorkbookInFolder(row.folder.path)}
+                                        onMoveToTopLevel={row.depth === 0 ? null : () => changeWorkbookTree('move the folder', folders => folders.moveFolder(row.folder.path, []))}
+                                        onDelete={() => deleteFolder(row.folder)}
+                                        dropTarget={drop?.targetId === row.id}
+                                    />
+                                ) : (
+                                    <WorkbookRow
+                                        key={row.id}
+                                        item={row.item}
+                                        depth={row.depth + LOCAL_WORKBOOK_DEPTH}
+                                        // An open connection overview replaces the workbook
+                                        selected={!overviewShown && row.item.workbookId === props.workbookScripts.workbookId}
+                                        onOpen={() => openWorkbook(row.item)}
+                                        onDuplicate={() => { void duplicateWorkbook(row.item); }}
+                                        onDelete={() => { void deleteWorkbook(row.item); }}
+                                        dropPosition={drop?.targetId === row.id && drop.position !== 'into' ? drop.position : null}
+                                        expanded={expandedWorkbook === row.item.workbookId}
+                                        onToggle={() => toggleWorkbook(row.item.workbookId)}
+                                        onOpenScript={fileName => openScript(row.item, fileName)}
+                                    />
+                                ))}
+                                {localExpanded && invalidItems.map(item => (
+                                    <InvalidWorkbookRow
+                                        key={item.workbookId}
+                                        item={item}
+                                        depth={LOCAL_WORKBOOK_DEPTH}
+                                        onDelete={() => { void deleteInvalidWorkbook(item.workbookId); }}
+                                    />
+                                ))}
+                                {localExpanded && ephemeralWorkbook != null && (
+                                    <EphemeralWorkbookRow selected={ephemeralWorkbookSelected} depth={LOCAL_WORKBOOK_DEPTH} onOpen={openGreeter} />
+                                )}
+                                {storageReader.workbookFolders != null && (
+                                    <TopLevelDropZone targeted={drop?.targetId === TOP_LEVEL_DROP_ID} depth={LOCAL_WORKBOOK_DEPTH} />
+                                )}
+                            </ul>
+                        </SortableContext>
+                    </DndContext>
+                    <VerticalScrollShadows
+                        getScrollElement={getWorkbookScrollElement}
+                        refreshKey={`${rows.length}:${invalidItems.length}`}
+                    />
+                </div>
+            </section>
         </nav>
     );
 });

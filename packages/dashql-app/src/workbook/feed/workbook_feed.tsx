@@ -44,6 +44,7 @@ import { reorderFeedEntries } from './workbook_feed_drag.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { insertTableParameter, WorkbookAttachments } from './workbook_attachments.js';
 import { WorkbookInputStrip } from '../inputs/workbook_input_strip.js';
+import { WorkbookConnectionStrip } from '../connections/workbook_connection_strip.js';
 import { StageLabel } from '../stage_section.js';
 import { WorkbookInputOverlay, type WorkbookInputOverlayTarget } from '../inputs/workbook_input_overlay.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
@@ -578,10 +579,11 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     // The sortable items keep their identity with the entries, every row reads them
     const sortableIds = React.useMemo(() => entries.map(entry => entry.scriptId), [entries]);
 
-    // The head of the feed, the attachments and the parameters: above the greeting on the landing view, otherwise above
-    // the first script, where they scroll away with the scripts
+    // The head of the feed, the connections, the attachments and the parameters: above the greeting on the landing view,
+    // otherwise above the first script, where they scroll away with the scripts
     const feedHead = (scriptsLabel: boolean) => (
         <>
+            <WorkbookConnectionStrip workbookId={workbookId} />
             {attachmentsVisible && (
                 <WorkbookAttachments workbookScripts={props.workbookScripts} connection={props.conn}
                     draftRenameRef={draftRenameRef} onMention={handleMentionAttachment} error={attachmentError} />

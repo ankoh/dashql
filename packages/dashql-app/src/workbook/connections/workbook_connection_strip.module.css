@@ -1,0 +1,105 @@
+/* The connections of a workbook, a small card each, in a row that wraps like the filters of the parameters */
+.rows {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A connection: the button with the logo, the name and the health at the right, then its overview. As high as a
+   filter of the parameters. */
+.row {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 2px 0 0;
+    border: 1px solid var(--color_border);
+    border-radius: var(--border_radius);
+    background-color: var(--color_bg_card);
+}
+
+.row:hover {
+    border-color: var(--color_border_strong);
+}
+
+.main {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 26px;
+    padding: 0 6px 0 8px;
+    border: none;
+    border-radius: var(--border_radius);
+    background: none;
+    color: var(--color_fg);
+    font-family: var(--font_family);
+    font-size: var(--font_size_caption);
+    text-align: left;
+    cursor: pointer;
+}
+
+.main:focus-visible {
+    outline: 2px solid var(--color_focus);
+    outline-offset: -2px;
+}
+
+/* The logo of the connector, as in the rows of the connection tree */
+.logo {
+    flex: none;
+}
+
+/* The health at the right of the name: a dot, a spinner while connecting, a lock in a preview */
+.health {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: var(--color_fg_muted);
+}
+
+.name {
+    overflow: hidden;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.overview {
+    flex: none;
+}
+
+/* A connection of a preview that it doesn't run on: the logo is greyed, a lock replaces the health dot */
+.row[data-locked] .main {
+    cursor: default;
+}
+
+.row[data-locked] .logo {
+    opacity: 0.45;
+    filter: grayscale(1);
+}
+
+.row[data-attention] {
+    animation: connection_attention 450ms ease-in-out 2;
+}
+
+@keyframes connection_attention {
+    35%, 55% {
+        background-color: var(--color_accent_muted);
+        box-shadow: inset 0 0 0 1px var(--color_accent_fg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .row[data-attention] {
+        animation: none;
+        background-color: var(--color_accent_muted);
+        box-shadow: inset 0 0 0 1px var(--color_accent_fg);
+    }
+}

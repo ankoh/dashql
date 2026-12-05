@@ -26,6 +26,7 @@ import {
 } from './dashboard_layout.js';
 import { persistDashboardPlacement, setDashboardRenderer, type DashboardRenderer } from './dashboard_source.js';
 import { WorkbookInputStrip } from '../inputs/workbook_input_strip.js';
+import { WorkbookConnectionStrip } from '../connections/workbook_connection_strip.js';
 import { StageSection } from '../stage_section.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
 import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
@@ -380,14 +381,16 @@ export function Dashboard(props: Props): React.ReactElement {
                         </div>
                     ) : (
                         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-                            {/* The inputs of the workbook head the page and scroll away with the cards, like in the feed. Then the
-                                scripts without a renderer, the visualizations below. Both sections of cards share the columns. */}
+                            {/* The connections and the inputs of the workbook head the page and scroll away with the cards, like in
+                                the feed. Then the scripts without a renderer, the visualizations below. Both sections of cards share
+                                the columns. */}
                             <div ref={gridRef} className={styles.sections}>
                                 {/* A compact window has no room to drag and resize the cards, the map of the board arranges them */}
                                 <div className={styles.arrange_bar}>
                                     <Button size={ButtonSize.Small} variant={ButtonVariant.Default} onClick={() => setArranging(true)}
                                         data-testid="dashboard-arrange-open">Arrange</Button>
                                 </div>
+                                <WorkbookConnectionStrip workbookId={props.workbookScripts.workbookId} />
                                 <WorkbookInputStrip
                                     workbookId={props.workbookScripts.workbookId}
                                     modifyWorkbookScripts={modifyWorkbookScripts}

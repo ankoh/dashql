@@ -17,7 +17,6 @@ import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_tes
 import { analyzeWorkbook } from '@akohn/dashql/runtime/testing/test_runtime';
 import { WorkbookViewsPage } from './workbook_views_page.js';
 import { WorkbookViewMode, WorkbookViewModeProvider, useWorkbookViewMode, type WorkbookViewModeContextValue } from '../workbook_view_mode.js';
-import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../../config/app_config.js';
 import { FlavorProvider } from '../../config/flavor_provider.js';
 import { DBCOM_FLAVOR } from '../../config/flavors.js';
@@ -150,8 +149,6 @@ describe('WorkbookViewsPage', () => {
         await waitForRender(() => expect(captured.transitions).toBe(next));
     };
     const show = (page: React.ReactNode) => root.render(app(captured, page));
-    /// The buttons of the connections in the bar by their health
-    const barConnections = () => [...container.querySelectorAll<HTMLElement>('[data-testid="workbook-connection"]')].map(button => button.dataset.health);
 
     beforeEach(async () => {
         for (const key of Object.keys(slots) as (keyof typeof slots)[]) slots[key] = null;
@@ -197,8 +194,6 @@ describe('WorkbookViewsPage', () => {
         const button = container.querySelector<HTMLButtonElement>('[data-testid="execute-all"]')!;
         await vi.waitFor(() => expect(button.disabled).toBe(false));
         expect(button.getAttribute('aria-label')).toBe('Execute All');
-        // The top bar shows the connections of the workbook only
-        expect(barConnections()).toEqual(['NOT_STARTED']);
     });
 
     it('starts and stops the run of the workbook', async () => {
@@ -236,32 +231,6 @@ describe('WorkbookViewsPage', () => {
         // The other views execute the whole workbook
         await setMode(WorkbookViewMode.Feed);
         expect(container.querySelector('[data-testid="execute-all"]')?.textContent).toBe('Execute All');
-    });
-
-    it('shows the attention of the connections in the bar', async () => {
-        const lake = connection('lake');
-        const workbook = { ...scripts(), scriptConnections: ['lake'], connectionIds: ['lake'] } as WorkbookScripts;
-        const render = (active: boolean) => show(
-            <WorkbookConnectionAttentionContext.Provider value={{ active, request: vi.fn() }}>
-                <Page workbookScripts={workbook} connection={lake} scriptConnections={new Map([['lake', lake]])} />
-            </WorkbookConnectionAttentionContext.Provider>,
-        );
-        const attention = () => container.querySelector('[data-testid="workbook-connection"]')!.hasAttribute('data-attention');
-        await render(false);
-        expect(attention()).toBe(false);
-        await render(true);
-        expect(attention()).toBe(true);
-    });
-
-    it('shows the connection picked for the next script in the top bar without running it', async () => {
-        const lake = connection('lake');
-        // An empty workbook runs nothing yet, the composer drafts its first script on the picked connection
-        const workbook = { ...scripts(), scriptRefs: {}, scriptOrder: [], scriptKeys: [], scriptConnections: [], connectionIds: ['lake'], pendingConnectionId: 'lake' } as unknown as WorkbookScripts;
-        await show(<Page workbookScripts={workbook} connection={lake} scriptConnections={new Map([['lake', lake]])} />);
-        expect(barConnections()).toEqual(['NOT_STARTED']);
-        const button = container.querySelector<HTMLButtonElement>('[data-testid="execute-all"]')!;
-        expect(button.disabled).toBe(true);
-        expect(button.getAttribute('aria-label')).toBe('Execute All');
     });
 
     it('keeps the view switch and execution controls inside mobile and desktop headers', async () => {
@@ -397,7 +366,7 @@ describe('WorkbookViewsPage', () => {
         expect(workbench().checkVisibility()).toBe(true);
     });
 
-    it('starts the bar with the workbench and the execution and ends it with the connections, the actions and the views, apart', async () => {
+    it('starts the bar with the workbench and the execution and ends it with the actions and the views, apart', async () => {
         const render = (workbookScripts: WorkbookScripts, main: ConnectionState | null) => show(<Page workbookScripts={workbookScripts} connection={main} />);
         await render(scripts(), connection('main'));
         const header = container.querySelector('header')!;
@@ -409,25 +378,21 @@ describe('WorkbookViewsPage', () => {
         expect(header.querySelector('[data-testid="workbook-workbench-group"] [data-testid="workbench-toggle"]')).not.toBeNull();
         expect(header.querySelector('[data-testid="workbook-execution-group"] [data-testid="execute-all"]')).not.toBeNull();
         expect(header.querySelector('[data-testid="workbook-execution-group"] [data-testid="execution-status"]')).not.toBeNull();
-        // The groups at the end, separated: the connections, the actions, the views with the arrows that step through them
-        const end = () => Array.from(header.querySelector('[data-testid="workbook-actions-group"], [data-testid="workbook-connections-group"]')!
+        // The groups at the end, separated: the actions, the views with the arrows that step through them. The connections
+        // of the workbook head its views, the connections of the app open from the stripe.
+        const end = () => Array.from(header.querySelector('[data-testid="workbook-views-group"]')!
             .parentElement!.children).map(child => child.getAttribute('data-testid'));
-        expect(end()).toEqual(['workbook-connections-group', 'workbook-bar-separator', 'workbook-actions-group',
-            'workbook-bar-separator', 'workbook-views-group']);
-        expect(barConnections()).toEqual(['ONLINE']);
+        expect(end()).toEqual(['workbook-actions-group', 'workbook-bar-separator', 'workbook-views-group']);
+        expect(header.querySelector('[data-testid="workbook-connection"], [data-testid="workbook-connections-button"]')).toBeNull();
         expect(header.querySelector('[data-testid="workbook-actions-group"] [data-testid="workbook-actions"]')).not.toBeNull();
         expect(header.querySelector('[data-testid="workbook-views-group"] [data-testid="workbook-view-switch"]')).not.toBeNull();
         expect(buttons[buttons.length - 1]?.dataset.testid).toBe('workbook-view-next');
 
-        // A workbook without a known connection leaves out the group of the connections and its separator
-        await render(scripts(), null);
-        expect(end()).toEqual(['workbook-actions-group', 'workbook-bar-separator', 'workbook-views-group']);
-
-        // An ephemeral workbook has neither an execution nor actions, its connections and its views stay apart
+        // An ephemeral workbook has neither an execution nor actions, only its views
         await render({ ...scripts(), ephemeral: true }, connection('main'));
         expect(start()[0]).toBe('workbook-workbench-group');
         expect(start()[1]).not.toBe('workbook-bar-separator');
-        expect(end()).toEqual(['workbook-connections-group', 'workbook-bar-separator', 'workbook-views-group']);
+        expect(end()).toEqual(['workbook-views-group']);
     });
 
     it('hides the workbook controls while a connection overview is open', async () => {
@@ -470,7 +435,7 @@ describe('WorkbookViewsPage', () => {
         expect(bookmark().compareDocumentPosition(previous) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('keeps the connections and the view switch in the header while the workbook is ephemeral', async () => {
+    it('keeps the view switch in the header while the workbook is ephemeral', async () => {
         const ephemeral = { ...scripts(), ephemeral: true, scriptOrder: [], scriptKeys: [], scriptConnections: [], scriptRefs: {} } as unknown as WorkbookScripts;
         await show(<Page workbookScripts={ephemeral} connection={connection('main')} />);
         const header = container.querySelector('header')!;
@@ -478,7 +443,6 @@ describe('WorkbookViewsPage', () => {
         for (const control of ['execute-all', 'workbook-actions', 'export-workbook', 'workbook-view-default']) {
             expect(header.querySelector(`[data-testid="${control}"]`)).toBeNull();
         }
-        expect(barConnections()).toEqual(['ONLINE']);
         await settle();
         expect(mode()).toBe(WorkbookViewMode.Feed);
     });

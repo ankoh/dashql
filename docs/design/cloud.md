@@ -48,7 +48,7 @@ connection view:
   (`ConnectionRegistry::replacement`), an import or a restored workbook never resolves to it, and no workbook keeps a
   copy of its params. To query the data of the same server, the user adds a connection to it.
 - **Lists of connections.** The list of the runtime never lists a cloud (`listed` of the connection list, `cloud` tells
-  it apart), so the connections of the sidebar, the connection pickers of scripts, shells and the agent, the merges and
+  it apart), so the overlay of the connections, the connection pickers of scripts, shells and the agent, the merges and
   the replacements leave the clouds out. The clouds show only in Clouds of the sidebar, their overview and the setup
   page (`useCloudConnections`, `connections/cloud_connection.ts`).
 - **Storage.** The writes of a cloud go to `clouds` (`ManifestList` of the storage of the core), and a cloud writes no

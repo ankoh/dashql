@@ -406,14 +406,12 @@
         display: none;
     }
     /* Without their labels the buttons are as narrow as their icons, Execute All too */
-    .connections_group button,
     .actions_group button,
     .execution_controls > button {
         min-width: 28px;
         padding: 0 6px;
         --button_visual_gap: 0px;
     }
-    .connections_group button > span > span:first-child,
     .actions_group button > span > span:first-child,
     .execution_controls > button > span > span:first-child {
         margin-right: 0;

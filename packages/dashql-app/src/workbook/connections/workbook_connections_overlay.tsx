@@ -1,7 +1,7 @@
 import * as React from 'react';
 import symbols from '@akohn/dashql-svg-symbols';
 
-import { useConnectionList, useConnections, useConnectionViews, useDispatch, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
+import { useConnectionList, useConnections, useConnectionViews, useDispatch, useRuntime, useWorkbook, useWorkbooks } from '@akohn/dashql-react/hooks';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
@@ -19,15 +19,16 @@ import { ConnectionSettingsOverlay } from '../../connections/connection_settings
 import { ConnectionTree, isConnectionInitiallyExpanded, listedConnections, type ConnectionTreeActions, type ConnectionUsage } from '../../connections/connection_tree.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { useLogger } from '../../host/logger_provider.js';
-import { useConnectionLabeler } from '../connections/connection_labels.js';
-import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
-import { useDetachConnection } from '../connections/workbook_connection_detach.js';
-import { useReplaceConnections } from '../connections/workbook_connection_replace.js';
+import { useConnectionLabeler } from './connection_labels.js';
+import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
+import { useDetachConnection } from './workbook_connection_detach.js';
+import { useReplaceConnections } from './workbook_connection_replace.js';
 import { renderWorkbookName } from '../workbook_name.js';
+import { useWorkbookOverview } from '../views/workbook_overview.js';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
-import * as styles from './workbook_workbench_sidebar.module.css';
+import * as styles from './workbook_connections_overlay.module.css';
 
-const LOG_CTX = 'workbook_workbench';
+const LOG_CTX = 'workbook_connections';
 
 interface Props {
     /// The workbook that the page shows, its connections come first
@@ -38,9 +39,9 @@ interface Props {
     onOpenOverview: (connectionId: string) => void;
 }
 
-/// The connections of the workbench below the workbooks: the connections of the workbook, the ones of other workbooks
-/// and the unused active ones, with the creation of a connection and its settings
-export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, openOverviewId, onOpenOverview }) => {
+/// The connections of the app: the connections of the workbook, the ones of other workbooks and the unused active ones,
+/// with the creation of a connection and its settings
+export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, openOverviewId, onOpenOverview }) => {
     const runtime = useRuntime();
     const connections = useConnections();
     const connectionList = useConnectionList();
@@ -148,11 +149,9 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
     }), [connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, onOpenOverview, openSettings, replaceConnections, runtime, shutDownAndDeleteConnection, storageWriter]);
 
     return (
-        <section className={styles.section} aria-labelledby="workbench-databases-heading">
-            <header className={styles.section_header}>
-                <div className={styles.section_title}>
-                    <h2 id="workbench-databases-heading" className={styles.section_heading}>Connections</h2>
-                </div>
+        <section className={styles.panel} aria-labelledby="workbook-connections-heading" data-testid="workbook-connections-panel">
+            <header className={styles.header}>
+                <h2 id="workbook-connections-heading" className={styles.heading}>Connections</h2>
                 <AnchoredOverlay
                     open={createConnectionOpen}
                     onOpen={() => setCreateConnectionOpen(true)}
@@ -185,7 +184,7 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
                     </div>
                 </AnchoredOverlay>
             </header>
-            <div className={styles.database_body} data-electron-drag-region="false">
+            <div className={styles.body} data-electron-drag-region="false">
                 {connectionRows.length > 0 && <ConnectionTree
                     databases={connectionRows}
                     actions={actions}
@@ -206,3 +205,42 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
         </section>
     );
 };
+
+interface OverlayProps {
+    /// The workbook that the page shows, null without one
+    workbookId: string | null;
+    /// The button of the stripe that opens the overlay, with the props of the anchor
+    renderAnchor: <T extends React.HTMLAttributes<HTMLElement>>(props: T) => React.ReactElement;
+}
+
+/// The connections of the app in an overlay below their button in the stripe (docs/wip/workbook_connections.md). The
+/// button shows no health, the section Connections of the views shows the health of the connections of the workbook.
+/// A connection opens its overview in place of the views of the workbook and closes the overlay. Without a workbook
+/// there is no button.
+export function WorkbookConnectionsOverlay(props: OverlayProps & { side: AnchorSide; align: AnchorAlignment; anchorOffset?: number }): React.ReactElement | null {
+    const [open, setOpen] = React.useState(false);
+    const workbookScripts = useWorkbook(props.workbookId);
+    const [overview, setOverview] = useWorkbookOverview();
+    const workbookId = workbookScripts?.workbookId ?? null;
+    const openOverview = React.useCallback((connectionId: string) => {
+        setOpen(false);
+        if (workbookId != null) setOverview({ workbookId, kind: 'connection', connectionId });
+    }, [workbookId, setOverview]);
+    if (workbookScripts == null) return null;
+    const openOverviewId = overview?.kind === 'connection' && overview.workbookId === workbookScripts.workbookId ? overview.connectionId : null;
+    return (
+        <AnchoredOverlay
+            open={open}
+            onOpen={() => setOpen(true)}
+            onClose={() => setOpen(false)}
+            side={props.side}
+            align={props.align}
+            anchorOffset={props.anchorOffset}
+            renderAnchor={props.renderAnchor}
+        >
+            <div className={styles.overlay}>
+                <WorkbookConnectionsPanel workbookScripts={workbookScripts} openOverviewId={openOverviewId} onOpenOverview={openOverview} />
+            </div>
+        </AnchoredOverlay>
+    );
+}

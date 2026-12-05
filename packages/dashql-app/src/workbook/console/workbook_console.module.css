@@ -36,7 +36,7 @@
     line-height: 1.45;
 }
 
-/* The parameters in the sidebar, padded like the attachments (workbook_attachments.module.css) */
+/* The connections and the parameters in the sidebar, padded like the attachments (workbook_attachments.module.css) */
 .inputs {
     padding: 12px;
 }

@@ -12,6 +12,7 @@ import type { RenameDraftReferences } from '../attachment_rename.js';
 import { ScriptEntryHeader } from '../feed/script_entry_header.js';
 import { insertTableParameter, WorkbookAttachments } from '../feed/workbook_attachments.js';
 import { WorkbookInputStrip } from '../inputs/workbook_input_strip.js';
+import { WorkbookConnectionStrip } from '../connections/workbook_connection_strip.js';
 import { createScriptAction } from '../scripts/script_creation.js';
 import { ScriptEditor } from '../scripts/script_editor.js';
 import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
@@ -114,6 +115,7 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
             )}
             sidebar={() => (
                 <>
+                    <WorkbookConnectionStrip workbookId={workbookId} className={styles.inputs} />
                     <WorkbookInputStrip workbookId={workbookId} modifyWorkbookScripts={modifyWorkbookScripts} className={styles.inputs} />
                     {attachmentsVisible && (
                         <WorkbookAttachments

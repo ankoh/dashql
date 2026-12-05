@@ -1,0 +1,40 @@
+/* The overlay of the connections below their button in the stripe. The rows of the tree are virtualized, the overlay
+   gives them a height. */
+.overlay {
+    display: flex;
+    width: min(480px, calc(100vw - 32px));
+    height: min(480px, 70vh);
+}
+
+.panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 0 6px 0 12px;
+    border-bottom: 1px solid var(--color_border);
+}
+
+.heading {
+    margin: 0;
+    color: var(--color_fg);
+    font-size: var(--font_size_body);
+    font-weight: 600;
+}
+
+.body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}

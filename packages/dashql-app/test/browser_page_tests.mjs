@@ -247,16 +247,26 @@ async function testAppCatalogFollowsStatements(page, navigate) {
         await page.getByTestId('composer-send').click();
         await scriptEditor(page, label).waitFor();
     };
-    await send('create table page_catalog_workbook (page_column int)', 'page_catalog_workbook');
+    // The connections and their catalogs open from the bar of the workbook, the next click into the composer closes them
     const tree = page.getByLabel('Connections and catalogs');
+    const openSchema = async (schemas = ['hyper', 'public']) => {
+        await page.getByTestId('workbook-connections-button').click();
+        for (const name of schemas) {
+            const expand = tree.getByRole('button', { name: `Expand ${name}`, exact: true });
+            const collapse = tree.getByRole('button', { name: `Collapse ${name}`, exact: true });
+            await expand.or(collapse).first().waitFor({ timeout: 30_000 });
+            if (await expand.isVisible()) await expand.click();
+            await collapse.waitFor({ timeout: 30_000 });
+        }
+    };
     const table = tree.getByText('page_catalog_workbook');
-    for (const name of ['Expand hyper', 'Expand public']) {
-        const row = tree.getByRole('button', { name, exact: true });
-        await row.waitFor({ timeout: 30_000 });
-        await row.click();
-    }
+    await send('create table page_catalog_workbook (page_column int)', 'page_catalog_workbook');
+    await openSchema();
     await table.first().waitFor({ state: 'attached', timeout: 30_000 });
+    await page.keyboard.press('Escape');
     await send('drop table page_catalog_workbook', 'drop table page_catalog_workbook');
+    // The schema leaves the tree with its last table
+    await openSchema(['hyper']);
     await table.first().waitFor({ state: 'detached', timeout: 30_000 });
 }
 

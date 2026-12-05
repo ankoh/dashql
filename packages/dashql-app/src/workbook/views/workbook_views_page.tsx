@@ -24,8 +24,8 @@ import { WorkbookConsole } from '../console/workbook_console.js';
 import { WorkbookViewMode, defaultViewOfViewMode, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
 import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hooks';
-import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
-import { WorkbookConnectionButtons } from './workbook_connection_buttons.js';
+import { WorkbookConnectionOverviewContext } from '../connections/workbook_connection_overview.js';
+import { useWorkbookOverview } from './workbook_overview.js';
 import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './workbook_execution_controls.js';
 import { useSelectedScriptKey } from '../scripts/script_selection.js';
 import { WorkbookActions, type WorkbookAttach } from './workbook_actions.js';
@@ -112,23 +112,25 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const [navigationDrawerOpen, setNavigationDrawerOpen] = React.useState(false);
     const closeNavigationDrawer = React.useCallback(() => setNavigationDrawerOpen(false), []);
     const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT_WIDTH);
-    // The overview of a connection or of a cloud that takes the place of the workbook, another workbook closes it while
-    // rendering
+    // The overview of a connection or of a cloud that takes the place of the workbook, held above the page: the overlay
+    // of the connections in the stripe opens it too. Another workbook closes it.
     const workbookId = props.workbookScripts.workbookId;
-    const [overviewOf, setOverview] = React.useState<{ workbookId: string; kind: 'connection' | 'cloud'; connectionId: string } | null>(null);
-    if (overviewOf != null && overviewOf.workbookId !== workbookId) setOverview(null);
+    const [overviewOf, setOverview] = useWorkbookOverview();
+    React.useEffect(() => {
+        if (overviewOf != null && overviewOf.workbookId !== workbookId) setOverview(null);
+    }, [overviewOf, workbookId, setOverview]);
     const overview = overviewOf?.workbookId === workbookId ? overviewOf : null;
     const overviewConnectionId = overview?.kind === 'connection' ? overview.connectionId : null;
     const cloudOverviewId = overview?.kind === 'cloud' ? overview.connectionId : null;
     /// Open the overview of a connection, null closes any overview
     const setOverviewConnectionId = React.useCallback((connectionId: string | null) => {
         setOverview(connectionId == null ? null : { workbookId, kind: 'connection', connectionId });
-    }, [workbookId]);
+    }, [workbookId, setOverview]);
     /// Open the overview of a cloud, null closes any overview
     const setCloudOverviewId = React.useCallback((connectionId: string | null) => {
         setOverview(connectionId == null ? null : { workbookId, kind: 'cloud', connectionId });
-    }, [workbookId]);
-    const closeOverview = React.useCallback(() => setOverview(null), []);
+    }, [workbookId, setOverview]);
+    const closeOverview = React.useCallback(() => setOverview(null), [setOverview]);
     // The toggle of the bar hides the workbench. It stays mounted while hidden and keeps its folders, sections and
     // scroll positions. A workbook just imported, e.g. from a dropped file, hides it.
     const [sidebarHidden, setSidebarHidden] = useWorkbenchHidden(props.workbookScripts.workbookId);
@@ -137,10 +139,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // results of their scripts, the others are skipped.
     const scriptConnections = props.scriptConnections;
     const runConnections = scriptConnectionIds(props.workbookScripts).flatMap(connectionId => scriptConnections.get(connectionId) ?? []);
-    // The bar also shows the connection that the composer drafts the next script on, e.g. the one picked in an empty workbook
-    const barConnections = props.workbookScripts.connectionIds.flatMap(connectionId => scriptConnections.get(connectionId) ?? []);
-    // The commands of the workbook hold the attention of its connections
-    const connectionAttention = React.useContext(WorkbookConnectionAttentionContext);
     // A connection that is connecting holds the run, it would join a moment later
     const scriptConnectionsIdle = runConnections.length > 0 && runConnections.every(connection =>
         connection.connectionHealth !== ConnectionHealth.CONNECTING && (connection.queriesActiveOrdered?.length ?? 0) === 0);
@@ -243,7 +241,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     }, [modifyWorkbookScripts]);
     // The groups at the end of the bar. An ephemeral workbook has no actions and no Execute All, a preview has its own
     // actions and says next to Execute All that it is read-only.
-    const connectionsShown = barConnections.length > 0;
     const actionsShown = preview || !ephemeral;
     // A script opened from the sidebar shows in the feed
     const [revealRequest, setRevealRequest] = React.useState<WorkbookFeedRevealRequest | null>(null);
@@ -308,6 +305,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
 
     return (
         <WorkbookReadOnlyContext.Provider value={preview}>
+        <WorkbookConnectionOverviewContext.Provider value={setOverviewConnectionId}>
             <div
                 className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden)}
                 style={{ '--workbook_navigation_sidebar_width': `${sidebarWidth}px` } as React.CSSProperties}
@@ -462,17 +460,10 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                                 />
                             )}
                         </div>}
-                        {/* The groups at the end of the bar: the connections of the workbook, its actions, then its views. A
-                            separator stands between two groups that show. */}
+                        {/* The groups at the end of the bar: the actions of the workbook, then its views. A separator stands
+                            between two groups that show. The connections of the workbook head its views, the connections
+                            of the app open from the stripe. */}
                         <div className={styles.bar_end}>
-                            {connectionsShown && (
-                                <div className={classNames(styles.bar_group, styles.connections_group)} role="group" aria-label="Connections" data-testid="workbook-connections-group">
-                                    {/* The connections of the workbook, the user sees which one is not connected */}
-                                    {/* A preview shows its connections locked, the import maps them */}
-                                    <WorkbookConnectionButtons connections={barConnections} attention={connectionAttention?.active === true} />
-                                </div>
-                            )}
-                            {connectionsShown && (actionsShown || viewSwitchShown) && <BarSeparator />}
                             {actionsShown && (
                                 <WorkbookActions workbookScripts={props.workbookScripts} ephemeral={ephemeral} preview={preview} attach={attachFromMenu} />
                             )}
@@ -509,6 +500,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                     </WorkbookNavigationDrawer>
                 )}
             </div>
+        </WorkbookConnectionOverviewContext.Provider>
         </WorkbookReadOnlyContext.Provider>
     );
 });

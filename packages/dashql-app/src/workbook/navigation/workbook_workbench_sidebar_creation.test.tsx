@@ -54,7 +54,7 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
 
     beforeEach(async () => {
         app = new SidebarTestApp(new WorkbookTestBackend());
-        // The sections split the height of the sidebar, the virtualized connection rows need room
+        // The sidebar takes the height of the container, the panel of the connections has its own below it
         container().style.height = '800px';
         app.render(null);
         await addConnection(LOCAL, EMBEDDED);

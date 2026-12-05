@@ -1,21 +1,22 @@
 # Workbook Connections
 
 The connections that the scripts of a workbook run on are a part of the workbook of their own, like its inputs
-(`design/workbook_inputs.md`): every view shows them above the inputs, with their health and the one action that each
-needs. A workbook that someone shared then says what it needs before it runs: a login, an import, a replacement.
+(`design/workbook_inputs.md`): every view shows them above the inputs with their health, a card opens the settings of
+its connection. A workbook that someone shared then says what it needs before it runs.
 
 ## Status
 
 | Part | Status |
 |------|--------|
 | The dataflow: a `CONNECTION` edge from a connection to the statements that read its relations (`design/dataflow.md`) | done |
-| The connections of the scripts, without the pending connection of the workbook, in the core | planned |
-| The feed: a section Connections above the inputs, one row per connection | planned |
-| The console: the same rows in its sidebar, above the inputs | planned |
-| The board: the same section above the inputs | planned |
+| The connections of the scripts, without the pending connection of the workbook (`scriptConnectionIds`) | done |
+| The feed: a section Connections above the inputs, one row per connection (`WorkbookConnectionStrip`) | done |
+| The console: the same rows in its sidebar, above the inputs | done |
+| The board: the same section above the inputs | done |
+| The bar of the workbook without the logos of the connections | done |
+| A button Connections in the stripe at the top right with an overlay of every connection, in place of the section of the left sidebar (`WorkbookConnectionsOverlay`) | done |
 | The dataflow canvas: a box per connection with its edges | planned |
-| The bar of the workbook without the connection buttons | planned |
-| A button Connections at the top right with an overlay of every connection, in place of the section of the left sidebar | planned |
+| Replace a connection that is gone from its row | planned |
 
 ## Which connections
 
@@ -26,19 +27,22 @@ picking it for a script, in the header of the script or in the composer; the sec
 - **The embedded Hyper** has a row only if a script runs on it. Every workbook uses it for the materialized results of
   scans, the attachments and the data frames, a row for that would be noise.
 - **The pending connection** of a workbook, the connection of the next script while it has none, has no row: the
-  composer shows it. A workbook without scripts has no section. `Workbook::connection_ids` keeps the pending
-  connection, a connection that a workbook uses is never deleted, the section needs the connections of the scripts
-  alone.
+  composer shows it with its health, the overlay of the connections opens its settings. A workbook without scripts has
+  no section. `connectionIds` of the workbook view keeps the pending connection, a connection that a workbook uses is
+  never deleted; the section takes the connections of the scripts alone (`scriptConnectionIds`).
 - **A shared connection**, a workbook without scripts that holds a connection (`design/workbook_tables.md`), passes
   the params of a connection along and shows no rows.
 
 ## A row
 
-A row is one line: the logo of the connector, the label of the connection, its health, and the action that the health
-calls for: connect, log in, import (a preview of a published workbook, locked until the import), or replace (the
-connection is gone). A click opens the settings of the connection (`ConnectionSettingsOverlay`), the overview with the
-catalog and the queries opens from the menu of the row. The rows replace the connection buttons of the bar of the
-workbook (`WorkbookConnectionButtons`), there is one place that shows the health of a connection of the workbook.
+A connection is a small card of one line, the cards wrap in a row like the filters of the parameters: the logo of the
+connector and the label of the connection, its health at the right like in the rows of the connection tree (a dot, a
+spinner while it connects), in words in its tooltip. A click on the card opens the
+settings of the connection (`ConnectionSettingsOverlay`), where it connects, nothing connects by itself; the arrow at
+its end opens the overview with the catalog and the queries in place of the view. A preview of a published workbook shows its
+connections locked until the import, they open nothing. A hovered run button that a connection blocks pulses the rows
+that are not connected. The rows replace the logos of the connections in the bar of the workbook, there is one place
+that shows the health of a connection of the workbook. A connection that is gone has no row yet, the import maps it.
 
 The board shows the same section as the feed. Collapsing the sections by themselves, e.g. while every connection is
 online, is left for later, together with the script cards.
@@ -54,9 +58,12 @@ an input and a run of targets follow only the references and the relation edges 
 
 ## The connections of the app
 
-The section Connections of the left sidebar goes. The sidebar keeps the workbooks with the clouds as a folder below
-them. A button Connections at the top right, beside the overlays of the stripe and in the dark chrome of a compact
-window, opens an overlay of every connection of the app: those of the workbook, those of other workbooks and the
-unused ones, with the creation, the merge, the deletion and the settings of a connection. A connection of the overlay
-opens its overview in place of the feed, as the sidebar does today. The button shows no health: the section of the
-workbook shows the health of what the workbook needs.
+The left sidebar holds the workbooks with the clouds as a folder, no connections. The button Connections in the stripe
+at the top right, before the client, the version and the color scheme (`NavBarActions`, also in the dark chrome of a
+compact window), opens an overlay of every connection of the app
+(`workbook/connections/workbook_connections_overlay.tsx`): those of the workbook of the page, those of other workbooks
+and the unused ones, with the creation, the merge, the replacement, the deletion and the settings of a connection. A
+new connection is the pending connection of the workbook. A page without a workbook has no button. A connection of the
+overlay opens its overview in place of the views of the workbook and closes the overlay: the open overview is held
+above the page and the stripe (`WorkbookOverviewProvider` in `NavBarContainer`). The button shows no health: the
+section of the workbook shows the health of what the workbook needs.
