@@ -10,6 +10,8 @@ export interface TestConnectionSpec {
     params: ConnectionParams;
     name?: string;
     active?: boolean;
+    /// Is the connection a cloud?
+    cloud?: boolean;
     /// The health, not started by default. An online connection gets a channel.
     health?: ConnectionHealth;
     /// The error of a failed connection
@@ -26,6 +28,7 @@ export async function addTestConnection(runtime: Runtime, spec: TestConnectionSp
         params: spec.params,
         name: spec.name,
         active: spec.active,
+        cloud: spec.cloud,
     });
     return await setTestConnectionHealth(runtime, created.connectionId, spec.health ?? ConnectionHealth.NOT_STARTED, spec.error, spec.channel) ?? created;
 }

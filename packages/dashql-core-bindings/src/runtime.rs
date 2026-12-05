@@ -561,7 +561,16 @@ impl Runtime {
         use actions::AppAction as A;
         let connections = &self.connections;
         match action {
-            A::CreateConnection { connection_id, connector_type, setup_params, active, params, params_draft, name } => {
+            A::CreateConnection {
+                connection_id,
+                connector_type,
+                setup_params,
+                active,
+                params,
+                params_draft,
+                name,
+                cloud,
+            } => {
                 let parse = |params: Option<JsonParams>| -> Result<Option<ConnectionParams>, String> {
                     params.map(|params| params.connection_params().map_err(error_text)).transpose()
                 };
@@ -577,6 +586,7 @@ impl Runtime {
                     params,
                     params_draft,
                     name,
+                    cloud: cloud.unwrap_or(false),
                 });
                 match created {
                     Ok(id) => DispatchOutcome::created(SliceId::Text(id)),
@@ -733,6 +743,10 @@ impl Restorer {
         let mut live = Vec::new();
         for (connection_id, connection) in self.connections.registry.borrow().connections() {
             let Ok(state) = connection.state.try_borrow() else { continue };
+            // A cloud is no connection of the workbooks
+            if state.cloud() {
+                continue;
+            }
             let params = state.params().to_value();
             let connection =
                 RestoreConnection { connection_id: connection_id.to_string(), params, params_draft: None, name: None };

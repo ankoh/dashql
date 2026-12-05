@@ -7,12 +7,10 @@ import symbols from '@akohn/dashql-svg-symbols';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { PencilIcon, PlusIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { CompactNavBar } from '../app/navbar.js';
-import { useConnection, useConnections, useRuntime } from '@akohn/dashql-react/hooks';
-import { newConnectionFromParams, type ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
+import { useConnection } from '@akohn/dashql-react/hooks';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
-import { useConnectionAttach } from '../connections/attached_connection.js';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { useCloudConnectionIds, useSetCloudConnection } from '../connections/cloud_connection.js';
+import { useCloudConnections, useCreateCloud, type NewCloudKind } from '../connections/cloud_connection.js';
 import { HyperConnectorSettings } from '../connections/hyper_connection_settings.js';
 import { SalesforceConnectorSettings } from '../connections/salesforce_connection_settings.js';
 import { CloudCleanupLine } from './cloud_cleanup.js';
@@ -26,13 +24,11 @@ import type { CloudInstallation } from './cloud_store_schema.js';
 // The page that sets up the cloud, a card like the one of the app loader, shown before the workbench. See
 // docs/design/cloud.md.
 //
-// It walks through the steps that a cloud still needs: choose the cloud or add one, log in to it, install or update
-// DashQL in it. The number of workbooks of the cloud shows once the tables can be read, and the cleanup of the cloud
-// once they are current. At the start of the app it closes itself when nothing is missing, and every step can be
-// skipped: the app then goes on without the cloud.
-
-/// The name of a new local cloud
-const LOCAL_CLOUD_NAME = 'Local Cloud';
+// It walks through the steps that a cloud still needs: choose the cloud or add a new one, log in to it, install or
+// update DashQL in it. A new cloud is a connection of its own, never one of the connections of the workbooks. The
+// number of workbooks of the cloud shows once the tables can be read, and the cleanup of the cloud once they are
+// current. At the start of the app it closes itself when nothing is missing, and every step can be skipped: the app
+// then goes on without the cloud.
 
 /// The step of the cloud setup that the page shows
 export type CloudSetupStep = 'choose' | 'configure' | 'login' | 'install';
@@ -71,8 +67,8 @@ export interface CloudSetupPageProps {
 export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const { CompactNavBar: NavBar } = dependencies;
-    const cloudConnectionIds = useCloudConnectionIds();
-    const cloud = useConnection(props.connectionId != null && cloudConnectionIds.includes(props.connectionId) ? props.connectionId : null);
+    const chosen = useConnection(props.connectionId);
+    const cloud = chosen?.cloud ? chosen : null;
     const cloudState = useCloudState(cloud?.connectionId);
     const { onChoose } = props;
     const removal = useCloudRemoval(cloud?.connectionId ?? '', cloud?.localCloud ?? false, () => onChoose(null));
@@ -184,8 +180,8 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
                                 <div className={baseStyles.card_actions_left}>
                                     {cloud != null && step !== 'configure' && (
                                         <Button variant={ButtonVariant.Invisible} onClick={removal.run}
-                                            data-testid={removal.deletes ? 'cloud-setup-delete' : 'cloud-setup-stop-using'}>
-                                            {removal.deletes ? 'Delete Local Cloud' : 'Stop Using as Cloud'}
+                                            data-testid={removal.deletes ? 'cloud-setup-delete' : 'cloud-setup-remove'}>
+                                            {removal.deletes ? 'Delete Local Cloud' : 'Remove Cloud'}
                                         </Button>
                                     )}
                                     {step === 'configure' && (
@@ -206,30 +202,14 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
     );
 }
 
-/// Choose a cloud, make a connection that can be one a cloud, or add a new one
+/// Choose a cloud or add a new one
 function ChooseCloudConnection(props: { onChoose: (connectionId: string, configure: boolean) => void }): React.ReactElement {
-    const connections = useConnections();
-    const cloudConnectionIds = useCloudConnectionIds();
-    const setCloud = useSetCloudConnection();
-    const attach = useConnectionAttach();
-    const runtime = useRuntime();
-    const capable = [...connections.values()].filter(connection => connection.cloudCapable);
-    const clouds = capable.filter(connection => cloudConnectionIds.includes(connection.connectionId));
-    const others = capable.filter(connection => !cloudConnectionIds.includes(connection.connectionId));
-    const choose = (connectionId: string, configure: boolean) => {
-        setCloud(connectionId, true);
-        props.onChoose(connectionId, configure);
-    };
-    const add = async (connector: ConnectorType) => {
-        const connection = attach(connector);
-        choose(connection.connectionId, true);
-    };
+    const clouds = useCloudConnections();
+    const createCloud = useCreateCloud();
+    // A new cloud on a server asks for its settings first, the local cloud needs none
+    const add = (kind: NewCloudKind) => props.onChoose(createCloud(kind).connectionId, kind !== 'local');
     // There is one local cloud, a connection of the embedded Hyper to the database of the local cloud
-    const hasLocalCloud = capable.some(connection => connection.localCloud);
-    const addLocalCloud = async () => {
-        const connection = runtime.createConnection(newConnectionFromParams(runtime.core.localCloudParams<ConnectionParams>(), { name: LOCAL_CLOUD_NAME, active: true }));
-        choose(connection.connectionId, false);
-    };
+    const hasLocalCloud = clouds.some(connection => connection.localCloud);
     return (
         <div className={styles.section} data-testid="cloud-setup-choose">
             {clouds.length > 0 && (
@@ -246,26 +226,18 @@ function ChooseCloudConnection(props: { onChoose: (connectionId: string, configu
                 </>
             )}
             <div className={styles.label}>Where DashQL keeps published workbooks</div>
-            {others.map(connection => (
-                <CloudConnectionRow key={connection.connectionId} connection={connection}>
-                    <Button variant={ButtonVariant.Default} size={ButtonSize.Small} onClick={() => choose(connection.connectionId, false)}
-                        data-testid="cloud-use-connection">
-                        Use
-                    </Button>
-                </CloudConnectionRow>
-            ))}
             <div className={styles.new_actions}>
                 <Button variant={ButtonVariant.Default} size={ButtonSize.Small} leadingVisual={PlusIcon}
-                    onClick={() => void add(ConnectorType.HYPER)} data-testid="cloud-setup-new-hyper">
+                    onClick={() => add(ConnectorType.HYPER)} data-testid="cloud-setup-new-hyper">
                     Hyper Server
                 </Button>
                 <Button variant={ButtonVariant.Default} size={ButtonSize.Small} leadingVisual={PlusIcon}
-                    onClick={() => void add(ConnectorType.DBCOM)} data-testid="cloud-setup-new-dbcom">
+                    onClick={() => add(ConnectorType.DBCOM)} data-testid="cloud-setup-new-dbcom">
                     Database.com
                 </Button>
                 {!hasLocalCloud && (
                     <Button variant={ButtonVariant.Default} size={ButtonSize.Small} leadingVisual={PlusIcon}
-                        onClick={() => void addLocalCloud()} data-testid="cloud-setup-new-local">
+                        onClick={() => add('local')} data-testid="cloud-setup-new-local">
                         Local Cloud
                     </Button>
                 )}

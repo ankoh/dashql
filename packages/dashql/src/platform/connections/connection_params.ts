@@ -54,7 +54,7 @@ export function connectionParamsHaveLoginHint(core: core.DashQL, params: Connect
 }
 
 /// The options of a connection that is created with params: whether it is active and its name
-export type NewConnectionOptions = Pick<NewConnection, 'active' | 'name'>;
+export type NewConnectionOptions = Pick<NewConnection, 'active' | 'name' | 'cloud'>;
 
 /// A new connection with params, its setup starts with them
 export function newConnectionFromParams(params: ConnectionParams, options: NewConnectionOptions = {}): NewConnection {

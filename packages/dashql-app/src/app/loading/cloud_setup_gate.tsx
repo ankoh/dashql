@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { CloudSetupPage, type CloudSetupPageDependencies } from '../../cloud/cloud_setup_page.js';
 import { useClouds } from '../../cloud/cloud_state.js';
-import { useCloudConnectionIds, useCloudEnabled } from '../../connections/cloud_connection.js';
+import { useCloudConnections, useCloudEnabled } from '../../connections/cloud_connection.js';
 
 /// The parameter of a link that points to the cloud, e.g. `https://dashql.app/?cloud`
 export const CLOUD_QUERY_PARAMETER = 'cloud';
@@ -27,16 +27,16 @@ export function useCloudSetupGate(ready: boolean, cloudLink: boolean, dependenci
 
     // The start of the app shows the page once after the setup, if a link points to the cloud. With a single cloud the
     // page sets up that one, otherwise it lets the user choose.
-    const cloudConnectionIds = useCloudConnectionIds();
+    const clouds = useCloudConnections();
     const cloudEnabled = useCloudEnabled();
     const startupConsidered = React.useRef(false);
     React.useEffect(() => {
         if (!ready || startupConsidered.current) return;
         startupConsidered.current = true;
         if (!cloudLink || !cloudEnabled) return;
-        setTarget(cloudConnectionIds.length === 1 ? cloudConnectionIds[0] : null);
+        setTarget(clouds.length === 1 ? clouds[0].connectionId : null);
         setReason('startup');
-    }, [ready, cloudLink, cloudEnabled, cloudConnectionIds]);
+    }, [ready, cloudLink, cloudEnabled, clouds]);
 
     // The app asks for the page
     const seenRequest = React.useRef(setupRequest?.id ?? 0);

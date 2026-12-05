@@ -47,6 +47,7 @@ export class MemoryStorage implements RuntimeStorage {
     readonly workbooks = new Map<string, unknown>();
     readonly scripts = new Map<string, Map<string, string>>();
     connections: unknown[] | null = [];
+    clouds: unknown[] | null = null;
     readonly connectionFiles = new Map<string, string>();
     /// The attachments of the workbooks
     readonly dataFiles = new Map<string, Map<string, Uint8Array>>();
@@ -84,9 +85,9 @@ export class MemoryStorage implements RuntimeStorage {
         if (text != null) scripts.set(to, text);
     };
     listAttachments = async (workbookId: string) => [...(this.dataFiles.get(workbookId)?.keys() ?? [])];
-    updateConnections = async (update: (connections: unknown[] | null) => unknown[] | null) => {
-        const next = update(this.connections);
-        if (next != null) this.connections = next;
+    updateConnections = async (list: 'connections' | 'clouds', update: (connections: unknown[] | null) => unknown[] | null) => {
+        const next = update(this[list]);
+        if (next != null) this[list] = next;
     };
     saveConnectionFile = async (connectionId: string, fileName: string, text: string) => {
         this.connectionFiles.set(`${connectionId}/${fileName}`, text);
@@ -105,7 +106,7 @@ export class MemoryStorage implements RuntimeStorage {
     };
     ownsConnections = () => true;
     listWorkbooks = async () => this.order.map(path => ({ path, storageType: 'opfs' }));
-    loadManifestConnections = async () => this.connections;
+    loadManifestConnections = async (list: 'connections' | 'clouds') => this[list];
     loadScripts = async (workbookId: string) => [...this.scriptsOf(workbookId)].map(([name, sql]) => ({ name, sql }));
     listDataFiles = async (workbookId: string) => [...(this.dataFiles.get(workbookId) ?? [])].map(([name, bytes]) => ({ name, sizeBytes: bytes.byteLength }));
     loadConnectionFile = async (connectionId: string, fileName: string) => this.connectionFiles.get(`${connectionId}/${fileName}`) ?? null;

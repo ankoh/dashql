@@ -33,7 +33,7 @@ use dashql_core_storage::connection_persistence::{
     connection_entry, connection_writes, save_connection, saved_entry, saved_params, schedule_connection_writes,
     write_workbook_copies, ConnectionChange, PersistedConnection,
 };
-use dashql_core_storage::storage::{StorageWriter as RuntimeStorageWriter, WriteTask};
+use dashql_core_storage::storage::{ManifestList, StorageWriter as RuntimeStorageWriter, WriteTask};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
@@ -71,6 +71,8 @@ pub(crate) struct NewConnection {
     pub params: Option<ConnectionParams>,
     pub params_draft: Option<ConnectionParams>,
     pub name: Option<String>,
+    /// Is the connection a cloud? Its entry goes into the clouds of the app manifest.
+    pub cloud: bool,
 }
 
 /// The connections, the histories and the executor of a runtime
@@ -226,6 +228,7 @@ impl Connections {
             params: connection.params,
             params_draft: connection.params_draft,
             capabilities: self.platform.settings().capabilities,
+            cloud: connection.cloud,
         };
         let now = self.now();
         let mut state = ConnectionState::new(&connection_id, details, options, now);
@@ -233,12 +236,13 @@ impl Connections {
             state.apply(ConnectionAction::Rename(name), now)?;
         }
         let entry = state.active().then(|| connection_entry(&connection_id, &state));
+        let state_cloud = state.cloud();
         self.registry.borrow_mut().insert(state)?;
         if let Some(mut entry) = entry {
             if let Some(fields) = entry.as_object_mut() {
                 fields.insert("createdAt".into(), json!(iso_now(now)));
             }
-            self.write(WriteTask::WriteConnectionEntry { entry }, 0.0);
+            self.write(WriteTask::WriteConnectionEntry { list: ManifestList::of(state_cloud), entry }, 0.0);
         }
         self.platform.changed(Slice::Connection(&connection_id), true);
         self.follow_later();
@@ -442,7 +446,7 @@ impl Connections {
         connection_id: String,
         given: Option<ConnectionParams>,
     ) -> impl std::future::Future<Output = Result<ConnectionSaveOutcome>> {
-        let prepared = (|| -> Result<(StorageWriter, Value, Value, Vec<String>)> {
+        let prepared = (|| -> Result<(StorageWriter, ManifestList, Value, Value, Vec<String>)> {
             let registry = self.registry.borrow();
             let connection = registry
                 .get(&connection_id)
@@ -450,6 +454,7 @@ impl Connections {
             let state = connection.state.borrow();
             let params = saved_params(&state, given.as_ref());
             let entry = saved_entry(&connection_id, &state, &params);
+            let list = ManifestList::of(state.cloud());
             let params = params.to_value();
             let workbooks = registry.workbooks_of(&connection_id).to_vec();
             let writer = self
@@ -457,11 +462,11 @@ impl Connections {
                 .borrow()
                 .clone()
                 .ok_or_else(|| Error::invalid_argument("the runtime has no storage writer"))?;
-            Ok((writer, entry, params, workbooks))
+            Ok((writer, list, entry, params, workbooks))
         })();
         let connections = self.clone();
         async move {
-            let (writer, entry, params, workbooks) = match prepared {
+            let (writer, list, entry, params, workbooks) = match prepared {
                 Ok(prepared) => prepared,
                 Err(error) => {
                     // The draft that would have been saved, with the error of the manifest
@@ -501,7 +506,7 @@ impl Connections {
                     }
                 }
             };
-            let saved = save_connection(&writer, &connection_id, entry, &params, &workbooks, commit).await;
+            let saved = save_connection(&writer, &connection_id, list, entry, &params, &workbooks, commit).await;
             let outcome = ConnectionSaveOutcome {
                 params: JsonValue(params),
                 manifest: saved.manifest.into(),

@@ -32,7 +32,6 @@ import {
     SyncIcon,
     ToolsIcon,
     TrashIcon,
-    UnlinkIcon,
     XIcon,
 } from '@akohn/dashql-react/components/symbol_icon';
 import { useRowContextMenu } from '@akohn/dashql-react/dom/row_context_menu';
@@ -114,7 +113,7 @@ interface Props {
     dependencies?: CloudOverviewPageDependencies;
 }
 
-/// The overview of a cloud. Closes itself once the connection is no cloud.
+/// The overview of a cloud. Closes itself once the cloud is gone or the clouds are disabled.
 export const CloudOverviewPage: React.FC<Props> = ({ connectionId, onClose, dependencies = DEFAULT_DEPENDENCIES }) => {
     const cloud = useCloudState(connectionId);
     const noCloud = cloud == null;
@@ -162,8 +161,8 @@ const CloudHeader: React.FC<{ cloud: CloudState }> = ({ cloud }) => {
                 <ToolsIcon size={16} />
             </IconButton>
             <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Small} aria-label={removal.text}
-                onClick={removal.run} data-testid={removal.deletes ? 'cloud-delete' : 'cloud-stop-using'}>
-                {removal.deletes ? <TrashIcon size={16} /> : <UnlinkIcon size={16} />}
+                onClick={removal.run} data-testid={removal.deletes ? 'cloud-delete' : 'cloud-remove'}>
+                <TrashIcon size={16} />
             </IconButton>
         </header>
     );

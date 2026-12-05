@@ -463,6 +463,9 @@ pub struct ConnectionView {
     pub name: Option<String>,
     /// The label of the connection without the ordinal of the list, see `ConnectionListEntry.label`
     pub label: ConnectionLabel,
+    /// Is the connection a cloud, the store of published workbooks? Workbooks never use a cloud and the lists of
+    /// connections leave it out (docs/design/cloud.md).
+    pub cloud: bool,
     /// Is the connection the embedded Hyper of the app? A connection of the embedded Hyper that attaches a database of
     /// the clouds folder, a local cloud, is a connection of its own like one to a server.
     pub embedded: bool,
@@ -533,6 +536,7 @@ impl ConnectionView {
             connector_type: state.connector_type().into(),
             name: state.name().map(str::to_string),
             label: label::connection_label_parts(state, None).into(),
+            cloud: state.cloud(),
             embedded: label::is_hyper_wasm_connection(state),
             local_cloud: label::is_local_cloud(state.params()),
             cloud_capable: label::is_cloud_capable(state.params()),
@@ -584,8 +588,11 @@ pub struct ConnectionListEntry {
     #[tsify(type = "ConnectorType")]
     pub connector_type: ConnectorType,
     pub active: bool,
-    /// Is the connection listed next to the workbooks? Connections that workbooks use are, as are active ones.
+    /// Is the connection listed next to the workbooks? Connections that workbooks use are, as are active ones, a cloud
+    /// never is.
     pub listed: bool,
+    /// Is the connection a cloud? The clouds are listed apart from the connections, in this order.
+    pub cloud: bool,
     /// The number of the connection among the listed connections of its connector from 1, null if it is the only one
     pub ordinal: Option<u32>,
     /// The label of the connection with its ordinal, e.g. `Hyper #2 Wasm`
@@ -605,7 +612,7 @@ pub struct ConnectionListView {
 
 impl ConnectionListView {
     /// The list as DashQL shows it: a connection is listed next to the workbooks when workbooks use it or it is
-    /// active, the listed connections of a connector are numbered when there are several
+    /// active and it is no cloud, the listed connections of a connector are numbered when there are several
     pub fn of(listed: &[ListedConnection]) -> Self {
         let mut connections: Vec<ConnectionListEntry> = listed
             .iter()
@@ -613,7 +620,8 @@ impl ConnectionListView {
                 connection_id: connection.connection_id.clone(),
                 connector_type: connection.connector_type.into(),
                 active: connection.active,
-                listed: connection.used || connection.active,
+                listed: (connection.used || connection.active) && !connection.cloud,
+                cloud: connection.cloud,
                 ordinal: None,
                 label: label::label_parts(
                     connection.connector_type,
@@ -666,9 +674,20 @@ mod tests {
             connector_type,
             active,
             used,
+            cloud: false,
             name: None,
             label_detail: "Http",
         }
+    }
+
+    #[test]
+    fn never_lists_a_cloud_and_leaves_it_out_of_the_numbers() {
+        let cloud = ListedConnection { cloud: true, ..listed("c", rt::ConnectorType::Hyper, true, false) };
+        let view = ConnectionListView::of(&[listed("a", rt::ConnectorType::Hyper, true, false), cloud]);
+        let shown: Vec<(bool, bool, Option<u32>)> =
+            view.connections.iter().map(|c| (c.listed, c.cloud, c.ordinal)).collect();
+        assert_eq!(shown, [(true, false, None), (false, true, None)]);
+        assert_eq!(view.connections[0].label.text, "Hyper Http");
     }
 
     #[test]

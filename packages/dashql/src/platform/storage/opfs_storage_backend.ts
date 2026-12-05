@@ -1,4 +1,4 @@
-import { type WorkbookRegistryBackend, type ConnectionEntry, STORAGE_CONNECTIONS_FOLDER, type WorkbookData, type ScriptData, type WorkbookEntry, type StorageManifest, type AppSettings, StorageBackendType, STORAGE_MANIFEST_FILE, STORAGE_WORKBOOKS_FOLDER, STORAGE_WORKBOOK_FILE, STORAGE_SCRIPTS_FOLDER, STORAGE_SHELL_FOLDER } from './storage_backend.js';
+import { type WorkbookRegistryBackend, type ConnectionEntry, type ManifestList, STORAGE_CONNECTIONS_FOLDER, type WorkbookData, type ScriptData, type WorkbookEntry, type StorageManifest, type AppSettings, StorageBackendType, STORAGE_MANIFEST_FILE, STORAGE_WORKBOOKS_FOLDER, STORAGE_WORKBOOK_FILE, STORAGE_SCRIPTS_FOLDER, STORAGE_SHELL_FOLDER } from './storage_backend.js';
 import { type DataFile, type DataFileContent, type DeleteWorkbookFilesOptions, STORAGE_ATTACHMENTS_FOLDER } from './storage_backend.js';
 import type * as core from '../../core/index.js';
 import { RESULTS_FOLDER } from '../workbook/workbook_result_files.js';
@@ -329,13 +329,13 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         return await withLock(OPFS_MANIFEST_LOCK, () => this.readManifest(root));
     }
 
-    async updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
+    async updateConnections(list: ManifestList, update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
         await this.mutateManifest(manifest => {
-            const next = update(manifest.connections);
+            const next = update(manifest[list]);
             if (next == null) {
                 return false;
             }
-            manifest.connections = next;
+            manifest[list] = next;
             return true;
         });
     }

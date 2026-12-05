@@ -18,7 +18,7 @@ a cloud come from a single statement.
 
 | Part | State |
 |------|-------|
-| Clouds: a list of connections in the settings, sidebar badge, Use as Cloud | done |
+| Clouds: connections of their own in the clouds of the app manifest, apart from the connections of the workbooks | done |
 | The store: publish, update, read any version, delete, cleanup (`cloud/cloud_store.ts`) | done, tested against the embedded Hyper; the cloud setup runs the cleanup on request |
 | Nested folders, paged listings, search, counts (`cloud/cloud_folders.ts`, `cloud/cloud_store.ts`) | done, tested against the embedded Hyper |
 | Migrations of the tables, with a lock for the installer that runs them (`cloud/cloud_store_schema.ts`) | done, tested against the embedded Hyper |
@@ -36,14 +36,36 @@ a cloud come from a single statement.
 
 ## The Clouds
 
-`cloudConnectionIds` of the app settings lists the cloud connections in the order they became clouds
-(`connections/cloud_connection.ts`). The app manifest persists the list with the other settings, and the connections
-themselves are ordinary connections of the manifest. All clouds are equal: none is a default.
+A cloud is a connection of its own, apart from the connections of the workbooks. The app manifest keeps the clouds in
+`clouds`, entries of the same form as those of `connections` (`storage_layout.md`), in the order they were added. The
+runtime holds a cloud in its registry of connections like any other, with its setup, health, catalog and queries, so
+logging in, the settings and the query executor work as for a connection. Only its role differs, the `cloud` of the
+connection state, fixed when it is created (`ConnectionStateOptions.cloud` of the core runtime) and shown on the
+connection view:
 
-`cloudEnabled` of the app settings (Cloud under Experimental of the App Settings) turns the clouds on, they are off when
-it is unset. While they are off, `useCloudConnectionIds` reads no clouds and the list stays in the settings: the sidebar
-shows Local without the Clouds, the connections offer no Use as Cloud, workbooks no publishing, the app looks at no cloud
-connection, and a cloud link opens the workbench.
+- **Storage only.** No workbook uses a cloud: the runtime refuses a script or the pending connection of a workbook on
+  it (`Workbooks::script_connection` of the bindings), a cloud neither replaces a connection nor is replaced
+  (`ConnectionRegistry::replacement`), an import or a restored workbook never resolves to it, and no workbook keeps a
+  copy of its params. To query the data of the same server, the user adds a connection to it.
+- **Lists of connections.** The list of the runtime never lists a cloud (`listed` of the connection list, `cloud` tells
+  it apart), so the connections of the sidebar, the connection pickers of scripts, shells and the agent, the merges and
+  the replacements leave the clouds out. The clouds show only in Clouds of the sidebar, their overview and the setup
+  page (`useCloudConnections`, `connections/cloud_connection.ts`).
+- **Storage.** The writes of a cloud go to `clouds` (`ManifestList` of the storage of the core), and a cloud writes no
+  catalog files. The restore reads `clouds` after `connections` and restores every cloud as one, without the planner of
+  the workbooks.
+- **Adding and removing.** The setup page adds a cloud: a new Hyper Server or Database.com, which asks for its settings
+  first, or a Local Cloud (`useCreateCloud`). It never makes an existing connection a cloud. Remove Cloud in the menus of
+  a cloud deletes its connection after a confirmation, the tables on the server stay with the published workbooks; a
+  local cloud is deleted with its database (below, `useCloudRemoval`).
+- **Earlier versions.** Before the clouds had a list of their own, `cloudConnectionIds` of the app settings named
+  connections of `connections` that were clouds. The app drops the setting when it reads the settings, those
+  connections stay ordinary connections, and the clouds are added again.
+
+All clouds are equal: none is a default. `cloudEnabled` of the app settings (Cloud under Experimental of the App
+Settings) turns the clouds on, they are off when it is unset. While they are off, `useCloudConnections` reads no clouds
+and the manifest keeps them: the sidebar shows Local without the Clouds, workbooks offer no publishing, the app looks at
+no cloud, and a cloud link opens the workbench.
 
 - **Which connections.** A Hyper server that speaks `V3_GRPC` or `V3_HTTP`, Database.com, or a local cloud
   (`cloudCapable` of the connection view, `is_cloud_capable` of `connections/label.rs` in the core runtime). All speak Hyper SQL, so a `.dashql` file, a hyperd, Database.com and the local cloud share one set
@@ -51,10 +73,9 @@ connection, and a cloud link opens the workbench.
 - **The database.** The cloud store keeps its tables in the database that the sessions of a cloud connection attach
   for DashQL (`cloudDatabase` of the connection view, `cloud_database` of `connections/label.rs`): a Hyper server and the local cloud attach it as `dashql`, Database.com attaches the
   Hyper Cloud database of its settings as `lakehouse`. The store names the tables `"<database>"."dashql"."<table>"`.
-- **One database per session.** Hyper resolves no unqualified name in a session that attaches several databases, not
-  even a read, and no search path helps: `CREATE TABLE t` fails with "create statement could not resolve the schema".
-  So a cloud connection that attaches only its cloud database lets scripts on it use unqualified names, which then
-  land in the cloud database, and one that attaches more needs qualified names.
+- **Qualified names.** Hyper resolves no unqualified name in a session that attaches several databases, not even a
+  read, and no search path helps: `CREATE TABLE t` fails with "create statement could not resolve the schema". The
+  store names every table with its database, so it works in a session that attaches more than the cloud database.
 - **The local cloud.** To try the cloud without a server, a local cloud is a connection like one to a Hyper server, on
   the embedded Hyper: its params are `{ protocol: 'WASM', attachedDatabases: [{ path: 'clouds/local.hyper', alias:
   'dashql' }] }` (`localCloudParams` of the core, `hyper/local_cloud.rs`), `localCloud` of the connection view tells it
@@ -64,7 +85,8 @@ connection, and a cloud link opens the workbench.
   a local cloud created after that starts empty. So everything runs as on a server: the statements of the store go through the query executor
   and show in the queries viewer, and the catalog lists the tables of DashQL. Only a database of the `clouds` folder makes a connection of the embedded Hyper a local cloud
   (`embedded_cloud_databases`, `cloudDatabases` of the connection view), the embedded Hyper of the app ignores its other attached databases as it always did, and
-  workbooks that name the embedded Hyper never take the local cloud for it. The setup page offers a new Local Cloud,
+  workbooks that name the embedded Hyper never take the local cloud for it. The setup page offers a new Local Cloud
+  while there is none,
   connects it without a click, and the reset of the installer drops its tables (`dropCloudStore`) to try the installer
   again.
 - **Reloads keep changes.** The embedded Hyper writes an attached database to its file only when a session detaches
@@ -73,18 +95,11 @@ connection, and a cloud link opens the workbench.
   empties once the session detaches the database and goes away when the database is dropped. It costs about 15% of the
   written data and well under a millisecond per small write. The setting applies to the engine, so the databases of
   the instance folder keep a log as well. `host/hyperdb/integration/redo_log.test.ts` and `cloud/local_cloud.test.ts` cover the reload.
-- **Deleting a local cloud.** A local cloud exists only to be one, so its menus delete it rather than stop using it:
-  Delete Local Cloud in its row of Clouds, its overview and the setup page (`useCloudRemoval`). After a confirmation
-  the workbooks that would only start new scripts on it fall back to the embedded Hyper, it leaves the list of clouds,
-  and its connection is deleted (`useDeleteLocalCloud`). While scripts of workbooks run on it, the deletion is refused.
-  Deleting a connection of the embedded Hyper, also from the connections of the sidebar, closes its session and then
-  drops the databases of the `clouds` folder that it attached, unless another connection attaches them
-  (`useDeleteConnection`, `HyperDB.dropAttachedDatabase`). Only the window that owns the app runs the embedded Hyper, so one window at a time reaches it.
-- **Choosing.** The row menu of a capable connection in the sidebar offers Use as Cloud, and the row menu of a cloud
-  offers Stop Using as Cloud, as do the menu of a cloud on a server in Clouds, its overview and the setup page. Deleting the
-  connection leaves an id in the list that names nothing, which is skipped.
-- **The connections of the sidebar.** The clouds are always listed, first in their group in the order of the list, with
-  a cloud badge next to their status.
+- **Deleting a local cloud.** Delete Local Cloud in its row of Clouds, its overview and the setup page deletes it with
+  the workbooks published to it, after a confirmation (`useCloudRemoval`). Deleting a connection of the embedded Hyper
+  closes its session and then drops the databases of the `clouds` folder that it attached, unless another connection
+  attaches them (`useDeleteConnection`, `HyperDB.dropAttachedDatabase`), e.g. a connection of an earlier version that
+  was a local cloud. Only the window that owns the app runs the embedded Hyper, so one window at a time reaches it.
 
 ## New Workbooks
 
@@ -198,12 +213,12 @@ groups the rows, its folders and workbooks are the top level of the workbook tre
 - **Clouds.** Clouds is expanded at first and its row shows the number of clouds. Its menu, also on a right click, adds
   one: Add Cloud opens the setup page. The row of a cloud shows the logo of its connector, its name, its health and the
   number of its workbooks once they were counted. Its menu opens the overview, logs in, refreshes, opens the setup page
-  for the cloud and stops using it. A click on a local cloud also logs it in, it needs no credentials. Nothing logs it
+  for the cloud and removes it. A click on a local cloud also logs it in, it needs no credentials. Nothing logs it
   in at the start of the app: its session would attach its database before anyone asked for the cloud. The sidebar never
   lists the workbooks of a cloud, only the preview that is open, below its cloud.
 - **The overview.** A click on a cloud shows its overview in place of the feed, like the overview of a connection
-  (`cloud/cloud_overview_page.tsx`). It closes when another workbook is shown or the connection stops being a cloud. Its
-  header names the cloud with its health and offers Refresh, the setup page and Stop Using as Cloud. While the cloud is
+  (`cloud/cloud_overview_page.tsx`). It closes when another workbook is shown, the cloud is removed or the clouds are
+  disabled. Its header names the cloud with its health and offers Refresh, the setup page and Remove Cloud. While the cloud is
   not online it offers Log In with the error of the last login. Otherwise tiles show the version of the tables of
   DashQL, the number of workbooks, folders and versions and when the last version was published, and the installer
   follows in its compact form (`CloudConnectionInstaller`).
@@ -391,7 +406,7 @@ cloud still needs:
 
 | Step | When | What the page shows |
 |------|------|---------------------|
-| `choose` | no cloud chosen | the clouds with Set Up, the connections that can be one with Use, and new ones: Hyper Server, Database.com and Local Cloud |
+| `choose` | no cloud chosen | the clouds with Set Up and new ones: Hyper Server, Database.com and, while there is none, Local Cloud |
 | `configure` | on Edit Settings or for a new connection | the settings of the connection with their Connect |
 | `login` | the cloud connection is not online | the connection with Log In and Edit Settings, the error of the last login |
 | `install` | the cloud connection is online | the connection, the installer and the number of workbooks and folders, the cleanup once the tables are current |

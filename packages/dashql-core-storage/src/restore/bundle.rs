@@ -9,6 +9,7 @@ use dashql_core_runtime::host::{Host, HostError, OnHost};
 use serde_json::Value;
 
 use super::{RestoreHost, RestoreProgress};
+use crate::storage::ManifestList;
 use crate::workbook_format::bundle::WorkbookBundle;
 use crate::workbook_format::layout::{STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS};
 
@@ -67,7 +68,7 @@ impl<H: Host, B: BundleFile + 'static> RestoreHost for BundleHost<H, B> {
         Ok(self.bundle.workbook.to_json())
     }
 
-    async fn load_manifest_connections(&self) -> Result<Option<Vec<Value>>, HostError> {
+    async fn load_manifest_connections(&self, _list: ManifestList) -> Result<Option<Vec<Value>>, HostError> {
         Ok(None)
     }
 

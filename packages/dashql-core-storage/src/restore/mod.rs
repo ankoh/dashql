@@ -23,7 +23,8 @@ use dashql_core::error::{Error, Result};
 use serde_json::Value;
 
 use crate::storage::{
-    FolderListing, StorageHost, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult, WriteTask,
+    FolderListing, ManifestList, StorageHost, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult,
+    WriteTask,
 };
 use crate::workbook_format::data::decode_connection;
 use crate::workbook_format::data::{ConnectionEntry, WorkbookCloudLink, WorkbookConnection};
@@ -50,8 +51,9 @@ pub trait RestoreHost: Host {
     async fn list_workbooks(&self) -> std::result::Result<Vec<String>, HostError>;
     /// The workbook file of a workbook as JSON
     async fn load_workbook(&self, workbook_id: &str) -> std::result::Result<Value, HostError>;
-    /// The connection entries of the app manifest, none if the manifest has none
-    async fn load_manifest_connections(&self) -> std::result::Result<Option<Vec<Value>>, HostError>;
+    /// The connection entries of a list of the app manifest, none if the manifest has none
+    async fn load_manifest_connections(&self, list: ManifestList)
+        -> std::result::Result<Option<Vec<Value>>, HostError>;
     /// The script files of a workbook as (file name, text)
     async fn load_scripts(&self, workbook_id: &str) -> std::result::Result<Vec<(String, String)>, HostError>;
     /// The data files of a workbook
@@ -147,12 +149,14 @@ pub struct LiveConnection {
     pub script_connection: Rc<ScriptConnection>,
 }
 
-/// Create the state of a stored connection. A restored connection is active. A draft that can't be read is dropped,
-/// the saved params stay. The runtime creates the connections of a workbook folder that changed outside the app with it.
+/// Create the state of a stored connection, a cloud if it comes from the clouds of the app manifest. A restored
+/// connection is active. A draft that can't be read is dropped, the saved params stay. The runtime creates the
+/// connections of a workbook folder that changed outside the app with it.
 pub fn connection_state<H: RestoreHost>(
     host: &H,
     connection: &RestoreConnection,
     catalog: Catalog,
+    cloud: bool,
 ) -> Result<ConnectionState> {
     let now = host.now();
     let (_, details) = decode_connection(&connection.params, &connection.connection_id)?;
@@ -172,7 +176,7 @@ pub fn connection_state<H: RestoreHost>(
         None => None,
     };
     let capabilities = host.settings().capabilities;
-    let options = ConnectionStateOptions { active: true, params: None, params_draft, capabilities };
+    let options = ConnectionStateOptions { active: true, params: None, params_draft, capabilities, cloud };
     let mut state = ConnectionState::with_catalog(&connection.connection_id, details, options, now, catalog);
     if let Some(name) = &connection.name {
         state.apply(ConnectionAction::Rename(name.clone()), now)?;
@@ -300,11 +304,31 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
             .cloned()
             .collect();
         for connection in missing {
-            let state = connection_state(self.host, &connection, new_catalog())?;
+            let state = connection_state(self.host, &connection, new_catalog(), false)?;
             self.script_connections.insert(connection.connection_id.clone(), state.script_connection().clone());
             self.states.push(state);
         }
         Ok(())
+    }
+
+    /// Restore a cloud of the app manifest. A cloud is no connection of the workbooks: the planner doesn't know it, so
+    /// no workbook resolves to it, and it keeps no catalog.
+    fn restore_manifest_cloud(&mut self, entry: &Value) {
+        let Some(entry) = ConnectionEntry::from_json(entry) else {
+            self.log(LogLevel::Warn, "Failed to restore cloud", &[("error", "the cloud entry can't be read")]);
+            return;
+        };
+        self.log(LogLevel::Info, "Restoring cloud", &[("connectionId", &entry.id)]);
+        match connection_state(self.host, &RestoreConnection::of_entry(&entry), new_catalog(), true) {
+            Ok(state) => self.states.push(state),
+            Err(error) => {
+                self.log(
+                    LogLevel::Warn,
+                    "Failed to restore cloud",
+                    &[("connectionId", &entry.id), ("error", &error.message)],
+                );
+            }
+        }
     }
 
     /// Restore a connection of the app manifest with its catalog
@@ -320,7 +344,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
         let connection = RestoreConnection::of_entry(&entry);
         self.log(LogLevel::Info, "Restoring manifest connection", &[("connectionId", &entry.id)]);
         // Workbooks that reference a connection that fails register it again from their copies
-        let created = connection_state(self.host, &connection, new_catalog())
+        let created = connection_state(self.host, &connection, new_catalog(), false)
             .and_then(|state| self.planner.restore_manifest_connection(&entry).map(|_| state));
         match created {
             Ok(state) => {
@@ -640,7 +664,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                 if let (Some(state), Some(fields)) = (self.state(&entry.id), json.as_object_mut()) {
                     fields.insert("params".to_string(), state.params().to_value());
                 }
-                let task = WriteTask::WriteConnectionEntry { entry: json };
+                let task = WriteTask::WriteConnectionEntry { list: ManifestList::Connections, entry: json };
                 writes.push(PendingWrite { result: writer.write_durable(task), what: entry.id.clone() });
             }
             for (connection_id, file_name, text) in std::mem::take(&mut self.connection_files) {
@@ -723,13 +747,19 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
 
         let listed = match host.list_workbooks().await {
             Ok(entries) if host.owns_connections() => {
-                host.load_manifest_connections().await.map(|connections| (entries, connections.unwrap_or_default()))
+                match host.load_manifest_connections(ManifestList::Connections).await {
+                    Ok(connections) => host
+                        .load_manifest_connections(ManifestList::Clouds)
+                        .await
+                        .map(|clouds| (entries, connections.unwrap_or_default(), clouds.unwrap_or_default())),
+                    Err(error) => Err(error),
+                }
             }
-            Ok(entries) => Ok((entries, Vec::new())),
+            Ok(entries) => Ok((entries, Vec::new(), Vec::new())),
             Err(error) => Err(error),
         };
         match listed {
-            Ok((entries, connections)) => {
+            Ok((entries, connections, clouds)) => {
                 let count = entries.len().to_string();
                 let connection_count = connections.len().to_string();
                 host.log(
@@ -740,6 +770,9 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
                 // The connections before the workbooks that reference them
                 for entry in &connections {
                     run.restore_manifest_connection(entry).await;
+                }
+                for entry in &clouds {
+                    run.restore_manifest_cloud(entry);
                 }
                 run.progress.add_total(u32::try_from(entries.len()).unwrap_or(u32::MAX));
                 run.report();

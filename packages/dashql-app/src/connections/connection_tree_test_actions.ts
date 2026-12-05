@@ -17,7 +17,6 @@ export function testConnectionTreeActions(overrides: Partial<ConnectionTreeActio
         replaceBlocker: vi.fn(() => null),
         replaceCandidates: vi.fn(() => ({ sameConnector: [], otherConnectors: [] })),
         replace: vi.fn(),
-        setCloud: vi.fn(),
         ...overrides,
     };
 }

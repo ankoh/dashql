@@ -41,8 +41,6 @@ import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_s
 import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
 
 const MoreIcon = SymbolIcon('kebab_horizontal');
-/// No clouds
-const NO_CLOUDS: readonly string[] = [];
 const ColumnsIcon = SymbolIcon('columns_16');
 const SettingsIcon = SymbolIcon('settings_16');
 const MergeIcon = SymbolIcon('git_merge_16');
@@ -359,8 +357,6 @@ export interface ConnectionTreeActions {
     replaceCandidates: (connectionId: string) => ConnectionReplaceCandidates;
     /// Replace a connection with another one in every workbook
     replace: (connectionId: string, targetId: string) => void;
-    /// Make a connection a cloud or stop using it as one, unset while the clouds are disabled
-    setCloud?: (connectionId: string, isCloud: boolean) => void;
 }
 
 /// What the rows show of the tree, the rows are virtualized
@@ -377,8 +373,6 @@ interface ConnectionTreeRowProps {
     renamingId: string | null;
     /// Start or stop renaming a connection
     setRenamingId: (connectionId: string | null) => void;
-    /// The cloud connections
-    cloudConnectionIds: readonly string[];
 }
 
 /// How workbooks use a connection
@@ -432,7 +426,6 @@ const ConnectionTreeRow = (props: RowComponentProps<ConnectionTreeRowProps>) => 
         const { actions } = props;
         const connectionId = row.database.connectionId;
         const usage = actions.describeUsage(connectionId);
-        const isCloud = props.cloudConnectionIds.includes(connectionId);
         const startRename = () => props.setRenamingId(connectionId);
         return (
             <div
@@ -473,13 +466,6 @@ const ConnectionTreeRow = (props: RowComponentProps<ConnectionTreeRowProps>) => 
                         </svg>
                     )}
                 >
-                    {isCloud && (
-                        <span className={styles.cloud_badge} title="Cloud" aria-label="Cloud" role="img" data-testid="connection-cloud-badge">
-                            <svg width="14" height="14" aria-hidden="true">
-                                <use xlinkHref={`${symbols}#cloud`} />
-                            </svg>
-                        </span>
-                    )}
                     <ConnectionStatusButton
                         database={row.database}
                         label={label}
@@ -495,7 +481,6 @@ const ConnectionTreeRow = (props: RowComponentProps<ConnectionTreeRowProps>) => 
                         onRename={startRename}
                         labelOf={props.labelOf}
                         workbookCount={usage.blockingWorkbookCount}
-                        isCloud={isCloud}
                     />
                 </ConnectionTreeEntry>
             </div>
@@ -571,8 +556,6 @@ interface ConnectionTreeProps {
     attention?: boolean;
     /// The connection whose overview is open
     openOverviewId?: string | null;
-    /// The cloud connections, they are listed first in their group
-    cloudConnectionIds?: readonly string[];
 }
 
 const connectionKey = (connectionId: string) => `connection:${connectionId}`;
@@ -611,7 +594,6 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
     labelOf = defaultConnectionLabelOf,
     attention = false,
     openOverviewId = null,
-    cloudConnectionIds = NO_CLOUDS,
 }) => {
     const runtime = useOptionalRuntime();
     // The database states change with every query event while the catalogs rarely change.
@@ -677,14 +659,8 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
             next.push({ type: 'connection-catalog', key: catalogKey(database.connectionId), database });
             next.push(...catalogRows[i]);
         };
-        // The clouds come first in their group, in their order
-        const cloudRank = (i: number) => {
-            const rank = cloudConnectionIds.indexOf(databases[i].connectionId);
-            return rank < 0 ? cloudConnectionIds.length : rank;
-        };
-        const order = databases.map((_, i) => i).sort((a, b) => cloudRank(a) - cloudRank(b) || a - b);
         if (workbookConnectionIds == null) {
-            for (const i of order) pushConnection(databases[i], i);
+            databases.forEach(pushConnection);
             return next;
         }
         const groupOf = (database: ConnectionState): ConnectionGroupKind => {
@@ -695,12 +671,12 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
         for (const group of CONNECTION_GROUP_ORDER) {
             if (!groups.includes(group)) continue;
             next.push({ type: 'connection-group', key: `connection-group:${group}`, group, label: CONNECTION_GROUP_LABELS[group] });
-            for (const i of order) {
-                if (groups[i] === group) pushConnection(databases[i], i);
-            }
+            databases.forEach((database, i) => {
+                if (groups[i] === group) pushConnection(database, i);
+            });
         }
         return next;
-    }, [actions, databases, catalogRows, cloudConnectionIds, expanded, workbookConnectionIds]);
+    }, [actions, databases, catalogRows, expanded, workbookConnectionIds]);
     // The rows are virtualized, the tree remembers the renamed connection while its row scrolls out of view
     const [renamingId, setRenamingId] = React.useState<string | null>(null);
     const containerRef = React.useRef<HTMLDivElement>(null);
@@ -725,8 +701,7 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
         openOverviewId,
         renamingId,
         setRenamingId,
-        cloudConnectionIds,
-    }), [actions, attention, cloudConnectionIds, expanded, labelOf, openOverviewId, renamingId, rows, toggle]);
+    }), [actions, attention, expanded, labelOf, openOverviewId, renamingId, rows, toggle]);
     return (
         <div ref={containerRef} className={styles.database_list} aria-label="Connections and catalogs">
             <List
@@ -744,17 +719,16 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
 
 /// The connections shown next to the workbooks.
 /// The connections of the current workbook come first, followed by the connections of other
-/// workbooks and active connections that no workbook uses. The clouds are always listed.
+/// workbooks and active connections that no workbook uses. The runtime never lists a cloud.
 export function listedConnections(
     connections: ReadonlyMap<string, ConnectionState>,
     list: Pick<core.ConnectionListView, 'connections'> | null,
     currentWorkbookConnections: readonly ConnectionState[],
-    cloudConnectionIds: readonly string[] = NO_CLOUDS,
 ): ConnectionState[] {
     const listed = [...currentWorkbookConnections];
     const seen = new Set(listed.map(database => database.connectionId));
     for (const [connectionId, database] of connections) {
-        if (!seen.has(connectionId) && (cloudConnectionIds.includes(connectionId) || isListedConnection(list, connectionId))) {
+        if (!seen.has(connectionId) && isListedConnection(list, connectionId)) {
             listed.push(database);
         }
     }
@@ -778,11 +752,9 @@ interface ConnectionRowMenuProps {
     workbookCount?: number;
     /// The right click of the row that opens the menu
     contextMenu?: RowContextMenu;
-    /// Is the connection the cloud connection?
-    isCloud?: boolean;
 }
 
-export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, label, actions, onRename, labelOf = defaultConnectionLabelOf, workbookCount = 0, contextMenu, isCloud = false }) => {
+export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, label, actions, onRename, labelOf = defaultConnectionLabelOf, workbookCount = 0, contextMenu }) => {
     const [open, setOpen] = React.useState(false);
     useRowContextMenuOpener(contextMenu, () => setOpen(true));
     // The menu turns into the picker of the connection that replaces this one
@@ -800,9 +772,6 @@ export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, 
     const canShare = !database.embedded;
     // Workbooks fall back to the embedded Hyper, it is never deleted
     const canDelete = !database.embedded;
-    // Only a connection that can be a cloud becomes one, while the clouds are enabled
-    const setCloud = actions.setCloud;
-    const canSetCloud = setCloud != null && (isCloud || database.cloudCapable);
     const triggerRef = React.useRef<HTMLButtonElement>(null);
     const isRefreshing = database.catalogUpdates.refreshRunning;
     const canRefresh = database.canRefresh;
@@ -882,20 +851,6 @@ export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, 
                         </ActionList.Leading>
                         <ActionList.ItemText>Refresh</ActionList.ItemText>
                     </ActionList.ListItem>
-                    {/* The list takes elements only, the fragment wraps the optional item */}
-                    <>{canSetCloud && (
-                        <ActionList.ListItem data-testid="connection-menu-item" data-action="cloud" onClick={() => {
-                            setOpen(false);
-                            setCloud?.(connectionId, !isCloud);
-                        }}>
-                            <ActionList.Leading>
-                                <svg width="16" height="16" aria-hidden="true">
-                                    <use xlinkHref={`${symbols}#${isCloud ? 'cloud_offline' : 'cloud'}`} />
-                                </svg>
-                            </ActionList.Leading>
-                            <ActionList.ItemText>{isCloud ? 'Stop Using as Cloud' : 'Use as Cloud'}</ActionList.ItemText>
-                        </ActionList.ListItem>
-                    )}</>
                     {/* The list takes elements only, the fragment wraps the optional item */}
                     <>{canShare && (
                         <ActionList.ListItem data-testid="connection-menu-item" data-action="share-url" onClick={(event) => {

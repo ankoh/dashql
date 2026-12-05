@@ -42,6 +42,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                 // The settings of the agent bridge went with it, the desktop app runs the agents.
                 // The tables always show their column plots.
                 // The former window layouts and the former switch of the macOS layout become the devices they showed.
+                // The clouds are the clouds of the manifest, the connections that the list named stay connections.
                 const {
                     lastOpenedWorkbookId: _lastOpenedWorkbookId,
                     aiProvider: _aiProvider,
@@ -54,6 +55,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     agentModel: _agentModel,
                     agentEffort: _agentEffort,
                     enableTableColumnPlots: _enableTableColumnPlots,
+                    cloudConnectionIds: _cloudConnectionIds,
                     windowLayout,
                     macWindowLayout,
                     ...settings

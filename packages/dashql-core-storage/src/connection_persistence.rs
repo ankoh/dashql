@@ -1,13 +1,14 @@
 //! The persistence of connections: what storage keeps of a connection and when it is written.
 //!
-//! The app manifest is the source of truth of a connection: its entry holds the params, the draft and the name. Every
-//! workbook that references the connection keeps a copy of its saved params. The files of a
+//! The app manifest is the source of truth of a connection: its entry holds the params, the draft and the name, in the
+//! list `connections`, or in `clouds` for a cloud (`ManifestList`). Every workbook that references the connection keeps
+//! a copy of its saved params, no workbook references a cloud. The files of a
 //! durable connection hold its catalog: the relations, the functions and the state of the lookups. The decisions are
 //! functions of the connection before and after a change, the writes go through the storage writer.
 
 use serde_json::{json, Map, Value};
 
-use crate::storage::{StorageHost, StorageWriter, TextSource, WriteOutcome, WriteTask};
+use crate::storage::{ManifestList, StorageHost, StorageWriter, TextSource, WriteOutcome, WriteTask};
 use crate::workbook_format::data::WorkbookConnection;
 use crate::workbook_format::layout::{STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS, STORAGE_CATALOG_STATE};
 use dashql_core_runtime::catalog_loader::tables::{relations_file_of_entry, CatalogStateFile};
@@ -25,6 +26,8 @@ pub struct PersistedConnection {
     /// Does the connection belong to a committed workbook or was it online once? Only an active connection is written
     /// without a workbook.
     pub active: bool,
+    /// Is the connection a cloud? Its entry lives in the clouds of the app manifest and it keeps no catalog files.
+    pub cloud: bool,
     pub params: Value,
     pub params_draft: Option<Value>,
     pub name: Option<String>,
@@ -35,6 +38,7 @@ impl PersistedConnection {
     pub fn of_state(state: &ConnectionState) -> Self {
         Self {
             active: state.active(),
+            cloud: state.cloud(),
             params: state.params().to_value(),
             params_draft: state.params_draft().map(|params| params.to_value()),
             name: state.name().map(str::to_string),
@@ -97,7 +101,10 @@ pub fn connection_entry(connection_id: &str, state: &ConnectionState) -> Value {
 /// The writes of the saved params of a connection: the app manifest and every workbook that references it
 fn params_writes(id: &str, next: &ConnectionState, workbook_ids: &[String], out: &mut Vec<ConnectionWrite>) {
     out.push(ConnectionWrite {
-        task: WriteTask::WriteConnectionEntry { entry: connection_entry(id, next) },
+        task: WriteTask::WriteConnectionEntry {
+            list: ManifestList::of(next.cloud()),
+            entry: connection_entry(id, next),
+        },
         debounce_ms: CONNECTION_WRITE_DEBOUNCE_MS,
     });
     let copy = WorkbookConnection::new(id, next.params().to_value());
@@ -131,7 +138,10 @@ pub fn connection_writes(
         if prev.active {
             out.cancel_file_writes = true;
             out.writes.push(ConnectionWrite {
-                task: WriteTask::DeleteConnectionEntry { connection_id: id.to_string() },
+                task: WriteTask::DeleteConnectionEntry {
+                    list: ManifestList::of(prev.cloud),
+                    connection_id: id.to_string(),
+                },
                 debounce_ms: 0.0,
             });
         }
@@ -148,12 +158,16 @@ pub fn connection_writes(
             params_writes(id, next, workbook_ids, &mut out.writes);
         } else if !same_params(prev.params_draft.as_ref(), next_draft.as_ref()) || prev.name.as_deref() != next.name() {
             out.writes.push(ConnectionWrite {
-                task: WriteTask::WriteConnectionEntry { entry: connection_entry(id, next) },
+                task: WriteTask::WriteConnectionEntry {
+                    list: ManifestList::of(next.cloud()),
+                    entry: connection_entry(id, next),
+                },
                 debounce_ms: CONNECTION_DRAFT_WRITE_DEBOUNCE_MS,
             });
         }
     }
-    if !next.active() {
+    // A cloud keeps no catalog, nothing reads the tables of DashQL from one
+    if !next.active() || next.cloud() {
         return out;
     }
     let durable = next.params().connector.connector().catalog_is_durable(&next.params().params);
@@ -253,18 +267,19 @@ pub async fn write_workbook_copies<W: StorageHost>(
     out
 }
 
-/// Save a connection: write its entry of the app manifest first, the same key replaces pending draft writes, then
+/// Save a connection: write its entry of its list of the app manifest first, the same key replaces pending draft writes, then
 /// commit the params (`commit`) and write the copies of the workbooks. A partial failure heals forward: the next
 /// restore rewrites stale copies from the manifest.
 pub async fn save_connection<W: StorageHost>(
     writer: &StorageWriter<W>,
     connection_id: &str,
+    list: ManifestList,
     entry: Value,
     params: &Value,
     workbook_ids: &[String],
     commit: impl FnOnce(),
 ) -> ConnectionSaveOutcome {
-    let manifest = writer.write_durable(WriteTask::WriteConnectionEntry { entry }).await;
+    let manifest = writer.write_durable(WriteTask::WriteConnectionEntry { list, entry }).await;
     if !matches!(manifest, WriteOutcome::Written) {
         return ConnectionSaveOutcome { manifest, workbooks: Vec::new() };
     }

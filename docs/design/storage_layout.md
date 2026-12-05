@@ -61,6 +61,8 @@ manifest, removes `workbooks/` with the results of the scripts, `connections/`, 
 - `connections`, the global connections: `id`, `name`, `params`, `paramsDraft` and `createdAt`. The
   `cacheQueryResults` of earlier versions, whether runs reused the [stored results](workbook_results.md) of their
   scripts, is read and dropped: every connection reuses them.
+- `clouds`, the clouds with entries of the same form, absent until the first cloud is added. No workbook uses a cloud
+  and a cloud keeps no files in `connections/`, see [cloud.md](cloud.md).
 - `appSettings`.
 
 Writers hold the Web Lock of the manifest, which all tabs of the app share.

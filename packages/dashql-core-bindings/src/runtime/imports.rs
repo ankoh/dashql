@@ -25,7 +25,7 @@ use dashql_core_runtime::host::{HostError, LogLevel};
 use dashql_core_runtime::natural::natural_compare;
 use dashql_core_runtime::workbook_run::result_key::UNMATCHED_RESULT_KEY;
 use dashql_core_runtime::workbook_run::ResultKey;
-use dashql_core_storage::storage::{HoldReason, WriteError, WriteOutcome, WriteTask};
+use dashql_core_storage::storage::{HoldReason, ManifestList, WriteError, WriteOutcome, WriteTask};
 use dashql_core_storage::workbook_format::bundle::{
     assemble_workbook_bundle, catalog_seed_files, check_workbook_bundle, describe_workbook_bundle_difference,
     filter_invalid_workbook_catalogs, prepare_workbook_bundle_write, read_workbook_bundle, read_workbook_bundle_head,
@@ -681,7 +681,8 @@ impl Imports {
         if !self.platform.storage_call("ownsConnections", &[]).is_ok_and(|owns| owns.is_truthy()) {
             return Ok(None);
         }
-        let manifest = JsonValue::of(&self.platform.storage_await("loadManifestConnections", &[]).await?).0;
+        let list = JsValue::from_str(ManifestList::Connections.key());
+        let manifest = JsonValue::of(&self.platform.storage_await("loadManifestConnections", &[list]).await?).0;
         let registry =
             self.connections.registry.try_borrow().map_err(|_| HostError::new("the connections are busy"))?;
         let live_params = |id: &str| -> Option<Value> {

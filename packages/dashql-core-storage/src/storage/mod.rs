@@ -18,9 +18,36 @@ pub use writer::{
     WriteStatistics, WriteTask, WriterStatus,
 };
 
-/// Rewrites the connection entries of the app manifest: gets the entries, none before the connections were migrated,
-/// and returns the new ones, none if nothing changed
+/// Rewrites the connection entries of a list of the app manifest: gets the entries, none before the connections were
+/// migrated or the first cloud was written, and returns the new ones, none if nothing changed
 pub type ConnectionsUpdate = Box<dyn FnMut(Option<Vec<Value>>) -> Option<Vec<Value>>>;
+
+/// The list of the app manifest that holds the entry of a connection: the connections of the workbooks, or the clouds
+/// (docs/design/cloud.md). Both hold entries of the same form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManifestList {
+    Connections,
+    Clouds,
+}
+
+impl ManifestList {
+    /// The list of a connection, by whether it is a cloud
+    pub fn of(cloud: bool) -> Self {
+        if cloud {
+            ManifestList::Clouds
+        } else {
+            ManifestList::Connections
+        }
+    }
+
+    /// The key of the list in the app manifest
+    pub fn key(self) -> &'static str {
+        match self {
+            ManifestList::Connections => "connections",
+            ManifestList::Clouds => "clouds",
+        }
+    }
+}
 
 /// The storage operations of the host. Workbooks and connection entries cross as JSON values.
 ///
@@ -81,8 +108,8 @@ pub trait StorageHost: Host {
     async fn delete_data_file(&self, _workbook_id: &str, file_name: &str) -> Result<(), HostError> {
         Err(HostError::new(format!("the storage keeps no attachments, {file_name} was not deleted")))
     }
-    /// Update the connection entries of the app manifest exclusively
-    async fn update_connections(&self, update: ConnectionsUpdate) -> Result<(), HostError>;
+    /// Update the connection entries of a list of the app manifest exclusively
+    async fn update_connections(&self, list: ManifestList, update: ConnectionsUpdate) -> Result<(), HostError>;
     /// Save a file of a connection
     async fn save_connection_file(&self, connection_id: &str, file_name: &str, text: &str) -> Result<(), HostError>;
     /// Delete the files of a connection

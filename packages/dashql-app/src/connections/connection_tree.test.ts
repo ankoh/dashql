@@ -83,11 +83,6 @@ describe('connections of the same connector', () => {
         expect(listedConnections(connections, list, []).map(database => database.connectionId)).toEqual(['a']);
     });
 
-    it('always lists the clouds', () => {
-        const { connections, list } = viewsOf([hyper('a', { active: false }), hyper('b', { active: false })], { a: true });
-        expect(listedConnections(connections, list, [], ['b']).map(database => database.connectionId)).toEqual(['a', 'b']);
-    });
-
     it('sizes the group headings of the connection tree', () => {
         const rows = [
             { type: 'connection-group', key: 'g', label: 'This workbook' },

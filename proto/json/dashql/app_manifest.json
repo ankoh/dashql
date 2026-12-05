@@ -19,6 +19,13 @@
         "$ref": "#/definitions/ConnectionEntry"
       },
       "description": "The connections, the source of truth for the connection settings that workbooks replicate. Absent in manifests written before connections were global, an empty array means there are no connections."
+    },
+    "clouds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ConnectionEntry"
+      },
+      "description": "The clouds in the order they were added: connections that keep the workbooks that the user publishes, apart from the connections of the workbooks. No workbook uses a cloud. Absent until the first cloud is added, see docs/design/cloud.md."
     }
   },
   "additionalProperties": false,
@@ -90,7 +97,30 @@
         "cloudConnectionIds": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "The connections that are clouds, each keeps published workbooks in its tables"
+          "description": "No longer read: the clouds are the clouds of the manifest. Kept so that older manifests stay valid."
+        },
+        "cloudEnabled": {
+          "type": "boolean",
+          "description": "Enable the clouds, off when unset"
+        },
+        "experimental_wasm_backend": {
+          "type": "boolean"
+        },
+        "device": {
+          "type": "string",
+          "enum": ["desktop", "mac", "phone"],
+          "description": "The device that the app is laid out for, the one that it runs on if unset"
+        },
+        "navRailWide": {
+          "type": "boolean"
+        },
+        "workbenchHidden": {
+          "type": "boolean"
+        },
+        "colorScheme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "The color scheme of the app, the one of the OS if unset"
         },
         "forceReLogin": {
           "type": "boolean"

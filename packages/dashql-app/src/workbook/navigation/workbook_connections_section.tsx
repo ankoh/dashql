@@ -12,7 +12,6 @@ import { newConnectionFromParams, createAttachedConnectionParamsForConnector } f
 import { CONNECTOR_INFOS, type ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { ATTACHABLE_CONNECTORS } from '../../connections/attached_connection.js';
-import { useCloudConnectionIds, useCloudEnabled, useSetCloudConnection } from '../../connections/cloud_connection.js';
 import { useDeleteConnection } from '../../connections/connection_deletion.js';
 import { connectionMergeCandidates } from '../../connections/connection_merge.js';
 import { connectionReplaceBlocker, connectionReplaceCandidates } from '../../connections/connection_replace.js';
@@ -49,9 +48,6 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
     const logger = useLogger();
     const connectorIcon = useConnectorIcon();
     const labelOf = useConnectionLabeler();
-    const cloudConnectionIds = useCloudConnectionIds();
-    const setCloudConnection = useSetCloudConnection();
-    const cloudEnabled = useCloudEnabled();
     const replaceConnections = useReplaceConnections();
     const detachConnectionFromWorkbooks = useDetachConnection();
     const shutDownAndDeleteConnection = useDeleteConnection();
@@ -67,8 +63,8 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
 
     // The list of the connections says which are listed, it follows the workbooks that use them
     const connectionRows = React.useMemo(
-        () => listedConnections(connections, connectionList, workbookConnectionRows, cloudConnectionIds),
-        [connections, connectionList, workbookConnectionRows, cloudConnectionIds],
+        () => listedConnections(connections, connectionList, workbookConnectionRows),
+        [connections, connectionList, workbookConnectionRows],
     );
     const workbookConnectionIds = React.useMemo(
         () => new Set(workbookConnectionRows.map(database => database.connectionId)),
@@ -149,8 +145,7 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
                     logger.warn('failed to replace the connection', { connectionId, target: targetId, error: String(error) }, LOG_CTX);
                 });
         },
-        setCloud: cloudEnabled ? setCloudConnection : undefined,
-    }), [cloudEnabled, connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, onOpenOverview, openSettings, replaceConnections, runtime, setCloudConnection, shutDownAndDeleteConnection, storageWriter]);
+    }), [connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, onOpenOverview, openSettings, replaceConnections, runtime, shutDownAndDeleteConnection, storageWriter]);
 
     return (
         <section className={styles.section} aria-labelledby="workbench-databases-heading">
@@ -199,7 +194,6 @@ export const WorkbookConnectionsSection: React.FC<Props> = ({ workbookScripts, o
                     labelOf={labelOf}
                     attention={connectionAttention?.active === true}
                     openOverviewId={openOverviewId}
-                    cloudConnectionIds={cloudConnectionIds}
                 />}
             </div>
             <ConnectionSettingsOverlay

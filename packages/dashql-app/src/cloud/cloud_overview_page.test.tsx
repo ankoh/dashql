@@ -81,7 +81,7 @@ async function publish(name: string, folderId: string | null = null, sql = 'sele
 
 /// The local cloud as a connection of the runtime
 async function cloudConnection(runtime: Runtime, health: ConnectionHealth): Promise<void> {
-    await addTestConnection(runtime, { connectionId: 'trial', name: 'Trial', params: runtime.core.localCloudParams(), active: true, health });
+    await addTestConnection(runtime, { connectionId: 'trial', name: 'Trial', params: runtime.core.localCloudParams(), active: true, cloud: true, health });
 }
 
 /// The published workbooks of the cloud on the session of the test, every change looks at the cloud again
@@ -167,7 +167,7 @@ describe('CloudOverviewPage', () => {
         await root.render(tree(null));
         await vi.waitFor(() => expect(config).not.toBeNull());
         await act(async () => { await cloudConnection(appRuntime!, health); });
-        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: true, cloudConnectionIds: ['trial'] } }));
+        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: true } }));
         await root.render(tree(page));
     }
 
@@ -276,15 +276,15 @@ describe('CloudOverviewPage', () => {
         await vi.waitFor(() => expect(find('cloud-fact-folders')!.textContent).toBe('2'));
     });
 
-    it('closes itself when the connection is no cloud anymore', async () => {
+    it('closes itself when the clouds are disabled', async () => {
         onClose.mockClear();
         await installCloudStore(query);
         await renderCloud(ConnectionHealth.ONLINE);
         await vi.waitFor(() => expect(find('cloud-overview')).not.toBeNull());
-        // A local cloud is deleted rather than no longer used
-        expect(find('cloud-stop-using')).toBeNull();
+        // A local cloud is deleted with its database, a cloud on a server only removed
+        expect(find('cloud-remove')).toBeNull();
         expect(find('cloud-delete')!.getAttribute('aria-label')).toBe('Delete local cloud');
-        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudConnectionIds: [] } }));
+        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: false } }));
         await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     });
 });

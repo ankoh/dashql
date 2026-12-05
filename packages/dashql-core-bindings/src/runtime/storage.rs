@@ -23,8 +23,8 @@ use dashql_core_runtime::http::HostBytes;
 use dashql_core_runtime::workbook::next_revision;
 use dashql_core_storage::restore::{RestoreHost, RestoreProgress};
 use dashql_core_storage::storage::{
-    ConnectionsUpdate, Expect, FileStamp, FolderListing, FolderStamps, NamedStamp, StorageHost, StorageWriter,
-    WriterStatus,
+    ConnectionsUpdate, Expect, FileStamp, FolderListing, FolderStamps, ManifestList, NamedStamp, StorageHost,
+    StorageWriter, WriterStatus,
 };
 use dashql_core_storage::workbook_format::data::WORKBOOK_FORMAT_VERSION;
 use dashql_core_storage::workbook_format::files::{is_script_file_name, nfc};
@@ -371,7 +371,7 @@ impl StorageHost for JsStorage {
         self.call("deleteDataFile", &[text(workbook_id), text(file_name)]).await.map(|_| ())
     }
 
-    async fn update_connections(&self, mut update: ConnectionsUpdate) -> Result<(), HostError> {
+    async fn update_connections(&self, list: ManifestList, mut update: ConnectionsUpdate) -> Result<(), HostError> {
         let closure = Closure::<dyn FnMut(JsValue) -> JsValue>::new(move |connections: JsValue| {
             let current = match JsonValue::of(&connections).0 {
                 Value::Array(entries) => Some(entries),
@@ -382,7 +382,7 @@ impl StorageHost for JsStorage {
             update(current).and_then(|next| JsonValue(Value::Array(next)).to_js().ok()).unwrap_or(JsValue::NULL)
         });
         let function: &Function = closure.as_ref().unchecked_ref();
-        let result = self.call("updateConnections", &[function.clone().into()]).await;
+        let result = self.call("updateConnections", &[text(list.key()), function.clone().into()]).await;
         // The storage called the update before its promise settled
         drop(closure);
         result.map(|_| ())
@@ -443,8 +443,8 @@ impl RestoreHost for JsStorage {
         load_workbook(&self.platform, &self.state.stamps, workbook_id).await
     }
 
-    async fn load_manifest_connections(&self) -> Result<Option<Vec<Value>>, HostError> {
-        match JsonValue::of(&self.call("loadManifestConnections", &[]).await?).0 {
+    async fn load_manifest_connections(&self, list: ManifestList) -> Result<Option<Vec<Value>>, HostError> {
+        match JsonValue::of(&self.call("loadManifestConnections", &[text(list.key())]).await?).0 {
             Value::Array(entries) => Ok(Some(entries)),
             _ => Ok(None),
         }

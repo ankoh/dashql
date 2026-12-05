@@ -68,6 +68,7 @@ function hyperConnection(connectionId: string, health: ConnectionHealth, local =
         name: local ? 'Trial' : 'Server',
         label: { name: local ? 'Trial' : 'Server', connector: 'Hyper', detail: local ? 'Wasm' : 'Http', text: local ? 'Trial Wasm' : 'Server Http' },
         localCloud: local,
+        cloud: true,
         cloudCapable: true,
         connectorType: ConnectorType.HYPER,
         details: { setupParams: params.hyper, channel: null, error: setupError ? { message: setupError } : null, connector: { kind: 'hyper' } },
@@ -167,23 +168,19 @@ describe('cloud setup page', () => {
         </LoggerProvider>
     );
 
-    /// Render the providers, add the connections and name the cloud connection
-    async function prepare(connections: ConnectionState[], cloudConnectionId: string | null) {
+    /// Render the providers, add the clouds and enable them
+    async function prepare(connections: ConnectionState[]) {
         await root.render(tree(null));
         await vi.waitFor(() => expect(config).not.toBeNull());
         await act(async () => {
             for (const c of connections) {
                 await addTestConnection(appRuntime!, {
-                    connectionId: c.connectionId, params: c.params, name: c.name ?? undefined, active: true,
+                    connectionId: c.connectionId, params: c.params, name: c.name ?? undefined, active: true, cloud: c.cloud,
                     health: c.connectionHealth, error: c.details.error?.message,
                 });
             }
         });
-        // The clouds are enabled, the setup page makes the chosen connection a cloud
-        await act(async () => reconfigure!(value => value == null ? null : {
-            ...value,
-            settings: { ...value.settings, cloudEnabled: true, ...(cloudConnectionId == null ? {} : { cloudConnectionIds: [cloudConnectionId] }) },
-        }));
+        await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: true } }));
     }
 
     /// The page with the cloud it sets up, choosing a cloud sets up that one
@@ -203,16 +200,15 @@ describe('cloud setup page', () => {
         expect(cloudSetupStep(hyperConnection('c', ConnectionHealth.ONLINE), true)).toBe('install');
     });
 
-    it('chooses the cloud connection, logs in, installs DashQL and counts the workbooks', async () => {
-        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)], null);
+    it('chooses the cloud, logs in, installs DashQL and counts the workbooks', async () => {
+        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)]);
         const onDone = vi.fn();
         await root.render(tree(<Page initial={null} startup={false} onDone={onDone} />));
         expect(page()!.dataset.step).toBe('choose');
         expect(root.container.textContent).toContain('Server Http');
 
-        await act(async () => button('cloud-use-connection')!.click());
+        await act(async () => button('cloud-set-up-connection')!.click());
         await vi.waitFor(() => expect(page()!.dataset.step).toBe('login'));
-        expect(config!.settings?.cloudConnectionIds).toEqual(['server']);
         expect(button('cloud-setup-login')!.textContent).toContain('Server Http');
         expect(button('cloud-setup-done')!.textContent).toBe('Close');
 
@@ -233,7 +229,7 @@ describe('cloud setup page', () => {
     it('goes on by itself at the start of the app when the cloud needs nothing', async () => {
         await installCloudStore(async (sql, signal) => await connection.query(sql, signal));
         await createCloudFolder(async (sql, signal) => await connection.query(sql, signal), 'Reports', null);
-        await prepare([hyperConnection('server', ConnectionHealth.ONLINE)], 'server');
+        await prepare([hyperConnection('server', ConnectionHealth.ONLINE)]);
         const onDone = vi.fn();
         await root.render(tree(<Page initial="server" startup onDone={onDone} />));
         await vi.waitFor(() => expect(onDone).toHaveBeenCalledOnce());
@@ -241,7 +237,7 @@ describe('cloud setup page', () => {
     });
 
     it('skips the cloud at the start of the app', async () => {
-        await prepare([hyperConnection('server', ConnectionHealth.FAILED, false, 'connection refused')], 'server');
+        await prepare([hyperConnection('server', ConnectionHealth.FAILED, false, 'connection refused')]);
         const onDone = vi.fn();
         await root.render(tree(<Page initial="server" startup onDone={onDone} />));
         expect(page()!.dataset.step).toBe('login');
@@ -250,7 +246,7 @@ describe('cloud setup page', () => {
         await act(async () => button('cloud-setup-done')!.click());
         expect(onDone).toHaveBeenCalledOnce();
         expect(logins).toEqual([]);
-        expect(config!.settings?.cloudConnectionIds).toEqual(['server']);
+        expect(clouds!.clouds.map(cloud => cloud.connectionId)).toEqual(['server']);
     });
 
     it('cleans up a cloud with current tables on request', async () => {
@@ -262,7 +258,7 @@ describe('cloud setup page', () => {
         await deleteCloudFolder(query, old.folderId);
         // Deleted more than 30 days ago
         await connection.execute(`UPDATE "${CLOUD_DATABASE}"."dashql"."workbook_folders" SET deleted_at = now() - INTERVAL '31 days' WHERE folder_id = '${old.folderId}'`);
-        await prepare([hyperConnection('server', ConnectionHealth.ONLINE)], 'server');
+        await prepare([hyperConnection('server', ConnectionHealth.ONLINE)]);
         await root.render(tree(<Page initial="server" startup={false} onDone={() => {}} />));
         await vi.waitFor(() => expect(installerState()).toBe('current'));
         const summary = () => root.container.querySelector('[data-testid="cloud-cleanup-summary"]')?.textContent;
@@ -278,6 +274,27 @@ describe('cloud setup page', () => {
         await vi.waitFor(() => expect(summary()).toBe('Nothing to remove'));
     });
 
+    it('adds a new cloud that no list of connections shows', async () => {
+        // A connection of the workbooks that could be a cloud is not offered
+        await prepare([{ ...hyperConnection('data', ConnectionHealth.NOT_STARTED), cloud: false } as ConnectionState]);
+        await root.render(tree(<Page initial={null} startup={false} onDone={() => {}} />));
+        expect(page()!.dataset.step).toBe('choose');
+        expect(root.container.textContent).not.toContain('Server Http');
+
+        await act(async () => button('cloud-setup-new-local')!.click());
+        await vi.waitFor(() => expect(clouds!.clouds).toHaveLength(1));
+        const added = appRuntime!.connection(clouds!.clouds[0].connectionId)!;
+        expect(added.cloud).toBe(true);
+        expect(added.localCloud).toBe(true);
+        expect(added.name).toBe('Local Cloud');
+        const listed = appRuntime!.store.get('connectionList', 'root')!.connections;
+        expect(listed.filter(entry => entry.listed).map(entry => entry.connectionId)).toEqual(['data']);
+        expect(listed.find(entry => entry.connectionId === added.connectionId)?.cloud).toBe(true);
+        // The page sets up the new cloud, there is one local cloud
+        await vi.waitFor(() => expect(page()!.dataset.step).not.toBe('choose'));
+        await statements;
+    });
+
     it('describes what a cleanup did', () => {
         const key = { workbookId: 'w', versionId: 'v' };
         expect(describeCloudCleanup({ versions: [], workbooks: [], folders: [], rerooted: [] })).toBe('Nothing to remove');
@@ -288,7 +305,7 @@ describe('cloud setup page', () => {
     });
 
     it('logs in to the local cloud without asking and installs DashQL in it', async () => {
-        await prepare([hyperConnection('trial', ConnectionHealth.NOT_STARTED, true)], 'trial');
+        await prepare([hyperConnection('trial', ConnectionHealth.NOT_STARTED, true)]);
         await root.render(tree(<Page initial="trial" startup={false} onDone={() => {}} />));
         await vi.waitFor(() => expect(logins).toEqual(['trial']));
         await vi.waitFor(() => expect(installerState()).toBe('missing'));
@@ -303,7 +320,7 @@ describe('cloud setup page', () => {
         function Gate() {
             return useCloudSetupGate(true, false, dependencies) ?? <div data-testid="workbench" />;
         }
-        await prepare([], null);
+        await prepare([]);
         await root.render(tree(<Gate />));
         await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
         expect(page()).toBeNull();
@@ -319,7 +336,7 @@ describe('cloud setup page', () => {
         function Gate() {
             return useCloudSetupGate(true, false, dependencies) ?? <div data-testid="workbench" />;
         }
-        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)], 'server');
+        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)]);
         await root.render(tree(<Gate />));
         await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
         // The start of the app decides in an effect, what it decided has rendered
@@ -332,7 +349,7 @@ describe('cloud setup page', () => {
         function Gate() {
             return useCloudSetupGate(true, true, dependencies) ?? <div data-testid="workbench" />;
         }
-        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)], 'server');
+        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)]);
         await act(async () => reconfigure!(value => value == null ? null : { ...value, settings: { ...value.settings, cloudEnabled: false } }));
         await root.render(tree(<Gate />));
         await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
@@ -355,7 +372,7 @@ describe('cloud setup page', () => {
             finishSetup = () => setRestored(true);
             return useCloudSetupGate(restored, true, dependencies) ?? <div data-testid="workbench" />;
         }
-        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)], 'server');
+        await prepare([hyperConnection('server', ConnectionHealth.NOT_STARTED)]);
         await root.render(tree(<Gate />));
         // The page waits for the setup of the app
         await renderPending();

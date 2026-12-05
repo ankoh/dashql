@@ -80,6 +80,8 @@ pub struct ListedConnection {
     pub active: bool,
     /// Do workbooks use the connection?
     pub used: bool,
+    /// Is the connection a cloud? A cloud is listed with the clouds, not with the connections.
+    pub cloud: bool,
     /// The name the user gave the connection
     pub name: Option<String>,
     /// The detail of the label, the protocol, e.g. `Wasm`
@@ -257,6 +259,7 @@ impl ConnectionRegistry {
                     connector_type: state.connector_type(),
                     active: state.active(),
                     used: !self.workbooks_of(id).is_empty(),
+                    cloud: state.cloud(),
                     name: state.name().map(str::to_string),
                     label_detail: state
                         .connector_type()
@@ -361,12 +364,18 @@ impl ConnectionRegistry {
     /// Replace connections with a target connection in every workbook. The replaced connections are the sources that
     /// are registered and are not the target, each with the workbooks that use it. Fails without the target.
     pub fn replacement(&self, sources: &[String], target: &str) -> Result<ConnectionReplacement> {
+        let is_cloud = |id: &str| self.get(id).is_some_and(|c| c.state.try_borrow().is_ok_and(|s| s.cloud()));
         if self.get(target).is_none() {
             return Err(Error::invalid_argument(format!("no connection registered with id {target}")));
         }
+        // A cloud is no connection of the workbooks, it neither replaces nor is replaced
+        if is_cloud(target) {
+            return Err(Error::invalid_argument(format!("the connection {target} is a cloud")));
+        }
         let mut replaced: Vec<(String, Vec<String>)> = Vec::new();
         for source in sources {
-            if source == target || self.get(source).is_none() || replaced.iter().any(|(id, _)| id == source) {
+            let skipped = source == target || self.get(source).is_none() || is_cloud(source);
+            if skipped || replaced.iter().any(|(id, _)| id == source) {
                 continue;
             }
             replaced.push((source.clone(), self.workbooks_of(source).to_vec()));
@@ -576,6 +585,22 @@ mod tests {
         let replacement = registry.replacement(&ids(&["a", "t", "missing", "b", "a"]), "t").unwrap();
         assert_eq!(replacement.target, "t");
         assert_eq!(replacement.sources, [("a".to_string(), ids(&["w1", "w2"])), ("b".to_string(), Vec::new())]);
+    }
+
+    #[test]
+    fn a_cloud_is_never_listed_replaced_or_a_replacement() {
+        let mut registry = ConnectionRegistry::default();
+        registry.insert(trino("t")).unwrap();
+        let options = ConnectionStateOptions { active: true, cloud: true, ..Default::default() };
+        let cloud = ConnectionState::new("c", ConnectionDetails::default_for(ConnectorType::Hyper), options, 0.0);
+        registry.insert(cloud).unwrap();
+        let list = registry.list().unwrap();
+        assert_eq!(
+            list.iter().map(|c| (c.connection_id.as_str(), c.cloud)).collect::<Vec<_>>(),
+            [("t", false), ("c", true)]
+        );
+        assert!(registry.replacement(&ids(&["t"]), "c").is_err());
+        assert!(registry.replacement(&ids(&["c"]), "t").unwrap().sources.is_empty());
     }
 
     #[test]

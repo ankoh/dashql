@@ -39,6 +39,9 @@ export interface NewConnection {
     paramsDraft?: ConnectionParams;
     /// The name the user gave the connection
     name?: string;
+    /// Is the connection a cloud? A cloud is no connection of the workbooks, the runtime keeps it in the clouds of the
+    /// app manifest (docs/design/cloud.md).
+    cloud?: boolean;
 }
 
 /// Create a connection, with a fixed id or a new one, e.g. `Runtime.createConnection`
@@ -69,6 +72,7 @@ export function createConnectionAction(connection: NewConnection, connectionId?:
             params: connection.params as core.JsonParams | undefined,
             paramsDraft: connection.paramsDraft as core.JsonParams | undefined,
             name: connection.name,
+            cloud: connection.cloud,
         },
     };
 }

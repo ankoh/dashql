@@ -48,7 +48,7 @@ use super::stamps::{Expect, FolderStamps};
 use super::workbook_file::{
     attachments_patch, created_workbook_file, properties_patch, same_file, upsert_connection_entry, CreatedWorkbook,
 };
-use super::StorageHost;
+use super::{ManifestList, StorageHost};
 use crate::workbook_format::data::{WorkbookCloudLink, WorkbookConnection, WorkbookData, WorkbookScript};
 use crate::workbook_format::files::{file_name_key, patch_workbook_connection, with_workbook_scripts};
 use crate::workbook_format::layout::gitignore_with_entries;
@@ -93,12 +93,14 @@ pub enum WriteTask {
         ephemeral: bool,
         cloud: Option<WorkbookCloudLink>,
     },
-    /// Insert or replace a connection entry of the app manifest
+    /// Insert or replace a connection entry of a list of the app manifest
     WriteConnectionEntry {
+        list: ManifestList,
         entry: Value,
     },
-    /// Remove a connection entry of the app manifest and the files of the connection
+    /// Remove a connection entry of a list of the app manifest and the files of the connection
     DeleteConnectionEntry {
+        list: ManifestList,
         connection_id: String,
     },
     /// Write a file of a connection
@@ -163,10 +165,10 @@ impl WriteTask {
         match self {
             WriteTask::CreateWorkbook { workbook_id, .. } => workbook_creation_key(workbook_id),
             WriteTask::WriteWorkbookProperties { workbook_id, .. } => workbook_file_key(workbook_id),
-            WriteTask::WriteConnectionEntry { entry } => {
+            WriteTask::WriteConnectionEntry { entry, .. } => {
                 connection_entry_key(entry.get("id").and_then(Value::as_str).unwrap_or_default())
             }
-            WriteTask::DeleteConnectionEntry { connection_id } => connection_entry_key(connection_id),
+            WriteTask::DeleteConnectionEntry { connection_id, .. } => connection_entry_key(connection_id),
             WriteTask::WriteConnectionFile { connection_id, file_name, .. } => {
                 connection_file_key(connection_id, file_name)
             }
@@ -1200,15 +1202,15 @@ async fn execute<H: StorageHost>(shared: &Rc<Shared<H>>, key: &str, task: &Write
             let names = host.list_attachments(workbook_id).await.map_err(|error| workbook_error(workbook_id, error))?;
             patch_workbook_file(shared, key, workbook_id, |existing| attachments_patch(existing, &names)).await?;
         }
-        WriteTask::WriteConnectionEntry { entry } => {
+        WriteTask::WriteConnectionEntry { list, entry } => {
             let bytes = serde_json::to_string(entry).map(|text| text.len()).unwrap_or_default();
             let upserted = entry.clone();
             let update = Box::new(move |connections: Option<Vec<Value>>| {
                 upsert_connection_entry(connections.as_deref(), &upserted)
             });
-            timed_write(shared, key, bytes, host.update_connections(update)).await?;
+            timed_write(shared, key, bytes, host.update_connections(*list, update)).await?;
         }
-        WriteTask::DeleteConnectionEntry { connection_id } => {
+        WriteTask::DeleteConnectionEntry { list, connection_id } => {
             shared.host.log(LogLevel::Info, "Deleting connection", &[("key", key), ("connectionId", connection_id)]);
             let id = connection_id.clone();
             let update = Box::new(move |connections: Option<Vec<Value>>| {
@@ -1219,7 +1221,7 @@ async fn execute<H: StorageHost>(shared: &Rc<Shared<H>>, key: &str, task: &Write
                 }
                 Some(connections.into_iter().filter(|e| !is_entry(e)).collect())
             });
-            host.update_connections(update).await?;
+            host.update_connections(*list, update).await?;
             host.delete_connection_files(connection_id).await?;
         }
         WriteTask::WriteConnectionFile { connection_id, file_name, text } => {

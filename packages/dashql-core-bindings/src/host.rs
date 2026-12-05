@@ -40,6 +40,8 @@ use crate::runtime::computation::ComputeCallContext;
 
 #[wasm_bindgen(typescript_custom_section)]
 const RUNTIME_PLATFORM: &str = r#"
+/** The list of the app manifest that holds the entry of a connection: the connections of the workbooks or the clouds */
+export type ManifestList = 'connections' | 'clouds';
 /** The I/O of the runtime, one object of the host (docs/design/dashql_runtime.md). The members return promises where the runtime awaits them. */
 export interface RuntimePlatform {
     /** The clock in milliseconds since epoch, and timers */
@@ -118,8 +120,8 @@ export interface RuntimeStorage {
     saveGitignore(workbookId: string, text: string): Promise<void>;
     /** The names of the attachments, the runtime normalizes them to NFC and orders them naturally */
     listAttachments(workbookId: string): Promise<string[]>;
-    /** Update the connection entries of the app manifest exclusively. The update gets the entries, null before the connections were migrated, and returns the new ones, null if nothing changed. */
-    updateConnections(update: (connections: unknown[] | null) => unknown[] | null): Promise<void>;
+    /** Update the connection entries of a list of the app manifest exclusively, `connections` or `clouds`. The update gets the entries, null before the connections were migrated or the first cloud was written, and returns the new ones, null if nothing changed. */
+    updateConnections(list: ManifestList, update: (connections: unknown[] | null) => unknown[] | null): Promise<void>;
     saveConnectionFile(connectionId: string, fileName: string, text: string): Promise<void>;
     deleteConnectionFiles(connectionId: string): Promise<void>;
     deleteWorkbook(workbookId: string): Promise<void>;
@@ -127,8 +129,8 @@ export interface RuntimeStorage {
     ownsConnections(): boolean;
     /** The entries of the workbook tree in the order of the sidebar: the id of a workbook as `path`, where it is stored and its native folder */
     listWorkbooks(): Promise<{ path: string; storageType?: string; nativePath?: string | null }[]>;
-    /** The connection entries of the app manifest, null if the manifest has none */
-    loadManifestConnections(): Promise<unknown[] | null>;
+    /** The connection entries of a list of the app manifest, `connections` or `clouds`, null if the manifest has none */
+    loadManifestConnections(list: ManifestList): Promise<unknown[] | null>;
     /** The script files of a workbook */
     loadScripts(workbookId: string): Promise<RestoreScriptFile[]>;
     /** The data files of a workbook */

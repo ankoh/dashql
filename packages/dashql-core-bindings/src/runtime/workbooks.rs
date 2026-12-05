@@ -252,13 +252,19 @@ impl Workbooks {
         }
     }
 
-    /// The connection of the scripts on a connection of the runtime, with its catalog
+    /// The connection of the scripts on a connection of the runtime, with its catalog. A cloud is refused, no workbook
+    /// uses one.
     pub fn script_connection(&self, connection_id: &str) -> Result<Rc<ScriptConnection>> {
         let registry = self.connections.registry.borrow();
         let connection = registry
             .get(connection_id)
             .ok_or_else(|| Error::invalid_argument(format!("no connection registered with id {connection_id}")))?;
         let state = connection.state.borrow();
+        if state.cloud() {
+            return Err(Error::invalid_argument(format!(
+                "the connection {connection_id} is a cloud, scripts don't run on a cloud"
+            )));
+        }
         Ok(state.script_connection().clone())
     }
 

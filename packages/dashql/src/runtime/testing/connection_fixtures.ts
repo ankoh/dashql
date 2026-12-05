@@ -24,6 +24,8 @@ export interface TestConnectionOptions {
     active?: boolean;
     /// The name
     name?: string;
+    /// Is the connection a cloud?
+    cloud?: boolean;
     /// A channel of the connection, e.g. one with a fake `executeQuery`. The runtime sets the connection up with it.
     /// Without, the connection is not set up.
     channel?: object;
@@ -236,7 +238,7 @@ export async function finishTestSetup(runtime: Runtime, connectionId: string, he
 
 /// A connection of a test in a runtime, set up with its channel if the options have one
 export async function createTestConnection(runtime: Runtime, options: TestConnectionOptions): Promise<ConnectionState> {
-    const state = runtime.createConnection(newConnectionFromParams(options.params, { active: options.active, name: options.name }), options.connectionId ?? 'test');
+    const state = runtime.createConnection(newConnectionFromParams(options.params, { active: options.active, name: options.name, cloud: options.cloud }), options.connectionId ?? 'test');
     if (options.channel == null) return state;
     return await setupTestConnection(runtime, state.connectionId, { channel: options.channel, health: options.health, error: options.error });
 }

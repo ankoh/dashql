@@ -12,7 +12,6 @@ import {
     SyncIcon,
     ToolsIcon,
     TrashIcon,
-    UnlinkIcon,
     XIcon,
 } from '@akohn/dashql-react/components/symbol_icon';
 import { useRowContextMenu } from '@akohn/dashql-react/dom/row_context_menu';
@@ -213,7 +212,7 @@ const CloudRow: React.FC<CloudRowProps> = ({ cloud, selected, onOpen }) => {
                     ]),
                     { action: 'refresh', icon: SyncIcon, text: 'Refresh', run: () => { void cloud.refresh(); }, disabled: !cloud.online || cloud.loading },
                     { action: 'setup', icon: ToolsIcon, text: 'Cloud setup', run: () => openSetup(cloud.connectionId) },
-                    { action: removal.deletes ? 'delete' : 'stop-using', icon: removal.deletes ? TrashIcon : UnlinkIcon, text: removal.text, run: removal.run, danger: true },
+                    { action: removal.deletes ? 'delete' : 'remove', icon: TrashIcon, text: removal.text, run: removal.run, danger: true },
                 ]}
             />
         </li>

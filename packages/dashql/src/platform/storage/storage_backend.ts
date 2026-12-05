@@ -46,6 +46,8 @@ export type WorkbookCloudLink = app_workbook.WorkbookCloudLink;
 export type WorkbookScript = app_workbook.WorkbookScript;
 export type WorkbookConnection = app_workbook.WorkbookConnection;
 export type ConnectionParams = WorkbookConnection['params'];
+/// The list of the manifest that holds the entry of a connection: the connections of the workbooks, or the clouds
+export type ManifestList = 'connections' | 'clouds';
 
 /// The kind of filesystem backend
 export enum StorageBackendType {
@@ -141,12 +143,12 @@ export interface WorkbookRegistryBackend extends StorageBackend {
     deleteWorkbookFiles(workbookId: string, options?: DeleteWorkbookFilesOptions): Promise<void>;
 
     /// Load the whole manifest. A manifest without connections was written before connections were
-    /// global, the `connections` field is then left absent.
+    /// global, the `connections` field is then left absent, as is `clouds` before the first cloud.
     loadManifest(): Promise<StorageManifest>;
-    /// Update the connections of the manifest exclusively.
-    /// The update receives the current connections (undefined if the manifest has none yet) and
-    /// returns the new connections, or null when nothing changed.
-    updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void>;
+    /// Update a list of connections of the manifest exclusively, the connections or the clouds.
+    /// The update receives the current entries (undefined if the manifest has none yet) and
+    /// returns the new entries, or null when nothing changed.
+    updateConnections(list: ManifestList, update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void>;
     /// Load a file of a connection (e.g. its catalog relations), null if it doesn't exist
     loadConnectionFile(connectionId: string, fileName: string): Promise<string | null>;
     /// Save a file of a connection
