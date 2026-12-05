@@ -655,9 +655,11 @@ describe('the runs of scripts of the runtime', () => {
         const [key] = await f.core.module.resultKeys(f.workbookId);
         const [name] = f.cache!.names(f.workbookId);
         // The runtime looks the results up once the run wrote its result
-        await f.settled(() => expect(f.script('foo.sql').storedResult).toEqual({ name, key, writtenAt: expect.any(Number), current: true }));
-        edit(f.rt, f.workbookId, f.script('foo.sql').scriptKey, 8, '2');
-        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ name, key, current: false }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toEqual({ name, key, writtenAt: expect.any(Number), current: true, outdatedBy: [] }));
+        // The script itself is why its result is outdated
+        const foo = f.script('foo.sql').scriptKey;
+        edit(f.rt, f.workbookId, foo, 8, '2');
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ name, key, current: false, outdatedBy: [foo] }));
     });
 
     it('keeps the stored result of a script current while another script of the workbook can\'t be planned', async () => {
@@ -685,8 +687,10 @@ describe('the runs of scripts of the runtime', () => {
         // A refresh of foo writes a new result of foo, the result of bar was computed from the old one
         await f.run('foo.sql', true);
         await f.core.module.flushResultWrites();
-        await f.settled(() => expect(f.script('bar.sql').storedResult).toMatchObject({ current: false }));
-        expect(f.script('foo.sql').storedResult).toMatchObject({ current: true });
+        // bar is outdated by its own key: foo ran, it stood in with no stored file of another key
+        const bar = f.script('bar.sql').scriptKey;
+        await f.settled(() => expect(f.script('bar.sql').storedResult).toMatchObject({ current: false, outdatedBy: [bar] }));
+        expect(f.script('foo.sql').storedResult).toMatchObject({ current: true, outdatedBy: [] });
         // The next run of the workbook reuses foo and runs bar
         const refreshed = f.executeQuery.mock.calls.length;
         expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
