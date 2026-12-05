@@ -28,8 +28,8 @@ An event holds ids, kinds, counts, sizes and durations. It never holds:
 - hosts, URLs, ports, accounts, logins, tokens or the params of connections;
 - the text of an error. An error becomes a code that the core gives it (the kind of the error, the connector, the
   phase), a message may carry SQL or names;
-- the ids of workbooks, scripts or connections as they are stored. An event that needs to tell two of them apart within
-  an instance uses an ordinal that the recorder hands out per instance (`workbook: 3`), which says nothing outside it.
+- the ids of scripts or connections. Workbooks are the exception: their ids are random UUIDs that say nothing about the
+  workbook, an event names its workbook by its local id (`workbook_id`) and a published one by the ids of its cloud.
 
 The kinds and attributes of the events are a fixed list in the core (below). A new attribute is a change of the code,
 reviewed against this list, not a free-form field that a caller fills.
@@ -70,8 +70,10 @@ attributes from the fixed list of its kind.
 | `build_mode` | `Utf8` | `DASHQL_BUILD_MODE`: `production` or `development`, the dev server and test runs |
 | `platform` | `Utf8` | `web`, `tauri-macos`, `tauri-ios`, `electron` |
 | `kind` | `Utf8` | e.g. `script_run` |
+| `workbook_id` | `FixedSizeBinary(16)`, extension `arrow.uuid`, nullable | the local workbook that the event belongs to |
 | `elapsed` | `Float64` | how long the event took in seconds, with the fraction; 0 for an event without a duration |
-| `outcome` | `Utf8`, nullable | `ok`, `failed`, `cancelled`, `cached`, or an error code |
+| `outcome` | `Utf8`, nullable | `ok`, `failed` or `cancelled`; null for an event that can't fail |
+| `error_code` | `Utf8`, nullable | why it failed, e.g. `connection.auth`, `query.syntax`, `query.timeout`; null unless `failed` |
 | `attributes` | `Utf8`, extension `arrow.json`, nullable | a JSON object of the other attributes of the kind, by name: `{"rows": 48211, "result_bytes": 3145728}` |
 
 A row of a file is a row of the cloud table without `uploaded_at`: the file needs neither its name nor its first event
@@ -107,22 +109,52 @@ A first list of kinds:
 | `setup_step` | the step | `step` (the steps of the app setup page: core, migrations, restore, hyper, …) |
 | `setup_done` | from the start of the navigation | `workbooks` restored |
 | `visible` | visible since the last one | sent with the next flush, so the time of an instance is the sum |
-| `workbook_opened` | until it is shown | `origin` (`local`, `native`, `import`, `cloud_preview`), `scripts`, `attachments`, `results` |
+| `workbook_opened` | until it is shown | `origin` (`local`, `native`, `import`, `cloud_preview`), `scripts`, `attachments`, `results`, `cloud_workbook_id` and `cloud_version_id` of a preview |
 | `workbook_created`, `workbook_deleted` | | |
-| `workbook_imported`, `workbook_exported` | the import or export | `format`, `file_bytes`, `scripts`, `attachments`, `results` |
-| `workbook_published` | the publish | `data_bytes`, `results_included` |
+| `workbook_imported`, `workbook_exported` | the import or export | `format`, `file_bytes`, `scripts`, `attachments`, `results`, `cloud_workbook_id` and `cloud_version_id` of an import from a cloud |
+| `workbook_published` | the publish | `data_bytes`, `results_included`, `cloud_workbook_id`, `cloud_version_id` |
 | `run` | the run | `trigger` (`script`, `execute_all`, `input`, `agent`), `scripts`, `ok`, `failed`, `cancelled`, `cached`, `not_run` |
-| `script_run` | the script | `connector`, `statements`, `rows`, `result_bytes` |
+| `script_run` | the script | `connector`, `statements`, `rows`, `result_bytes`, `cached` (served from the stored result) |
 | `connection_login` | the login | `connector` |
 | `catalog_refresh` | the refresh | `connector`, `tables`, `columns` |
 | `view_shown` | | `view` (`feed`, `dashboard`, `dataflow`, `cloud_overview`, `internals`, …) |
 | `agent_question` | until the answer | `tool_calls` (a count, never the question) |
 | `usage_synced` | the sync | `events`, `statements`, the cloud as an ordinal |
 
-`outcome` is set for every event that can fail. A count or a size is named for what it counts, also when two kinds count
-the same thing: `scripts` of a `run` and of `workbook_opened`, never a generic `n`.
+`outcome` is set for every event that can fail, `error_code` for every one that failed. A count or a size is named for
+what it counts, also when two kinds count the same thing: `scripts` of a `run` and of `workbook_opened`, never a generic
+`n`.
 
 The `script_run` events of a run name the span of its `run` event as their `parent_span_id`.
+
+### Workbooks and clouds
+
+`workbook_id` is the id of the local workbook, the one that the storage of the app keeps. It stays the same for the life
+of the workbook, whichever clouds it goes to. In the tables of a cloud `workbook_id` means a published workbook, which
+has an id of its own; the two never match, so a join of the usage with `dashql.workbooks` by `workbook_id` finds
+nothing rather than something wrong.
+
+A workbook may be published to several clouds, each with its own id, and every cloud receives all events. So no row
+names a published workbook in a column: the events that link a local workbook to a cloud carry the ids of the cloud in
+their attributes, `cloud_workbook_id` and `cloud_version_id`: a publish, the import of a published workbook and the
+opening of a preview (a preview is a fresh local workbook every time it opens). A cloud finds its own links by the ids
+that are in its tables, the ids of other clouds are in none of them:
+
+```sql
+WITH links AS (
+    SELECT DISTINCT u.client_id, u.workbook_id,
+           (u.attributes->>'cloud_workbook_id')::uuid AS cloud_workbook_id
+    FROM dashql.usage_events u
+    WHERE u.attributes->>'cloud_workbook_id' IS NOT NULL
+      AND (u.attributes->>'cloud_workbook_id')::uuid IN (SELECT workbook_id FROM dashql.workbooks)
+)
+SELECT l.cloud_workbook_id, count(*) AS runs
+FROM dashql.usage_events u JOIN links l USING (client_id, workbook_id)
+WHERE u.kind = 'run'
+GROUP BY 1
+```
+
+A view `usage_workbook_links` may keep the links for the queries of the usage.
 
 A kind keeps its meaning: what its duration spans and what its attributes say. A change of the meaning is a
 new kind (`script_run_2`), never a silent change of the old one, so a query over many app versions doesn't mix them.
@@ -218,15 +250,17 @@ dashql.dashql.usage_events
 | `build_mode` | `text` | |
 | `platform` | `text` | |
 | `kind` | `text` | |
+| `workbook_id` | `uuid` | the local workbook, not a published one |
 | `elapsed` | `double precision` | seconds |
 | `outcome` | `text` | |
+| `error_code` | `text` | |
 | `attributes` | `json` | read with `attributes->>'connector'` |
 | `uploaded_at` | `timestamptz` | when the cloud received it |
 
-- **A flexible schema.** The envelope, the duration and the outcome are what every event has, the rest is JSON under
-  names that say what it is: `(attributes->>'rows')::bigint`. A new kind or a new attribute needs no migration. A
-  migration adds a column only for an attribute that many queries need as a column, and clients fill it and `attributes`
-  both from then on. The migrations of the store only add tables and nullable columns
+- **A flexible schema.** The envelope, the duration, the outcome and the workbook are what nearly every event has, the
+  rest is JSON under names that say what it is: `(attributes->>'rows')::bigint`. A new kind or a new attribute needs no
+  migration. A migration adds a column only for an attribute that many queries need as a column, and clients fill it and
+  `attributes` both from then on. The migrations of the store only add tables and nullable columns
   ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
 - **JSON in Hyper.** Hyper has a `json` type with `->`, `->>` and `json_array_length`
   (`host/hyperdb/integration/iceberg.test.ts`). The upload inserts the text of the object cast to `json`, so a cloud
@@ -330,7 +364,7 @@ on a detail.
   `text` like the UUIDs.
 - **JSON across hosts.** A `json` column on Database.com and a Hyper server, and how Hyper returns `json` as Arrow:
   as `Utf8`, with the extension `arrow.json` or without. Readers of the cloud parse the text either way.
-- **Error codes.** The core has no stable codes of errors yet, `outcome` needs a short list per connector and phase.
+- **Error codes.** The core has no stable codes of errors yet, `error_code` needs a short list per connector and phase.
 - **Timing of setup.** The steps before the core loads (fetching and compiling the Wasm) are measured by the page with
   `performance.now()` against navigation start; the Tauri app may need its own start time.
 - **The width class and the browser.** `navigator.userAgentData` is Chromium-only; elsewhere a parse of the user agent
