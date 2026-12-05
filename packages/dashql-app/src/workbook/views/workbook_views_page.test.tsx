@@ -27,6 +27,7 @@ import { TestRuntime } from '../../tests/test_runtime.js';
 import { addTestConnection, pendingTestChannel } from '../../tests/test_connections.js';
 import { WorkbookPromptPlacement } from '../feed/workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
+import { useWorkbookOverview, WorkbookOverviewProvider, type WorkbookOverview } from './workbook_overview.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -69,6 +70,8 @@ interface Captured {
     runtime: Runtime;
     viewMode: WorkbookViewModeContextValue;
     config: AppConfig | null;
+    /// Open an overview like the overlay of the connections in the stripe
+    setOverview: (overview: WorkbookOverview | null) => void;
     /// A state of the test that it changes in a transition
     transitions: number;
     setTransitions: (next: number) => void;
@@ -78,12 +81,13 @@ function Capture(props: { into: Captured }) {
     props.into.runtime = useRuntime();
     props.into.viewMode = useWorkbookViewMode();
     props.into.config = useAppConfig();
+    [, props.into.setOverview] = useWorkbookOverview();
     [props.into.transitions, props.into.setTransitions] = React.useState(0);
     return null;
 }
 
 /// The page in the providers of the app on a runtime of the test: the app config, a router, the storage, a compute
-/// database that is ready at once and the view mode
+/// database that is ready at once, the view mode and the open overview
 function app(into: Captured, children: React.ReactNode) {
     return (
         <LoggerProvider>
@@ -93,8 +97,10 @@ function app(into: Captured, children: React.ReactNode) {
                         <EmbeddedDatabaseProvider setupDatabase={async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase}>
                             <TestRuntime>
                                 <WorkbookViewModeProvider>
-                                    <Capture into={into} />
-                                    {children}
+                                    <WorkbookOverviewProvider>
+                                        <Capture into={into} />
+                                        {children}
+                                    </WorkbookOverviewProvider>
                                 </WorkbookViewModeProvider>
                             </TestRuntime>
                         </EmbeddedDatabaseProvider>
@@ -401,11 +407,11 @@ describe('WorkbookViewsPage', () => {
         const workbookControls = ['workbook-view-switch', 'execute-all', 'workbook-actions'];
         for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
 
-        act(() => slots.workbench!.onOpenOverview!('lake'));
+        act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
         expect(container.querySelector('[data-testid="connection-metrics-unavailable"]')).not.toBeNull();
         for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).toBeNull();
 
-        act(() => slots.workbench!.onOpenOverview!(null));
+        act(() => slots.workbench!.onCloseOverview!());
         expect(container.querySelector('[data-testid="connection-metrics-unavailable"]')).toBeNull();
         for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
     });
@@ -493,9 +499,9 @@ describe('WorkbookViewsPage', () => {
         const switchButtons = () => container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(switchButtons()[2]?.getAttribute('aria-current')).toBe('true');
         // A connection overview hides the bar with the dashboard
-        act(() => slots.workbench!.onOpenOverview!('lake'));
+        act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
         expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Hidden);
-        act(() => slots.workbench!.onOpenOverview!(null));
+        act(() => slots.workbench!.onCloseOverview!());
         act(() => switchButtons()[0]?.click());
         await expectMode(WorkbookViewMode.Feed);
     });
@@ -702,7 +708,7 @@ describe('WorkbookViewsPage', () => {
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(buttons[3]?.getAttribute('aria-current')).toBe('true');
         // A connection overview covers the dataflow
-        act(() => slots.workbench!.onOpenOverview!('lake'));
+        act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
         expect(container.querySelector('[data-testid="dataflow"]')).toBeNull();
     });
 });

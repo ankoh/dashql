@@ -24,7 +24,6 @@ import { WorkbookConsole } from '../console/workbook_console.js';
 import { WorkbookViewMode, defaultViewOfViewMode, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
 import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hooks';
-import { WorkbookConnectionOverviewContext } from '../connections/workbook_connection_overview.js';
 import { useWorkbookOverview } from './workbook_overview.js';
 import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './workbook_execution_controls.js';
 import { useSelectedScriptKey } from '../scripts/script_selection.js';
@@ -122,10 +121,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const overview = overviewOf?.workbookId === workbookId ? overviewOf : null;
     const overviewConnectionId = overview?.kind === 'connection' ? overview.connectionId : null;
     const cloudOverviewId = overview?.kind === 'cloud' ? overview.connectionId : null;
-    /// Open the overview of a connection, null closes any overview
-    const setOverviewConnectionId = React.useCallback((connectionId: string | null) => {
-        setOverview(connectionId == null ? null : { workbookId, kind: 'connection', connectionId });
-    }, [workbookId, setOverview]);
     /// Open the overview of a cloud, null closes any overview
     const setCloudOverviewId = React.useCallback((connectionId: string | null) => {
         setOverview(connectionId == null ? null : { workbookId, kind: 'cloud', connectionId });
@@ -225,9 +220,9 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         return true;
     } : null);
     const showView = React.useCallback((view: WorkbookViewMode) => {
-        setOverviewConnectionId(null);
+        closeOverview();
         setMode(view);
-    }, [setMode, setOverviewConnectionId]);
+    }, [setMode, closeOverview]);
     // A preview shows its scripts only, it runs nothing until it is imported
     const viewSwitchShown = !preview && !overviewActive;
     // The face of Wobble in the tab bar of a compact window tells the run of the workbook
@@ -245,10 +240,10 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // A script opened from the sidebar shows in the feed
     const [revealRequest, setRevealRequest] = React.useState<WorkbookFeedRevealRequest | null>(null);
     const openScript = React.useCallback((workbookId: string, fileName: string) => {
-        setOverviewConnectionId(null);
+        closeOverview();
         if (mode !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed);
         setRevealRequest({ workbookId, fileName });
-    }, [mode, setMode, setOverviewConnectionId]);
+    }, [mode, setMode, closeOverview]);
     // The prompt and the feed ask each other through handles: the feed mentions its scripts in the question of the
     // prompt, the prompt has the feed follow the agent and show the scripts it appends
     const promptRef = React.useRef<WorkbookPromptHandle | null>(null);
@@ -264,7 +259,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         follow: (scriptKey: number, target: AgentFollowTarget) => feedRef.current?.follow(scriptKey, target),
         // A script that the user picks in the log of the agent shows in the feed
         show: (scriptKey: number) => {
-            setOverviewConnectionId(null);
+            closeOverview();
             if (modeRef.current !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed);
             feedRef.current?.show(scriptKey);
         },
@@ -274,7 +269,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
             feedRef.current?.appended(scriptKey);
             if (modeRef.current !== WorkbookViewMode.Feed) setViewReveal({ view: modeRef.current, scriptKey });
         },
-    }), [setMode, setOverviewConnectionId]);
+    }), [setMode, closeOverview]);
     // A failed script of the run of the workbook shows in the feed
     const scriptRefs = props.workbookScripts.scriptRefs;
     const showScriptOfFile = React.useCallback((fileName: string) => {
@@ -296,8 +291,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const workbench = (closeAfterSelection: boolean) => workbenchSlot({
         workbookScripts: props.workbookScripts,
         closeAfterSelection: closeAfterSelection ? closeNavigationDrawer : undefined,
-        openOverviewId: overviewConnectionId,
-        onOpenOverview: setOverviewConnectionId,
+        overviewShown: overview != null,
+        onCloseOverview: closeOverview,
         openCloudId: cloudOverviewId,
         onOpenCloud: setCloudOverviewId,
         onOpenScript: openScript,
@@ -305,7 +300,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
 
     return (
         <WorkbookReadOnlyContext.Provider value={preview}>
-        <WorkbookConnectionOverviewContext.Provider value={setOverviewConnectionId}>
             <div
                 className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden)}
                 style={{ '--workbook_navigation_sidebar_width': `${sidebarWidth}px` } as React.CSSProperties}
@@ -500,7 +494,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                     </WorkbookNavigationDrawer>
                 )}
             </div>
-        </WorkbookConnectionOverviewContext.Provider>
         </WorkbookReadOnlyContext.Provider>
     );
 });

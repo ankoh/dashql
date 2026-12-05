@@ -15,6 +15,7 @@ import type { DashboardCardDependencies } from './dashboard_card.js';
 import { Dashboard, type DashboardDependencies, type DashboardRevealRequest } from './dashboard.js';
 import { DASHBOARD_COLLAPSED_WIDTH, DASHBOARD_GRID_GAP, DASHBOARD_ROW_HEIGHT } from './dashboard_layout.js';
 import { markdownTemplate } from './dashboard_source.js';
+import { WorkbookOverviewProvider } from '../views/workbook_overview.js';
 import { queryModelOf, resultTableOf, WithResultTables } from '../../tests/result_tables.js';
 import { RenderScheduleContext } from '@akohn/dashql-react/components/deferred';
 import { IMMEDIATE_SCHEDULE } from '@akohn/dashql-react/dom/calm_frames';
@@ -166,13 +167,13 @@ describe('Dashboard', () => {
                     <TestRuntime {...executor}>
                         {/* The cards render their results right away, not in calm frames */}
                         <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
-                            <WithResultTables><Dashboard
+                            <WorkbookOverviewProvider><WithResultTables><Dashboard
                                 workbookScripts={workbookScripts}
                                 modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
                                 scriptConnections={extra.scriptConnections ?? online}
                                 revealRequest={extra.revealRequest}
                                 dependencies={dependencies}
-                            /></WithResultTables>
+                            /></WithResultTables></WorkbookOverviewProvider>
                         </RenderScheduleContext.Provider>
                     </TestRuntime>
                 </StorageProvider>

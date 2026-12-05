@@ -74,8 +74,8 @@ function Capture(props: { app: SidebarTestApp }) {
     return null;
 }
 
-/// The sidebar on the view of the workbook that the page shows, and the panel of the connections that the bar of the
-/// workbook opens
+/// The sidebar on the view of the workbook that the page shows, and the panel of the connections that the button
+/// Connections of the stripe opens
 function Sidebar(props: SidebarProps & { workbookId: string }) {
     const { workbookId, ...rest } = props;
     const workbook = useWorkbook(workbookId);
@@ -87,8 +87,8 @@ function Sidebar(props: SidebarProps & { workbookId: string }) {
             <div style={{ display: 'flex', height: 400 }}>
                 <WorkbookConnectionsPanel
                     workbookScripts={workbook}
-                    openOverviewId={rest.openOverviewId ?? null}
-                    onOpenOverview={connectionId => rest.onOpenOverview?.(connectionId)}
+                    openOverviewId={null}
+                    onOpenOverview={() => {}}
                 />
             </div>
         </>

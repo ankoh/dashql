@@ -29,6 +29,7 @@ import { createTestRuntime, type TestRuntime } from '@akohn/dashql/runtime/testi
 import { useKeyEvents } from '@akohn/dashql-react/dom/key_events';
 import { usePickScriptConnection } from '../scripts/script_connection_picker.js';
 import { scriptSelectionOf } from '../scripts/script_selection.js';
+import { WorkbookOverviewProvider } from '../views/workbook_overview.js';
 import { ScriptReferenceKind } from '@akohn/dashql/platform/workbook/script_reference_check';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -296,8 +297,8 @@ describe('Workbook feed', () => {
         feedState.scripts = workbookScripts.scripts;
         act(() => root.render(<LoggerProvider>
             <WorkbookConnectionAttentionContext.Provider value={attention}>
-                <WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
-                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} active={true} handleRef={feedState.handle} dependencies={feedDependencies} />
+                <WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
+                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} active={true} handleRef={feedState.handle} dependencies={feedDependencies} /></WorkbookOverviewProvider>
             </WorkbookConnectionAttentionContext.Provider>
         </LoggerProvider>));
     }
@@ -334,8 +335,8 @@ describe('Workbook feed', () => {
         const onInsets = vi.fn();
         feedState.scripts = {};
         act(() => root.render(<LoggerProvider>
-            <WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
-                onInsets={onInsets} dependencies={feedDependencies} />
+            <WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
+                onInsets={onInsets} dependencies={feedDependencies} /></WorkbookOverviewProvider>
         </LoggerProvider>));
         expect(container.querySelector<HTMLElement>('[data-testid="feed-list"]')?.hidden).toBe(true);
         expect(onInsets).toHaveBeenLastCalledWith(expect.objectContaining({ head: expect.any(Number) }));
@@ -483,8 +484,8 @@ describe('Workbook feed', () => {
             };
             const renderFeed = (workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }) => act(() => root.render(<LoggerProvider>
                 <WorkbookConnectionAttentionContext.Provider value={attention}>
-                    <WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
-                        scriptConnections={connectionsOf(onlineConn)} active={true} dependencies={{ ...feedDependencies, ScriptFeedRow }} />
+                    <WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
+                        scriptConnections={connectionsOf(onlineConn)} active={true} dependencies={{ ...feedDependencies, ScriptFeedRow }} /></WorkbookOverviewProvider>
                 </WorkbookConnectionAttentionContext.Provider>
             </LoggerProvider>));
             const rows = () => Array.from(container.querySelectorAll<HTMLElement>('[data-testid="row"]'))
@@ -624,9 +625,9 @@ describe('Workbook feed on a runtime', () => {
         const modify: ModifyWorkbookScripts = action => rt.dispatch({ workbook: workbook.workbookId }, action);
         act(() => root.render(<RuntimeContextProvider value={rt}>
             <LoggerProvider>
-                <WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
+                <WorkbookOverviewProvider><WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
                     conn={rt.connection('database') ?? null} scriptConnections={connectionsOf(rt.connection('database') ?? null)}
-                    active={true} dependencies={dependencies} />
+                    active={true} dependencies={dependencies} /></WorkbookOverviewProvider>
             </LoggerProvider>
         </RuntimeContextProvider>));
         // The mount may render a card more than once

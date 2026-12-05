@@ -20,9 +20,17 @@ export function WorkbookOverviewProvider(props: { children: React.ReactNode }): 
     return <WorkbookOverviewContext.Provider value={value}>{props.children}</WorkbookOverviewContext.Provider>;
 }
 
-/// The open overview and its setter, of the provider or of the caller outside of one
+/// The open overview and its setter, of the provider above the page and the stripe
 export function useWorkbookOverview(): WorkbookOverviewState {
-    const shared = React.useContext(WorkbookOverviewContext);
-    const local = React.useState<WorkbookOverview | null>(null);
-    return shared ?? local;
+    const state = React.useContext(WorkbookOverviewContext);
+    if (state == null) throw new Error('the overview of a workbook needs a WorkbookOverviewProvider');
+    return state;
+}
+
+/// Open the overview of a connection in place of the views of a workbook, nothing without a workbook
+export function useOpenConnectionOverview(workbookId: string | null): (connectionId: string) => void {
+    const [, setOverview] = useWorkbookOverview();
+    return React.useCallback((connectionId: string) => {
+        if (workbookId != null) setOverview({ workbookId, kind: 'connection', connectionId });
+    }, [workbookId, setOverview]);
 }

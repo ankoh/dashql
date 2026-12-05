@@ -12,9 +12,9 @@ import { ConnectionSettingsOverlay } from '../../connections/connection_settings
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { StageSection } from '../stage_section.js';
 import { useWorkbookReadOnly } from '../workbook_read_only.js';
+import { useOpenConnectionOverview } from '../views/workbook_overview.js';
 import { useConnectionLabeler } from './connection_labels.js';
 import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
-import { WorkbookConnectionOverviewContext } from './workbook_connection_overview.js';
 
 import * as styles from './workbook_connection_strip.module.css';
 
@@ -131,7 +131,7 @@ export function WorkbookConnectionStrip(props: Props): React.ReactElement | null
     const ids = React.useMemo(() => (workbook != null ? scriptConnectionIds(workbook) : []), [workbook]);
     const connections = useConnectionViews(ids);
     const attention = React.useContext(WorkbookConnectionAttentionContext);
-    const openOverview = React.useContext(WorkbookConnectionOverviewContext);
+    const openOverview = useOpenConnectionOverview(props.workbookId);
     if (connections == null || connections.length === 0) return null;
     return (
         <StageSection label="Connections" className={props.className} testId="workbook-connection-strip">

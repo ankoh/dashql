@@ -23,7 +23,7 @@ import { WorkbookConnectionAttentionContext } from './workbook_connection_attent
 import { useDetachConnection } from './workbook_connection_detach.js';
 import { useReplaceConnections } from './workbook_connection_replace.js';
 import { renderWorkbookName } from '../workbook_name.js';
-import { useWorkbookOverview } from '../views/workbook_overview.js';
+import { useOpenConnectionOverview, useWorkbookOverview } from '../views/workbook_overview.js';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
 import * as styles from './workbook_connections_overlay.module.css';
 
@@ -210,12 +210,12 @@ interface OverlayProps {
 export function WorkbookConnectionsOverlay(props: OverlayProps & { side: AnchorSide; align: AnchorAlignment; anchorOffset?: number }): React.ReactElement | null {
     const [open, setOpen] = React.useState(false);
     const workbookScripts = useWorkbook(props.workbookId);
-    const [overview, setOverview] = useWorkbookOverview();
-    const workbookId = workbookScripts?.workbookId ?? null;
+    const [overview] = useWorkbookOverview();
+    const openConnectionOverview = useOpenConnectionOverview(workbookScripts?.workbookId ?? null);
     const openOverview = React.useCallback((connectionId: string) => {
         setOpen(false);
-        if (workbookId != null) setOverview({ workbookId, kind: 'connection', connectionId });
-    }, [workbookId, setOverview]);
+        openConnectionOverview(connectionId);
+    }, [openConnectionOverview]);
     if (workbookScripts == null) return null;
     const openOverviewId = overview?.kind === 'connection' && overview.workbookId === workbookScripts.workbookId ? overview.connectionId : null;
     return (

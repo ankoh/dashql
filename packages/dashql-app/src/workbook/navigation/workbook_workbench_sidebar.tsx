@@ -156,10 +156,10 @@ const EphemeralWorkbookRow: React.FC<{ selected: boolean; depth: number; onOpen:
 interface Props {
     workbookScripts: WorkbookScripts;
     closeAfterSelection?: () => void;
-    /// The connection whose overview is open
-    openOverviewId?: string | null;
-    /// Open the overview of a connection, or close it with null
-    onOpenOverview?: (connectionId: string | null) => void;
+    /// Does the overview of a connection or of a cloud replace the workbook?
+    overviewShown?: boolean;
+    /// Close the overview of a connection or of a cloud
+    onCloseOverview?: () => void;
     /// The cloud whose overview is open
     openCloudId?: string | null;
     /// Open the overview of a cloud, or close it with null
@@ -561,7 +561,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const resolveNewWorkbookConnection = useNewWorkbookConnection();
     const deleteWorkbookFromRuntime = useDeleteWorkbook();
     const storageReader = useStorageReader();
-    const { onOpenOverview, closeAfterSelection, onOpenScript } = props;
+    const { onCloseOverview, closeAfterSelection, onOpenScript } = props;
     const setupCore = useDashQLCoreSetup();
     const workbookImport = useWorkbookImport();
     const logger = useLogger();
@@ -751,9 +751,9 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     /// Open the greeter, its first script creates the workbook
     const openGreeter = React.useCallback(() => {
         openGreeterPage();
-        onOpenOverview?.(null);
+        onCloseOverview?.();
         closeAfterSelection?.();
-    }, [openGreeterPage, closeAfterSelection, onOpenOverview]);
+    }, [openGreeterPage, closeAfterSelection, onCloseOverview]);
 
     /// Create a workbook in a folder on the embedded Hyper, or on the Hyper of the link that the app was opened with.
     /// Its scripts attach other connections.
@@ -773,7 +773,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     );
     const ephemeralWorkbookId = ephemeralWorkbook?.workbookId ?? null;
     // An open overview of a connection or a cloud replaces the workbook
-    const overviewShown = props.openOverviewId != null || props.openCloudId != null;
+    const overviewShown = props.overviewShown === true;
     const ephemeralWorkbookSelected = !overviewShown && ephemeralWorkbookId === props.workbookScripts.workbookId;
     const knownEphemeralWorkbookId = React.useRef(ephemeralWorkbookId);
     React.useEffect(() => {
@@ -858,24 +858,24 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
 
     const openWorkbook = React.useCallback((item: WorkbookItem) => {
         navigate({ type: SELECT_WORKBOOK, value: item.workbookId });
-        onOpenOverview?.(null);
+        onCloseOverview?.();
         closeAfterSelection?.();
-    }, [navigate, closeAfterSelection, onOpenOverview]);
+    }, [navigate, closeAfterSelection, onCloseOverview]);
     /// Open a workbook at one of its scripts, the workbook row selects the script
     const openScript = React.useCallback((item: WorkbookItem, fileName: string) => {
         navigate({ type: SELECT_WORKBOOK, value: item.workbookId });
-        onOpenOverview?.(null);
+        onCloseOverview?.();
         onOpenScript?.(item.workbookId, fileName);
         closeAfterSelection?.();
-    }, [navigate, closeAfterSelection, onOpenOverview, onOpenScript]);
+    }, [navigate, closeAfterSelection, onCloseOverview, onOpenScript]);
     const workbookListRef = React.useRef<HTMLUListElement>(null);
     const getWorkbookScrollElement = React.useCallback(() => workbookListRef.current, []);
 
     // A preview that was selected below its cloud replaces an open overview
     const openedFromCloud = React.useCallback(() => {
-        onOpenOverview?.(null);
+        onCloseOverview?.();
         closeAfterSelection?.();
-    }, [onOpenOverview, closeAfterSelection]);
+    }, [onCloseOverview, closeAfterSelection]);
     const onOpenCloud = props.onOpenCloud;
     const openCloud = React.useCallback((connectionId: string) => {
         onOpenCloud?.(connectionId);

@@ -214,13 +214,13 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         expect(container().querySelector('input[aria-label="Workbook name"]')).toBeNull();
     });
 
-    it('does not select the workbook while a connection overview is open', () => {
+    it('does not select the workbook while an overview is open', () => {
         addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
         const selected = () => document.querySelectorAll('ul[aria-label="Workbooks"] [aria-current="page"]').length;
 
-        render({ openOverviewId: null, onOpenOverview: () => {} });
+        render({ overviewShown: false });
         expect(selected()).toBe(1);
-        render({ openOverviewId: LOCAL, onOpenOverview: () => {} });
+        render({ overviewShown: true });
         expect(selected()).toBe(0);
     });
 
