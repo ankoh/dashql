@@ -2,6 +2,7 @@ import type * as app_workbook from '@akohn/dashql-jsonschema/app_workbook.js';
 import type { TopLevelSpec } from 'vega-lite';
 
 import type * as core_buffers from '../../core/buffers.js';
+import type { WorkbookBoardPosition, WorkbookCardCaption, WorkbookFlowPosition, WorkbookScriptAnnotations } from '../../core/workbook.js';
 
 export interface DashboardSpec {
     row?: number | null;
@@ -65,54 +66,15 @@ export type ResolvedVisualizeQuery =
           dashboardSpec?: DashboardSpec | null;
       };
 
-/// Script annotations derived from analysis
-export interface ScriptAnnotations {
-    // The table definitions
-    tableDefs: string[];
-    // The resolved visualization of this script (its @vis tags), if any.
-    visualizeQuery: ResolvedVisualizeQuery | null;
-    // The placement of the script on the dataflow canvas, its `@flow` tag, if any: a position, a size, or both.
-    flowPosition?: FlowPosition | null;
-    // The dashboard placement of the script, the `@board` tag of its last statement, if any. A script without a
-    // visualization is a collapsed card on the board.
-    boardPosition?: BoardPosition | null;
-    // The caption of the card of the script, from the description of its last statement: its first line is the
-    // title, the other lines of its first paragraph the subtitle. Null without a description.
-    caption?: CardCaption | null;
-    // The last statement, the one that a chart of the script shows unless a tag names another
-    lastStatementId?: number | null;
-    // Is the last statement a query? Only a query is visualized.
-    lastStatementIsQuery?: boolean;
-    // Does the script run only on request, its `@manual` tag? Execute All and input changes leave it out.
-    manual?: boolean;
-}
-
-/// The caption of the card of a script
-export interface CardCaption {
-    // The first line of the description of the last statement
-    title: string;
-    // The other lines of its first paragraph joined with spaces, null without them
-    subtitle: string | null;
-}
-
-/// The dashboard placement of a script
-export interface BoardPosition extends DashboardSpec {
-    // The statement whose annotation holds the `@board` tag
-    statementId: number;
-}
-
-/// The position of a script on the dataflow canvas
-export interface FlowPosition {
-    // The statement whose annotation holds the `@flow` tag
-    statementId: number;
-    // The top left corner of the box, both null if the layout places the box
-    x: number | null;
-    y: number | null;
-    // The width of the box, null for the default width
-    width: number | null;
-    // The height of the chart of the box, null for the default height
-    height: number | null;
-}
+/// What the views read of the analysis of a script, as the module declares it, with its resolved visualization (its
+/// `@vis` tags), null without one
+export type ScriptAnnotations = WorkbookScriptAnnotations & { visualizeQuery: ResolvedVisualizeQuery | null };
+/// The caption of the card of a script, from the description of its last statement
+export type CardCaption = WorkbookCardCaption;
+/// The dashboard placement of a script, the `@board` tag of its last statement
+export type BoardPosition = WorkbookBoardPosition;
+/// The position of a script on the dataflow canvas, its `@flow` tag
+export type FlowPosition = WorkbookFlowPosition;
 
 /// A reference in the workbook's flat ordered script collection.
 export interface ScriptRef {
