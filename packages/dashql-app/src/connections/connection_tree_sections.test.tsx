@@ -67,7 +67,10 @@ describe('ConnectionTree sections', () => {
                 <ConnectionTree
                     databases={[hyper, trino]}
                     actions={actions}
-                    initiallyExpanded={() => true}
+                    workbookConnectionIds={new Set([hyper.connectionId, trino.connectionId])}
+                    labelOf={database => database.label}
+                    attention={false}
+                    openOverviewId={null}
                     {...props}
                 />
             </RuntimeContextProvider>,

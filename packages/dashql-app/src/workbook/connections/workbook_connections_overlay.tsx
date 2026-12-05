@@ -7,7 +7,6 @@ import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { PlusIcon } from '@akohn/dashql-react/components/symbol_icon';
-import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { newConnectionFromParams, createAttachedConnectionParamsForConnector } from '@akohn/dashql/platform/connections/connection_params';
 import { CONNECTOR_INFOS, type ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
@@ -16,7 +15,7 @@ import { useDeleteConnection } from '../../connections/connection_deletion.js';
 import { connectionMergeCandidates } from '../../connections/connection_merge.js';
 import { connectionReplaceBlocker, connectionReplaceCandidates } from '../../connections/connection_replace.js';
 import { ConnectionSettingsOverlay } from '../../connections/connection_settings_overlay.js';
-import { ConnectionTree, isConnectionInitiallyExpanded, listedConnections, type ConnectionTreeActions, type ConnectionUsage } from '../../connections/connection_tree.js';
+import { ConnectionTree, listedConnections, type ConnectionTreeActions, type ConnectionUsage } from '../../connections/connection_tree.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { useLogger } from '../../host/logger_provider.js';
 import { useConnectionLabeler } from './connection_labels.js';
@@ -75,17 +74,9 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
     // enter the callback, a change of them changes what the runtime answers: the tree asks again.
     const describeUsage = React.useCallback((connectionId: string): ConnectionUsage => {
         const usage = runtime.connectionUsage(connectionId);
-        return {
-            workbookCount: usage.workbookCount,
-            blockingWorkbookCount: usage.blockingWorkbookCount,
-            usedHere: workbookConnectionRows.some(database => database.connectionId === connectionId),
-        };
+        return { workbookCount: usage.workbookCount, blockingWorkbookCount: usage.blockingWorkbookCount };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [runtime, connections, workbookConnectionRows, scriptsRegistry]);
-    const initiallyExpanded = React.useCallback((database: ConnectionState, _count: number) => (
-        workbookConnectionRows.includes(database)
-        && isConnectionInitiallyExpanded(database, workbookConnectionRows.length)
-    ), [workbookConnectionRows]);
 
     const openSettings = React.useCallback((connectionId: string, anchor: HTMLButtonElement | null) => {
         settingsAnchorRef.current = anchor;
@@ -188,7 +179,6 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
                 {connectionRows.length > 0 && <ConnectionTree
                     databases={connectionRows}
                     actions={actions}
-                    initiallyExpanded={initiallyExpanded}
                     workbookConnectionIds={workbookConnectionIds}
                     labelOf={labelOf}
                     attention={connectionAttention?.active === true}

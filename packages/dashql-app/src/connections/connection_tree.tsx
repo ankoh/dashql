@@ -367,6 +367,8 @@ interface ConnectionTreeRowProps {
     onToggle: (key: string) => void;
     actions: ConnectionTreeActions;
     labelOf: (database: ConnectionState) => ConnectionLabelParts;
+    /// The connections of the current workbook
+    workbookConnectionIds: ReadonlySet<string>;
     attention: boolean;
     /// The connection whose overview is open
     openOverviewId: string | null;
@@ -383,8 +385,6 @@ export interface ConnectionUsage {
     /// The number of workbooks that keep the connection from being deleted.
     /// A workbook whose new scripts merely default to the connection lets go of it.
     blockingWorkbookCount: number;
-    /// Does the current workbook use the connection?
-    usedHere: boolean;
 }
 
 export function connectionTreeRowHeight(index: number, props: Pick<ConnectionTreeRowProps, 'rows'>): number {
@@ -470,7 +470,7 @@ const ConnectionTreeRow = (props: RowComponentProps<ConnectionTreeRowProps>) => 
                     <ConnectionStatusButton
                         database={row.database}
                         label={label}
-                        usedHere={usage.usedHere}
+                        usedHere={props.workbookConnectionIds.has(connectionId)}
                         attention={props.attention}
                         onOpenSettings={anchor => actions.openSettings(connectionId, anchor)}
                     />
@@ -547,16 +547,15 @@ interface ConnectionTreeProps {
     databases: ConnectionState[];
     /// The commands on the connections
     actions: ConnectionTreeActions;
-    /// Is a connection expanded initially?
-    initiallyExpanded: (database: ConnectionState, databaseCount: number) => boolean;
     /// The connections of the current workbook, they are grouped apart from the other connections and the unused ones
-    workbookConnectionIds?: ReadonlySet<string>;
+    /// and expand initially
+    workbookConnectionIds: ReadonlySet<string>;
     /// Label a connection
-    labelOf?: (database: ConnectionState) => ConnectionLabelParts;
+    labelOf: (database: ConnectionState) => ConnectionLabelParts;
     /// Does the current workbook ask for its connections to execute?
-    attention?: boolean;
+    attention: boolean;
     /// The connection whose overview is open
-    openOverviewId?: string | null;
+    openOverviewId: string | null;
 }
 
 const connectionKey = (connectionId: string) => `connection:${connectionId}`;
@@ -581,11 +580,10 @@ const defaultConnectionLabelOf = (database: ConnectionState) => database.label;
 export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
     databases,
     actions,
-    initiallyExpanded,
     workbookConnectionIds,
-    labelOf = defaultConnectionLabelOf,
-    attention = false,
-    openOverviewId = null,
+    labelOf,
+    attention,
+    openOverviewId,
 }) => {
     const runtime = useOptionalRuntime();
     // The database states change with every query event while the catalogs rarely change.
@@ -601,10 +599,14 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
             roots: reader == null ? [] : createCatalogTree(reader, catalogKey(connectionId)),
         };
     }), [connectionIds, flatCatalogs]);
+    // The connections of the workbook expand, an embedded one only if it is the only one
+    const initiallyExpanded = (database: ConnectionState) => (
+        workbookConnectionIds.has(database.connectionId) && isConnectionInitiallyExpanded(database, workbookConnectionIds.size)
+    );
     const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(() => {
         const initial = new Set<string>();
         catalogTrees.forEach((tree, i) => {
-            if (!initiallyExpanded(databases[i], databases.length)) return;
+            if (!initiallyExpanded(databases[i])) return;
             initial.add(connectionKey(tree.connectionId));
             initial.add(catalogKey(tree.connectionId));
             for (const root of tree.roots) initial.add(root.key);
@@ -621,7 +623,7 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
             }));
             catalogTrees.forEach((tree, i) => {
                 if (knownConnectionIds.current.has(tree.connectionId)) return;
-                if (initiallyExpanded(databases[i], databases.length)) {
+                if (initiallyExpanded(databases[i])) {
                     next.add(connectionKey(tree.connectionId));
                     next.add(catalogKey(tree.connectionId));
                     for (const root of tree.roots) next.add(root.key);
@@ -651,10 +653,6 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
             next.push({ type: 'connection-catalog', key: catalogKey(database.connectionId), database });
             next.push(...catalogRows[i]);
         };
-        if (workbookConnectionIds == null) {
-            databases.forEach(pushConnection);
-            return next;
-        }
         const groupOf = (database: ConnectionState): ConnectionGroupKind => {
             if (workbookConnectionIds.has(database.connectionId)) return 'workbook';
             return actions.describeUsage(database.connectionId).workbookCount === 0 ? 'unused' : 'other';
@@ -689,11 +687,12 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
         onToggle: toggle,
         actions,
         labelOf,
+        workbookConnectionIds,
         attention,
         openOverviewId,
         renamingId,
         setRenamingId,
-    }), [actions, attention, expanded, labelOf, openOverviewId, renamingId, rows, toggle]);
+    }), [actions, attention, expanded, labelOf, openOverviewId, renamingId, rows, toggle, workbookConnectionIds]);
     return (
         <div ref={containerRef} className={styles.database_list} aria-label="Connections and catalogs">
             <List

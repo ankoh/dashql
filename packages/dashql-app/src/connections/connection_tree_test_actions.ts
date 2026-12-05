@@ -6,7 +6,7 @@ import type { ConnectionTreeActions } from './connection_tree.js';
 /// nothing to merge and nothing that replaces a connection, unless the test says otherwise.
 export function testConnectionTreeActions(overrides: Partial<ConnectionTreeActions> = {}): ConnectionTreeActions {
     return {
-        describeUsage: vi.fn(() => ({ workbookCount: 0, blockingWorkbookCount: 0, usedHere: false })),
+        describeUsage: vi.fn(() => ({ workbookCount: 0, blockingWorkbookCount: 0 })),
         openSettings: vi.fn(),
         openOverview: vi.fn(),
         rename: vi.fn(),
