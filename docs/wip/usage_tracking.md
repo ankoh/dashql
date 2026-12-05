@@ -56,8 +56,14 @@ its kind.
 
 | Column | Arrow type | |
 |--------|------------|-|
+| `client_id` | `FixedSizeBinary(16)`, extension `arrow.uuid` | the client |
+| `instance_id` | `FixedSizeBinary(16)`, extension `arrow.uuid` | the instance |
 | `seq` | `UInt32` | the number of the event in its instance |
-| `at` | `Timestamp(ms, UTC)` | when it happened |
+| `parent_seq` | `UInt32`, nullable | the event that this one is a part of, e.g. the `run` of a `script_run` |
+| `event_timestamp` | `Timestamp(ms, UTC)` | when the event began, milliseconds since the Unix epoch |
+| `app_version` | `Utf8` | `DASHQL_VERSION` |
+| `build_mode` | `Utf8` | `DASHQL_BUILD_MODE`: `production` or `development`, the dev server and test runs |
+| `platform` | `Utf8` | `web`, `tauri-macos`, `tauri-ios`, `electron` |
 | `kind` | `Utf8` | e.g. `script_run` |
 | `ms` | `Float64`, nullable | a duration |
 | `n` | `Int64`, nullable | a count: scripts, rows, workbooks |
@@ -65,14 +71,29 @@ its kind.
 | `outcome` | `Utf8`, nullable | `ok`, `failed`, `cancelled`, `cached`, or an error code |
 | `attrs` | `Utf8`, nullable | a JSON object of the other attributes of the kind |
 
-The client id and the instance id are not columns of the file, its name and its first event carry them. They are columns
-of the cloud table.
+A row of a file is a row of the cloud table without `uploaded_at`: the file needs neither its name nor its first event
+to be read, and the upload copies the rows. The ids and the context repeat in every row, some 60 bytes per event.
+
+- **The context.** `app_version`, `build_mode` and `platform` are the same for every event of an instance and nearly
+  every query slices by them, so they are columns of every row rather than attributes of `instance_started` that a
+  query joins back to. In a column store they compress to nothing. `build_mode` keeps our own development and the test
+  runs out of the numbers.
+- **Parents.** `parent_seq` makes a tree of an instance's events, as spans of a trace do: the `script_run`s of a `run`,
+  the `setup_step`s of `setup_done`. A parent may be recorded after its children, since an event with a duration is
+  recorded when it ends.
+
+- **The timestamp.** `Timestamp(ms, UTC)` is an `Int64` of milliseconds since the epoch that readers know as a time,
+  Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `ms` says
+  how long it took, so its end is `event_timestamp + ms`. The page takes the time from `performance.timeOrigin +
+  performance.now()`, which doesn't jump with the clock of the system during an instance.
+- **The ids.** 16 bytes as the canonical UUID type of Arrow. The upload writes them as text, as the store does with
+  every id.
 
 A first list of kinds:
 
 | Kind | Measures | Attributes |
 |------|----------|------------|
-| `instance_started` | | `client`, `app_version`, `platform` (`web`, `tauri-macos`, `tauri-ios`, `electron`), `browser`, `os`, `width_class`, `cores`, `memory_gb` (rounded), `storage_version` |
+| `instance_started` | | `browser`, `os`, `width_class`, `cores`, `memory_gb` (rounded), `storage_version` |
 | `setup_step` | `ms` | `step` (the steps of the app setup page: core, migrations, restore, hyper, …), `outcome` |
 | `setup_done` | `ms` from navigation start, `n` workbooks restored | |
 | `visible` | `ms` visible since the last one | sent with the next flush, so the time of an instance is the sum |
@@ -87,7 +108,11 @@ A first list of kinds:
 | `agent_question` | `ms` until the answer | `outcome`, `tool_calls` (a count, never the question) |
 | `usage_synced` | `ms`, `n` events | `outcome`, the cloud as an ordinal |
 
-`script_run` events of a run follow its `run` event; they carry the ordinal of the run in `attrs` (`run: 12`).
+The `script_run` events of a run name its `run` event as their `parent_seq`.
+
+A kind keeps its meaning: what `ms`, `n` and `bytes` measure and what its attributes say. A change of the meaning is a
+new kind (`script_run_2`), never a silent change of the old one, so a query over many app versions doesn't mix them.
+New attributes may be added to a kind, readers of older rows see them as missing.
 
 Where they come from:
 
@@ -171,7 +196,11 @@ dashql.dashql.usage_events
 | `client_id` | `uuid` | |
 | `instance_id` | `uuid` | |
 | `seq` | `integer` | |
-| `at` | `timestamptz` | |
+| `parent_seq` | `integer` | |
+| `event_timestamp` | `timestamptz` | when the event began |
+| `app_version` | `text` | |
+| `build_mode` | `text` | |
+| `platform` | `text` | |
 | `kind` | `text` | |
 | `ms` | `double precision` | |
 | `n` | `bigint` | |
@@ -186,8 +215,8 @@ dashql.dashql.usage_events
   tables and nullable columns ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
 - **JSON in Hyper.** Hyper reads JSON with `->` and `->>` (`host/hyperdb/integration/iceberg.test.ts`). Whether `text`
   casts to `json` on Database.com and on a Hyper server the same way is to check (Open).
-- **The instances.** The attributes of an instance are in its `instance_started` event. A view `usage_instances` (or a
-  query of the workbook that reads the usage) picks them out, no second table to keep.
+- **The instances.** The context of an instance is in every row, the rest of its attributes (browser, OS, width class)
+  in its `instance_started` event. No second table to keep.
 - **Ids as text.** Like the other tables of the store, the ids are `uuid` and selected as text
   ([cloud.md](../design/cloud.md#published-workbooks)).
 - **Duplicates.** An `INSERT` whose answer got lost may have landed, the next sync sends its events again. Queries count
@@ -235,6 +264,26 @@ A tab Usage in the internals overlay (`diagnostics/internals_overlay.tsx`):
 - Per cloud: whether it has the table, when it last synced, the state of the running sync (asking, uploading
   `k / n` statements), the last error, and per instance how many events it holds of how many. A button syncs now.
 - The events of a chosen instance as a table, read from its file: what is recorded is visible to the user.
+
+## Prior art
+
+What others put into an event, and what this design takes from them. From memory of their docs, check before relying
+on a detail.
+
+- **Mozilla Glean** (Firefox): a `client_id` per profile, pings with a `seq` per kind of ping so the server sees gaps,
+  `start_time` and `end_time`, and a `client_info` of every ping (app build, channel, OS). Every metric is declared in
+  a reviewed `metrics.yaml` with a data review. Closest to this design: `seq` and the context, the fixed list of kinds.
+- **OpenTelemetry** logs and spans: the context of a process as resource attributes (`service.version`, `os.type`), an
+  event name, attributes as key-value pairs, and a span id with a parent, the tree of `parent_seq`.
+- **Segment, RudderStack, PostHog**: an anonymous id, a message id for deduplication, `event` and free `properties`,
+  a `context` object (app version, OS, locale) on every event, and the times `originalTimestamp`, `sentAt` and
+  `receivedAt`, from which the server corrects the clock of the device. Here `(instance_id, seq)` is the message id,
+  and durations come from the monotonic clock of the page, so a wrong clock only moves the day an event counts for.
+- **Snowplow**: every event is self-describing, `iglu:vendor/name/jsonschema/1-0-0`; a change of its meaning is a new
+  version of the schema. Here a new kind does the same job without a registry.
+- **VS Code**: `machineId` and `sessionId`, common properties on every event, and every event splits its fields into
+  `properties` (strings) and `measurements` (numbers), the split of `attrs` and the three measures here. Every field is
+  classified (system metadata, call stack, …) in the code.
 
 ## Plan
 
