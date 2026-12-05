@@ -43,8 +43,10 @@ reviewed against this list, not a free-form field that a caller fills.
   the milliseconds of its creation, so the ids of a client sort by time and the files of the usage folder list in the
   order of the instances. The instance folder of the embedded Hyper (`instances/<uuid>/`, today a v4 from
   `crypto.randomUUID()` in `hyperdb_opfs_instance.ts`) takes the same id, so one id names an instance everywhere.
-- **The sequence.** Every event of an instance carries `seq`, counting from 0 without gaps. `(instance_id, seq)` is the
-  key of an event, here and in the cloud.
+- **The sequence.** Every event of an instance carries `seq`, counting from 0 without gaps in the order the rows are
+  written. `(instance_id, seq)` is the key of an event, here and in the cloud. The sync relies on the order: what the
+  cloud holds up to its `max(seq)` is complete, because no row with a smaller `seq` is written later.
+- **Traces and spans.** Every event is a span of a trace, with the ids of the W3C trace context (see Spans).
 
 `crypto.randomUUID()` gives only v4. A v7 is 48 bits of `Date.now()`, the version and variant bits and 74 random bits
 of `crypto.getRandomValues`: a dozen lines in the core, no package. The client id needs no order and stays a v4.
@@ -59,7 +61,9 @@ its kind.
 | `client_id` | `FixedSizeBinary(16)`, extension `arrow.uuid` | the client |
 | `instance_id` | `FixedSizeBinary(16)`, extension `arrow.uuid` | the instance |
 | `seq` | `UInt32` | the number of the event in its instance |
-| `parent_seq` | `UInt32`, nullable | the event that this one is a part of, e.g. the `run` of a `script_run` |
+| `trace_id` | `FixedSizeBinary(16)` | the trace: one per action at the top, e.g. Execute All, opening a workbook, the setup |
+| `span_id` | `FixedSizeBinary(8)` | the span of the event, random, given when it begins |
+| `parent_span_id` | `FixedSizeBinary(8)`, nullable | the span that this one is a part of, null at the top |
 | `event_timestamp` | `Timestamp(ms, UTC)` | when the event began, milliseconds since the Unix epoch |
 | `app_version` | `Utf8` | `DASHQL_VERSION` |
 | `build_mode` | `Utf8` | `DASHQL_BUILD_MODE`: `production` or `development`, the dev server and test runs |
@@ -72,22 +76,28 @@ its kind.
 | `attrs` | `Utf8`, nullable | a JSON object of the other attributes of the kind |
 
 A row of a file is a row of the cloud table without `uploaded_at`: the file needs neither its name nor its first event
-to be read, and the upload copies the rows. The ids and the context repeat in every row, some 60 bytes per event.
+to be read, and the upload copies the rows. The ids and the context repeat in every row, some 90 bytes per event.
 
 - **The context.** `app_version`, `build_mode` and `platform` are the same for every event of an instance and nearly
   every query slices by them, so they are columns of every row rather than attributes of `instance_started` that a
   query joins back to. In a column store they compress to nothing. `build_mode` keeps our own development and the test
   runs out of the numbers.
-- **Parents.** `parent_seq` makes a tree of an instance's events, as spans of a trace do: the `script_run`s of a `run`,
-  the `setup_step`s of `setup_done`. A parent may be recorded after its children, since an event with a duration is
-  recorded when it ends.
+- **Spans.** The events of an action form a tree, as the spans of a trace in OpenTelemetry: the `script_run`s of a
+  `run`, the `setup_step`s of `setup_done`. A span gets its id when it begins and its row when it ends, so a parent is
+  written after its children, which name it already. That is why the tree doesn't use `seq`: a `seq` given at the
+  beginning would be written out of order and break the sync. An event without a duration is a span of length zero,
+  its parent the span that is open, if any. A span at the top starts a trace, its children share its `trace_id`, so
+  "everything of this Execute All" is `WHERE trace_id = ...` without a walk of the tree.
+- **Across processes.** The ids are those of `traceparent` (W3C Trace Context): the harness of an agent in the desktop
+  app can hand a `traceparent` to the page with its call, so the question and the runs it causes share a trace. An
+  export to an OpenTelemetry backend maps the rows as they are.
 
 - **The timestamp.** `Timestamp(ms, UTC)` is an `Int64` of milliseconds since the epoch that readers know as a time,
   Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `ms` says
   how long it took, so its end is `event_timestamp + ms`. The page takes the time from `performance.timeOrigin +
   performance.now()`, which doesn't jump with the clock of the system during an instance.
-- **The ids.** 16 bytes as the canonical UUID type of Arrow. The upload writes them as text, as the store does with
-  every id.
+- **The ids.** The client and the instance as the canonical UUID type of Arrow, 16 bytes. The upload writes them as
+  text, as the store does with every id. The ids of traces and spans are bytes.
 
 A first list of kinds:
 
@@ -108,7 +118,7 @@ A first list of kinds:
 | `agent_question` | `ms` until the answer | `outcome`, `tool_calls` (a count, never the question) |
 | `usage_synced` | `ms`, `n` events | `outcome`, the cloud as an ordinal |
 
-The `script_run` events of a run name its `run` event as their `parent_seq`.
+The `script_run` events of a run name the span of its `run` event as their `parent_span_id`.
 
 A kind keeps its meaning: what `ms`, `n` and `bytes` measure and what its attributes say. A change of the meaning is a
 new kind (`script_run_2`), never a silent change of the old one, so a query over many app versions doesn't mix them.
@@ -196,7 +206,9 @@ dashql.dashql.usage_events
 | `client_id` | `uuid` | |
 | `instance_id` | `uuid` | |
 | `seq` | `integer` | |
-| `parent_seq` | `integer` | |
+| `trace_id` | `bytea`, or `text` of 32 hex | |
+| `span_id` | `bytea`, or `text` of 16 hex | |
+| `parent_span_id` | `bytea`, or `text` of 16 hex | |
 | `event_timestamp` | `timestamptz` | when the event began |
 | `app_version` | `text` | |
 | `build_mode` | `text` | |
@@ -274,7 +286,7 @@ on a detail.
   `start_time` and `end_time`, and a `client_info` of every ping (app build, channel, OS). Every metric is declared in
   a reviewed `metrics.yaml` with a data review. Closest to this design: `seq` and the context, the fixed list of kinds.
 - **OpenTelemetry** logs and spans: the context of a process as resource attributes (`service.version`, `os.type`), an
-  event name, attributes as key-value pairs, and a span id with a parent, the tree of `parent_seq`.
+  event name, attributes as key-value pairs, and a span id with a parent, the tree of the spans here.
 - **Segment, RudderStack, PostHog**: an anonymous id, a message id for deduplication, `event` and free `properties`,
   a `context` object (app version, OS, locale) on every event, and the times `originalTimestamp`, `sentAt` and
   `receivedAt`, from which the server corrects the clock of the device. Here `(instance_id, seq)` is the message id,
@@ -307,6 +319,8 @@ on a detail.
   events hold no names, but the counts and times are still the user's. Opt-in per cloud may be the cleaner rule.
 - **Optional migration.** The store's migrations run in order and all of them; a cloud that wants no usage table needs
   either an optional migration, the first of its kind, or the table outside `CLOUD_MIGRATIONS`, created on request.
+- **Span ids in Hyper.** Whether `bytea` reads back as Arrow from Hyper, or the ids are better kept as lowercase hex
+  `text` like the UUIDs.
 - **JSON across hosts.** `attrs::json` on Database.com and a Hyper server, and whether `json` as the column type is
   better than `text`.
 - **Error codes.** The core has no stable codes of errors yet, `outcome` needs a short list per connector and phase.
