@@ -53,8 +53,8 @@ of `crypto.getRandomValues`: a dozen lines in the core, no package. The client i
 
 ## Events
 
-An event is one row of a single schema: a fixed envelope, a few generic measures, and attributes from the fixed list of
-its kind.
+An event is one row of a single schema: a fixed envelope, the duration and the outcome that every event has, and named
+attributes from the fixed list of its kind.
 
 | Column | Arrow type | |
 |--------|------------|-|
@@ -69,11 +69,9 @@ its kind.
 | `build_mode` | `Utf8` | `DASHQL_BUILD_MODE`: `production` or `development`, the dev server and test runs |
 | `platform` | `Utf8` | `web`, `tauri-macos`, `tauri-ios`, `electron` |
 | `kind` | `Utf8` | e.g. `script_run` |
-| `ms` | `Float64`, nullable | a duration |
-| `n` | `Int64`, nullable | a count: scripts, rows, workbooks |
-| `bytes` | `Int64`, nullable | a size |
+| `duration_ms` | `Float64` | how long the event took, 0 for an event without a duration |
 | `outcome` | `Utf8`, nullable | `ok`, `failed`, `cancelled`, `cached`, or an error code |
-| `attrs` | `Utf8`, nullable | a JSON object of the other attributes of the kind |
+| `attrs` | `Utf8`, nullable | a JSON object of the other attributes of the kind, by name: `{"rows": 48211, "result_bytes": 3145728}` |
 
 A row of a file is a row of the cloud table without `uploaded_at`: the file needs neither its name nor its first event
 to be read, and the upload copies the rows. The ids and the context repeat in every row, some 90 bytes per event.
@@ -93,34 +91,38 @@ to be read, and the upload copies the rows. The ids and the context repeat in ev
   export to an OpenTelemetry backend maps the rows as they are.
 
 - **The timestamp.** `Timestamp(ms, UTC)` is an `Int64` of milliseconds since the epoch that readers know as a time,
-  Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `ms` says
-  how long it took, so its end is `event_timestamp + ms`. The page takes the time from `performance.timeOrigin +
+  Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `duration_ms` says
+  how long it took, so its end is `event_timestamp + duration_ms`. The page takes the time from `performance.timeOrigin +
   performance.now()`, which doesn't jump with the clock of the system during an instance.
 - **The ids.** The client and the instance as the canonical UUID type of Arrow, 16 bytes. The upload writes them as
   text, as the store does with every id. The ids of traces and spans are bytes.
 
 A first list of kinds:
 
-| Kind | Measures | Attributes |
+| Kind | Duration | Attributes |
 |------|----------|------------|
 | `instance_started` | | `browser`, `os`, `width_class`, `cores`, `memory_gb` (rounded), `storage_version` |
-| `setup_step` | `ms` | `step` (the steps of the app setup page: core, migrations, restore, hyper, …), `outcome` |
-| `setup_done` | `ms` from navigation start, `n` workbooks restored | |
-| `visible` | `ms` visible since the last one | sent with the next flush, so the time of an instance is the sum |
-| `workbook_opened` | `ms`, `n` scripts | `origin` (`local`, `native`, `import`, `cloud_preview`), `scripts`, `attachments`, `results` |
-| `workbook_created`, `workbook_deleted`, `workbook_imported`, `workbook_exported` | `bytes` of a file | `format` |
-| `workbook_published` | `ms`, `bytes` | `outcome`, `results_included` |
-| `run` | `ms`, `n` scripts | `trigger` (`script`, `execute_all`, `input`, `agent`), `ok`, `failed`, `cancelled`, `cached`, `not_run` |
-| `script_run` | `ms`, `n` rows, `bytes` of the stored result | `connector`, `outcome`, `statements` |
-| `connection_login` | `ms` | `connector`, `outcome` |
-| `catalog_refresh` | `ms`, `n` tables | `connector`, `outcome` |
+| `setup_step` | the step | `step` (the steps of the app setup page: core, migrations, restore, hyper, …) |
+| `setup_done` | from the start of the navigation | `workbooks` restored |
+| `visible` | visible since the last one | sent with the next flush, so the time of an instance is the sum |
+| `workbook_opened` | until it is shown | `origin` (`local`, `native`, `import`, `cloud_preview`), `scripts`, `attachments`, `results` |
+| `workbook_created`, `workbook_deleted` | | |
+| `workbook_imported`, `workbook_exported` | the import or export | `format`, `file_bytes`, `scripts`, `attachments`, `results` |
+| `workbook_published` | the publish | `data_bytes`, `results_included` |
+| `run` | the run | `trigger` (`script`, `execute_all`, `input`, `agent`), `scripts`, `ok`, `failed`, `cancelled`, `cached`, `not_run` |
+| `script_run` | the script | `connector`, `statements`, `rows`, `result_bytes` |
+| `connection_login` | the login | `connector` |
+| `catalog_refresh` | the refresh | `connector`, `tables`, `columns` |
 | `view_shown` | | `view` (`feed`, `dashboard`, `dataflow`, `cloud_overview`, `internals`, …) |
-| `agent_question` | `ms` until the answer | `outcome`, `tool_calls` (a count, never the question) |
-| `usage_synced` | `ms`, `n` events | `outcome`, the cloud as an ordinal |
+| `agent_question` | until the answer | `tool_calls` (a count, never the question) |
+| `usage_synced` | the sync | `events`, `statements`, the cloud as an ordinal |
+
+`outcome` is set for every event that can fail. A count or a size is named for what it counts, also when two kinds count
+the same thing: `scripts` of a `run` and of `workbook_opened`, never a generic `n`.
 
 The `script_run` events of a run name the span of its `run` event as their `parent_span_id`.
 
-A kind keeps its meaning: what `ms`, `n` and `bytes` measure and what its attributes say. A change of the meaning is a
+A kind keeps its meaning: what its duration spans and what its attributes say. A change of the meaning is a
 new kind (`script_run_2`), never a silent change of the old one, so a query over many app versions doesn't mix them.
 New attributes may be added to a kind, readers of older rows see them as missing.
 
@@ -214,15 +216,13 @@ dashql.dashql.usage_events
 | `build_mode` | `text` | |
 | `platform` | `text` | |
 | `kind` | `text` | |
-| `ms` | `double precision` | |
-| `n` | `bigint` | |
-| `bytes` | `bigint` | |
+| `duration_ms` | `double precision` | |
 | `outcome` | `text` | |
 | `attrs` | `text` | JSON, read with `attrs::json->>'connector'` |
 | `uploaded_at` | `timestamptz` | when the cloud received it |
 
-- **A flexible schema.** The envelope and the three measures are what nearly every query groups and sums by, the rest
-  is JSON. A new kind or a new attribute needs no migration. A migration adds a column only for an attribute that many
+- **A flexible schema.** The envelope, the duration and the outcome are what every event has, the rest is JSON under
+  names that say what it is: `(attrs::json->>'rows')::bigint`. A new kind or a new attribute needs no migration. A migration adds a column only for an attribute that many
   queries need as a column, and clients fill it and `attrs` both from then on. The migrations of the store only add
   tables and nullable columns ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
 - **JSON in Hyper.** Hyper reads JSON with `->` and `->>` (`host/hyperdb/integration/iceberg.test.ts`). Whether `text`
@@ -294,7 +294,7 @@ on a detail.
 - **Snowplow**: every event is self-describing, `iglu:vendor/name/jsonschema/1-0-0`; a change of its meaning is a new
   version of the schema. Here a new kind does the same job without a registry.
 - **VS Code**: `machineId` and `sessionId`, common properties on every event, and every event splits its fields into
-  `properties` (strings) and `measurements` (numbers), the split of `attrs` and the three measures here. Every field is
+  `properties` (strings) and `measurements` (numbers), each named for what it is. Every field is
   classified (system metadata, call stack, …) in the code.
 
 ## Plan
