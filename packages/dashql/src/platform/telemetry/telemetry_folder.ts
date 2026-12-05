@@ -18,8 +18,8 @@ export const TELEMETRY_LOCK_PREFIX = 'dashql-telemetry-';
 
 const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/// A segment `<instance>.<segment>.arrows`; a file without a segment is segment 0, the name of the first version
-const SEGMENT_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.(0|[1-9][0-9]*))?\.arrows$/;
+/// A segment `<instance>.<segment>.arrows`
+const SEGMENT_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(0|[1-9][0-9]*)\.arrows$/;
 
 /// A UUIDv7 (RFC 9562): the milliseconds since the epoch in the first 48 bits, then the version, 74 random bits and the
 /// variant. The ids of the instances of a client sort by the time they started.
@@ -155,7 +155,7 @@ export async function listTelemetryFiles(folder: FileSystemDirectoryHandle): Pro
         const file = await (handle as FileSystemFileHandle).getFile();
         entries.push({
             instanceId,
-            segment: Number(match[2] ?? 0),
+            segment: Number(match[2]),
             name,
             size: file.size,
             startedAt: uuidv7Time(instanceId),

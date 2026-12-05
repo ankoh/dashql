@@ -67,14 +67,14 @@ describe('the telemetry folder', () => {
         const instance = telemetry(telemetryFolder, newer);
         await instance.append(0, Uint8Array.of(1));
         await instance.append(1, Uint8Array.of(1, 2));
-        // The name of the first version is segment 0, other files of the folder are no segments
+        // Other files of the folder are no segments, also a name without a segment
         await (await telemetryFolder.getFileHandle(`${older.slice(0, -1)}0.arrows`, { create: true })).createWritable().then(w => w.close());
         await (await telemetryFolder.getFileHandle(TELEMETRY_CLIENT_FILE, { create: true })).createWritable().then(w => w.close());
 
         const files = await listTelemetryFiles(telemetryFolder);
         expect(files.map(file => [file.instanceId, file.segment])).toEqual([
-            [newer, 1], [newer, 0], [older, 0], [`${older.slice(0, -1)}0`, 0],
-        ].sort((a, b) => (a[0] === b[0] ? 0 : a[0] < b[0] ? 1 : -1)));
+            [newer, 1], [newer, 0], [older, 0],
+        ]);
         expect(files[0].size).toBe(2);
         expect(files[0].startedAt).toBe(now - DAY_MS);
     });

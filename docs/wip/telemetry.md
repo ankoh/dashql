@@ -194,7 +194,7 @@ Where they come from:
   file and no lock guards the appends. The appends of an instance land in the order of their calls
   (`createRuntimeTelemetry` of `platform/telemetry/telemetry_folder.ts` chains them). A segment that reached 1 MiB
   (`TELEMETRY_SEGMENT_BYTES` of the core) is done: the next flush starts the next segment with the schema, `event_index`
-  goes on across them. A file without a segment in its name, `<instance>.arrows` of the first version, is segment 0.
+  goes on across them.
 - **The provider.** `AppTelemetryProvider` of the app reads the client id (`readTelemetryClientId`) and creates the id of the
   instance once per page load; the runtime waits for it. A folder that can't be read leaves the app without telemetry. A
   test that renders the runtime without the provider records nothing.
