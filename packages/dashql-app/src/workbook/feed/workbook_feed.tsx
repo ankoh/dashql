@@ -68,7 +68,7 @@ export interface WorkbookFeedProps {
     draftRenameRef?: React.RefObject<RenameDraftReferences | null>;
     /// The connection that the next script runs on
     conn: ConnectionState | null;
-    /// The connections that the scripts run on
+    /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// Whether the feed is the visible, interactive layer. The feed stays mounted (just hidden) while
     /// another view, e.g. a connection overview, is open so it keeps its scroll position and measured row heights;
@@ -132,7 +132,7 @@ const FEED_EDITOR_LINE_HEIGHT = 18;
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const DRAG_MODIFIERS = [restrictToVerticalAxis];
 
-/// The views of the connections that the scripts run on.
+/// The views of the connections of the workbook.
 /// The map keeps its identity while the shown fields are unchanged, the memoized feed rows depend on it.
 function useScriptConnectionViews(connections: ReadonlyMap<string, ConnectionState>): ReadonlyMap<string, ScriptConnectionView> {
     const labeler = useConnectionLabeler();

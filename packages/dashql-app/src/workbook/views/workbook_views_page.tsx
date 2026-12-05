@@ -81,7 +81,7 @@ interface Props {
     modifyWorkbookScripts: ModifyWorkbookScripts;
     /// The connection that the next script of the workbook runs on
     connection: ConnectionState | null;
-    /// The connections that the scripts of the workbook run on
+    /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     // The heavy parts of the page are slots with the real views as defaults. A test shows stand-ins: they need
     // editors, charts, the layout of the dataflow or the storage of the app.

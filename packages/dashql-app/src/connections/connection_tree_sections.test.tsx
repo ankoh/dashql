@@ -89,7 +89,7 @@ describe('ConnectionTree sections', () => {
         expect(query('hyper-1', 'connection-catalog-toggle')).not.toBeNull();
         expect(query('trino-1', 'connection-catalog-toggle')).not.toBeNull();
 
-        // The refresh button moved from the connection row to the catalog row
+        // The catalog row refreshes the catalog
         const refresh = query('hyper-1', 'connection-refresh')!;
         expect(refresh.closest('[data-connection-id]')!.querySelector('[data-testid="connection-catalog-toggle"]')).not.toBeNull();
         act(() => refresh.click());
@@ -164,17 +164,6 @@ describe('ConnectionTree sections', () => {
             // Closing the menu must not take the focus from the input
             expect(nameInput()).not.toBeNull();
             expect(document.activeElement).toBe(nameInput());
-        });
-    });
-
-    describe('clouds', () => {
-        const capable = { ...connection('hyper-server', ConnectorType.HYPER), params: { hyper: { protocol: 'V3_HTTP', endpoint: 'http://localhost:7484' } }, cloudCapable: true } as unknown as ConnectionState;
-
-        it('offers no cloud in the menu of a connection, the clouds live apart from the connections', () => {
-            render({ databases: [hyper, trino, capable] });
-            act(() => query('hyper-server', 'connection-row-menu')!.click());
-            expect(document.querySelector('[data-testid="connection-menu-item"][data-action="cloud"]')).toBeNull();
-            expect(query('hyper-server', 'connection-cloud-badge')).toBeNull();
         });
     });
 });

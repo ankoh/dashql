@@ -101,7 +101,8 @@ const EMPTY_GRAPH: DataflowGraph = { scripts: [], inputs: [], connections: [], e
 interface Props {
     workbookScripts: WorkbookScripts;
     modifyWorkbookScripts: ModifyWorkbookScripts;
-    /// The connections that the scripts run on, the headers of the boxes show and pick them
+    /// The connections of the workbook, those of its scripts and the pending one. The headers of the boxes show and
+    /// pick them.
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// Open the script in the editor dialog
     onInspect?: (scriptKey: number) => void;

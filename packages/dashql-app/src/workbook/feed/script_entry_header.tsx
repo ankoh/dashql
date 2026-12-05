@@ -17,7 +17,7 @@ export interface ScriptEntryHeaderProps {
     workbookScripts: WorkbookScripts;
     modifyWorkbookScripts: ModifyWorkbookScripts;
     scriptKey: number;
-    /// The connections that the scripts run on
+    /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// The checked script references of the script
     scriptReferences: ScriptReferenceReport | null;

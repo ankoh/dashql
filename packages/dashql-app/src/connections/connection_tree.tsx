@@ -708,7 +708,7 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
     );
 };
 
-/// The connections shown next to the workbooks.
+/// The connections of the overlay of the connections.
 /// The connections of the current workbook come first, followed by the connections of other
 /// workbooks and active connections that no workbook uses. The runtime never lists a cloud.
 export function listedConnections(

@@ -84,7 +84,8 @@ const DEFAULT_DEPENDENCIES: DashboardDependencies = {
 interface Props {
     workbookScripts: WorkbookScripts;
     modifyWorkbookScripts: ModifyWorkbookScripts;
-    /// The connections that the scripts run on, a card refreshes while its connection is online
+    /// The connections of the workbook, those of its scripts and the pending one. A card refreshes while its
+    /// connection is online.
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// A script to show, e.g. one that the prompt created: the board scrolls its card into view, once
     revealRequest?: DashboardRevealRequest | null;

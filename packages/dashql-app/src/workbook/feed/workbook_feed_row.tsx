@@ -36,7 +36,7 @@ const DragHandleIcon: Icon = SymbolIcon('drag_handle_16');
 
 export interface ScriptFeedRowProps {
     workbookId: string;
-    /// The connections that the scripts run on
+    /// The connections of the workbook, those of its scripts and the pending one
     connections: ReadonlyMap<string, ScriptConnectionView>;
     storageReader: StorageReader;
     entries: ReturnType<typeof getScriptRefs>;

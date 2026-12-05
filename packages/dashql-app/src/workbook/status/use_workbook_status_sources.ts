@@ -267,7 +267,7 @@ export function diffPublish(prev: CloudPublishStatus | null, next: CloudPublishS
 
 interface WorkbookStatusSourcesProps {
     workbookScripts: WorkbookScripts;
-    /// The connections that the scripts run on
+    /// The connections of the workbook, those of its scripts and the pending one
     connections: ReadonlyMap<string, ConnectionState>;
     label: (connection: ConnectionState) => ConnectionLabelParts;
 }

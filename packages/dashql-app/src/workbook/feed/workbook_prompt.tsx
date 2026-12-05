@@ -70,7 +70,7 @@ export interface WorkbookPromptProps {
     modifyWorkbookScripts: ModifyWorkbookScripts;
     /// The connection that the next script runs on
     conn: ConnectionState | null;
-    /// The connections that the scripts run on
+    /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// Where the prompt shows
     placement: WorkbookPromptPlacement;

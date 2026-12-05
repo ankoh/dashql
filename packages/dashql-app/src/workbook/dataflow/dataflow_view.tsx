@@ -16,7 +16,7 @@ const renderEditorDialog = (props: EditorDialogProps) => <ScriptEditorDialog {..
 export interface DataflowViewProps {
     workbookScripts: WorkbookScripts;
     modifyWorkbookScripts: ModifyWorkbookScripts;
-    /// The connections that the scripts run on
+    /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// A script to show, e.g. one that the prompt created
     revealRequest?: DataflowRevealRequest | null;

@@ -24,7 +24,7 @@ import { ConsoleResults } from './console_results.js';
 export interface WorkbookConsoleProps {
     workbookScripts: WorkbookScripts;
     modifyWorkbookScripts: ModifyWorkbookScripts;
-    /// The connections that the scripts run on
+    /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// The connection that the next script runs on, it reads the attachments
     connection: ConnectionState | null;
