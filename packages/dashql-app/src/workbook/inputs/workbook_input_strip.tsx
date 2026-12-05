@@ -1,8 +1,7 @@
 import * as React from 'react';
 
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
-import { useConnectionList, useConnections, useOutdatedScripts, useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { useOutdatedScripts, useWorkbookInputs } from '@akohn/dashql-react/hooks';
 import { OutdatedInputsNote, type OutdatedResultsSummary } from '../persistence/outdated_result.js';
 import { StageSection } from '../stage_section.js';
 import { WorkbookInputFilter } from './workbook_input_filter.js';
@@ -24,22 +23,13 @@ const NO_INPUTS: WorkbookInput[] = [];
 /// that are why, null without such scripts
 function useOutdatedInputs(workbookId: string, inputs: WorkbookInput[]): OutdatedResultsSummary | null {
     const outdated = useOutdatedScripts(workbookId);
-    const connections = useConnections();
-    const list = useConnectionList();
     return React.useMemo(() => {
         const readers = new Set(inputs.flatMap(input => input.consumers.map(consumer => consumer.scriptKey)));
         const scripts = outdated.filter(script => script.causes.some(cause => readers.has(cause)));
         if (scripts.length === 0) return null;
-        const offline = new Set<string>();
-        for (const { connectionId } of scripts) {
-            const connection = connections.get(connectionId);
-            if (connection?.connectionHealth === ConnectionHealth.ONLINE) continue;
-            // The name with the ordinal of the list, like the headers of the scripts name the connection
-            const listed = list?.connections.find(entry => entry.connectionId === connectionId)?.label.name;
-            offline.add(listed ?? connection?.label.name ?? 'A connection');
-        }
+        const offline = new Set(scripts.filter(script => script.offline).map(script => script.connectionName ?? 'A connection'));
         return { count: scripts.length, offlineConnections: [...offline] };
-    }, [inputs, outdated, connections, list]);
+    }, [inputs, outdated]);
 }
 
 /// The inputs of a workbook as one filter row in the section "Parameters" at the top of a view, the time inputs first.

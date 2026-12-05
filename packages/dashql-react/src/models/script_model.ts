@@ -3,7 +3,16 @@ import * as React from 'react';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
-import { useDispatch, useOptionalRuntime, useScript, useScriptRun, useViewSelector, useWorkbookInputs } from '../hooks.js';
+import {
+    listedConnectionName,
+    outdatedCauses,
+    useDispatch,
+    useOptionalRuntime,
+    useScript,
+    useScriptRun,
+    useViewSelector,
+    useWorkbookInputs,
+} from '../hooks.js';
 import { useQueryModel, type QueryModel } from './query_model.js';
 
 // The model of a script of a workbook (docs/agents/writing_components.md). A component that shows a script reads the
@@ -111,24 +120,21 @@ export function useOutdatedResult(workbookId: string, script: ScriptData | null,
     const shows = script?.resultOutdated === true && !waiting;
     const key = script?.scriptKey ?? null;
     // The scripts whose results don't fit them, the script itself or scripts upstream; the first one names the reason
-    const causes = shows ? script?.storedResult?.outdatedBy ?? NO_CAUSES : NO_CAUSES;
-    const cause = causes[0] ?? key;
-    const upstreamKey = shows && cause !== key ? cause : null;
+    const outdatedBy = shows ? script?.storedResult?.outdatedBy : null;
+    const causes = React.useMemo(() => !shows || key == null ? NO_CAUSES : outdatedCauses(key, outdatedBy), [shows, key, outdatedBy]);
+    const upstreamKey = shows && causes[0] !== key ? causes[0] : null;
     const upstream = useViewSelector('script', upstreamKey, view => view?.fileName ?? null);
     const upstreamConnectionId = useViewSelector('script', upstreamKey, view => view?.connectionId ?? null);
     const connectionId = !shows ? null : upstreamKey != null ? upstreamConnectionId : script?.connectionId ?? null;
-    // The name with the ordinal of the list, like the headers of the scripts name the connection
-    const listedName = useViewSelector('connectionList', connectionId == null ? null : 'root',
-        list => list?.connections.find(entry => entry.connectionId === connectionId)?.label.name ?? null);
+    const listedName = useViewSelector('connectionList', connectionId == null ? null : 'root', list => listedConnectionName(list, connectionId));
     const viewName = useViewSelector('connection', connectionId, connection => connection?.label.name ?? null);
     const connectionName = listedName ?? viewName;
     const offline = useViewSelector('connection', connectionId, connection => connection?.connectionHealth !== ConnectionHealth.ONLINE);
     const inputs = useWorkbookInputs(shows ? workbookId : null);
     return React.useMemo((): OutdatedResult | null => {
         if (!shows || key == null) return null;
-        const readers = causes.length > 0 ? causes : [key];
         const read = (inputs ?? [])
-            .filter(input => input.consumers.some(consumer => readers.includes(consumer.scriptKey)))
+            .filter(input => input.consumers.some(consumer => causes.includes(consumer.scriptKey)))
             .map(input => ({ name: input.name, literal: input.literal }));
         return { connectionName: connectionName ?? 'The connection', offline: offline ?? true, upstream, inputs: read };
     }, [shows, key, causes, connectionName, offline, upstream, inputs]);

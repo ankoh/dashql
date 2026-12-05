@@ -4,7 +4,7 @@ import type * as core from '@akohn/dashql';
 
 import type { Runtime, Settled } from '@akohn/dashql/runtime';
 import type { StoreView } from '@akohn/dashql/runtime/store/runtime_store';
-import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { EmbeddedClientContext, EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_database';
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
@@ -195,17 +195,34 @@ export function useWorkbookScriptMap(workbookId: string | null | undefined): Scr
     return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/// The scripts whose results are why the result of a script no longer fits it: the scripts upstream that `outdatedBy`
+/// of its stored result names, else the script itself
+export function outdatedCauses(scriptKey: number, outdatedBy: readonly number[] | null | undefined): readonly number[] {
+    return outdatedBy != null && outdatedBy.length > 0 ? outdatedBy : [scriptKey];
+}
+
+/// The name of a connection as the list of the connections numbers it, e.g. `Hyper #2`, like the headers of the scripts
+/// name the connection; null while the list doesn't hold it
+export function listedConnectionName(list: core.ConnectionListView | null, connectionId: string | null): string | null {
+    return list?.connections.find(entry => entry.connectionId === connectionId)?.label.name ?? null;
+}
+
 /// A script that shows a result that no longer fits it (`resultOutdated` of the script), with the scripts whose results
 /// are why, itself or scripts upstream (`outdatedBy` of its stored result), and the connection of the first of them
 export interface OutdatedScript {
     readonly scriptKey: number;
     readonly causes: readonly number[];
     readonly connectionId: string;
+    /// The name of that connection as the list of the connections numbers it, else its own; null while it is unknown
+    readonly connectionName: string | null;
+    /// Is that connection not online? Then it is why no run replaced the result.
+    readonly offline: boolean;
 }
 const NO_OUTDATED_SCRIPTS: readonly OutdatedScript[] = [];
 
-/// The scripts of a workbook that show outdated results, in workbook order. The component renders again when that set
-/// or their connections change, not with the keystrokes in the scripts.
+/// The scripts of a workbook that show outdated results, in workbook order. The component renders again when that set,
+/// their connections or the names and health of these change, not with the keystrokes in the scripts or the queries of
+/// the connections.
 export function useOutdatedScripts(workbookId: string | null | undefined): readonly OutdatedScript[] {
     const runtime = React.useContext(RUNTIME_CTX);
     const store = runtime?.store ?? null;
@@ -213,29 +230,34 @@ export function useOutdatedScripts(workbookId: string | null | undefined): reado
     const subscribe = React.useMemo(() => {
         if (store == null || workbookId == null) return NO_SUBSCRIPTION;
         return (listener: () => void) => {
-            const unsubscribeWorkbook = store.subscribe('workbook', workbookId, listener);
-            const unsubscribeScripts = store.subscribeKind('script', listener);
-            return () => {
-                unsubscribeWorkbook();
-                unsubscribeScripts();
-            };
+            const unsubscribes = [
+                store.subscribe('workbook', workbookId, listener),
+                store.subscribeKind('script', listener),
+                store.subscribe('connectionList', 'root', listener),
+                store.subscribeKind('connection', listener),
+            ];
+            return () => unsubscribes.forEach(unsubscribe => unsubscribe());
         };
     }, [store, workbookId]);
     const getSnapshot = React.useCallback((): readonly OutdatedScript[] => {
         const keys = workbookId == null ? null : store?.get('workbook', workbookId)?.scriptKeys ?? null;
+        const list = store?.get('connectionList', 'root') ?? null;
         const scripts: OutdatedScript[] = [];
         for (const key of keys ?? []) {
             const script = store?.get('script', key);
             if (script?.resultOutdated !== true) continue;
-            const causes = script.storedResult?.outdatedBy ?? [];
-            const cause = causes.length > 0 ? store?.get('script', causes[0]) : null;
+            const causes = outdatedCauses(key, script.storedResult?.outdatedBy);
+            const connectionId = store?.get('script', causes[0])?.connectionId ?? script.connectionId;
+            const connection = store?.get('connection', connectionId) ?? null;
             scripts.push({
                 scriptKey: key,
-                causes: causes.length > 0 ? causes : [key],
-                connectionId: cause?.connectionId ?? script.connectionId,
+                causes,
+                connectionId,
+                connectionName: listedConnectionName(list, connectionId) ?? connection?.label.name ?? null,
+                offline: connection?.connectionHealth !== ConnectionHealth.ONLINE,
             });
         }
-        const cacheKey = scripts.map(script => `${script.scriptKey}:${script.causes.join('/')}:${script.connectionId}`).join(',');
+        const cacheKey = JSON.stringify(scripts);
         if (cacheKey !== cache.current.key) cache.current = { key: cacheKey, scripts: scripts.length === 0 ? NO_OUTDATED_SCRIPTS : scripts };
         return cache.current.scripts;
     }, [store, workbookId]);
