@@ -162,8 +162,9 @@ pub trait RunHost: Host {
 }
 
 /// The phase of a run
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RunPhase {
+    #[default]
     Planning,
     Running,
     Stopping,
@@ -186,7 +187,7 @@ impl RunPhase {
 }
 
 /// The state of a run
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RunState {
     pub phase: RunPhase,
     pub total_scripts: usize,
@@ -237,27 +238,6 @@ pub enum RunStep {
 pub struct ScriptFailure {
     pub file: String,
     pub message: String,
-}
-
-impl Default for RunState {
-    fn default() -> Self {
-        Self {
-            phase: RunPhase::Planning,
-            total_scripts: 0,
-            completed_scripts: 0,
-            total_statements: 0,
-            completed_statements: 0,
-            active_file_name: None,
-            active_statement_index: None,
-            active_statement_count: None,
-            error: None,
-            skipped_scripts: 0,
-            skipped_files: Vec::new(),
-            waiting_files: Vec::new(),
-            failed: Vec::new(),
-            step: None,
-        }
-    }
 }
 
 /// What kind of failure ended a run
