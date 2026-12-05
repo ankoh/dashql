@@ -39,6 +39,7 @@ import * as actionMenuStyles from '../app/action_menu.module.css';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from './connector_icon.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useStableArray } from '../utils/use_stable_array.js';
 
 const MoreIcon = SymbolIcon('kebab_horizontal');
 const ColumnsIcon = SymbolIcon('columns_16');
@@ -577,15 +578,6 @@ const CONNECTION_GROUP_LABELS: Record<ConnectionGroupKind, string> = {
 
 const defaultConnectionLabelOf = (database: ConnectionState) => database.label;
 
-/// Keep the identity of an array as long as its elements are identical
-function useShallowStableArray<T>(values: T[]): T[] {
-    const ref = React.useRef(values);
-    if (ref.current.length !== values.length || ref.current.some((value, i) => value !== values[i])) {
-        ref.current = values;
-    }
-    return ref.current;
-}
-
 export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
     databases,
     actions,
@@ -599,8 +591,8 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
     // The database states change with every query event while the catalogs rarely change.
     // A catalog caches its flat form until its version changes, so its identity tells us when the trees
     // must be rebuilt.
-    const connectionIds = useShallowStableArray(databases.map(database => database.connectionId));
-    const flatCatalogs = useShallowStableArray(databases.map(database => runtime?.catalog(database.connectionId)?.flatten() ?? null));
+    const connectionIds = useStableArray(databases.map(database => database.connectionId));
+    const flatCatalogs = useStableArray(databases.map(database => runtime?.catalog(database.connectionId)?.flatten() ?? null));
     const catalogTrees = React.useMemo(() => connectionIds.map((connectionId, i) => {
         const reader = flatCatalogs[i]?.read() ?? null;
         return {
