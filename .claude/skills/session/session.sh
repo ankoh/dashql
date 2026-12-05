@@ -29,7 +29,7 @@ ship() {
     git log --oneline "$main..HEAD"
     # All tests with Chromium as the one browser, the tests of other platforms skip
     "$GOV" test --build_tests_only --test_output=errors --test_tag_filters=-firefox,-webkit \
-        -- //... -//packages/dashql-app:coverage_chromium || die "the tests failed, main stays"
+        -- //... || die "the tests failed, main stays"
     git update-ref refs/heads/main HEAD "$main" || die "main moved, run ship again"
     # The checkouts of main follow for the shipped files: the index takes the commit, a file that still has the old
     # content takes the new one, a file that the commits add is written unless the checkout has one of that name, a
