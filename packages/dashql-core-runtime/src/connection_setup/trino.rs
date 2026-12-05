@@ -35,16 +35,10 @@ pub async fn setup_trino<H: SetupHost>(
 ) -> Result<(), SetupFailure> {
     params.remove("draftRows");
     let mut channel = TrinoChannel::from_params(&params);
-    let dispatch = |action: TrinoAction| host.dispatch(&ConnectionAction::Trino(action));
     if channel.auth.auth_type != TrinoAuthType::OAuth {
-        dispatch(TrinoAction::ChannelSetupStarted { params });
-        if cancellation.is_cancelled() {
-            dispatch(TrinoAction::ChannelSetupCancelled(DetailedError::new("The setup was aborted")));
-            return Err(cancelled(&*host));
-        }
-        dispatch(TrinoAction::ChannelReady(SharedTrinoChannel::new(channel)));
-        return Ok(());
+        return ready_channel(&*host, params, SharedTrinoChannel::new(channel), &cancellation);
     }
+    let dispatch = |action: TrinoAction| host.dispatch(&ConnectionAction::Trino(action));
 
     dispatch(TrinoAction::OAuthStarted { params: params.clone() });
     // The flow fails or is cancelled with an action of the connection, the connection shows the error of the flow
@@ -158,13 +152,24 @@ pub async fn setup_trino_with_credentials<H: SetupHost>(
 ) -> Result<(), SetupFailure> {
     params.remove("draftRows");
     let defaults = trino_session_defaults(&params);
+    ready_channel(&*host, params, SharedTrinoChannel::with_credentials(credentials, defaults), &cancellation)
+}
+
+/// Open a channel that needs no login: the setup starts with the params and the channel is ready, unless the setup was
+/// cancelled
+fn ready_channel<H: SetupHost>(
+    host: &H,
+    params: JsonObject,
+    channel: SharedTrinoChannel,
+    cancellation: &CancellationToken,
+) -> Result<(), SetupFailure> {
     let dispatch = |action: TrinoAction| host.dispatch(&ConnectionAction::Trino(action));
     dispatch(TrinoAction::ChannelSetupStarted { params });
     if cancellation.is_cancelled() {
         dispatch(TrinoAction::ChannelSetupCancelled(DetailedError::new("The setup was aborted")));
-        return Err(cancelled(&*host));
+        return Err(cancelled(host));
     }
-    dispatch(TrinoAction::ChannelReady(SharedTrinoChannel::with_credentials(credentials, defaults)));
+    dispatch(TrinoAction::ChannelReady(channel));
     Ok(())
 }
 
