@@ -238,8 +238,8 @@ waits while a run holds it, or while its embedded Hyper is connecting, runs a qu
 workbook, and starts once that run ended or the connection changed.
 
 A script whose result was read stays as it is when the workbook is shown again. The view of a script carries its stored
-result (`storedResult`: the name of the file, its key, when it was written, whether the key is the key of the script
-as it is now), which the runtime looks up (`runs/stored_results.rs` of the bindings) from the listing of the folder. A
+result (`storedResult`: the name of the file, its key, when it was written, whether it is `current` and the scripts
+whose results make it outdated, `outdatedBy`), which the runtime looks up (`runs/stored_results.rs` of the bindings) from the listing of the folder. A
 workbook is looked up once its changes paused: a change of what the workbook derives, the keys come from its plan (a
 move of the cursor, a registered query or the stored results that a lookup showed are none), of a
 connection of its scripts, a result that a query of it recorded and the end of a run. A lookup plans the keys and lists
@@ -247,8 +247,9 @@ the folder once, a workbook whose analyses are outdated waits for them. A script
 an unknown reference or an input without a value, leaves the keys of the other scripts alone. The lookup derives the
 keys like Execute All does (`stored_result_keys` of `workbook_run/result_key.rs`): a script whose connection isn't
 online takes the key of its stored file, so the scripts downstream of it, e.g. an embedded script that post-processes
-the imported result of a Trino script, are current after a run computed them over that file. The stored result of the
-script itself is current only if its file has the key of the script (`ResultKey::script_key`).
+the imported result of a Trino script, find the files that a run computed over that file. A stored result is current
+while `outdated_by` names no script: the script itself when its file has another key, and the scripts upstream that
+stood in with files of other keys (Outdated Results below).
 
 ## Renames and Deletes
 
