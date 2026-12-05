@@ -2,7 +2,6 @@ import * as React from 'react';
 
 import * as baseStyles from '@akohn/dashql-react/components/banner_page.module.css';
 import * as styles from './cloud_setup_page.module.css';
-import symbols from '@akohn/dashql-svg-symbols';
 
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { PencilIcon, PlusIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
@@ -129,26 +128,16 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
         case 'install': {
             const stats = cloudState?.stats ?? null;
             content = (
-                <>
-                    <div className={styles.section}>
-                        <CloudConnectionRow connection={cloud!} />
-                    </div>
-                    <div className={styles.section} data-testid="cloud-installation">
-                        <div className={styles.label}>Installation</div>
-                        <CloudConnectionInstaller cloud={cloud!} onInspected={onInspected} />
-                        {stats != null && (
-                            <p className={styles.workbooks} data-testid="cloud-setup-workbooks">
-                                {countOf(stats.workbooks, 'workbook')}{stats.folders > 0 ? `, ${countOf(stats.folders, 'folder')}` : ''}
-                            </p>
-                        )}
-                    </div>
-                    {installation?.state === 'current' && (
-                        <div className={styles.section}>
-                            <div className={styles.label}>Cleanup</div>
-                            <CloudCleanupLine cloud={cloud!} />
-                        </div>
+                <div className={styles.section} data-testid="cloud-installation">
+                    <CloudConnectionRow connection={cloud!} />
+                    <CloudConnectionInstaller cloud={cloud!} onInspected={onInspected} />
+                    {stats != null && (
+                        <p className={styles.workbooks} data-testid="cloud-setup-workbooks">
+                            {countOf(stats.workbooks, 'workbook')}{stats.folders > 0 ? `, ${countOf(stats.folders, 'folder')}` : ''}
+                        </p>
                     )}
-                </>
+                    {installation?.state === 'current' && <CloudCleanupLine cloud={cloud!} />}
+                </div>
             );
             break;
         }
@@ -163,9 +152,6 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
                     <section className={`${baseStyles.card} ${step === 'configure' ? styles.card_wide : styles.card}`} data-testid="cloud-setup-page" data-step={step} aria-labelledby="cloud-setup-title">
                         <div className={baseStyles.card_header} data-electron-drag-region>
                             <div className={baseStyles.card_header_left_container}>
-                                <svg className={styles.title_icon} width="16px" height="16px" aria-hidden="true">
-                                    <use xlinkHref={`${symbols}#cloud`} />
-                                </svg>
                                 <h1 id="cloud-setup-title" className={`${baseStyles.card_header_left_title} ${styles.title}`}>Cloud</h1>
                             </div>
                             <div className={baseStyles.card_header_right_container}>
@@ -212,20 +198,15 @@ function ChooseCloudConnection(props: { onChoose: (connectionId: string, configu
     const hasLocalCloud = clouds.some(connection => connection.localCloud);
     return (
         <div className={styles.section} data-testid="cloud-setup-choose">
-            {clouds.length > 0 && (
-                <>
-                    <div className={styles.label}>Clouds</div>
-                    {clouds.map(connection => (
-                        <CloudConnectionRow key={connection.connectionId} connection={connection}>
-                            <Button variant={ButtonVariant.Default} size={ButtonSize.Small} onClick={() => props.onChoose(connection.connectionId, false)}
-                                data-testid="cloud-set-up-connection">
-                                Set Up
-                            </Button>
-                        </CloudConnectionRow>
-                    ))}
-                </>
-            )}
-            <div className={styles.label}>Where DashQL keeps published workbooks</div>
+            <p className={styles.intro}>Choose where DashQL keeps published workbooks.</p>
+            {clouds.map(connection => (
+                <CloudConnectionRow key={connection.connectionId} connection={connection}>
+                    <Button variant={ButtonVariant.Default} size={ButtonSize.Small} onClick={() => props.onChoose(connection.connectionId, false)}
+                        data-testid="cloud-set-up-connection">
+                        Set Up
+                    </Button>
+                </CloudConnectionRow>
+            ))}
             <div className={styles.new_actions}>
                 <Button variant={ButtonVariant.Default} size={ButtonSize.Small} leadingVisual={PlusIcon}
                     onClick={() => add(ConnectorType.HYPER)} data-testid="cloud-setup-new-hyper">
