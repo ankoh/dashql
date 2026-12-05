@@ -1,14 +1,14 @@
 //! Regenerates the snapshot files `tests/snapshots/**/<name>.yaml` from their templates `<name>.tpl.yaml`.
 //!
 //! `snapshotter --source_dir=<repository> [--filter=<category>]`, categories: parser, analyzer, planner,
-//! dataflow, completion, formatter, hyper_profile, profile_progress, trino_profile, visualize, diff, edits. An empty
-//! filter updates all of them.
+//! dataflow, completion, formatter, hyper_profile, profile_progress, trino_profile, visualize, diff, edits,
+//! storage_migration. An empty filter updates all of them.
 //!
 //! The output keeps the format of the checked-in snapshot files (the emitter style of rapidyaml):
 //! - parser, formatter, diff, hyper_profile, profile_progress and trino_profile build new files from the inputs of the
 //!   templates,
-//! - analyzer, completion, planner, dataflow and visualize write the templates back with the results appended, edits
-//!   with the state of the initial text after its input and the state after each step in the step,
+//! - analyzer, completion, planner, dataflow, visualize and storage_migration write the templates back with the results
+//!   appended, edits with the state of the initial text after its input and the state after each step in the step,
 //! - comments of the templates are dropped,
 //! - a blank line separates the cases and no line ends with a space.
 
@@ -29,7 +29,9 @@ use dashql_snapshots::encode::query_profile::{
     encode_hyper_profile, encode_profile_progress, encode_trino_profile, encode_trino_statement_progress,
 };
 use dashql_snapshots::encode::visualize::{encode_visualize_case, suggest_snapshot, VISUALIZE_KEYS};
-use dashql_snapshots::encode::{analyzer, dataflow, diff, edits, encode_location_text, parser, planner, Map};
+use dashql_snapshots::encode::{
+    analyzer, dataflow, diff, edits, encode_location_text, parser, planner, storage_migration, Map,
+};
 use dashql_snapshots::formatter::{parse_formatting_dialect, parse_formatting_mode};
 use dashql_snapshots::ryml::{self, Node};
 use dashql_snapshots::trim_input;
@@ -342,7 +344,7 @@ fn generate_visualize_snapshots(dir: &Path) {
 }
 
 // ---------------------------------------------------------------------------
-// Planner and dataflow: fixtures of scripts, the encoded result replaces their `expected`
+// Planner, dataflow and storage migration: fixtures, the encoded result replaces their `expected`
 
 fn generate_fixture_snapshots(dir: &Path, key: &str, encode: impl Fn(&Node) -> Result<Node, String>) {
     for path in templates(dir) {
@@ -672,7 +674,7 @@ fn flag(args: &[String], name: &str) -> Option<String> {
 }
 
 /// The categories of `--filter`
-const CATEGORIES: [&str; 12] = [
+const CATEGORIES: [&str; 13] = [
     "parser",
     "analyzer",
     "planner",
@@ -685,6 +687,7 @@ const CATEGORIES: [&str; 12] = [
     "visualize",
     "diff",
     "edits",
+    "storage_migration",
 ];
 
 fn main() -> ExitCode {
@@ -747,6 +750,11 @@ fn main() -> ExitCode {
     }
     if selected("edits") {
         generate_edits_snapshots(&snapshots.join("edits"));
+    }
+    if selected("storage_migration") {
+        generate_fixture_snapshots(&snapshots.join("storage_migration"), "storage-migration-snapshots", |fixture| {
+            storage_migration::encode_storage_migration_case(&fixture.to_yaml())
+        });
     }
     match ERRORS.load(Ordering::Relaxed) {
         0 => ExitCode::SUCCESS,

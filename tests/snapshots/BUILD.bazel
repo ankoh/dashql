@@ -29,11 +29,13 @@ rust_library(
         "//packages/dashql-core:__pkg__",
         "//packages/dashql-core-runtime:__pkg__",
         "//packages/dashql-core-profile:__pkg__",
+        "//packages/dashql-core-storage:__pkg__",
     ],
     deps = [
         "//packages/dashql-core:dashql_core",
         "//packages/dashql-core-profile:dashql_core_profile",
         "//packages/dashql-core-runtime:dashql_core_runtime",
+        "//packages/dashql-core-storage:dashql_core_storage",
         "//packages/dashql-dataflow:dashql_dataflow",
         "//packages/dashql-parser:dashql_parser",
         "//proto/fb:dashql_buffers_rs",

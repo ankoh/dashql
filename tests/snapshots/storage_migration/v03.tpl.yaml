@@ -1,0 +1,279 @@
+storage-migration-snapshots:
+  - name: GlobalConnections
+    description: |-
+      The storage of an app of 23 October 2026: the manifest holds the global connections, the embedded Hyper with the
+      id of the database of TPC-H that it consolidated as an alias. Sessions of format version 6 name a default
+      connection and keep copies of its catalog. Only the Trino has a catalog of its own yet.
+    files:
+      dashql-manifest.json: |-
+        {
+          "sessions": [
+            {
+              "path": "92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36"
+            },
+            {
+              "path": "5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13"
+            },
+            {
+              "path": "7e3b9d14-2a6c-4f05-b8e1-93c47d2f0a68",
+              "storageType": "native",
+              "nativePath": "/Users/ada/Documents/sales"
+            }
+          ],
+          "appSettings": {
+            "keywordCase": "upper"
+          },
+          "connections": [
+            {
+              "id": "22bdfa32-af01-4a1f-bcb6-36753fb83a33",
+              "params": {
+                "hyper": {
+                  "protocol": "WASM",
+                  "endpoint": "",
+                  "tls": {
+                    "clientKeyPath": "",
+                    "clientCertPath": "",
+                    "caCertsPath": ""
+                  },
+                  "attachedDatabases": [],
+                  "metadata": {},
+                  "queryParameters": {}
+                }
+              },
+              "aliases": [
+                "b6e1c0d2-8f4a-4c3e-9a75-1d2e3f405162"
+              ],
+              "createdAt": "2026-10-22T14:03:11.512Z"
+            },
+            {
+              "id": "c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5",
+              "params": {
+                "trino": {
+                  "endpoint": "https://trino.example.com",
+                  "auth": {
+                    "authType": "AUTH_BASIC",
+                    "basic": {
+                      "username": "ada",
+                      "secret": ""
+                    }
+                  },
+                  "catalogName": "tpch",
+                  "schemaNames": [
+                    "tiny"
+                  ]
+                }
+              },
+              "paramsDraft": {
+                "trino": {
+                  "endpoint": "https://trino.example.com",
+                  "auth": {
+                    "authType": "AUTH_BASIC",
+                    "basic": {
+                      "username": "ada",
+                      "secret": ""
+                    }
+                  },
+                  "catalogName": "tpch",
+                  "schemaNames": [
+                    "sf1"
+                  ]
+                }
+              },
+              "createdAt": "2026-10-22T14:03:11.512Z"
+            }
+          ],
+          "storageVersion": 3
+        }
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/dashql-session.json: |-
+        {
+          "formatVersion": 6,
+          "sessionId": "92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36",
+          "name": "Demo",
+          "defaultConnectionId": "22bdfa32-af01-4a1f-bcb6-36753fb83a33",
+          "connections": [
+            {
+              "connectionId": "22bdfa32-af01-4a1f-bcb6-36753fb83a33",
+              "params": {
+                "hyper": {
+                  "protocol": "WASM",
+                  "endpoint": "",
+                  "tls": {
+                    "clientKeyPath": "",
+                    "clientCertPath": "",
+                    "caCertsPath": ""
+                  },
+                  "attachedDatabases": [],
+                  "metadata": {},
+                  "queryParameters": {}
+                }
+              }
+            }
+          ],
+          "scripts": [
+            {
+              "name": "01_hyper_version.sql",
+              "connectionId": "22bdfa32-af01-4a1f-bcb6-36753fb83a33"
+            },
+            {
+              "name": "02_customers.sql",
+              "connectionId": "22bdfa32-af01-4a1f-bcb6-36753fb83a33"
+            }
+          ],
+          "attachments": [
+            {
+              "name": "customers.parquet"
+            }
+          ],
+          "metadata": {
+            "createdAt": "2026-08-29T08:49:25.338Z"
+          },
+          "settings": {
+            "cacheQueryResults": true
+          }
+        }
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/dashql-catalog-relations.sql: |
+        CREATE TABLE customers (id integer, name text, country text);
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/dashql-catalog-functions.sql: |
+        CREATE FUNCTION pg_catalog.version() RETURNS text;
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/dashql-catalog-changes.sql: |
+        CREATE TABLE top_customers (name text);
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/scripts/01_hyper_version.sql: |
+        SELECT version();
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/scripts/02_customers.sql: |
+        SELECT name, country
+        FROM customers
+        ORDER BY name;
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow: 'ARROW1'
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow.last_access: ''
+      sessions/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-session.json: |-
+        {
+          "formatVersion": 6,
+          "sessionId": "5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13",
+          "name": "TPC-H",
+          "defaultConnectionId": "22bdfa32-af01-4a1f-bcb6-36753fb83a33",
+          "connections": [
+            {
+              "connectionId": "22bdfa32-af01-4a1f-bcb6-36753fb83a33",
+              "params": {
+                "hyper": {
+                  "protocol": "WASM",
+                  "endpoint": "",
+                  "tls": {
+                    "clientKeyPath": "",
+                    "clientCertPath": "",
+                    "caCertsPath": ""
+                  },
+                  "attachedDatabases": [],
+                  "metadata": {},
+                  "queryParameters": {}
+                }
+              }
+            },
+            {
+              "connectionId": "c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5",
+              "params": {
+                "trino": {
+                  "endpoint": "https://trino.example.com",
+                  "auth": {
+                    "authType": "AUTH_BASIC",
+                    "basic": {
+                      "username": "ada",
+                      "secret": ""
+                    }
+                  },
+                  "catalogName": "tpch",
+                  "schemaNames": [
+                    "tiny"
+                  ]
+                }
+              }
+            }
+          ],
+          "scripts": [
+            {
+              "name": "01_tpch_q1.sql",
+              "connectionId": "22bdfa32-af01-4a1f-bcb6-36753fb83a33"
+            },
+            {
+              "name": "02_nations.sql",
+              "connectionId": "c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5"
+            }
+          ],
+          "attachments": [],
+          "metadata": {
+            "createdAt": "2026-08-29T08:49:25.338Z"
+          }
+        }
+      sessions/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-catalog-relations.sql: |
+        CREATE TABLE lineitem (l_orderkey bigint, l_quantity numeric, l_shipdate date);
+      sessions/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/scripts/01_tpch_q1.sql: |
+        SELECT l_returnflag, l_linestatus, sum(l_quantity) AS sum_qty
+        FROM lineitem
+        WHERE l_shipdate <= DATE '1998-09-02'
+        GROUP BY l_returnflag, l_linestatus;
+      sessions/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/scripts/02_nations.sql: |
+        SELECT n_name FROM nation ORDER BY n_name;
+      connections/c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5/dashql-catalog-relations.sql: |
+        CREATE TABLE tpch.tiny.nation (n_nationkey bigint, n_name varchar);
+      dashql-shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
+    native-files:
+      /Users/ada/Documents/sales/.gitignore: |
+        cache/
+        *.hyper
+      /Users/ada/Documents/sales/dashql-session.json: |-
+        {
+          "formatVersion": 6,
+          "sessionId": "7e3b9d14-2a6c-4f05-b8e1-93c47d2f0a68",
+          "name": "Sales",
+          "defaultConnectionId": "c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5",
+          "connections": [
+            {
+              "connectionId": "c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5",
+              "params": {
+                "trino": {
+                  "endpoint": "https://trino.example.com",
+                  "auth": {
+                    "authType": "AUTH_BASIC",
+                    "basic": {
+                      "username": "ada",
+                      "secret": ""
+                    }
+                  },
+                  "catalogName": "tpch",
+                  "schemaNames": [
+                    "tiny"
+                  ]
+                }
+              }
+            }
+          ],
+          "scripts": [
+            {
+              "name": "01_revenue.sql",
+              "connectionId": "c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5"
+            }
+          ],
+          "attachments": [],
+          "metadata": {
+            "createdAt": "2026-08-29T08:49:25.338Z"
+          }
+        }
+      /Users/ada/Documents/sales/dashql-catalog-relations.sql: |
+        CREATE TABLE tpch.tiny.orders (o_orderkey bigint, o_orderdate date, o_totalprice double);
+      /Users/ada/Documents/sales/scripts/01_revenue.sql: |
+        SELECT o_orderdate, sum(o_totalprice) AS revenue
+        FROM orders
+        GROUP BY 1;
+
+  - name: SeedsConnectionsWithoutACatalog
+    description: 'The connection of the OPFS session has no catalog, the one of the native session has one already'
+    files:
+      dashql-manifest.json: '{"sessions":[{"path":"11111111-0000-4000-8000-00000000000a"},{"path":"11111111-0000-4000-8000-00000000000b","storageType":"native","nativePath":"/home/user/session"}],"connections":[{"id":"aaaaaaaa-0000-4000-8000-00000000000a","params":{"hyper":{"protocol":"WASM"}}},{"id":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}}}],"storageVersion":3}'
+      sessions/11111111-0000-4000-8000-00000000000a/dashql-session.json: '{"formatVersion":6,"sessionId":"11111111-0000-4000-8000-00000000000a","defaultConnectionId":"aaaaaaaa-0000-4000-8000-00000000000a","connections":[{"connectionId":"aaaaaaaa-0000-4000-8000-00000000000a","params":{"hyper":{"protocol":"WASM"}}}],"scripts":[],"attachments":[],"metadata":{}}'
+      sessions/11111111-0000-4000-8000-00000000000a/dashql-catalog-relations.sql: 'CREATE TABLE a(id int);'
+      sessions/11111111-0000-4000-8000-00000000000a/dashql-catalog-changes.sql: 'DROP TABLE a;'
+      connections/aaaaaaaa-0000-4000-8000-00000000000b/dashql-catalog-functions.sql: 'CREATE FUNCTION kept() RETURNS int;'
+    native-files:
+      /home/user/session/dashql-session.json: '{"formatVersion":6,"sessionId":"11111111-0000-4000-8000-00000000000b","defaultConnectionId":"aaaaaaaa-0000-4000-8000-00000000000b","connections":[{"connectionId":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}}}],"scripts":[],"attachments":[],"metadata":{}}'
+      /home/user/session/dashql-catalog-relations.sql: 'CREATE TABLE b(id int);'

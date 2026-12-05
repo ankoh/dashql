@@ -1,0 +1,45 @@
+storage-migration-snapshots:
+
+  - name: FreshStorage
+    description: 'A storage without a manifest gets one with the current version'
+    files: {}
+    expected:
+      summary: {steps: 0, workbooks: 0}
+      files:
+        dashql-manifest.json: |-
+          {
+            "storageVersion": 10
+          }
+      rerun: {steps: 0, workbooks: 0}
+
+  - name: NewerVersion
+    files:
+      dashql-manifest.json: '{"sessions":[],"storageVersion":99}'
+    expected:
+      error: "The storage was written by a newer version of DashQL (storage version 99, this version supports 10)"
+      files:
+        dashql-manifest.json: '{"sessions":[],"storageVersion":99}'
+
+  - name: VersionAsText
+    files:
+      dashql-manifest.json: '{"storageVersion":"3"}'
+    expected:
+      error: "Invalid storage version: \"3\""
+      files:
+        dashql-manifest.json: '{"storageVersion":"3"}'
+
+  - name: NotAnObject
+    files:
+      dashql-manifest.json: '[]'
+    expected:
+      error: "Invalid dashql-manifest.json: not a JSON object"
+      files:
+        dashql-manifest.json: '[]'
+
+  - name: NotJson
+    files:
+      dashql-manifest.json: '{"storageVersion":'
+    expected:
+      error: "Invalid dashql-manifest.json: EOF while parsing a value at line 1 column 18"
+      files:
+        dashql-manifest.json: '{"storageVersion":'

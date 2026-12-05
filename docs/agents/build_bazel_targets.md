@@ -152,7 +152,7 @@ commits on `main` once all tests, without Firefox and WebKit, passed there.
 | `//packages/dashql-parser:all` | Scanner and parser unit tests, Clippy with the safety lints |
 | `//packages/dashql-core:all` | Core unit tests with the script session, compiler, batch and touched relation tests, the analyzer, completion, formatter, diff, visualize and edit snapshot tests, the Hyper validation, Clippy with the safety lints |
 | `//packages/dashql-core-runtime:all` | Runtime tests without the storage, the planner and dataflow snapshot tests, the Hyper validation of the planner, and Clippy with the safety lints (`clippy_test`, see "Clippy") |
-| `//packages/dashql-core-storage:all` | The storage writer, the restore, the workbook format and the migrations of the storage on fake hosts, Clippy with the safety lints |
+| `//packages/dashql-core-storage:all` | The storage writer, the restore, the workbook format and the migrations of the storage on fake hosts, the storage migration snapshot tests, Clippy with the safety lints |
 | `//packages/dashql-core-bindings:all` | The bindings of the core module on the host: the unit tests of the parts that call no JS (the marks of the changes of the runtime) and Clippy with the safety lints, see "Clippy" |
 | `//packages/dashql-core-shell:all` | Shell tests, Clippy with the safety lints |
 | `//packages/dashql-core-profile:all` | Query profile unit tests, and the plan and progress snapshot tests, Clippy with the safety lints |
@@ -314,6 +314,7 @@ bazel run //tests/snapshots/dataflow:update
 bazel run //tests/snapshots/visualize:update
 bazel run //tests/snapshots/diff:update
 bazel run //tests/snapshots/edits:update
+bazel run //tests/snapshots/storage_migration:update
 bazel run //tests/snapshots/profiles/hyper/tests:update
 bazel run //tests/snapshots/profiles/progress:update
 # The Trino plans and progress, both from the recordings
