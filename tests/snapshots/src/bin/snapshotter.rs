@@ -12,7 +12,7 @@
 //! - a blank line separates the cases and no line ends with a space.
 
 use dashql_buffers::formatting::{FormattingConfigT, FormattingMode};
-use dashql_core::analyzer::{analyze, AnalyzedScript, VisRendererSpec};
+use dashql_core::analyzer::{analyze, AnalyzedScript};
 use dashql_core::capabilities::Capabilities;
 use dashql_core::catalog::Catalog;
 use dashql_core::completion::Completion;
@@ -21,14 +21,13 @@ use dashql_core::formatter::{
     formatting_mode_to_string, Formatter, FORMATTING_DEFAULT_INDENTATION_WIDTH, FORMATTING_DEFAULT_MAX_WIDTH,
 };
 use dashql_core::script_diff::ScriptDiff;
-use dashql_core::visualize::{compile_markdown_template, generate_vegalite_spec, pack_kpi_spec};
 use dashql_parser::parser::{parse, ParsedScript};
 use dashql_parser::scanner::{scan, ScannedScript};
 use dashql_snapshots::encode::completion::encode_completion;
 use dashql_snapshots::encode::query_profile::{
     encode_hyper_profile, encode_profile_progress, encode_trino_profile, encode_trino_statement_progress,
 };
-use dashql_snapshots::encode::visualize::{encode_kpi_spec, encode_markdown_spec, suggest_snapshot};
+use dashql_snapshots::encode::visualize::{encode_visualize_case, suggest_snapshot, VISUALIZE_KEYS};
 use dashql_snapshots::encode::{analyzer, dataflow, diff, encode_location_text, parser, planner, Map};
 use dashql_snapshots::formatter::{parse_formatting_dialect, parse_formatting_mode};
 use dashql_snapshots::ryml::{self, Node};
@@ -337,20 +336,10 @@ fn generate_visualize_snapshots(dir: &Path) {
             let Some(analyzed) = analyze_script(&catalog, &script_input(script_node)) else { continue };
             let Some(spec) = analyzed.visualization_specs.first() else { continue };
             // Stale keys of every renderer are cleared, so switching the renderer leaves no output behind
-            for key in ["vegalite", "markdown", "kpi"] {
+            for key in VISUALIZE_KEYS {
                 test.remove(key);
             }
-            if let VisRendererSpec::Kpi(kpi) = &spec.renderer {
-                test.push("kpi", encode_kpi_spec(&pack_kpi_spec(kpi)));
-            }
-            match &spec.renderer {
-                VisRendererSpec::Markdown(template) => {
-                    test.push("markdown", encode_markdown_spec(&compile_markdown_template(template)));
-                }
-                _ => {
-                    test.push("vegalite", Node::literal(generate_vegalite_spec(spec, &analyzed)));
-                }
-            }
+            append(test, encode_visualize_case(spec, &analyzed).into_node());
         }
         write_first_entry(&out, &template);
     }

@@ -10,6 +10,9 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"mark": "bar"} */
         SELECT * FROM sales;
+    dashboard:
+      width: 6
+      height: 6
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",

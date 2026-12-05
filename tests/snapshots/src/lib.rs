@@ -142,6 +142,21 @@ pub fn parse_yaml(text: &str) -> Result<Yaml, String> {
     }
 }
 
+/// Compare some keys of two YAML mappings, a key is missing on both sides or present on both sides: the encoders leave
+/// out empty keys.
+pub fn compare_keys(keys: &[&str], expected: &Yaml, actual: &Yaml) -> Result<(), String> {
+    for key in keys {
+        let (want, have) = (&expected[*key], &actual[*key]);
+        match (matches!(want, Yaml::BadValue), matches!(have, Yaml::BadValue)) {
+            (true, true) => {}
+            // A stale snapshot, the actual output has a key that the snapshot does not show
+            (true, false) => return Err(format!("{key}: missing in the snapshot, the output has {have:?}")),
+            _ => compare(want, have).map_err(|e| format!("{key}: {e}"))?,
+        }
+    }
+    Ok(())
+}
+
 /// Compare two YAML trees and describe the first difference.
 ///
 /// Mappings must have the same keys in the same order: the snapshot files are emitted in encoder

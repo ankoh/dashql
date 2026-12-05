@@ -39,9 +39,6 @@ visualize-snapshots:
         /* @vis table */
         -- @board width=4 height=2
         SELECT 1 AS a;
-    dashboard:
-      width: 4
-      height: 2
 
   # @param and @flow tags share the comment with the renderer, $sql keeps the parameter
   - name: tags_with_param_and_flow
@@ -54,9 +51,6 @@ visualize-snapshots:
          * @board width=8
          */
         SELECT amount FROM orders WHERE amount > :min;
-    dashboard:
-      width: 8
-      height: 6
 
   # The renderer is the first @vis that names one, the second renderer is ignored
   - name: tags_first_renderer_wins
@@ -185,9 +179,6 @@ visualize-snapshots:
       input: |
         /* @vis table @board width=3 height=2 */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
 
   # The args of @vis table are ignored, the statement is still a table
   - name: tags_table_args_ignored

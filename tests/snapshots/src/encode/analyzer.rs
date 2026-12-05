@@ -1,13 +1,14 @@
 //! The analyzer snapshot encoder.
 
+use super::visualize::{encode_dashboard_spec, encode_kpi_spec};
 use super::{encode_location_text, object_id_text, Map};
 use crate::ryml::Node;
 use dashql_buffers::algebra::LiteralType;
 use dashql_buffers::parser::{Node as AstNode, SymbolSpan};
-use dashql_buffers::visualization::{KpiBetter, KpiChart};
 use dashql_core::analyzer::*;
 use dashql_core::catalog::{Catalog, ColumnLoc, QualifiedCatalogObjectId, TableDeclaration};
 use dashql_core::touched_relations::touched_relations_of_statement;
+use dashql_core::visualize::pack_kpi_spec;
 use dashql_parser::parser::context::resolve_text_span;
 use dashql_parser::span::TextSpan;
 use yaml_rust2::Yaml;
@@ -100,25 +101,6 @@ fn encode_touched_relations(script: &AnalyzedScript) -> Option<Node> {
         })
         .collect();
     (!items.is_empty()).then(|| Node::seq(items))
-}
-
-fn boolean(value: bool) -> Node {
-    Node::boolean(value)
-}
-
-/// Format a double as a YAML scalar
-pub fn format_double(value: f64) -> String {
-    if value.is_nan() {
-        ".nan".into()
-    } else if value.is_infinite() {
-        if value > 0.0 {
-            ".inf".into()
-        } else {
-            "-.inf".into()
-        }
-    } else {
-        format!("{value:?}")
-    }
 }
 
 /// Encode the catalog script of a case, only its errors.
@@ -243,10 +225,10 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: ScopeCatalog) -> No
                     e.location(&mut m, source, "source");
                 }
                 if insert.default_values {
-                    m.insert("default-values", boolean(true));
+                    m.insert("default-values", Node::boolean(true));
                 }
                 if insert.returning {
-                    m.insert("returning", boolean(true));
+                    m.insert("returning", Node::boolean(true));
                 }
                 if !insert.target_columns.is_empty() {
                     let columns = insert
@@ -255,7 +237,7 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: ScopeCatalog) -> No
                         .map(|column| {
                             let mut c = Map::new();
                             c.plain("name", &column.column_name.text);
-                            c.insert("resolved", boolean(column.resolved.is_some()));
+                            c.insert("resolved", Node::boolean(column.resolved.is_some()));
                             c.into_flow_node()
                         })
                         .collect();
@@ -356,7 +338,7 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: ScopeCatalog) -> No
                     }
                 }
                 if expr.is_constant_expression {
-                    m.insert("is-const", boolean(true));
+                    m.insert("is-const", Node::boolean(true));
                 }
                 if let Some(statement) = expr.ast_statement_id {
                     e.statement_id(&mut m, statement);
@@ -451,14 +433,7 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: ScopeCatalog) -> No
     if let Some(board) = &script.board {
         let mut m = Map::new();
         m.int("statement-id", board.statement_id as i64);
-        if let Some(row) = board.dashboard.row {
-            m.int("row", row as i64);
-        }
-        if let Some(column) = board.dashboard.column {
-            m.int("column", column as i64);
-        }
-        m.int("width", board.dashboard.width as i64);
-        m.int("height", board.dashboard.height as i64);
+        m.0.extend(encode_dashboard_spec(&board.dashboard).0);
         out.insert("board", m.into_node());
     }
 
@@ -563,7 +538,7 @@ fn encode_name_scope(e: &Encoder, catalog: &Catalog, scope: &NameScope) -> Optio
         m.plain("parent-sources", visibility);
     }
     if scope.column_correlation_barrier {
-        m.insert("correlation-barrier", boolean(true));
+        m.insert("correlation-barrier", Node::boolean(true));
     }
     if !scope.sources.is_empty() {
         let sources = scope
@@ -664,7 +639,7 @@ fn encode_scope_column(e: &Encoder, catalog: &Catalog, column: &ScopeColumn) -> 
             c.quoted("table-column", &column_catalog_id(e, catalog, loc));
         }
         ScopeColumnSource::Computed => {
-            c.insert("computed", boolean(true));
+            c.insert("computed", Node::boolean(true));
         }
     }
     c.into_flow_node()
@@ -675,16 +650,7 @@ fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
     m.int("statement-id", spec.statement_id as i64);
     e.location(&mut m, spec.ast_node_id, "source");
     m.plain("renderer", spec.renderer.name());
-    let mut dashboard = Map::new();
-    if let Some(row) = spec.dashboard.row {
-        dashboard.int("row", row as i64);
-    }
-    if let Some(column) = spec.dashboard.column {
-        dashboard.int("column", column as i64);
-    }
-    dashboard.int("width", spec.dashboard.width as i64);
-    dashboard.int("height", spec.dashboard.height as i64);
-    m.insert("dashboard", dashboard.into_node());
+    m.insert("dashboard", encode_dashboard_spec(&spec.dashboard).into_node());
     match &spec.renderer {
         VisRendererSpec::VegaLite { spec, highlight } => {
             m.insert("vegalite", Node::dquo(serde_json::Value::Object(spec.clone()).to_string()));
@@ -696,29 +662,7 @@ fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
             m.insert("markdown", Node::dquo(template.clone()));
         }
         VisRendererSpec::Kpi(kpi) => {
-            let mut out = Map::new();
-            if let Some(value) = &kpi.value {
-                out.plain("value", value);
-            }
-            if let Some(x) = &kpi.x {
-                out.plain("x", x);
-            }
-            out.plain("delta", &kpi.delta.variant_name().unwrap_or("?").to_ascii_lowercase());
-            // The chart is a line unless the tag names another one
-            if kpi.chart != KpiChart::LINE {
-                out.plain("chart", &kpi.chart.variant_name().unwrap_or("?").to_ascii_lowercase());
-            }
-            if let Some(base) = &kpi.base {
-                out.plain("base", base);
-            }
-            // A rise is good unless the tag says otherwise
-            if kpi.better != KpiBetter::UP {
-                out.plain("better", &kpi.better.variant_name().unwrap_or("?").to_ascii_lowercase());
-            }
-            if let Some(format) = &kpi.format {
-                out.quoted("format", format);
-            }
-            m.insert("kpi", out.into_node());
+            m.insert("kpi", encode_kpi_spec(&pack_kpi_spec(kpi)));
         }
         VisRendererSpec::Table => {}
     }
@@ -747,13 +691,13 @@ pub const COMPARED_KEYS: [&str; 17] = [
 ];
 
 /// Analyze the scripts of an analyzer snapshot case: the catalog script is analyzed and loaded into the connection layer, then the main script is analyzed.
-/// Returns the encoded catalog script (if any) and the encoded main script.
+/// Returns the encoded catalog script (if any), the encoded main script and the analyzed main script.
 pub fn analyze_case(
     capabilities: Option<dashql_core::capabilities::Capabilities>,
     catalog_input: Option<&str>,
     functions_complete: bool,
     main_input: &str,
-) -> Result<(Option<Yaml>, Yaml), String> {
+) -> Result<(Option<Yaml>, Yaml, AnalyzedScript), String> {
     use dashql_core::catalog::Catalog;
     use dashql_parser::parser::parse;
     use dashql_parser::scanner::scan;
@@ -775,20 +719,11 @@ pub fn analyze_case(
         crate::publish_catalog_script(&mut catalog, analyzed, functions_complete)?;
     }
     let analyzed = analyze_text(&catalog, main_input)?;
-    Ok((catalog_yaml, encode_script(&analyzed, Some(&catalog)).to_yaml()))
+    let main_yaml = encode_script(&analyzed, Some(&catalog)).to_yaml();
+    Ok((catalog_yaml, main_yaml, analyzed))
 }
 
-/// Compare the keys that the analyzer snapshot test compares.
-/// The encoder leaves out empty keys, so a key is missing on both sides or present on both sides.
+/// Compare the keys that the analyzer snapshot test compares
 pub fn compare_script(expected: &Yaml, actual: &Yaml) -> Result<(), String> {
-    for key in COMPARED_KEYS {
-        let (want, have) = (&expected[key], &actual[key]);
-        match (matches!(want, Yaml::BadValue), matches!(have, Yaml::BadValue)) {
-            (true, true) => {}
-            // A stale snapshot, the analysis has output that the snapshot does not show
-            (true, false) => return Err(format!("{key}: missing in the snapshot, the analysis has {have:?}")),
-            _ => crate::compare(want, have).map_err(|e| format!("{key}: {e}"))?,
-        }
-    }
-    Ok(())
+    crate::compare_keys(&COMPARED_KEYS, expected, actual)
 }

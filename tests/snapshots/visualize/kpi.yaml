@@ -21,15 +21,6 @@ visualize-snapshots:
       value: revenue
       x: day
       delta: previous
-      chart: line
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT day, sum(revenue) AS revenue FROM sales GROUP BY day ORDER BY day"
-        }
-      }
 
   - name: kpi_board_width_only
     script:
@@ -44,15 +35,6 @@ visualize-snapshots:
     kpi:
       value: Total Revenue
       delta: first
-      chart: line
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 1 AS \"Total Revenue\""
-        }
-      }
 
   - name: kpi_invalid_args
     script:
@@ -65,15 +47,6 @@ visualize-snapshots:
     kpi:
       value: missing
       delta: previous
-      chart: line
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 1 AS a"
-        }
-      }
 
   - name: kpi_after_table
     script:
@@ -84,13 +57,6 @@ visualize-snapshots:
     dashboard:
       width: 6
       height: 6
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 1 AS a"
-        }
-      }
 
   - name: kpi_line_comments
     script:
@@ -105,15 +71,6 @@ visualize-snapshots:
     kpi:
       value: n
       delta: none
-      chart: line
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT count(*) AS n FROM orders"
-        }
-      }
 
   - name: kpi_board_column_moved
     script:
@@ -128,15 +85,6 @@ visualize-snapshots:
     kpi:
       value: a
       delta: previous
-      chart: line
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 1 AS a"
-        }
-      }
 
   - name: kpi_board_height_only
     script:
@@ -149,15 +97,6 @@ visualize-snapshots:
       height: 5
     kpi:
       delta: previous
-      chart: line
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 1 AS a"
-        }
-      }
 
   - name: kpi_after_unknown_kind
     script:
@@ -172,14 +111,6 @@ visualize-snapshots:
       value: a
       delta: none
       chart: bar
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 1 AS a"
-        }
-      }
 
   - name: kpi_board_before_vis
     script:
@@ -194,15 +125,6 @@ visualize-snapshots:
     kpi:
       value: a
       delta: previous
-      chart: line
-      better: up
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 1 AS a"
-        }
-      }
 
   - name: kpi_base_better_format
     script:
@@ -215,14 +137,6 @@ visualize-snapshots:
     kpi:
       value: revenue
       delta: previous
-      chart: line
       base: last week
       better: down
       format: ".1%"
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT 0.25 AS revenue, 0.2 AS \"last week\""
-        }
-      }

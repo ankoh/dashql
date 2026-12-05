@@ -2,30 +2,12 @@
 
 use super::{plain, Map};
 use crate::ryml::Node;
-use dashql_buffers::visualization::{KpiSpecT, MarkdownNodeType};
-use dashql_core::analyzer::{AnalyzedScript, DashboardSpec};
-use dashql_core::visualize::{suggest_vegalite_spec, ChartColumn, MarkdownDocument, MarkdownNode};
-
-/// Analyze a script of a visualize snapshot case: the catalog script (if any) is analyzed and loaded
-/// into the connection layer, then the main script is analyzed
-pub fn analyze_scripts(catalog_input: Option<&str>, main_input: &str) -> Result<AnalyzedScript, String> {
-    use dashql_core::catalog::{Catalog, CatalogLayer};
-    use dashql_parser::parser::parse;
-    use dashql_parser::scanner::scan;
-    use std::sync::Arc;
-
-    let mut catalog = Catalog::new();
-    let analyze_text = |catalog: &Catalog, text: &str| -> Result<AnalyzedScript, String> {
-        let entry_id = catalog.allocate_entry_id();
-        let parsed = Arc::new(parse(Arc::new(scan(text, 0, entry_id))));
-        dashql_core::analyzer::analyze(parsed, catalog).map_err(|e| e.message)
-    };
-    if let Some(input) = catalog_input {
-        let analyzed = analyze_text(&catalog, input)?;
-        catalog.load_script(Arc::new(analyzed), CatalogLayer::CONNECTION).map_err(|e| e.message)?;
-    }
-    analyze_text(&catalog, main_input)
-}
+use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiSpecT, MarkdownNodeType};
+use dashql_core::analyzer::{AnalyzedScript, DashboardSpec, VisRendererSpec, VisualizationSpec};
+use dashql_core::visualize::{
+    compile_markdown_template, generate_vegalite_spec, pack_kpi_spec, suggest_vegalite_spec, ChartColumn,
+    MarkdownDocument, MarkdownNode,
+};
 
 /// The snapshot name of a markdown node type
 pub fn markdown_node_name(node_type: MarkdownNodeType) -> &'static str {
@@ -103,8 +85,8 @@ pub fn encode_markdown_spec(spec: &MarkdownDocument) -> Node {
     map.into_node()
 }
 
-/// Encode a dashboard spec
-pub fn encode_dashboard_spec(spec: &DashboardSpec) -> Node {
+/// Encode a dashboard spec, its row and column only if set
+pub fn encode_dashboard_spec(spec: &DashboardSpec) -> Map {
     let mut map = Map::new();
     if let Some(row) = spec.row {
         map.int("row", row as i64);
@@ -114,10 +96,11 @@ pub fn encode_dashboard_spec(spec: &DashboardSpec) -> Node {
     }
     map.int("width", spec.width as i64);
     map.int("height", spec.height as i64);
-    map.into_node()
+    map
 }
 
-/// Encode the packed spec of a KPI card, the one that the app reads
+/// Encode the packed spec of a KPI card, the one that the app reads. The chart is a line and a rise is good unless the
+/// tag says otherwise.
 pub fn encode_kpi_spec(spec: &KpiSpecT) -> Node {
     let mut map = Map::new();
     let name = |name: Option<&str>| name.unwrap_or("?").to_ascii_lowercase();
@@ -128,15 +111,42 @@ pub fn encode_kpi_spec(spec: &KpiSpecT) -> Node {
         map.plain("x", x);
     }
     map.plain("delta", &name(spec.delta.variant_name()));
-    map.plain("chart", &name(spec.chart.variant_name()));
+    if spec.chart != KpiChart::LINE {
+        map.plain("chart", &name(spec.chart.variant_name()));
+    }
     if let Some(base) = &spec.base_column {
         map.plain("base", base);
     }
-    map.plain("better", &name(spec.better.variant_name()));
+    if spec.better != KpiBetter::UP {
+        map.plain("better", &name(spec.better.variant_name()));
+    }
     if let Some(format) = &spec.format {
         map.quoted("format", format);
     }
     map.into_node()
+}
+
+/// The keys of a visualize case that the snapshotter writes, the other keys are the inputs of the case
+pub const VISUALIZE_KEYS: [&str; 4] = ["dashboard", "kpi", "vegalite", "markdown"];
+
+/// Encode the visualization of a visualize case: its dashboard placement and the spec of its renderer, the packed spec
+/// of `kpi`, the Vega-Lite JSON of `vegalite` and the document of `markdown`
+pub fn encode_visualize_case(spec: &VisualizationSpec, script: &AnalyzedScript) -> Map {
+    let mut out = Map::new();
+    out.insert("dashboard", encode_dashboard_spec(&spec.dashboard).into_node());
+    match &spec.renderer {
+        VisRendererSpec::Kpi(kpi) => {
+            out.insert("kpi", encode_kpi_spec(&pack_kpi_spec(kpi)));
+        }
+        VisRendererSpec::VegaLite { .. } => {
+            out.insert("vegalite", Node::literal(generate_vegalite_spec(spec, script)));
+        }
+        VisRendererSpec::Markdown(template) => {
+            out.insert("markdown", encode_markdown_spec(&compile_markdown_template(template)));
+        }
+        VisRendererSpec::Table => {}
+    }
+    out
 }
 
 /// The suggested Vega-Lite spec of the columns of a result, as pretty JSON. A column is its name and Vega-Lite type.

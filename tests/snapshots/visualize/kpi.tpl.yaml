@@ -13,9 +13,6 @@ visualize-snapshots:
          * @vis kpi value=revenue x=day
          */
         SELECT day, sum(revenue) AS revenue FROM sales GROUP BY day ORDER BY day;
-    dashboard:
-      width: 3
-      height: 3
 
   # A @board width overrides the width of the card, the height stays the one of a KPI card
   - name: kpi_board_width_only
@@ -24,10 +21,6 @@ visualize-snapshots:
         /* @vis kpi value="Total Revenue" delta=first
            @board row=0 width=6 */
         SELECT 1 AS "Total Revenue";
-    dashboard:
-      row: 0
-      width: 6
-      height: 3
 
   # Args with problems still make a card: an unknown column, a string as column, an unknown delta and arg
   - name: kpi_invalid_args
@@ -35,9 +28,6 @@ visualize-snapshots:
       input: |
         /* @vis kpi value=missing x='day' delta=weekly color=red */
         SELECT 1 AS a;
-    dashboard:
-      width: 3
-      height: 3
 
   # A @vis kpi after another renderer is ignored, the card has the default size of a table
   - name: kpi_after_table
@@ -46,9 +36,6 @@ visualize-snapshots:
         /* @vis table
            @vis kpi value=a */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
 
   # In line comments the args end at their line
   - name: kpi_line_comments
@@ -58,9 +45,6 @@ visualize-snapshots:
         -- @vis kpi value=n delta=none
         -- the line after the args is ordinary text
         SELECT count(*) AS n FROM orders;
-    dashboard:
-      width: 3
-      height: 3
 
   # A @board column is moved left by the width of the KPI card, not by the default width of a table
   - name: kpi_board_column_moved
@@ -69,10 +53,6 @@ visualize-snapshots:
         /* @vis kpi value=a
            @board column=11 */
         SELECT 1 AS a;
-    dashboard:
-      column: 9
-      width: 3
-      height: 3
 
   # A @board height alone keeps the width of a KPI card
   - name: kpi_board_height_only
@@ -81,9 +61,6 @@ visualize-snapshots:
         /* @vis kpi
            @board height=5 */
         SELECT 1 AS a;
-    dashboard:
-      width: 3
-      height: 5
 
   # An unknown kind before the @vis kpi: the KPI card is still the renderer and keeps its size
   - name: kpi_after_unknown_kind
@@ -92,9 +69,6 @@ visualize-snapshots:
         /* @vis sparkline value=a
            @vis kpi value=a chart=bar delta=none */
         SELECT 1 AS a;
-    dashboard:
-      width: 3
-      height: 3
 
   # A @board before the @vis kpi places the card with the size of a KPI card
   - name: kpi_board_before_vis
@@ -103,10 +77,6 @@ visualize-snapshots:
         /* @board column=11
            @vis kpi value=a */
         SELECT 1 AS a;
-    dashboard:
-      column: 9
-      width: 3
-      height: 3
 
   # The base, the better direction and the format are packed for the app
   - name: kpi_base_better_format
@@ -114,6 +84,3 @@ visualize-snapshots:
       input: |
         /* @vis kpi value=revenue base="last week" better=down format='.1%' */
         SELECT 0.25 AS revenue, 0.2 AS "last week";
-    dashboard:
-      width: 3
-      height: 3

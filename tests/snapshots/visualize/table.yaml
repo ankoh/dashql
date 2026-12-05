@@ -5,13 +5,9 @@ visualize-snapshots:
       input: |
         /* @vis table */
         SELECT product, revenue FROM product_summary;
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT product, revenue FROM product_summary"
-        }
-      }
+    dashboard:
+      width: 6
+      height: 6
 
   - name: table_dashboard
     script:
@@ -24,10 +20,3 @@ visualize-snapshots:
       column: 4
       width: 6
       height: 5
-    vegalite: |-
-      {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "data": {
-          "$sql": "SELECT product, revenue FROM product_summary"
-        }
-      }

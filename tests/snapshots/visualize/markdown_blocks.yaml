@@ -15,6 +15,9 @@ visualize-snapshots:
            done
         */
         SELECT 'Ada' AS author;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         ```sql extra
@@ -65,6 +68,9 @@ visualize-snapshots:
            * star
         */
         SELECT 'Ada' AS author, 3 AS n;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         - tight {{author}}
@@ -140,6 +146,9 @@ visualize-snapshots:
            [relative](/docs) [mail](mailto:a@example.com) [field title](https://example.com "{{author}}")
         */
         SELECT 'Ada' AS author;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         Some *emphasis*, **strong**, _under_ and ![image](https://example.com/a.png "Title") by {{author}}.\
@@ -241,6 +250,9 @@ visualize-snapshots:
            > > nested {{author}}
         */
         SELECT 'Ada' AS author;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         # One
@@ -303,6 +315,9 @@ visualize-snapshots:
            {{author}}{{n}}{{missing}}
         */
         SELECT 'Ada' AS author, 1 AS n;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: '{{author}}{{n}}{{missing}}'
       fields:
@@ -329,6 +344,9 @@ visualize-snapshots:
            [f](JaVaScRiPt:alert(1)) [g](data:text/html,x) [h](vbscript:x) [i](ftp://host) [j](<java script:x>)
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         [a](HTTPS://example.com) [b](./rel?x=1) [c](#anchor) [d](//host/path) [e](a/b:c)
@@ -415,6 +433,9 @@ visualize-snapshots:
            [r2]: javascript:alert(1)
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         ![logo](https://example.com/{{a}}.png) ![bad](javascript:x "t")
@@ -468,6 +489,9 @@ visualize-snapshots:
            after {{a}}
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         <div class="x">
@@ -499,6 +523,9 @@ visualize-snapshots:
            0) zero
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         7. seven
@@ -545,6 +572,9 @@ visualize-snapshots:
            [^1]: note
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         | name | value |
@@ -584,6 +614,9 @@ visualize-snapshots:
            ![{{a}} logo](https://example.com/a.png) <span class="x">{{b}}</span>
         */
         SELECT 1 AS a, 2 AS b;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: '![{{a}} logo](https://example.com/a.png) <span class="x">{{b}}</span>'
       fields:
@@ -617,6 +650,9 @@ visualize-snapshots:
            ```
         */
         SELECT 1 AS a, 'sql' AS lang, 'x' AS id;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         # Title {#{{id}}}
@@ -656,6 +692,9 @@ visualize-snapshots:
            <HTTP://EXAMPLE.COM/x> <javascript:alert(1)> <ftp://host/x> <a.b@example.com>
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: '<HTTP://EXAMPLE.COM/x> <javascript:alert(1)> <ftp://host/x> <a.b@example.com>'
       fields: []
@@ -697,6 +736,9 @@ visualize-snapshots:
            [![logo](https://example.com/b.png "Logo")](https://example.com)
         */
         SELECT 1 AS a, 2 AS b;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         [![{{a}}](https://example.com/a.png)](https://example.com/{{b}})
@@ -740,6 +782,9 @@ visualize-snapshots:
            ___
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         Title {{a}}
@@ -775,6 +820,9 @@ visualize-snapshots:
            > - two
         */
         SELECT 1 AS a, 2 AS b;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         Code:

@@ -16,6 +16,9 @@ visualize-snapshots:
            **Growth:** {{growth}}
         */
         SELECT product, revenue, growth FROM product_summary;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         ## {{product}}
@@ -63,6 +66,9 @@ visualize-snapshots:
            It's by {{ author }}. Repeated: {{author}}. Literal: {value}.
         */
         SELECT 'Ada' AS author;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: 'It''s by {{ author }}. Repeated: {{author}}. Literal: {value}.'
       fields:
@@ -100,6 +106,9 @@ visualize-snapshots:
            <script>bad()</script>
         */
         SELECT 'Ada' AS author;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         # Report
@@ -180,6 +189,9 @@ visualize-snapshots:
          * * second
          */
         SELECT 'm' AS metric, 1 AS value;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         ### {{metric}}
@@ -219,6 +231,9 @@ visualize-snapshots:
         -- # {{title}}
         -- body with */ inside
         SELECT 'x' AS title;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         # {{title}}
@@ -243,6 +258,9 @@ visualize-snapshots:
       input: |
         /* @vis markdown **{{a}}** of {{b}} */
         SELECT 1 AS a, 2 AS b;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: '**{{a}}** of {{b}}'
       fields:
@@ -270,6 +288,9 @@ visualize-snapshots:
            split }}
         */
         SELECT 'Ada' AS author;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         {{Author}} {{ Total Revenue }} {{info.kind}} {{missing}} {{
@@ -311,6 +332,9 @@ visualize-snapshots:
            Empty {{}} and {{  }}, single {a}, close }} first, {{a}} then unclosed {{a
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: 'Empty {{}} and {{  }}, single {a}, close }} first, {{a}} then unclosed {{a'
       fields:
@@ -334,6 +358,9 @@ visualize-snapshots:
            \*not emphasis\* \# \[x\] &amp; &copy; &#35; &lt;b&gt; {{a}}&amp;
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: '\*not emphasis\* \# \[x\] &amp; &copy; &#35; &lt;b&gt; {{a}}&amp;'
       fields:
@@ -359,6 +386,9 @@ visualize-snapshots:
            *{{a}}* [see {{b}}](https://example.com/b)
         */
         SELECT 1 AS a, 2 AS b;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: |-
         # {{a}} and {{b}}
@@ -402,6 +432,9 @@ visualize-snapshots:
            Set {{{a}}}, nested {{{{a}}}}, open {{x {{a}}, braced {{a}b}}
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: 'Set {{{a}}}, nested {{{{a}}}}, open {{x {{a}}, braced {{a}b}}'
       fields:
@@ -433,6 +466,9 @@ visualize-snapshots:
            Write \{{a}} for {{a}}, \\{{a}} after a backslash, \{{{a}}} in braces, `\{{a}}` in code
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: 'Write \{{a}} for {{a}}, \\{{a}} after a backslash, \{{{a}}} in braces, `\{{a}}` in code'
       fields:
@@ -470,6 +506,9 @@ visualize-snapshots:
            DASHQLMARKDOWNFIELD0TOKEN and {{a}} and DASHQLMARKDOWNFIELDX0TOKEN
         */
         SELECT 1 AS a;
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: 'DASHQLMARKDOWNFIELD0TOKEN and {{a}} and DASHQLMARKDOWNFIELDX0TOKEN'
       fields:
@@ -493,6 +532,9 @@ visualize-snapshots:
            {{Größe}} · {{日本}} · {{ü x}}
         */
         SELECT 1 AS "Größe";
+    dashboard:
+      width: 6
+      height: 6
     markdown:
       template: '{{Größe}} · {{日本}} · {{ü x}}'
       fields:

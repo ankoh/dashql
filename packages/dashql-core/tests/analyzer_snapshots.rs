@@ -14,7 +14,7 @@ fn main() {
             let catalog = &case.node["catalog"]["script"];
             let main_input = main["input"].as_str().map(trim_input).unwrap_or_default();
             let catalog_input = catalog["input"].as_str().map(trim_input);
-            let (catalog_yaml, main_yaml) = analyze_case(
+            let (catalog_yaml, main_yaml, _) = analyze_case(
                 capabilities_of(&case.node),
                 catalog_input.as_deref(),
                 functions_complete_of(&case.node),

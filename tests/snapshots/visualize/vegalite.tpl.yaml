@@ -55,10 +55,6 @@ visualize-snapshots:
         /* @vis vegalite {"mark": "bar"}
            @board row=1 width=12 height=4 */
         SELECT 1 AS a;
-    dashboard:
-      row: 1
-      width: 12
-      height: 4
 
   # A field that is no output column is a warning, the spec is passed through unchanged
   - name: vis_unknown_field_passed_through

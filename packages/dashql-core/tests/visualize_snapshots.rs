@@ -1,20 +1,15 @@
 //! The visualize snapshots (tests/snapshots/visualize/*.yaml).
 //!
-//! Renderers other than `markdown`, including `table`, compare the Vega-Lite JSON, a KPI card also its packed spec. A
-//! case with `columns` compares the chart that the columns of a result suggest.
+//! A case compares the dashboard placement and the spec of its renderer: the Vega-Lite JSON of `vegalite`, the document
+//! of `markdown` and the packed spec of `kpi`. A case with `columns` compares the chart that the columns of a result
+//! suggest.
 
-use dashql_core::analyzer::VisRendererSpec;
-use dashql_core::visualize::{compile_markdown_template, generate_vegalite_spec, pack_kpi_spec};
 use dashql_snapshots::encode::analyzer::{analyze_case, compare_script};
-use dashql_snapshots::encode::visualize::{
-    analyze_scripts, encode_dashboard_spec, encode_kpi_spec, encode_markdown_spec, suggest_snapshot,
+use dashql_snapshots::encode::visualize::{encode_visualize_case, suggest_snapshot, VISUALIZE_KEYS};
+use dashql_snapshots::{
+    capabilities_of, compare_keys, functions_complete_of, load_category, run, trim_input, Arguments, Failed, Trial,
+    Yaml,
 };
-use dashql_snapshots::{compare, load_category, run, Arguments, Failed, Trial, Yaml};
-
-/// Trim spaces and line breaks at both ends
-fn trim(input: &str) -> String {
-    input.trim_matches([' ', '\n']).to_string()
-}
 
 /// A block literal without trailing line breaks
 fn expected_text(node: &Yaml) -> String {
@@ -42,41 +37,16 @@ fn run_case(node: &Yaml) -> Result<(), String> {
     if let Some(columns) = node["columns"].as_vec() {
         return run_suggestion_case(node, columns);
     }
-    let catalog_input = node["catalog"]["script"]["input"].as_str().map(trim);
-    let script_input = node["script"]["input"].as_str().map(trim).unwrap_or_default();
+    let catalog_input = node["catalog"]["script"]["input"].as_str().map(trim_input);
+    let script_input = node["script"]["input"].as_str().map(trim_input).unwrap_or_default();
+    let (catalog_yaml, _, analyzed) =
+        analyze_case(capabilities_of(node), catalog_input.as_deref(), functions_complete_of(node), &script_input)?;
     // The snapshot shows the analysis of the catalog script, like the analyzer snapshots
-    if let (Some(catalog_yaml), _) = analyze_case(None, catalog_input.as_deref(), false, &script_input)? {
+    if let Some(catalog_yaml) = catalog_yaml {
         compare_script(&node["catalog"]["script"], &catalog_yaml).map_err(|e| format!("catalog: {e}"))?;
     }
-    let analyzed = analyze_scripts(catalog_input.as_deref(), &script_input)?;
     let spec = analyzed.visualization_specs.first().ok_or("no visualization spec")?;
-
-    if !matches!(node["dashboard"], Yaml::BadValue) {
-        compare(&node["dashboard"], &encode_dashboard_spec(&spec.dashboard).to_yaml())
-            .map_err(|e| format!("dashboard: {e}"))?;
-    }
-
-    // The snapshotter writes the packed spec of a KPI card, a missing one is a stale snapshot
-    if let VisRendererSpec::Kpi(kpi) = &spec.renderer {
-        compare(&node["kpi"], &encode_kpi_spec(&pack_kpi_spec(kpi)).to_yaml()).map_err(|e| format!("kpi: {e}"))?;
-    }
-
-    if let VisRendererSpec::Markdown(template) = &spec.renderer {
-        // The snapshotter always writes the spec of the renderer, a missing one is a stale snapshot
-        let markdown = compile_markdown_template(template);
-        compare(&node["markdown"], &encode_markdown_spec(&markdown).to_yaml()).map_err(|e| format!("markdown: {e}"))?;
-        return Ok(());
-    }
-
-    let vegalite = generate_vegalite_spec(spec, &analyzed);
-    if matches!(node["vegalite"], Yaml::BadValue) {
-        return Err("vegalite: missing in the snapshot".to_string());
-    }
-    let expected = expected_text(&node["vegalite"]);
-    if vegalite != expected {
-        return Err(format!("vegalite differs\nexpected:\n{expected}\nactual:\n{vegalite}"));
-    }
-    Ok(())
+    compare_keys(&VISUALIZE_KEYS, node, &encode_visualize_case(spec, &analyzed).into_yaml())
 }
 
 fn main() {
