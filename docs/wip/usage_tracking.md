@@ -1,11 +1,11 @@
 # Usage Tracking
 
-Status: design, nothing built. DashQL records anonymous usage events in the OPFS of the app and uploads them to the
-clouds that it connects to. A client learns from the cloud which of its events the cloud lacks and sends only those. The
-upload runs in the background, and a tab of the internals shows how far it got. This doc collects the decisions and
-what is still open. [monitoring.md](monitoring.md) weighs heartbeats to Cloudflare for the web app. Usage tracking needs
-no server of ours: the events go to the clouds of the user ([cloud.md](../design/cloud.md)), next to the published
-workbooks.
+Status: local recording built, the upload to the clouds not yet. DashQL records anonymous usage events in the OPFS of
+the app and will upload them to the clouds that it connects to. A client learns from the cloud which of its events the
+cloud lacks and sends only those. The upload runs in the background, and a tab of the internals shows how far it got.
+This doc collects the decisions and what is still open. [monitoring.md](monitoring.md) weighs heartbeats to Cloudflare
+for the web app. Usage tracking needs no server of ours: the events go to the clouds of the user
+([cloud.md](../design/cloud.md)), next to the published workbooks.
 
 ## What we want to know
 
@@ -41,8 +41,8 @@ reviewed against this list, not a free-form field that a caller fills.
   in the manifest: "Clear all data" keeps it unless the user asks to forget the usage too (Open).
 - **The instance.** A UUIDv7 per instance, i.e. per page load of a tab and per window of the desktop app. v7 starts with
   the milliseconds of its creation, so the ids of a client sort by time and the files of the usage folder list in the
-  order of the instances. The instance folder of the embedded Hyper (`instances/<uuid>/`, today a v4 from
-  `crypto.randomUUID()` in `hyperdb_opfs_instance.ts`) takes the same id, so one id names an instance everywhere.
+  order of the instances. The instance folder of the embedded Hyper (`instances/<uuid>/`, a v4 from
+  `crypto.randomUUID()` in `hyperdb_opfs_instance.ts`) has an id of its own for now; one id for both is open.
 - **The index.** Every event of an instance carries `event_index`, counting from 0 without gaps in the order the rows
   are written. `(instance_id, event_index)` is the key of an event, here and in the cloud. The sync relies on the order:
   what the cloud holds up to its `max(event_index)` is complete, because no row with a smaller `event_index` is written
@@ -50,7 +50,8 @@ reviewed against this list, not a free-form field that a caller fills.
 - **Traces and spans.** Every event is a span of a trace, with the ids of the W3C trace context (see Spans).
 
 `crypto.randomUUID()` gives only v4. A v7 is 48 bits of `Date.now()`, the version and variant bits and 74 random bits
-of `crypto.getRandomValues`: a dozen lines in the core, no package. The client id needs no order and stays a v4.
+of `crypto.getRandomValues`: `uuidv7` of `platform/usage/usage_folder.ts`, no package. The page creates it before the
+runtime, which takes the ids with its platform. The client id needs no order and stays a v4.
 
 ## Events
 
@@ -113,7 +114,7 @@ A first list of kinds:
 | `workbook_created`, `workbook_deleted` | | |
 | `workbook_imported`, `workbook_exported` | the import or export | `format`, `file_bytes`, `scripts`, `attachments`, `results`, `cloud_workbook_id` and `cloud_version_id` of an import from a cloud |
 | `workbook_published` | the publish | `data_bytes`, `results_included`, `cloud_workbook_id`, `cloud_version_id` |
-| `run` | the run | `trigger` (`script`, `execute_all`, `input`, `agent`), `scripts`, `ok`, `failed`, `cancelled`, `cached`, `not_run` |
+| `run` | the run | `trigger` (`script`, `execute_all`, `input`, `agent`, `open`: the run on the embedded Hyper when a workbook is shown), `scripts`, `ok`, `failed`, `cancelled`, `cached`, `not_run` |
 | `script_run` | the script | `connector`, `statements`, `rows`, `result_bytes`, `cached` (served from the stored result) |
 | `connection_login` | the login | `connector` |
 | `catalog_refresh` | the refresh | `connector`, `tables`, `columns` |
@@ -163,14 +164,20 @@ New attributes may be added to a kind, readers of older rows see them as missing
 Where they come from:
 
 - **The core.** Runs, scripts, workbooks, imports, exports and catalog refreshes are the state of the runtime
-  ([core_first.md](../agents/core_first.md)): the runtime records their events where it reports them today, e.g. the
-  `RunEvent`s of `platform/workbook/run_events.ts` and the spans of the perf marks (`run:workbook`, `query:run`,
-  `results:write`, [dashql_runtime.md](../design/dashql_runtime.md#perf-marks)). The recorder is a part of the runtime
-  that its services push events into, unlike the perf marks it is always on.
+  ([core_first.md](../agents/core_first.md)): the runtime records their events where it reports them. The recorder
+  (`usage.rs` of the core runtime: the kinds, the spans, the encoding) lives in the runtime of the bindings
+  (`runtime/usage.rs`), which flushes it to the platform. The runs record a `run` with a `script_run` per script that
+  ran or reused its stored result, from the events of the scripts of the run (`RunUsage`, `script_event` of the host
+  of a run in `runtime/runs.rs`); a script that never started is an event without a duration. The other kinds of the
+  core are not recorded yet.
 - **The host.** What only the page knows, the setup steps before the core exists, visibility, the width class and the
-  views, goes to the recorder through one action of the runtime (`recordUsage`) with a kind and attributes of the fixed
-  list. The core validates the kind and drops unknown attributes. Setup steps that happen before the module is
-  instantiated are kept by the page and recorded once it is.
+  views, goes to the recorder through the commands of the runtime (`runtime.usage.record` and `beginSpan`, the methods
+  `recordUsage` and `beginUsageSpan` of the module) with a kind and attributes of the fixed list. The core refuses a
+  kind that isn't one, the facade logs it, and drops the attributes that the kind doesn't have and any value that is no
+  string, number or boolean. The app records `instance_started` when its runtime starts, `visible` whenever the page
+  is hidden, and the setup once it opened a workbook: the loading page notes when its steps start and end
+  (`noteAppSetupStatus` of `usage/app_usage.tsx`), and `recordAppSetup` records a `setup_done` from the start of the
+  navigation with a `setup_step` per step as its children. `view_shown` is not recorded yet.
 
 ## The usage folder
 
@@ -179,12 +186,15 @@ Where they come from:
 └── usage/
     ├── client.json                  { "clientId": "<uuid>" }
     ├── <instance-uuidv7>.arrows     the events of one instance, an Arrow IPC stream
-    └── sync.json                    what the clouds hold, see Sync
+    └── sync.json                    what the clouds hold, see Sync (not yet)
 ```
 
 - **One file per instance, one writer per file.** Only the instance writes its file, so tabs never share a file and no
-  lock guards the appends. The Web Lock `dashql-instance-<uuid>` that the instance holds already tells whether a file is
-  still being written.
+  lock guards the appends. The appends of an instance land in the order of their calls (`createRuntimeUsage` of
+  `platform/usage/usage_folder.ts` chains them).
+- **The provider.** `AppUsageProvider` of the app reads the client id (`readUsageClientId`) and creates the id of the
+  instance once per page load; the runtime waits for it. A folder that can't be read leaves the app without usage. A
+  test that renders the runtime without the provider records nothing.
 - **The format.** An Arrow IPC stream (`.arrows`, the media type `application/vnd.apache.arrow.stream`): the schema
   message, then record batches, each an encapsulated message (`0xFFFFFFFF`, the length of the metadata, the FlatBuffer,
   the body). Appending a batch appends its message, nothing before it changes. A file holds no end-of-stream marker: a
@@ -195,14 +205,16 @@ Where they come from:
   changes it. A newer app adds columns at the end and reads older files by the names of their columns, a missing
   column reads as null.
 - **Debounced appends.** The recorder buffers events and flushes them as one batch 5 s after the first event since the
-  last flush, at most every 5 s, and right away on `visibilitychange` to hidden. `pagehide` gets no time for an append,
-  the events after the last flush of a closed tab are lost; hiding the page flushes first in most cases.
+  last flush (`USAGE_FLUSH_DELAY_MS`), and right away when the page is hidden, when the desktop app closes a window and
+  when the runtime shuts down (`runtime.usage.flush()`). `pagehide` gets no time for an append, the events after the
+  last flush of a closed tab are lost; hiding the page flushes first in most cases. An append that fails loses its
+  events, the status counts it.
 - **Torn appends.** A write that stopped halfway leaves a partial message at the end. Readers take the batches up to
   the first message that doesn't read, the rest of the file is ignored. Only a file whose instance ended can have a
   torn end, nobody appends to it again.
-- **Retention.** The startup of an instance removes the files of instances whose lock is free and that every cloud
-  known to `sync.json` holds completely, and any file older than 90 days. Without a cloud, the folder keeps 90 days.
-  A file of a few thousand events is some 100 KiB.
+- **Retention.** The startup of an instance removes the files of instances that started more than 90 days ago
+  (`removeExpiredUsageFiles`), by the time of their UUIDv7. With the sync it will also remove the files that every
+  cloud known to `sync.json` holds completely. A file of a few thousand events is some 100 KiB.
 
 ### Writing Arrow
 
@@ -303,19 +315,21 @@ online, the sync of that cloud runs in the background:
   hands it) and the answer of step 1 and returns the statements. The page runs them through the query executor like
   every statement of the store, so they show in the queries viewer. Today the store is TypeScript of the app
   (`cloud/`); the sync starts next to it and moves into the core with it.
-- **Turning it off.** `usageTracking` of the app settings, on by default: off stops recording and syncing, the folder
-  stays until it ages out. A cloud can refuse usage by not having the table: the installer offers the fourth migration
-  as optional (Open).
+- **Turning it off.** `usageTracking` of the app settings, on by default (not built yet): off stops recording and
+  syncing, the folder stays until it ages out. A cloud can refuse usage by not having the table: the installer offers
+  the fourth migration as optional (Open).
 
 ## The internals tab
 
-A tab Usage in the internals overlay (`diagnostics/internals_overlay.tsx`):
+A tab Usage in the internals overlay (`diagnostics/usage_view.tsx`):
 
-- The client id, the id of this instance, the number of events and the size of its file, the time of the last flush.
-- The instances of the usage folder: id, start, events, size, whether their instance is still running.
-- Per cloud: whether it has the table, when it last synced, the state of the running sync (asking, uploading
+- The client id, the id of this instance, the events recorded, pending and written, the bytes and appends, the time of
+  the last append, dropped attributes and failed appends (`runtime.usage.status()`, read every second while shown).
+- The instances of the usage folder: id, start, size; a click shows the events of one.
+- The events of the chosen instance as a table, read from its file with `apache-arrow` up to an append that stopped
+  halfway: what is recorded is visible to the user.
+- Later, per cloud: whether it has the table, when it last synced, the state of the running sync (asking, uploading
   `k / n` statements), the last error, and per instance how many events it holds of how many. A button syncs now.
-- The events of a chosen instance as a table, read from its file: what is recorded is visible to the user.
 
 ## Prior art
 
@@ -340,12 +354,13 @@ on a detail.
 
 ## Plan
 
-1. The recorder in the core: the schema, the kinds, the buffer, the encoding of flushes, the v7 ids. Snapshot tests of
-   the bytes, a reader test of torn ends.
-2. The usage folder in `@akohn/dashql`: the client id, the appends, the debounce, the retention. Browser tests on OPFS.
-3. The events of the core (runs, scripts, workbooks, imports, exports, catalogs) and of the page (setup, visibility,
-   views).
-4. The internals tab with the local files.
+1. Done: the recorder in the core, the schema, the kinds, the spans, the encoding of flushes, the reader of torn files
+   (`tests/usage_test.rs` of the core runtime).
+2. Done: the usage folder in `@akohn/dashql`, the client id, the appends, the retention (`usage_folder.test.ts`,
+   `runtime_usage.test.ts`).
+3. Partly done: the runs and scripts of the core, the instance, the setup and visibility of the page. Open: workbooks,
+   imports, exports, catalogs, logins, views, agent questions, and the rows and bytes of a `script_run`.
+4. Done: the internals tab with the local files (`usage_view.test.tsx`).
 5. The fourth cloud migration, the sync, its state in the internals tab. Tests against the embedded Hyper like
    `cloud_store.test.ts`.
 6. A workbook of usage queries, published to the local cloud in the examples.

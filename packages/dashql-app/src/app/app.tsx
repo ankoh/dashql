@@ -31,6 +31,7 @@ import { WorkbookViewModeProvider } from '../workbook/workbook_view_mode.js';
 import { WorkbookPage } from '../workbook/workbook_page.js';
 import { AgentProvider } from '../agent/agent_provider.js';
 import { WorkbookResultsProvider } from '../storage/workbook_results_provider.js';
+import { AppUsageProvider } from '../usage/app_usage.js';
 import { getGlobalLogger, LoggerProvider } from '../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { perfMarks } from '@akohn/dashql';
@@ -101,9 +102,11 @@ const AppProviders = (props: { children: React.ReactElement }) => (
                                         <AppSettingsSync>
                                             <AppEmbeddedDatabaseProvider>
                                                 <WorkbookResultsProvider>
-                                                    <WorkbookProviders>
-                                                        {props.children}
-                                                    </WorkbookProviders>
+                                                    <AppUsageProvider>
+                                                        <WorkbookProviders>
+                                                            {props.children}
+                                                        </WorkbookProviders>
+                                                    </AppUsageProvider>
                                                 </WorkbookResultsProvider>
                                             </AppEmbeddedDatabaseProvider>
                                         </AppSettingsSync>

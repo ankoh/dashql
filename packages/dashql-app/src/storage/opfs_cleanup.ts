@@ -22,6 +22,7 @@ import {
 import { PARQUET_EXPORT_DIRECTORY } from '@akohn/dashql/platform/hyperdb/hyperdb_parquet_export';
 import { RESULTS_FOLDER } from '@akohn/dashql/platform/workbook/workbook_result_files';
 import { OPFS_TESTS_FOLDER } from '@akohn/dashql/platform/opfs_root';
+import { USAGE_FOLDER } from '@akohn/dashql/platform/usage/usage_folder';
 
 /// An OPFS entry that the current app version doesn't use
 export interface OPFSCleanupCandidate {
@@ -154,6 +155,8 @@ export async function findOPFSCleanupCandidates(
             case STORAGE_WORKBOOK_TREE_FOLDER:
             // The databases of clouds keep published workbooks, they go with the connection of their local cloud
             case HYPER_CLOUDS_DIRECTORY:
+            // The usage events go 90 days after their instance started (docs/wip/usage_tracking.md)
+            case USAGE_FOLDER:
                 break;
             case HYPER_LEGACY_LOGS_DIRECTORY:
                 add([name], true, 'Hyper logs of an earlier version');

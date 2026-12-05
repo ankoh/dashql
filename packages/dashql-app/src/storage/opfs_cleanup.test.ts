@@ -59,13 +59,16 @@ function messyStorage() {
         'exports/e1/result.parquet': '',
         // The local cloud keeps its database across windows
         'clouds/local.hyper': '',
+        // The usage events keep their files for 90 days
+        'usage/client.json': '{}',
+        'usage/0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c.arrows': '',
     }, [
         'workbooktree', 'workbooktree/clients',
         'workbooks', 'workbooks/s1', 'workbooks/s1/scripts', 'workbooks/s1/scripts/page', 'workbooks/s1/cache', 'workbooks/s1/results',
         'workbooks/s2', 'workbooks/s2/attachments', 'workbooks/s2/results', 'workbooks/gone',
         'connections', 'connections/c1', 'connections/c2',
         'instances', `instances/${LIVE}`, `instances/${CLOSED}`,
-        'exports', 'exports/e1', 'shell', 'imported', 'logs', 'notebooks', 'tests', 'cache', 'clouds',
+        'exports', 'exports/e1', 'shell', 'imported', 'logs', 'notebooks', 'tests', 'cache', 'clouds', 'usage',
         `dashql-session-${LEGACY}`,
     ]);
 }

@@ -10,6 +10,7 @@ import { AppSetupConfirmationProvider, isAppStateRestored, useAppSetup } from '.
 import { useSharedWorkbookImport } from './shared_workbook_import.js';
 import { isCloudLink, useCloudSetupGate } from './cloud_setup_gate.js';
 import { useHyperLinks } from '../hyper_links.js';
+import { recordAppSetup } from '../../usage/app_usage.js';
 
 export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsWithChildren) => {
     const config = useAppConfig();
@@ -39,6 +40,10 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     const [cloudLink] = React.useState(() => isCloudLink(globalThis.location.search));
     const cloudSetupPage = useCloudSetupGate(restored, cloudLink);
     useHyperLinks(opened);
+    // The usage events of the setup, once it opened a workbook
+    React.useEffect(() => {
+        if (opened && runtime != null) recordAppSetup(runtime);
+    }, [opened, runtime]);
     // Did the user confirm the finished setup? An app that pauses after its setup waits for it.
     const [confirmed, setConfirmed] = React.useState(false);
     const confirmFinishedSetup = React.useCallback(() => setConfirmed(true), []);

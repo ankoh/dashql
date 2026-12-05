@@ -29,6 +29,9 @@ startup (see Versions and migrations).
 ├── clouds/local.hyper                          the database of the local cloud, see cloud.md
 ├── shell/                                     files of the standalone shell
 │   └── salesforce-login-history.json
+├── usage/                                     anonymous usage events, see wip/usage_tracking.md
+│   ├── client.json                            the id of the client
+│   └── <instance-uuidv7>.arrows               the events of one instance, an Arrow IPC stream that grows by appends
 ├── instances/<instance-id>/                   embedded database of one app window
 │   ├── compute.hyper                          data frames
 │   ├── user.hyper                             database of the embedded Hyper connector
@@ -45,13 +48,14 @@ startup (see Versions and migrations).
 | `workbooks/<id>/` | `OPFSStorageBackend`, the results by `createWorkbookResultFiles` | until the workbook is deleted | yes, without `results/`; `.dashql` files carry the results on request, as result tables (`workbook_results.md`, `workbook_tables.md`) |
 | `connections/<id>/` | `OPFSStorageBackend` | until the connection is deleted | catalog files only |
 | `shell/` | `SalesforceLoginHistoryStore` | persistent | no |
+| `usage/` | the runtime of each instance, through `createRuntimeUsage` | 90 days after an instance started | no |
 | `clouds/` | the embedded Hyper, when a local cloud attaches its database | until the connection of the local cloud is deleted | no |
 | `instances/<id>/` | `createHyperDBOPFSInstance` | one app window | no |
 | `exports/<id>/` | `exportArrowTableAsParquet` | one export | no |
 
 "Clear all data" drops the databases of the local clouds through the embedded Hyper, removes `workbooktree/`, resets the
 manifest, removes `workbooks/` with the results of the scripts, `connections/`, `shell/` and `clouds/`. It keeps
-`instances/`, because the running window owns its instance.
+`instances/`, because the running window owns its instance, and `usage/`, whose files go after 90 days.
 
 ### The manifest
 

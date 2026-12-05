@@ -8,6 +8,7 @@ import { getStatusFromProgressCounter, IndicatorStatus } from '@akohn/dashql-rea
 import { useDashQLCoreSetup } from '../host/core_provider.js';
 import { useStorageMigrationStatus } from '../storage/storage_provider.js';
 import { AppSetupPage } from './app_setup_page.js';
+import { noteAppSetupStatus } from '../usage/app_usage.js';
 
 interface Props {
     pauseAfterSetup: boolean;
@@ -45,15 +46,19 @@ export const AppLoadingPage: React.FC<Props> = (props: Props) => {
         return () => abort.abort();
     }, [coreSetup]);
 
+    const status = {
+        applyMigrations: migrationStatus,
+        initializeCore: coreStatus,
+        initializeHyperDB: props.embeddedDatabaseStatus,
+        discoverWorkbooks: getStatusFromProgressCounter(props.progress?.restoreConnections),
+        loadWorkbookScripts: getStatusFromProgressCounter(props.progress?.restoreWorkbookScripts),
+    };
+    // The usage events of the setup take the times the steps start and end, a render that changes nothing notes nothing
+    React.useEffect(() => noteAppSetupStatus(status));
+
     return (
         <AppSetupPage
-            status={{
-                applyMigrations: migrationStatus,
-                initializeCore: coreStatus,
-                initializeHyperDB: props.embeddedDatabaseStatus,
-                discoverWorkbooks: getStatusFromProgressCounter(props.progress?.restoreConnections),
-                loadWorkbookScripts: getStatusFromProgressCounter(props.progress?.restoreWorkbookScripts),
-            }}
+            status={status}
             error={props.error}
             actions={props.pauseAfterSetup && (
                 <div className={baseStyles.card_actions}>
