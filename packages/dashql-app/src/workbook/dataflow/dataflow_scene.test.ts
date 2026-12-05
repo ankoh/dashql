@@ -1,16 +1,14 @@
 import * as core from '@akohn/dashql';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { DataflowEdgeKind, type DataflowGraph, type DataflowScript } from './dataflow_graph.js';
+import { DataflowEdgeKind, dataflowNodeKey, dataflowRouteKey, type DataflowGraph, type DataflowScript } from './dataflow_graph.js';
 import {
     buildDataflowScene,
     dataflowLineage,
     dataflowNeighbors,
-    dataflowRouteKey,
     dataflowChartHeight,
     dataflowLayoutInput,
     fitDataflowScene,
-    nodeKeyOfScript,
     revealDataflowBox,
     resizeDataflowBox,
     selectedEdges,
@@ -46,8 +44,8 @@ const GRAPH: DataflowGraph = {
     scripts: [script(1, 2), script(2, 1)],
     inputs: [], connections: [],
     edges: [
-        { key: 'a', from: { scriptKey: 1, statementId: 0 }, to: { scriptKey: 1, statementId: 1 }, kind: DataflowEdgeKind.Table, name: 't', input: null, connection: null },
-        { key: 'b', from: { scriptKey: 1, statementId: 1 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 't', input: null, connection: null },
+        { key: 'a', source: { scriptKey: 1 }, fromStatement: 0, to: { scriptKey: 1, statementId: 1 }, kind: DataflowEdgeKind.Table, name: 't' },
+        { key: 'b', source: { scriptKey: 1 }, fromStatement: 1, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 't' },
     ],
 };
 
@@ -80,15 +78,15 @@ function inX(box: { x: number }): number {
 
 describe('dataflow scene', () => {
     it('passes the edges between boxes to the layout', () => {
-        const input = dataflowLayoutInput(GRAPH, s => (s.scriptKey === 2 ? { x: 1, y: 2 } : null), () => null);
+        const input = dataflowLayoutInput(GRAPH, node => (node.scriptKey === 2 ? { x: 1, y: 2 } : null), () => null);
         expect(input.boxes.map(b => [b.statements, b.hint ?? null])).toEqual([[2, null], [1, { x: 1, y: 2 }]]);
-        const dropped = dataflowLayoutInput(GRAPH, s => (s.scriptKey === 2 ? { x: 1, y: 2, dropped: true } : null), () => null);
+        const dropped = dataflowLayoutInput(GRAPH, node => (node.scriptKey === 2 ? { x: 1, y: 2, dropped: true } : null), () => null);
         expect(dropped.boxes[1]).toMatchObject({ hint: { x: 1, y: 2 }, dropped: true });
         expect(input.edges).toEqual([{ fromBox: 0, fromStatement: 1, toBox: 1, toStatement: 0 }]);
     });
 
     it('draws the edges between boxes along the routes of the layout while their boxes stay', () => {
-        const key = dataflowRouteKey(nodeKeyOfScript(1), 1, nodeKeyOfScript(2), 0);
+        const key = dataflowRouteKey(dataflowNodeKey({ scriptKey: 1 }), 1, dataflowNodeKey({ scriptKey: 2 }), 0);
         const laidOut = new Map([[key, { from: { x: 0, y: 0, width: 280, height: 120 }, to: { x: 376, y: 32, width: 280, height: 80 }, points: [[280, 88], [376, 88]] as core.DataflowPoint[] }]]);
         const requests: core.DataflowRouteEdge[][] = [];
         const route = (_: unknown, edges: core.DataflowRouteEdge[]) => {
@@ -145,7 +143,7 @@ describe('dataflow scene', () => {
     });
 
     it('passes the size of a resized box to the layout', () => {
-        const input = dataflowLayoutInput(GRAPH, () => null, () => 0, () => null, s => (s.scriptKey === 1 ? { width: 400, chartHeight: 96 } : null));
+        const input = dataflowLayoutInput(GRAPH, () => null, () => 0, s => (s.scriptKey === 1 ? { width: 400, chartHeight: 96 } : null));
         expect(input.boxes.map(b => [b.width, b.chartHeight])).toEqual([[400, 96], [undefined, undefined]]);
     });
 
@@ -190,7 +188,7 @@ describe('dataflow scene', () => {
     it('follows the lineage of a selection through the edges, upstream and downstream', () => {
         const type = { kind: core.buffers.analyzer.SqlTypeKind.INT4, sql: 'integer', arrayDimensions: 0, withTimeZone: false, cast: true, known: true };
         // 1.0 -> 1.1 -> 2.0 -> 3.0, an input into 3, and a script 4 that only 1.0 feeds
-        const edge = (key: string, from: [number, number], to: [number, number]) => ({ key, from: { scriptKey: from[0], statementId: from[1] }, to: { scriptKey: to[0], statementId: to[1] }, kind: DataflowEdgeKind.Table, name: 't', input: null, connection: null });
+        const edge = (key: string, from: [number, number], to: [number, number]) => ({ key, source: { scriptKey: from[0] }, fromStatement: from[1], to: { scriptKey: to[0], statementId: to[1] }, kind: DataflowEdgeKind.Table, name: 't' });
         const graph: DataflowGraph = {
             scripts: [script(1, 2), script(2, 1), script(3, 1), script(4, 1), script(5, 1)],
             inputs: [{ name: 'min', type }], connections: [],
@@ -198,20 +196,20 @@ describe('dataflow scene', () => {
                 ...GRAPH.edges,
                 edge('c', [2, 0], [3, 0]),
                 edge('d', [1, 0], [4, 0]),
-                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 3, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min', connection: null },
+                { key: 'i', source: { input: 'min' }, fromStatement: 0, to: { scriptKey: 3, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min' },
             ],
         };
         const positions = [...graph.scripts.map((_, i) => ({ x: i * 400, y: 0, width: 280, height: 80, rows: [40, 72] })), { x: 0, y: 400, width: 200, height: 80, rows: [40] }];
         const scene = buildDataflowScene(graph, positions, () => null, config, routing);
-        const keys = (s: ReturnType<typeof dataflowLineage>) => [[...s!.edges].map(e => e.key).sort(), [...s!.scripts].sort(), [...s!.inputs]];
+        const keys = (s: ReturnType<typeof dataflowLineage>) => [[...s!.edges].map(e => e.key).sort(), [...s!.nodes].sort()];
         // A box reads what its statements read and is read by what reads them, through other boxes too
-        expect(keys(dataflowLineage(scene, { node: { scriptKey: 2 }, statementId: null }))).toEqual([['a', 'b', 'c'], [1, 2, 3], []]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 2 }, statementId: null }))).toEqual([['a', 'b', 'c'], ['script:1', 'script:2', 'script:3']]);
         // The input reaches what reads it, 3 reads the input and what 2 hands it
-        expect(keys(dataflowLineage(scene, { node: { input: 'min' }, statementId: null }))).toEqual([['i'], [3], ['min']]);
-        expect(keys(dataflowLineage(scene, { node: { scriptKey: 3 }, statementId: null }))).toEqual([['a', 'b', 'c', 'i'], [1, 2, 3], ['min']]);
+        expect(keys(dataflowLineage(scene, { node: { input: 'min' }, statementId: null }))).toEqual([['i'], ['input:min', 'script:3']]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 3 }, statementId: null }))).toEqual([['a', 'b', 'c', 'i'], ['input:min', 'script:1', 'script:2', 'script:3']]);
         // A statement follows only its own edges: 1.1 reads 1.0 but not what 1.0 hands to 4
-        expect(keys(dataflowLineage(scene, { node: { scriptKey: 1 }, statementId: 1 }))).toEqual([['a', 'b', 'c'], [1, 2, 3], []]);
-        expect(keys(dataflowLineage(scene, { node: { scriptKey: 5 }, statementId: null }))).toEqual([[], [5], []]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 1 }, statementId: 1 }))).toEqual([['a', 'b', 'c'], ['script:1', 'script:2', 'script:3']]);
+        expect(keys(dataflowLineage(scene, { node: { scriptKey: 5 }, statementId: null }))).toEqual([[], ['script:5']]);
         expect(dataflowLineage(scene, null)).toBeNull();
         // The neighbors of a script: what it reads directly and what reads it, each once
         expect(dataflowNeighbors(scene, { scriptKey: 3 })).toEqual({ reads: [{ scriptKey: 2 }, { input: 'min' }], readBy: [] });
@@ -228,11 +226,11 @@ describe('dataflow scene', () => {
             connections: [{ connectionId: 'warehouse' }],
             edges: [
                 ...GRAPH.edges,
-                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min', connection: null },
-                { key: 'w', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Connection, name: 'orders', input: null, connection: 'warehouse' },
+                { key: 'i', source: { input: 'min' }, fromStatement: 0, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min' },
+                { key: 'w', source: { connection: 'warehouse' }, fromStatement: 0, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Connection, name: 'orders' },
             ],
         };
-        const input = dataflowLayoutInput(graph, () => null, () => null, () => null, () => null, () => ({ x: 8, y: 400 }));
+        const input = dataflowLayoutInput(graph, node => (node.connection != null ? { x: 8, y: 400 } : null), () => null);
         // The scripts, the input, then the connection
         expect(input.boxes[3]).toEqual({ statements: 1, input: true, hint: { x: 8, y: 400 } });
         expect(input.edges).toContainEqual({ fromBox: 3, fromStatement: 0, toBox: 0, toStatement: 0 });
@@ -243,18 +241,17 @@ describe('dataflow scene', () => {
             { x: 0, y: 400, width: INPUT_BOX_WIDTH, height: 80, rows: [40] },
         ];
         const scene = buildDataflowScene(graph, positions, () => null, config, routing);
-        expect(scene.connections.map(c => [c.connection.connectionId, c.rowY, c.output])).toEqual([['warehouse', 440, true]]);
+        // The input, then the connection
+        expect(scene.sources.map(c => [c.node, c.rowY, c.output])).toEqual([[{ input: 'min' }, 240, true], [{ connection: 'warehouse' }, 440, true]]);
         const edge = scene.edges.find(e => e.key === 'w')!;
-        expect(edge.connection).toBe('warehouse');
+        expect(edge.source).toEqual({ connection: 'warehouse' });
         expect(start(edge.path)).toEqual([outX(positions[3]), portY(400, 40)]);
         expect(scene.boxes[0].rows[0].input).toBe(true);
         expect(selectedEdges(scene, { node: { connection: 'warehouse' }, statementId: null }).map(e => e.key)).toEqual(['w']);
         // The connection reaches every statement that reads what it provides, the input stays out
         const lineage = dataflowLineage(scene, { node: { connection: 'warehouse' }, statementId: null })!;
         expect([...lineage.edges].map(e => e.key).sort()).toEqual(['a', 'b', 'w']);
-        expect([...lineage.scripts].sort()).toEqual([1, 2]);
-        expect([...lineage.connections]).toEqual(['warehouse']);
-        expect([...lineage.inputs]).toEqual([]);
+        expect([...lineage.nodes].sort()).toEqual(['connection:warehouse', 'script:1', 'script:2']);
         // A script reads the connection, the connection is read by the script
         expect(dataflowNeighbors(scene, { scriptKey: 1 }).reads).toEqual([{ connection: 'warehouse' }]);
         expect(dataflowNeighbors(scene, { connection: 'warehouse' })).toEqual({ reads: [], readBy: [{ scriptKey: 1 }] });
@@ -264,7 +261,7 @@ describe('dataflow scene', () => {
     it('draws the tiles of the dense layout with edges from the bottom of a tile to the top of the next', () => {
         const tile = (x: number, y: number) => ({ x, y, width: TILE_WIDTH, height: TILE_HEIGHT, rows: [0, 0] });
         const positions = [tile(0, 0), tile(0, 104)];
-        const key = dataflowRouteKey(nodeKeyOfScript(1), 1, nodeKeyOfScript(2), 0);
+        const key = dataflowRouteKey(dataflowNodeKey({ scriptKey: 1 }), 1, dataflowNodeKey({ scriptKey: 2 }), 0);
         const middle = TILE_WIDTH / 2;
         const laidOut = new Map([[key, { from: { x: 0, y: 0, width: TILE_WIDTH, height: TILE_HEIGHT }, to: { x: 0, y: 104, width: TILE_WIDTH, height: TILE_HEIGHT }, points: [[middle, TILE_HEIGHT], [middle, 104]] as core.DataflowPoint[] }]]);
         const route = () => { throw new Error('the dense layout routes no edges'); };
@@ -284,13 +281,13 @@ describe('dataflow scene', () => {
             inputs: [], connections: [],
             edges: [
                 ...GRAPH.edges,
-                { key: 'c', from: { scriptKey: 3, statementId: 0 }, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 'raw', input: null, connection: null },
+                { key: 'c', source: { scriptKey: 3 }, fromStatement: 0, to: { scriptKey: 1, statementId: 0 }, kind: DataflowEdgeKind.Table, name: 'raw' },
             ],
         };
         const tile = (y: number) => ({ x: 0, y, width: TILE_WIDTH, height: TILE_HEIGHT, rows: [0, 0] });
         const scene = buildDataflowScene(graph, [tile(104), tile(208), tile(0)], () => null, config, routing, true);
         const lineage = dataflowLineage(scene, { node: { scriptKey: 3 }, statementId: null });
-        expect([...lineage!.scripts].sort()).toEqual([1, 2, 3]);
+        expect([...lineage!.nodes].sort()).toEqual(['script:1', 'script:2', 'script:3']);
         expect([...lineage!.edges].map(e => e.key).sort()).toEqual(['a', 'b', 'c']);
     });
 
@@ -301,15 +298,15 @@ describe('dataflow scene', () => {
             inputs: [{ name: 'min', type }], connections: [],
             edges: [
                 ...GRAPH.edges,
-                { key: 'i', from: { scriptKey: -1, statementId: 0 }, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min', input: 'min', connection: null },
+                { key: 'i', source: { input: 'min' }, fromStatement: 0, to: { scriptKey: 2, statementId: 0 }, kind: DataflowEdgeKind.Input, name: 'min' },
             ],
         };
-        const input = dataflowLayoutInput(graph, () => null, () => null, () => ({ x: 8, y: 16 }));
+        const input = dataflowLayoutInput(graph, node => (node.input != null ? { x: 8, y: 16 } : null), () => null);
         expect(input.boxes[2]).toEqual({ statements: 1, input: true, hint: { x: 8, y: 16 } });
         expect(input.edges).toContainEqual({ fromBox: 2, fromStatement: 0, toBox: 1, toStatement: 0 });
         const positions = [{ ...POSITIONS[0], x: 296 }, { ...POSITIONS[1], x: 672 }, { x: 0, y: 200, width: INPUT_BOX_WIDTH, height: 80, rows: [40] }];
         const scene = buildDataflowScene(graph, positions, () => null, config, routing);
-        expect(scene.inputs.map(i => [i.input.name, i.rowY, i.output])).toEqual([['min', 240, true]]);
+        expect(scene.sources.map(i => [i.input?.name, i.rowY, i.output])).toEqual([['min', 240, true]]);
         const edge = scene.edges.find(e => e.key === 'i')!;
         expect(start(edge.path)).toEqual([outX(positions[2]), portY(200, 40)]);
         expect(scene.boxes[1].rows[0].input).toBe(true);
@@ -325,11 +322,11 @@ describe('dataflow scene', () => {
             inputs: [], connections: [],
             edges: [2, 3, 4, 5, 6].map(key => ({
                 key: `e${key}`,
-                from: { scriptKey: 1, statementId: 0 },
+                source: { scriptKey: 1 },
+                fromStatement: 0,
                 to: { scriptKey: key, statementId: 0 },
                 kind: DataflowEdgeKind.Table,
                 name: 'base',
-                input: null, connection: null,
             })),
         };
         const cell = (x: number, y: number) => ({ x, y, width: 280, height: 288, rows: [40] });

@@ -4,7 +4,7 @@ import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/component
 import { Sheet } from '@akohn/dashql-react/components/sheet';
 import type { OutdatedResult } from '@akohn/dashql-react/models/script_model';
 import { OutdatedResultStrip } from '../persistence/outdated_result.js';
-import type { DataflowNode } from './dataflow_scene.js';
+import { dataflowNodeKey, type DataflowNode } from './dataflow_graph.js';
 import type { DataflowTileStatus } from './dataflow_tile.js';
 import * as styles from './dataflow_node_sheet.module.css';
 
@@ -22,7 +22,7 @@ const STATUS_TEXT: Record<DataflowTileStatus, string> = {
 };
 
 export interface DataflowNodeSheetProps {
-    /// The name of the script, or of the input with its colon
+    /// The name of the script, of the input with its colon, or of the connection
     title: string;
     status: DataflowTileStatus;
     /// The words of the status, those of a script by default, e.g. the health of a connection
@@ -39,7 +39,8 @@ export interface DataflowNodeSheetProps {
     nameOf: (neighbor: DataflowNode) => string;
     /// Move the selection to a neighbor
     onSelect: (neighbor: DataflowNode) => void;
-    /// Open the script in the editor, run it, show its result; absent for an input, a result absent without one
+    /// Open the script in the editor, run it, show its result; absent for an input and a connection, a result absent
+    /// without one
     onEdit?: () => void;
     onRun?: () => void;
     onResult?: () => void;
@@ -59,7 +60,7 @@ export function DataflowNodeSheet(props: DataflowNodeSheetProps): React.ReactEle
                         {list.map(neighbor => {
                             const name = props.nameOf(neighbor);
                             return (
-                                <li key={neighbor.input != null ? `:${neighbor.input}` : neighbor.connection != null ? `@${neighbor.connection}` : neighbor.scriptKey}>
+                                <li key={dataflowNodeKey(neighbor)}>
                                     <button type="button" className={styles.neighbor} onClick={() => props.onSelect(neighbor)}>{name}</button>
                                 </li>
                             );

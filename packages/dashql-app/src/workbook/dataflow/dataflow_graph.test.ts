@@ -6,7 +6,7 @@ import { analyzedTestWorkbook } from './dataflow_test_workbook.js';
 
 function edges(graph: DataflowGraph): string[] {
     const name = (key: number) => graph.scripts.find(s => s.scriptKey === key)?.fileName;
-    const source = (e: DataflowGraph['edges'][number]) => (e.connection != null ? `@${e.connection}` : `${name(e.from.scriptKey)}.${e.from.statementId}`);
+    const source = (e: DataflowGraph['edges'][number]) => (e.source.connection != null ? `@${e.source.connection}` : `${name(e.source.scriptKey!)}.${e.fromStatement}`);
     return graph.edges.map(e => `${source(e)} -> ${name(e.to.scriptKey)}.${e.to.statementId} ${e.kind} ${e.name}`.trimEnd());
 }
 
@@ -57,12 +57,12 @@ describe('dataflow graph merge', () => {
         current,
     });
     const edge = (from: number, to: number) => ({
-        key: `${from}.0>${to}.0:table:t`,
-        from: { scriptKey: from, statementId: 0 },
+        key: `script:${from}.0>script:${to}.0:table:t`,
+        source: { scriptKey: from },
+        fromStatement: 0,
         to: { scriptKey: to, statementId: 0 },
         kind: DataflowEdgeKind.Table,
         name: 't',
-        input: null, connection: null,
     });
 
     it('keeps the statements and the edges of a script that is being edited', () => {

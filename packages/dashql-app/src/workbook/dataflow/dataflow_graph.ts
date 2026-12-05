@@ -55,30 +55,43 @@ export interface DataflowConnection {
     connectionId: string;
 }
 
-/// The script key of the source port of an input or a connection edge, the input or the connection of the edge names
-/// its source
-export const INPUT_PORT_SCRIPT_KEY = -1;
+/// A node of the canvas: a script by its key, an input by its name, or a connection by its id
+export type DataflowNode =
+    | { scriptKey: number; input?: undefined; connection?: undefined }
+    | { input: string; scriptKey?: undefined; connection?: undefined }
+    | { connection: string; scriptKey?: undefined; input?: undefined };
 
-/// An end of an edge
+/// The key of a node of the canvas, e.g. `script:3`, `input:min` or `connection:main`
+export function dataflowNodeKey(node: DataflowNode): string {
+    if (node.input != null) return `input:${node.input}`;
+    if (node.connection != null) return `connection:${node.connection}`;
+    return `script:${node.scriptKey}`;
+}
+
+/// The key of the route of an edge between the rows of two boxes, by the keys of their nodes
+export function dataflowRouteKey(from: string, fromStatement: number, to: string, toStatement: number): string {
+    return `${from}.${fromStatement}>${to}.${toStatement}`;
+}
+
+/// A statement of a script, the end of an edge
 export interface DataflowPort {
     scriptKey: number;
     statementId: number;
 }
 
-/// The flow of data from one statement to another
+/// The flow of data from a statement, an input or a connection to a statement
 export interface DataflowEdge {
     /// A key that is unique within the graph
     key: string;
-    from: DataflowPort;
+    /// The script, the input or the connection that the edge starts at
+    source: DataflowNode;
+    /// The statement of a script that the edge starts at, 0 for the one row of an input or a connection
+    fromStatement: number;
     to: DataflowPort;
     kind: DataflowEdgeKind;
     /// The parameter name of a reference, the relation name of a table or a connection edge, the name of the input of
     /// an input edge
     name: string;
-    /// The input that an input edge starts at, null for the other edges
-    input: string | null;
-    /// The connection that a connection edge starts at, null for the other edges
-    connection: string | null;
 }
 
 /// The dataflow of a workbook
@@ -135,10 +148,9 @@ function edgeKind(kind: core.buffers.execution.DataflowEdgeKind): DataflowEdgeKi
     }
 }
 
-function edgeKey(from: DataflowPort, to: DataflowPort, kind: DataflowEdgeKind, name: string, connection: string | null): string {
-    if (kind === DataflowEdgeKind.Input) return `:${name}>${to.scriptKey}.${to.statementId}:${kind}`;
-    if (connection != null) return `@${connection}>${to.scriptKey}.${to.statementId}:${kind}:${name}`;
-    return `${from.scriptKey}.${from.statementId}>${to.scriptKey}.${to.statementId}:${kind}:${name}`;
+/// The key of an edge: the key of its route, its kind and its name
+function edgeKey(source: DataflowNode, fromStatement: number, to: DataflowPort, kind: DataflowEdgeKind, name: string): string {
+    return `${dataflowRouteKey(dataflowNodeKey(source), fromStatement, dataflowNodeKey({ scriptKey: to.scriptKey }), to.statementId)}:${kind}:${name}`;
 }
 
 /// The graph of the dataflow that the runtime derived from the scripts of a workbook. A script without a current
@@ -184,17 +196,23 @@ function computeDataflowGraph(derived: WorkbookDerived, scriptMap: ScriptDataMap
         if (edge.kind === core.buffers.execution.DataflowEdgeKind.ATTACHMENT) return [];
         const kind = edgeKind(edge.kind);
         const toScript = scripts[edge.toScript];
-        const input = kind === DataflowEdgeKind.Input ? inputs[edge.fromScript] : null;
-        const connection = kind === DataflowEdgeKind.Connection ? connections[edge.fromScript] : null;
-        const fromScript = kind === DataflowEdgeKind.Input || kind === DataflowEdgeKind.Connection ? null : scripts[edge.fromScript];
-        if (toScript == null || (input == null && connection == null && fromScript == null)) return [];
-        const from = fromScript != null
-            ? { scriptKey: fromScript.scriptKey, statementId: edge.fromStatement }
-            : { scriptKey: INPUT_PORT_SCRIPT_KEY, statementId: 0 };
+        // The `from_script` of an input or a connection edge is the index of the input or the connection
+        let source: DataflowNode | null;
+        if (kind === DataflowEdgeKind.Input) {
+            const input = inputs[edge.fromScript];
+            source = input != null ? { input: input.name } : null;
+        } else if (kind === DataflowEdgeKind.Connection) {
+            const connection = connections[edge.fromScript];
+            source = connection != null ? { connection: connection.connectionId } : null;
+        } else {
+            const fromScript = scripts[edge.fromScript];
+            source = fromScript != null ? { scriptKey: fromScript.scriptKey } : null;
+        }
+        if (toScript == null || source == null) return [];
+        const fromStatement = source.scriptKey != null ? edge.fromStatement : 0;
         const to = { scriptKey: toScript.scriptKey, statementId: edge.toStatement };
         const name = String(edge.name ?? '');
-        const connectionId = connection?.connectionId ?? null;
-        return [{ key: edgeKey(from, to, kind, name, connectionId), from, to, kind, name, input: input?.name ?? null, connection: connectionId }];
+        return [{ key: edgeKey(source, fromStatement, to, kind, name), source, fromStatement, to, kind, name }];
     });
     return { scripts: out, inputs, connections, edges };
 }
@@ -233,39 +251,30 @@ export function mergeDataflowGraph(previous: DataflowGraph | null, next: Dataflo
     const keys = new Set(edges.map(e => e.key));
     for (const edge of previous.edges) {
         if (keys.has(edge.key)) continue;
-        if ((stale.has(edge.from.scriptKey) || stale.has(edge.to.scriptKey)) && (edge.input != null || edge.connection != null || exists(edge.from)) && exists(edge.to)) {
+        const fromScript = edge.source.scriptKey;
+        const fromExists = fromScript == null || exists({ scriptKey: fromScript, statementId: edge.fromStatement });
+        if (((fromScript != null && stale.has(fromScript)) || stale.has(edge.to.scriptKey)) && fromExists && exists(edge.to)) {
             edges.push(edge);
             keys.add(edge.key);
         }
     }
-    // The inputs of a script that is being edited stay with its edges
+    // The inputs and the connections of a script that is being edited stay with its edges
     const inputsBefore = new Map(previous.inputs.map(i => [i.name, i]));
     const inputs: DataflowInput[] = next.inputs.map(input => {
         const last = inputsBefore.get(input.name);
         return last != null && JSON.stringify(last) === JSON.stringify(input) ? last : input;
     });
-    const names = new Set(inputs.map(i => i.name));
-    for (const edge of edges) {
-        if (edge.input != null && !names.has(edge.input)) {
-            const last = inputsBefore.get(edge.input);
-            if (last != null) {
-                inputs.push(last);
-                names.add(last.name);
-            }
-        }
-    }
-    // The connections of a script that is being edited stay with its edges, like its inputs
     const connectionsBefore = new Map(previous.connections.map(c => [c.connectionId, c]));
     const connections: DataflowConnection[] = next.connections.map(c => connectionsBefore.get(c.connectionId) ?? c);
-    const connectionIds = new Set(connections.map(c => c.connectionId));
-    for (const edge of edges) {
-        if (edge.connection != null && !connectionIds.has(edge.connection)) {
-            const last = connectionsBefore.get(edge.connection);
-            if (last != null) {
-                connections.push(last);
-                connectionIds.add(last.connectionId);
-            }
-        }
+    const sources = new Set([...inputs.map(i => dataflowNodeKey({ input: i.name })), ...connections.map(c => dataflowNodeKey({ connection: c.connectionId }))]);
+    for (const { source } of edges) {
+        const key = dataflowNodeKey(source);
+        if (source.scriptKey != null || sources.has(key)) continue;
+        sources.add(key);
+        const lastInput = source.input != null ? inputsBefore.get(source.input) : undefined;
+        if (lastInput != null) inputs.push(lastInput);
+        const lastConnection = source.connection != null ? connectionsBefore.get(source.connection) : undefined;
+        if (lastConnection != null) connections.push(lastConnection);
     }
     const unchanged = scripts.length === previous.scripts.length && scripts.every((s, i) => s === previous.scripts[i])
         && inputs.length === previous.inputs.length && inputs.every((input, i) => input === previous.inputs[i])

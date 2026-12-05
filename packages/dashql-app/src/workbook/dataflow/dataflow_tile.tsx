@@ -75,7 +75,7 @@ export interface DataflowTileProps {
     y: number;
     width: number;
     height: number;
-    /// The name of the script or the input
+    /// The name of the script, the input or the connection
     name: string;
     status: DataflowTileStatus;
     summary: React.ReactNode;
@@ -87,7 +87,7 @@ export interface DataflowTileProps {
     faded: boolean;
     'aria-label': string;
     'data-testid'?: string;
-    /// The node of the tile, `nodeKeyOfScript` or `nodeKeyOfInput`
+    /// The node of the tile, `dataflowNodeKey`
     'data-dataflow-tile'?: string;
     onSelect: () => void;
     onInspect?: () => void;
