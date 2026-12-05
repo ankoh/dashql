@@ -15,7 +15,7 @@ import { ToolsView } from './tools_view.js';
 import { TelemetryTab } from './telemetry_view.js';
 
 interface InternalsViewerProps {
-    /// The active workbook UUID, used by workbook-scoped tabs (e.g. the query cache inspector).
+    /// The active workbook UUID, the storage writer tab shows the writes of this workbook
     workbookId: string | null;
     onClose: () => void;
 }
@@ -152,9 +152,8 @@ export const InternalsViewer: React.FC<InternalsViewerProps> = (props: Internals
 }
 
 type InternalsViewerOverlayProps = {
-    /// The active workbook UUID, forwarded to workbook-scoped tabs (e.g. the query cache inspector).
-    /// Omitted on setup/loading pages that have no active workbook — the query cache tab then shows
-    /// an empty "no active workbook" state.
+    /// The active workbook UUID, forwarded to the storage writer tab. Omitted on setup and loading pages that have no
+    /// active workbook, the tab then shows no writes of a workbook.
     workbookId?: string | null;
     isOpen: boolean;
     onClose: () => void;
