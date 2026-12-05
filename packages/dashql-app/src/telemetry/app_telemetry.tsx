@@ -1,68 +1,68 @@
-// The usage events of an instance of the app, see docs/wip/usage_tracking.md: the usage of the runtime with the ids of
+// The telemetry events of an instance of the app, see docs/wip/telemetry.md: the telemetry of the runtime with the ids of
 // the client and the instance, and the events that only the page knows: the start of the instance, the steps of the
 // setup, the time the page is visible
 import * as React from 'react';
 import type * as core from '@akohn/dashql';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
-import { cleanUpUsageFolder, createRuntimeUsage, holdUsageLock, readUsageClientId, usageFolder, uuidv7 } from '@akohn/dashql/platform/usage/usage_folder';
+import { cleanUpTelemetryFolder, createRuntimeTelemetry, holdTelemetryLock, readTelemetryClientId, telemetryFolder, uuidv7 } from '@akohn/dashql/platform/telemetry/telemetry_folder';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { COMPACT_WIDTH_QUERY } from '@akohn/dashql-react/dom/media_query';
 
 import { DASHQL_BUILD_MODE, DASHQL_VERSION } from '../globals.js';
 import { useLogger } from '../host/logger_provider.js';
 
-const LOG_CTX = 'usage';
+const LOG_CTX = 'telemetry';
 
-/// The usage of the instance once the client is read, null where the app records none
-export type AppUsageState = { ready: false } | { ready: true; usage: core.RuntimeUsage | null };
+/// The telemetry of the instance once the client is read, null where the app records none
+export type AppTelemetryState = { ready: false } | { ready: true; telemetry: core.RuntimeTelemetry | null };
 
-/// Without a provider the app records no usage, e.g. in the tests of components
-const AppUsageContext = React.createContext<AppUsageState>({ ready: true, usage: null });
+/// Without a provider the app records no telemetry, e.g. in the tests of components
+const AppTelemetryContext = React.createContext<AppTelemetryState>({ ready: true, telemetry: null });
 
-/// The usage of the instance, read once per page load
-let setup: Promise<core.RuntimeUsage> | null = null;
+/// The telemetry of the instance, read once per page load
+let setup: Promise<core.RuntimeTelemetry> | null = null;
 
 /// The platform of the app: the web, Electron, or Tauri on macOS or iOS
-export function appUsagePlatform(): string {
+export function appTelemetryPlatform(): string {
     const host = globalThis.dashqlHost;
     if (host == null) return 'web';
     return host.kind === 'electron' ? 'electron' : `tauri-${host.platform}`;
 }
 
-async function setupAppUsage(): Promise<core.RuntimeUsage> {
-    const folder = await usageFolder();
-    const clientId = await readUsageClientId(folder);
+async function setupAppTelemetry(): Promise<core.RuntimeTelemetry> {
+    const folder = await telemetryFolder();
+    const clientId = await readTelemetryClientId(folder);
     const instanceId = uuidv7();
     // The cleanup of the folder keeps the segment that a running instance writes
-    holdUsageLock(instanceId);
-    void cleanUpUsageFolder(folder, { running: [instanceId] }).catch(() => undefined);
-    return createRuntimeUsage({ folder, clientId, instanceId, appVersion: DASHQL_VERSION, buildMode: DASHQL_BUILD_MODE, platform: appUsagePlatform() });
+    holdTelemetryLock(instanceId);
+    void cleanUpTelemetryFolder(folder, { running: [instanceId] }).catch(() => undefined);
+    return createRuntimeTelemetry({ folder, clientId, instanceId, appVersion: DASHQL_VERSION, buildMode: DASHQL_BUILD_MODE, platform: appTelemetryPlatform() });
 }
 
-/// Records the usage of the instance in the usage folder of the origin private file system. The runtime waits for it,
-/// a folder that can't be read leaves the app without usage.
-export function AppUsageProvider(props: { children: React.ReactNode }) {
+/// Records the telemetry of the instance in the telemetry folder of the origin private file system. The runtime waits for it,
+/// a folder that can't be read leaves the app without telemetry.
+export function AppTelemetryProvider(props: { children: React.ReactNode }) {
     const logger = useLogger();
-    const [state, setState] = React.useState<AppUsageState>({ ready: false });
+    const [state, setState] = React.useState<AppTelemetryState>({ ready: false });
     React.useEffect(() => {
         let live = true;
-        setup ??= setupAppUsage();
+        setup ??= setupAppTelemetry();
         setup.then(
-            usage => { if (live) setState({ ready: true, usage }); },
+            telemetry => { if (live) setState({ ready: true, telemetry }); },
             error => {
-                logger.warn('The app records no usage', { error: stringifyError(error) }, LOG_CTX);
-                if (live) setState({ ready: true, usage: null });
+                logger.warn('The app records no telemetry', { error: stringifyError(error) }, LOG_CTX);
+                if (live) setState({ ready: true, telemetry: null });
             },
         );
         return () => { live = false; };
     }, [logger]);
-    return <AppUsageContext.Provider value={state}>{props.children}</AppUsageContext.Provider>;
+    return <AppTelemetryContext.Provider value={state}>{props.children}</AppTelemetryContext.Provider>;
 }
 
-/// The usage of the instance
-export function useAppUsage(): AppUsageState {
-    return React.useContext(AppUsageContext);
+/// The telemetry of the instance
+export function useAppTelemetry(): AppTelemetryState {
+    return React.useContext(AppTelemetryContext);
 }
 
 /// The family of the browser, nothing more precise
@@ -105,17 +105,17 @@ export function instanceStartedAttributes(storageVersion: number): Record<string
 
 /// The events of the page on a runtime: the start of the instance, the time the page is visible. A page that is hidden
 /// appends its events right away, a browser may not come back to it.
-export function useAppUsageEvents(runtime: Runtime): void {
+export function useAppTelemetryEvents(runtime: Runtime): void {
     React.useEffect(() => {
-        runtime.usage.record({ kind: 'instance_started', attributes: instanceStartedAttributes(runtime.core.storageVersions().storageVersion) });
+        runtime.telemetry.record({ kind: 'instance_started', attributes: instanceStartedAttributes(runtime.core.storageVersions().storageVersion) });
         let visibleSince: number | null = document.visibilityState === 'visible' ? Date.now() : null;
         const hidden = () => {
             if (visibleSince != null) {
                 const now = Date.now();
-                runtime.usage.record({ kind: 'visible', startedAt: visibleSince, elapsed: (now - visibleSince) / 1000 });
+                runtime.telemetry.record({ kind: 'visible', startedAt: visibleSince, elapsed: (now - visibleSince) / 1000 });
                 visibleSince = null;
             }
-            void runtime.usage.flush();
+            void runtime.telemetry.flush();
         };
         const visibilityChanged = () => {
             if (document.visibilityState === 'visible') {
@@ -162,11 +162,11 @@ export function recordAppSetup(runtime: Runtime): void {
     if (setupRecorded) return;
     setupRecorded = true;
     const startedAt = performance.timeOrigin;
-    const span = runtime.usage.beginSpan({ startedAt });
+    const span = runtime.telemetry.beginSpan({ startedAt });
     if (span == null) return;
     for (const [step, entry] of setupSteps) {
         if (entry.endedAt == null || entry.outcome == null) continue;
-        runtime.usage.record({
+        runtime.telemetry.record({
             kind: 'setup_step',
             parent: span,
             startedAt: entry.startedAt,
@@ -175,7 +175,7 @@ export function recordAppSetup(runtime: Runtime): void {
             attributes: { step },
         });
     }
-    runtime.usage.record({
+    runtime.telemetry.record({
         kind: 'setup_done',
         span,
         elapsed: (Date.now() - startedAt) / 1000,

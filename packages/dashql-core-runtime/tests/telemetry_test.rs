@@ -1,18 +1,18 @@
 use arrow_array::cast::AsArray;
 use arrow_array::types::{Float64Type, TimestampMillisecondType, UInt32Type};
 use arrow_array::{Array, RecordBatch};
-use dashql_core_runtime::usage::{
-    parse_uuid, read_usage_file, usage_kind_attributes, usage_schema, UsageContext, UsageEventData, UsageOutcome,
-    UsageRecorder, USAGE_SEGMENT_BYTES,
+use dashql_core_runtime::telemetry::{
+    parse_uuid, read_telemetry_file, telemetry_kind_attributes, telemetry_schema, TelemetryContext, TelemetryEventData,
+    TelemetryOutcome, TelemetryRecorder, TELEMETRY_SEGMENT_BYTES,
 };
 use serde_json::{json, Map, Value};
 
 const CLIENT: &str = "0193a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b";
 const INSTANCE: &str = "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c";
 
-fn recorder() -> UsageRecorder {
-    UsageRecorder::new(
-        UsageContext {
+fn recorder() -> TelemetryRecorder {
+    TelemetryRecorder::new(
+        TelemetryContext {
             client_id: parse_uuid(CLIENT).unwrap(),
             instance_id: parse_uuid(INSTANCE).unwrap(),
             app_version: "0.0.41".into(),
@@ -40,32 +40,32 @@ fn indices(batch: &RecordBatch) -> Vec<u32> {
 
 #[test]
 fn flushes_append_to_one_stream() {
-    let mut usage = recorder();
-    usage.record(None, 1000.0, "view_shown", UsageEventData::default()).unwrap();
-    usage.record(None, 1500.0, "visible", UsageEventData::default()).unwrap();
-    let first = usage.flush().unwrap().unwrap().bytes;
-    assert_eq!(usage.flush().unwrap(), None, "nothing pending, nothing to append");
-    usage.record(None, 2000.0, "view_shown", UsageEventData::default()).unwrap();
-    let second = usage.flush().unwrap().unwrap().bytes;
+    let mut telemetry = recorder();
+    telemetry.record(None, 1000.0, "view_shown", TelemetryEventData::default()).unwrap();
+    telemetry.record(None, 1500.0, "visible", TelemetryEventData::default()).unwrap();
+    let first = telemetry.flush().unwrap().unwrap().bytes;
+    assert_eq!(telemetry.flush().unwrap(), None, "nothing pending, nothing to append");
+    telemetry.record(None, 2000.0, "view_shown", TelemetryEventData::default()).unwrap();
+    let second = telemetry.flush().unwrap().unwrap().bytes;
 
     // The second flush is a batch without the schema
     assert!(second.len() < first.len());
-    let file = read_usage_file(&first);
+    let file = read_telemetry_file(&first);
     assert_eq!(file.events(), 2);
     assert!(!file.torn);
 
     let mut bytes = first.clone();
     bytes.extend_from_slice(&second);
-    let file = read_usage_file(&bytes);
+    let file = read_telemetry_file(&bytes);
     assert!(!file.torn);
     assert_eq!(file.batches.len(), 2);
-    assert_eq!(file.batches[0].schema(), usage_schema());
+    assert_eq!(file.batches[0].schema(), telemetry_schema());
     let all: Vec<u32> = file.batches.iter().flat_map(indices).collect();
     assert_eq!(all, vec![0, 1, 2]);
     assert_eq!(strings(&file.batches[0], "kind"), vec![Some("view_shown".into()), Some("visible".into())]);
     assert_eq!(strings(&file.batches[0], "platform"), vec![Some("web".into()), Some("web".into())]);
 
-    let statistics = usage.statistics();
+    let statistics = telemetry.statistics();
     assert_eq!(statistics.recorded, 3);
     assert_eq!(statistics.flushed, 3);
     assert_eq!(statistics.flushes, 2);
@@ -74,42 +74,49 @@ fn flushes_append_to_one_stream() {
 
 #[test]
 fn a_torn_append_keeps_the_batches_before_it() {
-    let mut usage = recorder();
-    usage.record(None, 1000.0, "view_shown", UsageEventData::default()).unwrap();
-    let mut bytes = usage.flush().unwrap().unwrap().bytes;
-    usage.record(None, 2000.0, "view_shown", UsageEventData::default()).unwrap();
-    let second = usage.flush().unwrap().unwrap().bytes;
+    let mut telemetry = recorder();
+    telemetry.record(None, 1000.0, "view_shown", TelemetryEventData::default()).unwrap();
+    let mut bytes = telemetry.flush().unwrap().unwrap().bytes;
+    telemetry.record(None, 2000.0, "view_shown", TelemetryEventData::default()).unwrap();
+    let second = telemetry.flush().unwrap().unwrap().bytes;
     bytes.extend_from_slice(&second[..second.len() / 2]);
 
-    let file = read_usage_file(&bytes);
+    let file = read_telemetry_file(&bytes);
     assert!(file.torn);
     assert_eq!(file.events(), 1);
 
-    let file = read_usage_file(&bytes[..10]);
+    let file = read_telemetry_file(&bytes[..10]);
     assert!(file.torn);
     assert_eq!(file.events(), 0);
-    let file = read_usage_file(&[]);
+    let file = read_telemetry_file(&[]);
     assert!(!file.torn);
     assert_eq!(file.events(), 0);
 }
 
 #[test]
 fn spans_form_a_trace() {
-    let mut usage = recorder();
-    let run = usage.begin(None, 1000.0);
-    let script = usage.begin(Some(&run), 1100.0);
+    let mut telemetry = recorder();
+    let run = telemetry.begin(None, 1000.0);
+    let script = telemetry.begin(Some(&run), 1100.0);
     assert_eq!(script.trace_id, run.trace_id);
     assert_eq!(script.parent_span_id, Some(run.span_id));
     assert_ne!(script.span_id, run.span_id);
     // The child ends first and is written first, its parent follows
-    usage
-        .end(script, 1600.0, "script_run", UsageEventData { outcome: Some(UsageOutcome::Ok), ..Default::default() })
+    telemetry
+        .end(
+            script,
+            1600.0,
+            "script_run",
+            TelemetryEventData { outcome: Some(TelemetryOutcome::Ok), ..Default::default() },
+        )
         .unwrap();
-    usage.end(run, 2000.0, "run", UsageEventData { outcome: Some(UsageOutcome::Ok), ..Default::default() }).unwrap();
-    let other = usage.begin(None, 3000.0);
+    telemetry
+        .end(run, 2000.0, "run", TelemetryEventData { outcome: Some(TelemetryOutcome::Ok), ..Default::default() })
+        .unwrap();
+    let other = telemetry.begin(None, 3000.0);
     assert_ne!(other.trace_id, run.trace_id);
 
-    let file = read_usage_file(&usage.flush().unwrap().unwrap().bytes);
+    let file = read_telemetry_file(&telemetry.flush().unwrap().unwrap().bytes);
     let batch = &file.batches[0];
     assert_eq!(indices(batch), vec![0, 1]);
     assert_eq!(strings(batch, "kind"), vec![Some("script_run".into()), Some("run".into())]);
@@ -127,8 +134,8 @@ fn spans_form_a_trace() {
 
 #[test]
 fn kinds_keep_only_their_attributes() {
-    let mut usage = recorder();
-    let data = UsageEventData {
+    let mut telemetry = recorder();
+    let data = TelemetryEventData {
         workbook_id: parse_uuid(CLIENT),
         attributes: attributes(json!({
             "connector": "trino",
@@ -139,19 +146,19 @@ fn kinds_keep_only_their_attributes() {
         })),
         ..Default::default()
     };
-    usage.record(None, 1000.0, "script_run", data).unwrap();
+    telemetry.record(None, 1000.0, "script_run", data).unwrap();
     // `rows` is an attribute of script_run, an object never is
-    usage
+    telemetry
         .record(
             None,
             1000.0,
             "script_run",
-            UsageEventData { attributes: attributes(json!({ "rows": [1] })), ..Default::default() },
+            TelemetryEventData { attributes: attributes(json!({ "rows": [1] })), ..Default::default() },
         )
         .unwrap();
-    assert_eq!(usage.statistics().dropped_attributes, 3);
+    assert_eq!(telemetry.statistics().dropped_attributes, 3);
 
-    let file = read_usage_file(&usage.flush().unwrap().unwrap().bytes);
+    let file = read_telemetry_file(&telemetry.flush().unwrap().unwrap().bytes);
     let batch = &file.batches[0];
     let recorded: Value = serde_json::from_str(strings(batch, "attributes")[0].as_deref().unwrap()).unwrap();
     assert_eq!(recorded, json!({ "connector": "trino", "rows": 12, "cached": true }));
@@ -163,17 +170,17 @@ fn kinds_keep_only_their_attributes() {
 
 #[test]
 fn an_unknown_kind_is_refused() {
-    let mut usage = recorder();
-    assert!(usage.record(None, 1000.0, "query_text", UsageEventData::default()).is_err());
-    assert_eq!(usage.pending(), 0);
-    assert_eq!(usage.statistics().recorded, 0);
-    assert!(usage_kind_attributes("run").is_some_and(|attributes| attributes.contains(&"trigger")));
-    assert!(usage_kind_attributes("query_text").is_none());
+    let mut telemetry = recorder();
+    assert!(telemetry.record(None, 1000.0, "query_text", TelemetryEventData::default()).is_err());
+    assert_eq!(telemetry.pending(), 0);
+    assert_eq!(telemetry.statistics().recorded, 0);
+    assert!(telemetry_kind_attributes("run").is_some_and(|attributes| attributes.contains(&"trigger")));
+    assert!(telemetry_kind_attributes("query_text").is_none());
 }
 
 #[test]
 fn the_schema_marks_ids_and_json() {
-    let schema = usage_schema();
+    let schema = telemetry_schema();
     let extension = |name: &str| schema.field_with_name(name).unwrap().metadata().get("ARROW:extension:name").cloned();
     assert_eq!(extension("client_id").as_deref(), Some("arrow.uuid"));
     assert_eq!(extension("workbook_id").as_deref(), Some("arrow.uuid"));
@@ -194,7 +201,7 @@ fn uuids_parse_from_their_text() {
 
 #[test]
 fn a_full_segment_starts_the_next_one() {
-    let mut usage = recorder();
+    let mut telemetry = recorder();
     let mut segments: Vec<Vec<u8>> = Vec::new();
     let mut index = 0;
     // Events with long attributes fill a segment in a few flushes
@@ -202,11 +209,11 @@ fn a_full_segment_starts_the_next_one() {
     while segments.len() < 3 {
         for _ in 0..4 {
             let attributes = attributes(json!({ "browser": browser }));
-            usage
-                .record(None, 1000.0, "instance_started", UsageEventData { attributes, ..Default::default() })
+            telemetry
+                .record(None, 1000.0, "instance_started", TelemetryEventData { attributes, ..Default::default() })
                 .unwrap();
         }
-        let flush = usage.flush().unwrap().unwrap();
+        let flush = telemetry.flush().unwrap().unwrap();
         let segment = flush.segment as usize;
         assert!(segment == segments.len() || segment + 1 == segments.len(), "segments count up by one");
         if segment == segments.len() {
@@ -215,17 +222,17 @@ fn a_full_segment_starts_the_next_one() {
         segments[segment].extend_from_slice(&flush.bytes);
         index += 4;
     }
-    assert_eq!(usage.statistics().segment, 2);
+    assert_eq!(telemetry.statistics().segment, 2);
     // Every segment is a stream of its own with the schema, the indices go on across them
     let mut indices_seen = Vec::new();
     for (i, bytes) in segments.iter().enumerate() {
-        let file = read_usage_file(bytes);
+        let file = read_telemetry_file(bytes);
         assert!(!file.torn);
-        assert_eq!(file.batches[0].schema(), usage_schema());
+        assert_eq!(file.batches[0].schema(), telemetry_schema());
         if i < 2 {
-            assert!(bytes.len() as u64 >= USAGE_SEGMENT_BYTES, "a segment is done once it reached the size");
+            assert!(bytes.len() as u64 >= TELEMETRY_SEGMENT_BYTES, "a segment is done once it reached the size");
             assert!(
-                (bytes.len() as u64) < USAGE_SEGMENT_BYTES + 512 * 1024,
+                (bytes.len() as u64) < TELEMETRY_SEGMENT_BYTES + 512 * 1024,
                 "the flush after that starts the next one"
             );
         }

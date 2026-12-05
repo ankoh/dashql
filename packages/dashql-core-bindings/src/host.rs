@@ -76,12 +76,12 @@ export interface RuntimePlatform {
     changed(urgent: boolean): void;
     /** The settings of the runtime, the defaults of DashQL for what it leaves out. Read once when the runtime is created. */
     readonly settings?: RuntimeSettings;
-    /** The anonymous usage events of the instance (docs/wip/usage_tracking.md), none are recorded without. Read once when the runtime is created. */
-    readonly usage?: RuntimeUsage | null;
+    /** The anonymous telemetry events of the instance (docs/wip/telemetry.md), none are recorded without. Read once when the runtime is created. */
+    readonly telemetry?: RuntimeTelemetry | null;
 }
 
-/** The usage events of an instance of the app and the file they go to */
-export interface RuntimeUsage {
+/** The telemetry events of an instance of the app and the file they go to */
+export interface RuntimeTelemetry {
     /** The client, the same for every instance of a browser profile or a desktop app, a UUID */
     clientId: string;
     /** The instance, a page load of a tab or a window of the desktop app, a UUID */
@@ -92,7 +92,7 @@ export interface RuntimeUsage {
     /** `web`, `tauri-macos`, `tauri-ios` or `electron` */
     platform: string;
     /**
-     * Append the bytes of a flush to a segment of the instance, `usage/<instance>.<segment>.arrows`. The appends land in the order of the calls. The
+     * Append the bytes of a flush to a segment of the instance, `telemetry/<instance>.<segment>.arrows`. The appends land in the order of the calls. The
      * first append to a segment starts it with the schema, the segments before it are done and may be removed.
      */
     append(segment: number, bytes: Uint8Array): Promise<void>;
@@ -1181,20 +1181,20 @@ impl JsPlatform {
         id("traceId").zip(id("spanId")).ok_or_else(|| HostError::new("the platform returned no trace"))
     }
 
-    /// The usage of the platform: the ids and the context of the instance, none without
-    pub fn usage(&self) -> Option<JsValue> {
-        self.member("usage").ok()
+    /// The telemetry of the platform: the ids and the context of the instance, none without
+    pub fn telemetry(&self) -> Option<JsValue> {
+        self.member("telemetry").ok()
     }
 
-    /// Append the bytes of a flush of the usage events to a segment of the instance
-    pub fn usage_append(
+    /// Append the bytes of a flush of the telemetry events to a segment of the instance
+    pub fn telemetry_append(
         &self,
         segment: u32,
         bytes: &[u8],
     ) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
-        let usage = self.member("usage");
+        let telemetry = self.member("telemetry");
         let args = [JsValue::from_f64(f64::from(segment)), Uint8Array::from(bytes).into()];
-        settled(usage.and_then(|usage| call(&usage, "append", &args)))
+        settled(telemetry.and_then(|telemetry| call(&telemetry, "append", &args)))
     }
 
     /// A random id

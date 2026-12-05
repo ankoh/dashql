@@ -22,7 +22,7 @@ import { useStorageReader } from '../storage/storage_provider.js';
 import { useAppHandOver } from './app_hand_over.js';
 import { useDashQLCore } from './core_provider.js';
 import { useAppConfig } from '../config/app_config.js';
-import { useAppUsage, useAppUsageEvents } from '../usage/app_usage.js';
+import { useAppTelemetry, useAppTelemetryEvents } from '../telemetry/app_telemetry.js';
 
 const NO_HTTP: HttpClient = {
     fetch: () => Promise.reject(new Error('the app has no http client')),
@@ -42,18 +42,18 @@ interface Props {
 }
 
 /// The runtime of DashQL (packages/dashql/src/runtime/runtime.ts) over the platform of the app: the storage, the http
-/// client, the core, the embedded database and the usage of the providers above it. The provider creates it once the
-/// core and the usage are there and shows `loading` until then. The hooks of `@akohn/dashql-react/hooks` read from it.
+/// client, the core, the embedded database and the telemetry of the providers above it. The provider creates it once the
+/// core and the telemetry are there and shows `loading` until then. The hooks of `@akohn/dashql-react/hooks` read from it.
 export function RuntimeProvider(props: Props) {
     const provided = useDashQLCore();
     const core = props.core ?? provided;
-    const usage = useAppUsage();
-    if (core == null || !usage.ready) return <>{props.loading ?? null}</>;
-    return <AppRuntime core={core} usage={usage.usage} catalogLoader={props.catalogLoader} queryCommands={props.queryCommands}>{props.children}</AppRuntime>;
+    const telemetry = useAppTelemetry();
+    if (core == null || !telemetry.ready) return <>{props.loading ?? null}</>;
+    return <AppRuntime core={core} telemetry={telemetry.telemetry} catalogLoader={props.catalogLoader} queryCommands={props.queryCommands}>{props.children}</AppRuntime>;
 }
 
 /// The runtime over the providers of the app, it lives as long as the component
-function AppRuntime(props: { core: core.DashQL; usage: core.RuntimeUsage | null; catalogLoader?: boolean; queryCommands?: Partial<QueryCommands>; children?: React.ReactNode }) {
+function AppRuntime(props: { core: core.DashQL; telemetry: core.RuntimeTelemetry | null; catalogLoader?: boolean; queryCommands?: Partial<QueryCommands>; children?: React.ReactNode }) {
     const logger = useLogger();
     const storage = useStorageReader();
     const http = useHttpClient();
@@ -94,7 +94,7 @@ function AppRuntime(props: { core: core.DashQL; usage: core.RuntimeUsage | null;
             archives: handles => createRuntimeArchives(handles, setupEmbeddedDatabase),
             catalogLoader: props.catalogLoader,
             queryCommands: props.queryCommands,
-            usage: props.usage,
+            telemetry: props.telemetry,
         });
     });
     return <AppRuntimeServices runtime={runtime}>{props.children}</AppRuntimeServices>;
@@ -107,11 +107,11 @@ function AppRuntimeServices(props: { runtime: Runtime; children?: React.ReactNod
 
     // The desktop app asks for the writes before it closes a window and waits for them
     React.useEffect(() => globalThis.dashqlHost?.onFlush(async () => {
-        await Promise.all([flushRuntimeStorage(runtime, true), runtime.usage.flush()]);
+        await Promise.all([flushRuntimeStorage(runtime, true), runtime.telemetry.flush()]);
     }), [runtime]);
 
     // The start of the instance and the time the page is visible
-    useAppUsageEvents(runtime);
+    useAppTelemetryEvents(runtime);
 
     // Another tab takes over the app, the pending writes finish first and nothing is written after
     useAppHandOver(async () => {

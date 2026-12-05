@@ -12,7 +12,7 @@ import { HttpRequestViewer } from './http_request_viewer.js';
 import { VerticalTabs, VerticalTabVariant } from '@akohn/dashql-react/components/vertical_tabs';
 import { StorageBrowserView } from './storage_browser_view.js';
 import { ToolsView } from './tools_view.js';
-import { UsageTab } from './usage_view.js';
+import { TelemetryTab } from './telemetry_view.js';
 
 interface InternalsViewerProps {
     /// The active workbook UUID, used by workbook-scoped tabs (e.g. the query cache inspector).
@@ -28,7 +28,7 @@ enum TabKey {
     StorageBrowser = 6,
     HttpRequests = 8,
     Tools = 9,
-    Usage = 10,
+    Telemetry = 10,
 }
 
 /// The groups of the tabs, separated by bars in the tab bar
@@ -39,7 +39,7 @@ const TAB_GROUP_SETTINGS = 'Settings';
 
 export const InternalsViewer: React.FC<InternalsViewerProps> = (props: InternalsViewerProps) => {
     const [selectedTab, selectTab] = React.useState<TabKey>(TabKey.LogViewer);
-    const tabKeys = [TabKey.LogViewer, TabKey.HttpRequests, TabKey.QueryViewer, TabKey.StorageBrowser, TabKey.StorageWriter, TabKey.Usage, TabKey.Tools, TabKey.AppSettings];
+    const tabKeys = [TabKey.LogViewer, TabKey.HttpRequests, TabKey.QueryViewer, TabKey.StorageBrowser, TabKey.StorageWriter, TabKey.Telemetry, TabKey.Tools, TabKey.AppSettings];
 
     return (
         <VerticalTabs
@@ -92,13 +92,13 @@ export const InternalsViewer: React.FC<InternalsViewerProps> = (props: Internals
                     description: 'Browse the app storage folders',
                     disabled: false,
                 },
-                [TabKey.Usage]: {
-                    tabId: TabKey.Usage,
+                [TabKey.Telemetry]: {
+                    tabId: TabKey.Telemetry,
                     group: TAB_GROUP_STORAGE,
                     icon: `${icons}#graph_24`,
-                    labelShort: 'Usage',
-                    ariaLabel: 'Usage events',
-                    description: 'View the anonymous usage events of the app',
+                    labelShort: 'Telemetry',
+                    ariaLabel: 'Telemetry events',
+                    description: 'View the anonymous telemetry events of the app',
                     disabled: false,
                 },
                 [TabKey.AppSettings]: {
@@ -140,8 +140,8 @@ export const InternalsViewer: React.FC<InternalsViewerProps> = (props: Internals
                 [TabKey.AppSettings]: _props => (
                     <AppSettings onClose={props.onClose} />
                 ),
-                [TabKey.Usage]: _props => (
-                    <UsageTab onClose={props.onClose} />
+                [TabKey.Telemetry]: _props => (
+                    <TelemetryTab onClose={props.onClose} />
                 ),
                 [TabKey.Tools]: _props => (
                     <ToolsView onClose={props.onClose} />

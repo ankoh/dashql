@@ -1,20 +1,20 @@
-// The usage folder of the origin private file system: the client id and the segments of the usage events of the
-// instances, see docs/wip/usage_tracking.md
+// The telemetry folder of the origin private file system: the client id and the segments of the telemetry events of the
+// instances, see docs/wip/telemetry.md
 import type * as core from '../../core/index.js';
 import { getOPFSRoot } from '../opfs_root.js';
 
-/// The folder of the usage events below the OPFS root
-export const USAGE_FOLDER = 'usage';
+/// The folder of the telemetry events below the OPFS root
+export const TELEMETRY_FOLDER = 'telemetry';
 /// The file that keeps the id of the client
-export const USAGE_CLIENT_FILE = 'client.json';
+export const TELEMETRY_CLIENT_FILE = 'client.json';
 /// The extension of the segments of the instances, Arrow IPC streams
-export const USAGE_FILE_EXTENSION = '.arrows';
+export const TELEMETRY_FILE_EXTENSION = '.arrows';
 /// How long the segments of the instances stay
-export const USAGE_RETENTION_DAYS = 90;
+export const TELEMETRY_RETENTION_DAYS = 90;
 /// The size that the segments of the folder keep below, the oldest go first
-export const USAGE_BUDGET_BYTES = 16 * 1024 * 1024;
+export const TELEMETRY_BUDGET_BYTES = 16 * 1024 * 1024;
 /// The prefix of the Web Lock that an instance holds while it runs
-export const USAGE_LOCK_PREFIX = 'dashql-usage-';
+export const TELEMETRY_LOCK_PREFIX = 'dashql-telemetry-';
 
 const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -42,22 +42,22 @@ export function uuidv7Time(id: string): number | null {
     return parseInt(id.slice(0, 8) + id.slice(9, 13), 16);
 }
 
-/// The usage folder
-export async function usageFolder(): Promise<FileSystemDirectoryHandle> {
-    return (await getOPFSRoot()).getDirectoryHandle(USAGE_FOLDER, { create: true });
+/// The telemetry folder
+export async function telemetryFolder(): Promise<FileSystemDirectoryHandle> {
+    return (await getOPFSRoot()).getDirectoryHandle(TELEMETRY_FOLDER, { create: true });
 }
 
-/// The id of the client, created with the first instance and kept in the usage folder
-export async function readUsageClientId(folder: FileSystemDirectoryHandle): Promise<string> {
+/// The id of the client, created with the first instance and kept in the telemetry folder
+export async function readTelemetryClientId(folder: FileSystemDirectoryHandle): Promise<string> {
     try {
-        const file = await (await folder.getFileHandle(USAGE_CLIENT_FILE)).getFile();
+        const file = await (await folder.getFileHandle(TELEMETRY_CLIENT_FILE)).getFile();
         const clientId: unknown = (JSON.parse(await file.text()) as { clientId?: unknown }).clientId;
         if (typeof clientId === 'string' && UUID.test(clientId)) return clientId;
     } catch {
         // No client yet, or a file that doesn't read: a new client
     }
     const clientId = crypto.randomUUID();
-    const handle = await folder.getFileHandle(USAGE_CLIENT_FILE, { create: true });
+    const handle = await folder.getFileHandle(TELEMETRY_CLIENT_FILE, { create: true });
     const writable = await handle.createWritable();
     await writable.write(JSON.stringify({ clientId }));
     await writable.close();
@@ -65,20 +65,20 @@ export async function readUsageClientId(folder: FileSystemDirectoryHandle): Prom
 }
 
 /// The name of a segment of an instance
-export function usageFileName(instanceId: string, segment: number): string {
-    return `${instanceId}.${segment}${USAGE_FILE_EXTENSION}`;
+export function telemetryFileName(instanceId: string, segment: number): string {
+    return `${instanceId}.${segment}${TELEMETRY_FILE_EXTENSION}`;
 }
 
 /// Hold the Web Lock of an instance for as long as the page lives: the cleanup keeps the segment that it writes
-export function holdUsageLock(instanceId: string): void {
-    void navigator.locks?.request(`${USAGE_LOCK_PREFIX}${instanceId}`, () => new Promise<void>(() => undefined));
+export function holdTelemetryLock(instanceId: string): void {
+    void navigator.locks?.request(`${TELEMETRY_LOCK_PREFIX}${instanceId}`, () => new Promise<void>(() => undefined));
 }
 
 /// The instances whose Web Lock is held
-async function runningUsageInstances(): Promise<Set<string>> {
+async function runningTelemetryInstances(): Promise<Set<string>> {
     const state = await navigator.locks?.query();
     const names = [...(state?.held ?? []), ...(state?.pending ?? [])].map(lock => lock.name ?? '');
-    return new Set(names.filter(name => name.startsWith(USAGE_LOCK_PREFIX)).map(name => name.slice(USAGE_LOCK_PREFIX.length)));
+    return new Set(names.filter(name => name.startsWith(TELEMETRY_LOCK_PREFIX)).map(name => name.slice(TELEMETRY_LOCK_PREFIX.length)));
 }
 
 /// Append bytes to the end of a file, creating it
@@ -97,8 +97,8 @@ async function appendBytes(folder: FileSystemDirectoryHandle, name: string, byte
     }
 }
 
-/// What the runtime records the usage events of an instance with, `usage` of `RuntimeOptions`
-export interface RuntimeUsageOptions {
+/// What the runtime records the telemetry events of an instance with, `telemetry` of `RuntimeOptions`
+export interface RuntimeTelemetryOptions {
     folder: FileSystemDirectoryHandle;
     clientId: string;
     instanceId: string;
@@ -107,9 +107,9 @@ export interface RuntimeUsageOptions {
     platform: string;
 }
 
-/// The usage of a runtime: the ids and the context of the instance, and the appends to its segments in the order of
+/// The telemetry of a runtime: the ids and the context of the instance, and the appends to its segments in the order of
 /// the calls. Once a segment is done, the folder is cleaned up.
-export function createRuntimeUsage(options: RuntimeUsageOptions): core.RuntimeUsage {
+export function createRuntimeTelemetry(options: RuntimeTelemetryOptions): core.RuntimeTelemetry {
     let appended: Promise<void> = Promise.resolve();
     let current = 0;
     return {
@@ -122,8 +122,8 @@ export function createRuntimeUsage(options: RuntimeUsageOptions): core.RuntimeUs
             const started = segment > current;
             current = Math.max(current, segment);
             const append = appended.then(async () => {
-                await appendBytes(options.folder, usageFileName(options.instanceId, segment), bytes);
-                if (started) await cleanUpUsageFolder(options.folder, { running: [options.instanceId] }).catch(() => undefined);
+                await appendBytes(options.folder, telemetryFileName(options.instanceId, segment), bytes);
+                if (started) await cleanUpTelemetryFolder(options.folder, { running: [options.instanceId] }).catch(() => undefined);
             });
             appended = append.catch(() => undefined);
             return append;
@@ -131,8 +131,8 @@ export function createRuntimeUsage(options: RuntimeUsageOptions): core.RuntimeUs
     };
 }
 
-/// A segment of the usage folder
-export interface UsageFileEntry {
+/// A segment of the telemetry folder
+export interface TelemetryFileEntry {
     /// The instance of the segment
     instanceId: string;
     segment: number;
@@ -145,9 +145,9 @@ export interface UsageFileEntry {
     lastModified: number;
 }
 
-/// The segments of the instances in the usage folder, the latest instance first, its latest segment first
-export async function listUsageFiles(folder: FileSystemDirectoryHandle): Promise<UsageFileEntry[]> {
-    const entries: UsageFileEntry[] = [];
+/// The segments of the instances in the telemetry folder, the latest instance first, its latest segment first
+export async function listTelemetryFiles(folder: FileSystemDirectoryHandle): Promise<TelemetryFileEntry[]> {
+    const entries: TelemetryFileEntry[] = [];
     for await (const [name, handle] of folder.entries()) {
         const match = handle.kind === 'file' ? SEGMENT_FILE.exec(name) : null;
         if (match == null) continue;
@@ -166,13 +166,13 @@ export async function listUsageFiles(folder: FileSystemDirectoryHandle): Promise
 }
 
 /// The bytes of a segment
-export async function readUsageFile(folder: FileSystemDirectoryHandle, name: string): Promise<Uint8Array> {
+export async function readTelemetryFile(folder: FileSystemDirectoryHandle, name: string): Promise<Uint8Array> {
     const file = await (await folder.getFileHandle(name)).getFile();
     return new Uint8Array(await file.arrayBuffer());
 }
 
-/// The limits of the usage folder
-export interface UsageCleanupOptions {
+/// The limits of the telemetry folder
+export interface TelemetryCleanupOptions {
     /// The instances that run besides those whose Web Lock is held, e.g. the own one
     running?: string[];
     now?: number;
@@ -182,17 +182,17 @@ export interface UsageCleanupOptions {
 
 /// The segments to remove: those of instances that started longer ago than the retention, then the oldest ones until
 /// the others fit into the budget. The latest segment of a running instance stays, the instance appends to it.
-export function usageFilesToRemove(
-    files: readonly UsageFileEntry[],
+export function telemetryFilesToRemove(
+    files: readonly TelemetryFileEntry[],
     running: ReadonlySet<string>,
     options: { now: number; retentionDays: number; budgetBytes: number },
-): UsageFileEntry[] {
+): TelemetryFileEntry[] {
     const latest = new Map<string, number>();
     for (const file of files) latest.set(file.instanceId, Math.max(latest.get(file.instanceId) ?? 0, file.segment));
-    const kept = (file: UsageFileEntry) => running.has(file.instanceId) && latest.get(file.instanceId) === file.segment;
+    const kept = (file: TelemetryFileEntry) => running.has(file.instanceId) && latest.get(file.instanceId) === file.segment;
     // The oldest instance first, its first segment first
     const oldestFirst = [...files].sort((a, b) => (a.instanceId !== b.instanceId ? (a.instanceId < b.instanceId ? -1 : 1) : a.segment - b.segment));
-    const removed: UsageFileEntry[] = [];
+    const removed: TelemetryFileEntry[] = [];
     let size = files.reduce((sum, file) => sum + file.size, 0);
     for (const file of oldestFirst) {
         if (kept(file)) continue;
@@ -207,13 +207,13 @@ export function usageFilesToRemove(
 
 /// Remove the segments of the instances that started longer ago than the retention, and the oldest ones while the
 /// folder is larger than its budget. Resolves with the removed segments.
-export async function cleanUpUsageFolder(folder: FileSystemDirectoryHandle, options: UsageCleanupOptions = {}): Promise<UsageFileEntry[]> {
-    const running = await runningUsageInstances();
+export async function cleanUpTelemetryFolder(folder: FileSystemDirectoryHandle, options: TelemetryCleanupOptions = {}): Promise<TelemetryFileEntry[]> {
+    const running = await runningTelemetryInstances();
     for (const instanceId of options.running ?? []) running.add(instanceId);
-    const remove = usageFilesToRemove(await listUsageFiles(folder), running, {
+    const remove = telemetryFilesToRemove(await listTelemetryFiles(folder), running, {
         now: options.now ?? Date.now(),
-        retentionDays: options.retentionDays ?? USAGE_RETENTION_DAYS,
-        budgetBytes: options.budgetBytes ?? USAGE_BUDGET_BYTES,
+        retentionDays: options.retentionDays ?? TELEMETRY_RETENTION_DAYS,
+        budgetBytes: options.budgetBytes ?? TELEMETRY_BUDGET_BYTES,
     });
     for (const file of remove) await folder.removeEntry(file.name);
     return remove;

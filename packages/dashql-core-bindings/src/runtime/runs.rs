@@ -46,10 +46,10 @@ use super::connections::Connections;
 use super::persistence::attachments_value;
 use super::queries::Statement;
 use super::results;
-use super::usage::{RunUsage, Usage};
+use super::telemetry::{RunTelemetry, Telemetry};
 use super::workbooks::Workbooks;
 use crate::host::{host_error, JsPlatform};
-use dashql_core_runtime::usage::usage_connector_name;
+use dashql_core_runtime::telemetry::telemetry_connector_name;
 use view::{
     RunOutcome, RunScriptOptions, RunWorkbookOptions, StatementError, WorkbookRunKind, WorkbookRunState,
     WorkbookRunStep, WorkbookRunView, WorkbookScriptRunEvent,
@@ -115,8 +115,8 @@ pub(crate) struct Runs {
     /// The stored results of the scripts that the runtime looks up
     stored: stored_results::StoredResults,
     destroyed: Cell<bool>,
-    /// The usage events of the instance, none without
-    usage: Option<Rc<Usage>>,
+    /// The telemetry events of the instance, none without
+    telemetry: Option<Rc<Telemetry>>,
 }
 
 /// What a workbook runs on
@@ -153,10 +153,10 @@ impl Runs {
         platform: JsPlatform,
         connections: Rc<Connections>,
         workbooks: Rc<Workbooks>,
-        usage: Option<Rc<Usage>>,
+        telemetry: Option<Rc<Telemetry>>,
     ) -> Rc<Self> {
         let runs = Rc::new(Runs {
-            usage,
+            telemetry,
             platform,
             connections: connections.clone(),
             workbooks,
@@ -380,7 +380,7 @@ impl Runs {
         workbook_id: &str,
         can_run: Option<Vec<String>>,
         listener: Option<JsValue>,
-        usage: Option<RunUsage>,
+        telemetry: Option<RunTelemetry>,
     ) -> RuntimeRunHost {
         let number = self.numbers.get() + 1;
         self.numbers.set(number);
@@ -396,13 +396,13 @@ impl Runs {
             can_run,
             listener,
             prepares,
-            usage,
+            telemetry,
         }
     }
 
-    /// The usage events of a run that begins now, none without usage
-    fn run_usage(&self, workbook_id: &str, trigger: &'static str) -> Option<RunUsage> {
-        self.usage.as_ref().map(|usage| RunUsage::begin(usage, workbook_id, trigger))
+    /// The telemetry events of a run that begins now, none without telemetry
+    fn run_telemetry(&self, workbook_id: &str, trigger: &'static str) -> Option<RunTelemetry> {
+        self.telemetry.as_ref().map(|telemetry| RunTelemetry::begin(telemetry, workbook_id, trigger))
     }
 
     /// Run the scripts of a workbook, or queue a change of inputs until the workbook is free. Resolves with how the run
@@ -493,8 +493,8 @@ impl Runs {
         } else {
             "execute_all"
         };
-        let usage = self.run_usage(workbook_id, trigger);
-        let host = self.host(&scope, workbook_id, can_run, listener, usage.clone());
+        let telemetry = self.run_telemetry(workbook_id, trigger);
+        let host = self.host(&scope, workbook_id, can_run, listener, telemetry.clone());
         let number = host.number;
         let held_inputs = inputs.clone().unwrap_or_default();
         let run_options = RunOptions {
@@ -522,8 +522,8 @@ impl Runs {
         let workbook_id = workbook_id.to_string();
         Box::pin(async move {
             let result = run.await;
-            if let Some(usage) = &usage {
-                usage.finish(&result);
+            if let Some(telemetry) = &telemetry {
+                telemetry.finish(&result);
             }
             if let Some(failure) = result.failure.as_ref().filter(|failure| failure.kind != RunFailureKind::Cancelled) {
                 runs.log(
@@ -601,8 +601,8 @@ impl Runs {
                 return refused(error.what());
             }
         }
-        let usage = self.run_usage(workbook_id, "script");
-        let host = self.host(&scope, workbook_id, None, None, usage.clone());
+        let telemetry = self.run_telemetry(workbook_id, "script");
+        let host = self.host(&scope, workbook_id, None, None, telemetry.clone());
         let number = host.number;
         let run_options = RunOptions {
             run: PlanRun::Script(file),
@@ -628,8 +628,8 @@ impl Runs {
         let workbook_id = workbook_id.to_string();
         Box::pin(async move {
             let result = run.await;
-            if let Some(usage) = &usage {
-                usage.finish(&result);
+            if let Some(telemetry) = &telemetry {
+                telemetry.finish(&result);
             }
             if let Some(failure) = &result.failure {
                 // The script shows why it can't be planned or run where it shows the error of a failed statement
@@ -1073,18 +1073,18 @@ pub(crate) struct RuntimeRunHost {
     /// Hears the events of the scripts and prepares the connections
     listener: Option<JsValue>,
     prepares: bool,
-    /// The usage events of the run, none without usage
-    usage: Option<RunUsage>,
+    /// The telemetry events of the run, none without telemetry
+    telemetry: Option<RunTelemetry>,
 }
 
 impl RuntimeRunHost {
-    /// The connector of the connection of a script, for its usage events
+    /// The connector of the connection of a script, for its telemetry events
     fn connector_of(&self, file: &str) -> Option<&'static str> {
         let workbook = self.workbook.upgrade()?;
         let connection_id = workbook.try_borrow().ok()?.script_by_file(file)?.connection().connection_id.clone();
         let registry = self.connections.registry.borrow();
         let state = registry.get(&connection_id)?.state.try_borrow().ok()?;
-        Some(usage_connector_name(state.connector_type(), is_hyper_wasm_connection(&state)))
+        Some(telemetry_connector_name(state.connector_type(), is_hyper_wasm_connection(&state)))
     }
 
     /// The name of a file of the results of the workbook by its path below the mount prefix
@@ -1305,8 +1305,8 @@ impl RunHost for RuntimeRunHost {
     }
 
     fn script_event(&self, file: &str, event: &ScriptEvent) {
-        if let Some(usage) = &self.usage {
-            usage.script_event(file, event, self.connector_of(file));
+        if let Some(telemetry) = &self.telemetry {
+            telemetry.script_event(file, event, self.connector_of(file));
         }
         // A script that a run of the workbook can't plan, or one that doesn't run since it follows a script that
         // failed, shows why where it shows the error of a failed statement

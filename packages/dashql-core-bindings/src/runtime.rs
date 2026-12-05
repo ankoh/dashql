@@ -34,7 +34,7 @@ pub(crate) mod runs;
 pub(crate) mod sessions;
 pub(crate) mod setups;
 pub(crate) mod storage;
-pub(crate) mod usage;
+pub(crate) mod telemetry;
 pub(crate) mod workbooks;
 
 use std::cell::RefCell;
@@ -237,8 +237,8 @@ pub struct Runtime {
     storage: Rc<StorageState>,
     sessions: sessions::HostSessions,
     taken: RefCell<Taken>,
-    /// The usage events of the instance, none on a platform without `usage`
-    usage: Option<Rc<usage::Usage>>,
+    /// The telemetry events of the instance, none on a platform without `telemetry`
+    telemetry: Option<Rc<telemetry::Telemetry>>,
 }
 
 /// A checked integer id of the host
@@ -848,8 +848,8 @@ impl Runtime {
             Persistence::Memory(Rc::new(persistence::MemoryFiles::new(platform.clone())))
         };
         let workbooks = Workbooks::new(platform.clone(), connections.clone(), persistence);
-        let usage = usage::Usage::new(&platform);
-        let runs = Runs::new(platform.clone(), connections.clone(), workbooks.clone(), usage.clone());
+        let telemetry = telemetry::Telemetry::new(&platform);
+        let runs = Runs::new(platform.clone(), connections.clone(), workbooks.clone(), telemetry.clone());
         let imports = imports::Imports::new(platform.clone(), connections.clone());
         let external = external::ExternalChanges::new(
             platform.clone(),
@@ -870,7 +870,7 @@ impl Runtime {
             platform,
             sessions: Default::default(),
             taken: RefCell::new(Taken::default()),
-            usage,
+            telemetry,
         })
     }
 
@@ -2286,34 +2286,34 @@ impl Runtime {
         self.workbooks.persistence.is_workbook_held(workbook_id)
     }
 
-    // The usage events of the instance, see docs/wip/usage_tracking.md
+    // The telemetry events of the instance, see docs/wip/telemetry.md
 
-    /// Begin the span of a usage event of the page, e.g. the setup of the app whose steps are events of their own.
-    /// Null on a platform without usage.
-    #[wasm_bindgen(js_name = beginUsageSpan)]
-    pub fn begin_usage_span(
+    /// Begin the span of a telemetry event of the page, e.g. the setup of the app whose steps are events of their own.
+    /// Null on a platform without telemetry.
+    #[wasm_bindgen(js_name = beginTelemetrySpan)]
+    pub fn begin_telemetry_span(
         &self,
-        input: Option<Ts<usage::UsageSpanInput>>,
-    ) -> Result<Option<Ts<usage::UsageSpanRef>>, JsError> {
-        let Some(usage) = &self.usage else { return Ok(None) };
+        input: Option<Ts<telemetry::TelemetrySpanInput>>,
+    ) -> Result<Option<Ts<telemetry::TelemetrySpanRef>>, JsError> {
+        let Some(telemetry) = &self.telemetry else { return Ok(None) };
         let input = input.as_ref().map(from_js).transpose()?.unwrap_or_default();
-        let span = usage.begin_for_page(input).map_err(|e| JsError::new(e.what()))?;
+        let span = telemetry.begin_for_page(input).map_err(|e| JsError::new(e.what()))?;
         Ok(Some(to_js(&span)?))
     }
 
-    /// Record a usage event of the page. Fails for a kind that isn't one; attributes that the kind doesn't have are
-    /// dropped. Records nothing on a platform without usage.
-    #[wasm_bindgen(js_name = recordUsage)]
-    pub fn record_usage(&self, event: Ts<usage::UsageEventInput>) -> Result<(), JsError> {
-        let Some(usage) = &self.usage else { return Ok(()) };
-        usage.record_for_page(from_js(&event)?).map_err(|e| JsError::new(e.what()))
+    /// Record a telemetry event of the page. Fails for a kind that isn't one; attributes that the kind doesn't have are
+    /// dropped. Records nothing on a platform without telemetry.
+    #[wasm_bindgen(js_name = recordTelemetry)]
+    pub fn record_telemetry(&self, event: Ts<telemetry::TelemetryEventInput>) -> Result<(), JsError> {
+        let Some(telemetry) = &self.telemetry else { return Ok(()) };
+        telemetry.record_for_page(from_js(&event)?).map_err(|e| JsError::new(e.what()))
     }
 
-    /// Append the pending usage events to the file of the instance, e.g. when the page is hidden. Resolves once the
+    /// Append the pending telemetry events to the file of the instance, e.g. when the page is hidden. Resolves once the
     /// platform appended them.
-    #[wasm_bindgen(js_name = flushUsage, unchecked_return_type = "Promise<void>")]
-    pub fn flush_usage(&self) -> Promise {
-        let flush = self.usage.as_ref().map(|usage| usage.flush());
+    #[wasm_bindgen(js_name = flushTelemetry, unchecked_return_type = "Promise<void>")]
+    pub fn flush_telemetry(&self) -> Promise {
+        let flush = self.telemetry.as_ref().map(|telemetry| telemetry.flush());
         future_to_promise(async move {
             if let Some(flush) = flush {
                 flush.await;
@@ -2322,15 +2322,15 @@ impl Runtime {
         })
     }
 
-    /// What the recorder of the usage events did, null on a platform without usage. It changes with every event and is
+    /// What the recorder of the telemetry events did, null on a platform without telemetry. It changes with every event and is
     /// no slice: a view of it reads it when it shows it.
-    #[wasm_bindgen(js_name = usageStatus)]
-    pub fn usage_status(&self) -> Result<Option<Ts<usage::UsageStatus>>, JsError> {
-        self.usage.as_ref().map(|usage| to_js(&usage.status())).transpose()
+    #[wasm_bindgen(js_name = telemetryStatus)]
+    pub fn telemetry_status(&self) -> Result<Option<Ts<telemetry::TelemetryStatus>>, JsError> {
+        self.telemetry.as_ref().map(|telemetry| to_js(&telemetry.status())).transpose()
     }
 
     /// Shut the runtime down, in this order: the runs stop, the catalog loader stops, the writes of the stored results
-    /// and the pending writes of the storage and of the usage events finish, then the imports are dropped, the setups and the queries are
+    /// and the pending writes of the storage and of the telemetry events finish, then the imports are dropped, the setups and the queries are
     /// cancelled and the computations go, their runs cancelled and their tables released with the next changes.
     /// Resolves once that is done; from then on the runtime calls the platform no more, a task that is still running
     /// fails at its next call. The host takes the last changes and frees the runtime with `free()`.
@@ -2342,7 +2342,7 @@ impl Runtime {
         }
         let cache = self.connections.executor().map(|executor| executor.flush_result_writes());
         let storage = self.workbooks.persistence.flush();
-        let usage = self.usage.as_ref().map(|usage| usage.flush());
+        let telemetry = self.telemetry.as_ref().map(|telemetry| telemetry.flush());
         let stop = Shutdown {
             platform: self.platform.clone(),
             computations: self.computations.clone(),
@@ -2355,8 +2355,8 @@ impl Runtime {
                 cache.await;
             }
             storage.await;
-            if let Some(usage) = usage {
-                usage.await;
+            if let Some(telemetry) = telemetry {
+                telemetry.await;
             }
             stop.stop();
             Ok(JsValue::UNDEFINED)

@@ -19,8 +19,8 @@ mod planner_test;
 mod query_test;
 mod salesforce_test;
 mod trino_test;
-// The usage events of an instance: the flushes, the spans, the attributes of the kinds
-mod usage_test;
+// The telemetry events of an instance: the flushes, the spans, the attributes of the kinds
+mod telemetry_test;
 // The analyses of the scripts that the editors show on a clock of the test
 mod visible_scripts_test;
 // The runs of workbooks on a fake host

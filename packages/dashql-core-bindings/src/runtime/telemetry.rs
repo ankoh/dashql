@@ -1,7 +1,7 @@
-//! The usage events of the instance on the platform of the module, see `docs/wip/usage_tracking.md`.
+//! The telemetry events of the instance on the platform of the module, see `docs/wip/telemetry.md`.
 //!
 //! The recorder of the core runtime collects the events, this service flushes them to the platform: a while after the
-//! first event since the last flush, or right away when the page asks (`flushUsage`, e.g. when it is hidden). Each
+//! first event since the last flush, or right away when the page asks (`flushTelemetry`, e.g. when it is hidden). Each
 //! flush is one append to the file of the instance, the platform keeps the appends in the order of the calls.
 
 use std::cell::{Cell, RefCell};
@@ -10,9 +10,9 @@ use std::rc::{Rc, Weak};
 
 use dashql_core::error::{Error, Result};
 use dashql_core_runtime::host::{Host, LogLevel};
-use dashql_core_runtime::usage::{
-    parse_uuid, SpanId, TraceId, UsageContext, UsageEventData, UsageOutcome, UsageRecorder, UsageSpan, Uuid,
-    USAGE_FLUSH_DELAY_MS,
+use dashql_core_runtime::telemetry::{
+    parse_uuid, SpanId, TelemetryContext, TelemetryEventData, TelemetryOutcome, TelemetryRecorder, TelemetrySpan,
+    TraceId, Uuid, TELEMETRY_FLUSH_DELAY_MS,
 };
 use dashql_core_runtime::workbook_run::{RunFailureKind, RunResult, ScriptEvent};
 use serde::{Deserialize, Serialize};
@@ -21,11 +21,11 @@ use tsify::Tsify;
 use crate::host::{string_field, JsPlatform};
 use crate::views::JsonValue;
 
-/// A span of a usage event as the page holds it, the ids as lowercase hex
+/// A span of a telemetry event as the page holds it, the ids as lowercase hex
 #[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
-pub struct UsageSpanRef {
+pub struct TelemetrySpanRef {
     pub trace_id: String,
     pub span_id: String,
     pub parent_span_id: Option<String>,
@@ -33,29 +33,29 @@ pub struct UsageSpanRef {
     pub started_at: f64,
 }
 
-/// Begin a span of a usage event: a child of a parent span, or the first span of a new trace
+/// Begin a span of a telemetry event: a child of a parent span, or the first span of a new trace
 #[derive(Clone, Debug, Default, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-pub struct UsageSpanInput {
+pub struct TelemetrySpanInput {
     #[tsify(optional)]
-    pub parent: Option<UsageSpanRef>,
+    pub parent: Option<TelemetrySpanRef>,
     /// When it began, milliseconds since the epoch, now without
     #[tsify(optional)]
     pub started_at: Option<f64>,
 }
 
-/// A usage event of the page
+/// A telemetry event of the page
 #[derive(Clone, Debug, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-pub struct UsageEventInput {
-    /// The kind, one of the kinds of the core (`usage.rs` of the core runtime)
+pub struct TelemetryEventInput {
+    /// The kind, one of the kinds of the core (`telemetry.rs` of the core runtime)
     pub kind: String,
-    /// The span that the event ends, begun with `beginUsageSpan`
+    /// The span that the event ends, begun with `beginTelemetrySpan`
     #[tsify(optional)]
-    pub span: Option<UsageSpanRef>,
+    pub span: Option<TelemetrySpanRef>,
     /// The parent of an event without a span of its own
     #[tsify(optional)]
-    pub parent: Option<UsageSpanRef>,
+    pub parent: Option<TelemetrySpanRef>,
     /// When an event without a span began, milliseconds since the epoch, now without
     #[tsify(optional)]
     pub started_at: Option<f64>,
@@ -78,7 +78,7 @@ pub struct UsageEventInput {
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
-pub struct UsageStatus {
+pub struct TelemetryStatus {
     pub client_id: String,
     pub instance_id: String,
     /// Events recorded
@@ -102,7 +102,7 @@ pub struct UsageStatus {
 
 /// The state of the service
 struct State {
-    recorder: UsageRecorder,
+    recorder: TelemetryRecorder,
     client_id: String,
     instance_id: String,
     /// Is a flush scheduled?
@@ -112,8 +112,8 @@ struct State {
     last_error: Option<String>,
 }
 
-/// The usage events of the instance
-pub(crate) struct Usage {
+/// The telemetry events of the instance
+pub(crate) struct Telemetry {
     platform: JsPlatform,
     state: RefCell<State>,
 }
@@ -135,8 +135,8 @@ fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
     Some(bytes)
 }
 
-impl UsageSpanRef {
-    fn of(span: &UsageSpan) -> Self {
+impl TelemetrySpanRef {
+    fn of(span: &TelemetrySpan) -> Self {
         Self {
             trace_id: hex(&span.trace_id),
             span_id: hex(&span.span_id),
@@ -145,30 +145,30 @@ impl UsageSpanRef {
         }
     }
 
-    fn span(&self) -> Result<UsageSpan> {
-        let invalid = || Error::invalid_argument("the span of a usage event has invalid ids");
+    fn span(&self) -> Result<TelemetrySpan> {
+        let invalid = || Error::invalid_argument("the span of a telemetry event has invalid ids");
         let trace_id: TraceId = unhex(&self.trace_id).ok_or_else(invalid)?;
         let span_id: SpanId = unhex(&self.span_id).ok_or_else(invalid)?;
         let parent_span_id = match &self.parent_span_id {
             Some(id) => Some(unhex::<8>(id).ok_or_else(invalid)?),
             None => None,
         };
-        Ok(UsageSpan { trace_id, span_id, parent_span_id, started_at: self.started_at })
+        Ok(TelemetrySpan { trace_id, span_id, parent_span_id, started_at: self.started_at })
     }
 }
 
-impl Usage {
-    /// The usage of a platform that records it, none for one without `usage` or with ids that don't read
-    pub fn new(platform: &JsPlatform) -> Option<Rc<Usage>> {
-        let usage = platform.usage()?;
-        let field = |name: &str| string_field(&usage, name).unwrap_or_default();
+impl Telemetry {
+    /// The telemetry of a platform that records it, none for one without `telemetry` or with ids that don't read
+    pub fn new(platform: &JsPlatform) -> Option<Rc<Telemetry>> {
+        let telemetry = platform.telemetry()?;
+        let field = |name: &str| string_field(&telemetry, name).unwrap_or_default();
         let client_id = field("clientId");
         let instance_id = field("instanceId");
         let (Some(client), Some(instance)) = (parse_uuid(&client_id), parse_uuid(&instance_id)) else {
-            platform.log(LogLevel::Warn, "The usage of the platform has invalid ids, recording none", &[]);
+            platform.log(LogLevel::Warn, "The telemetry of the platform has invalid ids, recording none", &[]);
             return None;
         };
-        let context = UsageContext {
+        let context = TelemetryContext {
             client_id: client,
             instance_id: instance,
             app_version: field("appVersion"),
@@ -179,10 +179,10 @@ impl Usage {
         let seed = platform.random_uuid().ok().and_then(|id| parse_uuid(&id)).unwrap_or(instance);
         let seed = u128::from_be_bytes(seed);
         let seed = (seed >> 64) as u64 ^ seed as u64;
-        Some(Rc::new(Usage {
+        Some(Rc::new(Telemetry {
             platform: platform.clone(),
             state: RefCell::new(State {
-                recorder: UsageRecorder::new(context, seed),
+                recorder: TelemetryRecorder::new(context, seed),
                 client_id,
                 instance_id,
                 armed: false,
@@ -194,39 +194,39 @@ impl Usage {
     }
 
     /// Begin a span, now or at a time in milliseconds since the epoch
-    pub fn begin(&self, parent: Option<&UsageSpan>, started_at: Option<f64>) -> UsageSpan {
+    pub fn begin(&self, parent: Option<&TelemetrySpan>, started_at: Option<f64>) -> TelemetrySpan {
         let now = started_at.unwrap_or_else(|| self.platform.now());
         self.state.borrow_mut().recorder.begin(parent, now)
     }
 
     /// Record the event of a span that ended now
-    pub fn end(self: &Rc<Self>, span: UsageSpan, kind: &str, data: UsageEventData) {
+    pub fn end(self: &Rc<Self>, span: TelemetrySpan, kind: &str, data: TelemetryEventData) {
         let now = self.platform.now();
         self.end_at(span, now, kind, data);
     }
 
-    fn end_at(self: &Rc<Self>, span: UsageSpan, ended_at: f64, kind: &str, data: UsageEventData) {
+    fn end_at(self: &Rc<Self>, span: TelemetrySpan, ended_at: f64, kind: &str, data: TelemetryEventData) {
         let recorded = self.state.borrow_mut().recorder.end(span, ended_at, kind, data);
         match recorded {
             Ok(_) => self.schedule(),
             Err(error) => {
-                self.platform.log(LogLevel::Warn, "A usage event was not recorded", &[("error", error.what())])
+                self.platform.log(LogLevel::Warn, "A telemetry event was not recorded", &[("error", error.what())])
             }
         }
     }
 
     /// Begin a span for the page
-    pub fn begin_for_page(&self, input: UsageSpanInput) -> Result<UsageSpanRef> {
-        let parent = input.parent.as_ref().map(UsageSpanRef::span).transpose()?;
-        Ok(UsageSpanRef::of(&self.begin(parent.as_ref(), input.started_at)))
+    pub fn begin_for_page(&self, input: TelemetrySpanInput) -> Result<TelemetrySpanRef> {
+        let parent = input.parent.as_ref().map(TelemetrySpanRef::span).transpose()?;
+        Ok(TelemetrySpanRef::of(&self.begin(parent.as_ref(), input.started_at)))
     }
 
     /// Record an event of the page. Fails for a kind that isn't one, an outcome that isn't one, or ids that don't read.
-    pub fn record_for_page(self: &Rc<Self>, input: UsageEventInput) -> Result<()> {
+    pub fn record_for_page(self: &Rc<Self>, input: TelemetryEventInput) -> Result<()> {
         let outcome = match input.outcome.as_deref() {
             Some(name) => Some(
-                UsageOutcome::from_name(name)
-                    .ok_or_else(|| Error::invalid_argument(format!("{name} is no outcome of a usage event")))?,
+                TelemetryOutcome::from_name(name)
+                    .ok_or_else(|| Error::invalid_argument(format!("{name} is no outcome of a telemetry event")))?,
             ),
             None => None,
         };
@@ -238,11 +238,11 @@ impl Usage {
             Some(serde_json::Value::Object(attributes)) => attributes,
             _ => serde_json::Map::new(),
         };
-        let data = UsageEventData { workbook_id, outcome, error_code: input.error_code, attributes };
+        let data = TelemetryEventData { workbook_id, outcome, error_code: input.error_code, attributes };
         let span = match (input.span, input.parent) {
             (Some(span), _) => span.span()?,
             (None, parent) => {
-                let parent = parent.as_ref().map(UsageSpanRef::span).transpose()?;
+                let parent = parent.as_ref().map(TelemetrySpanRef::span).transpose()?;
                 self.begin(parent.as_ref(), input.started_at)
             }
         };
@@ -266,12 +266,12 @@ impl Usage {
             }
             state.armed = true;
         }
-        let usage: Weak<Usage> = Rc::downgrade(self);
-        let sleep = self.platform.sleep(USAGE_FLUSH_DELAY_MS);
+        let telemetry: Weak<Telemetry> = Rc::downgrade(self);
+        let sleep = self.platform.sleep(TELEMETRY_FLUSH_DELAY_MS);
         self.platform.spawn(Box::pin(async move {
             sleep.await;
-            if let Some(usage) = usage.upgrade() {
-                usage.flush().await;
+            if let Some(telemetry) = telemetry.upgrade() {
+                telemetry.flush().await;
             }
         }));
     }
@@ -284,35 +284,35 @@ impl Usage {
             state.recorder.flush()
         };
         let append = match flushed {
-            Ok(Some(flush)) => Some(self.platform.usage_append(flush.segment, &flush.bytes)),
+            Ok(Some(flush)) => Some(self.platform.telemetry_append(flush.segment, &flush.bytes)),
             Ok(None) => None,
             Err(error) => {
                 self.failed(error.what().to_string());
                 None
             }
         };
-        let usage = self.clone();
+        let telemetry = self.clone();
         async move {
             let Some(append) = append else { return };
             match append.await {
-                Ok(_) => usage.state.borrow_mut().last_append_at = Some(usage.platform.now()),
-                Err(error) => usage.failed(error.to_string()),
+                Ok(_) => telemetry.state.borrow_mut().last_append_at = Some(telemetry.platform.now()),
+                Err(error) => telemetry.failed(error.to_string()),
             }
         }
     }
 
     fn failed(&self, error: String) {
-        self.platform.log(LogLevel::Warn, "Usage events were lost", &[("error", &error)]);
+        self.platform.log(LogLevel::Warn, "Telemetry events were lost", &[("error", &error)]);
         let mut state = self.state.borrow_mut();
         state.failed_appends += 1;
         state.last_error = Some(error);
     }
 
     /// What the recorder did
-    pub fn status(&self) -> UsageStatus {
+    pub fn status(&self) -> TelemetryStatus {
         let state = self.state.borrow();
         let statistics = state.recorder.statistics();
-        UsageStatus {
+        TelemetryStatus {
             client_id: state.client_id.clone(),
             instance_id: state.instance_id.clone(),
             recorded: statistics.recorded,
@@ -329,16 +329,16 @@ impl Usage {
     }
 }
 
-/// The usage events of a run: a `script_run` per script that ran or reused its stored result, then the `run`
+/// The telemetry events of a run: a `script_run` per script that ran or reused its stored result, then the `run`
 #[derive(Clone)]
-pub(crate) struct RunUsage {
-    usage: Rc<Usage>,
-    span: UsageSpan,
+pub(crate) struct RunTelemetry {
+    telemetry: Rc<Telemetry>,
+    span: TelemetrySpan,
     workbook_id: Option<Uuid>,
     /// What started the run: `script`, `execute_all`, `input` or `agent`
     trigger: &'static str,
     /// The spans of the scripts that started, by file
-    scripts: Rc<RefCell<HashMap<String, UsageSpan>>>,
+    scripts: Rc<RefCell<HashMap<String, TelemetrySpan>>>,
     counts: Rc<RunCounts>,
 }
 
@@ -352,7 +352,7 @@ struct RunCounts {
     not_run: Cell<u32>,
 }
 
-/// The code of a failure in a usage event, never its message
+/// The code of a failure in a telemetry event, never its message
 fn failure_code(kind: RunFailureKind) -> &'static str {
     match kind {
         RunFailureKind::Plan => "run.plan",
@@ -361,12 +361,12 @@ fn failure_code(kind: RunFailureKind) -> &'static str {
     }
 }
 
-impl RunUsage {
+impl RunTelemetry {
     /// A run that begins now
-    pub fn begin(usage: &Rc<Usage>, workbook_id: &str, trigger: &'static str) -> RunUsage {
-        RunUsage {
-            span: usage.begin(None, None),
-            usage: usage.clone(),
+    pub fn begin(telemetry: &Rc<Telemetry>, workbook_id: &str, trigger: &'static str) -> RunTelemetry {
+        RunTelemetry {
+            span: telemetry.begin(None, None),
+            telemetry: telemetry.clone(),
             workbook_id: parse_uuid(workbook_id),
             trigger,
             scripts: Default::default(),
@@ -376,10 +376,10 @@ impl RunUsage {
 
     fn data(
         &self,
-        outcome: Option<UsageOutcome>,
+        outcome: Option<TelemetryOutcome>,
         attributes: serde_json::Map<String, serde_json::Value>,
-    ) -> UsageEventData {
-        UsageEventData { workbook_id: self.workbook_id, outcome, error_code: None, attributes }
+    ) -> TelemetryEventData {
+        TelemetryEventData { workbook_id: self.workbook_id, outcome, error_code: None, attributes }
     }
 
     /// An event of a script of the run, on the connector of the script
@@ -391,7 +391,7 @@ impl RunUsage {
         let bump = |count: &Cell<u32>| count.set(count.get() + 1);
         let (outcome, error_code) = match event {
             ScriptEvent::Started => {
-                let span = self.usage.begin(Some(&self.span), None);
+                let span = self.telemetry.begin(Some(&self.span), None);
                 self.scripts.borrow_mut().insert(file.to_string(), span);
                 return;
             }
@@ -403,35 +403,35 @@ impl RunUsage {
             ScriptEvent::Cached { .. } => {
                 bump(&self.counts.cached);
                 attributes.insert("cached".into(), true.into());
-                (UsageOutcome::Ok, None)
+                (TelemetryOutcome::Ok, None)
             }
             ScriptEvent::Done { .. } => {
                 bump(&self.counts.ok);
-                (UsageOutcome::Ok, None)
+                (TelemetryOutcome::Ok, None)
             }
             ScriptEvent::Failed { failure } => {
                 bump(&self.counts.failed);
-                (UsageOutcome::Failed, Some(failure_code(failure.kind)))
+                (TelemetryOutcome::Failed, Some(failure_code(failure.kind)))
             }
             ScriptEvent::Cancelled => {
                 bump(&self.counts.cancelled);
-                (UsageOutcome::Cancelled, None)
+                (TelemetryOutcome::Cancelled, None)
             }
         };
         // A script that never started, e.g. one that reused its stored result, is an event without a duration
         let span = self.scripts.borrow_mut().remove(file);
-        let span = span.unwrap_or_else(|| self.usage.begin(Some(&self.span), None));
+        let span = span.unwrap_or_else(|| self.telemetry.begin(Some(&self.span), None));
         let mut data = self.data(Some(outcome), attributes);
         data.error_code = error_code.map(str::to_string);
-        self.usage.end(span, "script_run", data);
+        self.telemetry.end(span, "script_run", data);
     }
 
     /// The run ended
     pub fn finish(&self, result: &RunResult) {
         let (outcome, error_code) = match result.failure.as_ref().map(|failure| failure.kind) {
-            None => (UsageOutcome::Ok, None),
-            Some(RunFailureKind::Cancelled) => (UsageOutcome::Cancelled, None),
-            Some(kind) => (UsageOutcome::Failed, Some(failure_code(kind))),
+            None => (TelemetryOutcome::Ok, None),
+            Some(RunFailureKind::Cancelled) => (TelemetryOutcome::Cancelled, None),
+            Some(kind) => (TelemetryOutcome::Failed, Some(failure_code(kind))),
         };
         let counts = &self.counts;
         let mut attributes = serde_json::Map::new();
@@ -449,6 +449,6 @@ impl RunUsage {
         }
         let mut data = self.data(Some(outcome), attributes);
         data.error_code = error_code.map(str::to_string);
-        self.usage.end(self.span, "run", data);
+        self.telemetry.end(self.span, "run", data);
     }
 }

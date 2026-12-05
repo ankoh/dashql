@@ -1,11 +1,11 @@
-//! Anonymous usage events of an instance of the app, see `docs/wip/usage_tracking.md`.
+//! Anonymous telemetry events of an instance of the app, see `docs/wip/telemetry.md`.
 //!
 //! The recorder collects the events of one instance: the services of the runtime and the page record them, each as a
 //! span of a trace. A flush encodes the events since the last one as a record batch of an Arrow IPC stream, the host
-//! appends the bytes to the current segment of the instance, `usage/<instance>.<segment>.arrows`. The first flush of a
+//! appends the bytes to the current segment of the instance, `telemetry/<instance>.<segment>.arrows`. The first flush of a
 //! segment starts with the schema, so a segment is a stream without an end-of-stream marker that grows by appends. A
-//! segment that reached `USAGE_SEGMENT_BYTES` is done, the next flush starts the next one: the host can remove the
-//! segments that are done to keep the usage folder small.
+//! segment that reached `TELEMETRY_SEGMENT_BYTES` is done, the next flush starts the next one: the host can remove the
+//! segments that are done to keep the telemetry folder small.
 //!
 //! An event holds ids, kinds, counts, sizes and durations, never text of the user: every kind has a fixed list of
 //! attributes, and the recorder drops the others.
@@ -22,10 +22,10 @@ use dashql_core::error::{Error, Result};
 use serde_json::{Map, Value};
 
 /// How long the events wait for their flush after the first event since the last flush, in milliseconds
-pub const USAGE_FLUSH_DELAY_MS: f64 = 5000.0;
+pub const TELEMETRY_FLUSH_DELAY_MS: f64 = 5000.0;
 
 /// The size from which a segment is done, the next flush starts the next segment
-pub const USAGE_SEGMENT_BYTES: u64 = 1 << 20;
+pub const TELEMETRY_SEGMENT_BYTES: u64 = 1 << 20;
 
 /// A UUID as its 16 bytes
 pub type Uuid = [u8; 16];
@@ -36,7 +36,7 @@ pub type SpanId = [u8; 8];
 
 /// What every event of an instance shares
 #[derive(Clone, Debug, PartialEq)]
-pub struct UsageContext {
+pub struct TelemetryContext {
     /// The client, the same for every instance of a browser profile or a desktop app
     pub client_id: Uuid,
     /// The instance, a page load of a tab or a window of the desktop app
@@ -50,26 +50,26 @@ pub struct UsageContext {
 
 /// How an event that can fail ended
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UsageOutcome {
+pub enum TelemetryOutcome {
     Ok,
     Failed,
     Cancelled,
 }
 
-impl UsageOutcome {
+impl TelemetryOutcome {
     pub fn name(self) -> &'static str {
         match self {
-            UsageOutcome::Ok => "ok",
-            UsageOutcome::Failed => "failed",
-            UsageOutcome::Cancelled => "cancelled",
+            TelemetryOutcome::Ok => "ok",
+            TelemetryOutcome::Failed => "failed",
+            TelemetryOutcome::Cancelled => "cancelled",
         }
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
-            "ok" => Some(UsageOutcome::Ok),
-            "failed" => Some(UsageOutcome::Failed),
-            "cancelled" => Some(UsageOutcome::Cancelled),
+            "ok" => Some(TelemetryOutcome::Ok),
+            "failed" => Some(TelemetryOutcome::Failed),
+            "cancelled" => Some(TelemetryOutcome::Cancelled),
             _ => None,
         }
     }
@@ -77,7 +77,7 @@ impl UsageOutcome {
 
 /// The kinds of events, each with the attributes it may carry. A kind keeps its meaning: a change of what it measures
 /// is a new kind.
-pub const USAGE_KINDS: &[(&str, &[&str])] = &[
+pub const TELEMETRY_KINDS: &[(&str, &[&str])] = &[
     ("instance_started", &["browser", "os", "width_class", "cores", "memory_gb", "storage_version"]),
     ("setup_step", &["step"]),
     ("setup_done", &["workbooks"]),
@@ -100,7 +100,7 @@ pub const USAGE_KINDS: &[(&str, &[&str])] = &[
 ];
 
 /// The name of a connector in the attributes of an event, the embedded Hyper apart from a Hyper server
-pub fn usage_connector_name(connector: crate::connections::ConnectorType, embedded: bool) -> &'static str {
+pub fn telemetry_connector_name(connector: crate::connections::ConnectorType, embedded: bool) -> &'static str {
     use crate::connections::ConnectorType;
     match connector {
         ConnectorType::Hyper if embedded => "hyper_wasm",
@@ -112,13 +112,13 @@ pub fn usage_connector_name(connector: crate::connections::ConnectorType, embedd
 }
 
 /// The attributes that a kind may carry, None for a kind that isn't one
-pub fn usage_kind_attributes(kind: &str) -> Option<&'static [&'static str]> {
-    USAGE_KINDS.iter().find(|(name, _)| *name == kind).map(|(_, attributes)| *attributes)
+pub fn telemetry_kind_attributes(kind: &str) -> Option<&'static [&'static str]> {
+    TELEMETRY_KINDS.iter().find(|(name, _)| *name == kind).map(|(_, attributes)| *attributes)
 }
 
 /// A span that began: the trace it belongs to, its id, its parent and when it began
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UsageSpan {
+pub struct TelemetrySpan {
     pub trace_id: TraceId,
     pub span_id: SpanId,
     pub parent_span_id: Option<SpanId>,
@@ -128,10 +128,10 @@ pub struct UsageSpan {
 
 /// What an event says beyond its span
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct UsageEventData {
+pub struct TelemetryEventData {
     /// The local workbook that the event belongs to
     pub workbook_id: Option<Uuid>,
-    pub outcome: Option<UsageOutcome>,
+    pub outcome: Option<TelemetryOutcome>,
     /// Why the event failed, e.g. `connection.auth`
     pub error_code: Option<String>,
     /// The attributes of the kind
@@ -142,16 +142,16 @@ pub struct UsageEventData {
 #[derive(Clone, Debug, PartialEq)]
 struct PendingEvent {
     event_index: u32,
-    span: UsageSpan,
+    span: TelemetrySpan,
     /// Seconds
     elapsed: f64,
     kind: &'static str,
-    data: UsageEventData,
+    data: TelemetryEventData,
 }
 
 /// What the recorder did so far, for the internals of the app
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct UsageRecorderStatistics {
+pub struct TelemetryRecorderStatistics {
     /// Events recorded
     pub recorded: u32,
     /// Events that a flush encoded
@@ -199,41 +199,41 @@ impl IdGenerator {
 
 /// The events of an instance
 #[derive(Debug)]
-pub struct UsageRecorder {
-    context: UsageContext,
+pub struct TelemetryRecorder {
+    context: TelemetryContext,
     ids: IdGenerator,
     next_index: u32,
     pending: Vec<PendingEvent>,
     /// The bytes of the current segment, 0 before its first flush wrote the schema
     segment_bytes: u64,
-    statistics: UsageRecorderStatistics,
+    statistics: TelemetryRecorderStatistics,
 }
 
 /// The bytes of a flush and the segment they go to
 #[derive(Clone, Debug, PartialEq)]
-pub struct UsageFlush {
+pub struct TelemetryFlush {
     pub segment: u32,
     pub bytes: Vec<u8>,
 }
 
-impl UsageRecorder {
+impl TelemetryRecorder {
     /// A recorder of an instance, the ids of its spans come from the seed
-    pub fn new(context: UsageContext, seed: u64) -> Self {
+    pub fn new(context: TelemetryContext, seed: u64) -> Self {
         Self {
             context,
             ids: IdGenerator(seed),
             next_index: 0,
             pending: Vec::new(),
             segment_bytes: 0,
-            statistics: UsageRecorderStatistics::default(),
+            statistics: TelemetryRecorderStatistics::default(),
         }
     }
 
-    pub fn context(&self) -> &UsageContext {
+    pub fn context(&self) -> &TelemetryContext {
         &self.context
     }
 
-    pub fn statistics(&self) -> &UsageRecorderStatistics {
+    pub fn statistics(&self) -> &TelemetryRecorderStatistics {
         &self.statistics
     }
 
@@ -243,21 +243,24 @@ impl UsageRecorder {
     }
 
     /// Begin a span at a time in milliseconds since the epoch: a child of the parent, or the first span of a new trace
-    pub fn begin(&mut self, parent: Option<&UsageSpan>, now: f64) -> UsageSpan {
+    pub fn begin(&mut self, parent: Option<&TelemetrySpan>, now: f64) -> TelemetrySpan {
         let span_id = self.ids.span_id();
         match parent {
-            Some(parent) => {
-                UsageSpan { trace_id: parent.trace_id, span_id, parent_span_id: Some(parent.span_id), started_at: now }
-            }
-            None => UsageSpan { trace_id: self.ids.trace_id(), span_id, parent_span_id: None, started_at: now },
+            Some(parent) => TelemetrySpan {
+                trace_id: parent.trace_id,
+                span_id,
+                parent_span_id: Some(parent.span_id),
+                started_at: now,
+            },
+            None => TelemetrySpan { trace_id: self.ids.trace_id(), span_id, parent_span_id: None, started_at: now },
         }
     }
 
     /// Record the event of a span that ended at a time in milliseconds since the epoch. The event gets the next index,
     /// the attributes that its kind doesn't have are dropped. Fails for a kind that isn't one.
-    pub fn end(&mut self, span: UsageSpan, now: f64, kind: &str, mut data: UsageEventData) -> Result<u32> {
-        let Some((kind, allowed)) = USAGE_KINDS.iter().find(|(name, _)| *name == kind) else {
-            return Err(Error::invalid_argument(format!("{kind} is no kind of usage event")));
+    pub fn end(&mut self, span: TelemetrySpan, now: f64, kind: &str, mut data: TelemetryEventData) -> Result<u32> {
+        let Some((kind, allowed)) = TELEMETRY_KINDS.iter().find(|(name, _)| *name == kind) else {
+            return Err(Error::invalid_argument(format!("{kind} is no kind of telemetry event")));
         };
         let before = data.attributes.len();
         data.attributes.retain(|name, value| allowed.contains(&name.as_str()) && is_plain_value(value));
@@ -271,28 +274,34 @@ impl UsageRecorder {
     }
 
     /// Record an event without a duration, a span of length zero
-    pub fn record(&mut self, parent: Option<&UsageSpan>, now: f64, kind: &str, data: UsageEventData) -> Result<u32> {
+    pub fn record(
+        &mut self,
+        parent: Option<&TelemetrySpan>,
+        now: f64,
+        kind: &str,
+        data: TelemetryEventData,
+    ) -> Result<u32> {
         let span = self.begin(parent, now);
         self.end(span, now, kind, data)
     }
 
     /// The bytes to append to the current segment of the instance: the schema message at the first flush of a segment,
-    /// then a record batch of the pending events. A segment that reached `USAGE_SEGMENT_BYTES` is done, the flush starts
+    /// then a record batch of the pending events. A segment that reached `TELEMETRY_SEGMENT_BYTES` is done, the flush starts
     /// the next one. None without pending events.
-    pub fn flush(&mut self) -> Result<Option<UsageFlush>> {
+    pub fn flush(&mut self) -> Result<Option<TelemetryFlush>> {
         if self.pending.is_empty() {
             return Ok(None);
         }
         let batch = self.batch()?;
-        if self.segment_bytes >= USAGE_SEGMENT_BYTES {
+        if self.segment_bytes >= TELEMETRY_SEGMENT_BYTES {
             self.statistics.segment += 1;
             self.segment_bytes = 0;
         }
-        let schema = usage_schema();
-        let mut writer =
-            arrow_ipc::writer::StreamWriter::try_new(Vec::new(), &schema).map_err(arrow_error("the usage schema"))?;
+        let schema = telemetry_schema();
+        let mut writer = arrow_ipc::writer::StreamWriter::try_new(Vec::new(), &schema)
+            .map_err(arrow_error("the telemetry schema"))?;
         let schema_len = writer.get_ref().len();
-        writer.write(&batch).map_err(arrow_error("the usage events"))?;
+        writer.write(&batch).map_err(arrow_error("the telemetry events"))?;
         // Never finished: a stream that ends without its marker can grow by appends
         let start = if self.segment_bytes > 0 { schema_len } else { 0 };
         let bytes = writer.get_ref().get(start..).unwrap_or_default().to_vec();
@@ -301,10 +310,10 @@ impl UsageRecorder {
         self.statistics.flushed_bytes += bytes.len() as u64;
         self.statistics.flushes += 1;
         self.pending.clear();
-        Ok(Some(UsageFlush { segment: self.statistics.segment, bytes }))
+        Ok(Some(TelemetryFlush { segment: self.statistics.segment, bytes }))
     }
 
-    /// The pending events as a record batch of the usage schema
+    /// The pending events as a record batch of the telemetry schema
     fn batch(&self) -> Result<RecordBatch> {
         let n = self.pending.len();
         let mut client_id = FixedSizeBinaryBuilder::with_capacity(n, 16);
@@ -323,7 +332,7 @@ impl UsageRecorder {
         let mut outcome = StringBuilder::new();
         let mut error_code = StringBuilder::new();
         let mut attributes = StringBuilder::new();
-        let error = arrow_error("a usage event");
+        let error = arrow_error("a telemetry event");
         for event in &self.pending {
             client_id.append_value(self.context.client_id).map_err(&error)?;
             instance_id.append_value(self.context.instance_id).map_err(&error)?;
@@ -344,7 +353,7 @@ impl UsageRecorder {
                 Some(id) => workbook_id.append_value(id).map_err(&error)?,
                 None => workbook_id.append_null(),
             }
-            outcome.append_option(event.data.outcome.map(UsageOutcome::name));
+            outcome.append_option(event.data.outcome.map(TelemetryOutcome::name));
             error_code.append_option(event.data.error_code.as_deref());
             if event.data.attributes.is_empty() {
                 attributes.append_null();
@@ -370,7 +379,7 @@ impl UsageRecorder {
             Arc::new(error_code.finish()),
             Arc::new(attributes.finish()),
         ];
-        RecordBatch::try_new(usage_schema(), columns).map_err(error)
+        RecordBatch::try_new(telemetry_schema(), columns).map_err(error)
     }
 }
 
@@ -391,8 +400,8 @@ fn extension_field(name: &str, data_type: DataType, nullable: bool, extension: &
     ]))
 }
 
-/// The schema of the usage events, the columns of the cloud table without `uploaded_at`
-pub fn usage_schema() -> SchemaRef {
+/// The schema of the telemetry events, the columns of the cloud table without `uploaded_at`
+pub fn telemetry_schema() -> SchemaRef {
     let uuid =
         |name: &str, nullable: bool| extension_field(name, DataType::FixedSizeBinary(16), nullable, "arrow.uuid");
     Arc::new(Schema::new(vec![
@@ -415,27 +424,27 @@ pub fn usage_schema() -> SchemaRef {
     ]))
 }
 
-/// The record batches of a usage file. A file whose last append stopped halfway ends with a message that doesn't
+/// The record batches of a telemetry file. A file whose last append stopped halfway ends with a message that doesn't
 /// read: the batches before it count, the rest is ignored.
 #[derive(Debug, Default)]
-pub struct UsageFile {
+pub struct TelemetryFile {
     pub batches: Vec<RecordBatch>,
     /// Whether the file ended with a message that didn't read
     pub torn: bool,
 }
 
-impl UsageFile {
+impl TelemetryFile {
     pub fn events(&self) -> usize {
         self.batches.iter().map(RecordBatch::num_rows).sum()
     }
 }
 
-/// Read the batches of a usage file
-pub fn read_usage_file(bytes: &[u8]) -> UsageFile {
+/// Read the batches of a telemetry file
+pub fn read_telemetry_file(bytes: &[u8]) -> TelemetryFile {
     let Ok(reader) = arrow_ipc::reader::StreamReader::try_new(Cursor::new(bytes), None) else {
-        return UsageFile { batches: Vec::new(), torn: !bytes.is_empty() };
+        return TelemetryFile { batches: Vec::new(), torn: !bytes.is_empty() };
     };
-    let mut file = UsageFile::default();
+    let mut file = TelemetryFile::default();
     for batch in reader {
         match batch {
             Ok(batch) => file.batches.push(batch),

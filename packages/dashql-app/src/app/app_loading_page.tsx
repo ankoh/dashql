@@ -8,7 +8,7 @@ import { getStatusFromProgressCounter, IndicatorStatus } from '@akohn/dashql-rea
 import { useDashQLCoreSetup } from '../host/core_provider.js';
 import { useStorageMigrationStatus } from '../storage/storage_provider.js';
 import { AppSetupPage } from './app_setup_page.js';
-import { noteAppSetupStatus } from '../usage/app_usage.js';
+import { noteAppSetupStatus } from '../telemetry/app_telemetry.js';
 
 interface Props {
     pauseAfterSetup: boolean;
@@ -53,7 +53,7 @@ export const AppLoadingPage: React.FC<Props> = (props: Props) => {
         discoverWorkbooks: getStatusFromProgressCounter(props.progress?.restoreConnections),
         loadWorkbookScripts: getStatusFromProgressCounter(props.progress?.restoreWorkbookScripts),
     };
-    // The usage events of the setup take the times the steps start and end, a render that changes nothing notes nothing
+    // The telemetry events of the setup take the times the steps start and end, a render that changes nothing notes nothing
     React.useEffect(() => noteAppSetupStatus(status));
 
     return (

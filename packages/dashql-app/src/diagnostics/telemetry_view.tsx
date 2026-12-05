@@ -1,5 +1,5 @@
-// The usage events of the app in the internals overlay, see docs/wip/usage_tracking.md: what this instance recorded,
-// the segments of the instances in the usage folder and the events of a segment
+// The telemetry events of the app in the internals overlay, see docs/wip/telemetry.md: what this instance recorded,
+// the segments of the instances in the telemetry folder and the events of a segment
 import * as React from 'react';
 import * as arrow from 'apache-arrow';
 import type * as core from '@akohn/dashql';
@@ -8,15 +8,15 @@ import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button
 import { GraphIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { formatBytes, formatMilliseconds } from '@akohn/dashql-react/format/format';
 import { useRuntime } from '@akohn/dashql-react/hooks';
-import { listUsageFiles, readUsageFile, usageFolder, type UsageFileEntry } from '@akohn/dashql/platform/usage/usage_folder';
+import { listTelemetryFiles, readTelemetryFile, telemetryFolder, type TelemetryFileEntry } from '@akohn/dashql/platform/telemetry/telemetry_folder';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
-import * as styles from './usage_view.module.css';
+import * as styles from './telemetry_view.module.css';
 
 /// How often the tab reads the status of the recorder while it shows it
-export const USAGE_STATUS_POLL_MS = 1000;
+export const TELEMETRY_STATUS_POLL_MS = 1000;
 
-/// An event of a usage file as the tab shows it
-export interface UsageEventRow {
+/// An event of a telemetry file as the tab shows it
+export interface TelemetryEventRow {
     index: number;
     /// When it began, milliseconds since the epoch
     timestamp: number;
@@ -33,10 +33,10 @@ export interface UsageEventRow {
 }
 
 /// The events of a segment
-export interface UsageFileEvents {
+export interface TelemetryFileEvents {
     /// The name of the segment
     name: string;
-    events: UsageEventRow[];
+    events: TelemetryEventRow[];
     /// Did the file end with an append that stopped halfway?
     torn: boolean;
 }
@@ -51,8 +51,8 @@ function uuid(bytes: Uint8Array | null): string | null {
 }
 
 /// The events of the bytes of a segment, the batches up to an append that stopped halfway
-export function readUsageEvents(name: string, bytes: Uint8Array): UsageFileEvents {
-    const events: UsageEventRow[] = [];
+export function readTelemetryEvents(name: string, bytes: Uint8Array): TelemetryFileEvents {
+    const events: TelemetryEventRow[] = [];
     let torn = false;
     try {
         for (const batch of arrow.RecordBatchReader.from(bytes)) {
@@ -82,13 +82,13 @@ function formatTime(ms: number | null): string {
     return ms == null ? '' : new Date(ms).toLocaleString();
 }
 
-interface UsageViewProps {
-    /// What the recorder of this instance did, null without usage
-    status: core.UsageStatus | null;
-    /// The segments of the usage folder, the latest instance and segment first
-    files: UsageFileEntry[];
+interface TelemetryViewProps {
+    /// What the recorder of this instance did, null without telemetry
+    status: core.TelemetryStatus | null;
+    /// The segments of the telemetry folder, the latest instance and segment first
+    files: TelemetryFileEntry[];
     /// The events of the chosen segment
-    events: UsageFileEvents | null;
+    events: TelemetryFileEvents | null;
     /// Why the folder or a segment didn't read
     error: string | null;
     /// Choose a segment by its name
@@ -96,15 +96,15 @@ interface UsageViewProps {
     onClose: () => void;
 }
 
-/// The status of the recorder, the segments of the usage folder and the events of a segment
-export function UsageView(props: UsageViewProps) {
+/// The status of the recorder, the segments of the telemetry folder and the events of a segment
+export function TelemetryView(props: TelemetryViewProps) {
     const { status, files, events } = props;
     return (
         <div className={styles.overlay}>
             <div className={styles.header_container}>
                 <div className={styles.header_left_container}>
                     <GraphIcon size={16} />
-                    <div className={styles.title}>Usage</div>
+                    <div className={styles.title}>Telemetry</div>
                 </div>
                 <div className={styles.header_right_container}>
                     <IconButton variant={ButtonVariant.Invisible} aria-label="close-overlay" onClick={props.onClose}>
@@ -114,9 +114,9 @@ export function UsageView(props: UsageViewProps) {
             </div>
             <div className={styles.body}>
                 {status == null ? (
-                    <div className={styles.note}>This instance records no usage.</div>
+                    <div className={styles.note}>This instance records no telemetry.</div>
                 ) : (
-                    <dl className={styles.status} aria-label="Usage status">
+                    <dl className={styles.status} aria-label="Telemetry status">
                         <dt>Client</dt><dd>{status.clientId}</dd>
                         <dt>Instance</dt><dd>{status.instanceId}</dd>
                         <dt>Events</dt><dd>{status.recorded} recorded, {status.pending} pending, {status.flushed} written</dd>
@@ -128,7 +128,7 @@ export function UsageView(props: UsageViewProps) {
                 )}
                 {props.error != null && <div className={styles.error}>{props.error}</div>}
                 <div className={styles.section_title}>Instances</div>
-                <table className={styles.table} aria-label="Usage files">
+                <table className={styles.table} aria-label="Telemetry files">
                     <thead>
                         <tr><th>Instance</th><th>Segment</th><th>Started</th><th>Size</th></tr>
                     </thead>
@@ -154,7 +154,7 @@ export function UsageView(props: UsageViewProps) {
                         <div className={styles.section_title}>
                             Events of {events.name}{events.torn ? ', the last append stopped halfway' : ''}
                         </div>
-                        <table className={styles.table} aria-label="Usage events">
+                        <table className={styles.table} aria-label="Telemetry events">
                             <thead>
                                 <tr><th>#</th><th>Began</th><th>Kind</th><th>Elapsed</th><th>Outcome</th><th>Span</th><th>Parent</th><th>Attributes</th></tr>
                             </thead>
@@ -180,18 +180,18 @@ export function UsageView(props: UsageViewProps) {
     );
 }
 
-/// The usage tab of the internals overlay over the runtime and the usage folder
-export function UsageTab(props: { onClose: () => void }) {
+/// The telemetry tab of the internals overlay over the runtime and the telemetry folder
+export function TelemetryTab(props: { onClose: () => void }) {
     const runtime = useRuntime();
-    const [status, setStatus] = React.useState<core.UsageStatus | null>(() => runtime.usage.status());
-    const [files, setFiles] = React.useState<UsageFileEntry[]>([]);
+    const [status, setStatus] = React.useState<core.TelemetryStatus | null>(() => runtime.telemetry.status());
+    const [files, setFiles] = React.useState<TelemetryFileEntry[]>([]);
     const [selected, setSelected] = React.useState<string | null>(null);
-    const [events, setEvents] = React.useState<UsageFileEvents | null>(null);
+    const [events, setEvents] = React.useState<TelemetryFileEvents | null>(null);
     const [error, setError] = React.useState<string | null>(null);
 
     // The status changes with every event, the tab reads it while it shows
     React.useEffect(() => {
-        const timer = setInterval(() => setStatus(runtime.usage.status()), USAGE_STATUS_POLL_MS);
+        const timer = setInterval(() => setStatus(runtime.telemetry.status()), TELEMETRY_STATUS_POLL_MS);
         return () => clearInterval(timer);
     }, [runtime]);
 
@@ -203,13 +203,13 @@ export function UsageTab(props: { onClose: () => void }) {
         let live = true;
         const read = async () => {
             try {
-                const folder = await usageFolder();
-                const listed = await listUsageFiles(folder);
+                const folder = await telemetryFolder();
+                const listed = await listTelemetryFiles(folder);
                 const name = (selected != null && listed.some(file => file.name === selected) ? selected : null)
                     ?? listed.find(file => file.instanceId === instanceId)?.name
                     ?? listed[0]?.name
                     ?? null;
-                const read = name != null ? readUsageEvents(name, await readUsageFile(folder, name)) : null;
+                const read = name != null ? readTelemetryEvents(name, await readTelemetryFile(folder, name)) : null;
                 if (!live) return;
                 setFiles(listed);
                 setEvents(read);
@@ -222,5 +222,5 @@ export function UsageTab(props: { onClose: () => void }) {
         return () => { live = false; };
     }, [written, instanceId, selected]);
 
-    return <UsageView status={status} files={files} events={events} error={error} select={setSelected} onClose={props.onClose} />;
+    return <TelemetryView status={status} files={files} events={events} error={error} select={setSelected} onClose={props.onClose} />;
 }

@@ -1,10 +1,10 @@
-# Usage Tracking
+# Telemetry
 
-Status: local recording built, the upload to the clouds not yet. DashQL records anonymous usage events in the OPFS of
+Status: local recording built, the upload to the clouds not yet. DashQL records anonymous telemetry events in the OPFS of
 the app and will upload them to the clouds that it connects to. A client learns from the cloud which of its events the
 cloud lacks and sends only those. The upload runs in the background, and a tab of the internals shows how far it got.
 This doc collects the decisions and what is still open. [monitoring.md](monitoring.md) weighs heartbeats to Cloudflare
-for the web app. Usage tracking needs no server of ours: the events go to the clouds of the user
+for the web app. Telemetry needs no server of ours: the events go to the clouds of the user
 ([cloud.md](../design/cloud.md)), next to the published workbooks.
 
 ## What we want to know
@@ -37,10 +37,10 @@ reviewed against this list, not a free-form field that a caller fills.
 ## Ids
 
 - **The client.** A UUID that stays with the OPFS of the origin: every tab and every launch of the app on one browser
-  profile, or of one desktop app, shares it. It is created once, a v4 UUID, and kept in `usage/client.json`. It is not
-  in the manifest: "Clear all data" keeps it unless the user asks to forget the usage too (Open).
+  profile, or of one desktop app, shares it. It is created once, a v4 UUID, and kept in `telemetry/client.json`. It is not
+  in the manifest: "Clear all data" keeps it unless the user asks to forget the telemetry too (Open).
 - **The instance.** A UUIDv7 per instance, i.e. per page load of a tab and per window of the desktop app. v7 starts with
-  the milliseconds of its creation, so the ids of a client sort by time and the files of the usage folder list in the
+  the milliseconds of its creation, so the ids of a client sort by time and the files of the telemetry folder list in the
   order of the instances. The instance folder of the embedded Hyper (`instances/<uuid>/`, a v4 from
   `crypto.randomUUID()` in `hyperdb_opfs_instance.ts`) has an id of its own for now; one id for both is open.
 - **The index.** Every event of an instance carries `event_index`, counting from 0 without gaps in the order the rows
@@ -50,7 +50,7 @@ reviewed against this list, not a free-form field that a caller fills.
 - **Traces and spans.** Every event is a span of a trace, with the ids of the W3C trace context (see Spans).
 
 `crypto.randomUUID()` gives only v4. A v7 is 48 bits of `Date.now()`, the version and variant bits and 74 random bits
-of `crypto.getRandomValues`: `uuidv7` of `platform/usage/usage_folder.ts`, no package. The page creates it before the
+of `crypto.getRandomValues`: `uuidv7` of `platform/telemetry/telemetry_folder.ts`, no package. The page creates it before the
 runtime, which takes the ids with its platform. The client id needs no order and stays a v4.
 
 ## Events
@@ -120,7 +120,7 @@ A first list of kinds:
 | `catalog_refresh` | the refresh | `connector`, `tables`, `columns` |
 | `view_shown` | | `view` (`feed`, `dashboard`, `dataflow`, `cloud_overview`, `internals`, …) |
 | `agent_question` | until the answer | `tool_calls` (a count, never the question) |
-| `usage_synced` | the sync | `events`, `statements`, the cloud as an ordinal |
+| `telemetry_synced` | the sync | `events`, `statements`, the cloud as an ordinal |
 
 `outcome` is set for every event that can fail, `error_code` for every one that failed. A count or a size is named for
 what it counts, also when two kinds count the same thing: `scripts` of a `run` and of `workbook_opened`, never a generic
@@ -132,7 +132,7 @@ The `script_run` events of a run name the span of its `run` event as their `pare
 
 `workbook_id` is the id of the local workbook, the one that the storage of the app keeps. It stays the same for the life
 of the workbook, whichever clouds it goes to. In the tables of a cloud `workbook_id` means a published workbook, which
-has an id of its own; the two never match, so a join of the usage with `dashql.workbooks` by `workbook_id` finds
+has an id of its own; the two never match, so a join of the telemetry with `dashql.workbooks` by `workbook_id` finds
 nothing rather than something wrong.
 
 A workbook may be published to several clouds, each with its own id, and every cloud receives all events. So no row
@@ -145,17 +145,17 @@ that are in its tables, the ids of other clouds are in none of them:
 WITH links AS (
     SELECT DISTINCT u.client_id, u.workbook_id,
            (u.attributes->>'cloud_workbook_id')::uuid AS cloud_workbook_id
-    FROM dashql.usage_events u
+    FROM dashql.telemetry_events u
     WHERE u.attributes->>'cloud_workbook_id' IS NOT NULL
       AND (u.attributes->>'cloud_workbook_id')::uuid IN (SELECT workbook_id FROM dashql.workbooks)
 )
 SELECT l.cloud_workbook_id, count(*) AS runs
-FROM dashql.usage_events u JOIN links l USING (client_id, workbook_id)
+FROM dashql.telemetry_events u JOIN links l USING (client_id, workbook_id)
 WHERE u.kind = 'run'
 GROUP BY 1
 ```
 
-A view `usage_workbook_links` may keep the links for the queries of the usage.
+A view `telemetry_workbook_links` may keep the links for the queries of the telemetry.
 
 A kind keeps its meaning: what its duration spans and what its attributes say. A change of the meaning is a
 new kind (`script_run_2`), never a silent change of the old one, so a query over many app versions doesn't mix them.
@@ -165,25 +165,25 @@ Where they come from:
 
 - **The core.** Runs, scripts, workbooks, imports, exports and catalog refreshes are the state of the runtime
   ([core_first.md](../agents/core_first.md)): the runtime records their events where it reports them. The recorder
-  (`usage.rs` of the core runtime: the kinds, the spans, the encoding) lives in the runtime of the bindings
-  (`runtime/usage.rs`), which flushes it to the platform. The runs record a `run` with a `script_run` per script that
-  ran or reused its stored result, from the events of the scripts of the run (`RunUsage`, `script_event` of the host
+  (`telemetry.rs` of the core runtime: the kinds, the spans, the encoding) lives in the runtime of the bindings
+  (`runtime/telemetry.rs`), which flushes it to the platform. The runs record a `run` with a `script_run` per script that
+  ran or reused its stored result, from the events of the scripts of the run (`RunTelemetry`, `script_event` of the host
   of a run in `runtime/runs.rs`); a script that never started is an event without a duration. The other kinds of the
   core are not recorded yet.
 - **The host.** What only the page knows, the setup steps before the core exists, visibility, the width class and the
-  views, goes to the recorder through the commands of the runtime (`runtime.usage.record` and `beginSpan`, the methods
-  `recordUsage` and `beginUsageSpan` of the module) with a kind and attributes of the fixed list. The core refuses a
+  views, goes to the recorder through the commands of the runtime (`runtime.telemetry.record` and `beginSpan`, the methods
+  `recordTelemetry` and `beginTelemetrySpan` of the module) with a kind and attributes of the fixed list. The core refuses a
   kind that isn't one, the facade logs it, and drops the attributes that the kind doesn't have and any value that is no
   string, number or boolean. The app records `instance_started` when its runtime starts, `visible` whenever the page
   is hidden, and the setup once it opened a workbook: the loading page notes when its steps start and end
-  (`noteAppSetupStatus` of `usage/app_usage.tsx`), and `recordAppSetup` records a `setup_done` from the start of the
+  (`noteAppSetupStatus` of `telemetry/app_telemetry.tsx`), and `recordAppSetup` records a `setup_done` from the start of the
   navigation with a `setup_step` per step as its children. `view_shown` is not recorded yet.
 
-## The usage folder
+## The telemetry folder
 
 ```
 <OPFS root>
-└── usage/
+└── telemetry/
     ├── client.json                  { "clientId": "<uuid>" }
     ├── <instance>.<segment>.arrows  the events of an instance, segments of 1 MiB, each an Arrow IPC stream
     └── sync.json                    what the clouds hold, see Sync (not yet)
@@ -191,11 +191,11 @@ Where they come from:
 
 - **Segments of an instance, one writer per segment.** Only the instance writes its segments, so tabs never share a
   file and no lock guards the appends. The appends of an instance land in the order of their calls
-  (`createRuntimeUsage` of `platform/usage/usage_folder.ts` chains them). A segment that reached 1 MiB
-  (`USAGE_SEGMENT_BYTES` of the core) is done: the next flush starts the next segment with the schema, `event_index`
+  (`createRuntimeTelemetry` of `platform/telemetry/telemetry_folder.ts` chains them). A segment that reached 1 MiB
+  (`TELEMETRY_SEGMENT_BYTES` of the core) is done: the next flush starts the next segment with the schema, `event_index`
   goes on across them. A file without a segment in its name, `<instance>.arrows` of the first version, is segment 0.
-- **The provider.** `AppUsageProvider` of the app reads the client id (`readUsageClientId`) and creates the id of the
-  instance once per page load; the runtime waits for it. A folder that can't be read leaves the app without usage. A
+- **The provider.** `AppTelemetryProvider` of the app reads the client id (`readTelemetryClientId`) and creates the id of the
+  instance once per page load; the runtime waits for it. A folder that can't be read leaves the app without telemetry. A
   test that renders the runtime without the provider records nothing.
 - **The format.** An Arrow IPC stream (`.arrows`, the media type `application/vnd.apache.arrow.stream`): the schema
   message, then record batches, each an encapsulated message (`0xFFFFFFFF`, the length of the metadata, the FlatBuffer,
@@ -207,18 +207,18 @@ Where they come from:
   changes it. A newer app adds columns at the end and reads older files by the names of their columns, a missing
   column reads as null.
 - **Debounced appends.** The recorder buffers events and flushes them as one batch 5 s after the first event since the
-  last flush (`USAGE_FLUSH_DELAY_MS`), and right away when the page is hidden, when the desktop app closes a window and
-  when the runtime shuts down (`runtime.usage.flush()`). `pagehide` gets no time for an append, the events after the
+  last flush (`TELEMETRY_FLUSH_DELAY_MS`), and right away when the page is hidden, when the desktop app closes a window and
+  when the runtime shuts down (`runtime.telemetry.flush()`). `pagehide` gets no time for an append, the events after the
   last flush of a closed tab are lost; hiding the page flushes first in most cases. An append that fails loses its
   events, the status counts it.
 - **Torn appends.** A write that stopped halfway leaves a partial message at the end. Readers take the batches up to
   the first message that doesn't read, the rest of the file is ignored. Only a file whose instance ended can have a
   torn end, nobody appends to it again.
-- **Retention and budget.** The folder keeps below 16 MiB (`USAGE_BUDGET_BYTES`) and 90 days
-  (`cleanUpUsageFolder`, `usageFilesToRemove`): the segments of instances that started more than 90 days ago go, by
+- **Retention and budget.** The folder keeps below 16 MiB (`TELEMETRY_BUDGET_BYTES`) and 90 days
+  (`cleanUpTelemetryFolder`, `telemetryFilesToRemove`): the segments of instances that started more than 90 days ago go, by
   the time of their UUIDv7, then the oldest segments, by instance and segment, until the rest fits. The segment that a
-  running instance appends to stays: an instance holds the Web Lock `dashql-usage-<instance>` while its page lives
-  (`holdUsageLock`), and the latest segment of an instance whose lock is held is never removed. The cleanup runs when
+  running instance appends to stays: an instance holds the Web Lock `dashql-telemetry-<instance>` while its page lives
+  (`holdTelemetryLock`), and the latest segment of an instance whose lock is held is never removed. The cleanup runs when
   an instance starts and whenever it starts a new segment, so a window that stays open for weeks keeps the folder
   small too. With the sync it will also remove the segments that every cloud known to `sync.json` holds completely. An
   event is some 150 bytes, a segment some 7000 events.
@@ -253,7 +253,7 @@ the internals tab, which shows the events of a file.
 The fourth migration of the cloud store (`CLOUD_MIGRATIONS` of `cloud/cloud_store_schema.ts`) adds one table:
 
 ```
-dashql.dashql.usage_events
+dashql.dashql.telemetry_events
 ```
 
 | Column | Type | |
@@ -291,7 +291,7 @@ dashql.dashql.usage_events
 - **Duplicates.** An `INSERT` whose answer got lost may have landed, the next sync sends its events again. Queries count
   `DISTINCT (instance_id, event_index)`, or a cleanup of the cloud setup removes duplicates. No unique key: Hyper has
   none to enforce it.
-- **Readers.** A cloud is the place to read usage: a workbook of queries over `usage_events` is the dashboard, published
+- **Readers.** A cloud is the place to read telemetry: a workbook of queries over `telemetry_events` is the dashboard, published
   to the cloud like any workbook.
 
 ## Sync
@@ -299,10 +299,10 @@ dashql.dashql.usage_events
 Whenever a cloud comes online and its tables are current (`CloudStateProvider`), and every 10 minutes while it stays
 online, the sync of that cloud runs in the background:
 
-1. **Ask the cloud.** `SELECT instance_id::text, max(event_index) FROM dashql.usage_events WHERE client_id = $client
+1. **Ask the cloud.** `SELECT instance_id::text, max(event_index) FROM dashql.telemetry_events WHERE client_id = $client
    GROUP BY instance_id`: what the cloud holds of this client, one row per instance. A cloud without the table (the
    tables are older than the fourth migration) is skipped, the installer offers the update as for any migration.
-2. **Compare.** For every file of the usage folder, the events after the `max(event_index)` of its instance are missing,
+2. **Compare.** For every file of the telemetry folder, the events after the `max(event_index)` of its instance are missing,
    all of them for an instance that the cloud doesn't list. The events of the running instance count up to its last
    flush.
 3. **Upload.** The missing events, in the order of their instance and index, as `INSERT INTO ... SELECT CAST(...) FROM
@@ -313,7 +313,7 @@ online, the sync of that cloud runs in the background:
    that the upload reached, and when the sync ran. It only saves work: step 1 is the truth, a lost `sync.json` costs a
    full comparison, not a duplicate.
 
-- **One tab syncs.** The sync of a cloud holds the Web Lock `dashql-usage-sync-<connection-id>`, a tab that doesn't get
+- **One tab syncs.** The sync of a cloud holds the Web Lock `dashql-telemetry-sync-<connection-id>`, a tab that doesn't get
   it skips the round.
 - **All clouds.** Every cloud with the table gets the events of the client, each compared on its own.
 - **The cost.** Step 1 is a scan of the client's rows: a client of years has some 10⁵–10⁶ events, `max` over them is
@@ -322,17 +322,17 @@ online, the sync of that cloud runs in the background:
   hands it) and the answer of step 1 and returns the statements. The page runs them through the query executor like
   every statement of the store, so they show in the queries viewer. Today the store is TypeScript of the app
   (`cloud/`); the sync starts next to it and moves into the core with it.
-- **Turning it off.** `usageTracking` of the app settings, on by default (not built yet): off stops recording and
-  syncing, the folder stays until it ages out. A cloud can refuse usage by not having the table: the installer offers
+- **Turning it off.** `telemetry` of the app settings, on by default (not built yet): off stops recording and
+  syncing, the folder stays until it ages out. A cloud can refuse telemetry by not having the table: the installer offers
   the fourth migration as optional (Open).
 
 ## The internals tab
 
-A tab Usage in the internals overlay (`diagnostics/usage_view.tsx`):
+A tab Telemetry in the internals overlay (`diagnostics/telemetry_view.tsx`):
 
 - The client id, the id of this instance, the events recorded, pending and written, the bytes and appends, the time of
-  the last append, dropped attributes and failed appends (`runtime.usage.status()`, read every second while shown).
-- The instances of the usage folder: id, start, size; a click shows the events of one.
+  the last append, dropped attributes and failed appends (`runtime.telemetry.status()`, read every second while shown).
+- The instances of the telemetry folder: id, start, size; a click shows the events of one.
 - The events of the chosen instance as a table, read from its file with `apache-arrow` up to an append that stopped
   halfway: what is recorded is visible to the user.
 - Later, per cloud: whether it has the table, when it last synced, the state of the running sync (asking, uploading
@@ -362,25 +362,25 @@ on a detail.
 ## Plan
 
 1. Done: the recorder in the core, the schema, the kinds, the spans, the encoding of flushes, the reader of torn files
-   (`tests/usage_test.rs` of the core runtime).
-2. Done: the usage folder in `@akohn/dashql`, the client id, the appends, the retention (`usage_folder.test.ts`,
-   `runtime_usage.test.ts`).
+   (`tests/telemetry_test.rs` of the core runtime).
+2. Done: the telemetry folder in `@akohn/dashql`, the client id, the appends, the retention (`telemetry_folder.test.ts`,
+   `runtime_telemetry.test.ts`).
 3. Partly done: the runs and scripts of the core, the instance, the setup and visibility of the page. Open: workbooks,
    imports, exports, catalogs, logins, views, agent questions, and the rows and bytes of a `script_run`.
-4. Done: the internals tab with the local files (`usage_view.test.tsx`).
+4. Done: the internals tab with the local files (`telemetry_view.test.tsx`).
 5. The fourth cloud migration, the sync, its state in the internals tab. Tests against the embedded Hyper like
    `cloud_store.test.ts`.
-6. A workbook of usage queries, published to the local cloud in the examples.
+6. A workbook of telemetry queries, published to the local cloud in the examples.
 
 ## Open
 
-- **Clear all data.** Whether it removes `usage/` and the client id with the rest, or keeps the client so its history
+- **Clear all data.** Whether it removes `telemetry/` and the client id with the rest, or keeps the client so its history
   in the clouds goes on. Leaning: remove both, a user who clears the data starts fresh.
 - **Consent.** A line in the privacy notice. Whether recording is on by default in the web app and the desktop app, and
   whether the first cloud that has the table asks before the first upload.
-- **Whose cloud.** A cloud of a company receives the usage of personal workbooks of the same browser profile. The
+- **Whose cloud.** A cloud of a company receives the telemetry of personal workbooks of the same browser profile. The
   events hold no names, but the counts and times are still the user's. Opt-in per cloud may be the cleaner rule.
-- **Optional migration.** The store's migrations run in order and all of them; a cloud that wants no usage table needs
+- **Optional migration.** The store's migrations run in order and all of them; a cloud that wants no telemetry table needs
   either an optional migration, the first of its kind, or the table outside `CLOUD_MIGRATIONS`, created on request.
 - **Span ids in Hyper.** Whether `bytea` reads back as Arrow from Hyper, or the ids are better kept as lowercase hex
   `text` like the UUIDs.

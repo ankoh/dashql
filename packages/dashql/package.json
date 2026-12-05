@@ -222,10 +222,10 @@
       "types": "./dist/platform/oauth_types.d.ts",
       "import": "./dist/platform/oauth_types.js"
     },
-    "./platform/usage/usage_folder": {
-      "@akohn/source": "./src/platform/usage/usage_folder.ts",
-      "types": "./dist/platform/usage/usage_folder.d.ts",
-      "import": "./dist/platform/usage/usage_folder.js"
+    "./platform/telemetry/telemetry_folder": {
+      "@akohn/source": "./src/platform/telemetry/telemetry_folder.ts",
+      "types": "./dist/platform/telemetry/telemetry_folder.d.ts",
+      "import": "./dist/platform/telemetry/telemetry_folder.js"
     },
     "./platform/opfs_root": {
       "@akohn/source": "./src/platform/opfs_root.ts",

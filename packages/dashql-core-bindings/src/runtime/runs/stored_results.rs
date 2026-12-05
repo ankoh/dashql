@@ -262,8 +262,8 @@ impl Runs {
             "Showing a workbook, running it on the embedded Hyper",
             &[("workbookId", workbook_id), ("online", &embedded.join(", "))],
         );
-        let usage = self.run_usage(workbook_id, "open");
-        let host = self.host(&scope, workbook_id, Some(embedded.clone()), None, usage.clone());
+        let telemetry = self.run_telemetry(workbook_id, "open");
+        let host = self.host(&scope, workbook_id, Some(embedded.clone()), None, telemetry.clone());
         let number = host.number;
         let options = RunOptions {
             run: PlanRun::Workbook,
@@ -289,8 +289,8 @@ impl Runs {
         let workbook_id = workbook_id.to_string();
         self.platform.spawn(Box::pin(async move {
             let result = run.await;
-            if let Some(usage) = &usage {
-                usage.finish(&result);
+            if let Some(telemetry) = &telemetry {
+                telemetry.finish(&result);
             }
             if let Some(failure) = &result.failure {
                 runs.log(
