@@ -571,6 +571,49 @@ type NativeScript = glue.Script;
 type NativeCatalog = glue.Catalog;
 type NativeQueryProfile = glue.QueryProfile;
 
+/// The natives of the text of a script, a script and the sessions of a script: their calls of the formatter and the
+/// compiler are the same
+type NativeScriptText = NativeScript | NativeScriptSession | NativeWorkbookScriptSession;
+
+/// Format the text of a script into a new script, into a catalog if given
+function formatScript(
+    ptr: Ptr<symbol, NativeScriptText>,
+    config: buffers.formatting.FormattingConfigT,
+    catalog: DashQLCatalog | null,
+    parseIfOutdated: boolean,
+): DashQLScript {
+    const self = ptr.assertNotNull();
+    const args = [
+        config.dialect,
+        config.mode,
+        config.maxWidth,
+        config.indentationWidth,
+        config.debugMode,
+        config.keywordCase,
+        parseIfOutdated,
+    ] as const;
+    const native = catalog == null ? self.format(...args) : self.formatInto(...args, catalog.ptr.assertNotNull());
+    return new DashQLScript(new Ptr(SCRIPT_TYPE, ptr.api, native));
+}
+
+/// Can the formatter print the text of a script without placeholders of unsupported nodes?
+function isFullyFormattable(ptr: Ptr<symbol, NativeScriptText>, config: buffers.formatting.FormattingConfigT, parseIfOutdated: boolean): boolean {
+    return ptr.assertNotNull().isFullyFormattable(
+        config.dialect,
+        config.mode,
+        config.maxWidth,
+        config.indentationWidth,
+        config.debugMode,
+        parseIfOutdated,
+    );
+}
+
+/// Compile the text of a script into an executable query
+function compileQuery(ptr: Ptr<symbol, NativeScriptText>, config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
+    const bytes = ptr.assertNotNull().compileQuery(config.dialect, config.mode, config.maxWidth, config.indentationWidth);
+    return new FlatBufferPtr(SCRIPT_COMPILATION_TYPE, ptr.api, bytes, () => new buffers.execution.ScriptCompilationResult());
+}
+
 /// What a session reads of its script: the text, the completion, the compilation, the formatting and the texts of
 /// rewrites. A session of a script of a workbook reads only (`DashQLWorkbookScriptSession`), a session of its own
 /// changes too (`DashQLScriptSession`).
@@ -632,8 +675,7 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
     }
 
     public compileQuery(config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
-        const bytes = this.ptr.assertNotNull().compileQuery(config.dialect, config.mode, config.maxWidth, config.indentationWidth);
-        return new FlatBufferPtr(SCRIPT_COMPILATION_TYPE, this.ptr.api, bytes, () => new buffers.execution.ScriptCompilationResult());
+        return compileQuery(this.ptr, config);
     }
 
     public format(
@@ -641,18 +683,7 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
         catalog: DashQLCatalog | null = null,
         parseIfOutdated: boolean = true,
     ): DashQLScript {
-        const self = this.ptr.assertNotNull();
-        const args = [
-            config.dialect,
-            config.mode,
-            config.maxWidth,
-            config.indentationWidth,
-            config.debugMode,
-            config.keywordCase,
-            parseIfOutdated,
-        ] as const;
-        const native = catalog == null ? self.format(...args) : self.formatInto(...args, catalog.ptr.assertNotNull());
-        return new DashQLScript(new Ptr(SCRIPT_TYPE, this.ptr.api, native));
+        return formatScript(this.ptr, config, catalog, parseIfOutdated);
     }
 
     /// The annotation of a statement: the comment tags in front of it.
@@ -743,14 +774,7 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
         config: buffers.formatting.FormattingConfigT,
         parseIfOutdated: boolean = true,
     ): boolean {
-        return this.ptr.assertNotNull().isFullyFormattable(
-            config.dialect,
-            config.mode,
-            config.maxWidth,
-            config.indentationWidth,
-            config.debugMode,
-            parseIfOutdated,
-        );
+        return isFullyFormattable(this.ptr, config, parseIfOutdated);
     }
 
     public computeDiff(target: DashQLScript): FlatBufferPtr<buffers.diff.ScriptDiff> {
@@ -876,14 +900,7 @@ export class DashQLScript {
     }
     /// Whether formatting can complete without unsupported-node placeholders.
     public isFullyFormattable(config: buffers.formatting.FormattingConfigT, parseIfOutdated: boolean = true): boolean {
-        return this.ptr.assertNotNull().isFullyFormattable(
-            config.dialect,
-            config.mode,
-            config.maxWidth,
-            config.indentationWidth,
-            config.debugMode,
-            parseIfOutdated,
-        );
+        return isFullyFormattable(this.ptr, config, parseIfOutdated);
     }
     /// Insert text at a code point offset
     public insertTextAt(offset: number, text: string) {
@@ -923,8 +940,7 @@ export class DashQLScript {
     }
     /// Compile the script into an executable query.
     public compileQuery(config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
-        const bytes = this.ptr.assertNotNull().compileQuery(config.dialect, config.mode, config.maxWidth, config.indentationWidth);
-        return new FlatBufferPtr(SCRIPT_COMPILATION_TYPE, this.ptr.api, bytes, () => new buffers.execution.ScriptCompilationResult());
+        return compileQuery(this.ptr, config);
     }
     /// Parse the script
     public parse() {
@@ -965,18 +981,7 @@ export class DashQLScript {
         catalog: DashQLCatalog | null = null,
         parseIfOutdated: boolean = true,
     ): DashQLScript {
-        const self = this.ptr.assertNotNull();
-        const args = [
-            config.dialect,
-            config.mode,
-            config.maxWidth,
-            config.indentationWidth,
-            config.debugMode,
-            config.keywordCase,
-            parseIfOutdated,
-        ] as const;
-        const native = catalog == null ? self.format(...args) : self.formatInto(...args, catalog.ptr.assertNotNull());
-        return new DashQLScript(new Ptr(SCRIPT_TYPE, this.ptr.api, native));
+        return formatScript(this.ptr, config, catalog, parseIfOutdated);
     }
 }
 
