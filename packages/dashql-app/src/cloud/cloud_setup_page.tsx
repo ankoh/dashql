@@ -15,7 +15,7 @@ import { SalesforceConnectorSettings } from '../connections/salesforce_connectio
 import { CloudCleanupLine } from './cloud_cleanup.js';
 import { CloudConnectionInstaller } from './cloud_connection_installer.js';
 import { useCloudLogin, useLocalCloudAutoLogin } from './cloud_login.js';
-import { CloudConnectionRow } from './cloud_connection_row.js';
+import { CloudConnectionRow, CloudLoginRow } from './cloud_connection_row.js';
 import { useCloudState } from './cloud_state.js';
 import { useCloudRemoval } from './cloud_deletion.js';
 import type { CloudInstallation } from './cloud_store_schema.js';
@@ -97,30 +97,19 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
                 </div>
             );
             break;
-        case 'login': {
-            const connecting = cloud!.connectionHealth === ConnectionHealth.CONNECTING;
-            const error = cloud!.connectionHealth === ConnectionHealth.FAILED ? cloud!.details.error?.message ?? null : null;
+        case 'login':
             content = (
                 <div className={styles.section} data-testid="cloud-setup-login">
-                    <CloudConnectionRow connection={cloud!}>
-                        <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Small} aria-label="Edit settings" disabled={connecting}
+                    <CloudLoginRow cloud={cloud!} login={login} errorClassName={styles.error}>
+                        <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Small} aria-label="Edit settings"
+                            disabled={cloud!.connectionHealth === ConnectionHealth.CONNECTING}
                             onClick={() => setConfiguring(true)} data-testid="cloud-setup-edit">
                             <PencilIcon size={16} />
                         </IconButton>
-                        {connecting
-                            ? <Button variant={ButtonVariant.Default} size={ButtonSize.Small} onClick={login.cancel}>Cancel</Button>
-                            : (
-                                <Button variant={ButtonVariant.Primary} size={ButtonSize.Small} disabled={!login.available}
-                                    onClick={() => void login.login()} data-testid="cloud-setup-login-button">
-                                    Log In
-                                </Button>
-                            )}
-                    </CloudConnectionRow>
-                    {error != null && <p className={styles.error} role="alert">{error}</p>}
+                    </CloudLoginRow>
                 </div>
             );
             break;
-        }
         case 'install': {
             const stats = cloudState?.stats ?? null;
             content = (

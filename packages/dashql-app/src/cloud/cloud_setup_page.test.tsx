@@ -208,7 +208,7 @@ describe('cloud setup page', () => {
         expect(button('cloud-setup-login')!.textContent).toContain('Server Http');
         expect(button('cloud-setup-done')!.textContent).toBe('Close');
 
-        await act(async () => button('cloud-setup-login-button')!.click());
+        await act(async () => button('cloud-log-in')!.click());
         expect(logins).toEqual(['server']);
         await vi.waitFor(() => expect(installerState()).toBe('missing'));
         await act(async () => button('cloud-installer-run')!.click());
@@ -363,7 +363,7 @@ describe('cloud setup page', () => {
         await act(async () => finishSetup());
         await vi.waitFor(() => expect(page()?.dataset.step).toBe('login'));
 
-        await act(async () => button('cloud-setup-login-button')!.click());
+        await act(async () => button('cloud-log-in')!.click());
         await vi.waitFor(() => expect(installerState()).toBe('missing'));
         await act(async () => button('cloud-installer-run')!.click());
         // Once the tables are current the workbench shows

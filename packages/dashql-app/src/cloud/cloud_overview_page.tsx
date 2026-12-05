@@ -42,10 +42,9 @@ import { useLogger } from '../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { CONNECTION_HEALTH_COLORS, CONNECTION_HEALTH_NAMES } from '../connections/connection_status.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../connections/connector_icon.js';
-import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { CloudConnectionInstaller } from './cloud_connection_installer.js';
 import { useCloudRemoval } from './cloud_deletion.js';
-import { CloudConnectionRow } from './cloud_connection_row.js';
+import { CloudLoginRow } from './cloud_connection_row.js';
 import { useCloudLogin } from './cloud_login.js';
 import { CloudRowMenu } from './cloud_row_menu.js';
 import { useClouds, useCloudState, type CloudState } from './cloud_state.js';
@@ -167,22 +166,10 @@ const CloudHeader: React.FC<{ cloud: CloudState }> = ({ cloud }) => {
 /// The version of the tables of DashQL and the counts of the cloud, the login while the connection is not online
 const CloudSummary: React.FC<{ cloud: CloudState }> = ({ cloud }) => {
     const login = useCloudLogin(cloud.connectionId);
-    const health = cloud.connection.connectionHealth;
     if (!cloud.online) {
-        const error = health === ConnectionHealth.FAILED ? cloud.connection.details.error?.message ?? null : null;
         return (
             <div className={styles.card} data-testid="cloud-overview-login">
-                <CloudConnectionRow connection={cloud.connection}>
-                    {health === ConnectionHealth.CONNECTING
-                        ? <Button variant={ButtonVariant.Default} size={ButtonSize.Small} onClick={login.cancel}>Cancel</Button>
-                        : (
-                            <Button variant={ButtonVariant.Primary} size={ButtonSize.Small} disabled={!login.available}
-                                onClick={() => void login.login()} data-testid="cloud-log-in">
-                                Log In
-                            </Button>
-                        )}
-                </CloudConnectionRow>
-                {error != null && <p className={styles.error} role="alert">{error}</p>}
+                <CloudLoginRow cloud={cloud.connection} login={login} errorClassName={styles.error} />
             </div>
         );
     }
