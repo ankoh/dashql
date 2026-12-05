@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { buffers } from '@akohn/dashql';
 import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
-import { formatKpiChange, kpiBase, KPI_CARD_ROWS, readKpi, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
+import { kpiAgainst, kpiChangeText, KPI_CARD_ROWS, readKpi, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
 import type { QueryModel } from '../../models/query_model.js';
 import * as styles from './kpi_view.module.css';
 import { CardPlaceholder } from '../card_placeholder.js';
@@ -177,10 +177,6 @@ export function KpiView(props: KpiViewProps): React.ReactElement {
     if (reading.missing != null) {
         return <CardPlaceholder message={reading.missing} />;
     }
-    // The arrow tells the direction, the tone whether the change is good, so the color is not the only sign
-    const arrow = reading.change == null || reading.change === 0 ? '' : reading.change > 0 ? '▲ ' : '▼ ';
-    const base = kpiBase(props.spec) ?? 'the previous row';
-    const baseValue = reading.baseValue == null ? '' : ` (${reading.baseValue})`;
     return (
         <div className={styles.root} ref={rootRef} data-testid="kpi-view">
             {size != null && <KpiChart reading={reading} width={size.width} height={size.height} />}
@@ -192,9 +188,9 @@ export function KpiView(props: KpiViewProps): React.ReactElement {
                 </div>
                 <div className={styles.value} data-testid="kpi-value">{reading.value ?? '–'}</div>
                 {reading.change != null && (
-                    <div className={styles.change_row} title={`Change against ${base}${baseValue}`}>
+                    <div className={styles.change_row} title={`Change against ${kpiAgainst(reading, props.spec)}`}>
                         <span className={styles.change} data-tone={reading.tone} data-testid="kpi-change">
-                            {arrow}{formatKpiChange(reading.change)}
+                            {kpiChangeText(reading.change)}
                         </span>
                         {reading.versus != null && <span className={styles.versus} data-testid="kpi-versus">vs {reading.versus}</span>}
                     </div>

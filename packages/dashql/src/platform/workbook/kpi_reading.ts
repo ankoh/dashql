@@ -176,6 +176,19 @@ export function kpiBase(spec: KpiSpec): string | null {
     }
 }
 
+/// The change of a KPI card with an arrow of its direction, e.g. `▲ +12.5%`: the arrow tells the direction, the tone
+/// whether the change is good, so the color is not the only sign
+export function kpiChangeText(change: number): string {
+    const arrow = change > 0 ? '▲ ' : change < 0 ? '▼ ' : '';
+    return `${arrow}${formatKpiChange(change)}`;
+}
+
+/// What the change of a KPI card is against, with the value there, e.g. `the previous row (12.3K)`
+export function kpiAgainst(reading: KpiReading, spec: KpiSpec): string {
+    const baseValue = reading.baseValue == null ? '' : ` (${reading.baseValue})`;
+    return `${kpiBase(spec) ?? 'the previous row'}${baseValue}`;
+}
+
 /// Read the KPI of a result: the value column is the named one or the last one, the x axis the named one or the
 /// first one if it is not the value
 export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {

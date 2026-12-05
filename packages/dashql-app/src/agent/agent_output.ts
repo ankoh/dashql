@@ -4,7 +4,7 @@
 import type * as arrow from 'apache-arrow';
 import type * as core from '@akohn/dashql';
 
-import { formatKpiChange, kpiBase, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
+import { kpiAgainst, kpiBase, kpiChangeText, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
 import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
 import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
 import { countOf } from '../utils/count.js';
@@ -188,9 +188,7 @@ export function describeKpi(reading: KpiReading, spec: core.buffers.visualizatio
     const parts = [`${label} ${reading.value ?? '–'}`];
     const base = kpiBase(spec);
     if (reading.change != null) {
-        const sign = reading.change > 0 ? '▲ ' : reading.change < 0 ? '▼ ' : '';
-        const baseValue = reading.baseValue == null ? '' : ` (${reading.baseValue})`;
-        parts.push(`${sign}${formatKpiChange(reading.change)} against ${base}${baseValue}, ${reading.tone}`);
+        parts.push(`${kpiChangeText(reading.change)} against ${kpiAgainst(reading, spec)}, ${reading.tone}`);
     }
     if (reading.rows < 2) {
         parts.push(reading.rows === 0 ? 'no rows' : reading.change == null ? 'one row: no change and no chart' : 'one row: no chart');
