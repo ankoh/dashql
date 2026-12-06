@@ -2,8 +2,9 @@
     width: min(420px, calc(100vw - 32px));
 }
 
+/* The settings of a connection, wide enough for two fields next to each other */
 .card_wide {
-    width: min(640px, calc(100vw - 32px));
+    width: min(880px, calc(100vw - 32px));
 }
 
 .title {
@@ -50,9 +51,12 @@
     gap: 6px;
 }
 
+/* The container that the settings of a connection lay out their fields by, see connection_settings.module.css */
 .settings {
     height: min(480px, calc(100vh - 240px));
     overflow: auto;
+    container-type: inline-size;
+    container-name: connection-overlay;
 }
 
 .workbooks {
