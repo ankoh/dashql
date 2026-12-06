@@ -358,8 +358,9 @@ describe('cloud setup page', () => {
             const storeId = await installServer();
             await prepare([hyperCloud('server', ConnectionHealth.ONLINE)]);
             await root.render(tree(<Gate link={linkTo(storeId)} />));
+            // The workbench shows also before the gate shows the page: wait for the open, then for the render after it
             await vi.waitFor(() => expect(open).toHaveBeenCalled());
-            expect(button('workbench')).not.toBeNull();
+            await vi.waitFor(() => expect(button('workbench')).not.toBeNull());
             expect(open).toHaveBeenCalledExactlyOnceWith('server', WORKBOOK_ID, { versionId: undefined, preview: true, name: 'Linked Workbook' });
         });
 
