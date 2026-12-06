@@ -402,6 +402,6 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         render();
         act(() => (workbookRow('Client').querySelector('[data-testid="workbook-row-menu"]') as HTMLButtonElement).click());
         const actions = Array.from(document.querySelectorAll('[data-testid="workbook-menu-item"]')).map(item => item.getAttribute('data-action'));
-        expect(actions).toEqual(['storage', 'rename', 'duplicate', 'share-url', 'export', 'delete']);
+        expect(actions).toEqual(['storage', 'rename', 'duplicate', 'export', 'delete']);
     });
 });

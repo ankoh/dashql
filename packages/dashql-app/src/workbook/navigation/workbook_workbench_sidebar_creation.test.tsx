@@ -165,16 +165,13 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         await waitForRender(() => expect(app.location.pathname).toBe(workbookPath(OTHER_WORKBOOK)));
     });
 
-    it('offers URL sharing from the workbook row menu', () => {
+    it('leaves URL sharing to the published workbook', () => {
         addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
         render();
 
         click('workbook-row-menu');
-        const share = document.querySelector('[data-testid="workbook-menu-item"][data-action="share-url"]') as HTMLButtonElement;
-        expect(share).not.toBeNull();
-
-        act(() => share.click());
-        expect(document.querySelector('input[aria-label="Workbook share URL"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="workbook-menu-item"][data-action="rename"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="workbook-menu-item"][data-action="share-url"]')).toBeNull();
     });
 
     it('renames a workbook in place from the workbook row menu', async () => {

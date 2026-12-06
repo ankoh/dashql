@@ -237,6 +237,19 @@ describe('cloud store schema', () => {
         expect(await inspectCloudStore(clients[1])).toMatchObject({ state: 'newer', canRead: true, canWrite: false });
     });
 
+    it('gives the store an id once, the inspection reads it', async () => {
+        expect((await inspectCloudStore(clients[0])).storeId).toBeNull();
+        await installCloudStore(clients[0]);
+        const { storeId } = await inspectCloudStore(clients[0]);
+        expect(storeId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+        // The migration that runs again, e.g. of another installer, keeps the id
+        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET version = ${KNOWN - 1}`);
+        await installCloudStore(clients[1]);
+        expect((await inspectCloudStore(clients[1])).storeId).toBe(storeId);
+        // A client that doesn't know the migration doesn't read the id
+        expect((await inspectCloudStore(clients[0], { migrations: CLOUD_MIGRATIONS.slice(0, KNOWN - 1) })).storeId).toBeNull();
+    });
+
     it('reports the steps of the installer', async () => {
         const progress: CloudInstallProgress[] = [];
         await installCloudStore(clients[0], { onProgress: step => progress.push(step) });

@@ -35,12 +35,21 @@ export function useCloudConnections(): ConnectionState[] {
 /// follow; the local cloud needs none.
 export function useCreateCloud(): (kind: NewCloudKind) => ConnectionState {
     const runtime = useOptionalRuntime();
+    const addCloud = useAddCloud();
     return React.useCallback((kind: NewCloudKind) => {
         if (runtime == null) throw new Error('the clouds need a RuntimeProvider');
         const params = kind === 'local'
             ? runtime.core.localCloudParams<ConnectionParams>()
             : createAttachedConnectionParamsForConnector(runtime.core, CONNECTOR_INFOS[kind]);
-        const name = kind === 'local' ? { name: LOCAL_CLOUD_NAME } : {};
-        return runtime.createConnection(newConnectionFromParams(params, { active: true, cloud: true, ...name }));
+        return addCloud(params, kind === 'local' ? LOCAL_CLOUD_NAME : null);
+    }, [addCloud, runtime]);
+}
+
+/// Add a cloud with params, e.g. those of a cloud link, returns its connection
+export function useAddCloud(): (params: ConnectionParams, name: string | null) => ConnectionState {
+    const runtime = useOptionalRuntime();
+    return React.useCallback((params: ConnectionParams, name: string | null) => {
+        if (runtime == null) throw new Error('the clouds need a RuntimeProvider');
+        return runtime.createConnection(newConnectionFromParams(params, { active: true, cloud: true, ...(name == null ? {} : { name }) }));
     }, [runtime]);
 }

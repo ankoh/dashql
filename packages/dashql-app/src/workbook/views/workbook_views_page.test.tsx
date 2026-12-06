@@ -323,27 +323,24 @@ describe('WorkbookViewsPage', () => {
         const exportButton = header.querySelector<HTMLButtonElement>('[data-testid="export-workbook"]')!;
         expect(menuButton).not.toBeNull();
         expect(exportButton).not.toBeNull();
-        expect(header.querySelector('[data-testid="share-url"]')).toBeNull();
+        // A local workbook is shared by publishing it, the link belongs to the published workbook
+        expect(header.querySelector('[data-testid="cloud-preview-share"]')).toBeNull();
         const exportOverlay = () => document.querySelector('button[aria-label="Save File"]');
-        const shareOverlay = () => document.querySelector('input[aria-label="Workbook share URL"]');
 
         act(() => exportButton.click());
         expect(exportOverlay()).not.toBeNull();
         expect(exportButton.getAttribute('aria-expanded')).toBe('true');
+        act(() => exportButton.click());
+        expect(exportOverlay()).toBeNull();
 
-        // The menu holds Share as URL and Export .dashql, they open at the menu button
+        // The menu holds Export .dashql, it opens at the menu button
         const action = (name: string) => document.querySelector<HTMLButtonElement>(`[data-testid="workbook-action"][data-action="${name}"]`);
         act(() => menuButton.click());
         // Attach File is experimental
         expect(action('attach')).toBeNull();
-        act(() => action('share-url')!.click());
-        expect(shareOverlay()).not.toBeNull();
-        expect(exportOverlay()).toBeNull();
-        expect(exportButton.getAttribute('aria-expanded')).toBe('false');
-        act(() => menuButton.click());
+        expect(action('share-url')).toBeNull();
         act(() => action('export')!.click());
         expect(exportOverlay()).not.toBeNull();
-        expect(shareOverlay()).toBeNull();
         // The export opened from the menu, not from its button
         expect(exportButton.getAttribute('aria-expanded')).toBe('false');
         // Storage lives in the workbook row menu of the workbench
@@ -471,9 +468,8 @@ describe('WorkbookViewsPage', () => {
 
         const header = container.querySelector('header')!;
         expect(header.querySelector('[data-testid="export-workbook"]')).toBeNull();
-        act(() => header.querySelector<HTMLButtonElement>('[data-testid="workbook-actions"]')!.click());
-        const actions = [...document.querySelectorAll('[data-testid="workbook-action"]')].map(item => item.getAttribute('data-action'));
-        expect(actions).toEqual(['share-url']);
+        // Without the export, a cloud or attachments, the menu has nothing to hold
+        expect(header.querySelector('[data-testid="workbook-actions"]')).toBeNull();
     });
 
     it('switches between Workbook and Dashboard from the content view bar', async () => {

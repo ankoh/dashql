@@ -32,7 +32,6 @@ import {
     FileIcon,
     FileDirectoryIcon,
     FileDirectoryPlusIcon,
-    LinkIcon,
     PencilIcon,
     StackIcon,
     StackPlusIcon,
@@ -80,7 +79,6 @@ import {
 import { NameInput } from '@akohn/dashql-react/components/name_input';
 import { type RowContextMenu, useRowContextMenu } from '@akohn/dashql-react/dom/row_context_menu';
 import { useAppFlavor } from '../../config/flavor_provider.js';
-import { WorkbookURLShareOverlay } from '../persistence/workbook_url_share_overlay.js';
 import { WorkbookFileSaveOverlay } from '../persistence/workbook_file_save_overlay.js';
 import * as styles from './workbook_workbench_sidebar.module.css';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
@@ -180,7 +178,6 @@ interface WorkbookRowMenuProps {
 }
 
 const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDuplicate, onDelete, contextMenu }) => {
-    const [shareOpen, setShareOpen] = React.useState(false);
     const [exportOpen, setExportOpen] = React.useState(false);
     const archiveExport = useAppFlavor().features.workbookArchiveExport;
     const [storageOpen, setStorageOpen] = React.useState(false);
@@ -222,20 +219,6 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
                     <ActionList.ListItem data-testid="workbook-menu-item" data-action="duplicate" onClick={() => { close(); onDuplicate(); }}>
                         <ActionList.Leading><CopyIcon size={16} /></ActionList.Leading>
                         <ActionList.ItemText>Duplicate</ActionList.ItemText>
-                    </ActionList.ListItem>
-                    <ActionList.ListItem data-testid="workbook-menu-item" data-action="share-url" onClick={(event) => {
-                        event.stopPropagation();
-                        setShareOpen(value => !value);
-                    }}>
-                        <ActionList.Leading><LinkIcon size={16} /></ActionList.Leading>
-                        <ActionList.ItemText>
-                            Share as URL
-                            <WorkbookURLShareOverlay
-                                workbookId={item.workbookId}
-                                isOpen={shareOpen}
-                                setIsOpen={setShareOpen}
-                            />
-                        </ActionList.ItemText>
                     </ActionList.ListItem>
                     {/* The list takes elements only, the fragment wraps the optional item */}
                     <>{archiveExport && (

@@ -8,7 +8,7 @@ import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import { useHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
 import { AppSetupConfirmationProvider, isAppStateRestored, useAppSetup } from './app_setup.js';
 import { useSharedWorkbookImport } from './shared_workbook_import.js';
-import { isCloudLink, useCloudSetupGate } from './cloud_setup_gate.js';
+import { cloudLinkParameter, useCloudSetupGate } from './cloud_setup_gate.js';
 import { useHyperLinks } from '../hyper_links.js';
 import { recordAppSetup } from '../../telemetry/app_telemetry.js';
 
@@ -37,7 +37,7 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     const opened = setup.phase === 'opened';
     const sharedWorkbookCard = useSharedWorkbookImport(restored, opened, initialImport);
     // The document query, HashRouter keeps it out of its location
-    const [cloudLink] = React.useState(() => isCloudLink(globalThis.location.search));
+    const [cloudLink] = React.useState(() => cloudLinkParameter(globalThis.location.search));
     const cloudSetupPage = useCloudSetupGate(restored, cloudLink);
     useHyperLinks(opened);
     // The telemetry events of the setup, once it opened a workbook

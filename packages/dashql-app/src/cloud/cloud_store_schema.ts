@@ -68,8 +68,11 @@ export interface CloudMigration {
     description: string;
     /// The tables that the migration creates, with their columns
     tables?: Record<string, CloudColumn[]>;
-    /// The columns that the migration adds to the tables of earlier migrations, all nullable
+    /// The columns that the migration adds to the tables of earlier migrations or to the store row, all nullable
     columns?: Record<string, CloudColumn[]>;
+    /// The statements that fill the columns it added, after them. Each is an UPDATE of the rows where a column is still
+    /// null, so it ends the same way when it runs again. `table` names a table of DashQL.
+    fills?: (table: (tableName: string) => string) => string[];
     /// Clients that don't know this migration may no longer write, or no longer read and write.
     /// Without, the migration only adds what older clients don't miss.
     breaks?: 'writers' | 'readers';
@@ -121,6 +124,13 @@ export const CLOUD_MIGRATIONS: readonly CloudMigration[] = [
     // An import keeps the key and the generation of a result, the keys of the scripts downstream cover the name of its
     // file (workbook_results.md)
     { description: 'Name the generations of the published query results', columns: { workbook_results: [column('generation', 'text', true)] } },
+    // A cloud link names the store, whoever opens it checks that the cloud they logged in to holds it (cloud.md, Cloud
+    // Links). The first installer that runs the UPDATE gives the store its id, a second one finds it set.
+    {
+        description: 'Give the store an id that cloud links name',
+        columns: { [CLOUD_STORE_TABLE]: [column('store_id', 'uuid', true)] },
+        fills: table => [`UPDATE ${table(CLOUD_STORE_TABLE)} SET store_id = CAST(${quoteLiteral(crypto.randomUUID())} AS uuid) WHERE store_id IS NULL`],
+    },
 ];
 
 /// The columns of the tables after a number of migrations, by table
@@ -147,6 +157,9 @@ async function runMigration(query: CloudQuery, migration: CloudMigration, option
     for (const [tableName, columns] of Object.entries(migration.columns ?? {})) {
         for (const column of columns) await addColumnIfMissing(query, tableName, column, options);
     }
+    for (const statement of migration.fills?.(tableName => cloudTable(tableName, options)) ?? []) {
+        await query(statement, options.signal);
+    }
 }
 
 /// Add a nullable column to a table of DashQL, unless it has it already
@@ -157,7 +170,8 @@ async function addColumnIfMissing(query: CloudQuery, tableName: string, added: C
     const table = cloudTable(tableName, options);
     const exists = async () => {
         try {
-            await query(`SELECT ${qualifiedName(added.name)} FROM ${table} LIMIT 0`, options.signal);
+            // Cast to text, Hyper returns no uuid as Arrow
+            await query(`SELECT CAST(${qualifiedName(added.name)} AS text) FROM ${table} LIMIT 0`, options.signal);
             return true;
         } catch {
             return false;
@@ -342,6 +356,8 @@ export interface CloudInstallation {
     canWrite: boolean;
     /// Another installer holds the lock, the installer waits for it
     locked: boolean;
+    /// The id of the store that cloud links name, null before the migration that gives it one
+    storeId: string | null;
 }
 
 /// Find out whether DashQL is installed in the cloud connection and which migrations the installer would run. Only reads.
@@ -354,7 +370,7 @@ export async function inspectCloudStore(query: CloudQuery, options: CloudStoreOp
         try {
             await query(`SELECT count(*) AS n FROM ${qualifiedName(database, 'pg_catalog', 'pg_namespace')}`, options.signal);
         } catch {
-            return { state: 'unreachable', database, store: null, known, pending: [], canRead: false, canWrite: false, locked: false };
+            return { state: 'unreachable', database, store: null, known, pending: [], canRead: false, canWrite: false, locked: false, storeId: null };
         }
     }
     const version = store?.version ?? 0;
@@ -366,7 +382,17 @@ export async function inspectCloudStore(query: CloudQuery, options: CloudStoreOp
         : version < known ? 'outdated'
         : 'current';
     const locked = store != null && store.lockOwner != null && !store.lockExpired;
-    return { state, database, store, known, pending, canRead, canWrite, locked };
+    const storeId = canRead ? await readStoreId(query, Math.min(version, known), options) : null;
+    return { state, database, store, known, pending, canRead, canWrite, locked, storeId };
+}
+
+/// The id of the store, null while the migrations that ran gave it none
+async function readStoreId(query: CloudQuery, version: number, options: CloudStoreOptions): Promise<string | null> {
+    const columns = cloudColumnsAfter(options.migrations ?? CLOUD_MIGRATIONS, version);
+    if (!columns.get(CLOUD_STORE_TABLE)?.has('store_id')) return null;
+    const table = await query(`SELECT CAST(store_id AS text) AS store_id FROM ${storeTable(options)}`, options.signal);
+    const id = table.numRows === 1 ? table.get(0)?.store_id : null;
+    return id == null ? null : checkCloudId(String(id), 'store');
 }
 
 /// A step of the installer

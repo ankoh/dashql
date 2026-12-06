@@ -35,7 +35,7 @@ import {
 import { useDeleteWorkbook } from '../workbook/workbook_lifecycle.js';
 import { useClouds, type CloudState } from './cloud_state.js';
 import { useCloudQueries } from './cloud_query.js';
-import { trackCloudPublish, type CloudPublishTracker } from './cloud_publish_status.js';
+import { clearCloudPublish, trackCloudPublish, type CloudPublishTracker } from './cloud_publish_status.js';
 import { CloudPublishTooLargeError, deleteCloudWorkbook, listCloudWorkbookVersions, publishCloudWorkbook, readCloudWorkbook, type CloudWorkbookTables, type CloudWorkbookVersion } from './cloud_store.js';
 import type { CloudQuery } from './cloud_store_schema.js';
 import { useWorkbookResults } from '../storage/workbook_results_provider.js';
@@ -208,6 +208,9 @@ export function useCloudWorkbooks(): CloudWorkbooks {
     const route = useRouteContext();
     const importedRef = React.useRef(route.importedWorkbookId);
     importedRef.current = route.importedWorkbookId;
+    // The workbook that the route shows, read by a publish when it ends
+    const shownRef = React.useRef(route.workbookId);
+    shownRef.current = route.workbookId;
     const runtime = useOptionalRuntime();
     /// A workbook of the last flush
     const readWorkbook = React.useCallback((workbookId: string) => runtime?.store.get('workbook', workbookId) ?? null, [runtime]);
@@ -434,11 +437,22 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         await cloud.refresh();
         return publishedVersion;
     }, [archiveDatabase, dispatchScripts, logger, workbookResults, readWorkbook, readyCloud, runtime]);
-    // The status of the workbook tells the publish
-    const publish = React.useCallback(
-        (workbookId: string, options: CloudPublishRequest) => trackCloudPublish(workbookId, options.cloudId, tracker => publishVersion(workbookId, options, tracker)),
-        [publishVersion],
-    );
+    // The status of the workbook tells the publish. Once published, the version opens read-only, where Share as URL
+    // gives the link to the published workbook, unless another workbook was shown meanwhile.
+    const publish = React.useCallback((workbookId: string, options: CloudPublishRequest) => {
+        const shownAtStart = shownRef.current;
+        const name = readWorkbook(workbookId)?.name ?? undefined;
+        const run = trackCloudPublish(workbookId, options.cloudId, tracker => publishVersion(workbookId, options, tracker));
+        run.then(version => {
+            if (shownRef.current !== shownAtStart) return;
+            // The steps of the publish ended, the card of the version takes over
+            clearCloudPublish(workbookId);
+            open(options.cloudId, version.workbookId, { versionId: version.versionId, preview: true, name }).catch(error => {
+                logger.error('Opening the published workbook failed', { workbookId, cloudId: options.cloudId, error: stringifyError(error) }, LOG_CTX);
+            });
+        }, () => {});
+        return run;
+    }, [logger, open, publishVersion, readWorkbook]);
 
     /// Run a change of a cloud and look at the cloud again, its listings read again
     const change = React.useCallback(async <T>(cloudId: string, run: (cloud: ReadyCloud) => Promise<T>): Promise<T> => {

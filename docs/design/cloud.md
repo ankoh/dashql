@@ -2,7 +2,7 @@
 
 DashQL can use database connections as **clouds**: DashQL keeps the workbooks that the user publishes to a cloud in a
 database of its own there, every version of a workbook as rows of a few shared tables. The app may have several clouds,
-all equal. A link to a published workbook will ask the recipient to log in to the same connection and open the workbook
+all equal. A link to a published workbook asks the recipient to log in to the same connection and opens the workbook
 from there. DashQL is then a client of the connection and stores its own state in it, next to the data.
 
 The tables of DashQL are the workbook tables of a `.dashql` file (`workbook_tables.md`) with the same names and
@@ -32,7 +32,7 @@ a cloud come from a single statement.
 | Publishing into a cloud folder | done |
 | The login as `published_by` | planned |
 | Restoring deleted workbooks and folders in the overview | planned |
-| The cloud link: log in to the connection, read the workbook, import it | planned |
+| Cloud links: Share as URL of a preview, the setup of the cloud of a link, the id of the store (`cloud/cloud_share_overlay.tsx`, `app/loading/cloud_setup_gate.tsx`, `cloud_link.rs` of the storage crate) | done, tested against the embedded Hyper |
 | The local cloud keeps its changes across reloads, with a redo log of Hyper | done, tested against the embedded Hyper |
 
 ## The Clouds
@@ -113,7 +113,7 @@ DashQL keeps its state in a database of its own in every cloud connection, `dash
 ```
 dashql                                      the database of DashQL
 └── dashql                                  the schema of DashQL
-    ├── cloud_store                         one row: the version of the tables, the oldest clients, the lock
+    ├── cloud_store                         one row: the version of the tables, the oldest clients, the lock, its id
     ├── workbook_folders                    one row per folder, with its parent
     ├── workbooks                           one row per published workbook: its folder, whether it was deleted
     ├── workbook_versions                   the versions table of the workbook tables, with the state of a version
@@ -270,7 +270,8 @@ count.
   its workbook, the bookmark of the switch shows it disabled. A single script doesn't run (`runScript`), and the
   workbook refuses what changes the scripts, the names, the inputs or the connections of the scripts
   (`Workbook::is_read_only` of the core runtime, a preview is a read-only origin). The bar says Read-only preview next
-  to Execute All and offers Import instead of Share and Export.
+  to Execute All and offers Import, Share as URL with the link to the published workbook (Cloud Links below) and a
+  menu with Export .dashql and Close Preview.
 - **Importing.** Import in the bar promotes a preview: it drops `preview` (`setCloudLink`), the workbook
   stays where it is with its results and is listed in Local from then on. A preview whose connections used an existing
   one that a regular import asks about, or a preview that outlived the page, is imported again instead, now with the
@@ -287,7 +288,10 @@ count.
   `.dashql` file, with the catalogs and the stored query results and without the login hints (`exportWorkbook` of the
   runtime with the format `tables`, which retains the stored results until the publish sent them), and its link
   follows the published version and its cloud. Results that are too large to publish are left out, the overlay says
-  so. A publish to a deleted workbook fails, a New Workbook publishes it again.
+  so. A publish to a deleted workbook fails, a New Workbook publishes it again. Once published, the version opens as a
+  preview, where Share as URL gives its link, unless another workbook was shown meanwhile.
+- **Sharing.** A local workbook has no link of its own, neither its menu in the sidebar nor the bar offer Share as
+  URL: it is shared by publishing it, the link belongs to the published workbook.
 - **Deleting.** The menu of a published workbook deletes it from the cloud. Local workbooks linked to it keep their
   link.
 
@@ -354,8 +358,9 @@ migrations that ran (`cloudColumnsAfter`). The second migration adds `script_nam
 a result belongs to; rows of the first version have none and are matched by their key. The third adds `default_view` to
 `workbook_versions`, the view that a published workbook opens in (`workbook_tables.md`); null is the feed. The fourth
 adds `generation` to `workbook_results`, the generation of the file of a result, which an import keeps with its key
-(`workbook_results.md`); rows of earlier versions have none and their results downstream show as outdated. The
-`cloud_store` table has one row:
+(`workbook_results.md`); rows of earlier versions have none and their results downstream show as outdated. The fifth
+adds `store_id` to `cloud_store` and fills it, the id that cloud links name (Cloud Links below). The `cloud_store`
+table has one row:
 
 | Column | Type | |
 |--------|------|-|
@@ -364,6 +369,7 @@ adds `generation` to `workbook_results`, the generation of the file of a result,
 | `min_writer` | `integer` | the oldest client that may write |
 | `lock_owner` | `uuid` | a fresh id of the client that runs migrations, null without one |
 | `lock_expires_at` | `timestamptz` | when the lock is free again unless renewed |
+| `store_id` | `uuid` | the id of the store, set once by the fifth migration |
 
 - **Opening.** Every operation of the store opens the tables first (`openCloudStore`), which costs a `SELECT` of the
   store row once the tables are current. A client refuses to read when it knows fewer migrations than `min_reader`,
@@ -389,12 +395,14 @@ adds `generation` to `workbook_results`, the generation of the file of a result,
 - **Migrations only add.** A migration adds tables and nullable columns, it never renames, retypes or drops. Every
   statement names its columns, so an older client leaves a new column null and never reads it, and a newer client takes
   null for the value of an older one. A migration may run again, also after it stopped halfway, since a lock can expire
-  while it runs: it creates a table and adds a column only if it is missing.
+  while it runs: it creates a table and adds a column only if it is missing. A migration that fills a column it added
+  (`fills`) updates only the rows where the column is still null, the first installer sets the value and a second one
+  finds it set.
 - **Breaking migrations.** A migration that older clients can't live with declares it (`breaks`), and before it runs
   `min_writer`, or `min_writer` and `min_reader`, rise to its number. A publish checks at its start, so one that started
   before may still finish. A change that would rewrite the tables makes new ones next to them instead: newer clients
   write the new tables and read both, the published versions stay where they are. Migrations only declare tables and
-  columns so far, a migration that copies rows would be the first to run code.
+  columns so far, and fill a column of the store row, a migration that copies rows would be the first to run code.
 - **Formats of workbooks.** Every version row carries the `format_version` of its workbook. A reader migrates older
   formats like those of a file, and refuses a newer format than it knows with an error that asks to update DashQL.
 - **A migration per column.** The first migration spells out its tables and never changes. A column that the
@@ -405,7 +413,7 @@ adds `generation` to `workbook_results`, the generation of the file of a result,
 
 The cloud setup is a page like the one of the app loader, a card before the workbench (`cloud/cloud_setup_page.tsx`).
 The app loader shows it once after the setup of the app when the URL points to the cloud, a link with the parameter
-`?cloud` (`isCloudLink`), and whenever the app asks for it (`app/loading/cloud_setup_gate.tsx`): Add Cloud of
+`?cloud` (`cloudLinkParameter`), or a cloud link with a value (Cloud Links below), and whenever the app asks for it (`app/loading/cloud_setup_gate.tsx`): Add Cloud of
 Cloud Workbooks, and Cloud Setup of a cloud. A request names the cloud to set up or none, then the page lets the
 user choose one, and on a cloud link the page sets up the only cloud. Any other start goes to the workbench without a
 login, also with clouds: a cloud is then reached through its row in the sidebar. The page shows the step that the
@@ -435,6 +443,38 @@ cloud still needs:
   tables, the counts of the cloud (`useClouds`, `useCloudState`). It never lists workbooks. The page and the overview
   show the counts, the sidebar the number of workbooks, and every look counts up a revision that the listings of the
   overview read again on.
+
+### Cloud Links
+
+A cloud link opens a published workbook for anyone who can log in to its cloud: `https://dashql.app/?cloud=<link>`, the
+link as base64url-encoded JSON in the parameter `cloud` (`CloudLink` of `workbook_format/cloud_link.rs` in the storage
+crate, `cloudLinkURL` and `readCloudLink` of the core):
+
+| Field | |
+|-------|-|
+| `connection` | the params of the cloud connection without secrets and login hints (`sanitize_connection_params_for_sharing`) |
+| `name` | the name of the cloud connection, if it has one |
+| `store` | the id of the store, `store_id` of `cloud_store`, absent for a store that has none yet |
+| `workbook` | the id of the published workbook, the same for all its versions, a move and a rename |
+| `version` | the version to open, the latest ready version without one |
+
+- **Sharing.** Share as URL in the bar of a preview opens the link at its button (`cloud/cloud_share_overlay.tsx`). It
+  opens the latest version by default, so the link stays good across publishes, or the version of the preview. The
+  local cloud has no link, its workbooks stay in the browser: the overlay says so instead.
+- **Opening.** The app loader reads the parameter once the app restored its state and shows the cloud setup
+  (`app/loading/cloud_setup_gate.tsx`). A cloud of the app whose params describe the same connection as those of the
+  link (`connectionParamsShareEqual`) is set up, otherwise the page offers Add Cloud of the Link, a new cloud with the
+  params and the name of the link, and the other clouds. The cloud logs in with the account of the recipient. Once the
+  installer looked at the tables and they can be read and hold the store of the link (`checkCloudLink`), the page
+  closes, the parameter leaves the address and the workbook opens as a preview with its card. A cloud that holds
+  another store says so and offers to choose another cloud, a cloud without readable tables says that it may not be the
+  cloud of the link. A link whose store has no id yet opens on every cloud with its params.
+- **Why the store.** The params name a server and a database, the same address may hold another store later, or two
+  clouds may reach one store under different addresses. The id of the store tells after the login whether the cloud is
+  the one of the link, instead of a workbook that isn't there.
+- **Broken links.** A value that is no link shows on the page as an error, with the clouds to choose from.
+- **Desktop app.** The deep links of the desktop app don't carry cloud links yet, the parameter is read from the
+  address of the document.
 
 ### The Installer
 
@@ -476,8 +516,6 @@ finds one of five states:
   the publish, would make a page cost what it shows.
 - **A search with SQL.** The search field of the overview will take a query over the tables of DashQL, another kind of
   `CloudSearch`, and list the workbooks that it finds in the same pages.
-- **Links.** A cloud link will carry the sanitized params of the connection and the id of the workbook, and the id of
-  a version to open that version instead of the latest one.
 - **A cleanup by schedule.** The cleanup runs when a user asks for it in the cloud setup. A cloud that nobody sets up
   keeps its deleted workbooks hidden in the tables; a scheduled job of the cloud could run it instead.
 - **Atomic statements.** The store relies on a single-row `UPDATE` being atomic, its condition checked against the

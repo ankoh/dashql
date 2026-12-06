@@ -9,6 +9,7 @@
 //
 // The pages run without WebGL, they have to work on machines without it.
 
+import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
 
 /// A page has to boot the core and Hyper
@@ -270,15 +271,15 @@ async function testAppCatalogFollowsStatements(page, navigate) {
     await table.first().waitFor({ state: 'detached', timeout: 30_000 });
 }
 
-/// The link of a workbook opens a second workbook with its script, without the workbench until it is shown
+/// A link that carries a workbook opens a second workbook with its script, without the workbench until it is shown. The
+/// app writes no such links anymore, a local workbook is shared by publishing it, but the links that were shared still
+/// open: the test builds one from the exported .dashql file, like the app wrote them (`workbook_link`).
 async function testAppSharedWorkbook(page, navigate) {
     await openWorkbookWithQuery(page, navigate);
-    await page.getByTestId('workbook-actions').click();
-    await page.locator('[data-testid="workbook-action"][data-action="share-url"]').click();
-    const field = page.locator('input[disabled]').first();
-    await page.waitForFunction(element => element.value.length > 0, await field.elementHandle());
-    const link = new URL(await field.inputValue());
-    await navigate(`/${link.search}`);
+    await page.getByTestId('export-workbook').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save File' }).click()]);
+    const archive = await fs.readFile(await download.path());
+    await navigate(`/?zip=${archive.toString('base64url')}`);
     await scriptEditor(page, 'select 42 as answer').waitFor();
     const toggle = page.getByTestId('workbench-toggle');
     await page.locator('[data-testid="workbench-toggle"][aria-expanded="false"]').waitFor();

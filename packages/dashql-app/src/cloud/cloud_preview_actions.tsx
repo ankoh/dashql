@@ -1,5 +1,6 @@
 import * as React from 'react';
 
+import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { DownloadIcon, LockIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { useLogger } from '../host/logger_provider.js';
@@ -11,7 +12,7 @@ import { SetupSteps } from '../app/setup_steps.js';
 import * as baseStyles from '@akohn/dashql-react/components/banner_page.module.css';
 
 // The bar of a read-only look at a published workbook: it says that the workbook is read-only next to Execute All, and
-// offers Import where Share and Export are. A card takes the place of the feed while a version is loaded.
+// offers Import and Share as URL, its menu closes it. A card takes the place of the feed while a version is loaded.
 // See docs/design/cloud.md.
 
 interface BadgeProps {
@@ -65,6 +66,20 @@ export const CloudPreviewActions: React.FC<ActionsProps> = (props) => {
         </div>
     );
 };
+
+/// Close Preview in the menu of the bar: discards the preview like Close preview of its row in the sidebar
+export function CloudPreviewCloseItem(props: { workbookId: string; onSelect: () => void }): React.ReactElement {
+    const { discardPreview } = useCloudWorkbooks();
+    return (
+        <ActionList.ListItem data-testid="workbook-action" data-action="close-preview" onClick={() => {
+            props.onSelect();
+            void discardPreview(props.workbookId);
+        }}>
+            <ActionList.Leading><XIcon size={16} /></ActionList.Leading>
+            <ActionList.ItemText>Close Preview</ActionList.ItemText>
+        </ActionList.ListItem>
+    );
+}
 
 const LOADING_STEP_LABELS: Record<CloudLoadingStepId, string> = {
     download: 'Download from Cloud',
