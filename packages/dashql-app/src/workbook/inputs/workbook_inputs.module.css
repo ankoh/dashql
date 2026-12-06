@@ -14,7 +14,7 @@
     align-items: center;
     gap: 6px;
     box-sizing: border-box;
-    height: 28px;
+    height: 40px;
     max-width: 100%;
     padding: 0 4px 0 10px;
     border: 1px solid var(--color_border);
@@ -48,7 +48,7 @@
 /* In the row the name is a muted label in front of the field */
 .card:not(.card_block) {
     gap: 0;
-    padding: 0 0 0 10px;
+    padding: 0 0 0 12px;
     overflow: hidden;
 }
 
@@ -88,9 +88,9 @@
     align-items: center;
     gap: 6px;
     box-sizing: border-box;
-    height: 28px;
+    height: 40px;
     max-width: 100%;
-    padding: 0 6px 0 10px;
+    padding: 0 8px 0 12px;
     border: 1px solid var(--color_border);
     border-radius: var(--border_radius);
     background-color: var(--color_bg_card);
