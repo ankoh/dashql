@@ -274,10 +274,10 @@ count.
   composer, no adding of scripts or attachments and no agent. The switch of the bar offers every view, each read-only:
   the dashboard has no drag, resize, Arrange, renderers, chart builder or menu on its cards, and their editor shows the
   script; the dataflow creates, deletes and runs nothing and saves no layout, a drag or a resize moves the boxes while
-  the canvas is open; the console adds no tab and runs no script by itself. A preview opens in the default view of
-  its workbook, the bookmark of the switch shows it disabled. A single script doesn't run (`runScript`), and the
-  workbook refuses what changes the scripts, the names, the inputs or the connections of the scripts
-  (`Workbook::is_read_only` of the core runtime, a preview is a read-only origin). The bar has Import in place
+  the canvas is open; the console adds no tab and runs no script by itself. Ctrl+E runs nothing in any view. A preview
+  opens in the default view of its workbook, the bookmark of the switch shows it disabled. A single script doesn't run
+  (`runScript`), and the workbook refuses what changes the scripts, the names, the inputs or the connections of the
+  scripts (`Workbook::is_read_only` of the core runtime, a preview is a read-only origin). The bar has Import in place
   of Execute All, says Read-only preview next to it and offers Share as URL with the link to the published workbook
   (Cloud Links below) and a menu with Export .dashql and Close Preview.
 - **Importing.** Import in the bar promotes a preview: it drops `preview` (`setCloudLink`), the workbook

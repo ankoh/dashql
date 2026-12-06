@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
-import { type ScriptData, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { isCloudPreview, type ScriptData, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useScriptSelection } from './script_selection.js';
 import type { ScriptRef } from '@akohn/dashql/platform/workbook/script_types';
 import { useLogger } from '../../host/logger_provider.js';
@@ -95,7 +95,7 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
     latest.current = { workbookScripts, connectionAttention, refreshCatalog, viewMode, workbookId: route.workbookId, readConnection, readScript, runScript, execution };
 
     // Ctrl+E runs the selected script: the feed runs the script, the console its script with what it needs like Execute
-    // of the bar
+    // of the bar. A preview of a published workbook runs nothing.
     const executeQuery = React.useCallback(async () => {
         const { workbookScripts, connectionAttention, viewMode, workbookId, readConnection, readScript, runScript, execution } = latest.current;
         if (workbookScripts == null) {
@@ -108,6 +108,10 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
             viewMode: viewMode.toString(),
             focusedFile: selected?.fileName ?? '',
         }, LOG_CTX);
+        if (isCloudPreview(workbookScripts)) {
+            logger.warn("Ignoring Ctrl+E in a read-only workbook", { workbookId }, LOG_CTX);
+            return;
+        }
         if (viewMode === WorkbookViewMode.Console) {
             // The run of the workbook that targets the script, the core refuses it while the workbook is busy
             const index = selected == null ? -1 : workbookScripts.scriptKeys.indexOf(selected.scriptId);
