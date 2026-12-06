@@ -6,13 +6,14 @@ import { ChangeSpec, Compartment, EditorSelection, StateEffect, EditorState } fr
 
 import { CodeMirror, createCodeMirrorExtensions } from '../editor/codemirror.js';
 import { DashQLProcessorPlugin, DashQLUpdateEffect, type DashQLParameterClick } from '../editor/dashql_processor.js';
-import { isCloudPreview, type ModifyWorkbookScripts, type ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { type ModifyWorkbookScripts, type ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useIsScriptSelected } from './script_selection.js';
 import { useAgentHasControl } from '../../agent/agent_provider.js';
 import { AppConfig, useAppConfig } from '../../config/app_config.js';
 import { useLogger } from '../../host/logger_provider.js';
-import { useDispatch, useOptionalRuntime, useScript, useScriptReferences, useWorkbook } from '@akohn/dashql-react/hooks';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
+import { useDispatch, useOptionalRuntime, useScript, useScriptReferences } from '@akohn/dashql-react/hooks';
 import { Logger } from '@akohn/dashql/platform/logger/logger';
 import { getKeywordCase } from './script_format.js';
 import { applyScriptTextChanges } from '@akohn/dashql/platform/workbook/script_reference_check';
@@ -36,7 +37,6 @@ export interface ScriptEditorProps {
 export interface ScriptEditorDependencies {
     CodeMirror: typeof CodeMirror;
     createCodeMirrorExtensions: typeof createCodeMirrorExtensions;
-    useWorkbook: typeof useWorkbook;
     useScript: typeof useScript;
     useScriptReferences: typeof useScriptReferences;
     useIsScriptSelected: typeof useIsScriptSelected;
@@ -47,7 +47,6 @@ export interface ScriptEditorDependencies {
 const DEFAULT_DEPENDENCIES: ScriptEditorDependencies = {
     CodeMirror,
     createCodeMirrorExtensions,
-    useWorkbook,
     useScript,
     useScriptReferences,
     useIsScriptSelected,
@@ -64,11 +63,10 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const logger = dependencies.useLogger();
     const config = dependencies.useAppConfig();
-    const scripts = dependencies.useWorkbook(props.workbookId);
     const modifyScripts = useDispatch({ workbook: props.workbookId });
     const runtime = useOptionalRuntime();
     const agentHasControl = useAgentHasControl(props.workbookId);
-    const readOnly = (scripts != null && isCloudPreview(scripts)) || agentHasControl;
+    const readOnly = useWorkbookReadOnly() || agentHasControl;
     const extraExtensions = React.useMemo(() => [
         ...(props.lineWrapping ? LINE_WRAPPING_EXTENSIONS : []),
         READ_ONLY.of(EditorState.readOnly.of(readOnly)),

@@ -19,12 +19,6 @@ const dependencies = {
         state.codeMirrorProps = props;
         return <div data-testid="codemirror" />;
     }),
-    useWorkbook: () => ({
-        workbookId: 'workbook',
-        scriptKeys: [7],
-        scriptRefs: { 'query.sql': { scriptId: 7, fileName: 'query.sql' } },
-        scriptOrder: ['query.sql'],
-    }),
     useScript: () => ({
         scriptKey: 7,
         workbookId: 'workbook',
@@ -100,12 +94,6 @@ describe('ScriptEditor', () => {
                     return () => view.destroy();
                 }, [node]);
                 return <div ref={setNode} />;
-            }),
-            useWorkbook: () => ({
-                workbookId: 'workbook',
-                scriptKeys: [7],
-                scriptRefs: { 'query.sql': { scriptId: 7, fileName: 'query.sql' } },
-                scriptOrder: ['query.sql'],
             }),
             useScript: () => ({ scriptKey: 7, workbookId: 'workbook', fileName: 'query.sql', scriptSession, connectionId: 'main' }),
         } as unknown as ScriptEditorDependencies;
