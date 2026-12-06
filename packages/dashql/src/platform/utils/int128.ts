@@ -24,24 +24,11 @@ export class Int128 {
 }
 
 export class Decimal128 {
+    /// The text of the unscaled value of a decimal without trailing zeros, e.g. 1050 with the scale 3 is `1.05`
     static format(num: bigint, scale: number) {
-        // Get int part
-        const factor = BigInt(Math.pow(10, scale));
-        const intPart = num / factor;
-        // Get fraction part
-        let fractionPart = num - (intPart * factor);
-        if (fractionPart < 0n) fractionPart = ~fractionPart;
-        const fractionStr = fractionPart.toString();
-
-        // Cut trailing zeros
-        let end = fractionStr.length;
-        for (; end > 0 && fractionStr.charCodeAt(end - 1) == 0x30; --end);
-
-        // Render with or without decimal dot
-        if (end == 0) {
-            return `${intPart.toString()}`;
-        } else {
-            return `${intPart.toString()}.${fractionStr.substring(0, end)}`;
-        }
+        const digits = (num < 0n ? -num : num).toString().padStart(scale + 1, '0');
+        const dot = digits.length - scale;
+        const fraction = digits.slice(dot).replace(/0+$/, '');
+        return `${num < 0n ? '-' : ''}${digits.slice(0, dot)}${fraction === '' ? '' : `.${fraction}`}`;
     }
 }

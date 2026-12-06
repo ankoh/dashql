@@ -14,8 +14,22 @@ describe('Int128', () => {
 });
 
 describe('Decimal', () => {
-    it("format", () => {
-        expect(Decimal128.format(42n * BigInt(1e18), 18).toString()).toEqual("42");
-        expect(Decimal128.format(10n * BigInt(1e18) + 5n * BigInt(1e17), 18).toString()).toEqual("10.5");
-    })
+    it.each<[bigint, number, string]>([
+        [42n * 10n ** 18n, 18, '42'],
+        [105n * 10n ** 17n, 18, '10.5'],
+        // The zeros after the dot
+        [105n, 2, '1.05'],
+        [1n, 2, '0.01'],
+        // The digits and the sign of negative values
+        [-12345n, 2, '-123.45'],
+        [-50n, 2, '-0.5'],
+        [-200n, 2, '-2'],
+        // Powers of ten that a double can't hold
+        [10n ** 24n, 24, '1'],
+        [1n, 38, `0.${'0'.repeat(37)}1`],
+        [0n, 2, '0'],
+        [-1200n, 0, '-1200'],
+    ])('formats %s with the scale %s', (value, scale, text) => {
+        expect(Decimal128.format(value, scale)).toEqual(text);
+    });
 });

@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { arrowValueToJson, ArrowTableFormatter, ArrowTextColumnFormatter, dataTypeToString, isArrowListType, isArrowStructuredType, makeArrowValueFormatter } from './arrow_formatter.js';
 import { TestLogger } from '../testing/test_logger.js';
 import type { LoggerLike } from '../logger/logger.js';
+import { Int128 } from '../utils/int128.js';
 import { tableFromArrays, vectorFromArray } from '../testing/arrow_fixtures.js';
 
 describe('TableFormatter', () => {
@@ -36,6 +37,12 @@ function field(name: string, type: arrow.DataType): arrow.Field {
     return new arrow.Field(name, type);
 }
 
+/// The texts of values as the grid shows them: written into a vector, read from it and formatted by its type
+function formatVector(type: arrow.DataType, values: unknown[]): (string | null)[] {
+    const formatter = makeArrowValueFormatter(field('c', type));
+    return Array.from(vectorFromArray(values, type), value => formatter.format(value));
+}
+
 describe('makeArrowValueFormatter', () => {
     it('formats integers with thousands separators', () => {
         const f = makeArrowValueFormatter(field('n', new arrow.Int32()));
@@ -66,6 +73,12 @@ describe('makeArrowValueFormatter', () => {
         const f = makeArrowValueFormatter(field('items', type));
 
         expect(f.format(values.get(0))).toBe('[1, 2, null, 4, 5, ... +1 more]');
+    });
+
+    it('formats decimals with the scale of their type', () => {
+        const values = [105n, 1n, -12345n, -50n, 4200n].map(value => Int128.encodeLE(value));
+        expect(formatVector(new arrow.Decimal(2, 10, 128), [...values, null])).toEqual(['1.05', '0.01', '-123.45', '-0.5', '42', null]);
+        expect(formatVector(new arrow.Decimal(24, 38, 128), [Int128.encodeLE(10n ** 24n)])).toEqual(['1']);
     });
 
     it('formats a date', () => {
@@ -111,7 +124,6 @@ describe('makeArrowValueFormatter of other types', () => {
         ['a time in nanoseconds', new arrow.TimeNanosecond(), 1_500_000_000n, '00:00:01.500'],
         ['bytes as hex', new arrow.Binary(), Uint8Array.from([1, 255]), '0x01ff'],
         ['long bytes truncated', new arrow.Binary(), new Uint8Array(40), `0x${'00'.repeat(32)}... (+8 bytes)`],
-        ['a decimal', new arrow.Decimal(2, 10, 128), Uint32Array.from([12345, 0, 0, 0]), '123.45'],
         ['a struct', struct, { a: 1, b: 'x', c: null }, '{a: 1, b: "x", c: null}'],
         ['a wide struct truncated', struct, { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 }, '{a: 1, b: 2, c: 3, d: 4, e: 5, ... +1 more}'],
         ['a map', new arrow.Map_(field('entries', new arrow.Struct([field('key', new arrow.Utf8()), field('value', new arrow.Int64())]))), new Map([['k', 2n]]), '{k: 2}'],
