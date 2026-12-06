@@ -146,8 +146,6 @@ export interface CloudPublishRequest {
 }
 
 export interface CloudWorkbooks {
-    /// Can the published workbooks of a cloud be read and written? Its connection is online and DashQL is installed.
-    isReady: (cloudId: string) => boolean;
     /// Open a version of a published workbook, the latest without one: read-only as a preview, or imported. Resolves
     /// the id of the local workbook, null if the import was cancelled.
     open: (cloudId: string, cloudWorkbookId: string, options: { versionId?: string; preview: boolean; name?: string }) => Promise<string | null>;
@@ -191,10 +189,6 @@ export function useCloudWorkbooks(): CloudWorkbooks {
     // The clouds by id, read by the calls when they run
     const cloudsRef = React.useRef(clouds);
     cloudsRef.current = clouds;
-    const isReady = React.useCallback((cloudId: string) => {
-        const cloud = clouds.find(candidate => candidate.connectionId === cloudId);
-        return cloud != null && cloud.online && cloud.readable;
-    }, [clouds]);
     /// The cloud of a call, it has to be online
     const readyCloud = React.useCallback((cloudId: string): ReadyCloud => {
         const cloud = cloudsRef.current.find(candidate => candidate.connectionId === cloudId);
@@ -500,8 +494,8 @@ export function useCloudWorkbooks(): CloudWorkbooks {
     }), [change, logger]);
 
     return React.useMemo(() => ({
-        isReady, open, importPreview, discardPreview, publish, remove, list, folderPath, listVersions, createFolder, renameFolder, deleteFolder, move, moveFolder,
-    }), [isReady, open, importPreview, discardPreview, publish, remove, list, folderPath, listVersions, createFolder, renameFolder, deleteFolder, move, moveFolder]);
+        open, importPreview, discardPreview, publish, remove, list, folderPath, listVersions, createFolder, renameFolder, deleteFolder, move, moveFolder,
+    }), [open, importPreview, discardPreview, publish, remove, list, folderPath, listVersions, createFolder, renameFolder, deleteFolder, move, moveFolder]);
 }
 
 /// Close a preview: the greeter takes its place if it is shown, the route would name a workbook that is gone

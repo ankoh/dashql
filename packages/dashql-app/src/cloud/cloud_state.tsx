@@ -76,7 +76,7 @@ export function useCloudState(connectionId: string | null | undefined): CloudSta
 
 /// Can the tables of a cloud be read, by what the installer found?
 export function isCloudReadable(installation: CloudInstallation | null): boolean {
-    return installation != null && installation.canRead && installation.state !== 'unreachable' && installation.state !== 'missing';
+    return installation != null && installation.canRead && installation.state !== 'missing';
 }
 
 /// Look at a cloud: is DashQL installed, and how many workbooks does it hold?

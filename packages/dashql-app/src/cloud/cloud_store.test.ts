@@ -23,7 +23,6 @@ import {
     CLOUD_MERGED_TABLE_NAMES,
     deleteCloudWorkbook,
     listCloudWorkbookVersions,
-    newVersionId,
     publishCloudWorkbook,
     readCloudWorkbook,
     readParquetAsText,
@@ -145,7 +144,7 @@ async function insertVersion(state: string, age: string, readyAge: string | null
 }
 
 function testVersion(): TestVersion {
-    return { workbookId: crypto.randomUUID(), versionId: newVersionId(), tableName: dql.newDataTableName('workbook_attachment_') };
+    return { workbookId: crypto.randomUUID(), versionId: crypto.randomUUID(), tableName: dql.newDataTableName('workbook_attachment_') };
 }
 
 /// Insert a row of a script and an attachment with its table under a version
@@ -326,7 +325,7 @@ describe('cloud store', () => {
         const earlier = await readCloudWorkbook(dql, query, database, first.workbookId, { versionId: first.versionId });
         expect(earlier.version).toEqual(first);
         expect(cloudRows(earlier.tables, SCRIPTS_TABLE)[0].text).toBe("select 'it''s'");
-        await expect(readCloudWorkbook(dql, query, database, first.workbookId, { versionId: newVersionId() })).rejects.toThrow('no version');
+        await expect(readCloudWorkbook(dql, query, database, first.workbookId, { versionId: crypto.randomUUID() })).rejects.toThrow('no version');
     });
 
     it('makes the publish that turns ready last the current version, the other stays a version', async () => {

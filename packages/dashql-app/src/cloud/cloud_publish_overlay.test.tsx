@@ -74,7 +74,6 @@ function useTestWorkbooks(): CloudWorkbooks {
     return React.useMemo(() => {
         const refused = async (): Promise<never> => { throw new Error('Not in this test'); };
         return {
-            isReady: () => true,
             open: refused,
             importPreview: refused,
             discardPreview: refused,

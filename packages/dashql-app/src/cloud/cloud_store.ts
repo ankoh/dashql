@@ -181,11 +181,6 @@ export function cloudColumnsUsed(instance: core.DashQL): Record<string, string[]
     return columns;
 }
 
-/// A fresh id of a version
-export function newVersionId(): string {
-    return crypto.randomUUID();
-}
-
 /// A data table of DashQL. The store only drops tables with such names, whatever the rows say.
 function dataTable(instance: core.DashQL, tableName: string, options: CloudStoreOptions): string {
     if (!instance.isDataTableName(tableName)) {
@@ -260,7 +255,7 @@ export async function publishCloudWorkbook(
     const maxLength = options.maxStatementLength ?? DEFAULT_MAX_STATEMENT_LENGTH;
     const workbookId = options.workbookId == null ? crypto.randomUUID() : checkCloudId(options.workbookId, 'workbook');
     if (options.folderId != null) checkCloudId(options.folderId, 'folder');
-    const versionId = newVersionId();
+    const versionId = crypto.randomUUID();
     const key: CloudVersionKey = { workbookId, versionId };
     const workbook = tables[VERSIONS_TABLE][0];
     // The data tables of every publish get fresh names, the tables of the cloud are shared by all versions
