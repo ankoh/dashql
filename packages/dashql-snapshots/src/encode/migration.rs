@@ -13,13 +13,10 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
-use std::future::Future;
-use std::pin::pin;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::task::{Context, Poll, Wake, Waker};
 
 use super::Map;
+use crate::executor::block_on_alone;
 use crate::ryml::Node;
 use dashql_core_runtime::host::{HostError, LogLevel};
 use dashql_core_storage::storage::FileStamp;
@@ -29,26 +26,6 @@ use dashql_core_storage::workbook_format::storage_migration::{
     migrate_storage, DirEntry, StorageMigrationSummary, StorageRootHost,
 };
 use yaml_rust2::Yaml;
-
-// The executor: the fake resolves every call right away
-
-struct NoopWaker;
-
-impl Wake for NoopWaker {
-    fn wake(self: Arc<Self>) {}
-}
-
-/// Run a future of the fake storage to its end
-pub fn block_on<F: Future>(future: F) -> F::Output {
-    let waker = Waker::from(Arc::new(NoopWaker));
-    let mut context = Context::from_waker(&waker);
-    let mut future = pin!(future);
-    loop {
-        if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
-            return output;
-        }
-    }
-}
 
 // The storage
 
@@ -310,7 +287,7 @@ impl FakeRoot {
 
     /// Migrate the storage
     pub fn migrate(&self) -> Result<StorageMigrationSummary, HostError> {
-        block_on(migrate_storage(self))
+        block_on_alone(migrate_storage(self))
     }
 
     /// The files and directories of the root and the files of the native folders
@@ -470,7 +447,7 @@ fn encode_folder_case(case: &Yaml) -> Result<Node, String> {
     folder.files.borrow_mut().extend(texts(&case["folder"], "folder")?);
     let target = case["target-version"].as_i64().unwrap_or(WORKBOOK_FORMAT_VERSION);
     let mut out = Map::new();
-    let first = block_on(migrate_folder(&folder, target));
+    let first = block_on_alone(migrate_folder(&folder, target));
     match &first {
         Ok(result) => out.plain("result", result.as_str()),
         Err(error) => out.quoted("error", error.message()),
@@ -481,7 +458,7 @@ fn encode_folder_case(case: &Yaml) -> Result<Node, String> {
     }
     out.insert("files", encode_files(folder.files.borrow().iter()));
     if first.is_ok() {
-        let rerun = block_on(migrate_folder(&folder, target))
+        let rerun = block_on_alone(migrate_folder(&folder, target))
             .map_err(|error| format!("the second run fails: {}", error.message()))?;
         out.plain("rerun", rerun.as_str());
     }

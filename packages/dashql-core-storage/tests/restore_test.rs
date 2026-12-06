@@ -2,11 +2,9 @@
 // the restore and the storage writer.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Wake, Waker};
 
 use dashql_buffers::editor::EditorOffsetUnit;
 use dashql_core_runtime::attachments::DataFile;
@@ -25,6 +23,7 @@ use dashql_core_storage::workbook_format::bundle::{DataFileData, ScriptData, Wor
 use dashql_core_storage::workbook_format::data::{WorkbookData, WORKBOOK_FORMAT_VERSION};
 use dashql_core_storage::workbook_format::restore::RestoreConnection;
 use dashql_core_storage::workbook_format::validation::WorkbookValidationError;
+use dashql_snapshots::executor::{block_on, Executor};
 use serde_json::{json, Value};
 
 const WORKBOOK: &str = "11111111-2222-4333-8444-555555555555";
@@ -32,48 +31,6 @@ const OTHER_WORKBOOK: &str = "22222222-3333-4444-8555-666666666666";
 const CONNECTION: &str = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const OTHER_CONNECTION: &str = "33333333-4444-4555-8666-777777777777";
 const REMOTE: &str = "ffffffff-eeee-4ddd-8ccc-bbbbbbbbbbbb";
-
-// The executor
-
-struct TaskWaker {
-    id: u64,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-}
-
-impl Wake for TaskWaker {
-    fn wake(self: Arc<Self>) {
-        if let Ok(mut queue) = self.queue.lock() {
-            queue.push_back(self.id);
-        }
-    }
-}
-
-#[derive(Default)]
-struct Executor {
-    tasks: RefCell<HashMap<u64, LocalTask>>,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-    next_id: Cell<u64>,
-}
-
-impl Executor {
-    fn spawn(&self, task: LocalTask) {
-        let id = self.next_id.get();
-        self.next_id.set(id + 1);
-        self.tasks.borrow_mut().insert(id, task);
-        self.queue.lock().unwrap().push_back(id);
-    }
-
-    fn run_until_stalled(&self) {
-        loop {
-            let Some(id) = self.queue.lock().unwrap().pop_front() else { return };
-            let Some(mut task) = self.tasks.borrow_mut().remove(&id) else { continue };
-            let waker = Waker::from(Arc::new(TaskWaker { id, queue: self.queue.clone() }));
-            if task.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-                self.tasks.borrow_mut().insert(id, task);
-            }
-        }
-    }
-}
 
 // The storage
 
@@ -346,15 +303,8 @@ impl Fixture {
     }
 
     /// Run a future on the executor to its end
-    fn run<T: 'static>(&self, future: impl Future<Output = T> + 'static) -> T {
-        let out: Rc<RefCell<Option<T>>> = Rc::default();
-        let slot = out.clone();
-        self.host.executor.spawn(Box::pin(async move {
-            *slot.borrow_mut() = Some(future.await);
-        }));
-        self.host.executor.run_until_stalled();
-        let value = out.borrow_mut().take();
-        value.expect("the future completed")
+    fn run<T>(&self, future: impl Future<Output = T>) -> T {
+        block_on(&self.host.executor, future)
     }
 
     fn restore(&self) -> RestoredState {

@@ -69,6 +69,7 @@ rust_test(
     deps = [
         ":dashql_core_storage",
         "//packages/dashql-core-runtime:dashql_core_runtime",
+        "//packages/dashql-snapshots:dashql_snapshots",
         "@core_crates//:serde_json",
     ],
 )
@@ -109,6 +110,7 @@ rust_test(
         ":dashql_core_storage",
         "//packages/dashql-core:dashql_core",
         "//packages/dashql-core-runtime:dashql_core_runtime",
+        "//packages/dashql-snapshots:dashql_snapshots",
         "//proto/fb:dashql_buffers_rs",
         "@core_crates//:serde_json",
     ],

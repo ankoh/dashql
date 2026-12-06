@@ -13,7 +13,8 @@ use dashql_core_storage::workbook_format::migration::{migrate_stamped_folder, Fo
 use dashql_core_storage::workbook_format::storage_migration::{
     plan_connection_migration, MigratingSession, STORAGE_MIGRATION_STEPS,
 };
-use dashql_snapshots::encode::migration::{block_on, FakeRoot, Tree};
+use dashql_snapshots::encode::migration::{FakeRoot, Tree};
+use dashql_snapshots::executor::block_on_alone;
 use serde_json::{json, Value};
 
 const SESSION_A: &str = "11111111-0000-4000-8000-00000000000a";
@@ -385,7 +386,7 @@ fn records_the_stamp_of_the_workbook_file_that_a_migration_of_an_acknowledged_fo
     let before = FileStamp { size: 1.0, mtime_ms: 1.0 };
     stamps.acknowledge(SESSION_A, &FolderListing { workbook: Some(before), ..FolderListing::default() });
     assert_eq!(
-        block_on(migrate_stamped_folder(&folder, SESSION_A, &stamps)).unwrap(),
+        block_on_alone(migrate_stamped_folder(&folder, SESSION_A, &stamps)).unwrap(),
         WorkbookMigrationResult::Migrated
     );
     // The migration wrote the workbook file, the app's own write is no change outside the app

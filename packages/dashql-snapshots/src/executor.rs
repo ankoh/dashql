@@ -1,5 +1,5 @@
 //! An executor of a single thread that polls its tasks until none can make progress, and a `block_on` on it: the
-//! runtime tests and the snapshot encoders that drive the runtime share it
+//! tests of the runtime and the storage and the snapshot encoders that drive them share it
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -76,4 +76,9 @@ pub fn block_on<F: Future>(executor: &Executor, future: F) -> F::Output {
         executor.run_until_stalled();
         assert!(woken.0.load(Ordering::SeqCst), "the future stalled");
     }
+}
+
+/// `block_on` of a future that spawns no tasks
+pub fn block_on_alone<F: Future>(future: F) -> F::Output {
+    block_on(&Executor::default(), future)
 }

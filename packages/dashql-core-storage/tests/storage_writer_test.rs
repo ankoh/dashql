@@ -2,11 +2,10 @@
 // in memory that keeps stamps like a folder on disk.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Wake, Waker};
+use std::task::{Context, Poll, Waker};
 
 use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
@@ -21,6 +20,7 @@ use dashql_core_storage::storage::{
 use dashql_core_storage::workbook_format::data::{
     WorkbookCloudLink, WorkbookConnection, WorkbookScript, WORKBOOK_FORMAT_VERSION,
 };
+use dashql_snapshots::executor::Executor;
 use serde_json::{json, Value};
 
 const WORKBOOK: &str = "11111111-2222-4333-8444-555555555555";
@@ -30,47 +30,6 @@ const REMOTE: &str = "ffffffff-eeee-4ddd-8ccc-bbbbbbbbbbbb";
 const FORMAT_VERSION: i64 = WORKBOOK_FORMAT_VERSION;
 /// The time of the clock of the harness when it starts, 2026-01-01T00:00:00.000Z
 const START_MS: u64 = 1_767_225_600_000;
-
-// The executor
-
-struct TaskWaker {
-    id: u64,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-}
-
-impl Wake for TaskWaker {
-    fn wake(self: Arc<Self>) {
-        self.queue.lock().unwrap().push_back(self.id);
-    }
-}
-
-#[derive(Default)]
-struct Executor {
-    tasks: RefCell<HashMap<u64, LocalTask>>,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-    next_id: Cell<u64>,
-}
-
-impl Executor {
-    fn spawn(&self, task: LocalTask) {
-        let id = self.next_id.get();
-        self.next_id.set(id + 1);
-        self.tasks.borrow_mut().insert(id, task);
-        self.queue.lock().unwrap().push_back(id);
-    }
-
-    /// Poll the tasks until none can make progress
-    fn run_until_stalled(&self) {
-        loop {
-            let Some(id) = self.queue.lock().unwrap().pop_front() else { return };
-            let Some(mut task) = self.tasks.borrow_mut().remove(&id) else { continue };
-            let waker = Waker::from(Arc::new(TaskWaker { id, queue: self.queue.clone() }));
-            if task.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-                self.tasks.borrow_mut().insert(id, task);
-            }
-        }
-    }
-}
 
 // The clock
 

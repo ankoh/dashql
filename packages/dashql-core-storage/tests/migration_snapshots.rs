@@ -2,7 +2,8 @@
 
 use dashql_core_storage::workbook_format::data::STORAGE_VERSION;
 use dashql_core_storage::workbook_format::storage_migration::run_storage_migration_step;
-use dashql_snapshots::encode::migration::{block_on, encode_case, is_folder_case, root_of_case};
+use dashql_snapshots::encode::migration::{encode_case, is_folder_case, root_of_case};
+use dashql_snapshots::executor::block_on_alone;
 use dashql_snapshots::{compare, load_category, run, Arguments, Failed, Trial, Yaml};
 
 /// The steps that ran, run again on the migrated storage, change nothing: steps are idempotent, an interrupted
@@ -12,7 +13,7 @@ fn check_steps_are_idempotent(case: &Yaml) -> Result<(), String> {
     let Ok(summary) = root.migrate() else { return Ok(()) };
     let migrated = root.tree();
     for version in (STORAGE_VERSION - i64::from(summary.steps) + 1)..=STORAGE_VERSION {
-        block_on(run_storage_migration_step(&root, version))
+        block_on_alone(run_storage_migration_step(&root, version))
             .map_err(|error| format!("step {version} fails again: {}", error.message()))?;
         if root.tree() != migrated {
             return Err(format!("step {version} changes the migrated storage again"));

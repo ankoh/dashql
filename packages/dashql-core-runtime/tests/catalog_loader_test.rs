@@ -1,7 +1,6 @@
 //! The catalog loader.
 
 use std::cell::RefCell;
-use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -43,6 +42,7 @@ use dashql_core_runtime::connections::*;
 use dashql_core_runtime::http::{HttpRequest, HttpResponse};
 use dashql_core_runtime::query::QueryType;
 use dashql_core_runtime::workbook::CatalogHandle;
+use dashql_snapshots::executor::block_on_alone;
 use serde_json::{json, Value};
 
 /// 2026-01-01T00:00:00.000Z
@@ -150,11 +150,6 @@ fn no_rows() -> Vec<RecordBatch> {
 // ---------------------------------------------------------------------------------------------------------------------
 // Driving an update
 
-/// The steps of an update answer at once
-fn block_on<F: Future>(future: F) -> F::Output {
-    dashql_snapshots::executor::block_on(&dashql_snapshots::executor::Executor::default(), future)
-}
-
 /// The answers of the fetches of an update
 type FetchAnswer<'a> = Box<dyn FnMut(&[HttpRequest]) -> Vec<Result<HttpResponse, String>> + 'a>;
 
@@ -196,7 +191,8 @@ impl<'a> Host<'a> {
 
     /// Run an update to its end, publishing into a catalog
     fn drive(&self, update: CatalogUpdate, catalog: &CatalogHandle) -> CatalogUpdateOutcome {
-        block_on(update.run(&Steps { host: self, catalog }))
+        // The steps answer at once
+        block_on_alone(update.run(&Steps { host: self, catalog }))
     }
 }
 
