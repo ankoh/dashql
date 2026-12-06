@@ -11,8 +11,9 @@ import { setCloudWorkbookLoading, useCloudWorkbookLoading, type CloudLoadingStep
 import { SetupSteps } from '../app/setup_steps.js';
 import * as baseStyles from '@akohn/dashql-react/components/banner_page.module.css';
 
-// The bar of a read-only look at a published workbook: it says that the workbook is read-only next to Execute All, and
-// offers Import and Share as URL, its menu closes it. A card takes the place of the feed while a version is loaded.
+// The bar of a read-only look at a published workbook: Import takes the place of Execute All, next to the badge that
+// says that the workbook is read-only, and the actions offer Share as URL, their menu closes it. A card takes the place
+// of the feed while a version is loaded.
 // See docs/design/cloud.md.
 
 interface BadgeProps {

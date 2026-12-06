@@ -36,7 +36,7 @@ import { WorkbookErrors } from '../scripts/workbook_errors.js';
 import { ConnectionOverviewPage } from '../../connections/connection_overview_page.js';
 import { CloudOverviewPage } from '../../cloud/cloud_overview_page.js';
 import type { RenameDraftReferences } from '../attachment_rename.js';
-import { CloudPreviewBadge, CloudWorkbookLoadingCard } from '../../cloud/cloud_preview_actions.js';
+import { CloudPreviewActions, CloudPreviewBadge, CloudWorkbookLoadingCard } from '../../cloud/cloud_preview_actions.js';
 import { useCloudWorkbookLoading } from '../../cloud/cloud_workbook_loading.js';
 import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 import { useAppConfig } from '../../config/app_config.js';
@@ -231,7 +231,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         modifyWorkbookScripts({ kind: 'setDefaultView', value: { view: defaultViewOfViewMode(view) } });
     }, [modifyWorkbookScripts]);
     // The groups at the end of the bar. An ephemeral workbook has no actions and no Execute All, a preview has its own
-    // actions and says next to Execute All that it is read-only.
+    // actions and has Import in place of Execute All, next to the badge that says it is read-only.
     const actionsShown = preview || !ephemeral;
     // A script opened from the sidebar shows in the feed
     const [revealRequest, setRevealRequest] = React.useState<WorkbookFeedRevealRequest | null>(null);
@@ -430,7 +430,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                     {!overviewActive && <>
                         {actionsShown && <BarSeparator className={styles.start_separator} />}
                         {actionsShown && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
-                            {!ephemeral && (
+                            {!ephemeral && !preview && (
                                 <WorkbookExecutionControls
                                     workbookId={props.workbookScripts.workbookId}
                                     target={executionTarget}
@@ -439,7 +439,9 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                                     showScript={showScriptOfFile}
                                 />
                             )}
-                            {/* A preview says it is read-only next to Execute All */}
+                            {/* A preview runs nothing, Import takes the place of Execute All, next to the badge that says
+                                that it is read-only */}
+                            {preview && <CloudPreviewActions workbookId={props.workbookScripts.workbookId} labelClassName={styles.action_label} />}
                             {preview && <CloudPreviewBadge labelClassName={styles.action_label} />}
                             {/* The errors of the scripts, a script with errors doesn't run as intended */}
                             {!ephemeral && (

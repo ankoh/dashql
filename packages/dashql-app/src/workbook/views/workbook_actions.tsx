@@ -10,7 +10,7 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { ATTACHMENT_EXTENSION } from '@akohn/dashql/platform/storage/storage_backend';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { CloudPreviewActions, CloudPreviewCloseItem } from '../../cloud/cloud_preview_actions.js';
+import { CloudPreviewCloseItem } from '../../cloud/cloud_preview_actions.js';
 import { CloudPublishOverlay } from '../../cloud/cloud_publish_overlay.js';
 import { CloudShareOverlay } from '../../cloud/cloud_share_overlay.js';
 import { useClouds } from '../../cloud/cloud_state.js';
@@ -40,8 +40,8 @@ interface Props {
 
 /// The group of the actions of a workbook in the bar. A local workbook has Export .dashql and the menu with Export
 /// .dashql, Publish to Cloud and Attach File: Publish to Cloud opens at the menu button, Export .dashql at the button
-/// that opened it. A preview has Import, Share as URL, a link to the published workbook, and the menu with Export
-/// .dashql and Close Preview.
+/// that opened it. A preview has Share as URL, a link to the published workbook, and the menu with Export .dashql and
+/// Close Preview, its Import takes the place of Execute All.
 export function WorkbookActions(props: Props): React.ReactElement {
     const { workbookScripts, ephemeral, preview, attach } = props;
     const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
@@ -63,7 +63,6 @@ export function WorkbookActions(props: Props): React.ReactElement {
     const menuShown = preview || (ownActions && (archiveExport || cloudsShown || attach != null));
     return (
         <div className={classNames(styles.bar_group, styles.actions_group)} role="group" aria-label="Actions" data-testid="workbook-actions-group">
-            {preview && <CloudPreviewActions workbookId={workbookScripts.workbookId} labelClassName={styles.action_label} />}
             {preview && (
                 <Button ref={shareTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={LinkIcon}
                     aria-label="Share as URL" data-testid="cloud-preview-share" aria-expanded={shareOpen} onClick={() => {

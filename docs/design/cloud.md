@@ -256,8 +256,9 @@ count.
   the others are registered for the preview and removed with it, also after a reload: the connections of a preview
   that the app manifest doesn't keep and no other workbook uses (`previewConnections`). The bar shows them greyed with
   a lock, they open nothing; the embedded Hyper is shown as it is.
-- **Running a preview.** Execute All runs a preview with no special case but one: only the embedded Hyper counts as
-  online (the runs of the runtime). The scripts of the other connections show the published results as stored
+- **Running a preview.** The bar of a preview has no Execute All, Import takes its place: a preview shows the
+  published results. A run of the runtime on a preview has one special case: only the embedded Hyper counts as
+  online. The scripts of the other connections show the published results as stored
   results, serve them to a run if their keys match, or are skipped, like the scripts of a connection that is not
   connected. The results go with the preview when it is discarded.
 - **Read-only.** A preview changes nothing until it is imported. The feed page provides `WorkbookReadOnlyContext`: the
@@ -269,9 +270,9 @@ count.
   the canvas is open; the console adds no tab and runs no script by itself. A preview opens in the default view of
   its workbook, the bookmark of the switch shows it disabled. A single script doesn't run (`runScript`), and the
   workbook refuses what changes the scripts, the names, the inputs or the connections of the scripts
-  (`Workbook::is_read_only` of the core runtime, a preview is a read-only origin). The bar says Read-only preview next
-  to Execute All and offers Import, Share as URL with the link to the published workbook (Cloud Links below) and a
-  menu with Export .dashql and Close Preview.
+  (`Workbook::is_read_only` of the core runtime, a preview is a read-only origin). The bar has Import in place
+  of Execute All, says Read-only preview next to it and offers Share as URL with the link to the published workbook
+  (Cloud Links below) and a menu with Export .dashql and Close Preview.
 - **Importing.** Import in the bar promotes a preview: it drops `preview` (`setCloudLink`), the workbook
   stays where it is with its results and is listed in Local from then on. A preview whose connections used an existing
   one that a regular import asks about, or a preview that outlived the page, is imported again instead, now with the
