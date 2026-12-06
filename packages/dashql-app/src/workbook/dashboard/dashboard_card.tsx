@@ -11,7 +11,7 @@ import { QueryExecutionStatus, queryIsDone } from '@akohn/dashql/platform/query/
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ButtonGroup } from '@akohn/dashql-react/components/button_group';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
-import { CheckIcon, EyeClosedIcon, GraphIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon, SyncIcon, TableIcon, ToolsIcon, XIcon, type Icon } from '@akohn/dashql-react/components/symbol_icon';
+import { CheckIcon, CodeIcon, EyeClosedIcon, GraphIcon, LockIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon, SyncIcon, TableIcon, ToolsIcon, XIcon, type Icon } from '@akohn/dashql-react/components/symbol_icon';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
@@ -24,6 +24,7 @@ import { newChartSpec } from '../chart_builder/chart_columns.js';
 import { useDashQLCore } from '@akohn/dashql-react/platform/core_provider';
 import { markdownTemplate, type DashboardRenderer } from './dashboard_source.js';
 import { OutdatedResultFrame, OutdatedResultIcon } from '../persistence/outdated_result.js';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import * as styles from './dashboard.module.css';
 
 const DragHandleIcon = SymbolIcon('drag_handle_16');
@@ -107,7 +108,10 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     // The description of the statement that the card shows titles the card, the name of the script without one
     const caption = script.annotations.caption ?? null;
     const resizeStart = React.useRef<{ x: number; y: number; width: number; height: number; pointerId: number } | null>(null);
-    const draggable = useDraggable({ id: script.scriptKey });
+    // A read-only workbook shows the cards where their tags place them: no drag, no resize, nothing that runs or
+    // changes the script. The editor shows the script read-only.
+    const readOnly = useWorkbookReadOnly();
+    const draggable = useDraggable({ id: script.scriptKey, disabled: readOnly });
     // Is the name being edited in the title of the card? Rename in the menu of the card starts it
     const [renaming, setRenaming] = React.useState(false);
     const onRename = props.onRename;
@@ -186,7 +190,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     // refreshes without them, a running card stops
     const running = query != null && !queryIsDone(query.status);
     const hasResult = query?.status === QueryExecutionStatus.SUCCEEDED;
-    const runnable = props.online && !props.model.runActive;
+    const runnable = !readOnly && props.online && !props.model.runActive;
     const runAction = running
         ? { label: `Stop ${displayName}`, description: 'Stop the query', icon: <SquareFillIcon size={10} />, onClick: () => void props.model.cancel() }
         : hasResult
@@ -202,9 +206,10 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     const kpi = !collapsed && currentRenderer === 'kpi';
     const outdated = props.model.outdated;
     // Only a query is visualized, Markdown needs the columns of a result. The renderer that the card shows stays enabled.
-    const rendererDisabled = ({ renderer }: CardRenderer) => renderer != null && renderer !== currentRenderer
-        && (!visualizable || (renderer === 'markdown' && template == null));
-    const rendererDescription = ({ renderer, description }: CardRenderer) => renderer == null ? description
+    const rendererDisabled = ({ renderer }: CardRenderer) => renderer !== currentRenderer
+        && (readOnly || (renderer != null && (!visualizable || (renderer === 'markdown' && template == null))));
+    const rendererDescription = ({ renderer, description }: CardRenderer) => readOnly ? description
+        : renderer == null ? description
         : !visualizable ? notVisualizable
             : renderer === 'markdown' && template == null ? 'Run the script first' : description;
     // A chart starts with the form that the result suggests, the board opens its chart builder
@@ -225,6 +230,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
             className={`${styles.card} ${collapsed ? styles.card_collapsed : ''} ${kpi ? styles.card_kpi : ''}`}
             data-dashboard-card={script.scriptKey}
             data-staged={staged || undefined}
+            data-read-only={readOnly || undefined}
             // The columns of the reflowed board of a compact window (dashboard.module.css): a card at most three columns
             // wide, e.g. a KPI, takes one of two
             data-compact-span={props.placement.width <= 3 ? 1 : 2}
@@ -238,15 +244,22 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
             } as React.CSSProperties}
         >
             <header className={styles.card_header}>
-                <button
-                    type="button"
-                    className={styles.drag_handle}
-                    aria-label={`Move ${displayName}`}
-                    {...draggable.listeners}
-                    {...draggable.attributes}
-                >
-                    <DragHandleIcon />
-                </button>
+                {readOnly ? (
+                    <span className={styles.read_only} title="Read-only: import the workbook to run or change it"
+                        role="img" aria-label="Read-only" data-testid="dashboard-card-read-only">
+                        <LockIcon size={14} />
+                    </span>
+                ) : (
+                    <button
+                        type="button"
+                        className={styles.drag_handle}
+                        aria-label={`Move ${displayName}`}
+                        {...draggable.listeners}
+                        {...draggable.attributes}
+                    >
+                        <DragHandleIcon />
+                    </button>
+                )}
                 {renaming ? (
                     <NameInput
                         autoSelect
@@ -311,50 +324,65 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                     <>
                         {/* The immediate actions, the editors open in an overlay of the board since a small card has no room
                             for them. The renderers follow at the right edge. */}
-                        <ButtonGroup className={styles.card_actions} aria-label={`Actions of ${displayName}`}>
-                            <IconButton
-                                size={ButtonSize.Small}
-                                variant={ButtonVariant.Default}
-                                aria-label={runAction.label}
-                                description={runAction.description}
-                                data-testid="dashboard-card-run"
-                                data-run-action={running ? 'stop' : hasResult ? 'refresh' : 'run'}
-                                disabled={!running && !runnable}
-                                onClick={runAction.onClick}
-                            >
-                                {runAction.icon}
-                            </IconButton>
-                            {currentRenderer === 'vegalite' && (
+                        {readOnly ? (
+                            <ButtonGroup className={styles.card_actions} aria-label={`Actions of ${displayName}`}>
                                 <IconButton
                                     size={ButtonSize.Small}
                                     variant={ButtonVariant.Default}
-                                    aria-label="Chart builder"
-                                    description="Build the chart"
-                                    data-testid="dashboard-card-chart-builder"
-                                    onClick={() => props.onOpenChart(script.scriptKey)}
+                                    aria-label={`Show ${displayName}`}
+                                    description="Show the script"
+                                    data-testid="dashboard-card-edit"
+                                    onClick={() => props.onOpenEditor(script.scriptKey)}
                                 >
-                                    <ToolsIcon size={12} />
+                                    <CodeIcon size={12} />
                                 </IconButton>
-                            )}
-                            <IconButton
-                                size={ButtonSize.Small}
-                                variant={ButtonVariant.Default}
-                                aria-label={`Edit ${displayName}`}
-                                description="Edit the script"
-                                data-testid="dashboard-card-edit"
-                                onClick={() => props.onOpenEditor(script.scriptKey)}
-                            >
-                                <PencilIcon size={12} />
-                            </IconButton>
-                            <DashboardCardMenu
-                                scriptName={displayName}
-                                onRename={() => setRenaming(true)}
-                                onDelete={() => props.onDelete(script.scriptKey)}
-                                renderers={CARD_RENDERERS.map(r => ({ label: r.label, icon: <r.icon size={16} />, disabled: rendererDisabled(r) }))}
-                                selectedRenderer={CARD_RENDERERS.findIndex(r => r.renderer === currentRenderer)}
-                                onRenderer={switchRenderer}
-                            />
-                        </ButtonGroup>
+                            </ButtonGroup>
+                        ) : (
+                            <ButtonGroup className={styles.card_actions} aria-label={`Actions of ${displayName}`}>
+                                <IconButton
+                                    size={ButtonSize.Small}
+                                    variant={ButtonVariant.Default}
+                                    aria-label={runAction.label}
+                                    description={runAction.description}
+                                    data-testid="dashboard-card-run"
+                                    data-run-action={running ? 'stop' : hasResult ? 'refresh' : 'run'}
+                                    disabled={!running && !runnable}
+                                    onClick={runAction.onClick}
+                                >
+                                    {runAction.icon}
+                                </IconButton>
+                                {currentRenderer === 'vegalite' && (
+                                    <IconButton
+                                        size={ButtonSize.Small}
+                                        variant={ButtonVariant.Default}
+                                        aria-label="Chart builder"
+                                        description="Build the chart"
+                                        data-testid="dashboard-card-chart-builder"
+                                        onClick={() => props.onOpenChart(script.scriptKey)}
+                                    >
+                                        <ToolsIcon size={12} />
+                                    </IconButton>
+                                )}
+                                <IconButton
+                                    size={ButtonSize.Small}
+                                    variant={ButtonVariant.Default}
+                                    aria-label={`Edit ${displayName}`}
+                                    description="Edit the script"
+                                    data-testid="dashboard-card-edit"
+                                    onClick={() => props.onOpenEditor(script.scriptKey)}
+                                >
+                                    <PencilIcon size={12} />
+                                </IconButton>
+                                <DashboardCardMenu
+                                    scriptName={displayName}
+                                    onRename={() => setRenaming(true)}
+                                    onDelete={() => props.onDelete(script.scriptKey)}
+                                    renderers={CARD_RENDERERS.map(r => ({ label: r.label, icon: <r.icon size={16} />, disabled: rendererDisabled(r) }))}
+                                    selectedRenderer={CARD_RENDERERS.findIndex(r => r.renderer === currentRenderer)}
+                                    onRenderer={switchRenderer}
+                                />
+                            </ButtonGroup>
+                        )}
                         <SegmentedControl
                             aria-label={`Renderer of ${displayName}`}
                             className={styles.card_segments}
@@ -395,7 +423,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                     </div>
                 )}
             </div>}
-            <button
+            {!readOnly && <button
                 type="button"
                 className={styles.resize_handle}
                 aria-label={collapsed
@@ -407,7 +435,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                 <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
                     <path d="M7 1V7H1Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
                 </svg>
-            </button>
+            </button>}
         </article>
     );
 });

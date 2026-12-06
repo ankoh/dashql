@@ -261,11 +261,15 @@ count.
   connected. The results go with the preview when it is discarded.
 - **Read-only.** A preview changes nothing until it is imported. The feed page provides `WorkbookReadOnlyContext`: the
   cards have a dashed border and a lock where the run button is, no connection and no actions, the editors are
-  read-only, and there is no composer, no adding of scripts or attachments, no agent and no dashboard or dataflow view.
-  A single script doesn't run (`runScript`), and the workbook refuses what changes the scripts, the names, the
-  inputs or the connections of the scripts (`Workbook::is_read_only` of the core runtime, a preview is a read-only
-  origin). The bar says Read-only
-  preview next to Execute All and offers Import instead of Share and Export.
+  read-only, the inputs show their values in disabled controls and open no presets or overlays, and there is no
+  composer, no adding of scripts or attachments and no agent. The switch of the bar offers every view, each read-only:
+  the dashboard has no drag, resize, Arrange, renderers, chart builder or menu on its cards, and their editor shows the
+  script; the dataflow creates, deletes and runs nothing and saves no layout, a drag or a resize moves the boxes while
+  the canvas is open; the console adds no tab and runs no script by itself. A preview opens no view by default, the
+  bookmark of the switch is hidden. A single script doesn't run (`runScript`), and the workbook refuses what changes
+  the scripts, the names, the inputs or the connections of the scripts (`Workbook::is_read_only` of the core runtime, a
+  preview is a read-only origin). The bar says Read-only preview next to Execute All and offers Import instead of
+  Share and Export.
 - **Importing.** Import in the bar promotes a preview: it drops `preview` (`setCloudLink`), the workbook
   stays where it is with its results and is listed in Local from then on. A preview whose connections used an existing
   one that a regular import asks about, or a preview that outlived the page, is imported again instead, now with the

@@ -10,6 +10,7 @@ import { WorkbookInputCard } from './workbook_input_card.js';
 import { WorkbookInputPresets } from './workbook_input_filter.js';
 import { isTimeControl } from './workbook_input_presets.js';
 import { useApplyWorkbookInput } from './use_apply_workbook_input.js';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 import * as styles from './workbook_inputs.module.css';
 
@@ -44,9 +45,10 @@ interface AnchorBox {
 
 /// The input of a scalar parameter of a script in an overlay below the parameter, the same control as in the filter
 /// row, the presets for a time input. The overlay follows the parameter while the feed scrolls and closes once the
-/// parameter is out of view.
+/// parameter is out of view. A read-only workbook opens none, its inputs don't change.
 export function WorkbookInputOverlay(props: Props): React.ReactElement | null {
-    const { target, containerRef, getScrollElement, onClose } = props;
+    const { target: requested, containerRef, getScrollElement, onClose } = props;
+    const target = useWorkbookReadOnly() ? null : requested;
     const inputs = useWorkbookInputs(props.workbookId);
     const input = target == null ? null : inputs?.find(i => i.name === target.name) ?? null;
     const { apply, literalOf, busyInputs } = useApplyWorkbookInput(props.workbookId, props.modifyWorkbookScripts);

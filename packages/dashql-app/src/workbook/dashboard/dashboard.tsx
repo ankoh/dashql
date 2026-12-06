@@ -35,6 +35,7 @@ import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/component
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { DashboardArrange, type DashboardArrangeChange } from './dashboard_arrange.js';
 import { revealShift } from '../../utils/reveal.js';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 const GRID_GAP = DASHBOARD_GRID_GAP;
 
@@ -165,6 +166,7 @@ export function Dashboard(props: Props): React.ReactElement {
     const [announcement, setAnnouncement] = React.useState('');
     const [overlay, setOverlay] = React.useState<DashboardOverlayState>(null);
     const logger = useLogger();
+    const readOnly = useWorkbookReadOnly();
 
     const columnStep = gridWidth > 0 ? (gridWidth - GRID_GAP * (DASHBOARD_COLUMN_COUNT - 1)) / DASHBOARD_COLUMN_COUNT + GRID_GAP : 1;
     const rowStep = DASHBOARD_ROW_HEIGHT + GRID_GAP;
@@ -363,7 +365,7 @@ export function Dashboard(props: Props): React.ReactElement {
             {/* The shadows mark the edges of the scrolling cards like in the feed */}
             <div className={styles.scroll_container}>
                 <div ref={scrollRef} className={styles.scroll} data-testid="dashboard-scroll">
-                    {arranging && scripts.length > 0 ? (
+                    {arranging && !readOnly && scripts.length > 0 ? (
                         <DashboardArrange
                             sections={(['scripts', 'visualizations'] as const).map(section => ({
                                 label: section === 'scripts' ? 'Scripts' : 'Visualizations',
@@ -386,11 +388,12 @@ export function Dashboard(props: Props): React.ReactElement {
                                 the feed. Then the scripts without a renderer, the visualizations below. Both sections of cards share
                                 the columns. */}
                             <div ref={gridRef} className={styles.sections}>
-                                {/* A compact window has no room to drag and resize the cards, the map of the board arranges them */}
-                                <div className={styles.arrange_bar}>
+                                {/* A compact window has no room to drag and resize the cards, the map of the board arranges them. A
+                                    read-only workbook keeps its board as it is. */}
+                                {!readOnly && <div className={styles.arrange_bar}>
                                     <Button size={ButtonSize.Small} variant={ButtonVariant.Default} onClick={() => setArranging(true)}
                                         data-testid="dashboard-arrange-open">Arrange</Button>
-                                </div>
+                                </div>}
                                 <WorkbookConnectionStrip workbookId={props.workbookScripts.workbookId} />
                                 <WorkbookInputStrip
                                     workbookId={props.workbookScripts.workbookId}

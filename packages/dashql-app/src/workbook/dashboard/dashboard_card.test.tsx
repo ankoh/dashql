@@ -16,6 +16,7 @@ import { IMMEDIATE_SCHEDULE, type RenderSchedule } from '@akohn/dashql-react/dom
 import { fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
+import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -79,6 +80,25 @@ describe('DashboardCard', () => {
     afterEach(() => {
         act(() => root.unmount());
         container.remove();
+    });
+
+    it('shows a read-only card with its script, nothing that moves, runs or changes it', () => {
+        const onOpenEditor = vi.fn();
+        act(() => root.render(
+            <WorkbookReadOnlyContext.Provider value={true}>{card({ onOpenEditor })}</WorkbookReadOnlyContext.Provider>,
+        ));
+        const find = (selector: string) => container.querySelector<HTMLElement>(selector);
+        expect(find('[data-dashboard-card="1"]')!.hasAttribute('data-read-only')).toBe(true);
+        expect(find('[data-testid="dashboard-card-read-only"]')).not.toBeNull();
+        expect(find('[aria-label="Move 1_sales"], [aria-label^="Move "]')).toBeNull();
+        expect(find('[aria-label^="Resize "]')).toBeNull();
+        expect(find('[data-testid="dashboard-card-run"]')).toBeNull();
+        expect(find('[data-testid="dashboard-card-chart-builder"]')).toBeNull();
+        // The renderer that the card shows stays selected, the others are disabled
+        const renderers = [...container.querySelectorAll<HTMLButtonElement>('[data-testid^="dashboard-card-renderer-"]')];
+        expect(renderers.filter(button => !button.disabled)).toHaveLength(1);
+        act(() => find('[data-testid="dashboard-card-edit"]')!.click());
+        expect(onOpenEditor).toHaveBeenCalledWith(1);
     });
 
     it('shows the skeleton of a result until a calm frame renders it', () => {

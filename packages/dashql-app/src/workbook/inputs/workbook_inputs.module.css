@@ -315,3 +315,25 @@
 .overlay {
     padding: 6px;
 }
+
+/* An input of a read-only workbook, e.g. a preview of a published workbook: the value shows, nothing edits it. The
+   dashed border is the one of the cards of a read-only workbook. */
+.card[data-read-only],
+.filter:disabled {
+    border-style: dashed;
+    cursor: default;
+}
+
+.card[data-read-only] .control:disabled {
+    color: var(--color_fg_muted);
+    opacity: 1;
+    cursor: default;
+}
+
+.filter:disabled:hover {
+    border-color: var(--color_border);
+}
+
+.filter:disabled .filter_caret {
+    display: none;
+}

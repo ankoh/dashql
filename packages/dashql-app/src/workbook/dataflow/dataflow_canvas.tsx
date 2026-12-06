@@ -48,6 +48,7 @@ import { useOptionalRuntime, useWorkbookDerived, useWorkbookScriptMap } from '@a
 import { useQueryModel } from '@akohn/dashql-react/models/query_model';
 import { useOutdatedResult, useScriptModel } from '@akohn/dashql-react/models/script_model';
 import { OutdatedResultFrame } from '../persistence/outdated_result.js';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { ResultTableOverlay } from '../../results/result_table_overlay.js';
 import { DataflowNodeSheet } from './dataflow_node_sheet.js';
 import { useDataflowModule } from './dataflow_module.js';
@@ -159,6 +160,9 @@ export function DataflowCanvas(props: Props): React.ReactElement {
 
 function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDependencies; layoutModule: core.DashQLDataflow }): React.ReactElement {
     const { workbookScripts, modifyWorkbookScripts, dependencies, layoutModule } = props;
+    // A read-only workbook creates, deletes and runs no script and saves no layout: a drag or a resize moves the boxes
+    // while the canvas is open, the tags of the scripts stay
+    const readOnly = useWorkbookReadOnly();
     // The sizes of the canvas, set by the layout
     const config = layoutModule.config;
     const viewportRef = React.useRef<HTMLDivElement | null>(null);
@@ -264,8 +268,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         const commit = commitRef.current;
         if (commit == null) return;
         commitRef.current = null;
-        // The dense layout writes no positions
-        if (dense) return;
+        // The dense layout writes no positions, nor does a read-only workbook
+        if (dense || readOnly) return;
         graph.scripts.forEach((s, i) => {
             const script = scripts[s.scriptKey];
             const p = positions[i];
@@ -549,7 +553,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     // A click on the free canvas: the viewport, the scene has no size of its own
     const onFreeCanvas = React.useCallback((event: React.SyntheticEvent) => event.target === viewportRef.current, []);
     const onCanvasDoubleClick = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-        if (!onFreeCanvas(event)) return;
+        if (!onFreeCanvas(event) || readOnly) return;
         // The dense layout writes no positions, the full layout places the new script
         if (dense) {
             createAt(null, null);
@@ -559,7 +563,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         const [x, y] = transformRef.current.invert([event.clientX - rect.left, event.clientY - rect.top]);
         const grid = config.grid;
         createAt({ x: Math.round(x / grid) * grid, y: Math.round(y / grid) * grid }, null);
-    }, [createAt, config, onFreeCanvas, dense]);
+    }, [createAt, config, onFreeCanvas, dense, readOnly]);
     const arrange = React.useCallback(() => {
         placedRef.current.clear();
         // The tags are removed with the next analysis, the next layout ignores them already
@@ -788,7 +792,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 onHover={setHover}
                                 onInspect={props.onInspect}
                                 onDelete={deleteScript}
-                                onCreateDownstream={createDownstream}
+                                onCreateDownstream={readOnly ? undefined : createDownstream}
                             />
                         ))}
                         {!tiled && scene.sources.map(box => {
@@ -843,13 +847,13 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                 </svg>
             </div>
             {scene.boxes.length === 0 && (
-                <div className={styles.empty}>The scripts of the workbook appear here, double-click to add one.</div>
+                <div className={styles.empty}>{readOnly ? 'The workbook has no scripts.' : 'The scripts of the workbook appear here, double-click to add one.'}</div>
             )}
-            <div className={styles.toolbar}>
+            {!readOnly && <div className={styles.toolbar}>
                 <Button size={ButtonSize.Small} variant={ButtonVariant.Default} leadingVisual={PlusIcon} onClick={createNew} data-testid="dataflow-new-script">New script</Button>
                 {/* The dense layout ignores the positions, Arrange would only remove those of the full layout */}
                 {!dense && <Button size={ButtonSize.Small} variant={ButtonVariant.Default} onClick={arrange} data-testid="dataflow-arrange">Arrange</Button>}
-            </div>
+            </div>}
             <ButtonGroup className={styles.controls} aria-label="Dataflow zoom controls">
                 <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Zoom in" onClick={() => zoomBy(1.25)}><ZoomInIcon size={12} /></IconButton>
                 <IconButton variant={ButtonVariant.Default} size={ButtonSize.Small} aria-label="Zoom out" onClick={() => zoomBy(0.8)}><ZoomOutIcon size={12} /></IconButton>
@@ -905,6 +909,7 @@ function DataflowSheet(props: {
     onClose: () => void;
 }): React.ReactElement {
     const { node, scene, scripts } = props;
+    const readOnly = useWorkbookReadOnly();
     const model = props.dependencies.useScriptModel(props.workbookId, node.scriptKey ?? null);
     const script = node.scriptKey != null ? scripts[node.scriptKey] : undefined;
     const query = props.dependencies.useQueryModel(script?.latestQueryId ?? null);
@@ -961,7 +966,7 @@ function DataflowSheet(props: {
             nameOf={nameOf}
             onSelect={props.onSelect}
             onEdit={onEdit != null ? () => onEdit(scriptKey) : undefined}
-            onRun={model != null ? () => void model.run() : undefined}
+            onRun={model != null && !readOnly ? () => void model.run() : undefined}
             running={model?.runActive === true || status === 'running'}
             outdated={model?.outdated ?? null}
             onResult={query?.result != null ? () => onResult(scriptKey) : undefined}
@@ -1000,7 +1005,8 @@ interface BoxProps {
     onHover: (selection: DataflowSelection | null) => void;
     onInspect?: (scriptKey: number) => void;
     onDelete: (script: ScriptData) => void;
-    onCreateDownstream: (box: DataflowSceneBox) => void;
+    /// Add a script that reads the box, a read-only workbook adds none
+    onCreateDownstream?: (box: DataflowSceneBox) => void;
 }
 
 /// The ports of a script box, on its statement rows
@@ -1181,7 +1187,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                     {`${result.numRows} × ${result.numCols}`}
                 </text>
             )}
-            <g
+            {props.onCreateDownstream != null && <g
                 className={styles.add}
                 role="button"
                 tabIndex={0}
@@ -1189,16 +1195,16 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                 data-dataflow-action="add"
                 transform={`translate(${box.x + box.width + 14}, ${addY})`}
                 onPointerDown={event => event.stopPropagation()}
-                onClick={event => { event.stopPropagation(); props.onCreateDownstream(box); }}
+                onClick={event => { event.stopPropagation(); props.onCreateDownstream?.(box); }}
                 onKeyDown={event => {
                     if (event.key !== 'Enter' && event.key !== ' ') return;
                     event.preventDefault();
-                    props.onCreateDownstream(box);
+                    props.onCreateDownstream?.(box);
                 }}
             >
                 <circle r={8} />
                 <path d="M -4 0 L 4 0 M 0 -4 L 0 4" />
-            </g>
+            </g>}
             <g
                 className={styles.resize_handle}
                 role="button"

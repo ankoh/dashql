@@ -4,6 +4,7 @@ import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { workbookInputControl, WorkbookInputControl, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
 
 import { splitInterval } from './workbook_input_presets.js';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 import * as styles from './workbook_inputs.module.css';
 
@@ -43,14 +44,19 @@ const PLACEHOLDERS: Partial<Record<WorkbookInputControl, string>> = {
     [WorkbookInputControl.Integer]: '0',
 };
 
+/// The tooltip of an input of a read-only workbook
+export const READ_ONLY_TITLE = 'Read-only: import the workbook to change its inputs';
+
 /// How long a typed draft rests before it is written
 export const WORKBOOK_INPUT_COMMIT_DELAY_MS = 600;
 
 /// The value of an input in a card: the name of the parameter, its type and a control that follows the type. The
 /// control owns its draft, a draft that rests for a moment is written as literal and runs the scripts that use the
-/// input. Enter and leaving the control write it at once, Escape restores the value.
+/// input. Enter and leaving the control write it at once, Escape restores the value. A read-only workbook shows the
+/// value in a disabled control.
 export function WorkbookInputCard(props: Props): React.ReactElement {
     const { input, onCommit, literalOf } = props;
+    const readOnly = useWorkbookReadOnly();
     const value = input.value ?? '';
     let control = workbookInputControl(input.type);
     // A timestamp that the picker can't show is text
@@ -120,7 +126,7 @@ export function WorkbookInputCard(props: Props): React.ReactElement {
     const typeTitle = input.type.cast
         ? `Cast to ${input.type.sql}`
         : input.type.known ? `The type of the value ${input.literal ?? ''}` : 'Without a value or a cast, the input is text';
-    const title = problem ?? input.warnings[0] ?? (unset ? 'The input has no value, the scripts that use it fail' : input.literal ?? undefined);
+    const title = readOnly ? READ_ONLY_TITLE : problem ?? input.warnings[0] ?? (unset ? 'The input has no value, the scripts that use it fail' : input.literal ?? undefined);
     return (
         <div
             className={classNames(styles.card, props.className, { [styles.card_block]: props.variant === 'block' })}
@@ -129,6 +135,7 @@ export function WorkbookInputCard(props: Props): React.ReactElement {
             data-invalid={problem != null || undefined}
             data-unset={(unset && !dirty) || undefined}
             data-busy={props.busy || undefined}
+            data-read-only={readOnly || undefined}
             title={title}
             onPointerDown={event => event.stopPropagation()}
         >
@@ -150,11 +157,13 @@ export function WorkbookInputCard(props: Props): React.ReactElement {
                         }}
                         onKeyDown={onKeyDown}
                         onBlur={flushPending}
+                        disabled={readOnly}
                     />
                     <select
                         className={classNames(styles.control, styles.control_unit)}
                         aria-label={`Unit of :${input.name}`}
                         value={intervalUnit}
+                        disabled={readOnly}
                         onChange={event => {
                             const unit = event.currentTarget.value;
                             if (interval.amount.length === 0) {
@@ -176,6 +185,7 @@ export function WorkbookInputCard(props: Props): React.ReactElement {
                     className={styles.control}
                     aria-label={label}
                     value={/^(true|false)$/i.test(draft) ? draft.toLowerCase() : ''}
+                    disabled={readOnly}
                     onChange={event => {
                         setDraft(event.currentTarget.value);
                         if (event.currentTarget.value !== '') commit(event.currentTarget.value);
@@ -199,6 +209,7 @@ export function WorkbookInputCard(props: Props): React.ReactElement {
                     onChange={event => editDraft(event.currentTarget.value)}
                     onKeyDown={onKeyDown}
                     onBlur={flushPending}
+                    disabled={readOnly}
                 />
             )}
             <span className={styles.status} aria-hidden="true" />

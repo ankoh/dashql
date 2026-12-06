@@ -8,6 +8,7 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 import { WorkbookInputFilter } from './workbook_input_filter.js';
 import { filterRowOrder } from './workbook_input_presets.js';
+import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 import type { WorkbookInput, WorkbookInputType } from '@akohn/dashql/platform/workbook/workbook_inputs';
 
 const SqlTypeKind = core.buffers.analyzer.SqlTypeKind;
@@ -85,6 +86,18 @@ describe('WorkbookInputFilter', () => {
         act(() => option('7 day').click());
         expect(onCommit).toHaveBeenCalledTimes(1);
         expect(onCommit).toHaveBeenLastCalledWith('span', "interval '7' day");
+        expect(list()).toBeNull();
+    });
+
+    it('opens no presets in a read-only workbook', () => {
+        act(() => root.render(
+            <WorkbookReadOnlyContext.Provider value={true}>
+                <WorkbookInputFilter input={span('30 day')} literalOf={literalOf} onCommit={onCommit} />
+            </WorkbookReadOnlyContext.Provider>,
+        ));
+        expect(trigger('span')!.disabled).toBe(true);
+        expect(trigger('span')!.textContent).toContain('30 days');
+        act(() => trigger('span')!.click());
         expect(list()).toBeNull();
     });
 

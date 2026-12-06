@@ -8,6 +8,7 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 import { WORKBOOK_INPUT_COMMIT_DELAY_MS, WorkbookInputCard } from './workbook_input_card.js';
 import type { WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
+import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 
 function setInputValue(input: HTMLInputElement, value: string) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
@@ -82,6 +83,18 @@ describe('WorkbookInputCard', () => {
         act(() => setInputValue(amount(), '5'));
         act(() => { amount().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
         expect(onCommit).toHaveBeenLastCalledWith('span', "interval '5' minute");
+    });
+
+    it('shows the value of a read-only workbook in disabled controls', () => {
+        act(() => root.render(
+            <WorkbookReadOnlyContext.Provider value={true}>
+                <WorkbookInputCard input={intervalInput('3 day')} literalOf={literalOf} onCommit={onCommit} />
+            </WorkbookReadOnlyContext.Provider>,
+        ));
+        expect(amount().value).toBe('3');
+        expect(amount().disabled).toBe(true);
+        expect(unit().disabled).toBe(true);
+        expect(container.querySelector('[data-workbook-input="span"]')!.hasAttribute('data-read-only')).toBe(true);
     });
 
     describe('with a typed amount', () => {

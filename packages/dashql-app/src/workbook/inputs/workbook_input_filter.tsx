@@ -5,7 +5,8 @@ import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay
 import { CheckIcon, TriangleDownIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { workbookInputControl, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
-import { WorkbookInputCard } from './workbook_input_card.js';
+import { READ_ONLY_TITLE, WorkbookInputCard } from './workbook_input_card.js';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { isTimeControl, timeInputLabel, workbookInputPresets } from './workbook_input_presets.js';
 
 import * as styles from './workbook_inputs.module.css';
@@ -26,9 +27,11 @@ export function WorkbookInputFilter(props: Props): React.ReactElement {
     return isTimeControl(workbookInputControl(props.input.type)) ? <TimeFilter {...props} /> : <WorkbookInputCard {...props} />;
 }
 
-/// A time input: the name and the value on a button, the presets in a list below it
+/// A time input: the name and the value on a button, the presets in a list below it. The button of a read-only
+/// workbook is disabled.
 function TimeFilter(props: Props): React.ReactElement {
     const { input } = props;
+    const readOnly = useWorkbookReadOnly();
     const [open, setOpen] = React.useState(false);
     const triggerRef = React.useRef<HTMLButtonElement>(null);
     const panelRef = React.useRef<HTMLDivElement>(null);
@@ -42,11 +45,11 @@ function TimeFilter(props: Props): React.ReactElement {
     const control = workbookInputControl(input.type);
     const unset = input.value == null;
     const value = unset ? 'unset' : timeInputLabel(control, input.value!);
-    const title = input.warnings[0] ?? (unset ? 'The input has no value, the scripts that use it fail' : input.literal ?? undefined);
+    const title = readOnly ? READ_ONLY_TITLE : input.warnings[0] ?? (unset ? 'The input has no value, the scripts that use it fail' : input.literal ?? undefined);
     return (
         <AnchoredOverlay
-            open={open}
-            onOpen={() => setOpen(true)}
+            open={open && !readOnly}
+            onOpen={() => { if (!readOnly) setOpen(true); }}
             onClose={close}
             side={AnchorSide.OutsideBottom}
             align={AnchorAlignment.Start}
@@ -62,6 +65,7 @@ function TimeFilter(props: Props): React.ReactElement {
                     data-workbook-input={input.name}
                     data-unset={unset || undefined}
                     data-busy={props.busy || undefined}
+                    disabled={readOnly}
                     aria-label={`:${input.name}: ${value}`}
                     title={title}
                 >

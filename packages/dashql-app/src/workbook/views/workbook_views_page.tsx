@@ -159,10 +159,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // The page shows while the shell is closed, the view that it shows is the view mode then
     const pageShown = mode !== WorkbookViewMode.Shell;
     const activeView = pageShown ? mode : WorkbookViewMode.Feed;
-    // A preview shows its scripts in the feed only
-    React.useEffect(() => {
-        if (preview && pageShown && activeView !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed);
-    }, [preview, pageShown, activeView, setMode]);
     // A switch of the view holds the heavy renders until the transitions it starts end, e.g. the morph of the prompt
     // (workbook_composer.module.css, workbook_prompt.module.css), the next view shows skeletons until then. A slow
     // frame delays the end of a transition, the hold follows it. The layout effect runs before the effects of the new
@@ -223,8 +219,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         closeOverview();
         setMode(view);
     }, [setMode, closeOverview]);
-    // A preview shows its scripts only, it runs nothing until it is imported
-    const viewSwitchShown = !preview && !overviewActive;
+    // A preview shows every view, read-only: the views change nothing of the workbook until it is imported
+    const viewSwitchShown = !overviewActive;
     // The face of Wobble in the tab bar of a compact window tells the run of the workbook
     const tabBarRun: WorkbookTabBarRun = execution.busy ? 'running'
         : execution.state?.phase === 'failed' ? 'failed' : execution.state?.phase === 'succeeded' ? 'succeeded' : 'idle';
@@ -468,7 +464,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                                         activeView={activeView}
                                         onShowView={showView}
                                         defaultView={defaultView}
-                                        onSetDefaultView={ephemeral ? undefined : setDefaultView}
+                                        onSetDefaultView={ephemeral || preview ? undefined : setDefaultView}
                                         arrowKeys={pageShown}
                                     />
                                 </div>
@@ -483,7 +479,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             activeView={activeView}
                             onShowView={showView}
                             promptExpanded={promptExpanded}
-                            onTogglePrompt={viewShown ? togglePrompt : undefined}
+                            // A preview has no composer, its bar of Wobble stands alone
+                            onTogglePrompt={viewShown && !preview ? togglePrompt : undefined}
                             run={tabBarRun}
                         />
                     </div>

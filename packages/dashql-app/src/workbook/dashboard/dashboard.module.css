@@ -62,6 +62,11 @@
     box-shadow: var(--shadow_small);
 }
 
+/* The cards of a read-only workbook have a dashed border like in the feed */
+.card[data-read-only] {
+    border-style: dashed;
+}
+
 /* A script without a visualization, its header fills the single row of the card */
 .card_collapsed {
     grid-template-rows: minmax(0, 1fr);
@@ -178,6 +183,16 @@
 
 .drag_handle:active {
     cursor: grabbing;
+}
+
+/* The lock of a card of a read-only workbook, where the grip is */
+.read_only {
+    display: grid;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 28px;
+    place-items: center;
+    color: var(--color_fg_muted);
 }
 
 .card_title {
