@@ -10,6 +10,7 @@ import { useLogger } from '../host/logger_provider.js';
 import {
     cancelCloudPublish, clearCloudPublish, showCloudPublish, useCloudPublishStatus, type CloudPublishStatus, type CloudPublishStep,
 } from './cloud_publish_status.js';
+import type { CloudPublishDependencies } from './cloud_publish_overlay.js';
 import { useClouds } from './cloud_state.js';
 import { useCloudWorkbooks } from './cloud_workbooks.js';
 
@@ -18,6 +19,8 @@ import * as styles from './cloud_publish_screen.module.css';
 // The screen of a publish, a card in place of the views of the workbook: every step with its rows and how long it took,
 // and the statement that the cloud runs with how long it runs already, so a publish that waits tells what it waits for.
 // See docs/design/cloud.md.
+
+const LOG_CTX = 'cloud_publish';
 
 /// The time now, again every second while something runs
 function useNow(running: boolean): number {
@@ -126,13 +129,39 @@ export function CloudPublishCard(props: CloudPublishCardProps): React.ReactEleme
     );
 }
 
-/// The publish of a workbook, nothing without one
-export function CloudPublishScreen(props: { workbookId: string; workbookName: string }): React.ReactElement | null {
+interface ScreenProps {
+    workbookId: string;
+    workbookName: string;
+    dependencies?: CloudPublishDependencies;
+}
+
+/// The publish of a workbook, nothing without one. The screen shows while its workbook does, unless the publish goes on
+/// in the background.
+export function CloudPublishScreen(props: ScreenProps): React.ReactElement | null {
     const { workbookId } = props;
     const status = useCloudPublishStatus(workbookId);
     const { clouds } = useClouds();
-    const { publish } = useCloudWorkbooks();
+    const { open, publish } = (props.dependencies?.useCloudWorkbooks ?? useCloudWorkbooks)();
     const logger = useLogger();
+    // Once published, the version opens read-only, where Share as URL gives the link to the published workbook. Only a
+    // screen that saw the publish run opens it, a publish that ended while another workbook was shown stays on its card.
+    const openPublished = React.useEffectEvent(() => {
+        const version = status?.version;
+        if (status == null || version == null) return;
+        const { cloudId } = status.request;
+        // The steps of the publish ended, the card of the version takes over
+        clearCloudPublish(workbookId);
+        open(cloudId, version.workbookId, { versionId: version.versionId, preview: true, name: props.workbookName }).catch(error => {
+            logger.error('Opening the published workbook failed', { workbookId, cloudId, error: stringifyError(error) }, LOG_CTX);
+        });
+    });
+    const phase = status?.phase ?? null;
+    const seenPublishing = React.useRef<string | null>(null);
+    React.useEffect(() => {
+        const published = phase === 'published' && seenPublishing.current === workbookId;
+        seenPublishing.current = phase === 'publishing' ? workbookId : null;
+        if (published) openPublished();
+    }, [workbookId, phase]);
     if (status == null) return null;
     const request = status.request;
     return (
@@ -146,7 +175,7 @@ export function CloudPublishScreen(props: { workbookId: string; workbookName: st
                 publish(workbookId, request).catch(error => {
                     // The user cancelled it
                     if (error instanceof DOMException && error.name === 'AbortError') return;
-                    logger.error('Publishing a workbook failed', { workbookId, cloudId: request.cloudId, error: stringifyError(error) }, 'cloud_publish');
+                    logger.error('Publishing a workbook failed', { workbookId, cloudId: request.cloudId, error: stringifyError(error) }, LOG_CTX);
                 });
             }}
             onClose={() => clearCloudPublish(workbookId)}

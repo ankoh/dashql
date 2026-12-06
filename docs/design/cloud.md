@@ -296,7 +296,8 @@ count.
   runtime with the format `tables`, which retains the stored results until the publish sent them), and its link
   follows the published version and its cloud. Results that are too large to publish are left out, the screen says
   so. A publish to a deleted workbook fails, a New Workbook publishes it again. Once published, the version opens as a
-  preview, where Share as URL gives its link, unless another workbook is shown or the publish went on in the background.
+  preview, where Share as URL gives its link, unless another workbook is shown or the publish went on in the
+  background. A publish that ended while another workbook was shown waits on its screen until it is closed.
 - **The publish screen.** While a workbook is published, a card takes the place of its views
   (`cloud/cloud_publish_screen.tsx`, its state in `cloud/cloud_publish_status.ts`). It has a step for everything that is
   sent: the export, the check of the tables, the rows of the workbook and the version, every workbook table with rows
