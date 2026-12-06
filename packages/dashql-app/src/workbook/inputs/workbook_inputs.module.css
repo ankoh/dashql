@@ -316,11 +316,9 @@
     padding: 6px;
 }
 
-/* An input of a read-only workbook, e.g. a preview of a published workbook: the value shows, nothing edits it. The
-   dashed border is the one of the cards of a read-only workbook. */
+/* An input of a read-only workbook, e.g. a preview of a published workbook: the value shows, nothing edits it */
 .card[data-read-only],
 .filter:disabled {
-    border-style: dashed;
     cursor: default;
 }
 

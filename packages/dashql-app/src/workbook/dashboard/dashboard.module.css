@@ -62,11 +62,6 @@
     box-shadow: var(--shadow_small);
 }
 
-/* The cards of a read-only workbook have a dashed border like in the feed */
-.card[data-read-only] {
-    border-style: dashed;
-}
-
 /* A script without a visualization, its header fills the single row of the card */
 .card_collapsed {
     grid-template-rows: minmax(0, 1fr);

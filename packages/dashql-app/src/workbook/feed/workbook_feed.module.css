@@ -290,11 +290,6 @@
     position: relative;
 }
 
-/* The cards of a read-only workbook have a dashed border, a preview of a published workbook is imported before it runs */
-.feed_entry_pair[data-read-only] .feed_entry_cell {
-    border-style: dashed;
-}
-
 /* A read-only card has no drag handle, the lock moves into its space above the line numbers */
 .feed_entry_pair[data-read-only] .feed_entry_action_bar {
     padding-left: 6px;

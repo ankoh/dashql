@@ -262,7 +262,7 @@ count.
   results, serve them to a run if their keys match, or are skipped, like the scripts of a connection that is not
   connected. The results go with the preview when it is discarded.
 - **Read-only.** A preview changes nothing until it is imported. The feed page provides `WorkbookReadOnlyContext`: the
-  cards have a dashed border and a lock where the run button is, no connection and no actions, the editors are
+  cards keep their style and show a lock where the run button is, no connection and no actions, the editors are
   read-only, the inputs show their values in disabled controls and open no presets or overlays, and there is no
   composer, no adding of scripts or attachments and no agent. The switch of the bar offers every view, each read-only:
   the dashboard has no drag, resize, Arrange, renderers, chart builder or menu on its cards, and their editor shows the
