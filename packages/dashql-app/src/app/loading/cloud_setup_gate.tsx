@@ -2,11 +2,11 @@ import * as React from 'react';
 
 import type * as core from '@akohn/dashql';
 import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
-import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
+import { cloudPreviewOfPath } from '../../cloud/cloud_preview_route.js';
 import { CloudSetupPage, type CloudLinkRequest, type CloudSetupPageDependencies } from '../../cloud/cloud_setup_page.js';
 import { useClouds, type CloudState } from '../../cloud/cloud_state.js';
-import { findLinkedWorkbook, useCloudWorkbooks, type CloudWorkbooks } from '../../cloud/cloud_workbooks.js';
+import { useCloudWorkbooks, type CloudWorkbooks } from '../../cloud/cloud_workbooks.js';
 import { useLogger } from '../../host/logger_provider.js';
 
 const LOG_CTX = 'cloud_link';
@@ -34,11 +34,6 @@ export function cloudOfLink(
     const connection = link.connection;
     if (connection != null) return clouds.find(cloud => dql.connectionParamsShareEqual(cloud.connection.params, connection))?.connectionId ?? null;
     return clouds.length === 1 ? clouds[0].connectionId : null;
-}
-
-/// Is the version of a link shown by a preview already? The app opens it at the start, the cloud isn't needed.
-function previewShown(link: core.CloudLink, workbooks: Iterable<WorkbookScripts>): boolean {
-    return link.versionId != null && findLinkedWorkbook(workbooks, link.workbookId, { versionId: link.versionId, preview: true }) != null;
 }
 
 /// Why the page of the cloud setup shows
@@ -88,7 +83,8 @@ export function useCloudSetupGate(ready: boolean, location: CloudLinkLocation, d
             if (location.parameter == null) return;
             setTarget(clouds.length === 1 ? clouds[0].connectionId : null);
         } else {
-            if (link != null && previewShown(link, runtime.store.all('workbook').values())) return;
+            // The app opens a preview that shows the version of the link at the start, the cloud isn't needed
+            if (link != null && cloudPreviewOfPath(runtime.core, location.path, runtime.store.all('workbook').values()) != null) return;
             setTarget(link == null ? null : cloudOfLink(runtime.core, link, clouds));
             setLinked({ link, error });
         }

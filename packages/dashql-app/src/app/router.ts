@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useLocation, useNavigate } from "react-router-dom";
 import { VariantKind } from "@akohn/dashql/platform/utils/variant";
 import { useOptionalRuntime } from "@akohn/dashql-react/hooks";
-import { cloudPreviewPath } from "../cloud/cloud_preview_path.js";
+import { cloudPreviewPath, isCloudPath } from "../cloud/cloud_preview_path.js";
 
 /// The workbook of a route. The setup of the app is not part of it, the app loader holds it.
 export interface RouteContext {
@@ -170,7 +170,7 @@ export function useRouterNavigate() {
                 // path without a route context and show the loading page.
                 // The workbook is not opening, the loader would open the path of the workbook.
                 navigate("/", {
-                    replace: location.pathname === "/" || location.pathname.startsWith("/clouds/"),
+                    replace: location.pathname === "/" || isCloudPath(location.pathname),
                     state: {
                         workbookId: route.value,
                         openingWorkbook: false,

@@ -6,15 +6,12 @@ import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useRouteContext, workbookPath } from '../app/router.js';
 import { findLinkedWorkbook } from './cloud_workbooks.js';
-import { cloudPreviewPath } from './cloud_preview_path.js';
+import { cloudPreviewPath, isCloudPath } from './cloud_preview_path.js';
 
 // The path of a preview: a preview shows at the path of its version in its store,
 // `/clouds/<store>/workbooks/<workbook>/versions/<version>`, not at the path of the local workbook that holds it. So
 // the address names what is shown, and a reload or a bookmark opens the same version. See docs/design/cloud.md, Cloud
 // Links.
-
-/// The prefix of the paths of published workbooks
-const CLOUD_PATH_PREFIX = '/clouds/';
 
 /// The preview that the path of a version names, null for another path or a version without a preview
 export function cloudPreviewOfPath(dql: Pick<core.DashQL, 'readCloudLink'>, path: string, workbooks: Iterable<WorkbookScripts>): string | null {
@@ -26,11 +23,6 @@ export function cloudPreviewOfPath(dql: Pick<core.DashQL, 'readCloudLink'>, path
     }
     if (link?.versionId == null) return null;
     return findLinkedWorkbook(workbooks, link.workbookId, { versionId: link.versionId, preview: true })?.workbookId ?? null;
-}
-
-/// Is a path one of a published workbook?
-export function isCloudPath(path: string): boolean {
-    return path.startsWith(CLOUD_PATH_PREFIX);
 }
 
 /// Keeps the path of the workbook that is shown: a preview at the path of its version, an imported preview back at
