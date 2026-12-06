@@ -391,18 +391,22 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
             // therefore always an epoch-millisecond count regardless of `type.unit`; applying a
             // second per-unit conversion here would double-scale it (e.g. microsecond `now()`
             // rendered as 1970). Just interpret the value as milliseconds.
-            const fmt = Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'medium' });
+            // Without a zone in its type, a timestamp is its wall clock as if that were UTC.
+            const timeZone = (field.type as arrow.Timestamp).timezone ? undefined : 'UTC';
+            const fmt = Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'medium', timeZone });
             formatter = ofValues((v: number | bigint) => (v == null ? null : formatEpochMilliseconds(fmt, v)));
             break;
         }
         case arrow.Type.DateMillisecond:
         case arrow.Type.DateDay:
         case arrow.Type.Date: {
+            // A date is the midnight of its day in UTC
             const fmt = Intl.DateTimeFormat('en-US', {
                 weekday: 'short',
                 day: 'numeric',
                 month: 'short',
                 year: 'numeric',
+                timeZone: 'UTC',
             });
             formatter = ofValues((v: number | bigint) => (v == null ? null : formatEpochMilliseconds(fmt, v)));
             break;

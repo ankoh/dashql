@@ -8,6 +8,7 @@ import { openTestHyperDB } from '../platform/testing/test_hyperdb.js';
 import { exportParquet } from '../platform/hyperdb/hyperdb_parquet_export.js';
 import type { HyperDB } from '../platform/hyperdb/hyperdb_wasm.js';
 import { TestLogger } from '../platform/testing/test_logger.js';
+import { mockTimeZone } from '../platform/testing/time_zone.js';
 import { newDefaultHyperWasmConnection } from '../platform/connections/connection_params.js';
 import { QueryExecutionStatus, QueryType } from '../platform/query/query_execution_state.js';
 import { vectorFromArray } from '../platform/testing/arrow_fixtures.js';
@@ -26,6 +27,7 @@ describe('The computations of the runtime', () => {
     let runtime: Runtime | null = null;
 
     afterEach(async () => {
+        vi.restoreAllMocks();
         await runtime?.destroy();
         runtime = null;
         await database?.terminate();
@@ -114,6 +116,29 @@ describe('The computations of the runtime', () => {
 
         expect(computation.tasks.columnAggregationTasks[1]?.progress.status).toBe(TaskStatus.TASK_SUCCEEDED);
         expect(computation.tasks.systemColumnTask?.progress.status).toBe(TaskStatus.TASK_SUCCEEDED);
+    }, 60_000);
+
+    it('formats the bins of temporal columns like their cells', async () => {
+        database = await openTestHyperDB('runtime_computations_test');
+        runtime = createRuntime({ logger: new TestLogger(), scheduler: TASK_UPDATE_SCHEDULER, core: dql, computeDatabase: async () => database! });
+        const values = [Date.UTC(2024, 0, 1), Date.UTC(2024, 0, 9)];
+        const table = new arrow.Table({
+            day: vectorFromArray(values.map(value => new Date(value)), new arrow.DateDay()),
+            wall: vectorFromArray(values, new arrow.TimestampMicrosecond()),
+            zoned: vectorFromArray(values, new arrow.TimestampMicrosecond('UTC')),
+        });
+        await runtime.analyzeTable(1, table, { connectionId: 'main' });
+        mockTimeZone('America/New_York');
+        const summaries = resolveSummaries(runtime.store.get('computation', 1)!, runtime, new TestLogger());
+        const first = summaries.columnAggregates.slice(1).map(aggregate => {
+            if (aggregate?.type !== ORDINAL_COLUMN) return null;
+            return [aggregate.value.columnAnalysis.minValue, aggregate.value.columnAnalysis.binLowerBounds[0]];
+        });
+        expect(first).toEqual([
+            ['Mon, Jan 1, 2024', '1/1/24, 12:00:00 AM'],
+            ['1/1/24, 12:00:00 AM', '1/1/24, 12:00:00 AM'],
+            ['12/31/23, 7:00:00 PM', '12/31/23, 7:00:00 PM'],
+        ]);
     }, 60_000);
 
     it('previews the first rows of an analyzed result from its data frame', async () => {

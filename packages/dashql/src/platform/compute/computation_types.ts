@@ -1,7 +1,7 @@
 import * as arrow from 'apache-arrow';
 import type * as core from '../../core/index.js';
 
-import { ArrowTableFormatter } from './arrow_formatter.js';
+import { ArrowTableFormatter, makeArrowValueFormatter } from './arrow_formatter.js';
 import type { LoggerLike } from '../logger/logger.js';
 
 // The computation of a result as the app reads it: the view of the runtime (`ComputationView` of the module, see
@@ -128,9 +128,6 @@ export interface ComputationSummaries {
 export interface SummaryTables {
     table(handle: number | null | undefined): arrow.Table | undefined;
 }
-
-/// The formats of the lower bounds of the bins of temporal columns
-const TEMPORAL_BOUND_FORMAT = Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'medium' });
 
 /// What the summaries built of a table, built once per table
 const built = new WeakMap<object, unknown>();
@@ -285,8 +282,11 @@ function ordinalAnalysis(
         return index == null || stats.table.numRows === 0 ? '' : stats.tableFormatter.getValue(0, index) ?? '';
     };
     const lowerBound = binned.schema.fields.findIndex(field => field.name === 'binLowerBound');
+    // The bounds of the bins of a temporal column, also of dates, are timestamps with the zone of the column
+    const timezone = arrow.DataType.isTimestamp(column.inputFieldType) ? column.inputFieldType.timezone : null;
+    const temporalBound = makeArrowValueFormatter(new arrow.Field('binLowerBound', new arrow.TimestampMillisecond(timezone)));
     const binLowerBounds = analysis.binLowerBounds.map((bound, i) => {
-        if (analysis.binBounds === 'epochMillis') return bound == null ? '' : TEMPORAL_BOUND_FORMAT.format(new Date(bound));
+        if (analysis.binBounds === 'epochMillis') return temporalBound.format(bound) ?? '';
         return lowerBound < 0 || i >= binned.numRows ? '' : formatter.getValue(i, lowerBound) ?? '';
     });
     return {

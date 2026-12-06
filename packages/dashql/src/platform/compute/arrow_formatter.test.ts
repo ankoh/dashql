@@ -2,6 +2,7 @@ import * as arrow from 'apache-arrow';
 import { vi } from 'vitest';
 import { arrowValueToJson, ArrowTableFormatter, ArrowTextColumnFormatter, dataTypeToString, isArrowListType, isArrowStructuredType, makeArrowValueFormatter } from './arrow_formatter.js';
 import { TestLogger } from '../testing/test_logger.js';
+import { mockTimeZone } from '../testing/time_zone.js';
 import type { LoggerLike } from '../logger/logger.js';
 import { Int128 } from '../utils/int128.js';
 import { tableFromArrays, vectorFromArray } from '../testing/arrow_fixtures.js';
@@ -81,32 +82,30 @@ describe('makeArrowValueFormatter', () => {
         expect(formatVector(new arrow.Decimal(24, 38, 128), [Int128.encodeLE(10n ** 24n)])).toEqual(['1']);
     });
 
-    it('formats a date', () => {
-        const f = makeArrowValueFormatter(field('d', new arrow.DateMillisecond()));
-        const out = f.format(Date.UTC(2021, 0, 1));
-        expect(typeof out).toBe('string');
-        expect(out).toContain('2021');
-    });
+    describe('in New York', () => {
+        beforeEach(() => mockTimeZone('America/New_York'));
+        afterEach(() => vi.restoreAllMocks());
 
-    // Arrow's GetVisitor normalizes every timestamp unit to epoch-milliseconds before the value
-    // reaches the formatter, so all four units must render to the same instant. Regression test
-    // for microsecond `now()`/`current_timestamp` rendering as 1970 due to a double conversion.
-    describe('timestamps are rendered from epoch-milliseconds regardless of unit', () => {
-        // 2021-01-01T00:00:00Z as read back through Arrow (already in milliseconds).
-        const epochMs = Date.UTC(2021, 0, 1);
-        const cases: [string, arrow.Timestamp][] = [
-            ['second', new arrow.TimestampSecond()],
-            ['millisecond', new arrow.TimestampMillisecond()],
-            ['microsecond', new arrow.TimestampMicrosecond()],
-            ['nanosecond', new arrow.TimestampNanosecond()],
-        ];
-        // `dateStyle: 'short'` renders a 2-digit year, so 2021 shows as "21" (not "2021"), and the
-        // double-conversion bug produced a 1970 date rendered as "70".
-        it.each(cases)('formats %s timestamps to the same instant', (_name, type) => {
-            const f = makeArrowValueFormatter(field('ts', type));
-            const out = f.format(epochMs);
-            expect(out).toContain('/21,');
-            expect(out).not.toContain('/70,');
+        const midnight = Date.UTC(2024, 0, 1);
+
+        it.each<[string, arrow.DataType]>([
+            ['days', new arrow.DateDay()],
+            ['milliseconds', new arrow.DateMillisecond()],
+        ])('formats a date in %s as its day', (_name, type) => {
+            expect(formatVector(type, [new Date(midnight), null])).toEqual(['Mon, Jan 1, 2024', null]);
+        });
+
+        // Arrow's GetVisitor normalizes every timestamp unit to epoch-milliseconds before the value
+        // reaches the formatter, so all four units must render to the same instant. Regression test
+        // for microsecond `now()`/`current_timestamp` rendering as 1970 due to a double conversion.
+        it.each<[string, (timezone?: string) => arrow.Timestamp]>([
+            ['seconds', zone => new arrow.TimestampSecond(zone)],
+            ['milliseconds', zone => new arrow.TimestampMillisecond(zone)],
+            ['microseconds', zone => new arrow.TimestampMicrosecond(zone)],
+            ['nanoseconds', zone => new arrow.TimestampNanosecond(zone)],
+        ])('formats a timestamp in %s as its wall clock, one with a zone as the local time', (_name, typeOf) => {
+            expect(formatVector(typeOf(), [midnight, null])).toEqual(['1/1/24, 12:00:00 AM', null]);
+            expect(formatVector(typeOf('UTC'), [midnight, null])).toEqual(['12/31/23, 7:00:00 PM', null]);
         });
     });
 });
@@ -231,7 +230,7 @@ describe('ArrowTextColumnFormatter of values beyond the safe integers', () => {
         const formatter = new ArrowTextColumnFormatter(new TestLogger(), 0, schema, [batch]);
         expect(formatter.getValue(0, 1)).toBe(huge.toString());
         expect(formatter.getValue(0, 0)).toBeNull();
-        expect(formatter.getValue(0, 2)).toEqual(new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(1000)));
+        expect(formatter.getValue(0, 2)).toEqual('1/1/70, 12:00:01 AM');
     });
 
     it('renders dates beyond the range of dates as their epoch milliseconds', () => {
