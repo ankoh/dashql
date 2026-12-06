@@ -9,6 +9,7 @@ import { scriptResultOwner, type ScriptData } from '@akohn/dashql/platform/workb
 import type { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useRuntime, useQueryResultTable } from '@akohn/dashql-react/hooks';
+import { useWorkbookReadOnly } from '../workbook/workbook_read_only.js';
 import { createScriptFormatConfig, formattingDialectForConnector, getKeywordCase } from '../workbook/scripts/script_format.js';
 
 // The actions of a query result in the app (QueryResultActionMenu of @akohn/dashql-react): the script of the result in
@@ -27,12 +28,13 @@ interface Props {
 }
 
 /// The actions of a query result that rewrite the script of the result. Results without a script, e.g. of the
-/// shell or the catalog, have no menu. The standalone shell also has no storage or scripts, so the hooks that need
-/// them must not run for its results.
+/// shell or the catalog, and the results of a read-only workbook have no menu. The standalone shell also has no storage
+/// or scripts, so the hooks that need them must not run for its results.
 export function QueryResultActionMenu({ query }: Props): React.ReactElement | null {
     const workbookId = query.queryMetadata.workbookId;
     const owner = query.queryMetadata.resultOwner;
-    if (workbookId == null || owner == null) return null;
+    const readOnly = useWorkbookReadOnly();
+    if (readOnly || workbookId == null || owner == null) return null;
     return <ScriptResultActionMenu query={query} workbookId={workbookId} owner={owner} />;
 }
 

@@ -250,8 +250,7 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
                     visualizeQuery={script.annotations.visualizeQuery ?? null}
                     storedResult={script.storedResult ?? null}
                     outdated={model.outdated}
-                    online={online}
-                    runActive={model.runActive}
+                    runnable={!readOnly && online && !model.runActive}
                     run={model.run}
                     cancel={model.cancel}
                     result={result}
@@ -277,9 +276,8 @@ interface ScriptCardResultProps {
     storedResult: ScriptModel['script']['storedResult'];
     /// The result that the card shows although it no longer fits the script, null while it fits
     outdated: ScriptModel['outdated'];
-    /// Is the connection of the script online?
-    online: boolean;
-    runActive: boolean;
+    /// Can the script run? Its connection is online, no run holds the workbook, and the workbook isn't read-only.
+    runnable: boolean;
     run: ScriptModel['run'];
     cancel: ScriptModel['cancel'];
     result: ScriptResultFold;
@@ -290,7 +288,7 @@ interface ScriptCardResultProps {
 // Memoized, a keystroke changes the script and leaves its result alone: the props are the parts of the model that the
 // result shows and the operations of the model, which keep their identity
 const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardResultProps) {
-    const { scriptKey, result, run, cancel, online } = props;
+    const { scriptKey, result, run, cancel, runnable } = props;
     const query = props.query?.query ?? null;
     const entryStatus = deriveEntryStatus(query);
     // The result tabs live in the status bar, their panel below it
@@ -317,7 +315,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     // An edit makes the results of the script and of the scripts downstream outdated, the cards tell it after the edit
     const showOutdated = useOnceEdited(props.outdated != null || storedResult?.current === false);
     const outdated = showOutdated ? props.outdated : null;
-    const runScript = () => { if (online) void run(); };
+    const runScript = () => void run();
     // A script that did not run yet shows where its result will be, a read-only workbook only says so
     if (query == null) {
         return (
@@ -337,7 +335,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                                     size={ButtonSize.Small}
                                     leadingVisual={<RunIcon size={12} />}
                                     onClick={runScript}
-                                    disabled={!online || props.runActive}
+                                    disabled={!runnable}
                                     aria-label={`Run ${props.scriptName}`}
                                     data-testid="feed-idle-run"
                                 >
@@ -370,10 +368,9 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                     <>
                         {/* The row below an outdated result tells it, also below a folded result */}
                         {outdated == null && storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={!showOutdated} />}
-                        <QueryResultRerunButton
-                            query={query}
-                            onRerun={online && !props.runActive ? () => void run({ refresh: true }) : undefined}
-                        />
+                        {!readOnly && (
+                            <QueryResultRerunButton query={query} onRerun={runnable ? () => void run({ refresh: true }) : undefined} />
+                        )}
                     </>
                 }
             />
@@ -393,7 +390,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                 </div>
             ) : null}
             {/* The row of an outdated result stays when the result is folded, right below the status bar then */}
-            {outdated != null && <OutdatedResultStrip outdated={outdated} onRun={online && !props.runActive ? runScript : undefined} />}
+            {outdated != null && <OutdatedResultStrip outdated={outdated} onRun={runnable ? runScript : undefined} />}
             {overlay != null && query != null && props.resultTable({ scriptName: props.scriptName, kind: overlay, onClose: closeOverlay })}
         </div>
     );

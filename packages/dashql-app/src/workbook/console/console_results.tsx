@@ -9,6 +9,7 @@ import { deriveEntryStatus } from '../entry_status_model.js';
 import { FeedEntryFooter, FeedEntryTabStrip, useFeedEntryTabs } from '../feed/feed_entry_footer.js';
 import { useOnceEdited } from '../editor/editor_focus.js';
 import { OutdatedResultFrame } from '../persistence/outdated_result.js';
+import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 interface Props {
     model: ScriptModel;
@@ -28,6 +29,7 @@ export function ConsoleResults(props: Props): React.ReactElement {
     const panelHeight = Math.floor(useObservedSize(panelRef)?.height ?? 0);
     const running = status.indicator === IndicatorStatus.Running;
     const { cancel } = model;
+    const runnable = !useWorkbookReadOnly() && !model.runActive;
     const outdated = useOnceEdited(model.outdated != null) ? model.outdated : null;
     return (
         <div className={styles.results} data-outdated={outdated != null || undefined}>
@@ -38,7 +40,7 @@ export function ConsoleResults(props: Props): React.ReactElement {
                 tabs={<FeedEntryTabStrip tabs={tabs} />}
             />
             {/* A result that no longer fits the script fades, the strip below tells why and what it doesn't show */}
-            <OutdatedResultFrame ref={panelRef} className={styles.panel} outdated={outdated} onRun={model.runActive ? undefined : () => void model.run()}>
+            <OutdatedResultFrame ref={panelRef} className={styles.panel} outdated={outdated} onRun={runnable ? () => void model.run() : undefined}>
                 {query != null && panelHeight > 0 && (
                     <FeedEntryFooter
                         model={query}

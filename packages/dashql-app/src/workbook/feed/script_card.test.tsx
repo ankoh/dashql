@@ -121,6 +121,22 @@ describe('the card of a script', () => {
         }
     });
 
+    it('offers Refresh and Run of an outdated result on an online connection, not in a read-only workbook', () => {
+        const outdated = { connectionName: 'Trino', offline: false, upstream: null, inputs: [] };
+        const { props } = cardProps(fakeScriptModel({
+            script: fakeScript(1, '01_alpha.sql'), query: fakeQueryModel(succeeded(42)), outdated,
+        }));
+        const refresh = () => container.querySelector<HTMLButtonElement>('[aria-label="Refresh"]');
+        const strip = () => container.querySelector('[data-testid="outdated-result-strip"]')!;
+        render({ ...props, connection: connection() });
+        expect(refresh()!.disabled).toBe(false);
+        expect(strip().querySelector('button')).not.toBeNull();
+
+        render({ ...props, connection: connection() }, card => <WorkbookReadOnlyContext.Provider value={true}>{card}</WorkbookReadOnlyContext.Provider>);
+        expect(refresh()).toBeNull();
+        expect(strip().querySelector('button')).toBeNull();
+    });
+
     it('previews the SQL folded to its first lines, a tap on it or on the button edits the script over the page', async () => {
         const { props, feed } = cardProps();
         render({ ...props, editor: slot => <EditorSlot setView={slot.setView} lines={16} /> });
