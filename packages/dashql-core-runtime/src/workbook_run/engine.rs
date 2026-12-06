@@ -18,7 +18,7 @@ use super::plan::{
 use super::result_key::{result_keys, ResultKey};
 use super::{
     RetainedFile, RunFailure, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep, ScriptEvent,
-    ScriptFailure, StatementRequest, StatementResult,
+    ScriptFailure, StatementRequest, StatementResult, StatementTrace,
 };
 use crate::executor::{QueryId, StoredFile};
 use crate::host::signal::{oneshot, Sender};
@@ -143,6 +143,7 @@ struct SettledStatement {
     script: u32,
     script_key: ScriptKey,
     query_id: QueryId,
+    trace: StatementTrace,
     /// Is it the last output of its script?
     output: bool,
     visualization: Option<ScriptVisualization>,
@@ -201,6 +202,8 @@ struct Run<H: RunHost> {
     state: RefCell<RunState>,
     /// Did the run hand a statement to the host?
     launched: Cell<bool>,
+    /// The traces of the log of the scripts, by feed index, from their first statement on
+    traces: RefCell<BTreeMap<u32, u64>>,
     /// The files that the run keeps until it settled, by the ids of the host: the stored files that it retained and the
     /// pins of the files that it scans and writes
     kept: RefCell<Vec<u64>>,
@@ -274,6 +277,7 @@ pub fn start_run<H: RunHost>(
         connections,
         state: RefCell::new(RunState::default()),
         launched: Cell::new(false),
+        traces: RefCell::new(BTreeMap::new()),
         kept: RefCell::new(Vec::new()),
         transient: RefCell::new(Vec::new()),
         schedule: RefCell::new(None),
@@ -313,6 +317,14 @@ impl<H: RunHost> Run<H> {
     fn log(&self, level: LogLevel, message: &str, details: Details) {
         let details: Vec<(&str, &str)> = details.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         self.host.log(level, message, &details);
+    }
+
+    /// The trace of the next statement of a script: a new span of the trace of the script
+    fn statement_trace(&self, script: u32) -> Result<StatementTrace, RunFailure> {
+        let known = self.traces.borrow().get(&script).copied();
+        let trace = self.host.new_trace(known).map_err(|error| RunFailure::from_host(&error))?;
+        self.traces.borrow_mut().insert(script, trace.trace_id);
+        Ok(trace)
     }
 
     /// Change the state and report it
@@ -1306,6 +1318,8 @@ impl<H: RunHost> Run<H> {
         let connection_id = self.connection_of(script).to_string();
         let mut details = vec![detail("workbookId", self.workbook_id.clone()), detail("key", file.key.clone())];
         details.extend(statement.log_fields());
+        let trace = self.statement_trace(script)?;
+        details.extend(trace.log_fields());
         let request = StatementRequest {
             connection_id: connection_id.clone(),
             script_key,
@@ -1314,6 +1328,7 @@ impl<H: RunHost> Run<H> {
             publish_results: true,
             result: StatementResult::Read { script: self.file(script), file: file.clone() },
             planned: statement,
+            trace,
         };
         self.launched.set(true);
         let handle = self.host.execute(request).map_err(RunFailure::from_statement)?;
@@ -1346,16 +1361,14 @@ impl<H: RunHost> Run<H> {
                 } else {
                     "The stored result of a script is gone, it needs its connection"
                 };
-                self.log(
-                    LogLevel::Info,
-                    message,
-                    vec![
-                        detail("workbookId", self.workbook_id.clone()),
-                        detail("query", query_id.to_string()),
-                        detail("script", self.file(script)),
-                        detail("key", file.key.clone()),
-                    ],
-                );
+                let mut details = vec![
+                    detail("workbookId", self.workbook_id.clone()),
+                    detail("query", query_id.to_string()),
+                    detail("script", self.file(script)),
+                    detail("key", file.key.clone()),
+                ];
+                details.extend(trace.log_fields());
+                self.log(LogLevel::Info, message, details);
                 return Ok(None);
             }
         };
@@ -1704,6 +1717,13 @@ impl<H: RunHost> Run<H> {
             self.release(context, index);
             return Err(RunFailure::error(format!("The run has no script {}", self.file(script))));
         };
+        let trace = match self.statement_trace(script) {
+            Ok(trace) => trace,
+            Err(failure) => {
+                self.release(context, index);
+                return Err(failure);
+            }
+        };
         // The result of a script becomes its stored result, a materialized result is the file of the script already
         let key = context.keys.get(script as usize).cloned().flatten();
         let result = match key {
@@ -1731,6 +1751,7 @@ impl<H: RunHost> Run<H> {
             publish_results: output || materialization.is_some(),
             result,
             planned: planned.clone(),
+            trace,
         };
         let analyzes = request.analyze_results;
         self.launched.set(true);
@@ -1749,6 +1770,7 @@ impl<H: RunHost> Run<H> {
         ];
         details.extend(planned.log_fields());
         details.push(detail("storesResult", stores.to_string()));
+        details.extend(trace.log_fields());
         self.log(LogLevel::Info, "Running a planned statement", details);
         self.control
             .active
@@ -1787,22 +1809,21 @@ impl<H: RunHost> Run<H> {
                     run.pin(path).await?;
                     let rows =
                         run.host.mount_write(path, query_id).await.map_err(|error| RunFailure::from_host(&error))?;
-                    run.log(
-                        LogLevel::Info,
-                        "Wrote a materialized script result",
-                        vec![
-                            detail("workbookId", run.workbook_id.clone()),
-                            detail("query", query_id.to_string()),
-                            detail("script", run.file(script)),
-                            detail("path", path.clone()),
-                            detail("rows", rows.to_string()),
-                        ],
-                    );
+                    let mut details = vec![
+                        detail("workbookId", run.workbook_id.clone()),
+                        detail("query", query_id.to_string()),
+                        detail("script", run.file(script)),
+                        detail("path", path.clone()),
+                        detail("rows", rows.to_string()),
+                    ];
+                    details.extend(trace.log_fields());
+                    run.log(LogLevel::Info, "Wrote a materialized script result", details);
                 }
                 Ok(has_result)
             }
             .await;
-            let settled = SettledStatement { index, script, script_key, query_id, output, visualization, result_file };
+            let settled =
+                SettledStatement { index, script, script_key, query_id, trace, output, visualization, result_file };
             run.settle_statement(&context, settled, result).await;
         });
         Ok(())
@@ -1815,7 +1836,8 @@ impl<H: RunHost> Run<H> {
         statement: SettledStatement,
         result: Result<bool, RunFailure>,
     ) {
-        let SettledStatement { index, script, script_key, query_id, output, visualization, result_file } = statement;
+        let SettledStatement { index, script, script_key, query_id, trace, output, visualization, result_file } =
+            statement;
         self.release(context, index);
         let registered = match result {
             Ok(has_result) => {
@@ -1886,6 +1908,7 @@ impl<H: RunHost> Run<H> {
                     details.extend(statement.log_fields());
                 }
                 details.push(detail("error", failure.message.clone()));
+                details.extend(trace.log_fields());
                 if running {
                     // The script fails, the statements that follow it don't run, the others run on
                     self.log(LogLevel::Warn, "A planned statement failed", details);

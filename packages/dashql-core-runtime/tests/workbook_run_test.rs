@@ -18,7 +18,7 @@ use dashql_core_runtime::workbook::{
 use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, ResultKey, UNMATCHED_RESULT_KEY};
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, RetainedFile, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep,
-    ScriptEvent, ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult,
+    ScriptEvent, ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult, StatementTrace,
 };
 
 use dashql_snapshots::executor::Executor;
@@ -43,6 +43,10 @@ struct HostState {
     events: Vec<(String, String)>,
     /// The states of the run
     states: Vec<RunState>,
+    /// The log messages with their details
+    logs: Vec<(String, BTreeMap<String, String>)>,
+    /// The last id of a trace or a span of the log
+    traces: u64,
     /// The keys of the stored results by script
     stored: BTreeMap<String, String>,
     /// The names of the stored files by script, `<script>.parquet` without one
@@ -106,7 +110,10 @@ impl Host for FakeHost {
     fn spawn(&self, task: LocalTask) {
         self.executor.spawn(task);
     }
-    fn log(&self, _level: LogLevel, _message: &str, _details: &[(&str, &str)]) {}
+    fn log(&self, _level: LogLevel, message: &str, details: &[(&str, &str)]) {
+        let details = details.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect();
+        self.state.borrow_mut().logs.push((message.to_string(), details));
+    }
 
     fn settings(&self) -> RuntimeSettings {
         RuntimeSettings::default()
@@ -114,6 +121,12 @@ impl Host for FakeHost {
 }
 
 impl RunHost for FakeHost {
+    fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError> {
+        let mut state = self.state.borrow_mut();
+        state.traces += 1;
+        Ok(StatementTrace { trace_id: trace_id.unwrap_or(state.traces), span_id: state.traces })
+    }
+
     fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure> {
         let query_id = self.next_query.get() + 1;
         self.next_query.set(query_id);
@@ -427,6 +440,44 @@ fn runs_the_scripts_of_a_workbook_in_the_order_of_the_plan() {
     let statements = &s.state.borrow().statements;
     assert!(!statements[0].request.analyze_results && statements[2].request.analyze_results);
     assert!(statements[2].request.planned.title().starts_with("3_query.sql"));
+}
+
+#[test]
+fn the_statements_of_a_script_share_a_trace_of_the_log() {
+    let main = connection("main", true);
+    let workbook = workbook(&[
+        ("1_items.sql", "create table items (id int); insert into items values (1); select id from items", &main),
+        ("2_other.sql", "select 2", &main),
+    ]);
+    let s = setup(true, None, 1);
+    s.state.borrow_mut().failing.push("select id from items".into());
+    s.run(&workbook, workbook_run());
+    let state = s.state.borrow();
+    let traces = |file: &str| -> Vec<StatementTrace> {
+        state.statements.iter().filter(|s| s.request.planned.script == file).map(|s| s.request.trace).collect()
+    };
+    let (items, other) = (traces("1_items.sql"), traces("2_other.sql"));
+    assert_eq!((items.len(), other.len()), (3, 1));
+    // One trace for the script, a span for each of its statements, another trace for the other script
+    assert!(items.iter().all(|trace| trace.trace_id == items[0].trace_id), "{items:?}");
+    assert_eq!(items.iter().map(|trace| trace.span_id).collect::<BTreeSet<_>>().len(), 3);
+    assert_ne!(items[0].trace_id, other[0].trace_id);
+    // The messages of the run about a statement are in the trace as well
+    let messages: Vec<(&str, &str)> = state
+        .logs
+        .iter()
+        .filter(|(_, details)| details.get("trace_id") == Some(&items[0].trace_id.to_string()))
+        .map(|(message, details)| (message.as_str(), details["statement"].as_str()))
+        .collect();
+    assert_eq!(
+        messages,
+        vec![
+            ("Running a planned statement", "1/3"),
+            ("Running a planned statement", "2/3"),
+            ("Running a planned statement", "3/3"),
+            ("A planned statement failed", "3/3"),
+        ]
+    );
 }
 
 /// The id and the path of a pin of the call log

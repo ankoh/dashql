@@ -42,6 +42,21 @@ pub enum StatementResult {
     Read { script: String, file: StoredFile },
 }
 
+/// Where the log messages of a statement belong: the statements of a script share the trace of the script in the run, so
+/// the card of the script shows the messages of all of them, each statement has a span of its own
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StatementTrace {
+    pub trace_id: u64,
+    pub span_id: u64,
+}
+
+impl StatementTrace {
+    /// The details of a log message that tag it with the trace and the span
+    pub fn log_fields(&self) -> Vec<(String, String)> {
+        vec![("trace_id".to_string(), self.trace_id.to_string()), ("span_id".to_string(), self.span_id.to_string())]
+    }
+}
+
 /// A statement that a run hands to the host
 #[derive(Clone, Debug)]
 pub struct StatementRequest {
@@ -59,6 +74,8 @@ pub struct StatementRequest {
     pub result: StatementResult,
     /// Where the statement comes from
     pub planned: PlannedStatement,
+    /// The trace of its log messages
+    pub trace: StatementTrace,
 }
 
 /// The failure of a statement or of a call of the host
@@ -107,6 +124,8 @@ pub struct RetainedFile {
 
 /// What a run asks of the host
 pub trait RunHost: Host {
+    /// A new span of a trace of the log, of a new trace without one
+    fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError>;
     /// Run a statement on its connection
     fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure>;
     /// Cancel a statement, completes once it is cancelled. A statement that ended stops the analysis of its result.

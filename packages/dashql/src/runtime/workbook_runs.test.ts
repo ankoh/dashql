@@ -502,7 +502,7 @@ describe('the runs of scripts of the runtime', () => {
         expect(query.queryMetadata).toMatchObject({ queryType: QueryType.USER_PROVIDED, workbookId: f.workbookId, issuer: expect.any(String) });
         expect(f.core.table(query.resultTable?.id)?.numRows).toBe(1);
         expect(f.core.store.get('run', f.workbookId)?.held).toBeNull();
-        // The statement has a trace of its own, the card of the script shows the log messages of the query under it
+        // The script has a trace of its own, the card of the script shows the log messages of its statements under it
         expect(query.traceId).toBeGreaterThan(0);
         const traceLogs = f.core.logger.buffer.collectTraceLogs(query.traceId);
         expect(traceLogs.length).toBeGreaterThan(0);
@@ -930,6 +930,12 @@ describe('the runs of scripts of the runtime', () => {
         const script = f.script('1_outputs.sql');
         expect(queryView(f.core, script.latestQueryId!)?.queryText).toBe('select 2');
         expect(script.latestResultQueryId).toBe(script.latestQueryId);
+        // The log of the script has the messages of all its statements, not only those of the query that it shows
+        const traceLogs = f.core.logger.buffer.collectTraceLogs(queryView(f.core, script.latestQueryId!)!.traceId);
+        const executed = traceLogs.filter(record => record.message === 'Executing query');
+        expect(executed.map(record => record.keyValues.text).sort()).toEqual([...f.statements].sort());
+        expect(new Set(executed.map(record => record.tracing?.spanId)).size).toBe(4);
+        expect(traceLogs.filter(record => record.message === 'Running a planned statement')).toHaveLength(4);
     });
 
     it('runs EXPLAIN as an output statement', async () => {

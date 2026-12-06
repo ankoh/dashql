@@ -281,7 +281,7 @@ export class Runtime {
                 sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
             },
             log: (level, message, details, target) => logger[level](message, Object.fromEntries(details), target ?? LOG_CTX),
-            newTrace: () => createTrace(),
+            newTrace: traceId => createTrace(traceId),
             handles: this.handles,
             tables: this.tables,
             compute: database == null ? null : createComputePlatform(database),

@@ -26,7 +26,7 @@ use dashql_core_runtime::workbook::{
 };
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, RetainedFile, RunHost, RunOptions, RunState, ScriptEvent, StatementFailure, StatementHandle,
-    StatementRequest,
+    StatementRequest, StatementTrace,
 };
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -160,6 +160,9 @@ impl Host for RecordingHost {
 }
 
 impl RunHost for RecordingHost {
+    fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError> {
+        Ok(StatementTrace { trace_id: trace_id.unwrap_or(1), span_id: 1 })
+    }
     fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure> {
         let query_id = self.next_query.get() + 1;
         self.next_query.set(query_id);

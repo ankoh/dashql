@@ -48,8 +48,8 @@ export interface RuntimePlatform {
     clock: { now(): number; sleep(ms: number): Promise<void> };
     /** Log a message with its details as key value pairs, on a target of the log */
     log(level: 'debug' | 'info' | 'warn' | 'error', message: string, details: [string, string][], target?: string): void;
-    /** A new trace of the log, the runtime tags the log messages of a statement of a workbook run with it */
-    newTrace(): { traceId: number; spanId: number };
+    /** A new span of a trace of the log, of a new trace without one. The statements of a script in a workbook run share a trace, the runtime tags their log messages with it. */
+    newTrace(traceId?: number): { traceId: number; spanId: number };
     /** The handle table of the host objects that the runtime names by a number */
     handles: RuntimeHandles;
     /** The Arrow tables of the host by handle, result data never enters the module */
@@ -1174,9 +1174,10 @@ impl JsPlatform {
         }
     }
 
-    /// A new trace of the log of the host: its trace id and span id
-    pub fn new_trace(&self) -> Result<(u64, u64), HostError> {
-        let trace = self.call_own("newTrace", &[])?;
+    /// A new span of a trace of the log of the host, of a new trace without one: its trace id and span id
+    pub fn new_trace(&self, trace_id: Option<u64>) -> Result<(u64, u64), HostError> {
+        let trace_id = trace_id.map_or(JsValue::UNDEFINED, |id| JsValue::from_f64(id as f64));
+        let trace = self.call_own("newTrace", &[trace_id])?;
         let id = |name: &str| field(&trace, name).and_then(|value| value.as_f64()).map(|value| value as u64);
         id("traceId").zip(id("spanId")).ok_or_else(|| HostError::new("the platform returned no trace"))
     }

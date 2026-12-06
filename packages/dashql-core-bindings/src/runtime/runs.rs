@@ -33,7 +33,7 @@ use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, Wor
 use dashql_core_runtime::workbook_run::result_key::stored_result_keys;
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, ResultKey, RetainedFile, RunFailureKind, RunHandle, RunHost, RunOptions, RunState, ScriptEvent,
-    StatementFailure, StatementHandle, StatementRequest, StatementResult, LOG_TARGET,
+    StatementFailure, StatementHandle, StatementRequest, StatementResult, StatementTrace, LOG_TARGET,
 };
 use dashql_core_storage::workbook_format::results::results_mount_path;
 use js_sys::{Array, Function, Promise, Reflect};
@@ -1130,6 +1130,11 @@ impl OnHost for RuntimeRunHost {
 }
 
 impl RunHost for RuntimeRunHost {
+    fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError> {
+        let (trace_id, span_id) = self.platform.new_trace(trace_id)?;
+        Ok(StatementTrace { trace_id, span_id })
+    }
+
     fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure> {
         let planned = &request.planned;
         let mut metadata = QueryMetadata::new(QueryType::UserProvided);
@@ -1160,6 +1165,7 @@ impl RunHost for RuntimeRunHost {
             analyze_results: request.analyze_results,
             publish_results: request.publish_results,
             result,
+            trace: request.trace,
         };
         let (query_id, done) = self.connections.run_statement(statement);
         Ok(StatementHandle {

@@ -185,7 +185,7 @@ export function testPlatform(storage: MemoryStorage = new MemoryStorage()): { pl
             cancel: async () => { },
         },
         results: null,
-        newTrace: () => ({ traceId: ++trace, spanId: trace }),
+        newTrace: traceId => ({ spanId: ++trace, traceId: traceId ?? trace }),
         crypto: {
             randomUuid: () => `00000000-0000-4000-8000-${(++uuid).toString().padStart(12, '0')}`,
         },

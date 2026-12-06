@@ -45,6 +45,7 @@ use dashql_core_runtime::query::{
 };
 use dashql_core_runtime::salesforce::SharedSalesforceChannel;
 use dashql_core_runtime::trino::TimeZoneOffsets;
+use dashql_core_runtime::workbook_run::StatementTrace;
 use js_sys::{Function, Promise, Uint8Array};
 use serde::{Deserialize, Serialize};
 use std::future::Future;
@@ -1166,13 +1167,9 @@ impl Connections {
                 result: statement.result.as_ref().map(QueryResultOptions::from),
             },
         };
-        // The statement has a trace of its own, its log messages show with its query
-        let (trace_id, span_id) = match self.platform.new_trace() {
-            Ok(trace) => trace,
-            Err(error) => return (query_id, Box::pin(std::future::ready(Err(QueryFailure::from_host(&error))))),
-        };
-        let mut log_details =
-            vec![("trace_id".to_string(), trace_id.to_string()), ("span_id".to_string(), span_id.to_string())];
+        // The log messages of the query show with the ones of the other statements of its script
+        let trace_id = statement.trace.trace_id;
+        let mut log_details = statement.trace.log_fields();
         if let Some(workbook_id) = &statement.metadata.workbook_id {
             log_details.push(("workbookId".to_string(), workbook_id.clone()));
         }
@@ -1257,6 +1254,8 @@ pub(crate) struct Statement {
     pub publish_results: bool,
     /// The stored result of the script of the statement
     pub result: Option<ResultRequest>,
+    /// The trace of the log messages of the statement
+    pub trace: StatementTrace,
 }
 
 /// The result of a query that the runtime runs itself: its result table as an Arrow IPC stream, or its failure
