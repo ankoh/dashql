@@ -87,6 +87,42 @@ pub struct ConnectionLinkOptions {
     pub link_base: String,
 }
 
+/// A link to a published workbook of a cloud (`docs/design/cloud.md`, Cloud Links). It crosses as plain JSON, the
+/// params of the connection stay a plain object.
+#[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudLink {
+    /// The params of the cloud connection, a link carries them without secrets and login hints
+    #[tsify(type = "Record<string, unknown>")]
+    pub connection: Value,
+    /// The name of the cloud connection
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub name: Option<String>,
+    /// The id of the store of DashQL in the cloud, absent for a store that has none
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub store_id: Option<String>,
+    /// The id of the published workbook
+    pub workbook_id: String,
+    /// The version to open, the latest if absent
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub version_id: Option<String>,
+}
+
+impl From<dashql_core_storage::workbook_format::cloud_link::CloudLink> for CloudLink {
+    fn from(link: dashql_core_storage::workbook_format::cloud_link::CloudLink) -> Self {
+        Self {
+            connection: link.connection,
+            name: link.name,
+            store_id: link.store_id,
+            workbook_id: link.workbook_id,
+            version_id: link.version_id,
+        }
+    }
+}
+
 /// The stored results of the scripts of a workbook
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]

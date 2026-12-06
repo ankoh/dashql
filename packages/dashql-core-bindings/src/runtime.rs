@@ -74,6 +74,7 @@ use compute_tracking::ComputeTracker;
 use connections::{Connections, NewConnection};
 use dashql_core_storage::restore::bundle::BundleHost;
 use dashql_core_storage::restore::{AppRestore, RestoreOptions, RestoredState};
+use dashql_core_storage::workbook_format::cloud_link;
 use persistence::Persistence;
 use queries::{QueryArgs, QueryTicket};
 use runs::view::{RunScriptOptions, RunWorkbookOptions, WorkbookRunView};
@@ -1772,6 +1773,37 @@ impl Runtime {
         #[wasm_bindgen(unchecked_param_type = "Record<string, unknown>")] right: JsValue,
     ) -> bool {
         sharing::connection_params_share_equal(&JsonValue::of(&left).0, &JsonValue::of(&right).0)
+    }
+
+    /// The URL of a link to a published workbook of a cloud: the params of the cloud connection are sanitized for
+    /// sharing, the ids checked. `linkBase` is the URL of the app that opens the link. Fails on params of an unknown
+    /// connector and on ids that are no UUIDs.
+    #[wasm_bindgen(js_name = cloudLinkURL)]
+    pub fn cloud_link_url(
+        #[wasm_bindgen(unchecked_param_type = "CloudLink")] link: JsValue,
+        link_base: &str,
+    ) -> Result<String, JsError> {
+        let link: exports::CloudLink =
+            serde_json::from_value(JsonValue::of(&link).0).map_err(|error| JsError::new(&error.to_string()))?;
+        let link = cloud_link::CloudLink::new(
+            &link.connection,
+            link.name.as_deref(),
+            link.store_id.as_deref(),
+            &link.workbook_id,
+            link.version_id.as_deref(),
+        )
+        .map_err(|error| JsError::new(&error))?;
+        Ok(link.to_url(link_base))
+    }
+
+    /// Read the value of the parameter `cloud` of a link to a published workbook. Fails on a value that is no link.
+    #[wasm_bindgen(js_name = readCloudLink, unchecked_return_type = "CloudLink")]
+    pub fn read_cloud_link(value: &str) -> Result<JsValue, JsError> {
+        let link = exports::CloudLink::from(
+            cloud_link::CloudLink::from_parameter(value).map_err(|error| JsError::new(&error))?,
+        );
+        let json = serde_json::to_value(link).map_err(|error| JsError::new(&error.to_string()))?;
+        JsonValue(json).to_js().map_err(|error| JsError::new(&error.to_string()))
     }
 
     /// The params of a new connection of a connector, e.g. `{"trino": {...}}`

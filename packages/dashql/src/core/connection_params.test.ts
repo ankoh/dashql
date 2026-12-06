@@ -69,3 +69,24 @@ describe('connectionParamsShareEqual', () => {
         expect(dql!.connectionParamsShareEqual({ trino: { endpoint: 'http://hyper' } }, grpc('http://hyper'))).toBe(false);
     });
 });
+
+describe('cloudLinkURL', () => {
+    const connection = { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper', metadata: { auth: 'token' } } };
+    const workbookId = '11111111-2222-4333-8444-555555555555';
+    const storeId = '0f0e0d0c-0b0a-4908-8706-050403020100';
+
+    it('writes the link with the params as a plain object and reads it back', () => {
+        const url = new URL(dql!.cloudLinkURL({ connection, name: 'Team', storeId, workbookId }, 'https://dashql.app'));
+        expect(`${url.origin}${url.pathname}`).toBe('https://dashql.app/');
+        const link = dql!.readCloudLink(url.searchParams.get('cloud')!);
+        expect(link).toEqual({ connection: dql!.sanitizeConnectionParams(connection, false), name: 'Team', storeId, workbookId });
+        expect(Object.getPrototypeOf(link.connection)).toBe(Object.prototype);
+        expect(JSON.stringify(link)).not.toContain('token');
+        expect(dql!.connectionParamsShareEqual(link.connection, connection)).toBe(true);
+    });
+
+    it('throws on a link that is broken', () => {
+        expect(() => dql!.cloudLinkURL({ connection, workbookId: 'one' }, 'https://dashql.app')).toThrow('the workbook of the cloud link is no UUID');
+        expect(() => dql!.readCloudLink('bm8')).toThrow('the cloud link is no JSON');
+    });
+});

@@ -87,6 +87,7 @@ export type {
     ExportedResults,
     ExportedTables,
     ConnectionLinkOptions,
+    CloudLink,
     SetupOptions,
     SetupOutcome,
     SetupAuthentication,

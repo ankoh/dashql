@@ -16,6 +16,7 @@ use dashql_core_runtime::connections::{
 };
 use dashql_core_storage::storage::workbook_file::{properties_patch, upsert_connection_entry};
 use dashql_core_storage::workbook_format::bundle::*;
+use dashql_core_storage::workbook_format::cloud_link::*;
 use dashql_core_storage::workbook_format::connection_import::*;
 use dashql_core_storage::workbook_format::data::*;
 use dashql_core_storage::workbook_format::export::*;
@@ -1554,6 +1555,100 @@ fn shares_a_connection_as_an_empty_workbook_in_a_link() {
     let link = workbook_link(&[0xfb, 0xff, 0x01], "https://dashql.app");
     assert_eq!(link, "https://dashql.app/?zip=-_8B");
     assert_eq!(workbook_link(&[1], "dashql://localhost"), "dashql://localhost?zip=AQ");
+}
+
+const CLOUD_STORE_ID: &str = "0f0e0d0c-0b0a-4908-8706-050403020100";
+const CLOUD_VERSION_ID: &str = "99999999-8888-4777-8666-555555555555";
+
+/// The params of a Hyper server that a cloud connection has, with the secrets of its headers
+fn cloud_params() -> Value {
+    json!({ "hyper": {
+        "protocol": "V3_HTTP",
+        "endpoint": "https://hyper.example.com",
+        "attachedDatabases": [{ "path": "dashql.hyper", "alias": "dashql" }],
+        "metadata": { "authorization": "bearer-secret" },
+    } })
+}
+
+#[test]
+fn shares_a_published_workbook_as_a_cloud_link() {
+    let link = CloudLink::new(&cloud_params(), Some(" Team "), Some(CLOUD_STORE_ID), TEST_WORKBOOK_ID, None).unwrap();
+    // The secrets of the connection stay behind, the name is trimmed
+    assert_eq!(
+        link.to_json(),
+        json!({
+            "connection": { "hyper": {
+                "protocol": "V3_HTTP",
+                "endpoint": "https://hyper.example.com",
+                "attachedDatabases": [{ "path": "dashql.hyper", "alias": "dashql" }],
+                "tls": { "clientKeyPath": "", "clientCertPath": "", "caCertsPath": "" },
+            } },
+            "name": "Team",
+            "store": CLOUD_STORE_ID,
+            "workbook": TEST_WORKBOOK_ID,
+        })
+    );
+    let url = link.to_url("https://dashql.app");
+    let value = url.strip_prefix("https://dashql.app/?cloud=").expect("the link has the parameter cloud");
+    assert!(!value.contains('=') && !value.contains('+') && !value.contains('/'));
+    assert_eq!(CloudLink::from_parameter(value), Ok(link.clone()));
+    // A padded value reads the same
+    let padding = "=".repeat((4 - value.len() % 4) % 4);
+    assert_eq!(CloudLink::from_parameter(&format!("{value}{padding}")), Ok(link));
+}
+
+#[test]
+fn names_a_version_and_lowercases_the_ids_of_a_cloud_link() {
+    let link = CloudLink::new(
+        &cloud_params(),
+        None,
+        None,
+        &TEST_WORKBOOK_ID.to_uppercase(),
+        Some(&CLOUD_VERSION_ID.to_uppercase()),
+    )
+    .unwrap();
+    assert_eq!(link.workbook_id, TEST_WORKBOOK_ID);
+    assert_eq!(link.version_id.as_deref(), Some(CLOUD_VERSION_ID));
+    assert_eq!(link.store_id, None);
+    let json = link.to_json();
+    assert_eq!(json.get("store"), None);
+    assert_eq!(json.get("name"), None);
+    assert_eq!(json["version"], json!(CLOUD_VERSION_ID));
+    assert_eq!(CloudLink::from_json(&json), Ok(link));
+}
+
+#[test]
+fn refuses_a_broken_cloud_link() {
+    let read = |value: Value| CloudLink::from_json(&value);
+    let connection = cloud_params();
+    assert_eq!(read(json!([])), Err("the cloud link is no object".into()));
+    assert_eq!(read(json!({ "connection": connection })), Err("the cloud link names no workbook".into()));
+    assert_eq!(read(json!({ "workbook": TEST_WORKBOOK_ID })), Err("the cloud link names no connection".into()));
+    assert_eq!(
+        read(json!({ "connection": { "unknown": {} }, "workbook": TEST_WORKBOOK_ID })),
+        Err("the cloud link names no connector of a cloud".into())
+    );
+    assert_eq!(
+        read(json!({ "connection": connection, "workbook": "not-a-uuid" })),
+        Err("the workbook of the cloud link is no UUID".into())
+    );
+    assert_eq!(
+        read(json!({ "connection": connection, "workbook": TEST_WORKBOOK_ID, "store": 1 })),
+        Err("the store of the cloud link is no text".into())
+    );
+    assert_eq!(
+        read(json!({ "connection": connection, "workbook": TEST_WORKBOOK_ID, "version": "v2" })),
+        Err("the version of the cloud link is no UUID".into())
+    );
+    assert_eq!(CloudLink::from_parameter("%%%"), Err("the cloud link is no base64url".into()));
+    assert_eq!(CloudLink::from_parameter("bm8"), Err("the cloud link is no JSON".into()));
+}
+
+#[test]
+fn reads_the_secrets_of_a_cloud_link_away() {
+    // A link written elsewhere may carry secrets, they never reach the connection that it adds
+    let link = CloudLink::from_json(&json!({ "connection": cloud_params(), "workbook": TEST_WORKBOOK_ID })).unwrap();
+    assert_eq!(link.connection["hyper"].get("metadata"), None);
 }
 
 // ---- workbook_connection_import.test.ts ---------------------------------------------------------
