@@ -19,6 +19,7 @@ import { GitHubTheme } from '../styles/github_theme.js';
 import { HttpClientProvider } from '../host/http/http_client_provider.js';
 import { CloudStateProvider } from '../cloud/cloud_state.js';
 import { CloudPreviewCleanup } from '../cloud/cloud_workbooks.js';
+import { CloudPreviewRoute } from '../cloud/cloud_preview_route.js';
 import { LoggerToast } from '../diagnostics/logger_toast.js';
 import { DeviceStandIns } from './window_layout.js';
 import { NavBarContainer } from './navbar.js';
@@ -63,6 +64,7 @@ const WorkbookProviders = (props: { children: React.ReactElement }) => (
                     <WorkbookCommands>
                         <CloudStateProvider>
                             <CloudPreviewCleanup />
+                            <CloudPreviewRoute />
                             <AppLoader>
                                 {props.children}
                             </AppLoader>
@@ -165,6 +167,8 @@ root.render(
                             <Routes>
                                 <Route index Component={WorkbookPage} />
                                 <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
+                                {/* A published workbook of a cloud, its preview shows at the path of its version */}
+                                <Route path="/clouds/*" Component={WorkbookPage} />
                                 <Route path="*" element={<NavigateWithState to="/" />} />
                             </Routes>
                         </NavBarContainer>

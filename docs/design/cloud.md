@@ -32,7 +32,7 @@ a cloud come from a single statement.
 | Publishing into a cloud folder | done |
 | The login as `published_by` | planned |
 | Restoring deleted workbooks and folders in the overview | planned |
-| Cloud links: Share as URL of a preview, the setup of the cloud of a link, the id of the store (`cloud/cloud_share_overlay.tsx`, `app/loading/cloud_setup_gate.tsx`, `cloud_link.rs` of the storage crate) | done, tested against the embedded Hyper |
+| Cloud links: the paths of published workbooks and previews, Share as URL of a preview, the setup of the cloud of a link, the id of the store (`cloud/cloud_preview_route.tsx`, `cloud/cloud_share_overlay.tsx`, `app/loading/cloud_setup_gate.tsx`, `cloud_link.rs` of the storage crate) | done, tested against the embedded Hyper |
 | The local cloud keeps its changes across reloads, with a redo log of Hyper | done, tested against the embedded Hyper |
 
 ## The Clouds
@@ -414,7 +414,7 @@ table has one row:
 
 The cloud setup is a page like the one of the app loader, a card before the workbench (`cloud/cloud_setup_page.tsx`).
 The app loader shows it once after the setup of the app when the URL points to the cloud, a link with the parameter
-`?cloud` (`cloudLinkParameter`), or a cloud link with a value (Cloud Links below), and whenever the app asks for it (`app/loading/cloud_setup_gate.tsx`): Add Cloud of
+`?cloud` (`cloudLinkParameter`), or the path of a published workbook (Cloud Links below), and whenever the app asks for it (`app/loading/cloud_setup_gate.tsx`): Add Cloud of
 Cloud Workbooks, and Cloud Setup of a cloud. A request names the cloud to set up or none, then the page lets the
 user choose one, and on a cloud link the page sets up the only cloud. Any other start goes to the workbench without a
 login, also with clouds: a cloud is then reached through its row in the sidebar. The page shows the step that the
@@ -447,37 +447,45 @@ cloud still needs:
 
 ### Cloud Links
 
-A cloud link opens a published workbook for anyone who can log in to its cloud: `https://dashql.app/?cloud=<link>`, the
-link as base64url-encoded JSON in the parameter `cloud` (`CloudLink` of `workbook_format/cloud_link.rs` in the storage
-crate, `cloudLinkURL` and `readCloudLink` of the core):
+A published workbook has a path of its own, `/clouds/<store>/workbooks/<workbook>`, and a version of it
+`/clouds/<store>/workbooks/<workbook>/versions/<version>`, all UUIDs: the store of DashQL in the cloud (`store_id` of
+`cloud_store`), the published workbook, which keeps its id across versions, a move and a rename, and the version. The
+path names the same workbook in every app that has the cloud. A cloud link is the path on the URL of the app with the
+cloud connection in the parameter `cloud`, base64url-encoded JSON of the params of the connection without secrets and
+login hints (`sanitize_connection_params_for_sharing`) and its name: `https://dashql.app/clouds/<store>/workbooks/<workbook>?cloud=<connection>`.
+`CloudLink` of `workbook_format/cloud_link.rs` in the storage crate writes and reads both, `cloudLinkURL` and
+`readCloudLink` of the core.
 
-| Field | |
-|-------|-|
-| `connection` | the params of the cloud connection without secrets and login hints (`sanitize_connection_params_for_sharing`) |
-| `name` | the name of the cloud connection, if it has one |
-| `store` | the id of the store, `store_id` of `cloud_store`, absent for a store that has none yet |
-| `workbook` | the id of the published workbook, the same for all its versions, a move and a rename |
-| `version` | the version to open, the latest ready version without one |
-
+- **The path of a preview.** A preview shows at the path of its version, not at the path of the local workbook that
+  holds it (`cloud/cloud_preview_route.tsx`): the address names what is shown, and a reload, a bookmark or the history
+  open the same version. The link of a preview names the store (`storeId` of `WorkbookCloudLink`), so the path follows
+  from the preview also while its cloud is offline; a preview of a store without an id keeps the path of its workbook.
+  An imported preview goes back to the path of its local workbook. At the start of the app, the path of a version that
+  a preview shows opens the preview without the cloud (`cloudPreviewOfPath`).
 - **Sharing.** Share as URL in the bar of a preview opens the link at its button (`cloud/cloud_share_overlay.tsx`). It
-  opens the latest version by default, so the link stays good across publishes, or the version of the preview. The
-  link of a local cloud opens only in the browser of that cloud, e.g. in another tab or from a bookmark, the overlay says
-  so: another browser has a local cloud of its own, with another store, and the setup says that it holds other
-  workbooks.
-- **Opening.** The app loader reads the parameter once the app restored its state and shows the cloud setup
-  (`app/loading/cloud_setup_gate.tsx`). A cloud of the app whose params describe the same connection as those of the
-  link (`connectionParamsShareEqual`) is set up, otherwise the page offers Add Cloud of the Link, a new cloud with the
-  params and the name of the link, and the other clouds. The cloud logs in with the account of the recipient. Once the
-  installer looked at the tables and they can be read and hold the store of the link (`checkCloudLink`), the page
-  closes, the parameter leaves the address and the workbook opens as a preview with its card. A cloud that holds
-  another store says so and offers to choose another cloud, a cloud without readable tables says that it may not be the
-  cloud of the link. A link whose store has no id yet opens on every cloud with its params.
+  opens the latest version by default, so the link stays good across publishes, or the version of the preview. The link
+  goes to the app it was shared from, the origin of the page in a browser, e.g. the dev server on localhost, and the web
+  app (`DASHQL_APP_URL`) in the desktop apps, whose loopback origin no other device reaches (`app/share_link_base.ts`,
+  also for the links of connections). A store without an id has no link, the overlay asks to update DashQL in the
+  cloud. The link of a local cloud opens only in the browser of that cloud, e.g. in another tab or from a bookmark, the
+  overlay says so: another browser has a local cloud of its own, with another store, and the setup says that it holds
+  other workbooks.
+- **Opening.** At the start of the app, a path of a published workbook that no preview shows goes to the cloud setup
+  once the app restored its state (`app/loading/cloud_setup_gate.tsx`). It sets up the cloud whose tables hold the store
+  of the link, else a cloud with the params of the link (`connectionParamsShareEqual`), else the single cloud when the
+  link is a path in the app without the parameter (`cloudOfLink`). Without one the page offers Add Cloud of the Link, a
+  new cloud with the params and the name of the link, and the other clouds. The cloud logs in with the account of the
+  recipient. Once the installer looked at the tables and they can be read and hold the store of the link
+  (`checkCloudLink`), the page closes and the workbook opens as a preview with its card, the latest version for a path
+  without one; the address takes the path of the version, the parameter goes. A cloud that holds another store says so
+  and offers to choose another cloud, a cloud without readable tables says that it may not be the cloud of the link.
 - **Why the store.** The params name a server and a database, the same address may hold another store later, or two
-  clouds may reach one store under different addresses. The id of the store tells after the login whether the cloud is
-  the one of the link, instead of a workbook that isn't there.
-- **Broken links.** A value that is no link shows on the page as an error, with the clouds to choose from.
-- **Desktop app.** The deep links of the desktop app don't carry cloud links yet, the parameter is read from the
-  address of the document.
+  clouds may reach one store under different addresses. The id of the store finds the cloud among those of the app and
+  tells after the login whether the cloud is the one of the link, instead of a workbook that isn't there.
+- **Broken links.** A path below `/clouds/` or a parameter that is no link shows on the page as an error, with the
+  clouds to choose from.
+- **Desktop app.** The deep links of the desktop app don't carry cloud links yet, the app reads the link from the path
+  of its route and the parameter from the address of the document.
 
 ### The Installer
 

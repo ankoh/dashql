@@ -56,6 +56,7 @@ rust_test(
         "//packages/dashql-core-runtime:dashql_core_runtime",
         "@core_crates//:arrow-array",
         "@core_crates//:arrow-schema",
+        "@core_crates//:base64",
         "@core_crates//:serde_json",
     ],
 )

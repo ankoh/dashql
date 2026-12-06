@@ -8,7 +8,7 @@ import { CloudStateProvider, useClouds, type CloudsApi } from './cloud_state.js'
 import type { CloudWorkbooks } from './cloud_workbooks.js';
 import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore } from './cloud_store_schema.js';
 import { createCloudFolder, deleteCloudFolder } from './cloud_folders.js';
-import { cloudLinkParameter, useCloudSetupGate, type CloudSetupGateDependencies } from '../app/loading/cloud_setup_gate.js';
+import { cloudLinkParameter, useCloudSetupGate, type CloudLinkLocation, type CloudSetupGateDependencies } from '../app/loading/cloud_setup_gate.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider } from '../config/flavor_provider.js';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
@@ -30,6 +30,9 @@ import { addTestConnection, setTestConnectionHealth, type TestConnectionSpec } f
 // that the query executor runs their statements on, with a database attached as "dashql".
 
 let appRuntime: Runtime | null = null;
+
+/// A start of the app without a link
+const NO_LINK: CloudLinkLocation = { path: '/', parameter: null };
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dashql: core.DashQL;
@@ -291,7 +294,7 @@ describe('cloud setup page', () => {
 
     it('shows when the app asks for it', async () => {
         function Gate() {
-            return useCloudSetupGate(true, null, dependencies) ?? <div data-testid="workbench" />;
+            return useCloudSetupGate(true, NO_LINK, dependencies) ?? <div data-testid="workbench" />;
         }
         await prepare([]);
         await root.render(tree(<Gate />));
@@ -307,7 +310,7 @@ describe('cloud setup page', () => {
 
     it('skips the page at the start of the app without a cloud link', async () => {
         function Gate() {
-            return useCloudSetupGate(true, null, dependencies) ?? <div data-testid="workbench" />;
+            return useCloudSetupGate(true, NO_LINK, dependencies) ?? <div data-testid="workbench" />;
         }
         await prepare([hyperCloud('server', ConnectionHealth.NOT_STARTED)]);
         await root.render(tree(<Gate />));
@@ -333,10 +336,12 @@ describe('cloud setup page', () => {
             open = vi.fn<CloudWorkbooks['open']>(async () => 'preview');
         });
 
-        /// The value of the parameter `cloud` of a link to the workbook in a store
-        function linkValue(storeId: string | undefined, name?: string): string {
-            const url = dashql.cloudLinkURL({ connection: SERVER_PARAMS as unknown as Record<string, unknown>, name, storeId, workbookId: WORKBOOK_ID }, 'https://dashql.app');
-            return new URL(url).searchParams.get('cloud')!;
+        /// The start of the app with a link to the workbook in a store: the path, and the cloud connection unless the
+        /// link is a path in the app
+        function linkTo(storeId: string, options: { name?: string; connection?: Record<string, unknown> | null; versionId?: string } = {}): CloudLinkLocation {
+            const connection = options.connection === undefined ? SERVER_PARAMS as unknown as Record<string, unknown> : options.connection ?? undefined;
+            const url = new URL(dashql.cloudLinkURL({ storeId, workbookId: WORKBOOK_ID, versionId: options.versionId, connection, name: options.name }, 'https://dashql.app'));
+            return { path: url.pathname, parameter: url.searchParams.get('cloud') };
         }
         /// Install DashQL in the database of the server, returns the id of its store
         async function installServer(): Promise<string> {
@@ -344,14 +349,14 @@ describe('cloud setup page', () => {
             await installCloudStore(query);
             return String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."dashql"."cloud_store"`)).get(0)!.store_id);
         }
-        function Gate(props: { link: string }) {
+        function Gate(props: { link: CloudLinkLocation }) {
             return useCloudSetupGate(true, props.link, { ...dependencies, useOpenCloudWorkbook: () => open }) ?? <div data-testid="workbench" />;
         }
 
         it('opens the workbook on the cloud with the params and the store of the link', async () => {
             const storeId = await installServer();
             await prepare([hyperCloud('server', ConnectionHealth.ONLINE)]);
-            await root.render(tree(<Gate link={linkValue(storeId)} />));
+            await root.render(tree(<Gate link={linkTo(storeId)} />));
             await vi.waitFor(() => expect(open).toHaveBeenCalled());
             expect(button('workbench')).not.toBeNull();
             expect(open).toHaveBeenCalledExactlyOnceWith('server', WORKBOOK_ID, { versionId: undefined, preview: true, name: 'Linked Workbook' });
@@ -360,7 +365,7 @@ describe('cloud setup page', () => {
         it('refuses a cloud that holds another store', async () => {
             await installServer();
             await prepare([hyperCloud('server', ConnectionHealth.ONLINE)]);
-            await root.render(tree(<Gate link={linkValue(crypto.randomUUID())} />));
+            await root.render(tree(<Gate link={linkTo(crypto.randomUUID())} />));
             await vi.waitFor(() => expect(button('cloud-link-other-store')).not.toBeNull());
             expect(open).not.toHaveBeenCalled();
             await act(async () => button('cloud-link-choose')!.click());
@@ -370,7 +375,7 @@ describe('cloud setup page', () => {
         it('adds the cloud of the link, logs in and opens the workbook', async () => {
             const storeId = await installServer();
             await prepare([]);
-            await root.render(tree(<Gate link={linkValue(storeId, 'Team')} />));
+            await root.render(tree(<Gate link={linkTo(storeId, { name: 'Team' })} />));
             await vi.waitFor(() => expect(page()?.dataset.step).toBe('choose'));
             expect(root.container.querySelector('[data-testid="cloud-link-intro"]')!.textContent).toContain('the cloud Team');
 
@@ -391,8 +396,7 @@ describe('cloud setup page', () => {
             await installCloudStore(query);
             const storeId = String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."dashql"."cloud_store"`)).get(0)!.store_id);
             await prepare([hyperCloud('trial', ConnectionHealth.NOT_STARTED, true)]);
-            const url = dashql.cloudLinkURL({ connection: dashql.localCloudParams<Record<string, unknown>>(), storeId, workbookId: WORKBOOK_ID }, 'https://dashql.app');
-            await root.render(tree(<Gate link={new URL(url).searchParams.get('cloud')!} />));
+            await root.render(tree(<Gate link={linkTo(storeId, { connection: dashql.localCloudParams<Record<string, unknown>>() })} />));
             // The local cloud logs in without asking
             await vi.waitFor(() => expect(open).toHaveBeenCalled());
             expect(open).toHaveBeenCalledExactlyOnceWith('trial', WORKBOOK_ID, expect.objectContaining({ preview: true }));
@@ -400,11 +404,20 @@ describe('cloud setup page', () => {
             await localCloud.execute(`DROP SCHEMA "dashql"."dashql" CASCADE`);
         });
 
+        it('opens the version of a path in the app on the cloud that holds its store', async () => {
+            const storeId = await installServer();
+            await prepare([hyperCloud('server', ConnectionHealth.ONLINE)]);
+            const versionId = 'c0ffee00-0000-4000-8000-000000000011';
+            await root.render(tree(<Gate link={linkTo(storeId, { connection: null, versionId })} />));
+            await vi.waitFor(() => expect(open).toHaveBeenCalled());
+            expect(open).toHaveBeenCalledExactlyOnceWith('server', WORKBOOK_ID, expect.objectContaining({ versionId, preview: true }));
+        });
+
         it('says that the link is broken', async () => {
             await prepare([]);
-            await root.render(tree(<Gate link="bm8" />));
+            await root.render(tree(<Gate link={{ path: linkTo(crypto.randomUUID()).path, parameter: 'bm8' }} />));
             await vi.waitFor(() => expect(button('cloud-link-error')).not.toBeNull());
-            expect(button('cloud-link-error')!.textContent).toContain('the cloud link is no JSON');
+            expect(button('cloud-link-error')!.textContent).toContain('the cloud of the link is no JSON');
             expect(button('cloud-link-add')).toBeNull();
         });
     });
@@ -414,7 +427,7 @@ describe('cloud setup page', () => {
         function Gate() {
             const [restored, setRestored] = React.useState(false);
             finishSetup = () => setRestored(true);
-            return useCloudSetupGate(restored, '', dependencies) ?? <div data-testid="workbench" />;
+            return useCloudSetupGate(restored, { path: '/', parameter: '' }, dependencies) ?? <div data-testid="workbench" />;
         }
         await prepare([hyperCloud('server', ConnectionHealth.NOT_STARTED)]);
         await root.render(tree(<Gate />));

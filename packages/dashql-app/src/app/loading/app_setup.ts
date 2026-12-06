@@ -3,6 +3,7 @@ import type * as core from '@akohn/dashql';
 import { useLocation } from 'react-router-dom';
 
 import { OPEN_EPHEMERAL_WORKBOOK, OPEN_LINK_WORKBOOK, workbookIdFromPathname, useRouterNavigate } from '../router.js';
+import { cloudPreviewOfPath } from '../../cloud/cloud_preview_route.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { embeddedConnection, newWorkbookConnection } from '../../connections/embedded_connection.js';
 import { getHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
@@ -186,7 +187,9 @@ export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | nu
             const greeter = ephemeralWorkbook(newWorkbookConnection(connections, allocateConnection, getHyperLinkTabState().current));
 
             if (await shouldFinishInitialNavigation(initialImport.current)) {
-                const workbookId = selectStartupWorkbook(workbookIdFromPathname(pathname), restoredWorkbooks);
+                // A path of a version of a published workbook opens its preview, the cloud setup opens the others
+                const requested = workbookIdFromPathname(pathname) ?? cloudPreviewOfPath(runtime.core, pathname, restoredWorkbooks.values());
+                const workbookId = selectStartupWorkbook(requested, restoredWorkbooks);
                 navigate(workbookId != null
                     ? { type: OPEN_LINK_WORKBOOK, value: workbookId }
                     : { type: OPEN_EPHEMERAL_WORKBOOK, value: greeter.workbookId });

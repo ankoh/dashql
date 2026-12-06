@@ -111,6 +111,8 @@ pub struct WorkbookCloudLink {
     pub preview: Option<bool>,
     /// The cloud connection that holds the published workbook
     pub connection_id: String,
+    /// The id of the store of DashQL in the cloud, None for a store without one
+    pub store_id: Option<String>,
 }
 
 impl WorkbookCloudLink {
@@ -122,6 +124,7 @@ impl WorkbookCloudLink {
             version_id: object.get("versionId")?.as_str()?.to_string(),
             preview: object.get("preview").and_then(Value::as_bool),
             connection_id: object.get("connectionId")?.as_str()?.to_string(),
+            store_id: object.get("storeId").and_then(Value::as_str).map(str::to_string),
         })
     }
 
@@ -134,6 +137,9 @@ impl WorkbookCloudLink {
             object.insert("preview".into(), json!(preview));
         }
         object.insert("connectionId".into(), json!(self.connection_id));
+        if let Some(store_id) = &self.store_id {
+            object.insert("storeId".into(), json!(store_id));
+        }
         Value::Object(object)
     }
 }

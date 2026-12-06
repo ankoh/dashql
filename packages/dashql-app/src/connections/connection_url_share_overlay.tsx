@@ -6,6 +6,7 @@ import { AnchorAlignment } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { WorkbookExportSettings, WorkbookExportSettingsView } from '../workbook/persistence/workbook_export_settings_view.js';
 import { ShareURLField } from '../workbook/persistence/share_url_field.js';
+import { shareLinkBase } from '../app/share_link_base.js';
 import { connectionParamsHaveLoginHint, getConnectionSetupParams } from '@akohn/dashql/platform/connections/connection_params';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
@@ -36,7 +37,7 @@ export const ConnectionURLShareOverlay: React.FC<Props> = ({ database, isOpen, s
         if (!isOpen || runtime == null) return;
         let cancelled = false;
         setURL(null);
-        runtime.exportConnection(connectionId, { linkBase: process.env.DASHQL_APP_URL!, withLoginHint: settings.withLoginHint })
+        runtime.exportConnection(connectionId, { linkBase: shareLinkBase(), withLoginHint: settings.withLoginHint })
             .then(link => { if (!cancelled) setURL(link); })
             .catch(() => { if (!cancelled) setURL(null); });
         return () => {

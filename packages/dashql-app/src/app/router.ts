@@ -156,11 +156,12 @@ export function useRouterNavigate() {
                 });
                 break;
             case OPEN_EPHEMERAL_WORKBOOK:
-                // The greeter stays at the root until a script promotes the workbook. The startup replaces its entry:
-                // going back to it would find a root without a route context and show the loading page.
+                // The greeter stays at the root until a script promotes the workbook. The startup replaces its entry,
+                // also of the path of a published workbook that the cloud setup opens: going back to it would find a
+                // path without a route context and show the loading page.
                 // The workbook is not opening, the loader would open the path of the workbook.
                 navigate("/", {
-                    replace: location.pathname === "/",
+                    replace: location.pathname === "/" || location.pathname.startsWith("/clouds/"),
                     state: {
                         workbookId: route.value,
                         openingWorkbook: false,

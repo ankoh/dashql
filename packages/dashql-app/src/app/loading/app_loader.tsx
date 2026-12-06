@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useLocation } from 'react-router-dom';
 
 import { useRouteContext, useSelectOpeningWorkbook } from '../router.js';
 import { AppLoadingPage } from '../app_loading_page.js';
@@ -36,8 +37,10 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     const restored = isAppStateRestored(setup.phase);
     const opened = setup.phase === 'opened';
     const sharedWorkbookCard = useSharedWorkbookImport(restored, opened, initialImport);
-    // The document query, HashRouter keeps it out of its location
-    const [cloudLink] = React.useState(() => cloudLinkParameter(globalThis.location.search));
+    // The path of the route and the document query, HashRouter keeps the query out of its location. Read at the start,
+    // the setup navigates away from the path of a published workbook that the cloud setup opens.
+    const location = useLocation();
+    const [cloudLink] = React.useState(() => ({ path: location.pathname, parameter: cloudLinkParameter(globalThis.location.search) }));
     const cloudSetupPage = useCloudSetupGate(restored, cloudLink);
     useHyperLinks(opened);
     // The telemetry events of the setup, once it opened a workbook

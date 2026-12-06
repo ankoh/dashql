@@ -76,17 +76,25 @@ describe('cloudLinkURL', () => {
     const storeId = '0f0e0d0c-0b0a-4908-8706-050403020100';
 
     it('writes the link with the params as a plain object and reads it back', () => {
-        const url = new URL(dql!.cloudLinkURL({ connection, name: 'Team', storeId, workbookId }, 'https://dashql.app'));
-        expect(`${url.origin}${url.pathname}`).toBe('https://dashql.app/');
-        const link = dql!.readCloudLink(url.searchParams.get('cloud')!);
-        expect(link).toEqual({ connection: dql!.sanitizeConnectionParams(connection, false), name: 'Team', storeId, workbookId });
+        const url = new URL(dql!.cloudLinkURL({ storeId, workbookId, connection, name: 'Team' }, 'https://dashql.app'));
+        expect(`${url.origin}${url.pathname}`).toBe(`https://dashql.app/clouds/${storeId}/workbooks/${workbookId}`);
+        const link = dql!.readCloudLink(url.pathname, url.searchParams.get('cloud'))!;
+        expect(link).toEqual({ storeId, workbookId, connection: dql!.sanitizeConnectionParams(connection, false), name: 'Team' });
         expect(Object.getPrototypeOf(link.connection)).toBe(Object.prototype);
         expect(JSON.stringify(link)).not.toContain('token');
-        expect(dql!.connectionParamsShareEqual(link.connection, connection)).toBe(true);
+        expect(dql!.connectionParamsShareEqual(link.connection!, connection)).toBe(true);
+    });
+
+    it('gives the path of a version in the app', () => {
+        const versionId = '99999999-8888-4777-8666-555555555555';
+        const path = dql!.cloudLinkURL({ storeId, workbookId, versionId }, '');
+        expect(path).toBe(`/clouds/${storeId}/workbooks/${workbookId}/versions/${versionId}`);
+        expect(dql!.readCloudLink(path, null)).toEqual({ storeId, workbookId, versionId });
+        expect(dql!.readCloudLink('/workbooks/w', null)).toBeNull();
     });
 
     it('throws on a link that is broken', () => {
-        expect(() => dql!.cloudLinkURL({ connection, workbookId: 'one' }, 'https://dashql.app')).toThrow('the workbook of the cloud link is no UUID');
-        expect(() => dql!.readCloudLink('bm8')).toThrow('the cloud link is no JSON');
+        expect(() => dql!.cloudLinkURL({ storeId, workbookId: 'one' }, 'https://dashql.app')).toThrow('the workbook of the cloud link is no UUID');
+        expect(() => dql!.readCloudLink(`/clouds/${storeId}/workbooks/${workbookId}`, 'bm8')).toThrow('the cloud of the link is no JSON');
     });
 });

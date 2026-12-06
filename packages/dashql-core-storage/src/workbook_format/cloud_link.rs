@@ -1,10 +1,11 @@
-//! The link to a published workbook of a cloud: it names the cloud and the workbook, and opens the latest version or a
-//! version that it names.
+//! The link to a published workbook of a cloud: it names the store of the cloud and the workbook, and opens the latest
+//! version or a version that it names.
 //!
-//! The link carries one parameter, `cloud`, with the link as base64url-encoded JSON (`docs/design/cloud.md`, Cloud
-//! Links). Whoever opens it needs the cloud: the params of its connection without secrets and login hints find a cloud
-//! of the app or add one, the id of its store tells whether the cloud is the one of the link. The workbook is named by
-//! its id, which stays the same across its versions, a move and a rename.
+//! The path names what opens, `/clouds/<store>/workbooks/<workbook>[/versions/<version>]`, all of them UUIDs: the
+//! store of DashQL in the cloud, the published workbook, which keeps its id across versions, a move and a rename, and
+//! the version. A preview shows at the path of its version. A link that leaves the app adds how to reach the cloud, the
+//! parameter `cloud` with base64url-encoded JSON of the params of the cloud connection without secrets and login hints
+//! and its name, so that whoever opens it finds the cloud among theirs or adds it (`docs/design/cloud.md`, Cloud Links).
 
 use base64::Engine;
 use serde_json::{Map, Value};
@@ -12,30 +13,30 @@ use serde_json::{Map, Value};
 use crate::workbook_format::validation::is_valid_uuid;
 use dashql_core_runtime::connections::sharing::{descriptor_of_params, sanitize_connection_params_for_sharing};
 
-/// The parameter of a link to a published workbook, also of a link that only asks to set up a cloud
+/// The parameter of a link that names the cloud connection, also of a link that only asks to set up a cloud
 pub const CLOUD_QUERY_PARAMETER: &str = "cloud";
 
 /// A link to a published workbook of a cloud
 #[derive(Debug, Clone, PartialEq)]
 pub struct CloudLink {
-    /// The params of the cloud connection, without secrets and login hints
-    pub connection: Value,
-    /// The name of the cloud connection, if it has one
-    pub name: Option<String>,
-    /// The id of the store of DashQL in the cloud, None for a store of a DashQL that gave it none
-    pub store_id: Option<String>,
+    /// The id of the store of DashQL in the cloud
+    pub store_id: String,
     /// The id of the published workbook
     pub workbook_id: String,
     /// The version to open, the latest without one
     pub version_id: Option<String>,
+    /// The params of the cloud connection without secrets and login hints, None for a path in the app
+    pub connection: Option<Value>,
+    /// The name of the cloud connection, if it has one
+    pub name: Option<String>,
 }
 
 /// An id of the link, lowercase like the cloud store returns its ids
-fn link_id(value: Option<&str>, field: &str) -> Result<Option<String>, String> {
-    match value {
-        None => Ok(None),
-        Some(id) if is_valid_uuid(id) => Ok(Some(id.to_ascii_lowercase())),
-        Some(_) => Err(format!("the {field} of the cloud link is no UUID")),
+fn link_id(id: &str, field: &str) -> Result<String, String> {
+    if is_valid_uuid(id) {
+        Ok(id.to_ascii_lowercase())
+    } else {
+        Err(format!("the {field} of the cloud link is no UUID"))
     }
 }
 
@@ -48,67 +49,83 @@ fn shared_connection(params: &Value) -> Option<Value> {
 impl CloudLink {
     /// A link with its ids checked and the params of the connection sanitized for sharing
     pub fn new(
-        connection: &Value,
-        name: Option<&str>,
-        store_id: Option<&str>,
+        store_id: &str,
         workbook_id: &str,
         version_id: Option<&str>,
+        connection: Option<&Value>,
+        name: Option<&str>,
     ) -> Result<Self, String> {
+        let connection = match connection {
+            Some(params) => Some(shared_connection(params).ok_or("the cloud link names no connector of a cloud")?),
+            None => None,
+        };
         Ok(Self {
-            connection: shared_connection(connection).ok_or("the cloud link names no connector of a cloud")?,
-            name: name.map(str::trim).filter(|name| !name.is_empty()).map(str::to_string),
             store_id: link_id(store_id, "store")?,
-            workbook_id: link_id(Some(workbook_id), "workbook")?.unwrap_or_default(),
-            version_id: link_id(version_id, "version")?,
+            workbook_id: link_id(workbook_id, "workbook")?,
+            version_id: version_id.map(|id| link_id(id, "version")).transpose()?,
+            connection,
+            name: name.map(str::trim).filter(|name| !name.is_empty()).map(str::to_string),
         })
     }
 
-    /// The link as JSON: `connection`, `workbook` and, if present, `name`, `store` and `version`
-    pub fn to_json(&self) -> Value {
-        let mut object = Map::new();
-        object.insert("connection".into(), self.connection.clone());
-        if let Some(name) = &self.name {
-            object.insert("name".into(), Value::String(name.clone()));
-        }
-        if let Some(store_id) = &self.store_id {
-            object.insert("store".into(), Value::String(store_id.clone()));
-        }
-        object.insert("workbook".into(), Value::String(self.workbook_id.clone()));
+    /// The path of the link in the app
+    pub fn path(&self) -> String {
+        let mut path = format!("/clouds/{}/workbooks/{}", self.store_id, self.workbook_id);
         if let Some(version_id) = &self.version_id {
-            object.insert("version".into(), Value::String(version_id.clone()));
+            path.push_str("/versions/");
+            path.push_str(version_id);
         }
-        Value::Object(object)
+        path
     }
 
-    /// Read a link from its JSON. The params of its connection are sanitized again, a link carries no secrets.
-    pub fn from_json(value: &Value) -> Result<Self, String> {
-        let object = value.as_object().ok_or("the cloud link is no object")?;
-        let text = |field: &str| -> Result<Option<&str>, String> {
-            match object.get(field) {
-                None | Some(Value::Null) => Ok(None),
-                Some(Value::String(text)) => Ok(Some(text)),
-                Some(_) => Err(format!("the {field} of the cloud link is no text")),
-            }
-        };
-        let workbook_id = text("workbook")?.ok_or("the cloud link names no workbook")?;
-        let connection = object.get("connection").ok_or("the cloud link names no connection")?;
-        Self::new(connection, text("name")?, text("store")?, workbook_id, text("version")?)
-    }
-
-    /// The URL of the link: `link_base` with the parameter `cloud`. The URL of an http(s) app without a path gets the
-    /// path `/`, like `new URL` writes it.
+    /// The URL of the link: the path on `link_base`, the URL of the app, and the parameter `cloud` if the link names
+    /// the connection. An empty base gives the path in the app.
     pub fn to_url(&self, link_base: &str) -> String {
-        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.to_json().to_string());
-        format!("{}?{CLOUD_QUERY_PARAMETER}={encoded}", link_base_with_path(link_base))
+        let mut url = format!("{}{}", link_base.trim_end_matches('/'), self.path());
+        if let Some(connection) = &self.connection {
+            let mut object = Map::new();
+            object.insert("connection".into(), connection.clone());
+            if let Some(name) = &self.name {
+                object.insert("name".into(), Value::String(name.clone()));
+            }
+            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Value::Object(object).to_string());
+            url.push_str(&format!("?{CLOUD_QUERY_PARAMETER}={encoded}"));
+        }
+        url
     }
 
-    /// Read the value of the parameter `cloud`, padded or not
-    pub fn from_parameter(value: &str) -> Result<Self, String> {
-        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(value.trim().trim_end_matches('='))
-            .map_err(|_| "the cloud link is no base64url".to_string())?;
-        let json: Value = serde_json::from_slice(&bytes).map_err(|_| "the cloud link is no JSON".to_string())?;
-        Self::from_json(&json)
+    /// Read a link from the path of the app and the value of the parameter `cloud`, padded or not. None for a path
+    /// outside of `/clouds/`, an error for a path below it or a parameter that is no link. The params of the connection
+    /// are sanitized again, a link carries no secrets into a connection.
+    pub fn read(path: &str, parameter: Option<&str>) -> Result<Option<Self>, String> {
+        let Some(rest) = path.strip_prefix("/clouds/") else {
+            return Ok(None);
+        };
+        let segments: Vec<&str> = rest.trim_end_matches('/').split('/').collect();
+        let (store_id, workbook_id, version_id) = match segments.as_slice() {
+            [store, "workbooks", workbook] => (*store, *workbook, None),
+            [store, "workbooks", workbook, "versions", version] => (*store, *workbook, Some(*version)),
+            _ => return Err("the path names no published workbook of a cloud".into()),
+        };
+        let (connection, name) = match parameter.map(str::trim).filter(|value| !value.is_empty()) {
+            Some(value) => {
+                let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                    .decode(value.trim_end_matches('='))
+                    .map_err(|_| "the cloud of the link is no base64url".to_string())?;
+                let json: Value =
+                    serde_json::from_slice(&bytes).map_err(|_| "the cloud of the link is no JSON".to_string())?;
+                let object = json.as_object().ok_or("the cloud of the link is no object")?;
+                let connection = object.get("connection").ok_or("the cloud link names no connection")?.clone();
+                let name = match object.get("name") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(name)) => Some(name.clone()),
+                    Some(_) => return Err("the name of the cloud link is no text".into()),
+                };
+                (Some(connection), name)
+            }
+            None => (None, None),
+        };
+        Self::new(store_id, workbook_id, version_id, connection.as_ref(), name.as_deref()).map(Some)
     }
 }
 

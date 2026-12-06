@@ -9,12 +9,14 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
 import type { WorkbookCloudLink } from '@akohn/dashql/platform/storage/storage_backend';
 import { workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { shareLinkBase } from '../app/share_link_base.js';
 import { ShareURLField } from '../workbook/persistence/share_url_field.js';
 import { useCloudState, type CloudState } from './cloud_state.js';
 
 // Share as URL of a preview: a link to the published workbook that the preview shows, for anyone who can log in to its
-// cloud. It opens the latest version, or the version of the preview. The link of a local cloud opens only in this
-// browser, the store of a local cloud elsewhere is another one. See docs/design/cloud.md, Cloud Links.
+// cloud. It opens the latest version, or the version of the preview, on the app that it was shared from. The link of a
+// local cloud opens only in this browser, the store of a local cloud elsewhere is another one. See docs/design/cloud.md,
+// Cloud Links.
 
 /// What a link opens: the latest version of the published workbook, also after another publish, or the version that
 /// the preview shows
@@ -28,8 +30,9 @@ export interface CloudPreviewLink {
     local: boolean;
 }
 
-/// The link to the published workbook of a preview: the cloud by its params, its name and the id of its store, the
-/// workbook, and the version only when the link opens that one
+/// The link to the published workbook of a preview: the store of the cloud, the workbook, the version only when the
+/// link opens that one, and the params and the name of the cloud connection. The store is the one of the preview, or
+/// the one of its cloud for a preview that was opened before the store had an id.
 export function cloudPreviewLink(
     dql: Pick<core.DashQL, 'cloudLinkURL'>,
     cloud: Pick<CloudState, 'connection' | 'installation'> | null,
@@ -40,11 +43,13 @@ export function cloudPreviewLink(
     if (link == null) return { url: null, error: 'The workbook is no preview of a published workbook.', local: false };
     if (cloud == null) return { url: null, error: 'The cloud of the published workbook is gone.', local: false };
     const local = cloud.connection.localCloud;
+    const storeId = link.storeId ?? cloud.installation?.storeId ?? null;
+    if (storeId == null) return { url: null, error: 'The cloud keeps no id of its store yet, update DashQL in the cloud to share its workbooks.', local };
     try {
         const url = dql.cloudLinkURL({
+            storeId,
             connection: cloud.connection.params as unknown as Record<string, unknown>,
             name: cloud.connection.name ?? undefined,
-            storeId: cloud.installation?.storeId ?? undefined,
             workbookId: link.workbookId,
             versionId: target === 'version' ? link.versionId : undefined,
         }, linkBase);
@@ -117,7 +122,7 @@ export function CloudShareOverlay(props: Props): React.ReactElement {
     const runtime = useOptionalRuntime();
     const [target, setTarget] = React.useState<CloudLinkTarget>('latest');
     const shared = React.useMemo<CloudPreviewLink>(
-        () => runtime == null ? { url: null, error: null, local: false } : cloudPreviewLink(runtime.core, cloud, link, target, process.env.DASHQL_APP_URL!),
+        () => runtime == null ? { url: null, error: null, local: false } : cloudPreviewLink(runtime.core, cloud, link, target, shareLinkBase()),
         [runtime, cloud, link, target],
     );
     return (

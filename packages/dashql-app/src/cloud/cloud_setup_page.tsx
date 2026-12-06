@@ -54,12 +54,12 @@ export interface CloudLinkRequest {
 }
 
 /// What a cloud is for a link, once the installer looked at it: the cloud of the link, a cloud whose tables can't be
-/// read, or a cloud that holds another store. A link without a store matches every store that can be read.
+/// read, or a cloud that holds another store
 export type CloudLinkCheck = 'open' | 'unreadable' | 'other_store';
 
 export function checkCloudLink(link: Pick<core.CloudLink, 'storeId'>, installation: CloudInstallation): CloudLinkCheck {
     if (!isCloudReadable(installation)) return 'unreadable';
-    if (link.storeId != null && installation.storeId !== link.storeId) return 'other_store';
+    if (installation.storeId !== link.storeId) return 'other_store';
     return 'open';
 }
 
@@ -230,9 +230,10 @@ function ChooseCloudConnection(props: { link: CloudLinkRequest | null; onChoose:
     const addCloud = useAddCloud();
     const link = props.link?.link ?? null;
     // The cloud of a link logs in with the params of the link, its settings can be edited after a failed login
+    const connection = link?.connection ?? null;
     const addLinked = () => {
-        if (link == null) return;
-        props.onChoose(addCloud(link.connection as ConnectionParams, link.name ?? null).connectionId, false);
+        if (connection == null) return;
+        props.onChoose(addCloud(connection as ConnectionParams, link?.name ?? null).connectionId, false);
     };
     // A new cloud on a server asks for its settings first, the local cloud needs none
     const add = (kind: NewCloudKind) => props.onChoose(createCloud(kind).connectionId, kind !== 'local');
@@ -246,11 +247,15 @@ function ChooseCloudConnection(props: { link: CloudLinkRequest | null; onChoose:
             {link != null ? (
                 <div className={styles.link_intro} data-testid="cloud-link-intro">
                     <p className={styles.intro}>
-                        {`The link opens a published workbook of ${link.name != null ? `the cloud ${link.name}` : 'a cloud'}. Add the cloud with the settings of the link, or set up the cloud that holds the workbook.`}
+                        {connection != null
+                            ? `The link opens a published workbook of ${link.name != null ? `the cloud ${link.name}` : 'a cloud'}. Add the cloud with the settings of the link, or set up the cloud that holds the workbook.`
+                            : 'The link opens a published workbook of a cloud. Set up the cloud that holds the workbook.'}
                     </p>
-                    <Button variant={ButtonVariant.Primary} size={ButtonSize.Small} leadingVisual={PlusIcon} onClick={addLinked} data-testid="cloud-link-add">
-                        Add Cloud of the Link
-                    </Button>
+                    {connection != null && (
+                        <Button variant={ButtonVariant.Primary} size={ButtonSize.Small} leadingVisual={PlusIcon} onClick={addLinked} data-testid="cloud-link-add">
+                            Add Cloud of the Link
+                        </Button>
+                    )}
                 </div>
             ) : <p className={styles.intro}>Choose where DashQL keeps published workbooks.</p>}
             {clouds.map(connection => (

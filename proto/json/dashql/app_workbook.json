@@ -182,6 +182,10 @@
         "connectionId": {
           "type": "string",
           "description": "The cloud connection that holds the published workbook"
+        },
+        "storeId": {
+          "type": "string",
+          "description": "The id of the store of DashQL in the cloud, a UUID, absent for a store without one. The path of a preview names it."
         }
       },
       "required": ["workbookId", "versionId", "connectionId"],

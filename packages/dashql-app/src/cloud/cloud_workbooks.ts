@@ -62,6 +62,12 @@ import {
 
 const LOG_CTX = 'cloud_workbooks';
 
+/// The store of a cloud as a link names it, nothing for a store without an id
+function storeOf(cloud: CloudState): { storeId?: string } {
+    const storeId = cloud.installation?.storeId;
+    return storeId == null ? {} : { storeId };
+}
+
 /// Find the local workbook that shows a version of a published workbook, a preview or an imported one
 export function findLinkedWorkbook(
     workbooks: Iterable<WorkbookScripts>,
@@ -300,7 +306,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         options: { versionId?: string; preview: boolean },
         progress: CloudLoadingProgress,
     ) => {
-        readyCloud(cloudId);
+        const { cloud } = readyCloud(cloudId);
         const workbooks = readWorkbooks();
         // A preview of the version is shown again
         const shown = options.preview && options.versionId != null
@@ -327,7 +333,8 @@ export function useCloudWorkbooks(): CloudWorkbooks {
                 return again.workbookId;
             }
         }
-        const link: WorkbookCloudLink = { workbookId: cloudWorkbookId, versionId: version.versionId, connectionId: cloudId };
+        // The link names the store, the path of a preview follows from it while the cloud is offline
+        const link: WorkbookCloudLink = { workbookId: cloudWorkbookId, versionId: version.versionId, connectionId: cloudId, ...storeOf(cloud) };
         let imported: string | null;
         if (options.preview) {
             // A preview keeps the connections of the version, the ones the app doesn't have are registered for it
@@ -374,7 +381,9 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         const link = scripts == null ? null : workbookCloudLink(scripts);
         if (link == null || !link.preview) return null;
         const cloudId = link.connectionId;
-        const versionLink: WorkbookCloudLink = { workbookId: link.workbookId, versionId: link.versionId, connectionId: cloudId };
+        const versionLink: WorkbookCloudLink = {
+            workbookId: link.workbookId, versionId: link.versionId, connectionId: cloudId, ...(link.storeId == null ? {} : { storeId: link.storeId }),
+        };
         const source = previewSources.get(workbookId);
         if (source != null && !source.unasked) {
             dispatchScripts(workbookId, { kind: 'setCloudLink', value: { link: versionLink } });
@@ -428,7 +437,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         if (publishedVersion == null) throw new Error(`The publish of workbook ${workbookId} wrote no version`);
         dispatchScripts(workbookId, {
             kind: 'setCloudLink',
-            value: { link: { workbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId, connectionId: options.cloudId } },
+            value: { link: { workbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId, connectionId: options.cloudId, ...storeOf(cloud) } },
         });
         logger.info('Published a workbook', {
             workbookId, cloudId: options.cloudId, cloudWorkbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId,

@@ -313,15 +313,18 @@ export class DashQL {
         return this.bindings.Runtime.connectionParamsShareEqual(left as Record<string, unknown>, right as Record<string, unknown>);
     }
 
-    /// The URL of a link to a published workbook of a cloud, `linkBase` with the parameter `cloud`. The params of the
-    /// cloud connection are sanitized for sharing. Throws on params of an unknown connector and on ids that are no UUIDs.
+    /// The URL of a link to a published workbook of a cloud: `/clouds/<store>/workbooks/<workbook>[/versions/<version>]`
+    /// on `linkBase`, with the parameter `cloud` if the link names the connection, whose params are sanitized for
+    /// sharing. An empty base gives the path in the app. Throws on params of an unknown connector and on ids that are no
+    /// UUIDs.
     public cloudLinkURL(link: glue.CloudLink, linkBase: string): string {
         return this.bindings.Runtime.cloudLinkURL(link, linkBase);
     }
 
-    /// Read the value of the parameter `cloud` of a link to a published workbook. Throws on a value that is no link.
-    public readCloudLink(value: string): glue.CloudLink {
-        return this.bindings.Runtime.readCloudLink(value);
+    /// Read a link to a published workbook from the path of the app and the value of the parameter `cloud`. Null for a
+    /// path outside of `/clouds/`, throws on a path below it or a parameter that is no link.
+    public readCloudLink(path: string, parameter: string | null): glue.CloudLink | null {
+        return this.bindings.Runtime.readCloudLink(path, parameter ?? undefined) ?? null;
     }
 
     /// The params of a new connection of a connector, e.g. `{ trino: { ... } }`
