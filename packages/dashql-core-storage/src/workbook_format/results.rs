@@ -1,6 +1,7 @@
 //! The results of the scripts of a workbook: Parquet files of `workbooks/<id>/results/`, one per script, named
-//! `<script>.<key>.<gen>.parquet`, the script by its name without `.sql` (docs/design/workbook_results.md). The platform lists, writes, moves and removes the
-//! files, this module names them and decides which file is the result of a script and which files are garbage.
+//! `<script>.<key>.<gen>.parquet`, the script by its name without `.sql` (docs/design/workbook_results.md), an imported
+//! result `<script>.<key>.<gen>.imported.parquet`. The platform lists, writes, moves and removes the files, this module
+//! names them and decides which file is the result of a script and which files are garbage.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -15,6 +16,9 @@ pub const RESULTS_MOUNT_ROOT: &str = "/mnt/external/results";
 pub const TRANSIENT_SUFFIX: &str = ".transient.parquet";
 /// The extension of a result
 const PARQUET: &str = ".parquet";
+/// The suffix of an imported result, one that someone else computed: it shows and stands in for its script, a run
+/// never reuses it in place of a query
+pub const IMPORTED_SUFFIX: &str = ".imported.parquet";
 /// The extension of a script, which the name of a result leaves out
 const SCRIPT_EXTENSION: &str = ".sql";
 /// The hex digits of a key
@@ -100,11 +104,27 @@ pub fn results_mount_path(workbook_id: &str) -> String {
 /// The name of a file of the result of a script, None if the script name is no plain file name of a script, the key is
 /// no key or the name gets too long for a file system
 pub fn result_file_name(script: &str, key: &str, generation: &str) -> Option<String> {
+    named(script, key, generation, PARQUET)
+}
+
+/// The name of a file of an imported result of a script, like `result_file_name`
+pub fn imported_result_file_name(script: &str, key: &str, generation: &str) -> Option<String> {
+    named(script, key, generation, IMPORTED_SUFFIX)
+}
+
+fn named(script: &str, key: &str, generation: &str, suffix: &str) -> Option<String> {
     if !is_result_key(key) || !is_generation(generation) || !is_safe_file_name(script) {
         return None;
     }
-    let name = format!("{}.{key}.{generation}{PARQUET}", script_stem(script)?);
+    let name = format!("{}.{key}.{generation}{suffix}", script_stem(script)?);
     is_safe_file_name(&name).then_some(name)
+}
+
+/// The generation that an imported result keeps in the name of its file: its generation in the archive if it is one
+/// and lies before now, so the files that runs name later sort after it. None for a fresh one, e.g. for an archive of
+/// an earlier version or one whose clock was ahead.
+pub fn imported_generation(generation: Option<&str>, now: f64) -> Option<&str> {
+    generation.filter(|generation| is_generation(generation) && generation_time(generation) < now.floor())
 }
 
 /// The name of a transient file from a random UUID
@@ -126,6 +146,17 @@ pub struct ResultFileName<'a> {
     pub key: &'a str,
     /// The generation of the file
     pub generation: &'a str,
+    /// Is the result imported?
+    pub imported: bool,
+}
+
+impl ResultFileName<'_> {
+    /// The name of the file where an imported result was computed, none for any other result. The keys of the scripts
+    /// downstream cover it in place of the name: they fit across an export and an import, which keeps the key and the
+    /// generation.
+    pub fn origin(&self) -> Option<String> {
+        self.imported.then(|| format!("{}.{}.{}{PARQUET}", self.stem, self.key, self.generation))
+    }
 }
 
 /// The parts of the name of a file of a result, None for any other file. The name splits at its last three dots, the
@@ -134,13 +165,17 @@ pub fn parse_result_file_name(name: &str) -> Option<ResultFileName<'_>> {
     if is_transient_result_file(name) {
         return None;
     }
-    let rest = name.strip_suffix(PARQUET)?;
+    let (rest, imported) = match name.strip_suffix(IMPORTED_SUFFIX) {
+        Some(rest) => (rest, true),
+        None => (name.strip_suffix(PARQUET)?, false),
+    };
     let (rest, generation) = rest.rsplit_once('.')?;
     let (stem, key) = rest.rsplit_once('.')?;
     (!stem.is_empty() && is_result_key(key) && is_generation(generation)).then_some(ResultFileName {
         stem,
         key,
         generation,
+        imported,
     })
 }
 
@@ -162,10 +197,15 @@ pub struct StoredResult {
     pub name: String,
     /// The key in the name of the file
     pub key: String,
+    /// The generation in the name of the file
+    pub generation: String,
     /// When the file was written, in milliseconds since the epoch: the time of its generation
     pub written_at: f64,
     /// The size in bytes
     pub size: u64,
+    /// The name of the file where an imported result was computed, none for any other result
+    /// (`ResultFileName::origin`)
+    pub origin: Option<String>,
 }
 
 /// A listing of the results folder of a workbook
@@ -231,8 +271,10 @@ pub fn sort_result_files(files: &[ResultFileStat], scripts: Option<&[&str]>, now
             StoredResult {
                 name: file.name.clone(),
                 key: parsed.key.to_string(),
+                generation: parsed.generation.to_string(),
                 written_at: generation_time(parsed.generation),
                 size: file.size,
+                origin: parsed.origin(),
             },
         );
     }
@@ -357,9 +399,42 @@ mod tests {
     }
 
     #[test]
+    fn names_imported_files_after_their_origin() {
+        let g = generation(255, 1);
+        let name = imported_result_file_name("revenue.by.region.sql", &key('a'), &g).unwrap();
+        assert_eq!(name, format!("revenue.by.region.{}.{g}.imported.parquet", key('a')));
+        let parsed = parse_result_file_name(&name).unwrap();
+        assert_eq!(
+            (parsed.stem, parsed.key, parsed.generation, parsed.imported),
+            ("revenue.by.region", key('a').as_str(), g.as_str(), true)
+        );
+        // The keys downstream cover the name of the file where the result was computed
+        assert_eq!(parsed.origin(), result_file_name("revenue.by.region.sql", &key('a'), &g));
+        assert_eq!(parse_result_file_name(&result_file_name("a.sql", &key('a'), &g).unwrap()).unwrap().origin(), None);
+        // A script whose name ends in .imported is no imported result
+        let plain = result_file_name("x.imported.sql", &key('a'), &g).unwrap();
+        assert_eq!(
+            parse_result_file_name(&plain).map(|parsed| (parsed.stem, parsed.imported)),
+            Some(("x.imported", false))
+        );
+        assert_eq!(parse_result_file_name(&format!("a.{}.imported.parquet", key('a'))), None);
+    }
+
+    #[test]
+    fn imports_keep_generations_of_the_past() {
+        let g = generation(1000, 1);
+        assert_eq!(imported_generation(Some(&g), 1001.0), Some(g.as_str()));
+        // A generation of now or of the future would sort after the files that runs name soon
+        assert_eq!(imported_generation(Some(&g), 1000.5), None);
+        assert_eq!(imported_generation(Some(&g), 999.0), None);
+        assert_eq!(imported_generation(Some("0123abcd"), 1001.0), None);
+        assert_eq!(imported_generation(None, 1001.0), None);
+    }
+
+    #[test]
     fn sorts_the_newest_file_of_each_script_and_the_garbage() {
         let now = 10.0 * GARBAGE_AFTER_MS;
-        let a_old = format!("a.{}.{}.parquet", key('a'), generation(1, 0));
+        let a_old = format!("a.{}.{}.imported.parquet", key('a'), generation(1, 0));
         let a_new = format!("A.{}.{}.parquet", key('b'), generation(2, 0));
         let gone = format!("gone.{}.{}.parquet", key('c'), generation(3, 0));
         let writing = format!("b.{}.{}.parquet", key('d'), generation(4, 0));
@@ -381,9 +456,14 @@ mod tests {
         let listing = sort_result_files(&files, Some(&["a.sql", "b.sql", "c.sql"]), now);
         let result = listing.result("a.SQL").unwrap();
         assert_eq!(
-            (result.name.as_str(), result.key.as_str(), result.written_at),
-            (a_new.as_str(), key('b').as_str(), 2.0)
+            (result.name.as_str(), result.key.as_str(), result.written_at, result.origin.as_deref()),
+            (a_new.as_str(), key('b').as_str(), 2.0, None)
         );
+        // An imported result names where it was computed
+        let imported = format!("d.{}.{}.imported.parquet", key('e'), generation(7, 0));
+        let imports = sort_result_files(&[stat(&imported, 10, now)], Some(&["d.sql"]), now);
+        let origin = format!("d.{}.{}.parquet", key('e'), generation(7, 0));
+        assert_eq!(imports.result("d.sql").and_then(|result| result.origin.as_deref()), Some(origin.as_str()));
         assert_eq!(listing.result("b.sql"), None);
         assert_eq!(listing.result("c.sql"), None);
         let mut garbage =
@@ -414,7 +494,7 @@ mod tests {
     #[test]
     fn lists_the_files_of_a_script() {
         let a1 = format!("a.{}.{}.parquet", key('a'), generation(1, 0));
-        let a2 = format!("a.{}.{}.parquet", key('b'), generation(2, 0));
+        let a2 = format!("a.{}.{}.imported.parquet", key('b'), generation(2, 0));
         let ab = format!("a.b.{}.{}.parquet", key('b'), generation(3, 0));
         let files = [stat(&a1, 1, 0.0), stat(&a2, 1, 0.0), stat(&ab, 1, 0.0), stat("t.transient.parquet", 1, 0.0)];
         assert_eq!(files_of_script(&files, "A.sql"), vec![a1.as_str(), a2.as_str()]);

@@ -10,8 +10,8 @@ use std::cell::RefCell;
 use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::workbook::WorkbookEffect;
 use dashql_core_storage::workbook_format::results::{
-    files_of_script, result_file_name, sort_result_files, transient_result_file_name, Generations, ResultListing,
-    StoredResult,
+    files_of_script, imported_result_file_name, result_file_name, sort_result_files, transient_result_file_name,
+    Generations, ResultListing, StoredResult,
 };
 
 use crate::host::JsPlatform;
@@ -79,11 +79,29 @@ thread_local! {
 /// The name of a new file of the result of a script, none if the script name makes no file name. Its generation sorts
 /// after the generations of the files named before it.
 pub(crate) fn new_file_name(platform: &JsPlatform, script: &str, key: &str) -> Result<Option<String>, HostError> {
+    Ok(result_file_name(script, key, &new_generation(platform)?))
+}
+
+/// The name of a new file of an imported result of a script, with the generation of the archive or a new one
+pub(crate) fn new_imported_file_name(
+    platform: &JsPlatform,
+    script: &str,
+    key: &str,
+    generation: Option<&str>,
+) -> Result<Option<String>, HostError> {
+    let generation = match generation {
+        Some(generation) => generation.to_string(),
+        None => new_generation(platform)?,
+    };
+    Ok(imported_result_file_name(script, key, &generation))
+}
+
+/// A new generation, after the generations of the files named before it
+fn new_generation(platform: &JsPlatform) -> Result<String, HostError> {
     let uuid = platform.random_uuid()?;
     let digits: String = uuid.chars().filter(char::is_ascii_hexdigit).take(8).collect();
     let random = u32::from_str_radix(&digits, 16).unwrap_or_default();
-    let generation = GENERATIONS.with(|generations| generations.borrow_mut().next(platform.now(), random));
-    Ok(result_file_name(script, key, &generation))
+    Ok(GENERATIONS.with(|generations| generations.borrow_mut().next(platform.now(), random)))
 }
 
 /// The name of a new transient file
@@ -115,7 +133,12 @@ pub(crate) async fn rename_script(
 ) -> Result<(), HostError> {
     let current = listing(platform, workbook_id, None).await?;
     let Some(result) = current.result(from).cloned() else { return Ok(()) };
-    let Some(name) = new_file_name(platform, to, &result.key)? else {
+    // An imported result stays one
+    let name = match result.origin {
+        Some(_) => new_imported_file_name(platform, to, &result.key, None)?,
+        None => new_file_name(platform, to, &result.key)?,
+    };
+    let Some(name) = name else {
         platform.results_remove(workbook_id, &result.name).await?;
         return Ok(());
     };

@@ -889,6 +889,7 @@ fn read_folder_zip(files: &[(&str, &str)]) -> Result<WorkbookBundle<Vec<u8>>> {
             }
             FolderArchiveEntry::Result { key } => read.results.push(WorkbookBundleResult {
                 key: key.clone(),
+                generation: None,
                 script: None,
                 bytes: content.into_bytes(),
                 crc32: None,
@@ -1121,6 +1122,7 @@ fn tables_bundle() -> WorkbookBundle<Vec<u8>> {
         data: vec![DataFileData { name: "d.parquet".into(), bytes: vec![1, 2, 3] }],
         results: vec![WorkbookBundleResult {
             key: "k1".into(),
+            generation: Some("0000000003e800000001".into()),
             script: Some("a.sql".into()),
             bytes: vec![4, 5],
             crc32: Some(7),

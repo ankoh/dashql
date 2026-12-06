@@ -162,6 +162,7 @@ impl From<&QueryResultOptions> for ResultRequest {
                 name: file.name.clone(),
                 key: file.key.clone(),
                 written_at: file.written_at,
+                origin: None,
             }),
         }
     }

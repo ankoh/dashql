@@ -67,6 +67,17 @@ pub struct StoredFile {
     pub key: String,
     /// When the file was written, in milliseconds since the epoch
     pub written_at: f64,
+    /// The name of the file where an imported result was computed, none for a result that a run here wrote. A run never
+    /// reuses an imported result in place of a query, it only stands in for a script that doesn't run.
+    pub origin: Option<String>,
+}
+
+impl StoredFile {
+    /// The name that the keys of the scripts downstream cover: the name of the file where the result was computed, so
+    /// the keys fit across an export and an import
+    pub fn covered_name(&self) -> &str {
+        self.origin.as_deref().unwrap_or(&self.name)
+    }
 }
 
 /// The stored result of the script of a query: the query reads a file of the results of the workbook, or it runs and

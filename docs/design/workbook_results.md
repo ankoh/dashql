@@ -13,8 +13,9 @@ query fail. A missing or broken file is a script without a stored result.
 ```
 workbooks/<workbook-id>/
 └── results/
-    ├── <script>.<key>.<gen>.parquet   the last result of a script
-    └── <uuid>.transient.parquet       a materialized result that is no result of a script
+    ├── <script>.<key>.<gen>.parquet            the last result of a script
+    ├── <script>.<key>.<gen>.imported.parquet   or an imported one
+    └── <uuid>.transient.parquet                a materialized result that is no result of a script
 ```
 
 - `<script>` is the name of the script without `.sql`, e.g. `revenue` of `revenue.sql`, as the workbook names it
@@ -25,6 +26,9 @@ workbooks/<workbook-id>/
   one (`Generations`). The files of a script sort by their generations, the modification times of the files don't
   count, and the time of the generation is when the result was written. A path is never written twice: the compute
   database remembers the files that it opened below a mount and would read the old bytes of a reused path.
+- `.imported` marks a result that someone else computed, an import took it from an archive with its key and its
+  generation (Exported and Published Results below). It shows and stands in for its script like any stored result,
+  but a run never reuses it in place of a query.
 - A transient file, `<uuid>.transient.parquet`, is a materialized result that a run scans but that is no result of a
   script, e.g. a script that runs on request. It is garbage once nobody pins it.
 
@@ -119,8 +123,13 @@ a transient file then.
 
 The connection doesn't key a result. A result of the same workbook is reused after a change of the login or of the
 connection, e.g. another account of a Trino connection, another endpoint, other default catalogs or other attached
-databases of the embedded Hyper, until Refresh replaces it. A result that someone else computed never comes in
-through a key: an import writes its results under a key that matches no script (Exported and Published Results).
+databases of the embedded Hyper, until Refresh replaces it. A result that someone else computed is never reused: an
+import keeps its key, so it shows as current while it fits its script, but marks its file as imported (Exported and
+Published Results).
+
+The keys downstream of an imported result cover the name of the file where it was computed, `<script>.<key>.<gen>.parquet`
+without `.imported` (`StoredFile::covered_name`): the import keeps the key and the generation, so the keys of the
+results downstream that came with it fit as they did where they were computed.
 
 The key is a check, not an address: the file of a script is found by the script name, the key in its name tells
 whether the result still fits the script. Keys may change between versions of DashQL, change the namespace when anything
@@ -153,7 +162,8 @@ a script executes a plan of the script like a run of the workbook executes the p
 key is reusable and stored and that follows no script that runs, runs only the terminal query of the script with the
 result option `only`: the executor reads the file and never runs the query on the backend, since the query holds only
 after the statements before it. If the file is gone meanwhile, the executor fails with a miss and the script runs.
-A refresh (`refresh` of `runScript`) reuses no result. Shell queries never reuse or store results: the workbook shell
+A refresh (`refresh` of `runScript`) reuses no result, and a script whose connection runs reuses no imported result
+(`origin` of `StoredFile`, Exported and Published Results). Shell queries never reuse or store results: the workbook shell
 and the standalone shell run their statements with `execute` of the runtime, so do internal catalog, setup and
 health-check queries.
 
@@ -210,7 +220,7 @@ connection, e.g. Trino, never run, so the dashboard of a workbook renders from t
 query on the remote backends. An imported workbook shows its imported results the same way.
 
 - A script of the embedded Hyper reuses its stored result whose key fits and runs otherwise, also one that
-  post-processes the result of a remote script (`:foo`, `script_references.md`). Its new result replaces the stored
+  post-processes the result of a remote script (`:foo`, `script_references.md`). An imported result of it runs too. Its new result replaces the stored
   one, the run vacuums like Execute All. A script that isn't cacheable, e.g. one with a `CREATE TABLE` before its
   query, runs.
 - A script of another connection uses its stored result whatever its key, like a script of a connection that can't run
@@ -293,18 +303,28 @@ window removes them.
 
 The **Query Results** toggle of the export of a `.dashql` file, on by default, adds the stored results of the scripts
 to the archive, e.g. to hand a slow dashboard with its data to someone without access to its connections. Every result
-is a table of its own, `workbook_result_<id>.parquet`, and a row of `workbook_results` names its script, the key of its
-file and its table (`script_name`, `cache_key`, `table_name`, see `workbook_tables.md`). The export takes the file of
+is a table of its own, `workbook_result_<id>.parquet`, and a row of `workbook_results` names its script, the key and
+the generation of its file and its table (`script_name`, `cache_key`, `generation`, `table_name`, see
+`workbook_tables.md`). The export takes the file of
 every script, also an outdated one: it is what the card shows. It retains the files until the archive holds them. A
 file that is gone once it is pinned, or that can't be read, is no stored result: the archive leaves it out and the log
 names it. `withStoredResult` resolves with null for such a file.
 
-An import doesn't trust the keys. It adds every result whose script name names a script of the imported workbook as the
-file of that script, under a key that matches no script (`UNMATCHED_RESULT_KEY`, 64 zeros, `importFile`), and the
-cards show the results when the workbook opens. While the connection of a script can't run, Execute All uses the
-imported result (Reuse), so a dashboard over a connection that the app can't reach, e.g. Trino in the browser,
-renders from the results of the archive. A run on a connection that runs computes it anew under the login of the
-user: row-level security or the sharing rules of Salesforce may show another user other rows of the same tables. The import checks the CRC-32 that the
+An import adds every result whose script name names a script of the imported workbook as the file of that script,
+`<script>.<key>.<gen>.imported.parquet` with the key and the generation of the archive (`importFile`), and the cards
+show the results when the workbook opens. A result is current while its key fits the script: a published workbook
+opens with its results as they were published, and a change of an input outdates them like the results of a run. The
+import keeps a generation of the archive that lies in the past, a generation of the future or none, e.g. of an archive
+of an earlier version, gets a new one; the keys downstream then don't fit. A key that is none, e.g. of a broken archive,
+becomes one that matches no script (`UNMATCHED_RESULT_KEY`, 64 zeros). The import removes the older files of the
+script first, the imported file is its result whatever their generations.
+
+The keys are a claim of the archive, the import doesn't trust them for more than the outdated mark. While the
+connection of a script can't run, Execute All uses the imported result (Reuse), so a dashboard over a connection that
+the app can't reach, e.g. Trino in the browser, renders from the results of the archive. A run on a connection that
+runs never reuses an imported result, whatever its key: it computes it anew under the login of the user, row-level
+security or the sharing rules of Salesforce may show another user other rows of the same tables. A renamed script
+keeps its imported file imported. The import checks the CRC-32 that the
 archive stores for each stored result while it streams it, a result that differs leaves no file. Each result succeeds
 or fails on its own, the log names each one.
 

@@ -47,6 +47,8 @@ struct HostState {
     stored: BTreeMap<String, String>,
     /// The names of the stored files by script, `<script>.parquet` without one
     names: BTreeMap<String, String>,
+    /// The origins of the imported files by script
+    origins: BTreeMap<String, String>,
     /// The generations of the files that the runs named
     generations: u32,
     /// The connections that can't run
@@ -185,6 +187,7 @@ impl RunHost for FakeHost {
                 name: self.state.borrow().names.get(script).cloned().unwrap_or_else(|| format!("{script}.parquet")),
                 key,
                 written_at: 1.0,
+                origin: self.state.borrow().origins.get(script).cloned(),
             },
         });
         let mut state = self.state.borrow_mut();
@@ -1061,7 +1064,7 @@ fn a_result_over_an_outdated_result_upstream_is_outdated_downstream_of_it() {
     let mut files: Vec<Option<StoredFile>> = vec![None; 3];
     for (index, name) in ["a", "b", "c"].into_iter().enumerate() {
         let key = lookup(&before, [true; 3], files.clone())[index].key.clone();
-        files[index] = Some(StoredFile { name: format!("{name}.{key}.1.parquet"), key, written_at: 1.0 });
+        files[index] = Some(StoredFile { name: format!("{name}.{key}.1.parquet"), key, written_at: 1.0, origin: None });
     }
     let outdated_by = |keys: &[ResultKey]| -> Vec<Vec<u32>> {
         keys.iter().enumerate().map(|(i, key)| key.outdated_by(i as u32, &files[i].as_ref().unwrap().key)).collect()
@@ -1093,6 +1096,7 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
         name: format!("orders.{UNMATCHED_RESULT_KEY}.1.parquet"),
         key: UNMATCHED_RESULT_KEY.to_string(),
         written_at: 1.0,
+        origin: None,
     };
     {
         let mut state = s.state.borrow_mut();
@@ -1105,7 +1109,7 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     assert!(result.failure.is_none(), "{:?}", result.failure);
     let [(script, top_key, top_name)] = <[_; 1]>::try_from(stores(&s)).unwrap();
     assert_eq!(script, "top.sql");
-    let top = StoredFile { name: top_name, key: top_key.clone(), written_at: 2.0 };
+    let top = StoredFile { name: top_name, key: top_key.clone(), written_at: 2.0, origin: None };
     // The lookup over the listing of the folder
     let graph = workbook
         .borrow()
@@ -1341,6 +1345,81 @@ fn skips_the_scripts_of_a_connection_that_can_not_run() {
     assert_eq!(s.events("2_b.sql"), vec!["skipped"]);
     let state = s.last_state();
     assert_eq!((state.skipped_scripts, state.skipped_files.clone()), (1, vec!["2_b.sql".to_string()]));
+}
+
+#[test]
+fn an_imported_result_that_fits_its_script_stands_in_but_never_replaces_a_query() {
+    let main = connection("main", false);
+    let workbook = workbook(&[("foo.sql", "select 1 as a", &main)]);
+    let s = setup(true, None, 1);
+    let first = s.run(&workbook, workbook_run());
+    assert!(first.failure.is_none(), "{:?}", first.failure);
+    let [(_, key, _)] = <[_; 1]>::try_from(stores(&s)).unwrap();
+    {
+        // The import keeps the key and the generation of the archive
+        let mut state = s.state.borrow_mut();
+        state.stored.insert("foo.sql".into(), key.clone());
+        state.names.insert("foo.sql".into(), format!("foo.{key}.7.imported.parquet"));
+        state.origins.insert("foo.sql".into(), format!("foo.{key}.7.parquet"));
+        state.statements.clear();
+    }
+    // The connection runs: someone else computed the result, the run computes it anew
+    assert!(s.run(&workbook, workbook_run()).failure.is_none());
+    let [(script, stored_key, _)] = <[_; 1]>::try_from(stores(&s)).unwrap();
+    assert_eq!((script.as_str(), stored_key.as_str()), ("foo.sql", key.as_str()));
+    assert_eq!(s.events("foo.sql").last().map(String::as_str), Some("done"));
+    // The connection can't run: the imported result stands in
+    s.state.borrow_mut().offline.insert("main".into());
+    s.state.borrow_mut().statements.clear();
+    assert!(s.run(&workbook, workbook_run()).failure.is_none());
+    assert!(stores(&s).is_empty(), "{:?}", stores(&s));
+    assert_eq!(s.events("foo.sql").last().map(String::as_str), Some("cached"));
+}
+
+#[test]
+fn imported_results_that_fit_their_scripts_are_current_downstream_too() {
+    let remote = connection("remote", false);
+    let workbook = workbook(&[("a.sql", "select 1 as a", &remote), ("b.sql", "select a + 1 from :a", &remote)]);
+    workbook.borrow_mut().analyze_for_run().unwrap();
+    let s = setup(true, None, 1);
+    let graph = workbook.borrow().plan_run(&RunPlanRequest::default());
+    let lookup = |can_run: bool, files: Vec<Option<StoredFile>>| {
+        let graph = graph.clone();
+        let keys = block_on(&s, async move { stored_result_keys(&graph, move |_| can_run, &files).await });
+        let keys: Vec<ResultKey> = keys.into_iter().map(Option::unwrap).collect();
+        keys
+    };
+    // The files of the run that the archive was exported from, b covers the file of a
+    let mut published: Vec<Option<StoredFile>> = vec![None; 2];
+    for (index, name) in ["a", "b"].into_iter().enumerate() {
+        let key = lookup(true, published.clone())[index].key.clone();
+        published[index] =
+            Some(StoredFile { name: format!("{name}.{key}.1.parquet"), key, written_at: 1.0, origin: None });
+    }
+    let outdated_by = |files: &[Option<StoredFile>]| -> Vec<Vec<u32>> {
+        let keys = lookup(false, files.to_vec());
+        keys.iter().enumerate().map(|(i, key)| key.outdated_by(i as u32, &files[i].as_ref().unwrap().key)).collect()
+    };
+    // The import keeps their keys and generations, the keys downstream cover the names where they were computed
+    let imported: Vec<Option<StoredFile>> = published
+        .iter()
+        .flatten()
+        .map(|file| {
+            Some(StoredFile {
+                name: file.name.replace(".parquet", ".imported.parquet"),
+                origin: Some(file.name.clone()),
+                ..file.clone()
+            })
+        })
+        .collect();
+    assert_eq!(outdated_by(&imported), vec![Vec::<u32>::new(); 2]);
+    // Under other names b covers another file of a, it doesn't fit
+    let renamed: Vec<Option<StoredFile>> = imported
+        .iter()
+        .flatten()
+        .map(|file| Some(StoredFile { name: file.name.replace(".1.", ".2."), origin: None, ..file.clone() }))
+        .collect();
+    assert_eq!(outdated_by(&renamed), vec![vec![], vec![1]]);
 }
 
 #[test]

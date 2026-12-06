@@ -149,6 +149,8 @@ export interface ResultRow extends VersionKeyColumns {
     table_name: string;
     /// The file name of the script, null in the archives of earlier versions, which name only the key
     script_name: string | null;
+    /// The generation in the name of the file of the stored result, null in the archives of earlier versions
+    generation: string | null;
 }
 
 /// The Parquet file of an attachment or a result table

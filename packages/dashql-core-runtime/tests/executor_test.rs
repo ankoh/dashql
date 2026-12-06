@@ -1454,7 +1454,7 @@ fn stored(key: &str) -> Option<ResultRequest> {
 
 /// A query that reads a file of the results of `w`
 fn reads(name: &str) -> Option<ResultRequest> {
-    let file = StoredFile { name: name.into(), key: "k".into(), written_at: 1234.0 };
+    let file = StoredFile { name: name.into(), key: "k".into(), written_at: 1234.0, origin: None };
     Some(ResultRequest {
         workbook_id: "w".into(),
         script: "a.sql".into(),

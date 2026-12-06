@@ -694,7 +694,8 @@ impl<H: RunHost> Run<H> {
         Some(name)
     }
 
-    /// Reuse the stored result of a script if its file has the key, the name of the file or none if the script runs
+    /// Reuse the stored result of a script if its file has the key, the name that the keys cover or none if the script
+    /// runs
     async fn reuse_stored(
         self: &Rc<Self>,
         plan: &Settling<'_>,
@@ -705,9 +706,12 @@ impl<H: RunHost> Run<H> {
         let host = self.host.clone();
         let file = self.file(script);
         let retained = self.retain_stored(script).await;
-        // A file of another key is no result of the script as it is now, the script runs
+        // A file of another key is no result of the script as it is now, the script runs. So does a script with an
+        // imported result unless it stands in: someone else computed it, a run here computes it anew.
         let retained = match retained {
-            Some(retained) if retained.file.key != key.key => {
+            Some(retained)
+                if retained.file.key != key.key || (retained.file.origin.is_some() && !self.stands_in(script)) =>
+            {
                 host.result_release(retained.id).await;
                 None
             }
@@ -743,17 +747,17 @@ impl<H: RunHost> Run<H> {
         }
         self.script_event(&file, &ScriptEvent::Cached { key: key.key.clone(), query_id: served });
         self.cooperate().await?;
-        Ok(Some(retained.file.name))
+        Ok(Some(retained.file.covered_name().to_string()))
     }
 
-    /// Keep the stored file of a script until the run settled, its name or none without one
+    /// Keep the stored file of a script until the run settled, the name that the keys cover or none without one
     async fn keep_stored(self: &Rc<Self>, script: u32) -> Option<String> {
         if !self.host.has_results() {
             return None;
         }
         let retained = self.retain_stored(script).await?;
         self.kept.borrow_mut().push(retained.id);
-        Some(retained.file.name)
+        Some(retained.file.covered_name().to_string())
     }
 
     /// Retain the stored result of a script, the status names the script while the run looks it up

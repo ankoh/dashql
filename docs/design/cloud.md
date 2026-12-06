@@ -343,7 +343,9 @@ tables evolve by migrations (`CLOUD_MIGRATIONS`), a list that only grows, and th
 migration declares the tables it creates and the columns it adds, so the columns of the tables follow from the number of
 migrations that ran (`cloudColumnsAfter`). The second migration adds `script_name` to `workbook_results`, the script that
 a result belongs to; rows of the first version have none and are matched by their key. The third adds `default_view` to
-`workbook_versions`, the view that a published workbook opens in (`workbook_tables.md`); null is the feed. The
+`workbook_versions`, the view that a published workbook opens in (`workbook_tables.md`); null is the feed. The fourth
+adds `generation` to `workbook_results`, the generation of the file of a result, which an import keeps with its key
+(`workbook_results.md`); rows of earlier versions have none and their results downstream show as outdated. The
 `cloud_store` table has one row:
 
 | Column | Type | |

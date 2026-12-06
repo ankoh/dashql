@@ -118,6 +118,9 @@ export const CLOUD_MIGRATIONS: readonly CloudMigration[] = [
     { description: 'Name the scripts of the published query results', columns: { workbook_results: [column('script_name', 'text', true)] } },
     // The view that a published workbook opens in, null for the feed
     { description: 'Name the default views of the published workbooks', columns: { workbook_versions: [column('default_view', 'text', true)] } },
+    // An import keeps the key and the generation of a result, the keys of the scripts downstream cover the name of its
+    // file (workbook_results.md)
+    { description: 'Name the generations of the published query results', columns: { workbook_results: [column('generation', 'text', true)] } },
 ];
 
 /// The columns of the tables after a number of migrations, by table

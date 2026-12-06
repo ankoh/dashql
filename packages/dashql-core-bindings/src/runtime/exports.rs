@@ -240,7 +240,13 @@ impl Exports {
             counts.files += 1;
             counts.bytes += file.size as f64;
             counts.cached_scripts += 1;
-            bundled.push(WorkbookBundleResult { key: result.key, script: Some(script), bytes: file, crc32: None });
+            bundled.push(WorkbookBundleResult {
+                key: result.key,
+                generation: Some(result.generation),
+                script: Some(script),
+                bytes: file,
+                crc32: None,
+            });
         }
         Ok((bundled, counts))
     }

@@ -21,8 +21,8 @@ use crate::executor::StoredFile;
 /// The namespace of the keys, a new one is a new key of every script
 const RESULT_KEY_NAMESPACE: &str = "dashql-result-v5";
 
-/// The key of a stored result that matches no script, e.g. of an imported result: the result shows and stands in for
-/// a script whose connection can't run, a run on its connection computes it anew
+/// The key of a stored result that matches no script, e.g. of an imported result whose archive names no key: the
+/// result shows and stands in for a script whose connection can't run, a run on its connection computes it anew
 pub const UNMATCHED_RESULT_KEY: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// The result key of a script of a plan
@@ -190,8 +190,8 @@ fn set_key(keys: &mut [Option<Option<ResultKey>>], index: usize, key: Option<Res
 ///
 /// `key_of` takes the key of a script, e.g. the key of its stored file instead, or none. `file_of` settles the file of
 /// the result of a script once its key is known, before the keys of the scripts downstream of it: the stored file that
-/// it keeps or reuses, or the new file that it writes, none without one. The scripts settle in the order of their
-/// references.
+/// it keeps or reuses, by the name that the keys cover (`StoredFile::covered_name`), or the new file that it writes,
+/// none without one. The scripts settle in the order of their references.
 pub async fn result_keys<F, Fut, S, SFut>(graph: &ExecutionGraphT, key_of: F, file_of: S) -> Vec<Option<ResultKey>>
 where
     F: Fn(u32, String) -> Fut,
@@ -278,7 +278,7 @@ pub async fn stored_result_keys(
             };
             std::future::ready(Some(key))
         },
-        |script, _key| std::future::ready(file(script).map(|file| file.name.clone())),
+        |script, _key| std::future::ready(file(script).map(|file| file.covered_name().to_string())),
     )
     .await
 }

@@ -21,7 +21,7 @@ use std::rc::Rc;
 use dashql_core_runtime::connections::label::{connection_params_label_of_value, is_hyper_wasm_connection};
 use dashql_core_runtime::connections::sharing::descriptor_of_params;
 use dashql_core_runtime::handles::Handle;
-use dashql_core_runtime::host::{HostError, LogLevel};
+use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::natural::natural_compare;
 use dashql_core_runtime::workbook_run::result_key::UNMATCHED_RESULT_KEY;
 use dashql_core_runtime::workbook_run::ResultKey;
@@ -49,7 +49,7 @@ use dashql_core_storage::workbook_format::layout::{
     connection_file_path, StorageType, STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS, STORAGE_WORKBOOK_FILE,
 };
 use dashql_core_storage::workbook_format::migration::{MigrationFolder, MIGRATION_FILES};
-use dashql_core_storage::workbook_format::results::ResultsImport;
+use dashql_core_storage::workbook_format::results::{imported_generation, is_result_key, ResultsImport};
 use dashql_core_storage::workbook_format::tables::{
     workbook_tables_to_bundle, DataTableFile, WorkbookTableName, WorkbookTables,
 };
@@ -488,6 +488,7 @@ impl Imports {
                             let (file, crc32) = self.read_entry_file(&handle, *i, true, files).await?;
                             read.results.push(WorkbookBundleResult {
                                 key: key.clone(),
+                                generation: None,
                                 script: None,
                                 bytes: file,
                                 crc32,
@@ -537,6 +538,7 @@ impl Imports {
                 }
                 FolderArchiveEntry::Result { key } => read.results.push(WorkbookBundleResult {
                     key: key.clone(),
+                    generation: None,
                     script: None,
                     bytes: files.keep(&file)?,
                     crc32: None,
@@ -1047,7 +1049,8 @@ impl Imports {
 
     /// Add the stored results of an imported workbook to its results folder. A result that names a script of the
     /// workbook becomes the file of the script under the key of the archive, whatever the key of the script is here: the
-    /// workbook shows it when it opens, a run computes it anew if the key differs. A result of an archive of an earlier
+    /// workbook shows it when it opens, current while the key fits, and a run on a connection that runs computes it
+    /// anew. A result of an archive of an earlier
     /// version names only its key: with the keys of the scripts of the restored workbook, it becomes the file of the
     /// script with the key, without them it names no script. Each result succeeds or fails on its own. None for a
     /// workbook without results.
@@ -1130,8 +1133,10 @@ impl Imports {
         Some(ImportedResults::from(&outcome))
     }
 
-    /// Add one imported result as the file of a script. The file takes a key that matches no script: the result shows
-    /// and stands in for its script while the connection can't run, a run on the connection computes it anew.
+    /// Add one imported result as the file of a script, an imported file under the key and the generation of the
+    /// archive: the result is current while the key fits the script, the keys of the scripts downstream cover the name
+    /// of the file where it was computed. It shows and stands in for its script while the connection can't run, a run
+    /// on the connection computes it anew. A result without a key takes one that matches no script.
     async fn import_result(
         &self,
         workbook_id: &str,
@@ -1140,9 +1145,18 @@ impl Imports {
         outcome: &mut ResultsImport,
     ) {
         let added = async {
-            let name: String = results::new_file_name(&self.platform, script, UNMATCHED_RESULT_KEY)?
+            let key = if is_result_key(&result.key) { result.key.as_str() } else { UNMATCHED_RESULT_KEY };
+            let generation = imported_generation(result.generation.as_deref(), self.platform.now());
+            let name: String = results::new_imported_file_name(&self.platform, script, key, generation)?
                 .ok_or_else(|| HostError::new(format!("the result of {script} has no valid name")))?;
-            // The older files of the script are garbage of the next listing, the imported file is the newest
+            // The imported file is the result of the script whatever the generations of its older files
+            if let Err(error) = results::remove_files_of_script(&self.platform, workbook_id, script).await {
+                self.log(
+                    LogLevel::Warn,
+                    "Removing the older results of a script of an import failed",
+                    &[("workbookId", workbook_id), ("script", script), ("error", error.message())],
+                );
+            }
             self.platform.results_import(workbook_id, &name, result.bytes.handle, result.crc32).await?;
             Ok::<(), HostError>(())
         };

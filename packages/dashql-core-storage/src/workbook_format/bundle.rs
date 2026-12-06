@@ -62,6 +62,9 @@ pub struct DataFileData<B> {
 pub struct WorkbookBundleResult<B> {
     /// The key in the name of the file of the result
     pub key: String,
+    /// The generation in the name of the file of the result, none in the archives of earlier versions. An import keeps
+    /// it with the key: the keys of the scripts downstream cover the name of the file.
+    pub generation: Option<String>,
     /// The file name of the script, none in the archives of earlier versions, which name only the key
     pub script: Option<String>,
     /// The Parquet file

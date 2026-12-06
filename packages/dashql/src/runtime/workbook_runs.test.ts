@@ -447,11 +447,13 @@ describe('the runs of scripts of the runtime', () => {
 
     /// A runtime on the embedded Hyper of the tests with a connection whose channel answers every statement with a
     /// table of its number, and a workbook with scripts on it. The stored results in memory if asked for, the
-    /// connection reuses them.
-    async function scripts(entries: Array<[string, string]>, options: { cache?: boolean } = {}) {
+    /// connection reuses them, and archives on the embedded Hyper if asked for.
+    async function scripts(entries: Array<[string, string]>, options: { cache?: boolean; archives?: boolean } = {}) {
         database = await openTestHyperDB('workbook_runs_test');
         const cache = options.cache ? memoryWorkbookResultFiles() : null;
-        const rt = await createTestRuntime({ computeDatabase: database, results: cache });
+        const hyper = database;
+        const archiveDatabase = options.archives ? async () => hyper : undefined;
+        const rt = await createTestRuntime({ computeDatabase: database, results: cache, archiveDatabase });
         runtime = rt;
         const statements: string[] = [];
         const answer = (table: arrow.Table): QueryExecutionResponseStream => {
@@ -768,6 +770,42 @@ describe('the runs of scripts of the runtime', () => {
         await f.core.module.flushResultWrites();
         await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ current: true }));
         expect(f.cache!.names(f.workbookId)).toHaveLength(1);
+    });
+
+    it('imports the stored results of an archive under their keys and generations, current while they fit', async () => {
+        const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select a from :foo;']], { cache: true, archives: true });
+        expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
+        await f.core.module.flushResultWrites();
+        await f.rt.storage.flush();
+        const published = f.cache!.names(f.workbookId);
+        expect(published).toHaveLength(2);
+        // The files in memory hold tables, the archive carries bytes
+        for (const name of published) f.cache!.put(f.workbookId, name, null, new Uint8Array([1, 2, 3]));
+        const { archive } = await f.rt.exportArchive(f.workbookId, { results: true });
+        const results = memoryWorkbookResultFiles();
+        const target = await createTestRuntime({ computeDatabase: database!, results, archiveDatabase: async () => database! });
+        try {
+            const preview = await target.readImport({ archive });
+            const outcome = await target.commitImport(preview.importId, {});
+            expect(outcome.results).toMatchObject({ added: 2, failed: 0 });
+            // The files keep the keys and the generations of the archive, the keys of bar cover the name of foo there
+            const imported = published.map(name => name.replace(/\.parquet$/, '.imported.parquet'));
+            expect([...results.names(outcome.workbookId)].sort()).toEqual([...imported].sort());
+            const stored = (fileName: string) => {
+                target.flush();
+                const ref = target.store.get('workbook', outcome.workbookId)?.scriptRefs[fileName];
+                return ref == null ? null : target.store.get('script', ref.scriptId)?.storedResult ?? null;
+            };
+            // Shown like an opened preview: the connection doesn't run there, its scripts read their imported results
+            target.showWorkbook(outcome.workbookId);
+            await vi.waitFor(async () => {
+                await target.clock.elapse();
+                expect(stored('foo.sql')).toMatchObject({ current: true, outdatedBy: [] });
+                expect(stored('bar.sql')).toMatchObject({ current: true, outdatedBy: [] });
+            });
+        } finally {
+            await target.destroy();
+        }
     });
 
     it('pins the file of the stored result of a script while a caller uses it', async () => {

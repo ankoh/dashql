@@ -68,7 +68,7 @@ Hyper link or of the sidebar opens with the setting.
 | `connection_catalog_functions` | `function_id`, `connection_id`, `database_name`, `schema_name`, `function_name`, `is_aggregate`, `return_type` |
 | `connection_catalog_function_params` | `function_id`, `position`, `param_name`, `param_type` |
 | `workbook_attachments` | `position`, `name`, `table_name` |
-| `workbook_results` | `cache_key`, `table_name`, `script_name` |
+| `workbook_results` | `cache_key`, `table_name`, `script_name`, `generation` |
 | `workbook_attachment_<32 hex>` | the data of one attachment, no key |
 | `workbook_result_<32 hex>` | the stored result of one script, no key |
 

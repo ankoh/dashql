@@ -121,6 +121,7 @@ impl Runs {
                         name: result.name.clone(),
                         key: result.key.clone(),
                         written_at: result.written_at,
+                        origin: result.origin.clone(),
                     })
                 })
                 .collect();

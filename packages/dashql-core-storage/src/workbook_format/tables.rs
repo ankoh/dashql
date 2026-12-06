@@ -194,8 +194,14 @@ impl WorkbookTableName {
         ];
         const ATTACHMENTS: [TableColumn; 5] =
             [WORKBOOK_ID, VERSION_ID, integer("position"), text("name", false), text("table_name", false)];
-        const RESULTS: [TableColumn; 5] =
-            [WORKBOOK_ID, VERSION_ID, text("cache_key", false), text("table_name", false), text("script_name", true)];
+        const RESULTS: [TableColumn; 6] = [
+            WORKBOOK_ID,
+            VERSION_ID,
+            text("cache_key", false),
+            text("table_name", false),
+            text("script_name", true),
+            text("generation", true),
+        ];
         match self {
             Self::Versions => &VERSIONS,
             Self::Connections => &CONNECTIONS,
@@ -403,6 +409,8 @@ row!(
     table_name: String => string,
     /// The file name of the script, null in the archives of earlier versions, which name only the key
     script_name: Option<String> => text,
+    /// The generation in the name of the file of the result, null in the archives of earlier versions
+    generation: Option<String> => text,
 });
 
 /// The Parquet file of an attachment or a result table
@@ -759,6 +767,7 @@ pub fn workbook_bundle_to_tables<B: Clone>(
             cache_key: result.key.clone(),
             table_name: table_name.clone(),
             script_name: result.script.clone(),
+            generation: result.generation.clone(),
         });
         tables.data.push((table_name, DataTableFile { bytes: result.bytes.clone(), crc32: result.crc32 }));
     }
@@ -870,6 +879,7 @@ pub fn workbook_tables_to_bundle<B: Clone>(
         .filter_map(|result| {
             data_file(&result.table_name).map(|file| WorkbookBundleResult {
                 key: result.cache_key.clone(),
+                generation: result.generation.clone(),
                 script: result.script_name.clone(),
                 bytes: file.bytes.clone(),
                 crc32: file.crc32,

@@ -1046,6 +1046,7 @@ impl Runs {
                                 name: result.name.clone(),
                                 key: result.key.clone(),
                                 written_at: result.written_at,
+                                origin: result.origin.clone(),
                             })
                         })
                         .collect(),
@@ -1216,7 +1217,12 @@ impl RunHost for RuntimeRunHost {
             let retained = results::retain(&platform, &workbook_id, &script).await?;
             Ok(retained.map(|(id, result)| RetainedFile {
                 id,
-                file: StoredFile { name: result.name, key: result.key, written_at: result.written_at },
+                file: StoredFile {
+                    name: result.name,
+                    key: result.key,
+                    written_at: result.written_at,
+                    origin: result.origin,
+                },
             }))
         }
     }
