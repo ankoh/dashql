@@ -21,9 +21,6 @@ struct Encoder<'a> {
     text: &'a str,
 }
 
-/// The catalog of a script, the name scopes are encoded if it is given
-pub type ScopeCatalog<'a> = Option<&'a Catalog>;
-
 impl Encoder<'_> {
     fn resolve(&self, span: SymbolSpan) -> TextSpan {
         let scanned = &self.script.parsed.scanned;
@@ -137,8 +134,8 @@ fn encode_errors(e: &Encoder) -> Node {
     Node::seq(errors)
 }
 
-/// Encode the main script of a case
-pub fn encode_script(script: &AnalyzedScript, scope_catalog: ScopeCatalog) -> Node {
+/// Encode the main script of a case, the name scopes are encoded if its catalog is given
+pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -> Node {
     let e = Encoder { script, text: &script.parsed.scanned.text };
     let entry_id = script.catalog_entry_id();
     let mut out = Map::new();

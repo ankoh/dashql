@@ -84,20 +84,12 @@ pub fn trim_input(input: &str) -> String {
     input.trim_start_matches([' ', '\n']).trim_end_matches(['\n', '\r']).to_string()
 }
 
-/// The directory holding the snapshot categories.
-///
-/// Tests find `tests/snapshots/` in their runfiles. `DASHQL_SNAPSHOT_ROOT` overrides the location,
-/// e.g. for `bazel run` against the source tree.
-pub fn snapshot_root() -> PathBuf {
-    match std::env::var_os("DASHQL_SNAPSHOT_ROOT") {
-        Some(root) => PathBuf::from(root),
-        None => PathBuf::from("tests/snapshots"),
-    }
-}
+/// The directory of the snapshot categories in the runfiles of a test
+pub const SNAPSHOT_ROOT: &str = "tests/snapshots";
 
 /// Load all cases of a category, ordered by file name. Template files (`*.tpl.yaml`) are skipped.
 pub fn load_category(category: &str) -> Result<Vec<SnapshotCase>, String> {
-    load_category_from(&snapshot_root().join(category), category)
+    load_category_from(&Path::new(SNAPSHOT_ROOT).join(category), category)
 }
 
 /// Load all cases of a category from a directory.
@@ -132,15 +124,6 @@ pub fn load_category_from(dir: &Path, category: &str) -> Result<Vec<SnapshotCase
         }
     }
     Ok(cases)
-}
-
-/// Parse a YAML document produced by an encoder.
-pub fn parse_yaml(text: &str) -> Result<Yaml, String> {
-    let mut docs = YamlLoader::load_from_str(text).map_err(|e| format!("invalid YAML: {e}"))?;
-    match docs.len() {
-        1 => Ok(docs.remove(0)),
-        n => Err(format!("expected one YAML document, found {n}")),
-    }
 }
 
 /// Compare some keys of two YAML mappings, a key is missing on both sides or present on both sides: the encoders leave
@@ -254,11 +237,11 @@ mod tests {
     use super::*;
 
     fn yaml(text: &str) -> Yaml {
-        parse_yaml(text).unwrap()
+        YamlLoader::load_from_str(text).unwrap().remove(0)
     }
 
     #[test]
-    fn trims_like_cxx() {
+    fn trims_inputs() {
         assert_eq!(trim_input("\n  select 1\n\r\n"), "select 1");
         assert_eq!(trim_input("select 1  "), "select 1  ");
         assert_eq!(trim_input("\tselect 1"), "\tselect 1");

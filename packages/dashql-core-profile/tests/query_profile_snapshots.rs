@@ -10,7 +10,7 @@
 use dashql_snapshots::encode::query_profile::{
     encode_hyper_profile, encode_profile_progress, encode_trino_profile, encode_trino_statement_progress,
 };
-use dashql_snapshots::{compare, load_category_from, run, snapshot_root, Arguments, Failed, Trial, Yaml};
+use dashql_snapshots::{compare, load_category_from, run, Arguments, Failed, Trial, Yaml, SNAPSHOT_ROOT};
 use std::path::Path;
 
 /// The structure sections of an encoded query profile
@@ -38,7 +38,7 @@ fn read_recording(recordings: &Path, case: &Yaml) -> Result<String, Failed> {
 
 fn main() {
     let args = Arguments::from_args();
-    let profiles = snapshot_root().join("profiles");
+    let profiles = Path::new(SNAPSHOT_ROOT).join("profiles");
     let mut trials = Vec::new();
 
     let hyper = profiles.join("hyper").join("tests");

@@ -595,8 +595,7 @@ candidate values of a requested completion.
 The test also opens the final text in a new session, in one event with the same cursor, and requires the same parse,
 analysis, completion at the cursor and editor update (without versions and statistics). The ids of the tables and
 columns that the script declares are renumbered for that comparison: the catalog reserves an id by name and never
-reuses it, so a table renamed in the session has a new id that the new session doesn't skip. A case whose sessions
-differ otherwise names the reason in `known-divergence`, its test then requires the difference; no case does.
+reuses it, so a table renamed in the session has a new id that the new session doesn't skip.
 
 ## Completion's view of the catalog
 

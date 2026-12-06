@@ -121,11 +121,6 @@ fn text<'a>(node: &'a Node, key: &str) -> &'a str {
     node.get(key).and_then(Node::val).unwrap_or("")
 }
 
-/// Is a flag set (`true` or `1`)?
-fn is_true(node: &Node, key: &str) -> bool {
-    matches!(node.get(key).and_then(Node::val), Some("true" | "1"))
-}
-
 /// Append the entries of an encoded mapping to a mapping of the template
 fn append(target: &mut Node, encoded: Node) {
     if let (Some(entries), Node::Map(encoded, _)) = (target.entries_mut(), encoded) {
@@ -154,9 +149,6 @@ fn generate_parser_snapshots(dir: &Path) {
             let mut item = Map::new();
             item.plain("name", name);
             item.insert("input", Node::literal(input.as_str()));
-            if is_true(test, "debug") {
-                item.plain("debug", "true");
-            }
             item.insert("expected", parser::encode_script(&parsed, &input));
             cases.push(item.into_node());
         }
@@ -380,10 +372,6 @@ fn mode_index(mode: FormattingMode) -> usize {
 fn format_dialect(formatter: &mut Formatter, dialect_str: &str, dialect_node: &Node) -> Node {
     let dialect = parse_formatting_dialect(dialect_str);
     let mut out = Map::new();
-    if dialect_node.is_map() && is_true(dialect_node, "skip") {
-        out.plain("skip", "true");
-        return out.into_node();
-    }
     // Only modes with settings other than the defaults are listed in the template
     let mut overrides: [Option<(usize, usize)>; 3] = [None; 3];
     if let Some(formatted) = dialect_node.get("formatted") {

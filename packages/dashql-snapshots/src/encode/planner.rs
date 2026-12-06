@@ -225,8 +225,6 @@ pub struct PreparedFixture {
     pub connections: Vec<FixtureConnection>,
     /// The catalogs of the connections
     pub catalogs: Vec<Catalog>,
-    /// The scripts of the catalogs of the connections
-    pub catalog_scripts: Vec<Script>,
     /// The script names
     pub names: Vec<String>,
     /// The scripts and their connections
@@ -325,7 +323,6 @@ pub fn prepare_fixture(fixture: &Fixture) -> Result<PreparedFixture, String> {
         }]
     };
     let mut catalogs: Vec<Catalog> = Vec::new();
-    let mut catalog_scripts = Vec::new();
     for connection in &connections {
         let mut catalog = Catalog::new();
         if let Some(text) = &connection.catalog {
@@ -334,7 +331,6 @@ pub fn prepare_fixture(fixture: &Fixture) -> Result<PreparedFixture, String> {
                 return Err("invalid planner fixture catalog".into());
             }
             catalog.load_script(script.analyzed.clone().unwrap(), CatalogLayer::CONNECTION).map_err(|e| e.message)?;
-            catalog_scripts.push(script);
         }
         catalogs.push(catalog);
     }
@@ -394,7 +390,7 @@ pub fn prepare_fixture(fixture: &Fixture) -> Result<PreparedFixture, String> {
     let scripts = scripts.into_iter().map(|(s, _, c)| (s, c)).collect();
     let attachments =
         fixture.attachments.iter().map(|a| (a.name().to_string(), a.file.clone(), a.stamp.clone())).collect();
-    Ok(PreparedFixture { connections, catalogs, catalog_scripts, names, scripts, targets, materialized, attachments })
+    Ok(PreparedFixture { connections, catalogs, names, scripts, targets, materialized, attachments })
 }
 
 /// Plan a fixture

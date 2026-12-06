@@ -42,8 +42,6 @@ pub struct Validation {
 pub struct DialectExpectations {
     /// The dialect name, the key in the `dialects` map
     pub dialect: String,
-    /// Is the dialect marked as skipped?
-    pub skip: bool,
     /// The expected outputs of the dialect
     pub expectations: Vec<Expectation>,
     /// The validation against a live database, if the dialect has one
@@ -56,7 +54,7 @@ pub struct FormatterCase {
     pub case: SnapshotCase,
     /// The input, trimmed of spaces and newlines on both ends
     pub input: String,
-    /// The dialects with expectations or a skip mark, in file order
+    /// The dialects with expectations, in file order
     pub dialects: Vec<DialectExpectations>,
 }
 
@@ -89,7 +87,6 @@ fn read_dialects(case: &Yaml) -> Vec<DialectExpectations> {
     for (key, dialect_node) in entries {
         let dialect = scalar(key).unwrap_or_default();
         let parsed_dialect = parse_formatting_dialect(&dialect);
-        let skip = scalar(&dialect_node["skip"]).is_some_and(|v| v == "true" || v == "1");
         let mut expectations = Vec::new();
         for formatted in dialect_node["formatted"].as_vec().into_iter().flatten() {
             let mut config = FormattingConfigT::default();
@@ -109,8 +106,8 @@ fn read_dialects(case: &Yaml) -> Vec<DialectExpectations> {
             Yaml::BadValue => None,
             node => Some(Validation { setup: scalar(&node["setup"]).map(|v| trim_no_space(&v)).unwrap_or_default() }),
         };
-        if skip || !expectations.is_empty() {
-            dialects.push(DialectExpectations { dialect, skip, expectations, validation });
+        if !expectations.is_empty() {
+            dialects.push(DialectExpectations { dialect, expectations, validation });
         }
     }
     dialects

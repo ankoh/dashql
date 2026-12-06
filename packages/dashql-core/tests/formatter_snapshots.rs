@@ -1,8 +1,7 @@
 //! The formatter snapshots (`tests/snapshots/formatter/*.yaml`).
 //!
-//! Every case formats its input for every expectation of every dialect that is not skipped. Cases
-//! named `coverage_*` must also be fully formattable, and their formatted output must scan and parse
-//! without errors.
+//! Every case formats its input for every expectation of every dialect. Cases named `coverage_*` must also be fully
+//! formattable, and their formatted output must scan and parse without errors.
 
 use dashql_core::formatter::{formatting_mode_to_string, Formatter};
 use dashql_parser::parser::parse;
@@ -15,7 +14,7 @@ fn check(name: &str, input: &str, dialects: &[DialectExpectations]) -> Result<()
     let parsed = parse(Arc::new(scan(input, 0, 2)));
     let mut formatter = Formatter::new(&parsed);
     let require_fully_formatted = name.starts_with("coverage_");
-    for dialect in dialects.iter().filter(|d| !d.skip) {
+    for dialect in dialects {
         for (i, expectation) in dialect.expectations.iter().enumerate() {
             let label = format!(
                 "dialect {} expectation {} (mode={} indent={})",
@@ -59,7 +58,7 @@ fn main() {
     let mut trials = Vec::new();
     let mut expectations = 0;
     for case in cases {
-        expectations += case.dialects.iter().filter(|d| !d.skip).map(|d| d.expectations.len()).sum::<usize>();
+        expectations += case.dialects.iter().map(|d| d.expectations.len()).sum::<usize>();
         let name = case.case.trial_name();
         trials
             .push(Trial::test(name, move || check(&case.case.name, &case.input, &case.dialects).map_err(Failed::from)));

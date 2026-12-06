@@ -22,7 +22,7 @@ fn check(
 ) -> Result<(), String> {
     let parsed = parse(Arc::new(scan(input, 0, 2)));
     let mut formatter = Formatter::new(&parsed);
-    for dialect in dialects.iter().filter(|d| !d.skip) {
+    for dialect in dialects {
         let Some(validation) = dialect.validation.as_ref().filter(|_| dialect.dialect == "hyper") else { continue };
         let database = TemporaryDatabase::new(database_name);
         let setup_failed = |e: String| format!("Dialect {}: Hyper setup failed: {e}", dialect.dialect);

@@ -101,8 +101,8 @@ No test needs a registration: the first two read every `tests/snapshots/formatte
 Target:
 - `//packages/dashql-core:formatter_snapshot_test` (`packages/dashql-core/tests/formatter_snapshots.rs`)
 
-Formats the input of every case for every expectation of every dialect that is not skipped. Cases named
-`coverage_*` must also be fully formattable, and their output must scan and parse without errors.
+Formats the input of every case for every expectation of every dialect. Cases named `coverage_*` must also be fully
+formattable, and their output must scan and parse without errors.
 
 ### Hyper validation
 Target:

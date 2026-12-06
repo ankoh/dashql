@@ -7,8 +7,7 @@
 //! the analysis, encoded with the parser, analyzer and completion encoders.
 //!
 //! The run of a case also checks that the session after the last step equals a session that opened the final text in
-//! one event: the same parse, analysis, completion at the cursor and editor projection. A case whose sessions differ
-//! names the difference in `known-divergence`, then the check must fail.
+//! one event: the same parse, analysis, completion at the cursor and editor projection.
 
 use super::analyzer::encode_script as encode_analyzed_script;
 use super::completion::encode_completion;
@@ -74,8 +73,6 @@ pub struct Fixture {
     /// The initial text
     pub input: String,
     pub steps: Vec<Step>,
-    /// Why the session after the steps differs from a session of the final text
-    pub known_divergence: Option<String>,
 }
 
 /// A string of a step
@@ -130,7 +127,6 @@ impl Fixture {
             catalog: case["catalog"].as_str().map(trim_input),
             input: case["input"].as_str().map(trim_input).unwrap_or_default(),
             steps,
-            known_divergence: case["known-divergence"].as_str().map(str::to_string),
         })
     }
 }
@@ -555,11 +551,9 @@ pub fn encode_edits_fixture(fixture: &Fixture) -> Result<EditsOutcome, String> {
         editor.step(&step.action).map_err(|e| format!("step {}: {e}", i + 1))?;
         steps.push(encode_state(&editor, step.complete).map_err(|e| format!("step {}: {e}", i + 1))?);
     }
-    match (check_fresh(fixture, &mut editor), &fixture.known_divergence) {
-        (Ok(()), None) | (Err(_), Some(_)) => Ok(EditsOutcome { initial, steps }),
-        (Err(e), None) => Err(format!("the session after the steps differs from a session of the final text: {e}")),
-        (Ok(()), Some(_)) => Err("the known divergence is gone, remove `known-divergence`".into()),
-    }
+    check_fresh(fixture, &mut editor)
+        .map_err(|e| format!("the session after the steps differs from a session of the final text: {e}"))?;
+    Ok(EditsOutcome { initial, steps })
 }
 
 /// Compare an edit snapshot case with the states of its steps

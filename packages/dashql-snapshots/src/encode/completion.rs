@@ -153,12 +153,13 @@ pub struct CompletionCase {
 }
 
 /// Run a completion snapshot case: analyze the catalog script and the editor script like the
-/// analyzer snapshots, place the cursor after the search text plus `index`, and complete.
+/// analyzer snapshots, place the cursor at the first occurrence of `search_text` plus `search_index`, and complete.
 pub fn complete_case(
     capabilities: Option<dashql_core::capabilities::Capabilities>,
     catalog_input: Option<&str>,
     editor_input: &str,
-    cursor_offset: CursorOffset,
+    search_text: &str,
+    search_index: usize,
     limit: usize,
 ) -> Result<CompletionCase, String> {
     let mut catalog = Catalog::new();
@@ -179,13 +180,9 @@ pub fn complete_case(
     let analyzed = Arc::new(dashql_core::analyzer::analyze(parsed.clone(), &catalog).map_err(|e| e.message)?);
     let editor_yaml = encode_script(&analyzed, None).to_yaml();
 
-    let offset = match cursor_offset {
-        CursorOffset::Search { text, index } => {
-            let pos = editor_input.find(text).ok_or_else(|| format!("cursor search text {text:?} not found"))?;
-            pos + index
-        }
-        CursorOffset::Offset(offset) => offset,
-    };
+    let search_pos =
+        editor_input.find(search_text).ok_or_else(|| format!("cursor search text {search_text:?} not found"))?;
+    let offset = search_pos + search_index;
     if offset > editor_input.len() {
         return Err("cursor out of bounds".into());
     }
@@ -212,40 +209,4 @@ pub fn complete_case(
         encode_location_text(&mut out, editor_input, loc.offset, loc.length, "text");
     }
     Ok(CompletionCase { catalog: catalog_yaml, editor: editor_yaml, completions: out.into_yaml() })
-}
-
-/// Where to place the cursor
-#[derive(Clone, Copy, Debug)]
-pub enum CursorOffset<'a> {
-    /// After the first occurrence of a text, plus an index
-    Search { text: &'a str, index: usize },
-    /// At a byte offset
-    Offset(usize),
-}
-
-/// Complete like [`complete_case`] and return the packed cursor and completion
-pub fn complete_packed(
-    catalog_input: Option<&str>,
-    editor_input: &str,
-    offset: usize,
-    limit: usize,
-    upper_case: bool,
-) -> Result<(dashql_buffers::cursor::ScriptCursorT, dashql_buffers::completion::CompletionT), String> {
-    let mut catalog = Catalog::new();
-    if let Some(input) = catalog_input {
-        let entry_id = catalog.allocate_entry_id();
-        let parsed = Arc::new(parse(Arc::new(scan(input, 0, entry_id))));
-        let analyzed = dashql_core::analyzer::analyze(parsed, &catalog).map_err(|e| e.message)?;
-        catalog.load_script(Arc::new(analyzed), CatalogLayer::CONNECTION).map_err(|e| e.message)?;
-    }
-    let entry_id = catalog.allocate_entry_id();
-    let scanned = Arc::new(scan(editor_input, 0, entry_id));
-    let parsed = Arc::new(parse(scanned.clone()));
-    let analyzed = Arc::new(dashql_core::analyzer::analyze(parsed.clone(), &catalog).map_err(|e| e.message)?);
-    let view =
-        ScriptView { scanned: Some(&scanned), parsed: Some(&parsed), analyzed: Some(&analyzed), catalog: &catalog };
-    let cursor = ScriptCursor::place(view, offset);
-    let packed_cursor = dashql_core::pack::pack_cursor(&cursor);
-    let completion = Completion::compute(&cursor, limit);
-    Ok((packed_cursor, dashql_core::pack::pack_completion(&completion, upper_case)))
 }
