@@ -6,7 +6,7 @@ import { DownloadIcon, LockIcon, XIcon } from '@akohn/dashql-react/components/sy
 import { useLogger } from '../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import * as styles from './cloud_preview_actions.module.css';
-import { useCloudWorkbooks } from './cloud_workbooks.js';
+import { useCloseCloudPreview, useCloudWorkbooks } from './cloud_workbooks.js';
 import { setCloudWorkbookLoading, useCloudWorkbookLoading, type CloudLoadingStepId } from './cloud_workbook_loading.js';
 import { SetupSteps } from '../app/setup_steps.js';
 import * as baseStyles from '@akohn/dashql-react/components/banner_page.module.css';
@@ -68,13 +68,13 @@ export const CloudPreviewActions: React.FC<ActionsProps> = (props) => {
     );
 };
 
-/// Close Preview in the menu of the bar: discards the preview like Close preview of its row in the sidebar
+/// Close Preview in the menu of the bar, like Close preview of its row in the sidebar
 export function CloudPreviewCloseItem(props: { workbookId: string; onSelect: () => void }): React.ReactElement {
-    const { discardPreview } = useCloudWorkbooks();
+    const closePreview = useCloseCloudPreview(useCloudWorkbooks().discardPreview);
     return (
         <ActionList.ListItem data-testid="workbook-action" data-action="close-preview" onClick={() => {
             props.onSelect();
-            void discardPreview(props.workbookId);
+            closePreview(props.workbookId);
         }}>
             <ActionList.Leading><XIcon size={16} /></ActionList.Leading>
             <ActionList.ItemText>Close Preview</ActionList.ItemText>

@@ -11,8 +11,8 @@ import { cloudPreviewPath } from './cloud_preview_path.js';
 
 // The path of a preview: a preview shows at the path of its version in its store,
 // `/clouds/<store>/workbooks/<workbook>/versions/<version>`, not at the path of the local workbook that holds it. So
-// the address names what is shown, and a reload, a bookmark or the history opens the same version. See
-// docs/design/cloud.md, Cloud Links.
+// the address names what is shown, and a reload or a bookmark opens the same version. See docs/design/cloud.md, Cloud
+// Links.
 
 /// The prefix of the paths of published workbooks
 const CLOUD_PATH_PREFIX = '/clouds/';

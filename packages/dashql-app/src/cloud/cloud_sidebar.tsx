@@ -30,7 +30,7 @@ import * as styles from './cloud_sidebar.module.css';
 import { CloudRowMenu } from './cloud_row_menu.js';
 import { useCloudRemoval } from './cloud_deletion.js';
 import { useClouds, type CloudState } from './cloud_state.js';
-import { useCloudWorkbooks } from './cloud_workbooks.js';
+import { useCloseCloudPreview, useCloudWorkbooks } from './cloud_workbooks.js';
 import { useCloudLogin } from './cloud_login.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 
@@ -222,6 +222,7 @@ const CloudPreviewRow: React.FC<CloudPreviewRowProps> = ({ workbook, selected, o
     const contextMenu = useRowContextMenu();
     const navigate = useRouterNavigate();
     const workbooks = useCloudWorkbooks();
+    const closePreview = useCloseCloudPreview(workbooks.discardPreview);
     const logger = useLogger();
     const name = workbook.name ?? 'Untitled';
     const open = () => {
@@ -258,7 +259,7 @@ const CloudPreviewRow: React.FC<CloudPreviewRowProps> = ({ workbook, selected, o
                 className={sidebarStyles.workbook_menu_button}
                 items={[
                     { action: 'import', icon: DownloadIcon, text: 'Import', run: importPreview },
-                    { action: 'close', icon: XIcon, text: 'Close preview', run: () => { void workbooks.discardPreview(workbook.workbookId); } },
+                    { action: 'close', icon: XIcon, text: 'Close preview', run: () => closePreview(workbook.workbookId) },
                 ]}
             />
         </li>

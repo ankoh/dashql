@@ -254,7 +254,7 @@ count.
   file: download, connections, scripts, attachments, results, open. A step
   that the version has nothing for is skipped, a failed step stays on the card until it is closed
   (`CloudWorkbookLoadingCard`, `cloud_workbook_loading.ts`). A preview is listed below its cloud and not in Local, its
-  menu imports or closes it. One preview at a time: opening another discards the others, and a preview that was shown
+  menu imports or closes it, the greeter takes the place of a closed preview. One preview at a time: opening another discards the others, and a preview that was shown
   is discarded once another workbook is shown (`CloudPreviewCleanup`). Opening a version that is shown already shows it
   again.
 - **The connections of a preview.** A preview keeps the connections of the version, they need not exist in the app.
@@ -475,7 +475,8 @@ login hints (`sanitize_connection_params_for_sharing`) and its name: `https://da
 `readCloudLink` of the core.
 
 - **The path of a preview.** A preview shows at the path of its version, not at the path of the local workbook that
-  holds it: the address names what is shown, and a reload, a bookmark or the history open the same version. The router
+  holds it: the address names what is shown, and a reload or a bookmark opens the same version. The
+  history doesn't, going back to a preview that was discarded shows no workbook. The router
   navigates to it right away (`cloudPreviewPath` in `useRouterNavigate`), so the path of the local workbook never shows,
   and `cloud/cloud_preview_route.tsx` keeps it when the workbook changes, e.g. after an import. The link of a
   preview names the store that the version was read from (`storeId` of `WorkbookCloudLink`), so the path follows from the

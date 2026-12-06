@@ -1,15 +1,29 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { useRuntime } from '@akohn/dashql-react/hooks';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
+import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import * as core from '@akohn/dashql';
 
 import { VERSIONS_TABLE } from '@akohn/dashql/platform/storage/workbook_tables';
+import type { Runtime } from '@akohn/dashql/runtime';
 import { createTestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { findLinkedWorkbook, linkedWorkbookMetadata, previewConnections, useCloudPreviewCleanup } from './cloud_workbooks.js';
+import { useRouteContext } from '../app/router.js';
+import { embeddedConnection } from '../connections/embedded_connection.js';
+import { LoggerProvider } from '../host/logger_provider.js';
+import { StorageProvider } from '../storage/storage_provider.js';
+import { TestRuntime } from '../tests/test_runtime.js';
+import { WorkbookViewModeProvider } from '../workbook/workbook_view_mode.js';
+import { findLinkedWorkbook, linkedWorkbookMetadata, previewConnections, useCloseCloudPreview, useCloudPreviewCleanup } from './cloud_workbooks.js';
 import { TEST_WORKBOOK_ID, testWorkbook, WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
+beforeAll(async () => { await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
 
 const CLOUD_WORKBOOK = 'c0ffee00-0000-4000-8000-000000000001';
 const VERSION_1 = 'c0ffee00-0000-4000-8000-000000000011';
@@ -95,6 +109,45 @@ describe('Cloud workbooks', () => {
             expect(discard).not.toHaveBeenCalled();
         } finally {
             act(() => root.unmount());
+        }
+    });
+
+    it('opens the greeter in place of a preview that is closed while it shows', async () => {
+        const discard = vi.fn(async (_workbookId: string) => {});
+        const current = { runtime: null as Runtime | null, close: (_workbookId: string) => {}, pathname: '', shown: null as string | null };
+        function Harness() {
+            current.runtime = useRuntime();
+            current.close = useCloseCloudPreview(discard);
+            current.pathname = useLocation().pathname;
+            current.shown = useRouteContext().workbookId;
+            return null;
+        }
+        const root = createTestRoot();
+        try {
+            root.render(
+                <LoggerProvider>
+                    <MemoryRouter initialEntries={['/workbooks/preview']}>
+                        <StorageProvider backend={new WorkbookTestBackend()}>
+                            <TestRuntime><WorkbookViewModeProvider><Harness /></WorkbookViewModeProvider></TestRuntime>
+                        </StorageProvider>
+                    </MemoryRouter>
+                </LoggerProvider>,
+            );
+            await waitForRender(() => expect(current.runtime).not.toBeNull());
+            const runtime = current.runtime!;
+            act(() => {
+                embeddedConnection([], runtime.createConnection.bind(runtime));
+                runtime.flush();
+            });
+            // Another workbook stays
+            act(() => current.close('other'));
+            expect(discard).toHaveBeenLastCalledWith('other');
+            act(() => current.close('preview'));
+            expect(discard).toHaveBeenLastCalledWith('preview');
+            await waitForRender(() => expect(current.pathname).toBe('/'));
+            expect(runtime.store.get('workbook', current.shown!)?.ephemeral).toBe(true);
+        } finally {
+            root.unmount();
         }
     });
 

@@ -32,6 +32,7 @@ import {
     type WorkbookAction,
     type WorkbookScripts,
 } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { useOpenGreeter } from '../workbook/workbook_creation.js';
 import { useDeleteWorkbook } from '../workbook/workbook_lifecycle.js';
 import { useClouds, type CloudState } from './cloud_state.js';
 import { useCloudQueries } from './cloud_query.js';
@@ -496,6 +497,16 @@ export function useCloudWorkbooks(): CloudWorkbooks {
     return React.useMemo(() => ({
         isReady, open, importPreview, discardPreview, publish, remove, list, folderPath, listVersions, createFolder, renameFolder, deleteFolder, move, moveFolder,
     }), [isReady, open, importPreview, discardPreview, publish, remove, list, folderPath, listVersions, createFolder, renameFolder, deleteFolder, move, moveFolder]);
+}
+
+/// Close a preview: the greeter takes its place if it is shown, the route would name a workbook that is gone
+export function useCloseCloudPreview(discard: (workbookId: string) => Promise<void>): (workbookId: string) => void {
+    const { workbookId: shown } = useRouteContext();
+    const openGreeter = useOpenGreeter();
+    return React.useCallback((workbookId: string) => {
+        if (workbookId === shown) openGreeter();
+        void discard(workbookId);
+    }, [discard, openGreeter, shown]);
 }
 
 /// Discard a preview once another workbook is shown. A preview that was never shown is left alone, it may just have
