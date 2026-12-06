@@ -7,7 +7,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { DashQLCursorDiagnosticsPlugin } from './dashql_cursor_diagnostics.js';
 import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
 import { DashQLShownDiagnosticsPlugin, shownDiagnostics } from './dashql_shown_diagnostics.js';
-import { editorDiagnostics } from './dashql_script_references.js';
+import { ScriptReferenceKind } from '@akohn/dashql/platform/workbook/script_reference_check';
+import { DashQLScriptReferencesEffect, DashQLScriptReferencesPlugin, editorDiagnostics } from './dashql_script_references.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -38,7 +39,7 @@ describe('Shown diagnostics', () => {
             state: EditorState.create({
                 doc: text,
                 selection: EditorSelection.cursor(cursor),
-                extensions: [DashQLProcessorPlugin, DashQLShownDiagnosticsPlugin, DashQLCursorDiagnosticsPlugin],
+                extensions: [DashQLProcessorPlugin, DashQLScriptReferencesPlugin, DashQLShownDiagnosticsPlugin, DashQLCursorDiagnosticsPlugin],
             }),
         });
         view.dispatch({
@@ -86,6 +87,30 @@ describe('Shown diagnostics', () => {
         const where = view.state.doc.toString().indexOf('where');
         view.dispatch({ changes: { from: where, to: where + 5, insert: 'foo' }, userEvent: 'input.type' });
         expect(shownLines(view)).toEqual([]);
+    });
+
+    it('shows the error of a script reference again once the edited text is checked, a new one waits', () => {
+        const view = mount('select 1;\nselect * from :gone;', 8);
+        /// The report of the references of the text now, none finds its script
+        const check = () => {
+            const marks = [...view.state.doc.toString().matchAll(/:\w+/g)].map(match => ({
+                from: match.index, to: match.index + match[0].length, parameter: match[0].slice(1),
+                target: null, attachment: null, kind: ScriptReferenceKind.Invalid, errors: [`no script ${match[0]}`],
+            }));
+            const textVersion = view.state.field(DashQLProcessorPlugin).editorUpdate!.textVersion;
+            view.dispatch({ effects: DashQLScriptReferencesEffect.of({ textVersion, marks }) });
+        };
+        check();
+        expect(shownLines(view)).toEqual([2]);
+        // The errors of the last report are gone until the new text is checked
+        type(view, ';\nselect 2');
+        expect(editorDiagnostics(view.state) ?? []).toEqual([]);
+        type(view, ' from :new');
+        check();
+        expect(editorDiagnostics(view.state)).toHaveLength(2);
+        expect(shownLines(view)).toEqual([3]);
+        view.dispatch({ selection: EditorSelection.cursor(0), userEvent: 'select' });
+        expect(shownLines(view)).toEqual([2, 3]);
     });
 
     it('shows all errors once the editor loses the focus', async () => {

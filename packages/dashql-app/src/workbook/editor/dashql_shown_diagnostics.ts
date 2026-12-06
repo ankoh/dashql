@@ -9,14 +9,24 @@ import { editorDiagnostics } from './dashql_script_references.js';
 // The diagnostics that the editor shows: the underlines, the messages and tints of the lines, the gutter markers and the
 // cursor tooltip. A statement that is being typed is incomplete most of the time and the parser reports that at the next
 // token, often on the line below the cursor. So typing brings no new diagnostics, it only removes the ones it fixes. The
+// errors of the script references are gone from an edit until they are checked again, the ones that showed return. The
 // new ones show once the cursor moves without an edit or the editor loses the focus. The header of the card and the bar
 // of the workbook count all of them meanwhile.
 
 type EditorDiagnostic = dashql.buffers.editor.EditorDiagnosticT;
 
+/// A diagnostic that showed when the user began to type
+interface KnownDiagnostic {
+    /// Where it starts in the text now, the edits since then moved it
+    offset: number;
+    severity: EditorDiagnostic['severity'];
+    message: EditorDiagnostic['message'];
+}
+
 interface ShownDiagnosticsState {
-    /// Did the user edit the text since the cursor last moved on its own?
-    typing: boolean;
+    /// The diagnostics that showed when the user began to type, null unless the user edited the text since the cursor
+    /// last moved on its own
+    known: KnownDiagnostic[] | null;
     /// All diagnostics of the editor
     all: EditorDiagnostic[] | null;
     /// The shown ones, the array keeps its identity while they don't change
@@ -37,24 +47,23 @@ function isTyping(typing: boolean, transaction: Transaction): boolean {
 }
 
 const ShownDiagnosticsField = StateField.define<ShownDiagnosticsState>({
-    create: () => ({ typing: false, all: null, shown: null }),
+    create: () => ({ known: null, all: null, shown: null }),
     update: (prev, transaction) => {
         const all = editorDiagnostics(transaction.state);
-        const typing = isTyping(prev.typing, transaction);
-        if (all === prev.all && typing === prev.typing) return prev;
-        if (!typing || all == null) return { typing, all, shown: all };
-
-        // Keep the diagnostics that were shown before the edit, at the places where the edit moved them
-        const identify = (diagnostic: EditorDiagnostic, offset: number) => `${offset}:${diagnostic.severity}:${diagnostic.message}`;
-        const known = new Set<string>();
-        for (const diagnostic of prev.shown ?? []) {
-            if (diagnostic.textSpan == null) continue;
-            // The analysis may lag behind the text
-            const offset = Math.min(Number(diagnostic.textSpan.offset), transaction.changes.length);
-            known.add(identify(diagnostic, transaction.changes.mapPos(offset, 1)));
+        if (!isTyping(prev.known != null, transaction)) {
+            return prev.known == null && all === prev.all ? prev : { known: null, all, shown: all };
         }
-        const shown = all.filter(diagnostic => diagnostic.textSpan != null && known.has(identify(diagnostic, Number(diagnostic.textSpan.offset))));
-        return { typing, all, shown };
+        let known = prev.known ?? (prev.shown ?? []).flatMap(({ textSpan, severity, message }) =>
+            textSpan == null ? [] : [{ offset: Number(textSpan.offset), severity, message }]);
+        if (transaction.docChanged) {
+            // The analysis may lag behind the text
+            const { changes } = transaction;
+            known = known.map(diagnostic => ({ ...diagnostic, offset: changes.mapPos(Math.min(diagnostic.offset, changes.length), 1) }));
+        }
+        if (all === prev.all) return known === prev.known ? prev : { known, all, shown: prev.shown };
+        const shown = all?.filter(({ textSpan, severity, message }) => textSpan != null
+            && known.some(k => k.offset === Number(textSpan.offset) && k.severity === severity && k.message === message)) ?? null;
+        return { known, all, shown };
     },
 });
 
@@ -70,7 +79,7 @@ const StopTypingOnBlur = ViewPlugin.fromClass(class {
     private timer: ReturnType<typeof setTimeout> | undefined;
     constructor(private readonly view: EditorView) {}
     update(update: ViewUpdate) {
-        if (!update.focusChanged || update.view.hasFocus || !update.state.field(ShownDiagnosticsField).typing) return;
+        if (!update.focusChanged || update.view.hasFocus || update.state.field(ShownDiagnosticsField).known == null) return;
         // A view can't dispatch during its update
         clearTimeout(this.timer);
         this.timer = setTimeout(() => {
