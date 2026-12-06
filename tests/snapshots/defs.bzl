@@ -26,10 +26,10 @@ def snapshot_update(filter):
     sh_binary(
         name = "update",
         testonly = True,
-        srcs = ["//tests/snapshots:run_snapshotter.sh"],
+        srcs = ["//packages/dashql-snapshots:run_snapshotter.sh"],
         args = [
-            "$(rootpath //tests/snapshots:snapshotter)",
+            "$(rootpath //packages/dashql-snapshots:snapshotter)",
             filter,
         ],
-        data = ["//tests/snapshots:snapshotter"],
+        data = ["//packages/dashql-snapshots:snapshotter"],
     )

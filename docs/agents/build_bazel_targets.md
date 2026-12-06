@@ -160,7 +160,7 @@ commits on `main` once all tests, without Firefox and WebKit, passed there.
 | `//<package>:rustfmt_test` | `rustfmt --check` of the Rust files of a package with Rust code, part of its `:all`, see "rustfmt" |
 | `//packages/dashql-core:dashql_core_unit_tests` | Core unit tests, the tests in `src/` |
 | `//packages/dashql-core:tests`, `//packages/dashql-core-runtime:tests` | The tests in `tests/` of the core and of the runtime, one binary per crate with a module per file (`tests/main.rs`) |
-| `//tests/snapshots:parser_snapshot_test` | Parser snapshot tests |
+| `//packages/dashql-parser:parser_snapshot_test` | Parser snapshot tests |
 | `//packages/dashql-core:analyzer_snapshot_test` | Analyzer snapshot tests |
 | `//packages/dashql-core:formatter_snapshot_test` | Formatter snapshot tests |
 | `//packages/dashql-core-runtime:backend_sql_snapshot_test` | Backend SQL snapshot tests: a run of a workbook on a host that records the SQL text of every statement it hands to a connection, with the values of inputs, the dialects and the capabilities of the connections |
@@ -326,7 +326,7 @@ bazel run //tests/snapshots:update
 ```
 
 These targets regenerate `tests/snapshots/<category>/<name>.yaml` from the templates `<name>.tpl.yaml` next to them with the Rust core
-(`//tests/snapshots:snapshotter`, flags `--source_dir=<repository> [--filter=<category>]`).
+(`//packages/dashql-snapshots:snapshotter`, flags `--source_dir=<repository> [--filter=<category>]`).
 
 - The snapshot tests compare YAML trees structurally, including the key order of every map; numbers
   compare by value.
@@ -607,7 +607,7 @@ bazel test //packages/dashql-native/proxy:test //tools/pack:test
 # The core
 bazel test //packages/dashql-parser:all //packages/dashql-core:all //packages/dashql-core-runtime:all \
     //packages/dashql-core-storage:all //packages/dashql-core-bindings:all //packages/dashql-core-shell:all \
-    //packages/dashql-core-profile:all //packages/dashql-dataflow:all //packages/dashql-cli:all //tests/snapshots:all
+    //packages/dashql-core-profile:all //packages/dashql-dataflow:all //packages/dashql-cli:all //packages/dashql-snapshots:all
 ```
 
 ### The npm Packages
@@ -636,7 +636,7 @@ workflow puts them on npm.
 ```bash
 # Rebuild the parser and update the snapshots
 bazel run //tests/snapshots/parser:update
-bazel test //packages/dashql-parser:all //tests/snapshots:parser_snapshot_test
+bazel test //packages/dashql-parser:all
 
 # Verify snapshot changes
 git diff tests/snapshots/parser/
@@ -674,7 +674,7 @@ crate universe, and each universe keeps its `Cargo.lock` under `bazel/crates/<un
 | Universe | Specs | Used by |
 |---|---|---|
 | `@crates` | `bazel/crates/native.MODULE.bazel` | `dashql-native/proxy`, `tools/pack`, `tools/datasets` |
-| `@core_crates` | `bazel/crates/core.MODULE.bazel` | `dashql-parser`, `dashql-core`, `dashql-core-runtime`, `dashql-core-shell`, `dashql-core-profile`, `dashql-dataflow`, `dashql-core-bindings`, `dashql-cli`, `tests/snapshots` |
+| `@core_crates` | `bazel/crates/core.MODULE.bazel` | `dashql-parser`, `dashql-core`, `dashql-core-runtime`, `dashql-core-shell`, `dashql-core-profile`, `dashql-dataflow`, `dashql-core-bindings`, `dashql-cli`, `dashql-snapshots` |
 
 To add or change a dependency, edit the spec, reference the crate from the BUILD file as
 `@<universe>//:<crate>`, and build. Bazel re-resolves the lockfile on the next build. To upgrade crates

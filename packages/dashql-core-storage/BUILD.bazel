@@ -80,7 +80,7 @@ rust_test(
     deps = [
         ":dashql_core_storage",
         "//packages/dashql-core-runtime:dashql_core_runtime",
-        "//tests/snapshots:dashql_snapshots",
+        "//packages/dashql-snapshots:dashql_snapshots",
         "@core_crates//:serde_json",
     ],
 )
@@ -95,7 +95,7 @@ rust_test(
     use_libtest_harness = False,
     deps = [
         ":dashql_core_storage",
-        "//tests/snapshots:dashql_snapshots",
+        "//packages/dashql-snapshots:dashql_snapshots",
     ],
 )
 

@@ -1,0 +1,74 @@
+# The crate of the snapshot tests (dashql_snapshots): it loads the snapshot files of tests/snapshots/<category>/ as
+# libtest-mimic trials for the tests of the packages, its encoders and harnesses write what the code produces, and
+# :snapshotter regenerates the snapshot files from their templates.
+#
+# All third-party crates resolve from the isolated @core_crates universe (MODULE.bazel).
+
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
+load("//bazel:rustfmt.bzl", "rustfmt_test")
+
+exports_files(
+    ["run_snapshotter.sh"],
+    visibility = ["//tests/snapshots:__subpackages__"],
+)
+
+rust_library(
+    name = "dashql_snapshots",
+    testonly = True,
+    srcs = glob(
+        ["src/**/*.rs"],
+        exclude = ["src/bin/**"],
+    ),
+    crate_name = "dashql_snapshots",
+    crate_root = "src/lib.rs",
+    edition = "2021",
+    visibility = [
+        "//packages/dashql-core:__pkg__",
+        "//packages/dashql-core-profile:__pkg__",
+        "//packages/dashql-core-runtime:__pkg__",
+        "//packages/dashql-core-storage:__pkg__",
+        "//packages/dashql-parser:__pkg__",
+    ],
+    deps = [
+        "//packages/dashql-core:dashql_core",
+        "//packages/dashql-core-profile:dashql_core_profile",
+        "//packages/dashql-core-runtime:dashql_core_runtime",
+        "//packages/dashql-core-storage:dashql_core_storage",
+        "//packages/dashql-dataflow:dashql_dataflow",
+        "//packages/dashql-parser:dashql_parser",
+        "//proto/fb:dashql_buffers_rs",
+        "@core_crates//:flatbuffers",
+        "@core_crates//:libtest-mimic",
+        "@core_crates//:serde_json",
+        "@core_crates//:yaml-rust2",
+    ],
+)
+
+rust_test(
+    name = "dashql_snapshots_unit_tests",
+    size = "small",
+    crate = ":dashql_snapshots",
+)
+
+# Regenerates tests/snapshots/**/*.yaml from the templates *.tpl.yaml.
+# bazel run //tests/snapshots/<category>:update, or directly:
+#   bazel run //packages/dashql-snapshots:snapshotter -- --source_dir=$PWD [--filter=<category>]
+rust_binary(
+    name = "snapshotter",
+    testonly = True,
+    srcs = ["src/bin/snapshotter.rs"],
+    edition = "2021",
+    # Snapshot generation runs the whole pipeline over large scripts (TPC-DS), always optimize
+    rustc_flags = ["-Copt-level=3"],
+    visibility = ["//tests/snapshots:__subpackages__"],
+    deps = [
+        ":dashql_snapshots",
+        "//packages/dashql-core:dashql_core",
+        "//packages/dashql-core-profile:dashql_core_profile",
+        "//packages/dashql-parser:dashql_parser",
+        "//proto/fb:dashql_buffers_rs",
+    ],
+)
+
+# rustfmt of the Rust files of the package, see //bazel:rustfmt.bzl
+rustfmt_test()

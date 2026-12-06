@@ -51,7 +51,7 @@ rust_test(
     use_libtest_harness = False,
     deps = [
         ":dashql_core_profile",
-        "//tests/snapshots:dashql_snapshots",
+        "//packages/dashql-snapshots:dashql_snapshots",
     ],
 )
 

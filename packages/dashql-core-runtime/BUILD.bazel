@@ -63,7 +63,7 @@ rust_test(
         "//packages/dashql-parser:dashql_parser",
         "//proto/fb:dashql_buffers_rs",
         # The executor of the tests, shared with the snapshot encoders that drive the runtime
-        "//tests/snapshots:dashql_snapshots",
+        "//packages/dashql-snapshots:dashql_snapshots",
         "@core_crates//:arrow-array",
         "@core_crates//:arrow-ipc",
         "@core_crates//:arrow-schema",
@@ -89,7 +89,7 @@ DASHQL_CORE_RUNTIME_SNAPSHOT_TESTS = {
     use_libtest_harness = False,
     deps = [
         ":dashql_core_runtime",
-        "//tests/snapshots:dashql_snapshots",
+        "//packages/dashql-snapshots:dashql_snapshots",
         "//proto/fb:dashql_buffers_rs",
     ],
 ) for name, (src, data) in DASHQL_CORE_RUNTIME_SNAPSHOT_TESTS.items()]
@@ -115,7 +115,7 @@ rust_test(
     use_libtest_harness = False,
     deps = [
         ":dashql_core_runtime",
-        "//tests/snapshots:dashql_snapshots",
+        "//packages/dashql-snapshots:dashql_snapshots",
         "//tests/hyper:hyper_ffi_rs",
         "//proto/fb:dashql_buffers_rs",
     ],

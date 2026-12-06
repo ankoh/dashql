@@ -565,7 +565,7 @@ the parameter; positional parameters have none
 ### Edit snapshots
 
 The snapshots of `tests/snapshots/edits/` (`//packages/dashql-core:edits_snapshot_test`, encoder
-`tests/snapshots/src/encode/edits.rs`) drive a session the way the editor does. A case names a catalog script, the
+`packages/dashql-snapshots/src/encode/edits.rs`) drive a session the way the editor does. A case names a catalog script, the
 initial text and its steps:
 
 ```yaml

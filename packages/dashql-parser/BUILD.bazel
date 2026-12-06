@@ -58,5 +58,19 @@ rust_safety_test(
     deps = [":dashql_parser"],
 )
 
+# The parser snapshots (tests/snapshots/parser/*.yaml)
+rust_test(
+    name = "parser_snapshot_test",
+    size = "small",
+    srcs = ["tests/parser_snapshots.rs"],
+    data = ["//tests/snapshots/parser:files"],
+    edition = "2021",
+    use_libtest_harness = False,
+    deps = [
+        ":dashql_parser",
+        "//packages/dashql-snapshots:dashql_snapshots",
+    ],
+)
+
 # rustfmt of the Rust files of the package, see //bazel:rustfmt.bzl
 rustfmt_test()
