@@ -17,6 +17,7 @@ import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import { deriveEntryStatus } from '../entry_status_model.js';
 import { EntryStatusBar } from '../entry_status_bar.js';
 import { QueryResultRerunButton, StoredResultBean } from '../persistence/stored_result_controls.js';
+import { useOnceEdited } from '../editor/editor_focus.js';
 import { OUTDATED_RESULT_CLASS, OutdatedResultIcon, OutdatedResultStrip } from '../persistence/outdated_result.js';
 import {
     DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES, FeedEntryHeader, type FeedEntryHeaderDependencies, type FeedEntryHeaderDisplay,
@@ -313,7 +314,9 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     const resultContentId = `feed-result-${scriptKey}`;
     const readOnly = useWorkbookReadOnly();
     const storedResult = props.storedResult;
-    const outdated = props.outdated;
+    // An edit makes the results of the script and of the scripts downstream outdated, the cards tell it after the edit
+    const showOutdated = useOnceEdited(props.outdated != null || storedResult?.current === false);
+    const outdated = showOutdated ? props.outdated : null;
     const runScript = () => { if (online) void run(); };
     // A script that did not run yet shows where its result will be, a read-only workbook only says so
     if (query == null) {
@@ -327,7 +330,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                         <>
                             {outdated != null
                                 ? <OutdatedResultIcon outdated={outdated} className={styles.outdated_icon} />
-                                : storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={storedResult.current} />}
+                                : storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={!showOutdated} />}
                             {!readOnly && (
                                 <Button
                                     variant={ButtonVariant.Invisible}
@@ -366,7 +369,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                 actions={
                     <>
                         {/* The row below an outdated result tells it, also below a folded result */}
-                        {outdated == null && storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={storedResult.current} />}
+                        {outdated == null && storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={!showOutdated} />}
                         <QueryResultRerunButton
                             query={query}
                             onRerun={online && !props.runActive ? () => void run({ refresh: true }) : undefined}

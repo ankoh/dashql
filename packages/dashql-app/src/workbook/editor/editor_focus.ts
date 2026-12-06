@@ -37,6 +37,47 @@ export function useLastFocusedEditor(): () => EditorView | null {
     }, []);
 }
 
+/// How long after the focus left the script editors an edit ends. A click on a button takes the focus when the pointer
+/// goes down: a card that changes its height right then would move the button away before the click.
+const EDIT_END_DELAY_MS = 300;
+
+/// Has an editable script editor the focus? A window in the background keeps the focused element.
+function isEditingScript(): boolean {
+    return document.activeElement?.closest('[data-script-editor]') != null;
+}
+
+/// Does the user edit a script, or did just now?
+function useIsEditingScript(): boolean {
+    const [editing, setEditing] = React.useState(isEditingScript);
+    React.useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const onFocusChange = () => {
+            clearTimeout(timer);
+            if (isEditingScript()) setEditing(true);
+            else timer = setTimeout(() => setEditing(isEditingScript()), EDIT_END_DELAY_MS);
+        };
+        onFocusChange();
+        document.addEventListener('focusin', onFocusChange);
+        document.addEventListener('focusout', onFocusChange);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('focusin', onFocusChange);
+            document.removeEventListener('focusout', onFocusChange);
+        };
+    }, []);
+    return editing;
+}
+
+/// A mark that an edit of a script sets, e.g. that a result is outdated: one that appears while the user edits a script
+/// waits until the focus left the script editors, one that showed before stays, and one that is gone goes at once.
+export function useOnceEdited(marked: boolean): boolean {
+    const editing = useIsEditingScript();
+    const [shown, setShown] = React.useState(marked && !editing);
+    const next = marked && (shown || !editing);
+    if (next !== shown) setShown(next);
+    return next;
+}
+
 /// Insert a mention at the cursor of an editor, separated by spaces from the text around it, and focus the editor
 export function insertMentionAtCursor(view: EditorView, mention: string): void {
     const text = view.state.doc;

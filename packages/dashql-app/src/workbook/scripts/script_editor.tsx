@@ -136,7 +136,8 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     ].filter(Boolean).join(' ');
 
     return (
-        <div className={containerClass} onFocusCapture={props.onFocus}>
+        // The results wait with the mark that they are outdated while the user edits a script (`useOnceEdited`)
+        <div className={containerClass} onFocusCapture={props.onFocus} data-script-editor={readOnly ? undefined : ''}>
             <dependencies.CodeMirror
                 ref={setViewState}
                 initialDoc={initialDoc}

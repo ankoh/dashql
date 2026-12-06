@@ -7,6 +7,7 @@ import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 import { EntryStatusBar } from '../entry_status_bar.js';
 import { deriveEntryStatus } from '../entry_status_model.js';
 import { FeedEntryFooter, FeedEntryTabStrip, useFeedEntryTabs } from '../feed/feed_entry_footer.js';
+import { useOnceEdited } from '../editor/editor_focus.js';
 import { OutdatedResultFrame } from '../persistence/outdated_result.js';
 
 interface Props {
@@ -26,7 +27,8 @@ export function ConsoleResults(props: Props): React.ReactElement {
     const panelRef = React.useRef<HTMLDivElement>(null);
     const panelHeight = Math.floor(useObservedSize(panelRef)?.height ?? 0);
     const running = status.indicator === IndicatorStatus.Running;
-    const { cancel, outdated } = model;
+    const { cancel } = model;
+    const outdated = useOnceEdited(model.outdated != null) ? model.outdated : null;
     return (
         <div className={styles.results} data-outdated={outdated != null || undefined}>
             <EntryStatusBar

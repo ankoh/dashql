@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useOutdatedScripts, useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { useOnceEdited } from '../editor/editor_focus.js';
 import { OutdatedInputsNote, type OutdatedResultsSummary } from '../persistence/outdated_result.js';
 import { StageSection } from '../stage_section.js';
 import { WorkbookInputFilter } from './workbook_input_filter.js';
@@ -39,6 +40,7 @@ export function WorkbookInputStrip(props: Props): React.ReactElement | null {
     const row = React.useMemo(() => filterRowOrder(inputs), [inputs]);
     const { apply, literalOf, busyInputs } = useApplyWorkbookInput(props.workbookId, props.modifyWorkbookScripts);
     const outdated = useOutdatedInputs(props.workbookId, inputs);
+    const showOutdated = useOnceEdited(outdated != null);
     if (inputs.length === 0) return null;
     return (
         <StageSection label="Parameters" className={props.className} testId="workbook-input-strip">
@@ -53,7 +55,7 @@ export function WorkbookInputStrip(props: Props): React.ReactElement | null {
                     />
                 ))}
                 {/* The results that don't show the values of the inputs, e.g. of an offline connection */}
-                {outdated != null && <OutdatedInputsNote summary={outdated} />}
+                {showOutdated && outdated != null && <OutdatedInputsNote summary={outdated} />}
             </div>
         </StageSection>
     );

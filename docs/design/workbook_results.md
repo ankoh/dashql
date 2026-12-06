@@ -398,6 +398,10 @@ skeleton. The views show it the same way (`workbook/persistence/outdated_result.
 - The inputs of a workbook name how many results that read them, or are computed over results that read them, don't
   show their values and the offline connections that are why (`useOutdatedScripts`).
 
+An edit of a script makes its result outdated, and the results downstream of it. The feed, the console and the note of
+the inputs tell that only after the edit: a mark that appears while a script editor has the focus waits until the focus
+left the script editors, one that showed before stays (`useOnceEdited` of `workbook/editor/editor_focus.ts`).
+
 Once the inputs have the values of the stored result again, e.g. an input goes back, its key fits and the result
 shows as before.
 
