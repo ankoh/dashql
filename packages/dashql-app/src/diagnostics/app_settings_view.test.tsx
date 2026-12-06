@@ -15,7 +15,7 @@ import { StorageProvider } from '../storage/storage_provider.js';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { applyFlavorToDocument } from '../config/flavor_resolution.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
-import { AppSetupConfirmationProvider } from '../app/loading/app_setup.js';
+import { AppSetupConfirmationProvider } from '../app/loading/app_setup_confirmation.js';
 
 describe('AppSettings', () => {
     let root: ReturnType<typeof createTestRoot>;

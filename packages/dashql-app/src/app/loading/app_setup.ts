@@ -48,13 +48,6 @@ export function isAppStateRestored(phase: AppSetupPhase): boolean {
     return phase === 'opening' || phase === 'opened';
 }
 
-const SETUP_CONFIRMATION_CTX = React.createContext<(confirmed: boolean) => void>(() => { });
-
-/// Confirm the finished setup, or take the confirmation back: an app that pauses after its setup shows the setup page
-/// until the user confirms. The app loader provides it to the workbench.
-export const AppSetupConfirmationProvider = SETUP_CONFIRMATION_CTX.Provider;
-export const useAppSetupConfirmation = (): ((confirmed: boolean) => void) => React.useContext(SETUP_CONFIRMATION_CTX);
-
 /// The setup of the app
 export interface AppSetup {
     /// The phase of the setup

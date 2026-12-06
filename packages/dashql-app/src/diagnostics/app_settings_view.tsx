@@ -7,7 +7,7 @@ import { ToggleSwitch } from '@akohn/dashql-react/components/toggle_switch';
 import { SegmentedControl } from '@akohn/dashql-react/components/segmented_control';
 
 import { AppConfig, AppSettings as AppSettingsValue, useAppConfig, useAppReconfigure } from '../config/app_config.js';
-import { useAppSetupConfirmation } from '../app/loading/app_setup.js';
+import { useAppSetupConfirmation } from '../app/loading/app_setup_confirmation.js';
 import { useLogger } from '../host/logger_provider.js';
 import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
 import { useStorageReader } from '../storage/storage_provider.js';
