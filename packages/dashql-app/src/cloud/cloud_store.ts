@@ -136,21 +136,15 @@ const WORKBOOK_COLUMN_TYPES = { text: 'text', integer: 'integer', boolean: 'bool
 /// The key of the rows of a version, the workbook first. The workbook tables have it too, a publish replaces it with the
 /// key of the new version.
 const KEY_COLUMNS: CloudColumn[] = [
-    { name: 'workbook_id', type: 'uuid', nullable: false },
-    { name: 'version_id', type: 'uuid', nullable: false },
+    { name: 'workbook_id', type: 'text', nullable: false },
+    { name: 'version_id', type: 'text', nullable: false },
 ];
 
-/// The columns of the type uuid. Hyper doesn't return a uuid as Arrow, the store selects its text.
-const UUID_COLUMNS = new Set(KEY_COLUMNS.map(column => column.name));
-
-/// A column in a select list, the text of a uuid
-function selected(name: string): string {
-    return UUID_COLUMNS.has(name) ? `CAST(${qualifiedName(name)} AS text) AS ${qualifiedName(name)}` : qualifiedName(name);
-}
+const KEY_COLUMN_NAMES = new Set(KEY_COLUMNS.map(column => column.name));
 
 /// The columns of a workbook table in the cloud, without the key
 function workbookColumns(instance: core.DashQL, tableName: WorkbookTableName): CloudColumn[] {
-    return workbookTableColumns(instance, tableName).filter(column => !UUID_COLUMNS.has(column.name)).map(column => ({
+    return workbookTableColumns(instance, tableName).filter(column => !KEY_COLUMN_NAMES.has(column.name)).map(column => ({
         name: column.name,
         type: WORKBOOK_COLUMN_TYPES[column.type],
         nullable: column.nullable,
@@ -325,7 +319,7 @@ async function ensureWorkbookRow(query: CloudQuery, workbookId: string, options:
         if (Number(folders.get(0)!.n) === 0) throw new Error(`The cloud holds no folder ${options.folderId}`);
     }
     await query(`INSERT INTO ${workbooksTable(options)} (workbook_id, folder_id, created_at, created_by, updated_at, deleted_at) `
-        + `VALUES (${quoteLiteral(workbookId)}, ${options.folderId == null ? 'NULL' : `CAST(${quoteLiteral(options.folderId)} AS uuid)`}, now(), `
+        + `VALUES (${quoteLiteral(workbookId)}, ${options.folderId == null ? 'NULL' : quoteLiteral(options.folderId)}, now(), `
         + `${nullableLiteral(options.publishedBy)}, now(), NULL)`, options.signal);
     return true;
 }
@@ -403,7 +397,7 @@ export function versionFromRow(row: Record<string, unknown>): CloudWorkbookVersi
 
 /// The columns of a row of the versions table that versionFromRow reads, the ids as text
 function versionColumns(): string {
-    return `${selected('version_id')}, ${selected('workbook_id')}, state, name, format_version, created_at, ready_at, updated_at, published_by, app_version`;
+    return `version_id, workbook_id, state, name, format_version, created_at, ready_at, updated_at, published_by, app_version`;
 }
 
 /// Read rows of the versions table, `where` is a condition on the row `v`
@@ -413,16 +407,16 @@ async function readVersionRows(query: CloudQuery, where: string, options: CloudS
 }
 
 /// A query of the published workbooks that weren't deleted by their latest versions, one row per workbook. The rows have
-/// the columns of a version, the ids as uuid, its number among the ready versions as `version` (like readVersions),
+/// the columns of a version, its number among the ready versions as `version` (like readVersions),
 /// and `folder_id`, the folder that the row of the workbook names. Of two rows of a workbook, which two clients that
 /// published its first version at the same time may have written, the one created first counts. A workbook without a
 /// row is at the top.
 export function latestVersionsSQL(options: CloudStoreOptions): string {
     const firstRows = `SELECT workbook_id, folder_id FROM (SELECT workbook_id, folder_id, `
-        + `row_number() OVER (PARTITION BY workbook_id ORDER BY created_at, CAST(folder_id AS text)) AS row_rank FROM ${workbooksTable(options)}) r `
+        + `row_number() OVER (PARTITION BY workbook_id ORDER BY created_at, folder_id) AS row_rank FROM ${workbooksTable(options)}) r `
         + `WHERE row_rank = 1`;
     const ranked = `SELECT v.workbook_id, v.version_id, v.state, v.name, v.format_version, v.created_at, v.ready_at, v.updated_at, v.published_by, `
-        + `v.app_version, row_number() OVER (PARTITION BY v.workbook_id ORDER BY v.ready_at DESC, CAST(v.version_id AS text) DESC) AS version_rank, `
+        + `v.app_version, row_number() OVER (PARTITION BY v.workbook_id ORDER BY v.ready_at DESC, v.version_id DESC) AS version_rank, `
         + `count(*) OVER (PARTITION BY v.workbook_id) AS version `
         + `FROM ${versionsTable(options)} v WHERE v.state = 'ready' AND ${liveWorkbook(options)}`;
     return `SELECT l.workbook_id, l.version_id, l.state, l.name, l.format_version, l.created_at, l.ready_at, l.updated_at, l.published_by, `
@@ -472,7 +466,7 @@ export async function listCloudWorkbookVersions(query: CloudQuery, workbookId: s
 /// The ready versions of a workbook, the latest first, numbered as `version` in the order they turned ready. Two
 /// versions that turned ready at the same time are ordered by their ids, so every reader numbers them the same.
 async function readVersions(query: CloudQuery, workbookId: string, options: CloudStoreOptions): Promise<CloudWorkbookVersion[]> {
-    const table = await query(`SELECT ${versionColumns()}, row_number() OVER (ORDER BY ready_at, CAST(version_id AS text)) AS version `
+    const table = await query(`SELECT ${versionColumns()}, row_number() OVER (ORDER BY ready_at, version_id) AS version `
         + `FROM ${versionsTable(options)} v WHERE workbook_id = ${quoteLiteral(workbookId)} AND state = 'ready' AND ${liveWorkbook(options)} `
         + `ORDER BY version DESC`, options.signal);
     return [...table].map(row => versionFromRow(row as unknown as Record<string, unknown>));
@@ -526,7 +520,7 @@ export async function readCloudWorkbook(
         const existing = view.columns.get(tableName);
         const columns = workbookTableColumns(instance, tableName).filter(column => existing?.has(column.name)).map(column => column.name);
         if (columns.length === 0) continue;
-        const result = await query(`SELECT ${columns.map(selected).join(', ')} FROM ${cloudTable(tableName, options)} `
+        const result = await query(`SELECT ${columns.map(name => qualifiedName(name)).join(', ')} FROM ${cloudTable(tableName, options)} `
             + `WHERE ${versionWhere(row)} ORDER BY ${columns.map(name => qualifiedName(name)).join(', ')}`, signal);
         tables.rows[tableName] = arrow.tableToIPC(result, 'stream');
         if (tableName === ATTACHMENTS_TABLE || tableName === RESULTS_TABLE) dataTables.push(...textColumn(result, 'table_name'));
@@ -615,7 +609,7 @@ export async function cleanupCloud(instance: core.DashQL, query: CloudQuery, opt
     const removed: CloudVersionKey[] = abandoned.map(({ workbookId, versionId }) => ({ workbookId, versionId }));
     // An upload that went on after a cleanup removed its version leaves rows without a version. A version row is written
     // before any other row of its version, so the rows of uploads that still run always have one.
-    const orphans = await query(CLOUD_MERGED_TABLE_NAMES.map(tableName => `SELECT CAST(t.workbook_id AS text) AS workbook_id, CAST(t.version_id AS text) AS version_id FROM ${cloudTable(tableName, options)} t `
+    const orphans = await query(CLOUD_MERGED_TABLE_NAMES.map(tableName => `SELECT t.workbook_id, t.version_id FROM ${cloudTable(tableName, options)} t `
         + `WHERE NOT EXISTS (SELECT 1 FROM ${versionsTable(options)} v WHERE v.workbook_id = t.workbook_id AND v.version_id = t.version_id)`)
         .join(' UNION '), options.signal);
     for (const row of orphans) removed.push({ workbookId: String(row.workbook_id), versionId: String(row.version_id) });
@@ -629,7 +623,7 @@ export async function cleanupCloud(instance: core.DashQL, query: CloudQuery, opt
 /// whose first publish was abandoned
 async function purgeWorkbooks(instance: core.DashQL, query: CloudQuery, staleAfter: number, purgeAfter: number, options: CloudStoreOptions): Promise<{ versions: CloudVersionKey[]; workbooks: string[] }> {
     const table = workbooksTable(options);
-    const deleted = await query(`SELECT DISTINCT CAST(workbook_id AS text) AS workbook_id FROM ${table} `
+    const deleted = await query(`SELECT DISTINCT workbook_id FROM ${table} `
         + `WHERE deleted_at < now() - INTERVAL '${purgeAfter} seconds'`, options.signal);
     const versions: CloudVersionKey[] = [];
     const workbooks: string[] = [];
@@ -645,7 +639,7 @@ async function purgeWorkbooks(instance: core.DashQL, query: CloudQuery, staleAft
     // A workbook row is written before the first version of the workbook, a publish that never got to the version leaves it
     const empty = `deleted_at IS NULL AND created_at < now() - INTERVAL '${staleAfter} seconds' `
         + `AND NOT EXISTS (SELECT 1 FROM ${versionsTable(options)} v WHERE v.workbook_id = w.workbook_id)`;
-    const abandoned = await query(`SELECT DISTINCT CAST(workbook_id AS text) AS workbook_id FROM ${table} w WHERE ${empty}`, options.signal);
+    const abandoned = await query(`SELECT DISTINCT workbook_id FROM ${table} w WHERE ${empty}`, options.signal);
     if (abandoned.numRows > 0) {
         await query(`DELETE FROM ${table} w WHERE ${empty}`, options.signal);
         for (const row of abandoned) workbooks.push(String(row.workbook_id));
@@ -657,7 +651,7 @@ async function purgeWorkbooks(instance: core.DashQL, query: CloudQuery, staleAft
 /// still names it showed at the top already and moves there first.
 async function purgeFolders(query: CloudQuery, purgeAfter: number, options: CloudStoreOptions): Promise<string[]> {
     const table = cloudTable(CLOUD_FOLDERS_TABLE, options);
-    const deleted = await query(`SELECT CAST(folder_id AS text) AS folder_id FROM ${table} `
+    const deleted = await query(`SELECT folder_id FROM ${table} `
         + `WHERE deleted_at < now() - INTERVAL '${purgeAfter} seconds'`, options.signal);
     const purged: string[] = [];
     for (const row of deleted) {
@@ -682,7 +676,7 @@ async function rerootFolderLoops(query: CloudQuery, options: CloudStoreOptions):
         + `SELECT f.folder_id, f.parent_id, 1 FROM ${table} f WHERE f.deleted_at IS NULL AND f.parent_id IS NOT NULL `
         + `UNION ALL SELECT u.start_id, p.parent_id, u.depth + 1 FROM up u JOIN ${table} p ON p.folder_id = u.folder_id `
         + `WHERE p.deleted_at IS NULL AND p.parent_id IS NOT NULL AND u.folder_id <> u.start_id AND u.depth < ${CLOUD_FOLDER_DEPTH}) `
-        + `SELECT DISTINCT CAST(start_id AS text) AS folder_id FROM up WHERE folder_id = start_id`, options.signal);
+        + `SELECT DISTINCT start_id AS folder_id FROM up WHERE folder_id = start_id`, options.signal);
     const ids = [...loops].map(row => String(row.folder_id));
     if (ids.length > 0) {
         await query(`UPDATE ${table} SET parent_id = NULL, updated_at = now() WHERE folder_id IN (${ids.map(quoteLiteral).join(', ')})`, options.signal);

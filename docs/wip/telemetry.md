@@ -131,7 +131,7 @@ The `script_run` events of a run name the span of its `run` event as their `pare
 
 `workbook_id` is the id of the local workbook, the one that the storage of the app keeps. It stays the same for the life
 of the workbook, whichever clouds it goes to. In the tables of a cloud `workbook_id` means a published workbook, which
-has an id of its own; the two never match, so a join of the telemetry with `dashql.workbooks` by `workbook_id` finds
+has an id of its own; the two never match, so a join of the telemetry with `public.workbooks` by `workbook_id` finds
 nothing rather than something wrong.
 
 A workbook may be published to several clouds, each with its own id, and every cloud receives all events. So no row
@@ -143,13 +143,13 @@ that are in its tables, the ids of other clouds are in none of them:
 ```sql
 WITH links AS (
     SELECT DISTINCT u.client_id, u.workbook_id,
-           (u.attributes->>'cloud_workbook_id')::uuid AS cloud_workbook_id
-    FROM dashql.telemetry_events u
+           u.attributes->>'cloud_workbook_id' AS cloud_workbook_id
+    FROM public.telemetry_events u
     WHERE u.attributes->>'cloud_workbook_id' IS NOT NULL
-      AND (u.attributes->>'cloud_workbook_id')::uuid IN (SELECT workbook_id FROM dashql.workbooks)
+      AND u.attributes->>'cloud_workbook_id' IN (SELECT workbook_id FROM public.workbooks)
 )
 SELECT l.cloud_workbook_id, count(*) AS runs
-FROM dashql.telemetry_events u JOIN links l USING (client_id, workbook_id)
+FROM public.telemetry_events u JOIN links l USING (client_id, workbook_id)
 WHERE u.kind = 'run'
 GROUP BY 1
 ```
@@ -250,7 +250,7 @@ the internals tab, which shows the events of a file.
 
 ## The cloud table
 
-The fourth migration of the cloud store (`CLOUD_MIGRATIONS` of `cloud/cloud_store_schema.ts`) adds one table:
+The second migration of the cloud store (`CLOUD_MIGRATIONS` of `cloud/cloud_store_schema.ts`) adds one table:
 
 ```
 dashql.public.telemetry_events
@@ -258,8 +258,8 @@ dashql.public.telemetry_events
 
 | Column | Type | |
 |--------|------|-|
-| `client_id` | `uuid` | |
-| `instance_id` | `uuid` | |
+| `client_id` | `text` | |
+| `instance_id` | `text` | |
 | `event_index` | `integer` | |
 | `trace_id` | `bytea`, or `text` of 32 hex | |
 | `span_id` | `bytea`, or `text` of 16 hex | |
@@ -269,7 +269,7 @@ dashql.public.telemetry_events
 | `build_mode` | `text` | |
 | `platform` | `text` | |
 | `kind` | `text` | |
-| `workbook_id` | `uuid` | the local workbook, not a published one |
+| `workbook_id` | `text` | the local workbook, not a published one |
 | `elapsed` | `double precision` | seconds |
 | `outcome` | `text` | |
 | `error_code` | `text` | |
@@ -286,7 +286,7 @@ dashql.public.telemetry_events
   refuses an object that isn't JSON. Whether Database.com and a Hyper server do the same is to check (Open).
 - **The instances.** The context of an instance is in every row, the rest of its attributes (browser, OS, width class)
   in its `instance_started` event. No second table to keep.
-- **Ids as text.** Like the other tables of the store, the ids are `uuid` and selected as text
+- **Ids as text.** Like in the other tables of the store, the ids are UUIDs kept as `text`
   ([cloud.md](../design/cloud.md#published-workbooks)).
 - **Duplicates.** An `INSERT` whose answer got lost may have landed, the next sync sends its events again. Queries count
   `DISTINCT (instance_id, event_index)`, or a cleanup of the cloud setup removes duplicates. No unique key: Hyper has
@@ -299,9 +299,9 @@ dashql.public.telemetry_events
 Whenever a cloud comes online and its tables are current (`CloudStateProvider`), and every 10 minutes while it stays
 online, the sync of that cloud runs in the background:
 
-1. **Ask the cloud.** `SELECT instance_id::text, max(event_index) FROM dashql.telemetry_events WHERE client_id = $client
+1. **Ask the cloud.** `SELECT instance_id, max(event_index) FROM public.telemetry_events WHERE client_id = $client
    GROUP BY instance_id`: what the cloud holds of this client, one row per instance. A cloud without the table (the
-   tables are older than the fourth migration) is skipped, the installer offers the update as for any migration.
+   tables are older than the second migration) is skipped, the installer offers the update as for any migration.
 2. **Compare.** For every file of the telemetry folder, the events after the `max(event_index)` of its instance are missing,
    all of them for an instance that the cloud doesn't list. The events of the running instance count up to its last
    flush.
@@ -324,7 +324,7 @@ online, the sync of that cloud runs in the background:
   (`cloud/`); the sync starts next to it and moves into the core with it.
 - **Turning it off.** `telemetry` of the app settings, on by default (not built yet): off stops recording and
   syncing, the folder stays until it ages out. A cloud can refuse telemetry by not having the table: the installer offers
-  the fourth migration as optional (Open).
+  the second migration as optional (Open).
 
 ## The internals tab
 
@@ -368,7 +368,7 @@ on a detail.
 3. Partly done: the runs and scripts of the core, the instance, the setup and visibility of the page. Open: workbooks,
    imports, exports, catalogs, logins, views, agent questions, and the rows and bytes of a `script_run`.
 4. Done: the internals tab with the local files (`telemetry_view.test.tsx`).
-5. The fourth cloud migration, the sync, its state in the internals tab. Tests against the embedded Hyper like
+5. The second cloud migration, the sync, its state in the internals tab. Tests against the embedded Hyper like
    `cloud_store.test.ts`.
 6. A workbook of telemetry queries, published to the local cloud in the examples.
 

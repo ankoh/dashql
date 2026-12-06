@@ -133,14 +133,14 @@ dashql                                      the database of DashQL
     └── workbook_result_<32 hex>            one table per result of a version
 ```
 
-The rows of a version are keyed by `(workbook_id, version_id)`, both of the type `uuid`, the key that the workbook tables
+The rows of a version are keyed by `(workbook_id, version_id)`, both UUIDs as `text`, the key that the workbook tables
 start with. The merged tables have exactly the columns of the workbook tables. `public.workbook_versions` is the versions
 table of the workbook tables with the columns of the store after its columns, a list that only grows by publishing:
 
 | Column | Type | |
 |--------|------|-|
-| `workbook_id` | `uuid` | the id of the workbook, the same for all its versions |
-| `version_id` | `uuid` | a fresh id of the version |
+| `workbook_id` | `text` | the id of the workbook, the same for all its versions |
+| `version_id` | `text` | a fresh id of the version |
 | `format_version` | `integer` | the columns of the workbook tables |
 | `name` | `text` | |
 | `metadata` | `text` | |
@@ -150,6 +150,7 @@ table of the workbook tables with the columns of the store after its columns, a 
 | `updated_at` | `timestamptz` | when the state last changed |
 | `published_by` | `text` | the login of the cloud connection that published, null if unknown |
 | `app_version` | `text` | the version of DashQL that published, null if unknown |
+| `default_view` | `text` | a column of the workbook tables, the view that the workbook opens in, null for the feed |
 
 - **Publishing.** A publish takes the workbook tables of an export, one version. A new workbook gets a fresh id, the
   version a fresh id too: the key of the export is replaced. The row of the version comes first, in state `uploading`.
@@ -183,9 +184,10 @@ table of the workbook tables with the columns of the store after its columns, a 
   table, and check that the table still exists before its version turns ready.
 - **Only data tables are dropped.** The store drops a table only if its name has the form `workbook_attachment_<32 hex>`
   or `workbook_result_<32 hex>`, whatever a row says.
-- **Statements.** The store needs `CREATE TABLE`, `CREATE TABLE ... AS SELECT`, `ALTER TABLE ... ADD COLUMN`,
-  `INSERT`, `UPDATE`, `DELETE`, `SELECT` and `DROP TABLE`, one statement at a time and no transactions. It runs
-  them through a function that takes SQL and returns Arrow (`CloudQuery`).
+- **Statements.** The store needs `CREATE TABLE`, `INSERT`, `UPDATE`, `DELETE`, `SELECT` and `DROP TABLE`, one statement
+  at a time and no transactions. It uses neither `CREATE SCHEMA` nor `CREATE TABLE ... AS`,
+  Database.com refuses both ("CREATE is not supported for the database containing ..."). Only a migration that adds a
+  column needs `ALTER TABLE ... ADD COLUMN`, there is none yet (Evolving the Tables). It runs them through a function that takes SQL and returns Arrow (`CloudQuery`).
 - **Inserts.** Rows travel as `INSERT INTO t (...) SELECT CAST(v.c0 AS <type>), ... FROM (VALUES ('...', ...), ...)`:
   every value as the string literal of its text, cast once per column. The attachment and result tables are Parquet
   files, the embedded Hyper reads them and casts every value to text, so every type that Hyper reads back from its text
@@ -198,10 +200,11 @@ table of the workbook tables with the columns of the store after its columns, a 
   `timestamptz` comes back as the same instant in UTC. An `interval`, a nested array or an `oid` can't be in a Parquet
   file. An attachment that the embedded Hyper can't read, e.g. one with a struct or a map column, fails the publish with
   an error that names it.
-- **Ids.** Workbooks and versions have UUIDs, kept as `uuid`, 16 bytes that compare with the text of a UUID. Hyper
-  doesn't return a `uuid` as Arrow, so the store selects every id as text, lowercase with dashes, and takes only ids of
-  that form. `cloud/hyper_uuid.test.ts` checks what the store relies on, and tells when Hyper returns a `uuid` as Arrow
-  and the casts can go. Anyone else who queries the tables of DashQL has to cast the ids as well, `SELECT *` fails.
+- **Ids.** Workbooks, versions and folders have UUIDs, kept as `text`, lowercase with dashes, and the store takes only ids
+  of that form. The tables of Database.com are Iceberg tables, and Hyper supports no `uuid` in them ("SQL type 'uuid' of
+  column 'lock_owner' is not supported for the Iceberg format"). The columns of the store are `text`, `integer`, `boolean`
+  or `timestamptz`, which Hyper writes to Iceberg. An attachment with a column of another type, e.g. `uuid`, can't be
+  published to Database.com.
 - **Reading.** A reader selects the rows of a version from the merged tables and converts the attachment and result
   tables to Parquet with the embedded Hyper, the workbook then imports like a `.dashql` file.
 
@@ -309,8 +312,8 @@ few that can each run again.
 
 | Table | Columns |
 |-------|---------|
-| `workbooks` | `workbook_id uuid`, `folder_id uuid` (null at the top), `created_at`, `created_by`, `updated_at`, `deleted_at` |
-| `workbook_folders` | `folder_id uuid`, `parent_id uuid` (null at the top), `name`, `created_at`, `created_by`, `updated_at`, `deleted_at` |
+| `workbooks` | `workbook_id text`, `folder_id text` (null at the top), `created_at`, `created_by`, `updated_at`, `deleted_at` |
+| `workbook_folders` | `folder_id text`, `parent_id text` (null at the top), `name`, `created_at`, `created_by`, `updated_at`, `deleted_at` |
 
 - **A row per workbook.** The publish of a new workbook writes its row before the version row, in the folder that the
   publish names or at the top. An update leaves the folder alone. A row without versions that is older than an hour is
@@ -360,22 +363,24 @@ few that can each run again.
 Clients of different versions share the tables, an app that wasn't reloaded keeps the version it started with. The
 tables evolve by migrations (`CLOUD_MIGRATIONS`), a list that only grows, and the first one creates the tables. A
 migration declares the tables it creates and the columns it adds, so the columns of the tables follow from the number of
-migrations that ran (`cloudColumnsAfter`). The second migration adds `script_name` to `workbook_results`, the script that
-a result belongs to; rows of the first version have none and are matched by their key. The third adds `default_view` to
-`workbook_versions`, the view that a published workbook opens in (`workbook_tables.md`); null is the feed. The fourth
-adds `generation` to `workbook_results`, the generation of the file of a result, which an import keeps with its key
-(`workbook_results.md`); rows of earlier versions have none and their results downstream show as outdated. The fifth
-adds `store_id` to `cloud_store` and fills it, the id that cloud links name (Cloud Links below). The `cloud_store`
-table has one row:
+migrations that ran (`cloudColumnsAfter`).
+
+There is one migration, it creates the tables with all their columns. Database.com doesn't support `ALTER TABLE` yet: the
+installer of earlier dev builds of v0.0.20 stopped there at version 1 of 5, at the first column that it added. No release
+has tables in the schema `public`, so the five migrations became one. A store of such a dev build has no `store_id` in
+`cloud_store` if it stopped, it counts as not installed and the installer fails until its tables are dropped. A migration
+that adds a column waits for `ALTER TABLE` in Database.com, one that adds a table works there.
+
+The `cloud_store` table has one row:
 
 | Column | Type | |
 |--------|------|-|
 | `version` | `integer` | the number of migrations that ran |
 | `min_reader` | `integer` | the oldest client that may read, by the number of migrations it knows |
 | `min_writer` | `integer` | the oldest client that may write |
-| `lock_owner` | `uuid` | a fresh id of the client that runs migrations, null without one |
+| `lock_owner` | `text` | a fresh id of the client that runs migrations, null without one |
 | `lock_expires_at` | `timestamptz` | when the lock is free again unless renewed |
-| `store_id` | `uuid` | the id of the store, set once by the fifth migration |
+| `store_id` | `text` | the id of the store that cloud links name (Cloud Links below), set with the row |
 
 - **Opening.** Every operation of the store opens the tables first (`openCloudStore`), which costs a `SELECT` of the
   store row once the tables are current. A client refuses to read when it knows fewer migrations than `min_reader`,
@@ -388,9 +393,10 @@ table has one row:
   that are missing or miss migrations that the client knows fail with `CloudStoreSetupError`, which names whether the
   installer has to install or to update.
 - **The installer.** Only the installer creates and migrates (`installCloudStore`), see below.
-- **Creating.** The installer creates the store row with `CREATE TABLE cloud_store AS SELECT ...`, a single
-  statement, so the table never exists without its row. Of two installers that try at the same time one fails, reads the
-  row of the other and goes on. A store row whose first migration never ran counts as not installed.
+- **Creating.** The installer creates the table `cloud_store` and then inserts its row. Of two installers that try at the
+  same time one fails to create the table, and waits for the row of the other. A table that is still without a row after
+  10 looks, one per second, is one of an installer that stopped in between, and the waiting installer inserts the row
+  unless there is one. A store without a row, or with a row whose first migration never ran, counts as not installed.
 - **Locking.** An installer that finds fewer migrations than it knows takes the lock with a single `UPDATE` that sets
   `lock_owner` to its id where the lock is free or expired, and reads the row back: the client whose id it finds holds
   the lock. It runs the missing migrations one by one, and after every migration it counts it and renews the lock with
@@ -401,14 +407,12 @@ table has one row:
 - **Migrations only add.** A migration adds tables and nullable columns, it never renames, retypes or drops. Every
   statement names its columns, so an older client leaves a new column null and never reads it, and a newer client takes
   null for the value of an older one. A migration may run again, also after it stopped halfway, since a lock can expire
-  while it runs: it creates a table and adds a column only if it is missing. A migration that fills a column it added
-  (`fills`) updates only the rows where the column is still null, the first installer sets the value and a second one
-  finds it set.
+  while it runs: it creates a table and adds a column only if it is missing.
 - **Breaking migrations.** A migration that older clients can't live with declares it (`breaks`), and before it runs
   `min_writer`, or `min_writer` and `min_reader`, rise to its number. A publish checks at its start, so one that started
   before may still finish. A change that would rewrite the tables makes new ones next to them instead: newer clients
   write the new tables and read both, the published versions stay where they are. Migrations only declare tables and
-  columns so far, and fill a column of the store row, a migration that copies rows would be the first to run code.
+  columns so far, a migration that copies rows would be the first to run code.
 - **Formats of workbooks.** Every version row carries the `format_version` of its workbook. A reader migrates older
   formats like those of a file, and refuses a newer format than it knows with an error that asks to update DashQL.
 - **A migration per column.** The first migration spells out its tables and never changes. A column that the
@@ -526,8 +530,8 @@ finds one of five states:
 - **Reaching the database.** A Hyper server attaches databases per connection (`attachedDatabases` of the connection
   params), so the cloud connection needs `dashql` attached, and the database has to exist before it is attached; the
   installer says so when it can't reach it. Database.com is Hyper, so the statements of the store behave there as in the
-  tests against the embedded Hyper, in the Hyper Cloud database that its settings name. Whether a login may create
-  tables in its schema `public` is a matter of the org and untested.
+  tests against the embedded Hyper, in the Hyper Cloud database that its settings name. A plain
+  `CREATE TABLE` in its schema `public` works there, the whole path of an install and a publish is untested.
 - **The cost of a listing.** A page reaches the client as one page, but the cloud computes the latest version of every
   workbook for it, a window over all ready versions. With very many versions a table of the latest versions, kept by
   the publish, would make a page cost what it shows.

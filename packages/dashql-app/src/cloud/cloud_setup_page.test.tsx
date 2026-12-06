@@ -254,7 +254,7 @@ describe('cloud setup page', () => {
         await act(async () => button('cloud-cleanup-run')!.click());
         await vi.waitFor(() => expect(summary()).toBe('Removed 1 folder'));
         // After the statements of the page, the session runs one at a time
-        const [, read] = execute('server', { query: `SELECT CAST(folder_id AS text) AS folder_id FROM "${CLOUD_DATABASE}"."public"."workbook_folders"` } as never);
+        const [, read] = execute('server', { query: `SELECT folder_id FROM "${CLOUD_DATABASE}"."public"."workbook_folders"` } as never);
         const folders = (await read)!;
         expect([...folders].map(row => String(row.folder_id))).toEqual([kept.folderId]);
         await act(async () => button('cloud-cleanup-run')!.click());
@@ -349,7 +349,7 @@ describe('cloud setup page', () => {
         async function installServer(): Promise<string> {
             const query = async (sql: string, signal?: AbortSignal) => await connection.query(sql, signal);
             await installCloudStore(query);
-            return String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."public"."cloud_store"`)).get(0)!.store_id);
+            return String((await query(`SELECT store_id FROM "${CLOUD_DATABASE}"."public"."cloud_store"`)).get(0)!.store_id);
         }
         function Gate(props: { link: CloudLinkLocation }) {
             return useCloudSetupGate(true, props.link, { ...dependencies, useOpenCloudWorkbook: () => open }) ?? <div data-testid="workbench" />;
@@ -397,7 +397,7 @@ describe('cloud setup page', () => {
         it('opens a workbook of the local cloud in the browser of the local cloud', async () => {
             const query = async (sql: string, signal?: AbortSignal) => await localCloud.query(sql, signal);
             await installCloudStore(query);
-            const storeId = String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."public"."cloud_store"`)).get(0)!.store_id);
+            const storeId = String((await query(`SELECT store_id FROM "${CLOUD_DATABASE}"."public"."cloud_store"`)).get(0)!.store_id);
             await prepare([hyperCloud('trial', ConnectionHealth.NOT_STARTED, true)]);
             await root.render(tree(<Gate link={linkTo(storeId, { connection: dashql.localCloudParams<Record<string, unknown>>() })} />));
             // The local cloud logs in without asking

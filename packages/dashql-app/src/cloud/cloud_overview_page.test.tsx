@@ -233,7 +233,7 @@ describe('CloudOverviewPage', () => {
         const rows = Array.from({ length: count }, (_, i) =>
             `(${quoteLiteral(crypto.randomUUID())}, ${quoteLiteral(`Folder ${String(i).padStart(3, '0')}`)}, now(), now())`);
         await query(`INSERT INTO "${CLOUD_DATABASE}"."public"."workbook_folders" (folder_id, name, created_at, updated_at) `
-            + `SELECT CAST(v.c0 AS uuid), v.c1, v.c2, v.c3 FROM (VALUES ${rows.join(', ')}) v(c0, c1, c2, c3)`);
+            + `SELECT v.c0, v.c1, v.c2, v.c3 FROM (VALUES ${rows.join(', ')}) v(c0, c1, c2, c3)`);
         await publish('Last');
         root.container.style.position = 'relative';
         root.container.style.height = '300px';

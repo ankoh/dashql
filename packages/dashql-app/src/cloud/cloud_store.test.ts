@@ -206,7 +206,7 @@ describe('cloud store', () => {
         await clearCloudDatabase(connection);
         await installCloudStore(query, { migrations: [older] });
         const [workbookId, versionId] = [crypto.randomUUID(), crypto.randomUUID()];
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${workbookId}', '${versionId}', 11, 'old', '{}', 'ready', now(), now(), now(), NULL, NULL)`);
+        await connection.execute(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${workbookId}', '${versionId}', 11, 'old', '{}', 'ready', now(), now(), now(), NULL, NULL, NULL)`);
         await connection.execute(`INSERT INTO "dashql"."public"."workbook_connections" VALUES ('${workbookId}', '${versionId}', 0, 'c', '{}')`);
         statements = [];
         const { tables } = await readCloudWorkbook(dql, query, database, workbookId, { migrations: newer });
@@ -240,6 +240,7 @@ describe('cloud store', () => {
 
     it('publishes a workbook as rows of the merged tables under a fresh id and reads it back', async () => {
         const tables = await testTables();
+        statements = [];
         const published = await publishCloudWorkbook(dql, query, database, tables, { maxStatementLength: 256, publishedBy: 'bob@example.com', appVersion: '1.2.3' });
         expect(published.state).toBe('ready');
         expect(published.publishedBy).toBe('bob@example.com');
@@ -484,7 +485,7 @@ describe('cloud store', () => {
         expect(await tableExists('workbook_versions')).toBe(true);
         // Only the rows of the young and the ready version stay
         for (const tableName of ['workbook_versions', 'workbook_scripts', 'workbook_attachments']) {
-            const rows = await connection.query(`SELECT DISTINCT version_id::text AS version_id FROM "dashql"."public"."${tableName}"`);
+            const rows = await connection.query(`SELECT DISTINCT version_id FROM "dashql"."public"."${tableName}"`);
             expect(rows.toArray().map(row => row.version_id as string).sort()).toEqual(versionIds([young, ready]));
         }
         expect((await listWorkbooks()).map(row => row.versionId)).toEqual([ready.versionId]);

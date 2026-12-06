@@ -30,10 +30,10 @@ export const CLOUD_WORKBOOKS_TABLE = 'workbooks';
 /// The folders of the published workbooks, a folder names its parent
 export const CLOUD_FOLDERS_TABLE = 'workbook_folders';
 
-/// The text of a UUID as Hyper writes it: lowercase, with dashes
+/// The text of a UUID as the store keeps it: lowercase, with dashes
 const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/// Check the id of a workbook, a version or a folder, a UUID in the text that Hyper gives back
+/// Check the id of a workbook, a version or a folder, a UUID in the text that the store keeps
 export function checkCloudId(id: string, what: string): string {
     if (!UUID_TEXT.test(id)) throw new Error(`Not the id of a ${what}: ${id}`);
     return id;
@@ -72,23 +72,21 @@ export interface CloudMigration {
     tables?: Record<string, CloudColumn[]>;
     /// The columns that the migration adds to the tables of earlier migrations or to the store row, all nullable
     columns?: Record<string, CloudColumn[]>;
-    /// The statements that fill the columns it added, after them. Each is an UPDATE of the rows where a column is still
-    /// null, so it ends the same way when it runs again. `table` names a table of DashQL.
-    fills?: (table: (tableName: string) => string) => string[];
     /// Clients that don't know this migration may no longer write, or no longer read and write.
     /// Without, the migration only adds what older clients don't miss.
     breaks?: 'writers' | 'readers';
 }
 
 const column = (name: string, type: string, nullable = false): CloudColumn => ({ name, type, nullable });
-const KEY = [column('workbook_id', 'uuid'), column('version_id', 'uuid')];
+const KEY = [column('workbook_id', 'text'), column('version_id', 'text')];
 
-/// The tables as the first migration creates them. They never change, a change is a migration of its own.
+/// The tables as the first migration creates them. They never change, a change is a migration of its own. The tables of
+/// Database.com are Iceberg tables, Hyper supports no uuid in them: the ids are text.
 const TABLES_1: Record<string, CloudColumn[]> = {
     workbook_versions: [
         ...KEY, column('format_version', 'integer'), column('name', 'text', true), column('metadata', 'text'),
         column('state', 'text'), column('created_at', 'timestamptz'), column('ready_at', 'timestamptz', true), column('updated_at', 'timestamptz'),
-        column('published_by', 'text', true), column('app_version', 'text', true),
+        column('published_by', 'text', true), column('app_version', 'text', true), column('default_view', 'text', true),
     ],
     workbook_connections: [...KEY, column('position', 'integer'), column('connection_id', 'text'), column('name', 'text', true), column('params', 'text')],
     workbook_scripts: [...KEY, column('position', 'integer'), column('name', 'text'), column('connection_id', 'text'), column('text', 'text')],
@@ -105,34 +103,23 @@ const TABLES_1: Record<string, CloudColumn[]> = {
         ...KEY, column('function_id', 'integer'), column('position', 'integer'), column('param_name', 'text', true), column('param_type', 'text', true),
     ],
     workbook_attachments: [...KEY, column('position', 'integer'), column('name', 'text'), column('table_name', 'text')],
-    workbook_results: [...KEY, column('cache_key', 'text'), column('table_name', 'text')],
+    workbook_results: [
+        ...KEY, column('cache_key', 'text'), column('table_name', 'text'), column('script_name', 'text', true), column('generation', 'text', true),
+    ],
     workbooks: [
-        column('workbook_id', 'uuid'), column('folder_id', 'uuid', true), column('created_at', 'timestamptz'), column('created_by', 'text', true),
+        column('workbook_id', 'text'), column('folder_id', 'text', true), column('created_at', 'timestamptz'), column('created_by', 'text', true),
         column('updated_at', 'timestamptz'), column('deleted_at', 'timestamptz', true),
     ],
     workbook_folders: [
-        column('folder_id', 'uuid'), column('parent_id', 'uuid', true), column('name', 'text'), column('created_at', 'timestamptz'),
+        column('folder_id', 'text'), column('parent_id', 'text', true), column('name', 'text'), column('created_at', 'timestamptz'),
         column('created_by', 'text', true), column('updated_at', 'timestamptz'), column('deleted_at', 'timestamptz', true),
     ],
 };
 
-/// The migrations of the tables of DashQL, in order. Only ever append to them.
+/// The migrations of the tables of DashQL, in order. One migration creates the tables with all their columns: an install
+/// needs no ALTER TABLE, which Database.com doesn't support yet.
 export const CLOUD_MIGRATIONS: readonly CloudMigration[] = [
     { description: 'Create the tables of the published workbooks', tables: TABLES_1 },
-    // A result belongs to its script, the key in its name only tells whether it fits the script (workbook_results.md)
-    { description: 'Name the scripts of the published query results', columns: { workbook_results: [column('script_name', 'text', true)] } },
-    // The view that a published workbook opens in, null for the feed
-    { description: 'Name the default views of the published workbooks', columns: { workbook_versions: [column('default_view', 'text', true)] } },
-    // An import keeps the key and the generation of a result, the keys of the scripts downstream cover the name of its
-    // file (workbook_results.md)
-    { description: 'Name the generations of the published query results', columns: { workbook_results: [column('generation', 'text', true)] } },
-    // A cloud link names the store, whoever opens it checks that the cloud they logged in to holds it (cloud.md, Cloud
-    // Links). The first installer that runs the UPDATE gives the store its id, a second one finds it set.
-    {
-        description: 'Give the store an id that cloud links name',
-        columns: { [CLOUD_STORE_TABLE]: [column('store_id', 'uuid', true)] },
-        fills: table => [`UPDATE ${table(CLOUD_STORE_TABLE)} SET store_id = CAST(${quoteLiteral(crypto.randomUUID())} AS uuid) WHERE store_id IS NULL`],
-    },
 ];
 
 /// The columns of the tables after a number of migrations, by table
@@ -159,9 +146,6 @@ async function runMigration(query: CloudQuery, migration: CloudMigration, option
     for (const [tableName, columns] of Object.entries(migration.columns ?? {})) {
         for (const column of columns) await addColumnIfMissing(query, tableName, column, options);
     }
-    for (const statement of migration.fills?.(tableName => cloudTable(tableName, options)) ?? []) {
-        await query(statement, options.signal);
-    }
 }
 
 /// Add a nullable column to a table of DashQL, unless it has it already
@@ -172,8 +156,7 @@ async function addColumnIfMissing(query: CloudQuery, tableName: string, added: C
     const table = cloudTable(tableName, options);
     const exists = async () => {
         try {
-            // Cast to text, Hyper returns no uuid as Arrow
-            await query(`SELECT CAST(${qualifiedName(added.name)} AS text) FROM ${table} LIMIT 0`, options.signal);
+            await query(`SELECT ${qualifiedName(added.name)} FROM ${table} LIMIT 0`, options.signal);
             return true;
         } catch {
             return false;
@@ -199,6 +182,8 @@ export interface CloudStoreState {
     lockOwner: string | null;
     /// Has the lock expired?
     lockExpired: boolean;
+    /// The id of the store that cloud links name, null without a store row
+    storeId: string | null;
 }
 
 /// The client is too old for the tables of DashQL in the cloud
@@ -232,14 +217,22 @@ export interface CloudStoreView extends CloudStoreState {
 }
 
 /// The store row of a cloud without the tables of DashQL
-const EMPTY_STORE: CloudStoreState = { version: 0, minReader: 0, minWriter: 0, lockOwner: null, lockExpired: true };
+const EMPTY_STORE: CloudStoreState = { version: 0, minReader: 0, minWriter: 0, lockOwner: null, lockExpired: true, storeId: null };
 
-/// Read the store row, null if there is no store table. A statement that fails while the connection answers means that
-/// there is no store table, other failures are thrown.
+/// The columns of the store row before the migrations
+const STORE_COLUMNS: CloudColumn[] = [
+    column('version', 'integer'), column('min_reader', 'integer'), column('min_writer', 'integer'),
+    column('lock_owner', 'text', true), column('lock_expires_at', 'timestamptz', true), column('store_id', 'text'),
+];
+/// How often an installer looks for the row of a store table that another one created, before it inserts the row itself
+const STORE_ROW_POLLS = 10;
+
+/// Read the store row, null if there is no store table or no row in it yet. A statement that fails while the connection
+/// answers means that there is no store table, other failures are thrown.
 async function readStoreState(query: CloudQuery, options: CloudStoreOptions): Promise<CloudStoreState | null> {
     let table: arrow.Table;
     try {
-        table = await query(`SELECT version, min_reader, min_writer, CAST(lock_owner AS text) AS lock_owner, `
+        table = await query(`SELECT version, min_reader, min_writer, lock_owner, store_id, `
             + `COALESCE(lock_expires_at < now(), true) AS lock_expired FROM ${storeTable(options)}`, options.signal);
     } catch (error) {
         try {
@@ -249,6 +242,7 @@ async function readStoreState(query: CloudQuery, options: CloudStoreOptions): Pr
         }
         return null;
     }
+    if (table.numRows === 0) return null;
     if (table.numRows !== 1) {
         throw new Error(`Expected one row in the store of DashQL, found ${table.numRows}`);
     }
@@ -259,22 +253,37 @@ async function readStoreState(query: CloudQuery, options: CloudStoreOptions): Pr
         minWriter: Number(row.min_writer),
         lockOwner: row.lock_owner == null ? null : String(row.lock_owner),
         lockExpired: Boolean(row.lock_expired),
+        storeId: checkCloudId(String(row.store_id), 'store'),
     };
 }
 
-/// Read the store row, created with its one row if there is none. Of two clients that create it at the same time, one
-/// fails to and reads the row of the other.
+/// Read the store row, created if there is none. Database.com doesn't support CREATE TABLE AS, so the table and its row
+/// are two statements: of two clients that create the table at the same time one fails to, and waits for the row of the
+/// other. A table that stays without a row is one of an installer that stopped in between, it gets its row then.
 async function readOrCreateStoreState(query: CloudQuery, options: CloudStoreOptions): Promise<CloudStoreState> {
     const state = await readStoreState(query, options);
     if (state != null) return state;
+    const store = storeTable(options);
     try {
-        await query(`CREATE TABLE ${storeTable(options)} AS SELECT CAST(0 AS integer) AS version, CAST(0 AS integer) AS min_reader, `
-            + `CAST(0 AS integer) AS min_writer, CAST(NULL AS uuid) AS lock_owner, CAST(NULL AS timestamptz) AS lock_expires_at`, options.signal);
+        await query(createTableSQL(store, STORE_COLUMNS), options.signal);
     } catch (error) {
-        const created = await readStoreState(query, options);
-        if (created == null) throw error;
-        return created;
+        // Without a table the statement failed for another reason. A table without the id is one of an earlier dev build,
+        // its tables miss columns and have to be dropped.
+        try {
+            await query(`SELECT store_id FROM ${store} LIMIT 0`, options.signal);
+        } catch {
+            throw error;
+        }
+        for (let poll = 0; poll < STORE_ROW_POLLS; ++poll) {
+            const created = await readStoreState(query, options);
+            if (created != null) return created;
+            await sleep(options.lockPollMs ?? 1000, options.signal);
+        }
     }
+    // The row gives the store its id, whoever opens a cloud link checks that the cloud they logged in to holds that store
+    // (cloud.md, Cloud Links)
+    await query(`INSERT INTO ${store} (version, min_reader, min_writer, store_id) SELECT 0, 0, 0, ${quoteLiteral(crypto.randomUUID())} `
+        + `WHERE NOT EXISTS (SELECT version FROM ${store})`, options.signal);
     const created = await readStoreState(query, options);
     if (created == null) throw new Error('The store of DashQL could not be created');
     return created;
@@ -368,7 +377,7 @@ export interface CloudInstallation {
     canWrite: boolean;
     /// Another installer holds the lock, the installer waits for it
     locked: boolean;
-    /// The id of the store that cloud links name, null before the migration that gives it one
+    /// The id of the store that cloud links name, null without one or if this client may not read the tables
     storeId: string | null;
 }
 
@@ -394,17 +403,8 @@ export async function inspectCloudStore(query: CloudQuery, options: CloudStoreOp
         : version < known ? 'outdated'
         : 'current';
     const locked = store != null && store.lockOwner != null && !store.lockExpired;
-    const storeId = canRead ? await readStoreId(query, Math.min(version, known), options) : null;
+    const storeId = canRead ? store?.storeId ?? null : null;
     return { state, database, store, known, pending, canRead, canWrite, locked, storeId };
-}
-
-/// The id of the store, null while the migrations that ran gave it none
-async function readStoreId(query: CloudQuery, version: number, options: CloudStoreOptions): Promise<string | null> {
-    const columns = cloudColumnsAfter(options.migrations ?? CLOUD_MIGRATIONS, version);
-    if (!columns.get(CLOUD_STORE_TABLE)?.has('store_id')) return null;
-    const table = await query(`SELECT CAST(store_id AS text) AS store_id FROM ${storeTable(options)}`, options.signal);
-    const id = table.numRows === 1 ? table.get(0)?.store_id : null;
-    return id == null ? null : checkCloudId(String(id), 'store');
 }
 
 /// A step of the installer

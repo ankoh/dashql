@@ -60,7 +60,7 @@ beforeEach(async () => {
 });
 
 async function storeRow(): Promise<Record<string, unknown>> {
-    const table = await connections[0].query(`SELECT version, min_reader, min_writer, CAST(lock_owner AS text) AS lock_owner FROM "dashql"."public"."cloud_store"`);
+    const table = await connections[0].query(`SELECT version, min_reader, min_writer, lock_owner FROM "dashql"."public"."cloud_store"`);
     expect(table.numRows).toBe(1);
     return { ...table.get(0)!.toJSON() };
 }
@@ -88,13 +88,16 @@ describe('cloud store schema', () => {
     });
 
     it('installs DashQL in the Hyper Cloud database of Database.com', async () => {
-        // Database.com attaches it as "lakehouse", it doesn't support CREATE SCHEMA
+        // Database.com attaches it as "lakehouse", it supports neither CREATE SCHEMA, CREATE TABLE AS nor ALTER TABLE,
+        // and its tables are Iceberg tables without uuid
         const path = await testDatabasePath(`dashql-cloud-lakehouse-${crypto.randomUUID()}.hyper`);
         await connections[0].execute(`CREATE DATABASE "${path}"`);
         await connections[0].execute(`ATTACH DATABASE "${path}" AS "lakehouse"`);
         try {
             const query: CloudQuery = async (sql, signal) => {
-                if (sql.startsWith('CREATE SCHEMA')) throw new Error('CREATE is not supported for the database containing "lakehouse"."dashql"');
+                if (/^CREATE SCHEMA|^CREATE TABLE \S+ AS /.test(sql)) throw new Error('CREATE is not supported for the database containing "lakehouse"');
+                if (sql.startsWith('ALTER')) throw new Error('table "workbook_results" does not exist');
+                if (/^CREATE TABLE .* uuid\b/.test(sql)) throw new Error("SQL type 'uuid' is not supported for the Iceberg format");
                 return await clients[0](sql, signal);
             };
             const options = { database: 'lakehouse' };
@@ -108,6 +111,67 @@ describe('cloud store schema', () => {
         } finally {
             await connections[0].execute(`DETACH DATABASE "lakehouse"`);
         }
+    });
+
+    it('waits for the store row of an installer that created the table', async () => {
+        let created!: () => void;
+        const tableCreated = new Promise<void>(resolve => { created = resolve; });
+        let finish!: () => void;
+        const finished = new Promise<void>(resolve => { finish = resolve; });
+        let inserted!: () => void;
+        const rowInserted = new Promise<void>(resolve => { inserted = resolve; });
+        const slow: CloudQuery = async (sql, signal) => {
+            if (!sql.startsWith('INSERT INTO "dashql"."public"."cloud_store"')) return await clients[0](sql, signal);
+            created();
+            await finished;
+            const result = await clients[0](sql, signal);
+            inserted();
+            return result;
+        };
+        const first = installCloudStore(slow);
+        await tableCreated;
+        // A table without its row is a cloud without DashQL
+        expect(await inspectCloudStore(clients[1])).toMatchObject({ state: 'missing', store: null });
+        expect((await openCloudStore(clients[1], 'read')).version).toBe(0);
+        // The second installer finds the table without a row, the row comes while it polls
+        let reads = 0;
+        const waiting: CloudQuery = async (sql, signal) => {
+            const result = await clients[1](sql, signal);
+            if (sql.startsWith('SELECT version, min_reader') && ++reads === 3) {
+                finish();
+                await rowInserted;
+            }
+            return result;
+        };
+        const second = installCloudStore(waiting, { lockPollMs: 10 });
+        expect((await first).version).toBe(KNOWN);
+        expect((await second).version).toBe(KNOWN);
+        expect(statements.filter(sql => sql.startsWith('INSERT INTO "dashql"."public"."cloud_store"'))).toHaveLength(1);
+        expect(await storeRow()).toMatchObject({ version: KNOWN, lock_owner: null });
+    });
+
+    it('adds the store row that an installer left out when it stopped', async () => {
+        const stopping: CloudQuery = async (sql, signal) => {
+            if (sql.startsWith('INSERT INTO')) throw new Error('lost connection');
+            return await clients[0](sql, signal);
+        };
+        await expect(installCloudStore(stopping)).rejects.toThrow('lost connection');
+        expect((await installCloudStore(clients[1], { lockPollMs: 1 })).version).toBe(KNOWN);
+        expect(await storeRow()).toMatchObject({ version: KNOWN, lock_owner: null });
+    });
+
+    it('fails right away when the store table can not be created', async () => {
+        const denied: CloudQuery = async (sql, signal) => {
+            if (sql.startsWith('CREATE TABLE')) throw new Error('permission denied');
+            return await clients[0](sql, signal);
+        };
+        // It doesn't wait for a row of another installer
+        await expect(installCloudStore(denied, { lockPollMs: 60_000 })).rejects.toThrow('permission denied');
+    });
+
+    it('declares only columns that Hyper writes to Iceberg tables', () => {
+        const columns = CLOUD_MIGRATIONS.flatMap(migration => [...Object.values(migration.tables ?? {}), ...Object.values(migration.columns ?? {})].flat());
+        expect([...new Set(columns.map(column => column.type))].sort()).toEqual(['boolean', 'integer', 'text', 'timestamptz']);
     });
 
     it('creates every column that the store uses', async () => {
@@ -266,12 +330,21 @@ describe('cloud store schema', () => {
         await installCloudStore(clients[0]);
         const { storeId } = await inspectCloudStore(clients[0]);
         expect(storeId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-        // The migration that runs again, e.g. of another installer, keeps the id
-        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET version = ${KNOWN - 1}`);
+        // An installer that runs again keeps the id
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET version = 0`);
         await installCloudStore(clients[1]);
         expect((await inspectCloudStore(clients[1])).storeId).toBe(storeId);
-        // A client that doesn't know the migration doesn't read the id
-        expect((await inspectCloudStore(clients[0], { migrations: CLOUD_MIGRATIONS.slice(0, KNOWN - 1) })).storeId).toBeNull();
+    });
+
+    it('refuses the store of a dev build whose tables miss columns', async () => {
+        // Its install stopped at the first ALTER TABLE on Database.com, the store row has no id and says version 1
+        await connections[0].execute(`CREATE TABLE "dashql"."public"."cloud_store" (version integer NOT NULL, min_reader integer NOT NULL, `
+            + `min_writer integer NOT NULL, lock_owner text, lock_expires_at timestamptz)`);
+        await connections[0].execute(`INSERT INTO "dashql"."public"."cloud_store" (version, min_reader, min_writer) VALUES (1, 0, 0)`);
+        expect(await inspectCloudStore(clients[0])).toMatchObject({ state: 'missing', store: null });
+        await expect(openCloudStore(clients[0], 'write')).rejects.toMatchObject({ needs: 'install' });
+        // The installer doesn't wait for a row of another one
+        await expect(installCloudStore(clients[0], { lockPollMs: 60_000 })).rejects.toThrow('already exists');
     });
 
     it('reports the steps of the installer', async () => {

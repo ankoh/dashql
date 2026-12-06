@@ -94,7 +94,7 @@ function foldersTable(options: CloudStoreOptions): string {
 const LIVE_PARENT = 'p.deleted_at IS NULL';
 
 /// The select list of a folder `f`, joined with its parent `p` if it shows (parentJoin)
-const FOLDER_COLUMNS = 'CAST(f.folder_id AS text) AS folder_id, CAST(p.folder_id AS text) AS parent_id, f.name, f.created_by, f.created_at, '
+const FOLDER_COLUMNS = 'f.folder_id, p.folder_id AS parent_id, f.name, f.created_by, f.created_at, '
     + 'f.updated_at, f.deleted_at';
 
 /// Join a folder `f` with its parent `p` if that shows
@@ -153,7 +153,7 @@ export async function createCloudFolder(query: CloudQuery, name: string, parentI
     const checked = await checkName(query, name, parentId, null, options);
     const folderId = crypto.randomUUID();
     await query(`INSERT INTO ${foldersTable(options)} (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
-        + `VALUES (${quoteLiteral(folderId)}, ${parentId == null ? 'NULL' : `CAST(${quoteLiteral(parentId)} AS uuid)`}, ${quoteLiteral(checked)}, now(), `
+        + `VALUES (${quoteLiteral(folderId)}, ${parentId == null ? 'NULL' : quoteLiteral(parentId)}, ${quoteLiteral(checked)}, now(), `
         + `${options.createdBy == null ? 'NULL' : quoteLiteral(options.createdBy)}, now(), NULL)`, options.signal);
     const created = await readFolder(query, folderId, options);
     if (created == null) throw new Error(`The folder ${checked} was not created`);
@@ -184,7 +184,7 @@ export async function moveCloudFolder(query: CloudQuery, folderId: string, paren
         }
     }
     await checkName(query, folder.name, parentId, folderId, options);
-    await query(`UPDATE ${foldersTable(options)} SET parent_id = ${parentId == null ? 'NULL' : `CAST(${quoteLiteral(parentId)} AS uuid)`}, `
+    await query(`UPDATE ${foldersTable(options)} SET parent_id = ${parentId == null ? 'NULL' : quoteLiteral(parentId)}, `
         + `updated_at = now() WHERE folder_id = ${quoteLiteral(folderId)}`, options.signal);
 }
 
@@ -196,7 +196,7 @@ export async function deleteCloudFolder(query: CloudQuery, folderId: string, opt
     const folder = await readFolder(query, folderId, options);
     if (folder == null) return;
     const id = quoteLiteral(folderId);
-    const parent = folder.parentId == null ? 'NULL' : `CAST(${quoteLiteral(folder.parentId)} AS uuid)`;
+    const parent = folder.parentId == null ? 'NULL' : quoteLiteral(folder.parentId);
     await query(`UPDATE ${foldersTable(options)} SET parent_id = ${parent}, updated_at = now() WHERE parent_id = ${id}`, options.signal);
     await query(`UPDATE ${workbooksTable(options)} SET folder_id = ${parent}, updated_at = now() WHERE folder_id = ${id}`, options.signal);
     await query(`UPDATE ${foldersTable(options)} SET deleted_at = now(), updated_at = now() WHERE folder_id = ${id} AND deleted_at IS NULL`, options.signal);
@@ -215,7 +215,7 @@ export async function moveCloudWorkbook(query: CloudQuery, workbookId: string, f
         + `EXISTS (SELECT 1 FROM ${workbooksTable(options)} w WHERE w.workbook_id = ${id}) AS has_row`, options.signal);
     const row = table.get(0)!;
     if (!row.ready || row.deleted) throw new Error(`The cloud holds no workbook ${workbookId}`);
-    const folder = folderId == null ? 'NULL' : `CAST(${quoteLiteral(folderId)} AS uuid)`;
+    const folder = folderId == null ? 'NULL' : quoteLiteral(folderId);
     if (row.has_row) {
         await query(`UPDATE ${workbooksTable(options)} SET folder_id = ${folder}, updated_at = now() WHERE workbook_id = ${id}`, options.signal);
     } else {
@@ -256,7 +256,7 @@ function after(sortName: string, id: string, cursor: CloudCursor): string {
 
 /// The columns of an entry, the folders and the workbooks of a listing go into one result
 const ENTRY_COLUMNS = [
-    'kind', 'sort_name', 'id', 'folder_uuid', 'name', 'parent_id', 'created_by', 'created_at', 'updated_at', 'deleted_at',
+    'kind', 'sort_name', 'id', 'name', 'parent_id', 'created_by', 'created_at', 'updated_at', 'deleted_at',
     'version_id', 'version', 'state', 'published_by', 'app_version', 'format_version', 'ready_at', 'folder_id', 'folder_name',
 ] as const;
 
@@ -286,9 +286,9 @@ export async function listCloudEntries(query: CloudQuery, request: CloudListRequ
     // The folders, unless a search lists only workbooks or the cursor is past the folders
     if (needle.length === 0 && cursor?.kind !== 'workbook') {
         const where = ['f.deleted_at IS NULL', folderId == null ? 'p.folder_id IS NULL' : `f.parent_id = ${quoteLiteral(folderId)} AND p.folder_id IS NOT NULL`];
-        if (cursor != null) where.push(after('lower(f.name)', 'CAST(f.folder_id AS text)', cursor));
-        parts.push(`SELECT 0 AS kind, lower(f.name) AS sort_name, CAST(f.folder_id AS text) AS id, f.folder_id AS folder_uuid, f.name, `
-            + `CAST(p.folder_id AS text) AS parent_id, f.created_by, f.created_at, f.updated_at, f.deleted_at, `
+        if (cursor != null) where.push(after('lower(f.name)', 'f.folder_id', cursor));
+        parts.push(`SELECT 0 AS kind, lower(f.name) AS sort_name, f.folder_id AS id, f.name, `
+            + `p.folder_id AS parent_id, f.created_by, f.created_at, f.updated_at, f.deleted_at, `
             + `CAST(NULL AS text) AS version_id, CAST(NULL AS bigint) AS version, CAST(NULL AS text) AS state, CAST(NULL AS text) AS published_by, `
             + `CAST(NULL AS text) AS app_version, CAST(NULL AS integer) AS format_version, CAST(NULL AS timestamptz) AS ready_at, `
             + `CAST(NULL AS text) AS folder_id, CAST(NULL AS text) AS folder_name `
@@ -306,17 +306,17 @@ export async function listCloudEntries(query: CloudQuery, request: CloudListRequ
     } else {
         where.push(folderId == null ? 'e.shown_folder_id IS NULL' : `e.shown_folder_id = ${quoteLiteral(folderId)}`);
     }
-    if (cursor?.kind === 'workbook') where.push(after(sortName, 'CAST(e.workbook_id AS text)', cursor));
-    parts.push(`SELECT 1 AS kind, ${sortName} AS sort_name, CAST(e.workbook_id AS text) AS id, CAST(NULL AS uuid) AS folder_uuid, e.name, `
+    if (cursor?.kind === 'workbook') where.push(after(sortName, 'e.workbook_id', cursor));
+    parts.push(`SELECT 1 AS kind, ${sortName} AS sort_name, e.workbook_id AS id, e.name, `
         + `CAST(NULL AS text) AS parent_id, CAST(NULL AS text) AS created_by, e.created_at, e.updated_at, CAST(NULL AS timestamptz) AS deleted_at, `
-        + `CAST(e.version_id AS text) AS version_id, e.version, e.state, e.published_by, e.app_version, e.format_version, e.ready_at, `
-        + `CAST(e.folder_id AS text) AS folder_id, e.folder_name `
+        + `e.version_id, e.version, e.state, e.published_by, e.app_version, e.format_version, e.ready_at, `
+        + `e.folder_id, e.folder_name `
         + `FROM shown e WHERE ${where.join(' AND ')} ORDER BY sort_name, id LIMIT ${fetched}`);
 
     // The numbers of the folders and the workbooks that a folder of the page shows, counted for the page only
-    const childFolders = `(SELECT count(*) FROM ${folders} c WHERE c.parent_id = u.folder_uuid AND c.deleted_at IS NULL)`;
-    const childWorkbooks = `(SELECT count(*) FROM shown c WHERE c.shown_folder_id = u.folder_uuid)`;
-    const columns = ENTRY_COLUMNS.filter(name => name !== 'folder_uuid').map(name => `u.${name}`).join(', ');
+    const childFolders = `(SELECT count(*) FROM ${folders} c WHERE c.parent_id = u.id AND c.deleted_at IS NULL)`;
+    const childWorkbooks = `(SELECT count(*) FROM shown c WHERE c.shown_folder_id = u.id)`;
+    const columns = ENTRY_COLUMNS.map(name => `u.${name}`).join(', ');
     // The workbooks by their latest versions, with the folders that they show in
     const shown = `SELECT l.*, s.folder_id AS shown_folder_id, s.name AS folder_name FROM (${latestVersionsSQL(options)}) l `
         + `LEFT JOIN ${folders} s ON s.folder_id = l.folder_id AND s.deleted_at IS NULL`;
