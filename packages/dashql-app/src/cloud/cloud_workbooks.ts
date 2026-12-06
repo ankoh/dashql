@@ -433,8 +433,8 @@ export function useCloudWorkbooks(): CloudWorkbooks {
             workbookId, cloudId: options.cloudId, cloudWorkbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId,
             version: String(publishedVersion.version), results: String(published.files),
         }, LOG_CTX);
-        tracker.report({ type: 'step', id: 'refresh' });
-        await cloud.refresh();
+        // The version is there, the publish doesn't wait for the counts of the cloud
+        void cloud.refresh();
         return publishedVersion;
     }, [archiveDatabase, dispatchScripts, logger, workbookResults, readWorkbook, readyCloud, runtime]);
     // The screen of the workbook shows the publish, and opens the version once it is published

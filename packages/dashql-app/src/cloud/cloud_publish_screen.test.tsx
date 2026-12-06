@@ -7,9 +7,9 @@ import { LoggerProvider } from '../host/logger_provider.js';
 import { CloudPublishCard, CloudPublishScreen } from './cloud_publish_screen.js';
 import {
     clearCloudPublish, cloudPublishFailed, cloudPublishReport, cloudPublishStatus, startCloudPublish, trackCloudPublish, useCloudPublishStatus,
-    type CloudPublishReport, type CloudPublishStatus,
+    type CloudPublishStatus,
 } from './cloud_publish_status.js';
-import type { CloudWorkbookVersion } from './cloud_store.js';
+import type { CloudPublishProgress, CloudWorkbookVersion } from './cloud_store.js';
 import type { CloudWorkbooks } from './cloud_workbooks.js';
 
 describe('the screen of a publish', () => {
@@ -30,7 +30,7 @@ describe('the screen of a publish', () => {
     /// A publish that sends the columns of a catalog, the cloud runs an INSERT for 23 seconds already
     function waiting(): CloudPublishStatus {
         const now = Date.now();
-        const reports: [number, CloudPublishReport][] = [
+        const reports: [number, CloudPublishProgress][] = [
             [60_000, { type: 'plan', steps: [{ id: 'check' }, { id: 'connection_catalog_columns', table: 'connection_catalog_columns', rows: 5000 }, { id: 'finish' }] }],
             [60_000, { type: 'step', id: 'check' }],
             [58_000, { type: 'step', id: 'connection_catalog_columns' }],
@@ -43,7 +43,7 @@ describe('the screen of a publish', () => {
     it('tells the rows of every step and the statement that the cloud runs, with how long it runs', async () => {
         await render(waiting());
         expect(find('cloud-publish-screen')!.dataset.phase).toBe('publishing');
-        expect(find('cloud-publish-total')!.textContent).toMatch(/^2 of 5 steps · 1m 0\ds$/);
+        expect(find('cloud-publish-total')!.textContent).toMatch(/^2 of 4 steps · 1m 0\ds$/);
         expect(find('cloud-publish-step-check')!.textContent).toBe('2 s');
         expect(find('cloud-publish-step-connection_catalog_columns')!.textContent).toMatch(/^1,200 of 5,000 rows · 5\d s$/);
         const statement = find('cloud-publish-statement')!.textContent!;

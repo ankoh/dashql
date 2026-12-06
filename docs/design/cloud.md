@@ -301,13 +301,13 @@ count.
 - **The publish screen.** While a workbook is published, a card takes the place of its views
   (`cloud/cloud_publish_screen.tsx`, its state in `cloud/cloud_publish_status.ts`). It has a step for everything that is
   sent: the export, the check of the tables, the rows of the workbook and the version, every workbook table with rows
-  (connections, scripts, the catalogs), every attachment and result by its name, the version that turns ready, the
-  refresh of the cloud. A step tells its rows, sent and total, and its time. Below the steps is the statement that the
-  cloud runs, with its size and how long it runs: there is no timeout, a cloud that doesn't answer shows as such. The
-  store reports all of it (`CloudPublishProgress`), the steps before the first one runs. Cancel stops the statement and
-  removes what was written, as a failed publish does, a step of its own. A failure keeps the statement that failed, and
-  Try Again publishes to the same place. Continue in Background shows the workbook again, the bar of Wobble tells the
-  publish, and Publish to Cloud shows its screen again while it runs.
+  (connections, scripts, the catalogs), every attachment and result by its name, the version that turns ready. A step
+  tells its rows, sent and total, and its time. Below the steps is the statement that the cloud runs, with its size and
+  how long it runs: there is no timeout, a cloud that doesn't answer shows as such. The store reports all of it
+  (`CloudPublishProgress`), the steps before the first one runs. Cancel stops the statement and removes what was
+  written, as a failed publish does, a step of its own. A failure keeps the statement that failed, and Try Again
+  publishes to the same place. Continue in Background shows the workbook again, the bar of Wobble tells the publish, and
+  Publish to Cloud shows its screen again while it runs.
 - **Sharing.** A local workbook has no link of its own, neither its menu in the sidebar nor the bar offer Share as
   URL: it is shared by publishing it, the link belongs to the published workbook.
 - **Deleting.** The menu of a published workbook deletes it from the cloud. Local workbooks linked to it keep their

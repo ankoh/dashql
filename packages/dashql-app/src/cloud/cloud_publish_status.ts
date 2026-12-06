@@ -9,8 +9,7 @@ import type { CloudPublishRequest } from './cloud_workbooks.js';
 // The publishes of the workbooks in this session: the publish screen shows their steps and the statement that the cloud
 // runs, the bar of Wobble tells whether a publish runs and how it ended. See docs/design/cloud.md.
 
-/// A step of a publish: the export, the steps of the cloud store, the refresh of the cloud, and the removal of what a
-/// failed publish wrote
+/// A step of a publish: the export, the steps of the cloud store, and the removal of what a failed publish wrote
 export interface CloudPublishStep {
     id: string;
     label: string;
@@ -56,9 +55,6 @@ export interface CloudPublishStatus {
     /// Were the query results left out, too large to publish?
     resultsLeftOut: boolean;
 }
-
-/// What a publish reports: the steps of the cloud store, and the refresh of the cloud after them as the step `refresh`
-export type CloudPublishReport = CloudPublishProgress;
 
 /// How much of a statement is kept to show it, an INSERT may hold 512 KiB
 const STATEMENT_PREFIX = 400;
@@ -113,7 +109,7 @@ export function startCloudPublish(request: CloudPublishRequest, now: number): Cl
 }
 
 /// Follow a report of a publish
-export function cloudPublishReport(state: CloudPublishStatus, report: CloudPublishReport, now: number): CloudPublishStatus {
+export function cloudPublishReport(state: CloudPublishStatus, report: CloudPublishProgress, now: number): CloudPublishStatus {
     switch (report.type) {
         case 'plan':
             return {
@@ -121,7 +117,6 @@ export function cloudPublishReport(state: CloudPublishStatus, report: CloudPubli
                 steps: [
                     ...state.steps,
                     ...report.steps.map(step => newStep(step.id, stepLabel(step), 'table' in step ? { sent: 0, total: step.rows } : null)),
-                    newStep('refresh', 'Refresh Cloud'),
                 ],
             };
         case 'step':
@@ -215,7 +210,7 @@ function subscribe(listener: () => void): () => void {
 export interface CloudPublishTracker {
     /// Aborted when the user cancels the publish
     signal: AbortSignal;
-    report: (report: CloudPublishReport) => void;
+    report: (report: CloudPublishProgress) => void;
     /// The query results are too large, the publish starts again without them
     withoutResults: () => void;
 }

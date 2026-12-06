@@ -11,15 +11,14 @@ import {
     cloudPublishWithoutResults,
     startCloudPublish,
     trackCloudPublish,
-    type CloudPublishReport,
     type CloudPublishStatus,
     type CloudPublishTracker,
 } from './cloud_publish_status.js';
-import type { CloudWorkbookVersion } from './cloud_store.js';
+import type { CloudPublishProgress, CloudWorkbookVersion } from './cloud_store.js';
 
 const REQUEST = { cloudId: 'cloud', asNew: true };
 const VERSION = { workbookId: 'w', versionId: 'v', version: 4 } as CloudWorkbookVersion;
-const PLAN: CloudPublishReport = {
+const PLAN: CloudPublishProgress = {
     type: 'plan',
     steps: [
         { id: 'check' },
@@ -31,7 +30,7 @@ const PLAN: CloudPublishReport = {
     ],
 };
 
-function follow(state: CloudPublishStatus, reports: CloudPublishReport[], now = 0): CloudPublishStatus {
+function follow(state: CloudPublishStatus, reports: CloudPublishProgress[], now = 0): CloudPublishStatus {
     return reports.reduce((state, report) => cloudPublishReport(state, report, now), state);
 }
 
@@ -46,18 +45,17 @@ describe('Publishing a workbook', () => {
         state = follow(state, [PLAN, { type: 'step', id: 'check' }], 200);
         expect(steps(state)).toEqual([
             'Export Workbook: Succeeded', 'Check Cloud: Running', 'Create Version: None', 'Scripts: None',
-            'Attachment sales.parquet: None', 'Result top.sql: None', 'Finish Version: None', 'Refresh Cloud: None',
+            'Attachment sales.parquet: None', 'Result top.sql: None', 'Finish Version: None',
         ]);
         expect(state.steps[0]).toMatchObject({ startedAt: 100, endedAt: 200 });
         // The rows of a workbook table are known from the start, those of a data table once it was read
-        expect(state.steps.map(step => step.rows?.total ?? null)).toEqual([null, null, null, 3, null, null, null, null]);
+        expect(state.steps.map(step => step.rows?.total ?? null)).toEqual([null, null, null, 3, null, null, null]);
         state = follow(state, [{ type: 'step', id: 'a1' }, { type: 'rows', sent: 0, total: 50 }, { type: 'rows', sent: 20, total: 50 }], 300);
         expect(state.steps.find(step => step.id === 'a1')).toMatchObject({ rows: { sent: 20, total: 50 }, startedAt: 300, endedAt: null });
 
-        state = cloudPublishDone(follow(state, [{ type: 'step', id: 'finish' }, { type: 'step', id: 'refresh' }], 400), VERSION, 500);
+        state = cloudPublishDone(follow(state, [{ type: 'step', id: 'finish' }], 400), VERSION, 500);
         expect(state).toMatchObject({ phase: 'published', version: VERSION, endedAt: 500 });
-        expect(state.steps.find(step => step.id === 'finish')).toMatchObject({ detail: 'Version 4', status: IndicatorStatus.Succeeded });
-        expect(state.steps.find(step => step.id === 'refresh')).toMatchObject({ status: IndicatorStatus.Succeeded, endedAt: 500 });
+        expect(state.steps.find(step => step.id === 'finish')).toMatchObject({ detail: 'Version 4', status: IndicatorStatus.Succeeded, endedAt: 500 });
     });
 
     it('holds the statement that the cloud runs until it answers', () => {
