@@ -254,8 +254,9 @@ count.
   The import asks nothing (`connections: 'preview'`): the embedded Hyper is the one of the app, a connection that the
   app has with the same params is used, one that may consolidate with an existing one uses the first candidate, and
   the others are registered for the preview and removed with it, also after a reload: the connections of a preview
-  that the app manifest doesn't keep and no other workbook uses (`previewConnections`). The bar shows them greyed with
-  a lock, they open nothing; the embedded Hyper is shown as it is.
+  that the app manifest doesn't keep and no other workbook uses (`previewConnections`). The cards of the
+  connections above the scripts are greyed with a lock, also the one of the embedded Hyper, and open nothing until the
+  import.
 - **Running a preview.** The bar of a preview has no Execute All, Import takes its place: a preview shows the
   published results. A run of the runtime on a preview has one special case: only the embedded Hyper counts as
   online. The scripts of the other connections show the published results as stored

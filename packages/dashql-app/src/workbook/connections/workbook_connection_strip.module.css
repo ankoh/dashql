@@ -75,7 +75,7 @@
     flex: none;
 }
 
-/* A connection of a preview that it doesn't run on: the logo is greyed, a lock replaces the health dot */
+/* A connection of a preview: the logo is greyed, a lock replaces the health dot */
 .row[data-locked] .main {
     cursor: default;
 }

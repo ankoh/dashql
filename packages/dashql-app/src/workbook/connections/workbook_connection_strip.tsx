@@ -39,14 +39,14 @@ interface RowsProps {
 /// The connections of a workbook, a small card each: the logo of the connector and the name, the health at the right
 /// like the rows of the connection tree.
 ///
-/// A card opens the settings of its connection, where it connects, nothing connects by itself. A read-only workbook, a preview of a
-/// published workbook, runs only on the embedded Hyper: its other connections are greyed with a lock and open nothing,
-/// the import maps them.
+/// A card opens the settings of its connection, where it connects, nothing connects by itself. The connections of a
+/// read-only workbook, a preview of a published workbook, are greyed with a lock and open nothing until the import, the
+/// embedded Hyper too: nothing runs in a preview.
 export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | null {
     const connectorIcon = useConnectorIcon();
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const labeler = useConnectionLabeler();
-    const readOnly = useWorkbookReadOnly();
+    const locked = useWorkbookReadOnly();
     const [settingsConnectionId, setSettingsConnectionId] = React.useState<string | null>(null);
     const anchorRef = React.useRef<HTMLElement | null>(null);
     if (props.connections.length === 0) return null;
@@ -54,7 +54,6 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
         <ul className={styles.rows} aria-label="Connections of the workbook" data-testid="workbook-connections">
             {props.connections.map(connection => {
                 const health = connection.connectionHealth;
-                const locked = readOnly && !connection.embedded;
                 const name = labeler(connection).text;
                 const status = locked ? 'Locked until the workbook is imported' : CONNECTION_HEALTH_NAMES[health];
                 const openSettings = (event: React.MouseEvent<HTMLElement>) => {

@@ -21,6 +21,16 @@ function trino(connectionId: string, health: ConnectionHealth): ConnectionState 
     } as unknown as ConnectionState;
 }
 
+function embeddedHyper(connectionId: string): ConnectionState {
+    return {
+        connectionId,
+        connectionHealth: ConnectionHealth.ONLINE,
+        connectorType: ConnectorType.HYPER,
+        embedded: true,
+        label: { name: 'Hyper', connector: 'Hyper', detail: 'Wasm', text: 'Hyper Wasm' },
+    } as unknown as ConnectionState;
+}
+
 describe('WorkbookConnectionRows', () => {
     let container: HTMLDivElement;
     let root: Root;
@@ -97,21 +107,24 @@ describe('WorkbookConnectionRows', () => {
         expect(settingsProps).toBeNull();
     });
 
-    it('locks the connections of a read-only workbook, they open nothing', () => {
-        const connections = [trino('warehouse', ConnectionHealth.NOT_STARTED)];
+    it('locks every connection of a read-only workbook, also the embedded Hyper, they open nothing', () => {
+        const connections = [trino('warehouse', ConnectionHealth.NOT_STARTED), embeddedHyper('hyper')];
         const onOpenOverview = vi.fn();
         act(() => root.render(
             <WorkbookReadOnlyContext.Provider value>
                 <WorkbookConnectionRows connections={connections} attention onOpenOverview={onOpenOverview} dependencies={dependencies} />
             </WorkbookReadOnlyContext.Provider>,
         ));
-        const row = rows()[0];
-        expect(row.hasAttribute('data-locked')).toBe(true);
-        expect(row.hasAttribute('data-attention')).toBe(false);
-        expect(mainButton(row).getAttribute('aria-label')).toBe('Trino Http: Locked until the workbook is imported');
-        expect(row.querySelector('[data-testid="workbook-connection-overview"]')).toBeNull();
-        act(() => mainButton(row).click());
-        expect(settingsProps).toBeNull();
+        expect(rows().map(row => mainButton(row).getAttribute('aria-label'))).toEqual([
+            'Trino Http: Locked until the workbook is imported', 'Hyper Wasm: Locked until the workbook is imported',
+        ]);
+        for (const row of rows()) {
+            expect(row.hasAttribute('data-locked')).toBe(true);
+            expect(row.hasAttribute('data-attention')).toBe(false);
+            expect(row.querySelector('[data-testid="workbook-connection-overview"]')).toBeNull();
+            act(() => mainButton(row).click());
+            expect(settingsProps).toBeNull();
+        }
     });
 
     it('draws attention to the connections that are not connected', () => {
