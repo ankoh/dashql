@@ -69,7 +69,11 @@ All clouds are equal: none is a default, and none is disabled.
   of tables. The token of a Hyper link lives only in its tab, and Salesforce Data Cloud and Trino don't write.
 - **The database.** The cloud store keeps its tables in the database that the sessions of a cloud connection attach
   for DashQL (`cloudDatabase` of the connection view, `cloud_database` of `connections/label.rs`): a Hyper server and the local cloud attach it as `dashql`, Database.com attaches the
-  Hyper Cloud database of its settings as `lakehouse`. The store names the tables `"<database>"."dashql"."<table>"`.
+  Hyper Cloud database of its settings as `lakehouse`. The store names the tables `"<database>"."public"."<table>"`.
+- **The schema.** The tables are in the schema `public` of the database, next to the tables of others. Database.com
+  doesn't support `CREATE SCHEMA` yet, so there is no schema of DashQL in any cloud. Earlier versions, v0.0.19 and
+  dev builds of v0.0.20, kept the tables in a schema `dashql`: such a cloud counts as not installed, the old
+  tables stay and nothing reads them.
 - **Qualified names.** Hyper resolves no unqualified name in a session that attaches several databases, not even a
   read, and no search path helps: `CREATE TABLE t` fails with "create statement could not resolve the schema". The
   store names every table with its database, so it works in a session that attaches more than the cloud database.
@@ -84,8 +88,8 @@ All clouds are equal: none is a default, and none is disabled.
   (`embedded_cloud_databases`, `cloudDatabases` of the connection view), the embedded Hyper of the app ignores its other attached databases, and
   workbooks that name the embedded Hyper never take the local cloud for it. The setup page offers a new Local Cloud
   while there is none,
-  connects it without a click, and the reset of the installer drops its tables (`dropCloudStore`) to try the installer
-  again.
+  connects it without a click, and the reset of the installer drops the tables of DashQL, not the others
+  (`dropCloudStore`), to try the installer again.
 - **Reloads keep changes.** The embedded Hyper writes an attached database to its file only when a session detaches
   it, and a reload ends the worker without that. So the app starts Hyper with `experimental_redo_log`
   (`HYPERDB_WASM_ENGINE_SETTINGS`): Hyper logs every commit to `<file>.dblog` and replays it on the next attach, the log
@@ -107,12 +111,12 @@ missing stay on the embedded Hyper: a workbook whose connection is gone, attachm
 
 ## Published Workbooks
 
-DashQL keeps its state in a database of its own in every cloud connection, `dashql`, all of it in the schema `dashql`
-(`cloud/cloud_store.ts`):
+DashQL keeps its state in one database of every cloud connection, `dashql` or `lakehouse` on Database.com, all of it in
+the schema `public` (`cloud/cloud_store.ts`):
 
 ```
 dashql                                      the database of DashQL
-└── dashql                                  the schema of DashQL
+└── public                                  the schema of the tables
     ├── cloud_store                         one row: the version of the tables, the oldest clients, the lock, its id
     ├── workbook_folders                    one row per folder, with its parent
     ├── workbooks                           one row per published workbook: its folder, whether it was deleted
@@ -130,7 +134,7 @@ dashql                                      the database of DashQL
 ```
 
 The rows of a version are keyed by `(workbook_id, version_id)`, both of the type `uuid`, the key that the workbook tables
-start with. The merged tables have exactly the columns of the workbook tables. `dashql.workbook_versions` is the versions
+start with. The merged tables have exactly the columns of the workbook tables. `public.workbook_versions` is the versions
 table of the workbook tables with the columns of the store after its columns, a list that only grows by publishing:
 
 | Column | Type | |
@@ -179,8 +183,8 @@ table of the workbook tables with the columns of the store after its columns, a 
   table, and check that the table still exists before its version turns ready.
 - **Only data tables are dropped.** The store drops a table only if its name has the form `workbook_attachment_<32 hex>`
   or `workbook_result_<32 hex>`, whatever a row says.
-- **Statements.** The store needs `CREATE SCHEMA`, `CREATE TABLE`, `CREATE TABLE ... AS SELECT`, `ALTER TABLE ... ADD
-  COLUMN`, `INSERT`, `UPDATE`, `DELETE`, `SELECT` and `DROP TABLE`, one statement at a time and no transactions. It runs
+- **Statements.** The store needs `CREATE TABLE`, `CREATE TABLE ... AS SELECT`, `ALTER TABLE ... ADD COLUMN`,
+  `INSERT`, `UPDATE`, `DELETE`, `SELECT` and `DROP TABLE`, one statement at a time and no transactions. It runs
   them through a function that takes SQL and returns Arrow (`CloudQuery`).
 - **Inserts.** Rows travel as `INSERT INTO t (...) SELECT CAST(v.c0 AS <type>), ... FROM (VALUES ('...', ...), ...)`:
   every value as the string literal of its text, cast once per column. The attachment and result tables are Parquet
@@ -506,7 +510,7 @@ finds one of five states:
 - **Compact.** The installer is one line, an indicator, a few words of what it found and its actions: Check Again,
   Install or Update, and for the local cloud Reset. The steps follow as one line each.
 - **Steps.** Installing and updating are one action (`installCloudStore`). The installer lists its steps, creating the
-  schema and the store row if there is none and every missing migration, its tooltip names the tables and columns it
+  store row if there is none and every missing migration, its tooltip names the tables and columns it
   adds and whom it breaks. It marks every step as it starts and ends (`onProgress`) and looks at the tables again when it is done.
 - **Failures.** The step that failed shows the error of the statement, e.g. a login without the rights to create
   tables, and the installer offers to try again. The steps that ran stay counted in the store row, a second run starts
@@ -522,8 +526,8 @@ finds one of five states:
 - **Reaching the database.** A Hyper server attaches databases per connection (`attachedDatabases` of the connection
   params), so the cloud connection needs `dashql` attached, and the database has to exist before it is attached; the
   installer says so when it can't reach it. Database.com is Hyper, so the statements of the store behave there as in the
-  tests against the embedded Hyper, in the Hyper Cloud database that its settings name. Whether a login may create the
-  schema `dashql` there is a matter of the org and untested.
+  tests against the embedded Hyper, in the Hyper Cloud database that its settings name. Whether a login may create
+  tables in its schema `public` is a matter of the org and untested.
 - **The cost of a listing.** A page reaches the client as one page, but the cloud computes the latest version of every
   workbook for it, a window over all ready versions. With very many versions a table of the latest versions, kept by
   the publish, would make a page cost what it shows.

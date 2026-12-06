@@ -1,4 +1,5 @@
 import type * as arrow from 'apache-arrow';
+import type * as core from '@akohn/dashql';
 
 import { createTableSQL, qualifiedName, type CloudColumn } from './cloud_sql.js';
 import { quoteLiteral } from '@akohn/dashql/platform/utils/sql_quote';
@@ -16,8 +17,9 @@ import { VERSIONS_TABLE } from '@akohn/dashql/platform/storage/workbook_tables';
 
 /// The database of DashQL in the cloud connection
 export const CLOUD_DATABASE = 'dashql';
-/// The schema of the tables of DashQL
-export const CLOUD_SCHEMA = 'dashql';
+/// The schema of the tables of DashQL, the one that every database has: Database.com doesn't support CREATE SCHEMA.
+/// It may hold tables of others.
+const CLOUD_SCHEMA = 'public';
 /// The store row: the version of the tables, the oldest clients that may use them, the lock of a migration
 export const CLOUD_STORE_TABLE = 'cloud_store';
 /// The versions of the published workbooks, one row per version: the versions table of the workbook tables with the
@@ -265,7 +267,6 @@ async function readStoreState(query: CloudQuery, options: CloudStoreOptions): Pr
 async function readOrCreateStoreState(query: CloudQuery, options: CloudStoreOptions): Promise<CloudStoreState> {
     const state = await readStoreState(query, options);
     if (state != null) return state;
-    await query(`CREATE SCHEMA IF NOT EXISTS ${qualifiedName(options.database ?? CLOUD_DATABASE, CLOUD_SCHEMA)}`, options.signal);
     try {
         await query(`CREATE TABLE ${storeTable(options)} AS SELECT CAST(0 AS integer) AS version, CAST(0 AS integer) AS min_reader, `
             + `CAST(0 AS integer) AS min_writer, CAST(NULL AS uuid) AS lock_owner, CAST(NULL AS timestamptz) AS lock_expires_at`, options.signal);
@@ -314,9 +315,20 @@ export async function openCloudStore(query: CloudQuery, access: 'read' | 'write'
     return { ...(state ?? EMPTY_STORE), columns: cloudColumnsAfter(migrations, Math.min(state?.version ?? 0, known)) };
 }
 
-/// Drop the tables of DashQL with the published workbooks. Only the local cloud offers it, to try the installer again.
-export async function dropCloudStore(query: CloudQuery, options: CloudStoreOptions = {}): Promise<void> {
-    await query(`DROP SCHEMA IF EXISTS ${qualifiedName(options.database ?? CLOUD_DATABASE, CLOUD_SCHEMA)} CASCADE`, options.signal);
+/// Drop the tables of DashQL with the published workbooks, the other tables of the schema stay. Only the local cloud
+/// offers it, to try the installer again. The store row goes last, a drop that stopped halfway can run again.
+export async function dropCloudStore(instance: core.DashQL, query: CloudQuery, options: CloudStoreOptions = {}): Promise<void> {
+    const database = options.database ?? CLOUD_DATABASE;
+    const migrations = options.migrations ?? CLOUD_MIGRATIONS;
+    const declared = new Set(cloudColumnsAfter(migrations, migrations.length).keys());
+    declared.delete(CLOUD_STORE_TABLE);
+    const existing = await query(`SELECT CAST(c.relname AS text) AS table_name FROM ${qualifiedName(database, 'pg_catalog', 'pg_class')} c `
+        + `JOIN ${qualifiedName(database, 'pg_catalog', 'pg_namespace')} n ON c.relnamespace = n.oid `
+        + `WHERE n.nspname = ${quoteLiteral(CLOUD_SCHEMA)}`, options.signal);
+    const dropped = [...existing].map(row => String(row.table_name)).filter(name => declared.has(name) || instance.isDataTableName(name));
+    for (const tableName of [...dropped, CLOUD_STORE_TABLE]) {
+        await query(`DROP TABLE IF EXISTS ${cloudTable(tableName, options)}`, options.signal);
+    }
 }
 
 /// What the installer finds in the cloud connection
@@ -397,7 +409,7 @@ async function readStoreId(query: CloudQuery, version: number, options: CloudSto
 
 /// A step of the installer
 export type CloudInstallProgress =
-    /// Creating the schema and the store row
+    /// Creating the store row
     | { type: 'store' }
     /// Waiting for the installer of another client
     | { type: 'waiting' }
@@ -410,9 +422,9 @@ export interface CloudInstallOptions extends CloudStoreOptions {
     onProgress?: (progress: CloudInstallProgress) => void;
 }
 
-/// Install DashQL in the cloud connection or update its tables: create the schema and the store row if there are none
-/// and run the migrations that this client knows and the tables miss. Installers of several clients may run at the
-/// same time, one of them takes the lock and the others wait for it.
+/// Install DashQL in the cloud connection or update its tables: create the store row if there is none and run
+/// the migrations that this client knows and the tables miss. Installers of several clients may run at the same time,
+/// one of them takes the lock and the others wait for it.
 export async function installCloudStore(query: CloudQuery, options: CloudInstallOptions = {}): Promise<CloudStoreView> {
     const migrations = options.migrations ?? CLOUD_MIGRATIONS;
     const known = migrations.length;

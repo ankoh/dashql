@@ -17,6 +17,7 @@ declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
 describe('local cloud', () => {
     it('keeps the published workbooks for the next window', async () => {
+        const dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED });
         const { client, shared } = await getTestHyperDBClient();
         const attachedDatabases = [{ path: await testDatabasePath(`dashql-local-cloud-${crypto.randomUUID()}.hyper`), alias: 'dashql' }];
         const open = async () => await HyperDB.create(new HyperDBEngine(client), {
@@ -44,10 +45,16 @@ describe('local cloud', () => {
             expect((await inspectCloudStore(queryAgain)).state).toBe('current');
             expect((await listCloudEntries(queryAgain, { folderId: null })).entries.map(entry => entry.kind === 'folder' ? entry.folder.name : null)).toEqual(['Reports']);
 
-            // A reset drops the tables, the installer starts over
-            await dropCloudStore(queryAgain);
+            // A reset drops the tables of DashQL with the data tables and keeps the others, the installer starts over
+            const dataTable = dql.newDataTableName('workbook_result_');
+            await again.execute(`CREATE TABLE "dashql"."public"."${dataTable}" (x integer)`);
+            await dropCloudStore(dql, queryAgain);
             expect((await inspectCloudStore(queryAgain)).state).toBe('missing');
+            const left = await again.query(`SELECT CAST(c.relname AS text) AS name FROM "dashql"."pg_catalog"."pg_class" c `
+                + `JOIN "dashql"."pg_catalog"."pg_namespace" n ON c.relnamespace = n.oid WHERE n.nspname = 'public'`);
+            expect([...left].map(row => row.name)).toEqual(['scratch']);
             await installCloudStore(queryAgain);
+            expect((await listCloudEntries(queryAgain, { folderId: null })).entries).toEqual([]);
             await again.close();
 
             // Deleting the local cloud drops its database once its session is closed, a new session starts empty

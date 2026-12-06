@@ -253,7 +253,7 @@ the internals tab, which shows the events of a file.
 The fourth migration of the cloud store (`CLOUD_MIGRATIONS` of `cloud/cloud_store_schema.ts`) adds one table:
 
 ```
-dashql.dashql.telemetry_events
+dashql.public.telemetry_events
 ```
 
 | Column | Type | |

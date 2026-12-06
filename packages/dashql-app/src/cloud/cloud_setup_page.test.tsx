@@ -21,6 +21,7 @@ import type { HyperDB, HyperDBConnection } from '@akohn/dashql/platform/hyperdb/
 import { StorageProvider } from '../storage/storage_provider.js';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { createTestHyperDB, testDatabasePath } from '../tests/hyperdb_test_client.js';
+import { clearCloudDatabase } from '../tests/cloud_test_tables.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import * as core from '@akohn/dashql';
 import type { Runtime } from '@akohn/dashql/runtime';
@@ -128,7 +129,7 @@ describe('cloud setup page', () => {
 
     beforeEach(async () => {
         await statements;
-        await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
+        await clearCloudDatabase(connection);
         root = createTestRoot();
         config = null;
         clouds = null;
@@ -243,7 +244,7 @@ describe('cloud setup page', () => {
         await deleteCloudFolder(query, kept.folderId);
         await deleteCloudFolder(query, old.folderId);
         // Deleted more than 30 days ago
-        await connection.execute(`UPDATE "${CLOUD_DATABASE}"."dashql"."workbook_folders" SET deleted_at = now() - INTERVAL '31 days' WHERE folder_id = '${old.folderId}'`);
+        await connection.execute(`UPDATE "${CLOUD_DATABASE}"."public"."workbook_folders" SET deleted_at = now() - INTERVAL '31 days' WHERE folder_id = '${old.folderId}'`);
         await prepare([hyperCloud('server', ConnectionHealth.ONLINE)]);
         await root.render(tree(<Page initial="server" startup={false} onDone={() => {}} />));
         await vi.waitFor(() => expect(installerState()).toBe('current'));
@@ -253,7 +254,7 @@ describe('cloud setup page', () => {
         await act(async () => button('cloud-cleanup-run')!.click());
         await vi.waitFor(() => expect(summary()).toBe('Removed 1 folder'));
         // After the statements of the page, the session runs one at a time
-        const [, read] = execute('server', { query: `SELECT CAST(folder_id AS text) AS folder_id FROM "${CLOUD_DATABASE}"."dashql"."workbook_folders"` } as never);
+        const [, read] = execute('server', { query: `SELECT CAST(folder_id AS text) AS folder_id FROM "${CLOUD_DATABASE}"."public"."workbook_folders"` } as never);
         const folders = (await read)!;
         expect([...folders].map(row => String(row.folder_id))).toEqual([kept.folderId]);
         await act(async () => button('cloud-cleanup-run')!.click());
@@ -289,8 +290,8 @@ describe('cloud setup page', () => {
         await act(async () => button('cloud-installer-run')!.click());
         await vi.waitFor(() => expect(installerState()).toBe('current'));
         await statements;
-        expect(Number((await localCloud.query(`SELECT version FROM "dashql"."dashql"."cloud_store"`)).get(0)!.version)).toBe(CLOUD_MIGRATIONS.length);
-        await localCloud.execute(`DROP SCHEMA "dashql"."dashql" CASCADE`);
+        expect(Number((await localCloud.query(`SELECT version FROM "dashql"."public"."cloud_store"`)).get(0)!.version)).toBe(CLOUD_MIGRATIONS.length);
+        await clearCloudDatabase(localCloud);
     });
 
     it('shows when the app asks for it', async () => {
@@ -348,7 +349,7 @@ describe('cloud setup page', () => {
         async function installServer(): Promise<string> {
             const query = async (sql: string, signal?: AbortSignal) => await connection.query(sql, signal);
             await installCloudStore(query);
-            return String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."dashql"."cloud_store"`)).get(0)!.store_id);
+            return String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."public"."cloud_store"`)).get(0)!.store_id);
         }
         function Gate(props: { link: CloudLinkLocation }) {
             return useCloudSetupGate(true, props.link, { ...dependencies, useOpenCloudWorkbook: () => open }) ?? <div data-testid="workbench" />;
@@ -396,14 +397,14 @@ describe('cloud setup page', () => {
         it('opens a workbook of the local cloud in the browser of the local cloud', async () => {
             const query = async (sql: string, signal?: AbortSignal) => await localCloud.query(sql, signal);
             await installCloudStore(query);
-            const storeId = String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."dashql"."cloud_store"`)).get(0)!.store_id);
+            const storeId = String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."public"."cloud_store"`)).get(0)!.store_id);
             await prepare([hyperCloud('trial', ConnectionHealth.NOT_STARTED, true)]);
             await root.render(tree(<Gate link={linkTo(storeId, { connection: dashql.localCloudParams<Record<string, unknown>>() })} />));
             // The local cloud logs in without asking
             await vi.waitFor(() => expect(open).toHaveBeenCalled());
             expect(open).toHaveBeenCalledExactlyOnceWith('trial', WORKBOOK_ID, expect.objectContaining({ preview: true }));
             await statements;
-            await localCloud.execute(`DROP SCHEMA "dashql"."dashql" CASCADE`);
+            await clearCloudDatabase(localCloud);
         });
 
         it('opens the version of a path in the app on the cloud that holds its store', async () => {

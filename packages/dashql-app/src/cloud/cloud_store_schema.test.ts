@@ -3,6 +3,7 @@ import * as core from '@akohn/dashql';
 
 import type { HyperDB, HyperDBConnection } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import { createTestHyperDB, testDatabasePath } from '../tests/hyperdb_test_client.js';
+import { clearCloudDatabase } from '../tests/cloud_test_tables.js';
 import { cloudColumnsUsed } from './cloud_store.js';
 import {
     CLOUD_DATABASE,
@@ -55,11 +56,11 @@ beforeEach(async () => {
         statements.push(sql);
         return await connection.query(sql, signal);
     });
-    await connections[0].execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
+    await clearCloudDatabase(connections[0]);
 });
 
 async function storeRow(): Promise<Record<string, unknown>> {
-    const table = await connections[0].query(`SELECT version, min_reader, min_writer, CAST(lock_owner AS text) AS lock_owner FROM "dashql"."dashql"."cloud_store"`);
+    const table = await connections[0].query(`SELECT version, min_reader, min_writer, CAST(lock_owner AS text) AS lock_owner FROM "dashql"."public"."cloud_store"`);
     expect(table.numRows).toBe(1);
     return { ...table.get(0)!.toJSON() };
 }
@@ -86,11 +87,34 @@ describe('cloud store schema', () => {
         expect(statements.every(sql => sql.startsWith('SELECT'))).toBe(true);
     });
 
+    it('installs DashQL in the Hyper Cloud database of Database.com', async () => {
+        // Database.com attaches it as "lakehouse", it doesn't support CREATE SCHEMA
+        const path = await testDatabasePath(`dashql-cloud-lakehouse-${crypto.randomUUID()}.hyper`);
+        await connections[0].execute(`CREATE DATABASE "${path}"`);
+        await connections[0].execute(`ATTACH DATABASE "${path}" AS "lakehouse"`);
+        try {
+            const query: CloudQuery = async (sql, signal) => {
+                if (sql.startsWith('CREATE SCHEMA')) throw new Error('CREATE is not supported for the database containing "lakehouse"."dashql"');
+                return await clients[0](sql, signal);
+            };
+            const options = { database: 'lakehouse' };
+            expect(await inspectCloudStore(query, options)).toMatchObject({ state: 'missing' });
+            await installCloudStore(query, options);
+            expect(await inspectCloudStore(query, options)).toMatchObject({ state: 'current' });
+            expect((await openCloudStore(query, 'write', options)).version).toBe(KNOWN);
+            const store = await connections[0].query(`SELECT version FROM "lakehouse"."public"."cloud_store"`);
+            expect(Number(store.get(0)!.version)).toBe(KNOWN);
+            await connections[0].query(`SELECT name FROM "lakehouse"."public"."workbook_versions" LIMIT 0`);
+        } finally {
+            await connections[0].execute(`DETACH DATABASE "lakehouse"`);
+        }
+    });
+
     it('creates every column that the store uses', async () => {
         const state = await installCloudStore(clients[0]);
         for (const [tableName, columns] of Object.entries(cloudColumnsUsed(dql))) {
             expect([...state.columns.get(tableName)!]).toEqual(expect.arrayContaining(columns));
-            await connections[0].query(`SELECT ${columns.map(name => `CAST("${name}" AS text)`).join(', ')} FROM "dashql"."dashql"."${tableName}" LIMIT 0`);
+            await connections[0].query(`SELECT ${columns.map(name => `CAST("${name}" AS text)`).join(', ')} FROM "dashql"."public"."${tableName}" LIMIT 0`);
         }
     });
 
@@ -121,7 +145,7 @@ describe('cloud store schema', () => {
 
     it('gives up waiting for the lock of another installer', async () => {
         await installCloudStore(clients[0]);
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
         await expect(installCloudStore(clients[0], { migrations: [...CLOUD_MIGRATIONS, adding('a')], lockWaitMs: 50, lockPollMs: 10 }))
             .rejects.toThrow('Another client is installing');
         expect(additions('a')).toBe(0);
@@ -130,7 +154,7 @@ describe('cloud store schema', () => {
 
     it('takes over a lock that expired', async () => {
         await installCloudStore(clients[0]);
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = '00000000-0000-4000-8000-000000000001', lock_expires_at = now() - INTERVAL '1 minute'`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = '00000000-0000-4000-8000-000000000001', lock_expires_at = now() - INTERVAL '1 minute'`);
         expect((await installCloudStore(clients[0], { migrations: [...CLOUD_MIGRATIONS, adding('a')] })).version).toBe(KNOWN + 1);
         expect(additions('a')).toBe(1);
         expect((await storeRow()).lock_owner).toBeNull();
@@ -151,7 +175,7 @@ describe('cloud store schema', () => {
 
     it('runs a migration again that stopped halfway', async () => {
         await installCloudStore(clients[0]);
-        await connections[0].execute(`ALTER TABLE "dashql"."dashql"."workbook_scripts" ADD COLUMN "a" text`);
+        await connections[0].execute(`ALTER TABLE "dashql"."public"."workbook_scripts" ADD COLUMN "a" text`);
         const migrations = [...CLOUD_MIGRATIONS, { description: 'Add a and b', columns: { workbook_scripts: adding('a').columns!.workbook_scripts.concat(adding('b').columns!.workbook_scripts) } }];
         expect((await installCloudStore(clients[0], { migrations })).version).toBe(KNOWN + 1);
         expect(additions('a')).toBe(0);
@@ -180,12 +204,12 @@ describe('cloud store schema', () => {
         const state = await openCloudStore(clients[0], 'read');
         expect(state).toMatchObject({ version: 0, columns: new Map() });
         expect(statements.every(sql => sql.startsWith('SELECT'))).toBe(true);
-        await expect(connections[0].query(`SELECT count(*) FROM "dashql"."dashql"."cloud_store"`)).rejects.toThrow();
+        await expect(connections[0].query(`SELECT count(*) FROM "dashql"."public"."cloud_store"`)).rejects.toThrow();
     });
 
     it('lets readers read the columns that exist instead of migrating or waiting', async () => {
         await installCloudStore(clients[0]);
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
         statements = [];
         const state = await openCloudStore(clients[1], 'read', { migrations: [...CLOUD_MIGRATIONS, adding('a')], lockWaitMs: 0 });
         expect(state.version).toBe(CLOUD_MIGRATIONS.length);
@@ -211,7 +235,7 @@ describe('cloud store schema', () => {
         expect(error.needs).toBe('update');
         expect(statements.every(sql => sql.startsWith('SELECT'))).toBe(true);
         // A store row whose first migration never ran still needs the installer
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET version = 0`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET version = 0`);
         await expect(openCloudStore(clients[0], 'write')).rejects.toMatchObject({ needs: 'install' });
     });
 
@@ -229,9 +253,9 @@ describe('cloud store schema', () => {
         expect(outdated).toMatchObject({ state: 'outdated', store: { version: CLOUD_MIGRATIONS.length } });
         expect(outdated.pending.map(pending => [pending.version, pending.migration.description])).toEqual([[KNOWN + 1, 'Add a'], [KNOWN + 2, 'Add b']]);
 
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
         expect(await inspectCloudStore(clients[0], { migrations })).toMatchObject({ state: 'outdated', locked: true });
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = NULL, lock_expires_at = NULL`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = NULL, lock_expires_at = NULL`);
 
         await installCloudStore(clients[0], { migrations });
         expect(await inspectCloudStore(clients[1])).toMatchObject({ state: 'newer', canRead: true, canWrite: false });
@@ -243,7 +267,7 @@ describe('cloud store schema', () => {
         const { storeId } = await inspectCloudStore(clients[0]);
         expect(storeId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
         // The migration that runs again, e.g. of another installer, keeps the id
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET version = ${KNOWN - 1}`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET version = ${KNOWN - 1}`);
         await installCloudStore(clients[1]);
         expect((await inspectCloudStore(clients[1])).storeId).toBe(storeId);
         // A client that doesn't know the migration doesn't read the id
@@ -264,12 +288,12 @@ describe('cloud store schema', () => {
 
     it('lets the installer of a client wait for the installer of another', async () => {
         await installCloudStore(clients[0]);
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = '7c9e6679-7425-40de-944b-e07fc1f90ae7', lock_expires_at = now() + INTERVAL '1 hour'`);
         const progress: CloudInstallProgress[] = [];
         const waiting = installCloudStore(clients[1], { migrations: [...CLOUD_MIGRATIONS, adding('a')], lockPollMs: 10, onProgress: step => progress.push(step) });
         // The installer reads the store before it waits, on a loaded machine that takes longer than a few polls
         await vi.waitFor(() => expect(progress).toEqual([{ type: 'waiting' }]));
-        await connections[0].execute(`UPDATE "dashql"."dashql"."cloud_store" SET lock_owner = NULL, lock_expires_at = NULL`);
+        await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = NULL, lock_expires_at = NULL`);
         expect((await waiting).version).toBe(KNOWN + 1);
         expect(progress).toEqual([{ type: 'waiting' }, { type: 'migrating', version: KNOWN + 1 }, { type: 'migrated', version: KNOWN + 1 }]);
     });

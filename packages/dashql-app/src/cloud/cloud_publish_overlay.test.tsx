@@ -21,6 +21,7 @@ import type { HyperDB, HyperDBConnection } from '@akohn/dashql/platform/hyperdb/
 import { StorageProvider } from '../storage/storage_provider.js';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { createTestHyperDB, testDatabasePath } from '../tests/hyperdb_test_client.js';
+import { clearCloudDatabase } from '../tests/cloud_test_tables.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useRuntime } from '@akohn/dashql-react/hooks';
@@ -115,7 +116,7 @@ describe('CloudPublishPanel', () => {
 
     beforeEach(async () => {
         await statements;
-        await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
+        await clearCloudDatabase(connection);
         root = createTestRoot();
         config = null;
         requests.length = 0;

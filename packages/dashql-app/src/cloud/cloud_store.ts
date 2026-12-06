@@ -35,7 +35,7 @@ import {
 // A workbook has a row in the workbooks table with its folder, which is written before its first version. Deleting a
 // workbook only marks that row, the workbook and its versions are hidden then, and a cleanup removes them later.
 //
-// All tables live in the schema of DashQL. The workbook tables of a `.dashql` file are tables of the cloud with the same
+// All tables live in the schema `public`. The workbook tables of a `.dashql` file are tables of the cloud with the same
 // names and columns, merged across the versions of all workbooks and keyed by workbook and version like in the file. The
 // versions table grows by one row per version of a published workbook and adds the columns of the store. Every
 // attachment and every result is a table of its own, named by a row of the attachments or results table. A version row

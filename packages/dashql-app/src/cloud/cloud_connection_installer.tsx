@@ -7,6 +7,7 @@ import type { ConnectionState } from '@akohn/dashql/platform/connections/connect
 import { CloudInstaller } from './cloud_installer.js';
 import { cloudDatabaseOf, useCloudQuery } from './cloud_query.js';
 import { useCloudState } from './cloud_state.js';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import { dropCloudStore, type CloudInstallation } from './cloud_store_schema.js';
 
 // The installer of DashQL in a cloud. The local cloud also drops its tables to try the installer again.
@@ -22,6 +23,7 @@ export function CloudConnectionInstaller(props: CloudConnectionInstallerProps): 
     const { cloud, onInspected } = props;
     const cloudState = useCloudState(cloud.connectionId);
     const query = useCloudQuery(cloud.connectionId)!;
+    const runtime = useRuntime();
     const database = cloudDatabaseOf(cloud);
     const options = React.useMemo(() => ({ database }), [database]);
     const local = cloud.localCloud;
@@ -52,7 +54,7 @@ export function CloudConnectionInstaller(props: CloudConnectionInstallerProps): 
     const resetLocalCloud = () => run(async () => {
         if (!window.confirm('Reset the local cloud? It drops the tables of DashQL in this browser with the published workbooks.')) return;
         try {
-            await dropCloudStore(query, options);
+            await dropCloudStore(runtime.core, query, options);
         } finally {
             setResets(count => count + 1);
             void refresh?.();

@@ -4,7 +4,7 @@ import * as core from '@akohn/dashql';
 import type { HyperDB, HyperDBConnection } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import { TEST_CONNECTION_ID, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { VERSIONS_TABLE, type WorkbookTables } from '@akohn/dashql/platform/storage/workbook_tables';
-import { testWorkbookTables } from '../tests/cloud_test_tables.js';
+import { clearCloudDatabase, testWorkbookTables } from '../tests/cloud_test_tables.js';
 import { createTestHyperDB, testDatabasePath } from '../tests/hyperdb_test_client.js';
 import {
     createCloudFolder,
@@ -46,7 +46,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
     query = async (sql, signal) => await connection.query(sql, signal);
-    await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
+    await clearCloudDatabase(connection);
     await installCloudStore(query);
 });
 
@@ -156,7 +156,7 @@ describe('cloud folders', () => {
 
         // A cleanup removes the deleted folder
         expect((await cleanupCloud(dql, query, { purgeAfterSeconds: 0 })).folders).toEqual([monthly.folderId]);
-        expect(await count(`SELECT count(*) AS n FROM "dashql"."dashql"."workbook_folders" WHERE folder_id = '${monthly.folderId}'`)).toBe(0);
+        expect(await count(`SELECT count(*) AS n FROM "dashql"."public"."workbook_folders" WHERE folder_id = '${monthly.folderId}'`)).toBe(0);
     });
 
     it('shows the folders and workbooks of deleted and missing folders at the top', async () => {
@@ -165,11 +165,11 @@ describe('cloud folders', () => {
         const sales = await publish('Sales', reports.folderId);
         const lost = await publish('Lost');
         // What a client that deleted a folder left behind when it lost its connection, or a folder that a race removed
-        await connection.execute(`UPDATE "dashql"."dashql"."workbook_folders" SET deleted_at = now() WHERE folder_id = '${reports.folderId}'`);
+        await connection.execute(`UPDATE "dashql"."public"."workbook_folders" SET deleted_at = now() WHERE folder_id = '${reports.folderId}'`);
         const missing = crypto.randomUUID();
-        await connection.execute(`UPDATE "dashql"."dashql"."workbooks" SET folder_id = '${missing}' WHERE workbook_id = '${lost.workbookId}'`);
+        await connection.execute(`UPDATE "dashql"."public"."workbooks" SET folder_id = '${missing}' WHERE workbook_id = '${lost.workbookId}'`);
         const orphan = crypto.randomUUID();
-        await connection.execute(`INSERT INTO "dashql"."dashql"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
+        await connection.execute(`INSERT INTO "dashql"."public"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
             + `VALUES ('${orphan}', '${missing}', 'Orphan', now(), NULL, now(), NULL)`);
 
         const top = (await listAll({ folderId: null })).entries;
@@ -184,7 +184,7 @@ describe('cloud folders', () => {
 
         // A cleanup moves what names a folder that it removes to the top
         expect((await cleanupCloud(dql, query, { purgeAfterSeconds: 0 })).folders).toEqual([reports.folderId]);
-        expect(await count(`SELECT count(*) AS n FROM "dashql"."dashql"."workbook_folders" WHERE parent_id IS NOT NULL`)).toBe(1);
+        expect(await count(`SELECT count(*) AS n FROM "dashql"."public"."workbook_folders" WHERE parent_id IS NOT NULL`)).toBe(1);
         expect(await namesIn(null)).toEqual(['Inner/', 'Orphan/', 'Lost']);
     });
 
@@ -224,7 +224,7 @@ describe('cloud folders', () => {
         for (const name of folderNames) folders.push(await createCloudFolder(query, name, null));
         // Two clients that created folders of the same name at the same time
         const twin = crypto.randomUUID();
-        await connection.execute(`INSERT INTO "dashql"."dashql"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
+        await connection.execute(`INSERT INTO "dashql"."public"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
             + `VALUES ('${twin}', NULL, 'ALPHA', now(), NULL, now(), NULL)`);
         const workbooks = [];
         for (const name of ['Report', 'zeta', 'report', 'Apple', 'Report', 'banana']) workbooks.push(await publish(name));
@@ -292,13 +292,13 @@ describe('cloud folders', () => {
         const archive = await createCloudFolder(query, 'Archive', null);
         const sales = await publish('Sales', reports.folderId);
         // Two clients that published the first version at the same time wrote two rows
-        await connection.execute(`INSERT INTO "dashql"."dashql"."workbooks" VALUES ('${sales.workbookId}', '${archive.folderId}', now() + INTERVAL '1 second', NULL, now(), NULL)`);
+        await connection.execute(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${sales.workbookId}', '${archive.folderId}', now() + INTERVAL '1 second', NULL, now(), NULL)`);
         expect(await namesIn(reports.folderId)).toEqual(['Sales']);
         expect(await namesIn(archive.folderId)).toEqual([]);
         expect(await namesIn(null)).toEqual(['Archive/', 'Reports/']);
         expect(names((await listAll({ folderId: null, search: { text: 'sales' } })).entries)).toEqual(['Sales']);
         expect(await readCloudStats(query)).toMatchObject({ workbooks: 1, versions: 1 });
-        await connection.execute(`INSERT INTO "dashql"."dashql"."workbooks" VALUES ('${sales.workbookId}', NULL, now() - INTERVAL '1 hour', NULL, now(), NULL)`);
+        await connection.execute(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${sales.workbookId}', NULL, now() - INTERVAL '1 hour', NULL, now(), NULL)`);
         expect(await namesIn(reports.folderId)).toEqual([]);
         expect(await namesIn(null)).toEqual(['Archive/', 'Reports/', 'Sales']);
         // A move moves every row
@@ -317,12 +317,12 @@ describe('cloud folders', () => {
         const deleted = await publish('Deleted');
         await deleteCloudWorkbook(dql, query, deleted.workbookId);
         // An upload that runs counts once it is ready
-        await connection.execute(`INSERT INTO "dashql"."dashql"."workbook_versions" VALUES ('${crypto.randomUUID()}', '${crypto.randomUUID()}', 1, 'x', '{}', 'uploading', now(), NULL, now(), NULL, NULL)`);
+        await connection.execute(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${crypto.randomUUID()}', '${crypto.randomUUID()}', 1, 'x', '{}', 'uploading', now(), NULL, now(), NULL, NULL)`);
         expect(await readCloudStats(query)).toEqual({ workbooks: 1, folders: 2, versions: 2, lastPublishedAt: update.readyAt });
     });
 
     it('lists nothing in a cloud without the tables of DashQL', async () => {
-        await connection.execute(`DROP SCHEMA "${CLOUD_DATABASE}"."dashql" CASCADE`);
+        await clearCloudDatabase(connection);
         expect(await listCloudEntries(query, { folderId: null })).toEqual({ entries: [], next: null });
         expect(await listCloudEntries(query, { folderId: null, search: { text: 'x' } })).toEqual({ entries: [], next: null });
         expect(await readCloudStats(query)).toEqual({ workbooks: 0, folders: 0, versions: 0, lastPublishedAt: null });

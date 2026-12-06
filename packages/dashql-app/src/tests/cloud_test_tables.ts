@@ -20,6 +20,14 @@ function testDataTableName(prefix: string): string {
 }
 
 import type { CloudWorkbookTables } from '../cloud/cloud_store.js';
+import { CLOUD_DATABASE } from '../cloud/cloud_store_schema.js';
+import type { HyperDBConnection } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
+
+/// Empty the schema that the cloud store keeps its tables in
+export async function clearCloudDatabase(connection: HyperDBConnection): Promise<void> {
+    await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."public" CASCADE`);
+    await connection.execute(`CREATE SCHEMA "${CLOUD_DATABASE}"."public"`);
+}
 
 // The workbook tables of the tests of the clouds, written as the runtime exports them (`workbook_bundle_to_tables` of
 // the crate): a version of a fresh id whose key every row carries, the metadata of the workbook and the params of the

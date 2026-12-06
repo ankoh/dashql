@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { HyperDB, HyperDBConnection } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import { createTestHyperDB, testDatabasePath } from '../tests/hyperdb_test_client.js';
+import { clearCloudDatabase } from '../tests/cloud_test_tables.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { CloudInstaller } from './cloud_installer.js';
 import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore, type CloudMigration, type CloudQuery } from './cloud_store_schema.js';
@@ -38,7 +39,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
     query = async (sql, signal) => await connection.query(sql, signal);
-    await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
+    await clearCloudDatabase(connection);
     root = createTestRoot();
 });
 afterEach(() => root.unmount());
@@ -62,7 +63,7 @@ describe('cloud installer', () => {
         await settled('missing');
         expect(summary()).toBe('Not installed');
         expect(steps()).toEqual([
-            ['pending', 'Create the schema dashql'],
+            ['pending', 'Create the store'],
             ...CLOUD_MIGRATIONS.map(migration => ['pending', migration.description]),
         ]);
         // What a step changes is its tooltip
@@ -75,7 +76,7 @@ describe('cloud installer', () => {
         expect(summary()).toBe(`Installed, version ${KNOWN}`);
         expect(steps().map(([status]) => status)).toEqual(Array(KNOWN + 1).fill('done'));
         expect(runButton()).toBeNull();
-        expect(Number((await connection.query(`SELECT version FROM "dashql"."dashql"."cloud_store"`)).get(0)!.version)).toBe(KNOWN);
+        expect(Number((await connection.query(`SELECT version FROM "dashql"."public"."cloud_store"`)).get(0)!.version)).toBe(KNOWN);
     });
 
     it('updates the tables of an older DashQL', async () => {
@@ -90,7 +91,7 @@ describe('cloud installer', () => {
         await act(async () => runButton()!.click());
         await settled('current');
         expect(steps()).toEqual([['done', 'Add notes to scripts']]);
-        await connection.query(`SELECT note FROM "dashql"."dashql"."workbook_scripts" LIMIT 0`);
+        await connection.query(`SELECT note FROM "dashql"."public"."workbook_scripts" LIMIT 0`);
     });
 
     it('shows the step that failed and tries again', async () => {

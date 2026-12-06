@@ -27,7 +27,7 @@ import { LoggerProvider } from '../host/logger_provider.js';
 import type { HyperDB, HyperDBConnection } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { TEST_CONNECTION_ID, testWorkbook, WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
-import { testWorkbookTables } from '../tests/cloud_test_tables.js';
+import { clearCloudDatabase, testWorkbookTables } from '../tests/cloud_test_tables.js';
 import { createTestHyperDB, testDatabasePath } from '../tests/hyperdb_test_client.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { quoteLiteral } from '@akohn/dashql/platform/utils/sql_quote';
@@ -129,7 +129,7 @@ describe('CloudOverviewPage', () => {
 
     beforeEach(async () => {
         await statements;
-        await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."dashql" CASCADE`);
+        await clearCloudDatabase(connection);
         root = createTestRoot();
         config = null;
     });
@@ -232,7 +232,7 @@ describe('CloudOverviewPage', () => {
         const count = CLOUD_PAGE_SIZE + 20;
         const rows = Array.from({ length: count }, (_, i) =>
             `(${quoteLiteral(crypto.randomUUID())}, ${quoteLiteral(`Folder ${String(i).padStart(3, '0')}`)}, now(), now())`);
-        await query(`INSERT INTO "${CLOUD_DATABASE}"."dashql"."workbook_folders" (folder_id, name, created_at, updated_at) `
+        await query(`INSERT INTO "${CLOUD_DATABASE}"."public"."workbook_folders" (folder_id, name, created_at, updated_at) `
             + `SELECT CAST(v.c0 AS uuid), v.c1, v.c2, v.c3 FROM (VALUES ${rows.join(', ')}) v(c0, c1, c2, c3)`);
         await publish('Last');
         root.container.style.position = 'relative';

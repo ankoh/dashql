@@ -5,7 +5,6 @@ import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-rea
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { SyncIcon } from '@akohn/dashql-react/components/symbol_icon';
 import {
-    CLOUD_SCHEMA,
     inspectCloudStore,
     installCloudStore,
     type CloudInstallation,
@@ -52,7 +51,7 @@ function stepsOf(installation: CloudInstallation): Step[] {
     const steps: Step[] = [];
     if (installation.state !== 'missing' && installation.state !== 'outdated') return steps;
     if (installation.store == null) {
-        steps.push({ key: 'store', description: `Create the schema ${CLOUD_SCHEMA}`, detail: null });
+        steps.push({ key: 'store', description: 'Create the store', detail: null });
     }
     for (const pending of installation.pending) {
         steps.push({ key: pending.version, description: pending.migration.description, detail: describeMigration(pending.migration) });
