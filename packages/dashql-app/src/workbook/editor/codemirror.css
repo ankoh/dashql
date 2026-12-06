@@ -125,8 +125,14 @@
     }
 }
 
+/* The tooltip of the diagnostic under the cursor is in the body, over the dialogs like the completion list */
+.cm-tooltip.cm-tooltip-cursor-diagnostics {
+    z-index: 1000;
+}
+
 .cm-tooltip-cursor-diagnostics {
     padding: 4px 8px;
+    font-family: var(--font_family);
     font-size: var(--font_size_body);
     color: var(--color_fg);
     white-space: pre-wrap;

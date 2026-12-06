@@ -5,13 +5,14 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate
 
 import icons from '@akohn/dashql-svg-symbols';
 
-import { editorDiagnostics } from './dashql_script_references.js';
+import { shownDiagnostics } from './dashql_shown_diagnostics.js';
 
 import './dashql_inline_diagnostics.css';
 
 // The diagnostics of a script at the lines where they occur: a line with an error is tinted and every line with a
 // diagnostic shows its message at its end. The underline of the span comes from the decorations, the marker from the
-// gutter. The line that is being edited shows neither, a statement that is being typed is incomplete most of the time.
+// gutter. The line of the cursor shows neither, the cursor tooltip tells its diagnostic. New diagnostics wait until the
+// user stops typing (`dashql_shown_diagnostics.ts`).
 
 /// The diagnostic that a line shows at its end
 export interface LineDiagnostic {
@@ -123,7 +124,7 @@ const ERROR_LINE = Decoration.line({ class: 'dashql-diagnostic-line-error' });
 /// The line decorations and messages of the diagnostics of an editor, without the line that is being edited
 export function inlineDiagnosticDecorations(state: EditorState, editedLine: number | null): DecorationSet {
     const builder = new RangeSetBuilder<Decoration>();
-    for (const diagnostic of lineDiagnostics(state, editorDiagnostics(state))) {
+    for (const diagnostic of lineDiagnostics(state, shownDiagnostics(state))) {
         if (diagnostic.lineFrom === editedLine) continue;
         if (diagnostic.severity === 'error') builder.add(diagnostic.lineFrom, diagnostic.lineFrom, ERROR_LINE);
         builder.add(diagnostic.lineTo, diagnostic.lineTo, Decoration.widget({ widget: new DiagnosticMessageWidget(diagnostic), side: 1 }));
@@ -143,7 +144,7 @@ class InlineDiagnosticsView {
     }
     update(update: ViewUpdate) {
         if (update.docChanged || update.selectionSet || update.focusChanged
-            || editorDiagnostics(update.state) !== editorDiagnostics(update.startState)) {
+            || shownDiagnostics(update.state) !== shownDiagnostics(update.startState)) {
             this.decorations = inlineDiagnosticDecorations(update.state, editedLine(update.view));
         }
     }

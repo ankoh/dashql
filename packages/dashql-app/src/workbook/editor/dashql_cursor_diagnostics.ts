@@ -1,11 +1,11 @@
 import * as dashql from '@akohn/dashql';
 
-import { Tooltip, showTooltip } from '@codemirror/view';
+import { EditorView, Tooltip, showTooltip, tooltips } from '@codemirror/view';
 import { Transaction, StateField } from '@codemirror/state';
 
 import { DashQLProcessorPlugin } from './dashql_processor.js';
 import { DashQLCompletionStatus } from './completion/dashql_completion_state.js';
-import { editorDiagnostics } from './dashql_script_references.js';
+import { shownDiagnostics } from './dashql_shown_diagnostics.js';
 
 interface CursorError {
     severity: 'error' | 'warning';
@@ -33,11 +33,18 @@ function createTooltip(error: CursorError): Tooltip {
         pos: error.from,
         end: error.to,
         arrow: true,
-        create: () => {
+        create: (view: EditorView) => {
             const dom = document.createElement('div');
             dom.className = `cm-tooltip-cursor-diagnostics cm-tooltip-cursor-diagnostics-${error.severity}`;
             dom.textContent = error.message;
-            return { dom };
+            // The tooltip shows over the page, an editor without the focus keeps its cursor but shows none
+            dom.hidden = !view.hasFocus;
+            return {
+                dom,
+                update: update => {
+                    if (update.focusChanged) dom.hidden = !update.view.hasFocus;
+                },
+            };
         },
     };
 }
@@ -53,7 +60,7 @@ const CursorDiagnosticsField = StateField.define<CursorDiagnosticsSnapshot>({
     update: (prev: CursorDiagnosticsSnapshot, transaction: Transaction) => {
         const pos = transaction.state.selection.main.head;
         const processor = transaction.state.field(DashQLProcessorPlugin);
-        const update = editorDiagnostics(transaction.state);
+        const update = shownDiagnostics(transaction.state);
 
         // Nothing changed?
         if (update === prev.update && pos === prev.pos) {
@@ -74,4 +81,11 @@ const CursorDiagnosticsField = StateField.define<CursorDiagnosticsSnapshot>({
     }),
 });
 
-export const DashQLCursorDiagnosticsPlugin = [CursorDiagnosticsField];
+export const DashQLCursorDiagnosticsPlugin = [
+    CursorDiagnosticsField,
+    // In the body like the completion list, the editor and its card would cut off a tooltip below their last line
+    tooltips({ position: 'fixed', parent: document.body }),
+    // CodeMirror adds a container with the theme of the editor to the body, without a box it covers nothing of the page.
+    // The base theme of CodeMirror sets its display as important.
+    EditorView.theme({ '&:not(.cm-editor)': { display: 'contents !important' } }),
+];

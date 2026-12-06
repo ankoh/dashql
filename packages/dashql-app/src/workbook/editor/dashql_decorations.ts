@@ -4,7 +4,7 @@ import { Transaction, StateField, RangeSetBuilder } from '@codemirror/state';
 
 import { DashQLProcessorPlugin } from './dashql_processor.js';
 import { createScannerHighlightPlugin } from './dashql_decorations_standalone.js';
-import { editorDiagnostics } from './dashql_script_references.js';
+import { shownDiagnostics } from './dashql_shown_diagnostics.js';
 
 import './dashql_decorations.css';
 
@@ -169,7 +169,7 @@ const ErrorDecorationField: StateField<ScriptDecorationState> = StateField.defin
     },
     update: (state: ScriptDecorationState, transaction: Transaction) => {
         // Spans untouched?
-        const spans = editorDiagnostics(transaction.state);
+        const spans = shownDiagnostics(transaction.state);
         if (spans === state.spans) {
             return state;
         }

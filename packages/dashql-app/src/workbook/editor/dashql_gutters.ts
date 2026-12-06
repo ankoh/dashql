@@ -4,7 +4,7 @@ import { foldedRanges } from '@codemirror/language';
 import { gutter, GutterMarker } from '@codemirror/view';
 import { Transaction, StateField, RangeSet, RangeSetBuilder } from '@codemirror/state';
 
-import { editorDiagnostics } from './dashql_script_references.js';
+import { shownDiagnostics } from './dashql_shown_diagnostics.js';
 import { DashQLProcessorPlugin } from './dashql_processor.js';
 import { DashQLScriptKey } from '@akohn/dashql/platform/workbook/script_editor_state';
 import { revealEditorOffset } from './dashql_inline_diagnostics.js';
@@ -64,7 +64,7 @@ const GutterState: StateField<State> = StateField.define<State>({
     update: (state: State, transaction: Transaction) => {
         // Program and folds untouched?
         const processor = transaction.state.field(DashQLProcessorPlugin);
-        const diagnostics = editorDiagnostics(transaction.state);
+        const diagnostics = shownDiagnostics(transaction.state);
         const vegaliteSpecs = processor.editorUpdate?.vegaliteSpecs ?? null;
         const folds = foldedRanges(transaction.state);
         if (
@@ -118,7 +118,7 @@ const GutterExtension = gutter({
         // A click folds a Vega-Lite spec, or places the cursor at the error of the line
         click: (view, line) => {
             if (toggleVegaLiteSpecAtLine(view, line.from, line.to)) return true;
-            const error = (editorDiagnostics(view.state) ?? []).find(diagnostic => {
+            const error = (shownDiagnostics(view.state) ?? []).find(diagnostic => {
                 const loc = diagnostic.textSpan;
                 if (loc == null || diagnostic.severity !== dashql.buffers.editor.EditorDiagnosticSeverity.ERROR) return false;
                 const offset = Math.min(Number(loc.offset), view.state.doc.length);
