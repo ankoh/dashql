@@ -1,14 +1,16 @@
 ---
 name: session
-description: Work in a worktree of your own and land it on main once all tests pass; never pushes. Use when the user runs /session start [name], /session ship or /session end, or asks to start a session worktree, to ship or commit the work of the session, or to tear the worktree down.
+description: Work in a worktree of your own and land it on main once all tests pass; never pushes. Only when the user runs /session start [name], /session ship or /session end. Not the default, sessions work in the main checkout, where the dev server shows their changes.
+disable-model-invocation: true
 ---
 
 # A session in a worktree of its own
 
-Several sessions work on this repository at once. Each works in its own worktree under `.claude/worktrees/`, so
-everything in it is the session's own: its subagents work there too. `main` moves only by fast-forward after all tests
-passed, nobody pushes but the owner. Call `session.sh` of this folder by its absolute path,
-`<repository>/.claude/skills/session/session.sh`.
+Sessions work in the main checkout by default, where the dev server (`pnpm dev`) shows their changes live. Only a
+session that the user starts with `/session start` works in a worktree of its own under `.claude/worktrees/` instead,
+so everything in it is the session's own: its subagents work there too. Never start one unasked. `main` moves only by
+fast-forward after all tests passed, nobody pushes but the owner. Call `session.sh` of this folder by its absolute
+path, `<repository>/.claude/skills/session/session.sh`.
 
 ## start [name]
 

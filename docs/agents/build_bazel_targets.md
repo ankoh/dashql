@@ -150,8 +150,9 @@ A change of a Rust crate reaches most tests of the repository, that is expected:
 what is cached. Firefox and WebKit run for changes that reach the browser APIs or the layout of the app (see Browser
 Tests). Name the tests you didn't run and why in the report, e.g. a target that needs macOS. While other sessions edit
 the checkout, run the tests on a clean worktree of the state that you commit, a passing run with their edits proves
-nothing about yours. The `session` skill (`.claude/skills/session/`) gives a session a worktree of its own and lands its
-commits on `main` once all tests, without Firefox and WebKit, passed there.
+nothing about yours. That worktree is for the tests only: edit in the main checkout, where the dev server shows the
+changes. Only when the user starts one with `/session start` does a session work in a worktree of its own
+(`.claude/skills/session/`), which lands its commits on `main` once all tests, without Firefox and WebKit, passed there.
 
 ### Common Test Targets
 
