@@ -480,7 +480,7 @@ describe('WorkbookViewsPage', () => {
         await show(<Page workbookScripts={scripts()} connection={null} />);
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(buttons[0]?.getAttribute('aria-current')).toBe('true');
-        act(() => buttons[2]?.click());
+        act(() => buttons[1]?.click());
         await expectMode(WorkbookViewMode.Dashboard);
     });
 
@@ -497,7 +497,7 @@ describe('WorkbookViewsPage', () => {
         // The prompt shrinks to the bar of Wobble over the dashboard
         expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Overlay);
         const switchButtons = () => container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
-        expect(switchButtons()[2]?.getAttribute('aria-current')).toBe('true');
+        expect(switchButtons()[1]?.getAttribute('aria-current')).toBe('true');
         // A connection overview hides the bar with the dashboard
         act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
         expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Hidden);
@@ -619,10 +619,14 @@ describe('WorkbookViewsPage', () => {
         const button = (id: string) => container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
         act(() => button('workbook-view-next').click());
         await expectMode(WorkbookViewMode.Dataflow);
+        act(() => button('workbook-view-next').click());
+        await expectMode(WorkbookViewMode.Console);
+        // The console is the last view, nothing is right of it
+        expect(button('workbook-view-next').disabled).toBe(true);
+        act(() => button('workbook-view-previous').click());
+        await expectMode(WorkbookViewMode.Dataflow);
         act(() => button('workbook-view-previous').click());
         await expectMode(WorkbookViewMode.Dashboard);
-        act(() => button('workbook-view-previous').click());
-        await expectMode(WorkbookViewMode.Console);
         act(() => button('workbook-view-previous').click());
         await expectMode(WorkbookViewMode.Feed);
 
@@ -669,13 +673,13 @@ describe('WorkbookViewsPage', () => {
         await expectMode(WorkbookViewMode.Dataflow);
     });
 
-    it('offers the Console after the Feed and the Dataflow after the Dashboard', async () => {
+    it('offers the Dashboard and the Dataflow after the Feed, the Console last', async () => {
         await show(<Page workbookScripts={scripts()} connection={null} />);
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
-        expect([...buttons].map(viewLabel)).toEqual(['Feed', 'Console', 'Dashboard', 'Dataflow']);
-        act(() => buttons[1]?.click());
-        await expectMode(WorkbookViewMode.Console);
+        expect([...buttons].map(viewLabel)).toEqual(['Feed', 'Dashboard', 'Dataflow', 'Console']);
         act(() => buttons[3]?.click());
+        await expectMode(WorkbookViewMode.Console);
+        act(() => buttons[2]?.click());
         await expectMode(WorkbookViewMode.Dataflow);
     });
 
@@ -689,7 +693,7 @@ describe('WorkbookViewsPage', () => {
         expect(slots.feed?.active).toBe(false);
         expect(slots.prompt).toMatchObject({ placement: WorkbookPromptPlacement.Overlay, size: WorkbookPromptSize.Bar });
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
-        expect(buttons[1]?.getAttribute('aria-current')).toBe('true');
+        expect(buttons[3]?.getAttribute('aria-current')).toBe('true');
         // The bookmark is disabled, the console is no default view
         const bookmark = container.querySelector<HTMLButtonElement>('[data-testid="workbook-view-default"]')!;
         expect(bookmark.disabled).toBe(true);
@@ -706,7 +710,7 @@ describe('WorkbookViewsPage', () => {
         expect(slots.feed?.active).toBe(false);
         expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Overlay);
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
-        expect(buttons[3]?.getAttribute('aria-current')).toBe('true');
+        expect(buttons[2]?.getAttribute('aria-current')).toBe('true');
         // A connection overview covers the dataflow
         act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
         expect(container.querySelector('[data-testid="dataflow"]')).toBeNull();

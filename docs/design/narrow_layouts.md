@@ -36,7 +36,7 @@ app doesn't read, so that older manifests stay valid.
   the actions. The views switch in the tab bar at the bottom, the bookmark of the default view and the arrows stay on
   wider windows. Without their labels the buttons are as narrow as their icons.
 - **The bottom of a compact window** is the tab bar of the views (`WorkbookTabBar`), the light bottom of the card:
-  Feed and Console, Wobble in the middle, Board and Flow, the active view in the color of the text. The face of Wobble
+  Feed and Board, Wobble in the middle, Flow and Console, the active view in the color of the text. The face of Wobble
   tells the run of the workbook by a dot (running, succeeded, failed), a tap opens the composer over the view and
   closes it again; the composer shrunk into its bar doesn't show. Wider windows switch the views in the bar at the top
   and show the bar of Wobble at the bottom of the views.
