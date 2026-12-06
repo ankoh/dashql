@@ -8,8 +8,7 @@ import { CloudStateProvider, useClouds, type CloudsApi } from './cloud_state.js'
 import type { CloudWorkbooks } from './cloud_workbooks.js';
 import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore } from './cloud_store_schema.js';
 import { createCloudFolder, deleteCloudFolder } from './cloud_folders.js';
-import { cloudLinkParameter } from './cloud_link_parameter.js';
-import { useCloudSetupGate, type CloudLinkLocation, type CloudSetupGateDependencies } from '../app/loading/cloud_setup_gate.js';
+import { cloudLinkParameter, useCloudSetupGate, type CloudLinkLocation, type CloudSetupGateDependencies } from '../app/loading/cloud_setup_gate.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider } from '../config/flavor_provider.js';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';

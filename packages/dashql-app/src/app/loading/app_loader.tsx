@@ -10,8 +10,7 @@ import { useHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
 import { isAppStateRestored, useAppSetup } from './app_setup.js';
 import { AppSetupConfirmationProvider } from './app_setup_confirmation.js';
 import { useSharedWorkbookImport } from './shared_workbook_import.js';
-import { useCloudSetupGate } from './cloud_setup_gate.js';
-import { cloudLinkParameter } from '../../cloud/cloud_link_parameter.js';
+import { cloudLinkParameter, useCloudSetupGate } from './cloud_setup_gate.js';
 import { useHyperLinks } from '../hyper_links.js';
 import { recordAppSetup } from '../../telemetry/app_telemetry.js';
 

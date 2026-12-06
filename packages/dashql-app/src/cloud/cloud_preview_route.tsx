@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type * as core from '@akohn/dashql';
 import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { CLOUD_QUERY_PARAMETER } from './cloud_link_parameter.js';
 import { useRouteContext, workbookPath } from '../app/router.js';
 import { findLinkedWorkbook } from './cloud_workbooks.js';
 import { cloudPreviewPath } from './cloud_preview_path.js';
@@ -35,8 +34,7 @@ export function isCloudPath(path: string): boolean {
 }
 
 /// Keeps the path of the workbook that is shown: a preview at the path of its version, an imported preview back at
-/// the path of the local workbook. Once the workbook of a cloud link shows, the parameter that named the cloud goes.
-/// Replaces the entry of the history, the route keeps its state.
+/// the path of the local workbook. Replaces the entry of the history, the route keeps its state.
 export const CloudPreviewRoute: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
@@ -47,13 +45,9 @@ export const CloudPreviewRoute: React.FC = () => {
     const workbookId = workbook?.workbookId ?? null;
     React.useEffect(() => {
         if (workbookId == null) return;
-        const search = new URLSearchParams(location.search);
-        const linked = previewPath != null && search.has(CLOUD_QUERY_PARAMETER);
         const pathname = previewPath ?? (isCloudPath(location.pathname) ? workbookPath(workbookId) : location.pathname);
-        if (pathname === location.pathname && !linked) return;
-        if (linked) search.delete(CLOUD_QUERY_PARAMETER);
-        const query = search.toString();
-        navigate({ pathname, search: query === '' ? '' : `?${query}`, hash: location.hash }, { replace: true, state: location.state });
+        if (pathname === location.pathname) return;
+        navigate({ pathname, search: location.search, hash: location.hash }, { replace: true, state: location.state });
     }, [navigate, location, previewPath, workbookId]);
     return null;
 };

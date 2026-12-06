@@ -448,10 +448,10 @@ cloud still needs:
 - **Log In.** The page logs in with the saved settings, the setup that Connect of the settings runs (`useCloudLogin`).
   Database.com opens its OAuth popup on the click, it keeps no refresh token, so every start of the app logs in again.
   The local cloud logs in without a click once the page shows it (`useLocalCloudAutoLogin`).
-- **Skipping.** At the start of the app the page offers Continue Without Cloud, the cloud stays a cloud and the
-  app goes on without it. Once the tables are current the page closes by itself, so a cloud link to a cloud that is
-  online and installed only shows the card for the look at the tables. The link keeps its parameter, a reload asks
-  again.
+- **Skipping.** At the start of the app the page offers Continue Without Cloud, the cloud stays a cloud and the app goes
+  on without it. Once the tables are current the page closes by itself, so a cloud link to a cloud that is online and
+  installed only shows the card for the look at the tables. The app opens the greeter below the page and the address
+  goes to the root, a reload goes to the workbench without the link.
 - **Cleanup.** Clean Up runs `cleanupCloud` (`cloud/cloud_cleanup.tsx`) and says what it removed: the workbooks and
   folders that were deleted more than 30 days ago, the versions that are being deleted and the uploads that were
   abandoned, and it moves the folders of a loop to the top. It walks every folder with a parent, so it runs only on

@@ -17,6 +17,13 @@ export interface CloudLinkLocation {
     parameter: string | null;
 }
 
+/// The value of the parameter `cloud` of a query string, null without it: empty for a link that asks to set up a cloud
+/// (`https://dashql.app/?cloud`), otherwise the cloud connection of the published workbook of the path
+/// (docs/design/cloud.md, Cloud Links)
+export function cloudLinkParameter(search: string): string | null {
+    return new URLSearchParams(search).get('cloud');
+}
+
 /// The cloud that a link names: a cloud with the params of the link, or the single cloud when the link names none. Null
 /// to choose or add one. Whether the cloud holds the store of the link shows after the login (`checkCloudLink`).
 export function cloudOfLink(
@@ -106,7 +113,7 @@ export function useCloudSetupGate(ready: boolean, location: CloudLinkLocation, d
             const link = linked.link;
             setReason(null);
             if (link == null) return;
-            // The preview shows at the path of its version, the parameter of the link goes (`CloudPreviewRoute`)
+            // The preview shows at the path of its version
             openCloudWorkbook(cloudId, link.workbookId, { versionId: link.versionId, preview: true, name: 'Linked Workbook' }).catch(error => {
                 logger.error('Opening the workbook of a cloud link failed', { cloudId, cloudWorkbookId: link.workbookId, error: stringifyError(error) }, LOG_CTX);
             });
