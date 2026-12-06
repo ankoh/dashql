@@ -156,8 +156,8 @@ export interface CloudWorkbooks {
     /// Discard a preview
     discardPreview: (workbookId: string) => Promise<void>;
     /// Publish a local workbook to a cloud: a new version of the published workbook it is linked to if that is in the
-    /// cloud, otherwise a new published workbook
-    publish: (workbookId: string, options: CloudPublishRequest) => Promise<CloudWorkbookVersion>;
+    /// cloud, otherwise a new published workbook. The status of the publish tells how it ends (cloud_publish_status.ts).
+    publish: (workbookId: string, options: CloudPublishRequest) => void;
     /// Delete a published workbook, a cleanup removes it after 30 days
     remove: (cloudId: string, cloudWorkbookId: string) => Promise<void>;
     /// A page of the folders and workbooks of a folder, or of the workbooks that a search finds
@@ -440,8 +440,13 @@ export function useCloudWorkbooks(): CloudWorkbooks {
     // The screen of the workbook shows the publish, and opens the version once it is published
     const publish = React.useCallback((workbookId: string, options: CloudPublishRequest) => {
         if (route.workbookId !== workbookId) navigate({ type: SELECT_WORKBOOK, value: workbookId });
-        return trackCloudPublish(workbookId, options, tracker => publishVersion(workbookId, options, tracker));
-    }, [navigate, publishVersion, route.workbookId]);
+        trackCloudPublish(workbookId, options, tracker => publishVersion(workbookId, options, tracker).catch(error => {
+            if (!tracker.signal.aborted) {
+                logger.error('Publishing a workbook failed', { workbookId, cloudId: options.cloudId, error: stringifyError(error) }, LOG_CTX);
+            }
+            throw error;
+        }));
+    }, [logger, navigate, publishVersion, route.workbookId]);
 
     /// Run a change of a cloud and look at the cloud again, its listings read again
     const change = React.useCallback(async <T>(cloudId: string, run: (cloud: ReadyCloud) => Promise<T>): Promise<T> => {

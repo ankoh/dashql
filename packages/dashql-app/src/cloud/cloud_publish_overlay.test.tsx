@@ -7,7 +7,6 @@ import { CloudPublishForm, cloudPublishState } from './cloud_publish_overlay.js'
 import { CloudStateProvider, type CloudState } from './cloud_state.js';
 import type { CloudPublishRequest, CloudWorkbooks } from './cloud_workbooks.js';
 import { createCloudFolder, listCloudEntries, readCloudFolderPath } from './cloud_folders.js';
-import type { CloudWorkbookVersion } from './cloud_store.js';
 import { CLOUD_DATABASE, installCloudStore, type CloudInstallationState, type CloudQuery } from './cloud_store_schema.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider } from '../config/flavor_provider.js';
@@ -57,13 +56,13 @@ const query: CloudQuery = (sql, signal) => {
 
 const WORKBOOK_ID = 'wb';
 const CLOUD_WORKBOOK = 'c0ffee00-0000-4000-8000-000000000001';
-const VERSION = { workbookId: CLOUD_WORKBOOK, versionId: 'c0ffee00-0000-4000-8000-000000000011', version: 2 } as CloudWorkbookVersion;
+const VERSION = 'c0ffee00-0000-4000-8000-000000000011';
 
 function workbook(linked: boolean): WorkbookScripts {
     return {
         workbookId: WORKBOOK_ID,
         name: 'Sales',
-        workbookMetadata: linked ? { cloud: { workbookId: CLOUD_WORKBOOK, versionId: VERSION.versionId, connectionId: 'trial' } } : {},
+        workbookMetadata: linked ? { cloud: { workbookId: CLOUD_WORKBOOK, versionId: VERSION, connectionId: 'trial' } } : {},
         cloud: null,
     } as unknown as WorkbookScripts;
 }
@@ -79,10 +78,7 @@ function useTestWorkbooks(): CloudWorkbooks {
             open: refused,
             importPreview: refused,
             discardPreview: refused,
-            publish: async (_workbookId, request) => {
-                requests.push(request);
-                return VERSION;
-            },
+            publish: (_workbookId, request) => { requests.push(request); },
             remove: refused,
             list: (_cloudId, request, signal) => listCloudEntries(query, request, { signal }),
             folderPath: (_cloudId, folderId, signal) => readCloudFolderPath(query, folderId, { signal }),

@@ -11,7 +11,6 @@ import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { CONNECTION_HEALTH_COLORS } from '../connections/connection_status.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../connections/connector_icon.js';
-import { useLogger } from '../host/logger_provider.js';
 import { CLOUD_PAGE_SIZE, type CloudFolder } from './cloud_folders.js';
 import { useCloudLogin } from './cloud_login.js';
 import { showCloudPublish, useCloudPublishStatus } from './cloud_publish_status.js';
@@ -23,8 +22,6 @@ import * as styles from './cloud_publish_overlay.module.css';
 // The overlay of Publish to Cloud asks where to: the cloud, the folder of a new published workbook and whether a linked
 // workbook gets a new version. Once the publish runs, its screen takes over (cloud_publish_screen.tsx). See
 // docs/design/cloud.md.
-
-const LOG_CTX = 'cloud_publish';
 
 /// Can a cloud take a publish, and what it lacks
 export function cloudPublishState(cloud: CloudState): { ready: boolean; text: string } {
@@ -103,7 +100,6 @@ export function CloudPublishForm(props: PanelProps): React.ReactElement {
     const { clouds, openSetup } = useClouds();
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const cloudWorkbooks = dependencies.useCloudWorkbooks();
-    const logger = useLogger();
     const workbookId = props.workbookScripts.workbookId;
     const link = workbookCloudLink(props.workbookScripts);
     // The cloud of the link first, else the first that can take the publish
@@ -131,11 +127,7 @@ export function CloudPublishForm(props: PanelProps): React.ReactElement {
     };
     const publish = () => {
         if (cloudId == null) return;
-        cloudWorkbooks.publish(workbookId, { cloudId, asNew: newWorkbook, folderId: newWorkbook ? folder?.folderId ?? null : null }).catch(error => {
-            // The user cancelled it
-            if (error instanceof DOMException && error.name === 'AbortError') return;
-            logger.error('Publishing a workbook failed', { workbookId, cloudId, error: stringifyError(error) }, LOG_CTX);
-        });
+        cloudWorkbooks.publish(workbookId, { cloudId, asNew: newWorkbook, folderId: newWorkbook ? folder?.folderId ?? null : null });
     };
     const connectorIcon = useConnectorIcon();
     return (

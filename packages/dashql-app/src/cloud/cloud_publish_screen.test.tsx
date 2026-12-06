@@ -89,7 +89,7 @@ describe('the end of a publish', () => {
 
     /// Publish a workbook until `finish`
     function start(workbookId: string) {
-        void trackCloudPublish(workbookId, { cloudId: 'cloud', asNew: true }, () => new Promise(resolve => { finish = () => resolve(VERSION); }));
+        trackCloudPublish(workbookId, { cloudId: 'cloud', asNew: true }, () => new Promise(resolve => { finish = () => resolve(VERSION); }));
     }
     /// The screen of the workbook that is shown, and the phases that a component next to it sees, like the status log
     const phases: (string | null)[] = [];

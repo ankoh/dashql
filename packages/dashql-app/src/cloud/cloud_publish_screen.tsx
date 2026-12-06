@@ -171,13 +171,7 @@ export function CloudPublishScreen(props: ScreenProps): React.ReactElement | nul
             cloudName={clouds.find(cloud => cloud.connectionId === request.cloudId)?.connection.label.text ?? 'the cloud'}
             onHide={() => showCloudPublish(workbookId, false)}
             onCancel={() => cancelCloudPublish(workbookId)}
-            onRetry={() => {
-                publish(workbookId, request).catch(error => {
-                    // The user cancelled it
-                    if (error instanceof DOMException && error.name === 'AbortError') return;
-                    logger.error('Publishing a workbook failed', { workbookId, cloudId: request.cloudId, error: stringifyError(error) }, LOG_CTX);
-                });
-            }}
+            onRetry={() => publish(workbookId, request)}
             onClose={() => clearCloudPublish(workbookId)}
         />
     );

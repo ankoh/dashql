@@ -95,19 +95,18 @@ describe('Publishing a workbook', () => {
             let tracker!: CloudPublishTracker;
             let removed!: () => void;
             const removal = new Promise<void>(resolve => { removed = resolve; });
-            const run = trackCloudPublish('w', REQUEST, async given => {
+            trackCloudPublish('w', REQUEST, async given => {
                 tracker = given;
                 await new Promise<void>(resolve => given.signal.addEventListener('abort', () => resolve()));
                 given.report({ type: 'cleanup' });
                 await removal;
                 throw new Error('the query was cancelled');
             });
-            return { run, tracker, removed };
+            return { tracker, removed };
         }
 
         it('is cancelled by the user and leaves no status once its upload is removed', async () => {
-            const { run, tracker, removed } = start();
-            const ended = run.catch(error => error);
+            const { tracker, removed } = start();
             tracker.report(PLAN);
             tracker.report({ type: 'step', id: 'check' });
             cancelCloudPublish('w');
@@ -116,13 +115,12 @@ describe('Publishing a workbook', () => {
             // The step that was cancelled didn't fail
             expect(steps(cloudPublishStatus('w')!)).toContain('Check Cloud: Skip');
             removed();
-            expect(await ended).toMatchObject({ name: 'AbortError' });
-            expect(cloudPublishStatus('w')).toBeNull();
+            await vi.waitFor(() => expect(cloudPublishStatus('w')).toBeNull());
         });
 
         it('keeps the status of a failure until it is cleared', async () => {
-            await expect(trackCloudPublish('w', REQUEST, async () => { throw new Error('offline'); })).rejects.toThrow('offline');
-            expect(cloudPublishStatus('w')).toMatchObject({ phase: 'failed' });
+            trackCloudPublish('w', REQUEST, async () => { throw new Error('offline'); });
+            await vi.waitFor(() => expect(cloudPublishStatus('w')).toMatchObject({ phase: 'failed' }));
             expect(cloudPublishStatus('w')!.error).toContain('offline');
             clearCloudPublish('w');
             expect(cloudPublishStatus('w')).toBeNull();

@@ -185,20 +185,22 @@ export function cloudPublishFailed(state: CloudPublishStatus, error: string, now
     };
 }
 
-const statuses = new Map<string, CloudPublishStatus>();
-/// Cancel the publishes that run, by workbook
-const controllers = new Map<string, AbortController>();
+/// The publishes by workbook, each with the controller that cancels it
+const publishes = new Map<string, { status: CloudPublishStatus; controller: AbortController }>();
 const listeners = new Set<() => void>();
 
-function setStatus(workbookId: string, status: CloudPublishStatus | null): void {
-    if (status == null) statuses.delete(workbookId);
-    else statuses.set(workbookId, status);
+function notify(): void {
     for (const listener of listeners) listener();
 }
 
-function updateStatus(workbookId: string, change: (state: CloudPublishStatus) => CloudPublishStatus): void {
-    const status = statuses.get(workbookId);
-    if (status != null) setStatus(workbookId, change(status));
+/// Change the status of the publish of a workbook, null forgets the publish
+function updateStatus(workbookId: string, change: (state: CloudPublishStatus) => CloudPublishStatus | null): void {
+    const publish = publishes.get(workbookId);
+    if (publish == null) return;
+    const status = change(publish.status);
+    if (status == null) publishes.delete(workbookId);
+    else publishes.set(workbookId, { ...publish, status });
+    notify();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -215,38 +217,32 @@ export interface CloudPublishTracker {
     withoutResults: () => void;
 }
 
-/// Follow a publish of a workbook to a cloud, the status of the workbook tells its steps and how it ended. A publish that
-/// was cancelled rejects with the reason of its signal and leaves no status.
+/// Run a publish of a workbook to a cloud, the status of the workbook tells its steps and how it ended. A publish that was
+/// cancelled leaves no status.
 export function trackCloudPublish(
     workbookId: string,
     request: CloudPublishRequest,
     publish: (tracker: CloudPublishTracker) => Promise<CloudWorkbookVersion>,
-): Promise<CloudWorkbookVersion> {
+): void {
     const controller = new AbortController();
-    controllers.set(workbookId, controller);
-    setStatus(workbookId, startCloudPublish(request, Date.now()));
-    const run = publish({
+    publishes.set(workbookId, { status: startCloudPublish(request, Date.now()), controller });
+    notify();
+    publish({
         signal: controller.signal,
         report: report => updateStatus(workbookId, state => cloudPublishReport(state, report, Date.now())),
         withoutResults: () => updateStatus(workbookId, state => cloudPublishWithoutResults(state, Date.now())),
-    }).catch(error => {
-        throw controller.signal.aborted ? controller.signal.reason : error;
-    });
-    run.then(
+    }).then(
         version => updateStatus(workbookId, state => cloudPublishDone(state, version, Date.now())),
-        error => {
-            if (controller.signal.aborted) setStatus(workbookId, null);
-            else updateStatus(workbookId, state => cloudPublishFailed(state, stringifyError(error), Date.now()));
-        },
+        error => updateStatus(workbookId, state => controller.signal.aborted ? null : cloudPublishFailed(state, stringifyError(error), Date.now())),
     );
-    return run;
 }
 
 /// Cancel the publish of a workbook: the statement that runs is cancelled, what the publish wrote is removed
 export function cancelCloudPublish(workbookId: string): void {
-    if (statuses.get(workbookId)?.phase !== 'publishing') return;
+    const publish = publishes.get(workbookId);
+    if (publish?.status.phase !== 'publishing') return;
     updateStatus(workbookId, state => ({ ...state, cancelling: true }));
-    controllers.get(workbookId)?.abort();
+    publish.controller.abort();
 }
 
 /// Show the publish of a workbook on its screen, or let it go on in the background
@@ -256,12 +252,12 @@ export function showCloudPublish(workbookId: string, shown: boolean): void {
 
 /// Forget the publish of a workbook that ended
 export function clearCloudPublish(workbookId: string): void {
-    if (statuses.get(workbookId)?.phase !== 'publishing') setStatus(workbookId, null);
+    updateStatus(workbookId, state => state.phase === 'publishing' ? state : null);
 }
 
 /// The latest publish of a workbook in this session, null without
 export function cloudPublishStatus(workbookId: string): CloudPublishStatus | null {
-    return statuses.get(workbookId) ?? null;
+    return publishes.get(workbookId)?.status ?? null;
 }
 
 export function useCloudPublishStatus(workbookId: string): CloudPublishStatus | null {
@@ -270,5 +266,5 @@ export function useCloudPublishStatus(workbookId: string): CloudPublishStatus | 
 
 /// Does the publish screen of a workbook show? It doesn't render again with the steps of the publish.
 export function useCloudPublishShown(workbookId: string): boolean {
-    return React.useSyncExternalStore(subscribe, () => statuses.get(workbookId)?.hidden === false);
+    return React.useSyncExternalStore(subscribe, () => publishes.get(workbookId)?.status.hidden === false);
 }
