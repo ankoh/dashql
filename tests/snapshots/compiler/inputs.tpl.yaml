@@ -62,6 +62,19 @@ compiler-snapshots:
       - name: span
         value: 2 hour
 
+  # The value of an input is written into a comment, a value that the comment can't hold is marked like the others
+  - name: ValuesThatACommentDoesNotHold
+    scripts:
+      - name: files
+        input: |
+          /* @param :path = 's3://bucket/a.parquet' */
+          select :path as path;
+    inputs:
+      - name: path
+        value: s3://bucket/*.parquet
+      - name: path
+        value: "a\nb"
+
   # The value goes into every script that uses the input, the scripts downstream of them run too
   - name: SeveralScriptsUseTheInput
     catalog: |

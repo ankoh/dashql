@@ -207,8 +207,17 @@ impl SqlLiteral {
     /// a date, a time and a timestamp read the text of their literal, an interval reads a number and a unit, `3 day`,
     /// and any other type a string.
     /// Without a type the value is a literal if it is one, e.g. `10`, `true` or `date '2024-01-01'`, and a string
-    /// otherwise.
+    /// otherwise. The literal is the text of an `@param` tag, a value that the comment can't hold is an error.
     pub fn from_value(value: &str, ty: Option<&SqlType>) -> Result<SqlLiteral, String> {
+        let literal = SqlLiteral::read_value(value, ty)?;
+        if ["/*", "*/", "\n", "\r"].iter().any(|s| literal.hyper.contains(s)) {
+            return Err("a value is written into a comment, it can't contain /*, */ or a line break".into());
+        }
+        Ok(literal)
+    }
+
+    /// Read the value of a control with a type
+    fn read_value(value: &str, ty: Option<&SqlType>) -> Result<SqlLiteral, String> {
         let value = value.trim();
         let string = || SqlLiteral::parse(&quote_string_literal(value));
         let Some(ty) = ty.filter(|t| t.array_dimensions == 0) else {
@@ -387,6 +396,14 @@ mod tests {
         assert_eq!(value("interval '2' day", None), Ok("interval '2' day".into()));
         assert_eq!(value("EU", None), Ok("'EU'".into()));
         assert_eq!(value("it's", None), Ok("'it''s'".into()));
+        // A comment can't hold these
+        for v in ["s3://bucket/*.parquet", "*/5 * * * *", "a\nb", "a\rb"] {
+            for ty in [Some(&text), Some(&date), None] {
+                let error = value(v, ty).unwrap_err();
+                assert!(error.contains("written into a comment"), "{v}: {error}");
+            }
+        }
+        assert_eq!(value("a * b / c", Some(&text)), Ok("'a * b / c'".into()));
     }
 
     #[test]

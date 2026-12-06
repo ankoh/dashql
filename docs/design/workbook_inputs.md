@@ -125,7 +125,8 @@ the value, a changed unit or boolean writes it at once. A literal that the input
 after the rest wrote the draft: it would run the scripts a second time. The core makes the literal of a draft
 (`inputLiteral`, `SqlLiteral::from_value`): the type of the input says what the draft is, an input whose type is unknown
 reads a number, `true`, `false` or a string. A draft that the type doesn't read, e.g. `ten` for an integer or `1.5`
-hours, is marked and not written.
+hours, is marked and not written, and so is one that the comment of the tag can't hold, a text with `/*`, `*/` or a line
+break like `s3://bucket/*.parquet`.
 
 - **The filter row.** `WorkbookInputStrip` puts the inputs in one left-aligned row above the content they scope, in the
   section "Parameters". The controls are quiet like the chrome of the charts: 28px high, a hairline border, the name as

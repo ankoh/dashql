@@ -125,6 +125,27 @@ compiler-snapshots:
             select id from orders where amount > 5::int and ts > now() - interval '2' hour
           result: true
 
+  - name: ValuesThatACommentDoesNotHold
+    scripts:
+      - name: files
+        input: |
+          /* @param :path = 's3://bucket/a.parquet' */
+          select :path as path;
+    inputs:
+      - name: path
+        value: s3://bucket/*.parquet
+      - name: path
+        value: "a\nb"
+    expected:
+      inputs:
+        - name: path
+          value: "s3://bucket/*.parquet"
+          error: "a value is written into a comment, it can't contain /*, */ or a line break"
+        - name: path
+          value: "a\nb"
+          error: "a value is written into a comment, it can't contain /*, */ or a line break"
+      statements: []
+
   - name: SeveralScriptsUseTheInput
     catalog: |
       create table orders (id int, amount int);
