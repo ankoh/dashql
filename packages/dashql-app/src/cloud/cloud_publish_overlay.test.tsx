@@ -3,8 +3,7 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CloudPublishPanel } from './cloud_publish_overlay.js';
-import { clearCloudPublish, trackCloudPublish } from './cloud_publish_status.js';
+import { CloudPublishForm } from './cloud_publish_overlay.js';
 import { CloudStateProvider } from './cloud_state.js';
 import type { CloudPublishRequest, CloudWorkbooks } from './cloud_workbooks.js';
 import { createCloudFolder, listCloudEntries, readCloudFolderPath } from './cloud_folders.js';
@@ -28,7 +27,7 @@ import { useRuntime } from '@akohn/dashql-react/hooks';
 import { addTestConnection } from '../tests/test_connections.js';
 
 // The overlay of a publish on a local cloud of the embedded Hyper of the tests: the cloud state looks at the tables
-// through the query executor, the folder picker lists them, and a publish of the test reports its steps
+// through the query executor, the folder picker lists them
 
 let appRuntime: Runtime | null = null;
 
@@ -69,9 +68,8 @@ function workbook(linked: boolean): WorkbookScripts {
     } as unknown as WorkbookScripts;
 }
 
-/// The publishes that the overlay asked for, each finishes when the test says so
+/// The publishes that the overlay asked for
 const requests: CloudPublishRequest[] = [];
-let finish: (version: CloudWorkbookVersion) => void = () => {};
 
 function useTestWorkbooks(): CloudWorkbooks {
     return React.useMemo(() => {
@@ -81,12 +79,9 @@ function useTestWorkbooks(): CloudWorkbooks {
             open: refused,
             importPreview: refused,
             discardPreview: refused,
-            publish: (workbookId, request) => {
+            publish: async (_workbookId, request) => {
                 requests.push(request);
-                return trackCloudPublish(workbookId, request.cloudId, tracker => {
-                    tracker.step({ step: 'scripts' });
-                    return new Promise(resolve => { finish = resolve; });
-                });
+                return VERSION;
             },
             remove: refused,
             list: (_cloudId, request, signal) => listCloudEntries(query, request, { signal }),
@@ -101,7 +96,7 @@ function useTestWorkbooks(): CloudWorkbooks {
     }, []);
 }
 
-describe('CloudPublishPanel', () => {
+describe('CloudPublishForm', () => {
     let root: ReturnType<typeof createTestRoot>;
     let config: AppConfig | null;
     const onClose = vi.fn();
@@ -124,7 +119,6 @@ describe('CloudPublishPanel', () => {
     });
     afterEach(async () => {
         root.unmount();
-        clearCloudPublish(WORKBOOK_ID);
         await statements;
     });
 
@@ -155,7 +149,7 @@ describe('CloudPublishPanel', () => {
             await addTestConnection(appRuntime!, { connectionId: 'trial', name: 'Trial', params: appRuntime!.core.localCloudParams(), active: true, cloud: true, health });
         });
         await root.render(tree(
-            <CloudPublishPanel workbookScripts={workbook(linked)} onClose={onClose} dependencies={{ useCloudWorkbooks: useTestWorkbooks }} />,
+            <CloudPublishForm workbookScripts={workbook(linked)} onClose={onClose} dependencies={{ useCloudWorkbooks: useTestWorkbooks }} />,
         ));
     }
 
@@ -164,7 +158,6 @@ describe('CloudPublishPanel', () => {
     const click = async (element: HTMLElement | null | undefined) => await act(async () => element!.click());
     const folders = () => findAll('cloud-publish-folder').map(folder => folder.textContent);
     const path = () => [...find('cloud-publish-path')!.querySelectorAll('button')].map(segment => segment.textContent);
-    const step = (id: string) => find(`cloud-publish-step-${id}`)?.dataset.status;
 
     it('asks to log in to a cloud that is not online', async () => {
         await renderPanel(ConnectionHealth.NOT_STARTED);
@@ -175,7 +168,7 @@ describe('CloudPublishPanel', () => {
         expect(find('cloud-publish-path')).toBeNull();
     });
 
-    it('publishes into the folder that is picked and shows the steps', async () => {
+    it('publishes into the folder that is picked', async () => {
         await installCloudStore(query);
         const reports = await createCloudFolder(query, 'Reports', null);
         await createCloudFolder(query, 'Q1', reports.folderId);
@@ -194,15 +187,6 @@ describe('CloudPublishPanel', () => {
 
         await click(find('cloud-publish-start'));
         expect(requests).toEqual([{ cloudId: 'trial', asNew: true, folderId: reports.folderId }]);
-        expect(find('cloud-publish-progress')!.dataset.phase).toBe('publishing');
-        expect(step('export')).toBe('Succeeded');
-        expect(step('scripts')).toBe('Running');
-
-        await act(async () => { finish(VERSION); });
-        await vi.waitFor(() => expect(find('cloud-publish-progress')!.dataset.phase).toBe('published'));
-        expect(find(`cloud-publish-step-finish`)!.textContent).toContain('Version 2');
-        await click(find('cloud-publish-close'));
-        expect(onClose).toHaveBeenCalledOnce();
     });
 
     it('adds a version to the published workbook of the link, or publishes a new one into a folder', async () => {

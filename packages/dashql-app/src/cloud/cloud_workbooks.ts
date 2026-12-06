@@ -35,7 +35,7 @@ import {
 import { useDeleteWorkbook } from '../workbook/workbook_lifecycle.js';
 import { useClouds, type CloudState } from './cloud_state.js';
 import { useCloudQueries } from './cloud_query.js';
-import { clearCloudPublish, trackCloudPublish, type CloudPublishTracker } from './cloud_publish_status.js';
+import { clearCloudPublish, cloudPublishStatus, trackCloudPublish, type CloudPublishTracker } from './cloud_publish_status.js';
 import { CloudPublishTooLargeError, deleteCloudWorkbook, listCloudWorkbookVersions, publishCloudWorkbook, readCloudWorkbook, type CloudWorkbookTables, type CloudWorkbookVersion } from './cloud_store.js';
 import type { CloudQuery } from './cloud_store_schema.js';
 import { useWorkbookResults } from '../storage/workbook_results_provider.js';
@@ -418,11 +418,10 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         // sent them. Whoever opens the workbook logs in to the connections with their own account.
         const written: { version: CloudWorkbookVersion | null; results: number } = { version: null, results: 0 };
         const publishTables = (results: boolean) => {
-            tracker.step({ step: 'export' });
             return runtime.exportTables(workbookId, { withCatalog: true, withLoginHint: false, results }, async tables => {
                 written.results = tables.workbook_results.length;
                 written.version = await publishCloudWorkbook(runtime.core, query, local, tables, {
-                    database, workbookId: cloudWorkbookId, folderId, onProgress: tracker.step,
+                    database, workbookId: cloudWorkbookId, folderId, onProgress: tracker.report, signal: tracker.signal,
                 });
             });
         };
@@ -443,17 +442,18 @@ export function useCloudWorkbooks(): CloudWorkbooks {
             workbookId, cloudId: options.cloudId, cloudWorkbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId,
             version: String(publishedVersion.version), results: String(published.files),
         }, LOG_CTX);
+        tracker.report({ type: 'step', id: 'refresh' });
         await cloud.refresh();
         return publishedVersion;
     }, [archiveDatabase, dispatchScripts, logger, workbookResults, readWorkbook, readyCloud, runtime]);
-    // The status of the workbook tells the publish. Once published, the version opens read-only, where Share as URL
-    // gives the link to the published workbook, unless another workbook was shown meanwhile.
+    // The screen of the workbook shows the publish. Once published, the version opens read-only, where Share as URL
+    // gives the link to the published workbook, unless another workbook is shown or the publish went on in the background.
     const publish = React.useCallback((workbookId: string, options: CloudPublishRequest) => {
-        const shownAtStart = shownRef.current;
+        if (shownRef.current !== workbookId) navigate({ type: SELECT_WORKBOOK, value: workbookId });
         const name = readWorkbook(workbookId)?.name ?? undefined;
-        const run = trackCloudPublish(workbookId, options.cloudId, tracker => publishVersion(workbookId, options, tracker));
+        const run = trackCloudPublish(workbookId, options, tracker => publishVersion(workbookId, options, tracker));
         run.then(version => {
-            if (shownRef.current !== shownAtStart) return;
+            if (shownRef.current !== workbookId || cloudPublishStatus(workbookId)?.hidden !== false) return;
             // The steps of the publish ended, the card of the version takes over
             clearCloudPublish(workbookId);
             open(options.cloudId, version.workbookId, { versionId: version.versionId, preview: true, name }).catch(error => {
@@ -461,7 +461,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
             });
         }, () => {});
         return run;
-    }, [logger, open, publishVersion, readWorkbook]);
+    }, [logger, navigate, open, publishVersion, readWorkbook]);
 
     /// Run a change of a cloud and look at the cloud again, its listings read again
     const change = React.useCallback(async <T>(cloudId: string, run: (cloud: ReadyCloud) => Promise<T>): Promise<T> => {

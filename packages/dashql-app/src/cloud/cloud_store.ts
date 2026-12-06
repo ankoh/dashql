@@ -108,12 +108,30 @@ export interface CloudPublishOptions extends CloudStoreOptions {
     onProgress?: (progress: CloudPublishProgress) => void;
 }
 
-/// A step of a publish: the rows of the version and its scripts, the tables of its attachments and query results with
-/// how many of them were sent, then the version turns ready
+/// A step of a publish. The steps are known before the first one runs, their ids are unique in a publish.
+export type CloudPublishPlanStep =
+    /// Open the tables of DashQL, write the rows of the workbook and of the version, turn the version ready
+    | { id: 'check' | 'version' | 'finish' }
+    /// Send the rows of a workbook table
+    | { id: string; table: WorkbookTableName; rows: number }
+    /// Send the table of an attachment, by its name, or of a query result, by its script
+    | { id: string; data: 'attachment' | 'result'; name: string | null };
+
+/// What a publish tells while it runs
 export type CloudPublishProgress =
-    | { step: 'scripts' }
-    | { step: 'data'; sent: number; total: number }
-    | { step: 'finish' };
+    /// The steps, in order
+    | { type: 'plan'; steps: CloudPublishPlanStep[] }
+    /// A step runs, the one before it is done
+    | { type: 'step'; id: string }
+    /// The step that runs sent rows
+    | { type: 'rows'; sent: number; total: number }
+    /// The cloud runs a statement, until it answers
+    | { type: 'statement'; sql: string }
+    | { type: 'answered' }
+    /// The publish failed or was cancelled, it removes what it wrote
+    | { type: 'cleanup' }
+    /// Removing it failed, a cleanup of the cloud removes it later
+    | { type: 'cleanup_failed'; error: string };
 
 /// The most data that a publish sends by default
 export const DEFAULT_MAX_DATA_BYTES = 64 * 1024 * 1024;
@@ -237,7 +255,6 @@ export async function publishCloudWorkbook(
     for (const file of tables.data.values()) dataBytes += file.bytes.size;
     if (dataBytes > maxDataBytes) throw new CloudPublishTooLargeError(maxDataBytes);
     dataBytes = 0;
-    await openCloudStore(query, 'write', options);
     const signal = options.signal;
     const maxLength = options.maxStatementLength ?? DEFAULT_MAX_STATEMENT_LENGTH;
     const workbookId = options.workbookId == null ? crypto.randomUUID() : checkCloudId(options.workbookId, 'workbook');
@@ -249,8 +266,38 @@ export async function publishCloudWorkbook(
     const created: string[] = [];
 
     const progress = options.onProgress ?? (() => {});
-    progress({ step: 'scripts' });
-    const createdRow = await ensureWorkbookRow(query, workbookId, options);
+    const send: CloudQuery = async (sql, signal) => {
+        progress({ type: 'statement', sql });
+        const result = await query(sql, signal);
+        progress({ type: 'answered' });
+        return result;
+    };
+    const rowTables = CLOUD_MERGED_TABLE_NAMES.filter(tableName => tableName !== ATTACHMENTS_TABLE && tableName !== RESULTS_TABLE && tables[tableName].length > 0);
+    progress({
+        type: 'plan',
+        steps: [
+            { id: 'check' },
+            { id: 'version' },
+            ...rowTables.map(table => ({ id: table, table, rows: tables[table].length })),
+            ...tables[ATTACHMENTS_TABLE].map(row => ({ id: row.table_name, data: 'attachment' as const, name: row.name })),
+            ...tables[RESULTS_TABLE].map(row => ({ id: row.table_name, data: 'result' as const, name: row.script_name ?? null })),
+            { id: 'finish' },
+        ],
+    });
+    // Insert rows, the step that runs tells how many were sent
+    const sendRows = async (table: string, columns: readonly CloudColumn[], rows: ReadonlyArray<ReadonlyArray<string | null>>) => {
+        let sent = 0;
+        progress({ type: 'rows', sent, total: rows.length });
+        for (const statement of insertStatements(table, columns, rows, maxLength)) {
+            await send(statement.sql, signal);
+            sent += statement.rows;
+            progress({ type: 'rows', sent, total: rows.length });
+        }
+    };
+    progress({ type: 'step', id: 'check' });
+    await openCloudStore(send, 'write', options);
+    progress({ type: 'step', id: 'version' });
+    const createdRow = await ensureWorkbookRow(send, workbookId, options);
 
     const versionColumns = workbookColumns(instance, VERSIONS_TABLE);
     const versionValues = [quoteLiteral(workbookId), quoteLiteral(versionId), ...versionColumns.map(column => {
@@ -258,37 +305,36 @@ export async function publishCloudWorkbook(
         return value == null ? 'NULL' : `CAST(${quoteLiteral(value)} AS ${column.type})`;
     })];
     try {
-        await query(`INSERT INTO ${versionsTable(options)} (${[...KEY_COLUMNS, ...versionColumns].map(column => qualifiedName(column.name)).join(', ')}, `
+        await send(`INSERT INTO ${versionsTable(options)} (${[...KEY_COLUMNS, ...versionColumns].map(column => qualifiedName(column.name)).join(', ')}, `
             + `state, created_at, ready_at, updated_at, published_by, app_version) VALUES (${versionValues.join(', ')}, 'uploading', now(), NULL, now(), `
             + `${nullableLiteral(options.publishedBy)}, ${nullableLiteral(options.appVersion ?? DASHQL_VERSION)})`, signal);
-        for (const tableName of CLOUD_MERGED_TABLE_NAMES) {
-            if (tableName === ATTACHMENTS_TABLE || tableName === RESULTS_TABLE) continue;
+        for (const tableName of rowTables) {
+            progress({ type: 'step', id: tableName });
             const columns = workbookColumns(instance, tableName);
-            await insertRows(query, cloudTable(tableName, options), [...KEY_COLUMNS, ...columns], versionRows(key, columns, tables[tableName]), maxLength, signal);
+            await sendRows(cloudTable(tableName, options), [...KEY_COLUMNS, ...columns], versionRows(key, columns, tables[tableName]));
         }
-        const dataTotal = tables[ATTACHMENTS_TABLE].length + tables[RESULTS_TABLE].length;
-        let dataSent = 0;
-        progress({ step: 'data', sent: dataSent, total: dataTotal });
         for (const [tableName, prefix] of [[ATTACHMENTS_TABLE, ATTACHMENT_TABLE_PREFIX], [RESULTS_TABLE, RESULT_TABLE_PREFIX]] as const) {
             const columns = workbookColumns(instance, tableName);
             for (const row of tables[tableName]) {
+                progress({ type: 'step', id: row.table_name });
                 const name = instance.newDataTableName(prefix);
                 created.push(name);
-                await insertRows(query, cloudTable(tableName, options), [...KEY_COLUMNS, ...columns], versionRows(key, columns, [{ ...row, table_name: name }]), maxLength, signal);
+                for (const statement of insertStatements(cloudTable(tableName, options), [...KEY_COLUMNS, ...columns], versionRows(key, columns, [{ ...row, table_name: name }]), maxLength)) {
+                    await send(statement.sql, signal);
+                }
                 const { columns: dataColumns, rows } = await readDataTable(local, tableName === ATTACHMENTS_TABLE
                     ? `the attachment ${(row as AttachmentRow).name}`
                     : `a query result`, tables.data.get(row.table_name)!.bytes, signal);
                 for (const values of rows) for (const value of values) dataBytes += value?.length ?? 0;
                 if (dataBytes > maxDataBytes) throw new CloudPublishTooLargeError(maxDataBytes);
-                await query(createTableSQL(dataTable(instance, name, options), dataColumns), signal);
-                await insertRows(query, dataTable(instance, name, options), dataColumns, rows, maxLength, signal);
-                progress({ step: 'data', sent: ++dataSent, total: dataTotal });
+                await send(createTableSQL(dataTable(instance, name, options), dataColumns), signal);
+                await sendRows(dataTable(instance, name, options), dataColumns, rows);
             }
         }
-        progress({ step: 'finish' });
-        await query(`UPDATE ${versionsTable(options)} SET state = 'ready', ready_at = now(), updated_at = now() `
+        progress({ type: 'step', id: 'finish' });
+        await send(`UPDATE ${versionsTable(options)} SET state = 'ready', ready_at = now(), updated_at = now() `
             + `WHERE ${versionWhere(key)} AND state = 'uploading'`, signal);
-        const published = (await readVersions(query, workbookId, options)).find(row => row.versionId === versionId);
+        const published = (await readVersions(send, workbookId, options)).find(row => row.versionId === versionId);
         if (published == null) {
             throw new Error(`The publish of workbook ${workbookId} did not complete`);
         }
@@ -296,10 +342,12 @@ export async function publishCloudWorkbook(
     } catch (error) {
         // The publish is abandoned, a cleanup removes what this leaves behind
         const unsignaled = { ...options, signal: undefined };
-        await dropVersion(instance, query, key, unsignaled, created).catch(() => {});
+        const cleanupFailed = (error: unknown) => progress({ type: 'cleanup_failed', error: error instanceof Error ? error.message : String(error) });
+        progress({ type: 'cleanup' });
+        await dropVersion(instance, send, key, unsignaled, created).catch(cleanupFailed);
         if (createdRow) {
-            await query(`DELETE FROM ${workbooksTable(options)} w WHERE workbook_id = ${quoteLiteral(workbookId)} `
-                + `AND NOT EXISTS (SELECT 1 FROM ${versionsTable(options)} v WHERE v.workbook_id = w.workbook_id)`).catch(() => {});
+            await send(`DELETE FROM ${workbooksTable(options)} w WHERE workbook_id = ${quoteLiteral(workbookId)} `
+                + `AND NOT EXISTS (SELECT 1 FROM ${versionsTable(options)} v WHERE v.workbook_id = w.workbook_id)`).catch(cleanupFailed);
         }
         throw error;
     }
@@ -338,18 +386,6 @@ async function readDataTable(local: EmbeddedComputeDatabase, what: string, file:
     }
 }
 
-async function insertRows(
-    query: CloudQuery,
-    table: string,
-    columns: readonly CloudColumn[],
-    rows: Iterable<ReadonlyArray<string | null>>,
-    maxLength: number,
-    signal?: AbortSignal,
-): Promise<void> {
-    for (const statement of insertStatements(table, columns, rows, maxLength)) {
-        await query(statement, signal);
-    }
-}
 /// The columns of a Parquet file and its rows as the text of their values, read by the embedded Hyper
 export async function readParquetAsText(local: EmbeddedComputeDatabase, file: Blob, signal?: AbortSignal): Promise<{ columns: CloudColumn[]; rows: Array<Array<string | null>> }> {
     const path = await local.registerExternalFile(`${crypto.randomUUID()}.parquet`, file, undefined, signal);

@@ -238,7 +238,7 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
                             </ActionList.ItemText>
                         </ActionList.ListItem>
                     )}</>
-                    <>{clouds.length > 0 && <WorkbookPublishItem item={item} />}</>
+                    <>{clouds.length > 0 && <WorkbookPublishItem item={item} onClose={close} />}</>
                     <ActionList.ListItem data-testid="workbook-menu-item" data-action="delete" className={actionMenuStyles.delete_action} onClick={() => { close(); onDelete(); }}>
                         <ActionList.Leading>{item.isNative ? <UnlinkIcon size={16} /> : <TrashIcon size={16} />}</ActionList.Leading>
                         <ActionList.ItemText>{item.isNative ? 'Unlink' : 'Delete'}</ActionList.ItemText>
@@ -249,8 +249,8 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
     );
 };
 
-/// Publish a workbook to a cloud: the item opens the overlay that asks where to and shows the steps of the publish
-const WorkbookPublishItem: React.FC<{ item: WorkbookItem }> = ({ item }) => {
+/// Publish a workbook to a cloud: the item opens the overlay that asks where to, the menu closes with it
+const WorkbookPublishItem: React.FC<{ item: WorkbookItem; onClose: () => void }> = ({ item, onClose }) => {
     const [open, setOpen] = React.useState(false);
     return (
         <ActionList.ListItem data-testid="workbook-menu-item" data-action="publish" onClick={(event) => {
@@ -260,7 +260,10 @@ const WorkbookPublishItem: React.FC<{ item: WorkbookItem }> = ({ item }) => {
             <ActionList.Leading><PaperAirplaneIcon size={16} /></ActionList.Leading>
             <ActionList.ItemText>
                 Publish to Cloud
-                <CloudPublishOverlay workbookScripts={item.scripts} isOpen={open} setIsOpen={setOpen} />
+                <CloudPublishOverlay workbookScripts={item.scripts} isOpen={open} setIsOpen={next => {
+                    setOpen(next);
+                    if (!next) onClose();
+                }} />
             </ActionList.ItemText>
         </ActionList.ListItem>
     );

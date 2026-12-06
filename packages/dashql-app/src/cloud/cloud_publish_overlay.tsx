@@ -9,30 +9,22 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { ConnectionHealth, connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { SetupSteps } from '../app/setup_steps.js';
 import { CONNECTION_HEALTH_COLORS } from '../connections/connection_status.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../connections/connector_icon.js';
 import { useLogger } from '../host/logger_provider.js';
 import { CLOUD_PAGE_SIZE, type CloudFolder } from './cloud_folders.js';
 import { useCloudLogin } from './cloud_login.js';
-import { clearCloudPublish, useCloudPublishStatus, type CloudPublishStatus, type CloudPublishStepId } from './cloud_publish_status.js';
+import { showCloudPublish, useCloudPublishStatus } from './cloud_publish_status.js';
 import { useClouds, type CloudState } from './cloud_state.js';
 import { useCloudWorkbooks, type CloudWorkbooks } from './cloud_workbooks.js';
 
 import * as styles from './cloud_publish_overlay.module.css';
 
-// The publish of a workbook to a cloud: the overlay asks where to, the cloud, the folder of a new published workbook and
-// whether a linked workbook gets a new version, then shows the steps of the publish until it ends. The publish goes on
-// when the overlay closes, the bar of Wobble tells it. See docs/design/cloud.md.
+// The overlay of Publish to Cloud asks where to: the cloud, the folder of a new published workbook and whether a linked
+// workbook gets a new version. Once the publish runs, its screen takes over (cloud_publish_screen.tsx). See
+// docs/design/cloud.md.
 
 const LOG_CTX = 'cloud_publish';
-
-const STEP_LABELS: Record<CloudPublishStepId, string> = {
-    export: 'Export Workbook',
-    scripts: 'Upload Scripts',
-    data: 'Upload Attachments and Results',
-    finish: 'Finish Version',
-};
 
 /// Can a cloud take a publish, and what it lacks
 export function cloudPublishState(cloud: CloudState): { ready: boolean; text: string } {
@@ -53,23 +45,29 @@ interface Props {
 /// The overlay of a publish, at the menu item or the button that opened it
 export function CloudPublishOverlay(props: Props): React.ReactElement {
     const ownAnchorRef = React.useRef<HTMLDivElement>(null);
+    const { isOpen, setIsOpen } = props;
     const workbookId = props.workbookScripts.workbookId;
-    const close = () => {
-        props.setIsOpen(false);
-        // A publish that ended is forgotten once its overlay closes, the next one starts with the questions
-        clearCloudPublish(workbookId);
-    };
+    const close = () => setIsOpen(false);
+    // A publish that runs shows on its screen, also one that went on in the background
+    const publishing = useCloudPublishStatus(workbookId)?.phase === 'publishing';
+    const showScreen = React.useEffectEvent(() => {
+        showCloudPublish(workbookId, true);
+        setIsOpen(false);
+    });
+    React.useEffect(() => {
+        if (isOpen && publishing) showScreen();
+    }, [isOpen, publishing]);
     return (
         <AnchoredOverlay
             renderAnchor={props.anchorRef != null ? null : () => <div ref={ownAnchorRef} />}
-            open={props.isOpen}
+            open={isOpen && !publishing}
             onClose={close}
             anchorRef={props.anchorRef ?? ownAnchorRef}
             returnFocusRef={props.anchorRef}
             side={AnchorSide.OutsideBottom}
             align={AnchorAlignment.End}
         >
-            <CloudPublishPanel workbookScripts={props.workbookScripts} onClose={close} />
+            <CloudPublishForm workbookScripts={props.workbookScripts} onClose={close} />
         </AnchoredOverlay>
     );
 }
@@ -87,22 +85,12 @@ interface PanelProps {
     dependencies?: CloudPublishDependencies;
 }
 
-/// The questions of a publish, then its steps
-export function CloudPublishPanel(props: PanelProps): React.ReactElement {
-    const workbookId = props.workbookScripts.workbookId;
-    const status = useCloudPublishStatus(workbookId);
-    // A publish that ended shows until it is closed or published again
-    return status != null
-        ? <CloudPublishProgress workbookScripts={props.workbookScripts} status={status} onAgain={() => clearCloudPublish(workbookId)} onClose={props.onClose} />
-        : <CloudPublishForm workbookScripts={props.workbookScripts} onClose={props.onClose} dependencies={props.dependencies} />;
-}
-
-function workbookName(scripts: WorkbookScripts): string {
+export function workbookName(scripts: WorkbookScripts): string {
     return scripts.name?.trim() || scripts.workbookMetadata.originalFileName || 'Untitled';
 }
 
 /// Where the workbook goes: the cloud, a new version or a new workbook, the folder of a new workbook
-function CloudPublishForm(props: PanelProps): React.ReactElement {
+export function CloudPublishForm(props: PanelProps): React.ReactElement {
     const { clouds, openSetup } = useClouds();
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const cloudWorkbooks = dependencies.useCloudWorkbooks();
@@ -135,6 +123,8 @@ function CloudPublishForm(props: PanelProps): React.ReactElement {
     const publish = () => {
         if (cloudId == null) return;
         cloudWorkbooks.publish(workbookId, { cloudId, asNew: newWorkbook, folderId: newWorkbook ? folder?.folderId ?? null : null }).catch(error => {
+            // The user cancelled it
+            if (error instanceof DOMException && error.name === 'AbortError') return;
             logger.error('Publishing a workbook failed', { workbookId, cloudId, error: stringifyError(error) }, LOG_CTX);
         });
     };
@@ -284,51 +274,5 @@ function CloudFolderPicker(props: FolderPickerProps): React.ReactElement {
                         </ActionList.List>
                     )}
         </div>
-    );
-}
-
-interface ProgressProps {
-    workbookScripts: WorkbookScripts;
-    status: CloudPublishStatus;
-    /// Ask again where to publish
-    onAgain: () => void;
-    onClose: () => void;
-}
-
-/// The steps of a publish and how it ended
-function CloudPublishProgress(props: ProgressProps): React.ReactElement {
-    const { status } = props;
-    const { clouds } = useClouds();
-    const cloudName = clouds.find(cloud => cloud.connectionId === status.cloudId)?.connection.label.text ?? 'the cloud';
-    const title = status.phase === 'publishing' ? 'Publishing' : status.phase === 'published' ? 'Published' : 'Publish Failed';
-    return (
-        <section className={styles.panel} role="dialog" aria-label={title} aria-busy={status.phase === 'publishing' || undefined}
-            data-testid="cloud-publish-progress" data-phase={status.phase}>
-            <header className={styles.header}>
-                <h2 className={styles.title}>{title}</h2>
-                <div className={styles.subtitle}>{`${workbookName(props.workbookScripts)} to ${cloudName}`}</div>
-            </header>
-            <div className={styles.section}>
-                <SetupSteps compact steps={status.steps.map(step => ({
-                    key: step.id,
-                    label: STEP_LABELS[step.id],
-                    status: step.status,
-                    detail: step.detail,
-                    testId: `cloud-publish-step-${step.id}`,
-                }))} />
-                {status.resultsLeftOut && (
-                    <div className={styles.note}>The query results are too large to publish, the workbook is published without them.</div>
-                )}
-                {status.phase === 'publishing' && <div className={styles.note}>The publish goes on when this closes.</div>}
-                {status.error != null && <div className={styles.error} role="alert">{status.error}</div>}
-            </div>
-            <footer className={styles.footer}>
-                {status.phase === 'failed' && (
-                    <Button size={ButtonSize.Small} variant={ButtonVariant.Invisible} onClick={props.onAgain} data-testid="cloud-publish-again">Back</Button>
-                )}
-                <Button size={ButtonSize.Small} variant={status.phase === 'published' ? ButtonVariant.Primary : ButtonVariant.Default}
-                    onClick={props.onClose} data-testid="cloud-publish-close">{status.phase === 'published' ? 'Done' : 'Close'}</Button>
-            </footer>
-        </section>
     );
 }

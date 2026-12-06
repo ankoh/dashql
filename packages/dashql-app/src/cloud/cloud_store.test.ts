@@ -29,6 +29,7 @@ import {
     readParquetAsText,
     type CloudWorkbook,
     type CloudWorkbookVersion,
+    type CloudPublishProgress,
 } from './cloud_store.js';
 import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore, type CloudMigration, type CloudQuery } from './cloud_store_schema.js';
 
@@ -355,6 +356,49 @@ describe('cloud store', () => {
         const dataTables = createdDataTables();
         expect(dataTables).toHaveLength(tables[ATTACHMENTS_TABLE].length + tables[RESULTS_TABLE].length);
         for (const tableName of dataTables) expect(await tableExists(tableName)).toBe(false);
+        expect(await rowCount()).toBe(0);
+    });
+
+    it('tells its steps, the rows it sent and every statement', async () => {
+        const tables = await testTables();
+        const reports: CloudPublishProgress[] = [];
+        statements = [];
+        await publishCloudWorkbook(dql, query, database, tables, { onProgress: report => reports.push(report) });
+        const plan = reports[0];
+        if (plan.type !== 'plan') throw new Error('The plan comes first');
+        expect(plan.steps.map(step => 'data' in step ? `${step.data} ${step.name}` : step.id)).toEqual([
+            'check', 'version', 'workbook_connections', 'workbook_scripts', 'connection_catalog_tables', 'connection_catalog_columns',
+            'connection_catalog_functions', 'connection_catalog_function_params', 'attachment types.parquet', 'result a.sql', 'finish',
+        ]);
+        // Every step runs once, in order
+        expect(reports.flatMap(report => report.type === 'step' ? [report.id] : [])).toEqual(plan.steps.map(step => step.id));
+        // Every statement is told before it runs, and once it answered
+        expect(reports.flatMap(report => report.type === 'statement' ? [report.sql] : [])).toEqual(statements);
+        expect(reports.filter(report => report.type === 'answered')).toHaveLength(statements.length);
+        // A step that sends rows ends with all of them
+        for (const table of plan.steps) {
+            if (!('table' in table)) continue;
+            const from = reports.findIndex(report => report.type === 'step' && report.id === table.id);
+            const until = reports.findIndex((report, index) => index > from && report.type === 'step');
+            expect(reports.slice(from, until).filter(report => report.type === 'rows').at(-1)).toEqual({ type: 'rows', sent: table.rows, total: table.rows });
+        }
+    });
+
+    it('stops when it is cancelled and removes what it wrote', async () => {
+        const controller = new AbortController();
+        // The cloud never answers the INSERT of the scripts, only the signal ends it
+        const hanging: CloudQuery = (sql, signal) => {
+            if (!sql.startsWith('INSERT INTO "dashql"."public"."workbook_scripts"')) return query(sql, signal);
+            return new Promise((_resolve, reject) => {
+                signal!.addEventListener('abort', () => reject(signal!.reason));
+                controller.abort();
+            });
+        };
+        const reports: CloudPublishProgress[] = [];
+        await expect(publishCloudWorkbook(dql, hanging, database, await testTables(), { signal: controller.signal, onProgress: report => reports.push(report) }))
+            .rejects.toMatchObject({ name: 'AbortError' });
+        expect(reports.some(report => report.type === 'cleanup')).toBe(true);
+        expect(reports.some(report => report.type === 'cleanup_failed')).toBe(false);
         expect(await rowCount()).toBe(0);
     });
 

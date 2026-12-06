@@ -291,14 +291,22 @@ count.
   can take the publish. A cloud that is not online offers Log In, one without the tables of DashQL Set Up. A workbook
   linked to a published workbook of that cloud publishes a New Version of it or a New Workbook. A new workbook goes
   into the folder that the overlay shows, picked from the path of the cloud and the folders of the folder, the top by
-  default; a new version stays where its workbook is. Publish turns the overlay into the steps of the publish (export,
-  scripts, attachments and results with a count, the version) and how it ended, the publish goes on when the overlay
-  closes and the bar of Wobble tells it (`cloud/cloud_publish_status.ts`). The workbook is exported like a shared
+  default; a new version stays where its workbook is. The workbook is exported like a shared
   `.dashql` file, with the catalogs and the stored query results and without the login hints (`exportWorkbook` of the
   runtime with the format `tables`, which retains the stored results until the publish sent them), and its link
-  follows the published version and its cloud. Results that are too large to publish are left out, the overlay says
+  follows the published version and its cloud. Results that are too large to publish are left out, the screen says
   so. A publish to a deleted workbook fails, a New Workbook publishes it again. Once published, the version opens as a
-  preview, where Share as URL gives its link, unless another workbook was shown meanwhile.
+  preview, where Share as URL gives its link, unless another workbook is shown or the publish went on in the background.
+- **The publish screen.** While a workbook is published, a card takes the place of its views
+  (`cloud/cloud_publish_screen.tsx`, its state in `cloud/cloud_publish_status.ts`). It has a step for everything that is
+  sent: the export, the check of the tables, the rows of the workbook and the version, every workbook table with rows
+  (connections, scripts, the catalogs), every attachment and result by its name, the version that turns ready, the
+  refresh of the cloud. A step tells its rows, sent and total, and its time. Below the steps is the statement that the
+  cloud runs, with its size and how long it runs: there is no timeout, a cloud that doesn't answer shows as such. The
+  store reports all of it (`CloudPublishProgress`), the steps before the first one runs. Cancel stops the statement and
+  removes what was written, as a failed publish does, a step of its own. A failure keeps the statement that failed, and
+  Try Again publishes to the same place. Continue in Background shows the workbook again, the bar of Wobble tells the
+  publish, and Publish to Cloud shows its screen again while it runs.
 - **Sharing.** A local workbook has no link of its own, neither its menu in the sidebar nor the bar offer Share as
   URL: it is shared by publishing it, the link belongs to the published workbook.
 - **Deleting.** The menu of a published workbook deletes it from the cloud. Local workbooks linked to it keep their

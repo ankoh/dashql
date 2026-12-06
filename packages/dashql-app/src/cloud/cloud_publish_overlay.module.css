@@ -1,4 +1,4 @@
-/* The overlay of a publish: where to, then the steps of the publish */
+/* The overlay of a publish, where to */
 .panel {
     display: flex;
     flex-direction: column;

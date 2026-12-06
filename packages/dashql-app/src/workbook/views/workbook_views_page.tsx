@@ -38,6 +38,9 @@ import { CloudOverviewPage } from '../../cloud/cloud_overview_page.js';
 import type { RenameDraftReferences } from '../attachment_rename.js';
 import { CloudPreviewActions, CloudPreviewBadge, CloudWorkbookLoadingCard } from '../../cloud/cloud_preview_actions.js';
 import { useCloudWorkbookLoading } from '../../cloud/cloud_workbook_loading.js';
+import { workbookName } from '../../cloud/cloud_publish_overlay.js';
+import { CloudPublishScreen } from '../../cloud/cloud_publish_screen.js';
+import { useCloudPublishShown } from '../../cloud/cloud_publish_status.js';
 import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 import { useAppConfig } from '../../config/app_config.js';
 import { useFileDropHandler } from '../../app/file_drop_handler.js';
@@ -175,9 +178,12 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // after it
     React.useEffect(() => suspendWhileWidthChanges(renderSchedule), [renderSchedule]);
     const overviewActive = overview != null;
-    // A version of a published workbook that is being loaded takes the place of the views
-    const cloudLoading = useCloudWorkbookLoading() != null;
-    // The active view shows unless an overview or a loading version takes its place
+    // A version of a published workbook that is being loaded takes the place of the views, so does the publish of the
+    // workbook
+    const versionLoading = useCloudWorkbookLoading() != null;
+    const publishShown = useCloudPublishShown(props.workbookScripts.workbookId);
+    const cloudLoading = versionLoading || publishShown;
+    // The active view shows unless an overview, a loading version or a publish takes its place
     const viewShown = pageShown && !overviewActive && !cloudLoading;
     const consoleScriptIndex = activeView === WorkbookViewMode.Console && selectedScriptKey != null
         ? props.workbookScripts.scriptKeys.indexOf(selectedScriptKey) : -1;
@@ -321,7 +327,9 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                     >
                         {cloudLoading && (
                             <div className={styles.loading_layer}>
-                                <CloudWorkbookLoadingCard />
+                                {versionLoading
+                                    ? <CloudWorkbookLoadingCard />
+                                    : <CloudPublishScreen workbookId={props.workbookScripts.workbookId} workbookName={workbookName(props.workbookScripts)} />}
                             </div>
                         )}
                         <div className={feedActive ? styles.feed_layer : styles.feed_layer_hidden}>

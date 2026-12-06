@@ -1,0 +1,105 @@
+/* The card of a publish in place of the views of the workbook, like the card of a version that is loaded */
+.card {
+    display: flex;
+    flex-direction: column;
+    width: min(600px, 100%);
+    max-height: 100%;
+    min-height: 0;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.title {
+    margin-block: 0;
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+.card .total {
+    padding-right: 16px;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 16px;
+}
+
+.name {
+    flex-shrink: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A workbook with many results has many steps, they scroll and the statement below them stays */
+.steps {
+    flex: 0 1 auto;
+    min-height: 80px;
+    overflow-y: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.note {
+    flex-shrink: 0;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_small);
+}
+
+.error {
+    flex-shrink: 0;
+    max-height: 120px;
+    overflow: auto;
+    color: var(--color_danger_fg);
+    font-size: var(--font_size_small);
+    overflow-wrap: anywhere;
+}
+
+/* The statement that the cloud runs, of a fixed height: the card doesn't jump with every statement */
+.statement {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 8px 10px;
+    border: 1px solid var(--color_border_muted);
+    border-radius: 6px;
+    background: var(--color_bg_subtle);
+}
+
+.statement_header {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_small);
+    font-variant-numeric: tabular-nums;
+}
+
+.sql {
+    height: 4.2em;
+    overflow: hidden;
+    font-family: var(--font_family_mono);
+    font-size: var(--font_size_small);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.footer {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--color_border);
+}
