@@ -58,13 +58,17 @@ describe('cloudPreviewLink', () => {
         expect(link.storeId).toBeUndefined();
     });
 
+    it('links a workbook of the local cloud, which opens only in this browser', () => {
+        const shared = cloudPreviewLink(dql, cloud({ localCloud: true }), LINK, 'latest', 'https://dashql.app');
+        expect(shared).toMatchObject({ error: null, local: true });
+        expect(readURL(shared.url).storeId).toBe(STORE_ID);
+    });
+
     it('says why there is no link', () => {
-        expect(cloudPreviewLink(dql, cloud({ localCloud: true }), LINK, 'latest', 'https://dashql.app'))
-            .toEqual({ url: null, error: expect.stringContaining('local cloud') });
         expect(cloudPreviewLink(dql, null, LINK, 'latest', 'https://dashql.app'))
-            .toEqual({ url: null, error: 'The cloud of the published workbook is gone.' });
+            .toEqual({ url: null, error: 'The cloud of the published workbook is gone.', local: false });
         expect(cloudPreviewLink(dql, cloud(), { ...LINK, workbookId: 'one' }, 'latest', 'https://dashql.app'))
-            .toEqual({ url: null, error: expect.stringContaining('the workbook of the cloud link is no UUID') });
+            .toEqual({ url: null, error: expect.stringContaining('the workbook of the cloud link is no UUID'), local: false });
     });
 });
 
@@ -83,7 +87,8 @@ describe('CloudSharePanel', () => {
 
     it('shows the link and switches what it opens', () => {
         const setTarget = vi.fn();
-        const container = render({ url: 'https://dashql.app/?cloud=abc', error: null }, 'latest', setTarget);
+        const container = render({ url: 'https://dashql.app/?cloud=abc', error: null, local: false }, 'latest', setTarget);
+        expect(container.querySelector('[data-testid="cloud-share-hint"]')!.textContent).toContain('with their own account');
         expect(container.querySelector<HTMLInputElement>('input[aria-label="Cloud link"]')!.value).toBe('https://dashql.app/?cloud=abc');
         const segments = [...container.querySelectorAll<HTMLButtonElement>('[data-testid="cloud-share-target"] button')];
         expect(segments.map(button => button.textContent)).toEqual(['Latest', 'This Version']);
@@ -93,8 +98,14 @@ describe('CloudSharePanel', () => {
     });
 
     it('says why there is no link', () => {
-        const container = render({ url: null, error: 'No link here.' }, 'latest');
+        const container = render({ url: null, error: 'No link here.', local: false }, 'latest');
         expect(container.querySelector('[data-testid="cloud-share-error"]')!.textContent).toBe('No link here.');
         expect(container.querySelector('input[aria-label="Cloud link"]')).toBeNull();
+    });
+
+    it('says that the link of a local cloud opens only in this browser', () => {
+        const container = render({ url: 'https://dashql.app/?cloud=abc', error: null, local: true }, 'latest');
+        expect(container.querySelector<HTMLInputElement>('input[aria-label="Cloud link"]')!.value).toBe('https://dashql.app/?cloud=abc');
+        expect(container.querySelector('[data-testid="cloud-share-hint"]')!.textContent).toContain('opens them only here');
     });
 });

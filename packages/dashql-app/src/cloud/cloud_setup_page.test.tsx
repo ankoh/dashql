@@ -386,6 +386,20 @@ describe('cloud setup page', () => {
             expect(open).toHaveBeenCalledExactlyOnceWith(added.connectionId, WORKBOOK_ID, expect.objectContaining({ preview: true }));
         });
 
+        it('opens a workbook of the local cloud in the browser of the local cloud', async () => {
+            const query = async (sql: string, signal?: AbortSignal) => await localCloud.query(sql, signal);
+            await installCloudStore(query);
+            const storeId = String((await query(`SELECT CAST(store_id AS text) AS store_id FROM "${CLOUD_DATABASE}"."dashql"."cloud_store"`)).get(0)!.store_id);
+            await prepare([hyperCloud('trial', ConnectionHealth.NOT_STARTED, true)]);
+            const url = dashql.cloudLinkURL({ connection: dashql.localCloudParams<Record<string, unknown>>(), storeId, workbookId: WORKBOOK_ID }, 'https://dashql.app');
+            await root.render(tree(<Gate link={new URL(url).searchParams.get('cloud')!} />));
+            // The local cloud logs in without asking
+            await vi.waitFor(() => expect(open).toHaveBeenCalled());
+            expect(open).toHaveBeenCalledExactlyOnceWith('trial', WORKBOOK_ID, expect.objectContaining({ preview: true }));
+            await statements;
+            await localCloud.execute(`DROP SCHEMA "dashql"."dashql" CASCADE`);
+        });
+
         it('says that the link is broken', async () => {
             await prepare([]);
             await root.render(tree(<Gate link="bm8" />));

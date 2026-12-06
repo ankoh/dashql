@@ -13,7 +13,8 @@ import { ShareURLField } from '../workbook/persistence/share_url_field.js';
 import { useCloudState, type CloudState } from './cloud_state.js';
 
 // Share as URL of a preview: a link to the published workbook that the preview shows, for anyone who can log in to its
-// cloud. It opens the latest version, or the version of the preview. See docs/design/cloud.md, Cloud Links.
+// cloud. It opens the latest version, or the version of the preview. The link of a local cloud opens only in this
+// browser, the store of a local cloud elsewhere is another one. See docs/design/cloud.md, Cloud Links.
 
 /// What a link opens: the latest version of the published workbook, also after another publish, or the version that
 /// the preview shows
@@ -23,6 +24,8 @@ export type CloudLinkTarget = 'latest' | 'version';
 export interface CloudPreviewLink {
     url: string | null;
     error: string | null;
+    /// Is the cloud the local cloud? Its link opens only in this browser.
+    local: boolean;
 }
 
 /// The link to the published workbook of a preview: the cloud by its params, its name and the id of its store, the
@@ -34,11 +37,9 @@ export function cloudPreviewLink(
     target: CloudLinkTarget,
     linkBase: string,
 ): CloudPreviewLink {
-    if (link == null) return { url: null, error: 'The workbook is no preview of a published workbook.' };
-    if (cloud == null) return { url: null, error: 'The cloud of the published workbook is gone.' };
-    if (cloud.connection.localCloud) {
-        return { url: null, error: 'The workbooks of a local cloud stay in this browser, a link opens them nowhere else.' };
-    }
+    if (link == null) return { url: null, error: 'The workbook is no preview of a published workbook.', local: false };
+    if (cloud == null) return { url: null, error: 'The cloud of the published workbook is gone.', local: false };
+    const local = cloud.connection.localCloud;
     try {
         const url = dql.cloudLinkURL({
             connection: cloud.connection.params as unknown as Record<string, unknown>,
@@ -47,9 +48,9 @@ export function cloudPreviewLink(
             workbookId: link.workbookId,
             versionId: target === 'version' ? link.versionId : undefined,
         }, linkBase);
-        return { url, error: null };
+        return { url, error: null, local };
     } catch (error) {
-        return { url: null, error: error instanceof Error ? error.message : String(error) };
+        return { url: null, error: error instanceof Error ? error.message : String(error), local };
     }
 }
 
@@ -86,11 +87,13 @@ export function CloudSharePanel(props: PanelProps): React.ReactElement {
                         <SegmentedControl.Button key={value} selected={target === value} data-target={value}>{label}</SegmentedControl.Button>
                     ))}
                 </SegmentedControl>
-                <div className={styles.hint}>
+                <div className={styles.hint} data-testid="cloud-share-hint">
                     {target === 'latest'
                         ? 'The link opens the latest version of the published workbook, also after the next publish.'
                         : 'The link opens the version that this preview shows.'}
-                    {' Whoever opens it logs in to the cloud with their own account.'}
+                    {link.local
+                        ? ' The workbooks of a local cloud stay in this browser, the link opens them only here.'
+                        : ' Whoever opens it logs in to the cloud with their own account.'}
                 </div>
             </div>
         </div>
@@ -114,7 +117,7 @@ export function CloudShareOverlay(props: Props): React.ReactElement {
     const runtime = useOptionalRuntime();
     const [target, setTarget] = React.useState<CloudLinkTarget>('latest');
     const shared = React.useMemo<CloudPreviewLink>(
-        () => runtime == null ? { url: null, error: null } : cloudPreviewLink(runtime.core, cloud, link, target, process.env.DASHQL_APP_URL!),
+        () => runtime == null ? { url: null, error: null, local: false } : cloudPreviewLink(runtime.core, cloud, link, target, process.env.DASHQL_APP_URL!),
         [runtime, cloud, link, target],
     );
     return (

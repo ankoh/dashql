@@ -461,7 +461,9 @@ crate, `cloudLinkURL` and `readCloudLink` of the core):
 
 - **Sharing.** Share as URL in the bar of a preview opens the link at its button (`cloud/cloud_share_overlay.tsx`). It
   opens the latest version by default, so the link stays good across publishes, or the version of the preview. The
-  local cloud has no link, its workbooks stay in the browser: the overlay says so instead.
+  link of a local cloud opens only in the browser of that cloud, e.g. in another tab or from a bookmark, the overlay says
+  so: another browser has a local cloud of its own, with another store, and the setup says that it holds other
+  workbooks.
 - **Opening.** The app loader reads the parameter once the app restored its state and shows the cloud setup
   (`app/loading/cloud_setup_gate.tsx`). A cloud of the app whose params describe the same connection as those of the
   link (`connectionParamsShareEqual`) is set up, otherwise the page offers Add Cloud of the Link, a new cloud with the
