@@ -30,7 +30,7 @@ compiler-snapshots:
   - name: ScanOfAnotherConnection
     connections:
       - name: hyper
-        local: true
+        kind: LOCAL
       - name: trino
         dialect: trino
         catalog: |
@@ -49,7 +49,7 @@ compiler-snapshots:
   - name: RemoteReadsAnotherConnection
     connections:
       - name: hyper
-        local: true
+        kind: LOCAL
       - name: trino
         dialect: trino
     scripts:

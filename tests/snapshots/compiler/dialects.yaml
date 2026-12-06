@@ -3,7 +3,7 @@ compiler-snapshots:
   - name: LiteralsInHyperAndTrino
     connections:
       - name: hyper
-        local: true
+        kind: LOCAL
       - name: trino
         dialect: trino
     scripts:

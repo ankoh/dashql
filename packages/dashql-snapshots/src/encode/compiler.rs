@@ -7,14 +7,11 @@
 //! workbook. The run is `workbook_run::start_run` on a host that records every statement request and ends it at once
 //! with a result, so the snapshot holds the text that a connection receives, in the order the run hands it over.
 
+use super::planner::{self, load_catalog, FixtureConnection, FixtureScript, PLANNER_MOUNT_PREFIX};
 use super::Map;
 use crate::executor::Executor;
 use crate::ryml::Node;
-use dashql_buffers::analyzer::AnalyzerErrorSeverity;
 use dashql_buffers::editor::EditorOffsetUnit;
-use dashql_buffers::formatting::FormattingDialect;
-use dashql_core::capabilities::Capabilities;
-use dashql_core::catalog::CatalogLayer;
 use dashql_core::script::Script;
 use dashql_core::sql_literal::SqlLiteral;
 use dashql_core_runtime::executor::QueryId;
@@ -33,40 +30,13 @@ use std::future::Future;
 use std::rc::Rc;
 use yaml_rust2::Yaml;
 
-/// The directory that the host of the snapshots mounts materialized results in
-pub const MOUNT_PREFIX: &str = "/mnt/external/dashql-run-test";
-
-/// A connection of a case
-pub struct FixtureConnection {
-    /// The connection id, scripts name it
-    pub name: String,
-    /// Does the connection speak Trino? Hyper otherwise, `dialect: trino`.
-    pub trino: bool,
-    /// Is the connection the embedded Hyper, which scans the results of scripts of other connections? `local: true`
-    pub local: bool,
-    /// The capabilities the host offers, all without the key
-    pub capabilities: Capabilities,
-    /// The catalog script of the connection
-    pub catalog: Option<String>,
-}
-
-/// A script of a case
-pub struct FixtureScript {
-    /// The name, `foo` is `foo.sql`
-    pub name: String,
-    /// The connection, the first one if absent
-    pub connection: Option<String>,
-    /// The text
-    pub input: String,
-}
-
 /// The value that a control sets for an input
 pub struct FixtureInput {
     pub name: String,
     pub value: String,
 }
 
-/// A case: connections, scripts and the values of inputs
+/// A case: connections and scripts like those of the planner snapshots, and the values of inputs
 pub struct Fixture {
     /// The connections, one LOCAL Hyper connection `hyper` with the top-level `catalog` and `capabilities` if absent
     pub connections: Vec<FixtureConnection>,
@@ -79,39 +49,16 @@ impl Fixture {
     /// Read a case of a snapshot file
     pub fn from_yaml(case: &Yaml) -> Self {
         let text = |node: &Yaml| node.as_str().unwrap_or("").to_string();
-        let catalog = |node: &Yaml| node["catalog"].as_str().map(crate::trim_input);
-        let capabilities = |node: &Yaml| crate::capabilities_of(node).unwrap_or(Capabilities::ALL);
-        let mut connections: Vec<FixtureConnection> = case["connections"]
-            .as_vec()
-            .into_iter()
-            .flatten()
-            .map(|c| FixtureConnection {
-                name: text(&c["name"]),
-                trino: c["dialect"].as_str() == Some("trino"),
-                local: c["local"].as_bool().unwrap_or(false),
-                capabilities: capabilities(c),
-                catalog: catalog(c),
-            })
-            .collect();
+        let planner::Fixture { catalog, mut connections, scripts, .. } = planner::Fixture::from_yaml(case);
         if connections.is_empty() {
             connections.push(FixtureConnection {
                 name: "hyper".into(),
-                trino: false,
                 local: true,
-                capabilities: capabilities(case),
-                catalog: catalog(case),
+                capabilities: crate::capabilities_of(case).unwrap_or_default(),
+                catalog,
+                ..Default::default()
             });
         }
-        let scripts = case["scripts"]
-            .as_vec()
-            .into_iter()
-            .flatten()
-            .map(|s| FixtureScript {
-                name: text(&s["name"]),
-                connection: s["connection"].as_str().map(str::to_string),
-                input: crate::trim_input(&text(&s["input"])),
-            })
-            .collect();
         let value = |node: &Yaml| match node {
             Yaml::Integer(i) => i.to_string(),
             Yaml::Real(r) => r.clone(),
@@ -131,7 +78,7 @@ impl Fixture {
 // The host of the run
 
 /// A host whose statements end at once with a result. It keeps no stored results and mounts the materialized results
-/// below `MOUNT_PREFIX`.
+/// below `PLANNER_MOUNT_PREFIX`.
 #[derive(Default)]
 struct RecordingHost {
     executor: Executor,
@@ -195,7 +142,7 @@ impl RunHost for RecordingHost {
         std::future::ready(())
     }
     fn mount_prefix(&self) -> Option<String> {
-        Some(MOUNT_PREFIX.to_string())
+        Some(PLANNER_MOUNT_PREFIX.to_string())
     }
     fn mount_file_name(&self, _result: Option<(&str, &str)>) -> String {
         self.next_file.set(self.next_file.get() + 1);
@@ -241,25 +188,13 @@ impl RunHost for RecordingHost {
 /// A connection of the runtime with the catalog of a case
 fn connection(fixture: &FixtureConnection) -> Result<Rc<ScriptConnection>, String> {
     let mut catalog = new_catalog();
-    catalog.set_capabilities(fixture.capabilities);
-    if let Some(text) = &fixture.catalog {
-        let mut script = Script::new(&catalog);
-        script.replace_text(text);
-        script.scan();
-        script.parse();
-        script.analyze(&catalog, false).map_err(|e| e.message)?;
-        let analyzed = script.analyzed.clone().ok_or("the catalog of a case doesn't analyze")?;
-        if analyzed.errors.iter().any(|e| e.severity == AnalyzerErrorSeverity::ERROR) {
-            return Err(format!("the catalog of {} has errors", fixture.name));
-        }
-        catalog.load_script(analyzed, CatalogLayer::CONNECTION).map_err(|e| e.message)?;
-    }
+    load_catalog(&mut catalog, fixture)?;
     let profile = ScriptConnectionProfile {
-        dialect: if fixture.trino { FormattingDialect::TRINO } else { FormattingDialect::HYPER },
+        dialect: fixture.dialect,
         local: fixture.local,
         params: None,
-        default_database: String::new(),
-        default_schema: String::new(),
+        default_database: fixture.default_database.clone(),
+        default_schema: fixture.default_schema.clone(),
     };
     Ok(Rc::new(ScriptConnection::new(&fixture.name, Rc::new(RefCell::new(catalog)), profile)))
 }
@@ -336,7 +271,12 @@ pub fn encode_compiler_fixture(fixture: &Fixture) -> Result<Node, String> {
         }
         .ok_or_else(|| format!("unknown connection of {}", script.name))?;
         workbook
-            .add_stored_script(&format!("{}.sql", script.name), &script.input, connection.clone(), None)
+            .add_stored_script(
+                &format!("{}.sql", script.name),
+                &crate::trim_input(&script.input),
+                connection.clone(),
+                None,
+            )
             .map_err(|e| e.message)?;
     }
     let (inputs, changed) = apply_inputs(&mut workbook, &fixture.inputs)?;

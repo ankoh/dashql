@@ -10,7 +10,6 @@
 use super::planner::{prepare_fixture, Fixture};
 use super::{location_text, Map};
 use crate::ryml::Node;
-use dashql_buffers::formatting::FormattingDialect;
 use dashql_core::script::Script;
 use dashql_core_runtime::planner::dataflow::{derive_session_dataflow, Dataflow, DataflowEdgeKind};
 use dashql_core_runtime::workbook::compile_script_visualization;
@@ -111,11 +110,7 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
         .iter_mut()
         .zip(&dataflow.scripts)
         .map(|((script, connection), derived)| {
-            let dialect = if prepared.connections[*connection].trino {
-                FormattingDialect::TRINO
-            } else {
-                FormattingDialect::HYPER
-            };
+            let dialect = prepared.connections[*connection].dialect;
             let catalog = &prepared.catalogs[*connection];
             let visualization = derived.analyzed.then(|| compile_script_visualization(script, catalog, dialect));
             visualization.flatten().map(|v| v.statement_id).filter(|&s| (s as usize) < derived.statements.len())

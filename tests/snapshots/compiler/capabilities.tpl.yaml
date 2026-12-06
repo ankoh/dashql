@@ -83,7 +83,7 @@ compiler-snapshots:
   - name: CapabilitiesPerConnection
     connections:
       - name: dashql
-        local: true
+        kind: LOCAL
       - name: console
         capabilities: []
     scripts:

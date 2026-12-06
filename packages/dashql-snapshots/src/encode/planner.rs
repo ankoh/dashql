@@ -1,8 +1,11 @@
 //! The planner snapshot encoder.
 
 use super::{plain, Map};
+use crate::formatter::parse_formatting_dialect;
 use crate::ryml::Node;
 use dashql_buffers::execution::{ExecutionGraphEntityType, ExecutionGraphT};
+use dashql_buffers::formatting::FormattingDialect;
+use dashql_core::capabilities::Capabilities;
 use dashql_core::catalog::{Catalog, CatalogLayer};
 use dashql_core::script::Script;
 use dashql_core::utils::quote_identifier;
@@ -55,23 +58,39 @@ fn prepare(catalog: &Catalog, text: &str) -> Result<Script, String> {
     Ok(script)
 }
 
-/// A connection of a planner fixture
+/// A connection of a fixture
+#[derive(Clone, Default)]
 pub struct FixtureConnection {
     /// The connection name, scripts reference it
     pub name: String,
-    /// Is the connection the LOCAL one?
+    /// Is the connection the LOCAL one, the embedded Hyper, which scans the results of scripts of other connections?
+    /// `kind: LOCAL`
     pub local: bool,
+    /// The capabilities the host offers, all without the key
+    pub capabilities: Capabilities,
     /// The catalog script of the connection
     pub catalog: Option<String>,
-    /// Does the connection speak Trino? Hyper otherwise, `dialect: trino`.
-    pub trino: bool,
+    /// The dialect of the connection, Hyper without the key
+    pub dialect: FormattingDialect,
     /// The database of relations without a database name, `default-database`
     pub default_database: String,
     /// The schema of relations without a schema name, `default-schema`
     pub default_schema: String,
 }
 
-/// A script of a planner fixture
+/// Load the catalog of a connection: its capabilities and the declarations of its catalog script
+pub fn load_catalog(catalog: &mut Catalog, connection: &FixtureConnection) -> Result<(), String> {
+    catalog.set_capabilities(connection.capabilities);
+    let Some(text) = &connection.catalog else { return Ok(()) };
+    let script = prepare(catalog, &crate::trim_input(text))?;
+    if !publishable(&script) {
+        return Err(format!("the catalog of {} has errors", connection.name));
+    }
+    catalog.load_script(script.analyzed.unwrap(), CatalogLayer::CONNECTION).map_err(|e| e.message)
+}
+
+/// A script of a fixture
+#[derive(Clone)]
 pub struct FixtureScript {
     /// The script name, table parameters reference it
     pub name: String,
@@ -84,6 +103,7 @@ pub struct FixtureScript {
 }
 
 /// An attachment of a planner fixture, a Parquet file of the session
+#[derive(Clone)]
 pub struct FixtureAttachment {
     /// The file name, `sales.parquet` is the table parameter `:sales`
     pub file: String,
@@ -101,6 +121,7 @@ impl FixtureAttachment {
 }
 
 /// The texts of a planner fixture
+#[derive(Clone)]
 pub struct Fixture {
     /// The catalog script of the implicit connection
     pub catalog: Option<String>,
@@ -118,7 +139,7 @@ pub struct Fixture {
     pub attachments: Vec<FixtureAttachment>,
 }
 
-/// The directory of the materialized results in planner snapshots
+/// The directory of the materialized results in planner and compiler snapshots
 pub const PLANNER_MOUNT_PREFIX: &str = "/mnt/external/dashql-run-test";
 
 /// The directory of the attachments in planner snapshots
@@ -139,8 +160,9 @@ impl Fixture {
                 .map(|c| FixtureConnection {
                     name: text(&c["name"]),
                     local: c["kind"].as_str() == Some("LOCAL"),
+                    capabilities: crate::capabilities_of(c).unwrap_or_default(),
                     catalog: present(&c["catalog"]).then(|| text(&c["catalog"])),
-                    trino: c["dialect"].as_str() == Some("trino"),
+                    dialect: parse_formatting_dialect(&text(&c["dialect"])),
                     default_database: text(&c["default-database"]),
                     default_schema: text(&c["default-schema"]),
                 })
@@ -255,11 +277,7 @@ impl PreparedFixture {
                 id: &c.name,
                 kind: if c.local { ConnectionKind::Local } else { ConnectionKind::Remote },
                 catalog,
-                dialect: if c.trino {
-                    dashql_buffers::formatting::FormattingDialect::TRINO
-                } else {
-                    dashql_buffers::formatting::FormattingDialect::HYPER
-                },
+                dialect: c.dialect,
                 default_database: &c.default_database,
                 default_schema: &c.default_schema,
             })
@@ -300,38 +318,14 @@ pub fn prepare_fixture(fixture: &Fixture) -> Result<PreparedFixture, String> {
     // The connections and their catalogs, an implicit connection without connections
     let declared = !fixture.connections.is_empty();
     let connections: Vec<FixtureConnection> = if declared {
-        fixture
-            .connections
-            .iter()
-            .map(|c| FixtureConnection {
-                name: c.name.clone(),
-                local: c.local,
-                catalog: c.catalog.clone(),
-                trino: c.trino,
-                default_database: c.default_database.clone(),
-                default_schema: c.default_schema.clone(),
-            })
-            .collect()
+        fixture.connections.clone()
     } else {
-        vec![FixtureConnection {
-            name: "default".into(),
-            local: false,
-            catalog: fixture.catalog.clone(),
-            trino: false,
-            default_database: String::new(),
-            default_schema: String::new(),
-        }]
+        vec![FixtureConnection { name: "default".into(), catalog: fixture.catalog.clone(), ..Default::default() }]
     };
     let mut catalogs: Vec<Catalog> = Vec::new();
     for connection in &connections {
         let mut catalog = Catalog::new();
-        if let Some(text) = &connection.catalog {
-            let script = prepare(&catalog, &crate::trim_input(text))?;
-            if !publishable(&script) {
-                return Err("invalid planner fixture catalog".into());
-            }
-            catalog.load_script(script.analyzed.clone().unwrap(), CatalogLayer::CONNECTION).map_err(|e| e.message)?;
-        }
+        load_catalog(&mut catalog, connection)?;
         catalogs.push(catalog);
     }
     let connection_of = |script: &FixtureScript| -> Result<usize, String> {

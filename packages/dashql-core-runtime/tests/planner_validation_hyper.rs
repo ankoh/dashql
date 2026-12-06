@@ -12,8 +12,7 @@
 use dashql_buffers::execution::ExecutionGraphT;
 use dashql_core_runtime::planner::script_references::RESULT_ROW_COLUMN;
 use dashql_snapshots::encode::planner::{
-    plan_fixture, Fixture, FixtureAttachment, FixtureConnection, FixtureScript, PlannedFixture,
-    PLANNER_ATTACHMENT_PREFIX, PLANNER_MOUNT_PREFIX,
+    plan_fixture, Fixture, FixtureScript, PlannedFixture, PLANNER_ATTACHMENT_PREFIX, PLANNER_MOUNT_PREFIX,
 };
 use dashql_snapshots::{load_category, run, Arguments, Failed, Trial};
 use hyper_ffi::{hyper_process, HyperConnection, HyperProcess, TemporaryDatabase};
@@ -72,37 +71,11 @@ fn provide(
 ) -> Result<(), String> {
     let name = planned.names[script as usize].clone();
     let target = Fixture {
-        catalog: fixture.catalog.clone(),
-        connections: fixture
-            .connections
-            .iter()
-            .map(|c| FixtureConnection {
-                name: c.name.clone(),
-                local: c.local,
-                catalog: c.catalog.clone(),
-                trino: c.trino,
-                default_database: c.default_database.clone(),
-                default_schema: c.default_schema.clone(),
-            })
-            .collect(),
-        scripts: fixture
-            .scripts
-            .iter()
-            .map(|s| FixtureScript {
-                name: s.name.clone(),
-                input: s.input.clone(),
-                stale_prepend: None,
-                connection: s.connection.clone(),
-            })
-            .collect(),
+        scripts: fixture.scripts.iter().cloned().map(|s| FixtureScript { stale_prepend: None, ..s }).collect(),
         targets: Some(vec![name.clone()]),
         materialized: Vec::new(),
         tolerant: false,
-        attachments: fixture
-            .attachments
-            .iter()
-            .map(|a| FixtureAttachment { file: a.file.clone(), stamp: a.stamp.clone(), query: a.query.clone() })
-            .collect(),
+        ..fixture.clone()
     };
     let sub = plan_fixture(&target).map_err(|e| format!("plan of the provided result of {name}: {e}"))?;
     if !sub.graph.valid {
