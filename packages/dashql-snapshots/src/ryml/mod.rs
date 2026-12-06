@@ -8,7 +8,7 @@
 mod emit;
 mod parse;
 
-pub use emit::{emit_entry, emit_root, inject_blank_lines};
+pub use emit::{emit_root, inject_blank_lines};
 pub use parse::parse;
 
 use yaml_rust2::yaml::Hash;
@@ -25,8 +25,6 @@ pub enum ScalarStyle {
     DoubleQuoted,
     /// `|`
     Literal,
-    /// `>`
-    Folded,
 }
 
 /// The style of a sequence or a mapping
@@ -38,8 +36,6 @@ pub enum ContainerStyle {
     Block,
     /// Flow style on a single line, `[a,b]`
     Flow,
-    /// Flow style over multiple lines
-    FlowMultiline,
 }
 
 /// A scalar: its text and style. A scalar without text is a null value (`key:`).

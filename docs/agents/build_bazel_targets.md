@@ -340,13 +340,14 @@ These targets regenerate `tests/snapshots/<category>/<name>.yaml` from the templ
 - The snapshot tests compare YAML trees structurally, including the key order of every map; numbers
   compare by value.
 - The encoders in `dashql_snapshots::encode` build styled trees (`dashql_snapshots::ryml::Node`) and
-  `ryml::emit` ports the rapidyaml 0.12.1 emitter, quirks included (flow sequences without spaces like
+  `ryml::emit_root` writes them in the format of rapidyaml 0.12.1, quirks included (flow sequences without spaces like
   `[0,2]`, `|2` for block literals with leading spaces). Regenerating unchanged snapshots gives
   byte-identical files.
 - Single-line flow maps are the exception, they put a space after the commas (`{id: 0, type: comparison}`): the analyzer
   and completion snapshots write one list item per line that way, to keep them dense.
 - Analyzer, completion, planner, dataflow, visualize, edits, migration and compiler write their templates back with the
-  results appended, so `ryml::parse` keeps the template styles (scalar styles, flow and multi-line flow containers).
+  results appended, so `ryml::parse` keeps the styles of the scalars and the flow containers of the templates. A folded
+  scalar (`>`) becomes a literal, and a flow container is written on a single line.
 - The Hyper plans in `tests/snapshots/profiles/hyper/tests/*.tpl.yaml` come from a real Hyper: after changing the
   queries in `tests/snapshots/profiles/hyper/queries/` or the setup in `setup/setup.sql`, run
   `python3 scripts/update_hyper_plans.py` with the `tableauhyperapi` package installed. It writes each folder of

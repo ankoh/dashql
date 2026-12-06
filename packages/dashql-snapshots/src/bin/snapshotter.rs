@@ -96,13 +96,9 @@ fn output_path(template: &Path) -> PathBuf {
     template.with_file_name(format!("{}.yaml", name.trim_end_matches(".tpl.yaml")))
 }
 
-/// Emit the first entry of the root mapping, post-process and write the file
-fn write_first_entry(path: &Path, root: &Node) {
-    let Some((key, value)) = root.entries().first() else { return };
-    write_snapshot(path, ryml::emit_entry(key, value));
-}
-
-fn write_snapshot(path: &Path, mut text: String) {
+/// Emit the root mapping, post-process and write the file
+fn write_snapshot(path: &Path, root: &Node) {
+    let mut text = ryml::emit_root(root);
     ryml::inject_blank_lines(&mut text);
     if let Err(e) = fs::write(path, text) {
         error(format!("cannot write {}: {e}", path.display()));
@@ -152,7 +148,7 @@ fn generate_parser_snapshots(dir: &Path) {
             item.insert("expected", parser::encode_script(&parsed, &input));
             cases.push(item.into_node());
         }
-        write_first_entry(&out, &snapshot_root("parser-snapshots", cases));
+        write_snapshot(&out, &snapshot_root("parser-snapshots", cases));
     }
 }
 
@@ -216,7 +212,7 @@ fn generate_analyzer_snapshots(dir: &Path) {
                 append(script_node, analyzer::encode_script(&analyzed, Some(&catalog)));
             }
         }
-        write_first_entry(&out, &template);
+        write_snapshot(&out, &template);
     }
 }
 
@@ -297,7 +293,7 @@ fn generate_completion_snapshots(dir: &Path) {
             let limit = completions.get("limit").and_then(Node::val).map_or(100, |v| v.trim().parse().unwrap_or(0));
             complete(completions, &catalog, (&scanned, &parsed, &analyzed), cursor_pos, limit);
         }
-        write_first_entry(&out, &template);
+        write_snapshot(&out, &template);
     }
 }
 
@@ -332,7 +328,7 @@ fn generate_visualize_snapshots(dir: &Path) {
             }
             append(test, encode_visualize_case(spec, &analyzed).into_node());
         }
-        write_first_entry(&out, &template);
+        write_snapshot(&out, &template);
     }
 }
 
@@ -352,7 +348,7 @@ fn generate_fixture_snapshots(dir: &Path, key: &str, encode: impl Fn(&Node) -> R
                 Err(e) => error(e),
             }
         }
-        write_snapshot(&out, ryml::emit_root(&template));
+        write_snapshot(&out, &template);
     }
 }
 
@@ -449,7 +445,7 @@ fn generate_formatter_snapshots(dir: &Path) {
             }
             cases.push(item.into_node());
         }
-        write_first_entry(&out, &snapshot_root("formatter-snapshots", cases));
+        write_snapshot(&out, &snapshot_root("formatter-snapshots", cases));
     }
 }
 
@@ -486,7 +482,7 @@ fn generate_hyper_profile_snapshots(dir: &Path) {
             item.0.extend(encoded.0);
             cases.push(item.into_node());
         }
-        write_first_entry(&out, &snapshot_root("profile-snapshots", cases));
+        write_snapshot(&out, &snapshot_root("profile-snapshots", cases));
     }
 }
 
@@ -519,7 +515,7 @@ fn generate_trino_progress_snapshots(dir: &Path, recordings: &Path) {
             item.0.extend(encoded.0);
             cases.push(item.into_node());
         }
-        write_first_entry(&out, &snapshot_root("trino-progress-snapshots", cases));
+        write_snapshot(&out, &snapshot_root("trino-progress-snapshots", cases));
     }
 }
 
@@ -559,7 +555,7 @@ fn generate_trino_profile_snapshots(dir: &Path, recordings: &Path) {
             item.0.extend(encoded.0);
             cases.push(item.into_node());
         }
-        write_first_entry(&out, &snapshot_root("trino-profile-snapshots", cases));
+        write_snapshot(&out, &snapshot_root("trino-profile-snapshots", cases));
     }
 }
 
@@ -590,7 +586,7 @@ fn generate_profile_progress_snapshots(dir: &Path) {
             item.insert("updates", updates);
             cases.push(item.into_node());
         }
-        write_first_entry(&out, &snapshot_root("progress-snapshots", cases));
+        write_snapshot(&out, &snapshot_root("progress-snapshots", cases));
     }
 }
 
@@ -618,7 +614,7 @@ fn generate_diff_snapshots(dir: &Path) {
             item.insert("expected", diff::encode_diff(&ops, &source, &target));
             cases.push(item.into_node());
         }
-        write_first_entry(&out, &snapshot_root("diff-snapshots", cases));
+        write_snapshot(&out, &snapshot_root("diff-snapshots", cases));
     }
 }
 
@@ -651,7 +647,7 @@ fn generate_edits_snapshots(dir: &Path) {
                 step.push("expected", state);
             }
         }
-        write_first_entry(&out, &template);
+        write_snapshot(&out, &template);
     }
 }
 

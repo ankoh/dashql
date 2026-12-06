@@ -1,5 +1,5 @@
-//! Read a YAML document into a styled tree, keeping the styles rapidyaml records when it parses a tree: the style of
-//! every scalar, block or flow containers, and flow containers that span multiple lines. Comments are dropped.
+//! Read a YAML document into a styled tree: the style of every scalar, a folded one (`>`) becomes a literal, and block or
+//! flow containers. Comments are dropped.
 
 use super::{ContainerStyle, Node, Scalar, ScalarStyle};
 use yaml_rust2::parser::{Event, Parser};
@@ -7,8 +7,8 @@ use yaml_rust2::scanner::{Marker, TScalarStyle};
 
 /// A container under construction
 enum Open {
-    Seq(Vec<Node>, ContainerStyle, usize),
-    Map(Vec<(Scalar, Node)>, Option<Scalar>, ContainerStyle, usize),
+    Seq(Vec<Node>, ContainerStyle),
+    Map(Vec<(Scalar, Node)>, Option<Scalar>, ContainerStyle),
 }
 
 fn scalar(text: String, style: TScalarStyle) -> Scalar {
@@ -18,8 +18,7 @@ fn scalar(text: String, style: TScalarStyle) -> Scalar {
         TScalarStyle::Plain => ScalarStyle::Plain,
         TScalarStyle::SingleQuoted => ScalarStyle::SingleQuoted,
         TScalarStyle::DoubleQuoted => ScalarStyle::DoubleQuoted,
-        TScalarStyle::Literal => ScalarStyle::Literal,
-        TScalarStyle::Folded => ScalarStyle::Folded,
+        TScalarStyle::Literal | TScalarStyle::Folded => ScalarStyle::Literal,
     };
     Scalar { text: Some(text), style }
 }
@@ -61,16 +60,16 @@ pub fn parse(text: &str) -> Result<Option<Node>, String> {
             Event::Scalar(value, style, _, _) => attach(&mut stack, &mut root, Node::Scalar(scalar(value, style)))?,
             Event::SequenceStart(..) => {
                 let style = if is_flow(&mark, '[') { ContainerStyle::Flow } else { ContainerStyle::Block };
-                stack.push(Open::Seq(Vec::new(), style, mark.line()));
+                stack.push(Open::Seq(Vec::new(), style));
             }
             Event::MappingStart(..) => {
                 let style = if is_flow(&mark, '{') { ContainerStyle::Flow } else { ContainerStyle::Block };
-                stack.push(Open::Map(Vec::new(), None, style, mark.line()));
+                stack.push(Open::Map(Vec::new(), None, style));
             }
             Event::SequenceEnd | Event::MappingEnd => {
                 let node = match stack.pop() {
-                    Some(Open::Seq(items, style, line)) => Node::Seq(items, multiline(style, line, &mark)),
-                    Some(Open::Map(entries, _, style, line)) => Node::Map(entries, multiline(style, line, &mark)),
+                    Some(Open::Seq(items, style)) => Node::Seq(items, style),
+                    Some(Open::Map(entries, _, style)) => Node::Map(entries, style),
                     None => return Err("unbalanced YAML events".into()),
                 };
                 attach(&mut stack, &mut root, node)?;
@@ -78,13 +77,4 @@ pub fn parse(text: &str) -> Result<Option<Node>, String> {
         }
     }
     Ok(root)
-}
-
-/// A flow container that ends on a later line than it starts is a multi-line flow container
-fn multiline(style: ContainerStyle, start_line: usize, end: &Marker) -> ContainerStyle {
-    if style == ContainerStyle::Flow && end.line() > start_line {
-        ContainerStyle::FlowMultiline
-    } else {
-        style
-    }
 }
