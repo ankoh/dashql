@@ -9,7 +9,8 @@ import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import { useHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
 import { AppSetupConfirmationProvider, isAppStateRestored, useAppSetup } from './app_setup.js';
 import { useSharedWorkbookImport } from './shared_workbook_import.js';
-import { cloudLinkParameter, useCloudSetupGate } from './cloud_setup_gate.js';
+import { useCloudSetupGate } from './cloud_setup_gate.js';
+import { cloudLinkParameter } from '../../cloud/cloud_link_parameter.js';
 import { useHyperLinks } from '../hyper_links.js';
 import { recordAppSetup } from '../../telemetry/app_telemetry.js';
 

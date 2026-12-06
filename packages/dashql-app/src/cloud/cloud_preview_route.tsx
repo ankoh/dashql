@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type * as core from '@akohn/dashql';
 import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import { isCloudPreview, workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { CLOUD_QUERY_PARAMETER } from '../app/loading/cloud_setup_gate.js';
+import { CLOUD_QUERY_PARAMETER } from './cloud_link_parameter.js';
 import { useRouteContext, workbookPath } from '../app/router.js';
 import { findLinkedWorkbook } from './cloud_workbooks.js';
 
