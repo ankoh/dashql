@@ -6,9 +6,8 @@ import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_s
 import { cloudOfLink } from '../app/loading/cloud_setup_gate.js';
 import { cloudPreviewOfPath, isCloudPath } from './cloud_preview_route.js';
 import { cloudPreviewPath } from './cloud_preview_path.js';
-import type { CloudInstallation } from './cloud_store_schema.js';
 
-// The path of a preview names the store, the published workbook and the version, a link finds its cloud by the store
+// The path of a preview names the store, the published workbook and the version, a link finds its cloud by the params
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dql: core.DashQL;
@@ -48,21 +47,19 @@ describe('the path of a preview', () => {
 
 describe('cloudOfLink', () => {
     const server = { hyper: { protocol: 'V3_HTTP', endpoint: 'https://hyper.example.com' } };
-    const cloud = (connectionId: string, params: object, storeId: string | null) => ({
+    const cloud = (connectionId: string, params: object) => ({
         connectionId,
         connection: { params } as unknown as ConnectionState,
-        installation: storeId == null ? null : { storeId } as CloudInstallation,
     });
 
-    it('takes the cloud of the store, then the cloud with the params, then the single cloud', () => {
+    it('takes the cloud with the params, or the single cloud of a link without params', () => {
         const link = { storeId: STORE_ID, workbookId: CLOUD_WORKBOOK };
         const withParams = { ...link, connection: server };
         const other = { hyper: { protocol: 'V3_HTTP', endpoint: 'https://other.example.com' } };
-        expect(cloudOfLink(dql, withParams, [cloud('a', other, null), cloud('b', other, STORE_ID)])).toBe('b');
-        expect(cloudOfLink(dql, withParams, [cloud('a', other, null), cloud('b', server, null)])).toBe('b');
-        expect(cloudOfLink(dql, withParams, [cloud('a', other, null)])).toBeNull();
+        expect(cloudOfLink(dql, withParams, [cloud('a', other), cloud('b', server)])).toBe('b');
+        expect(cloudOfLink(dql, withParams, [cloud('a', other)])).toBeNull();
         // A path in the app names no connection
-        expect(cloudOfLink(dql, link, [cloud('a', other, null)])).toBe('a');
-        expect(cloudOfLink(dql, link, [cloud('a', other, null), cloud('b', server, null)])).toBeNull();
+        expect(cloudOfLink(dql, link, [cloud('a', other)])).toBe('a');
+        expect(cloudOfLink(dql, link, [cloud('a', other), cloud('b', server)])).toBeNull();
     });
 });

@@ -492,17 +492,17 @@ login hints (`sanitize_connection_params_for_sharing`) and its name: `https://da
   another tab or from a bookmark, the overlay says so: another browser has a local cloud of its own, with another store,
   and the setup says that it holds other workbooks.
 - **Opening.** At the start of the app, a path of a published workbook that no preview shows goes to the cloud setup
-  once the app restored its state (`app/loading/cloud_setup_gate.tsx`). It sets up the cloud whose tables hold the store
-  of the link, else a cloud with the params of the link (`connectionParamsShareEqual`), else the single cloud when the
-  link is a path in the app without the parameter (`cloudOfLink`). Without one the page offers Add Cloud of the Link, a
-  new cloud with the params and the name of the link, and the other clouds. The cloud logs in with the account of the
-  recipient. Once the installer looked at the tables and they can be read and hold the store of the link
-  (`checkCloudLink`), the page closes and the workbook opens as a preview with its card, the latest version for a path
-  without one; the address takes the path of the version, the parameter goes. A cloud that holds another store says so
-  and offers to choose another cloud, a cloud without readable tables says that it may not be the cloud of the link.
+  once the app restored its state (`app/loading/cloud_setup_gate.tsx`). It sets up the cloud with the params of the link
+  (`connectionParamsShareEqual`), or the single cloud when the link is a path in the app without the parameter
+  (`cloudOfLink`). Without one the page offers Add Cloud of the Link, a new cloud with the params and the name of the
+  link, and the other clouds. The cloud logs in with the account of the recipient. Once the installer looked at the
+  tables and they can be read and hold the store of the link (`checkCloudLink`), the page closes and the workbook opens
+  as a preview with its card, the latest version for a path without one; the address takes the path of the version, the
+  parameter goes. A cloud that holds another store says so and offers to choose another cloud, a cloud without readable
+  tables says that it may not be the cloud of the link.
 - **Why the store.** The params name a server and a database, the same address may hold another store later, or two
-  clouds may reach one store under different addresses. The id of the store finds the cloud among those of the app and
-  tells after the login whether the cloud is the one of the link, instead of a workbook that isn't there.
+  clouds may reach one store under different addresses. The id of the store tells after the login whether the cloud is
+  the one of the link, instead of a workbook that isn't there.
 - **Broken links.** A path below `/clouds/` or a parameter that is no link shows on the page as an error, with the
   clouds to choose from.
 - **Desktop app.** The deep links of the desktop app don't carry cloud links yet, the app reads the link from the path

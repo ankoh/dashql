@@ -17,15 +17,13 @@ export interface CloudLinkLocation {
     parameter: string | null;
 }
 
-/// The cloud that a link names: the cloud whose tables hold the store of the link, a cloud with the params of the
-/// link, or the single cloud when the link names none. Null to choose or add one.
+/// The cloud that a link names: a cloud with the params of the link, or the single cloud when the link names none. Null
+/// to choose or add one. Whether the cloud holds the store of the link shows after the login (`checkCloudLink`).
 export function cloudOfLink(
     dql: Pick<core.DashQL, 'connectionParamsShareEqual'>,
     link: core.CloudLink,
-    clouds: readonly Pick<CloudState, 'connectionId' | 'connection' | 'installation'>[],
+    clouds: readonly Pick<CloudState, 'connectionId' | 'connection'>[],
 ): string | null {
-    const store = clouds.find(cloud => cloud.installation?.storeId === link.storeId);
-    if (store != null) return store.connectionId;
     const connection = link.connection;
     if (connection != null) return clouds.find(cloud => dql.connectionParamsShareEqual(cloud.connection.params, connection))?.connectionId ?? null;
     return clouds.length === 1 ? clouds[0].connectionId : null;
