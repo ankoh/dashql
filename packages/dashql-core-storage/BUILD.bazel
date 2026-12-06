@@ -85,12 +85,12 @@ rust_test(
     ],
 )
 
-# The storage migration snapshots, a libtest-mimic binary
+# The migration snapshots, a libtest-mimic binary
 rust_test(
-    name = "storage_migration_snapshot_test",
+    name = "migration_snapshot_test",
     size = "small",
-    srcs = ["tests/storage_migration_snapshots.rs"],
-    data = ["//tests/snapshots/storage_migration:files"],
+    srcs = ["tests/migration_snapshots.rs"],
+    data = ["//tests/snapshots/migration:files"],
     edition = "2021",
     use_libtest_harness = False,
     deps = [

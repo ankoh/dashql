@@ -288,7 +288,7 @@ of the core interrupt the migration at every write and run it again (`storage_mi
 3 removes the catalogs that an interrupted run copied under fresh ids it doesn't plan again, a step that needs a fresh
 id fails without one.
 
-The snapshots in `tests/snapshots/storage_migration/` are the contract of what an old storage becomes. A case of
+The snapshots in `tests/snapshots/migration/` are the contract of what an old storage becomes. A case of
 `v01.tpl.yaml` to `v10.tpl.yaml` is a storage root of that storage version as an app of its time left it: the files by
 path (`files`), the empty directories (`empty-dirs`) and the files of the native folders (`native-files`), with JSON
 files as plain text. The generated `<name>.yaml` shows the summary or the error of the migration, the native folders it
@@ -296,7 +296,7 @@ claimed, its log, the files after it and the summary of the next start. `manifes
 the manifests that are refused, `folders.tpl.yaml` workbook folders that `migrate_folder` brings to a format version,
 with its writes and removals in their order. The test runs the steps that ran once more on the migrated storage, which
 changes nothing. Since steps and fallbacks are never removed, the cases are only added and regenerated
-(`bazel run //tests/snapshots/storage_migration:update`), a new storage version gets a file of its own.
+(`bazel run //tests/snapshots/migration:update`), a new storage version gets a file of its own.
 
 The migration runs before the storage backend is set up, without a runtime, over the storage root of the platform
 (`createStorageRoot` of `storage/storage_root.ts`: the files and directories of the OPFS root by path, and the native

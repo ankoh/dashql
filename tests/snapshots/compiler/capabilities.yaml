@@ -1,0 +1,189 @@
+compiler-snapshots:
+
+  - name: PlainSqlHost
+    capabilities: []
+    scripts:
+      - name: foo
+        input: |
+          select 1 as a;
+      - name: positional
+        input: |
+          select $1, ?;
+      - name: chart
+        input: |
+          /** @vis table */ select 1;
+      - name: on_request
+        input: |
+          /* @manual */
+          select 2 as b;
+      - name: scalar
+        input: |
+          /* @param :min = 3 */
+          select :min;
+      - name: table
+        input: |
+          select * from :foo;
+    expected:
+      statements:
+        - script: foo.sql
+          statement: 1/1
+          sql: |
+            select 1 as a
+          result: true
+        - script: positional.sql
+          statement: 1/1
+          sql: |
+            select $1, ?
+          result: true
+        - script: chart.sql
+          statement: 1/1
+          sql: |
+            select 1
+          result: true
+        - script: on_request.sql
+          statement: 1/1
+          sql: |
+            select 2 as b
+          result: true
+      events:
+        - {script: scalar.sql, event: "failed: input :min has no value"}
+        - {script: table.sql, event: "failed: analyzer: the table parameter :foo is not available here"}
+      failure: "input :min has no value"
+      diagnostics:
+        - {script: chart.sql, severity: WARNING, message: "@vis is not available here, the tag is ignored"}
+        - {script: on_request.sql, severity: WARNING, message: "@manual is not available here, the tag is ignored"}
+        - {script: scalar.sql, severity: ERROR, message: "the parameter :min is not available here"}
+        - {script: scalar.sql, severity: WARNING, message: "@param is not available here, the tag is ignored"}
+        - {script: table.sql, severity: ERROR, message: "the table parameter :foo is not available here"}
+
+  - name: AfterARefusedTableParameter
+    capabilities: []
+    scripts:
+      - name: foo
+        input: |
+          select 1 as a;
+      - name: table
+        input: |
+          select * from :foo;
+      - name: later
+        input: |
+          select 2 as b;
+    expected:
+      statements:
+        - script: foo.sql
+          statement: 1/1
+          sql: |
+            select 1 as a
+          result: true
+      events:
+        - {script: table.sql, event: "failed: analyzer: the table parameter :foo is not available here"}
+        - {script: later.sql, event: "blocked by table.sql: analyzer: the table parameter :foo is not available here"}
+      failure: "analyzer: the table parameter :foo is not available here"
+      diagnostics:
+        - {script: table.sql, severity: ERROR, message: "the table parameter :foo is not available here"}
+
+  - name: WithoutTableParameters
+    capabilities: [params,vis,board,flow,manual]
+    scripts:
+      - name: foo
+        input: |
+          select 1 as a;
+      - name: scalar
+        input: |
+          /* @param :min = 3 */
+          select :min;
+      - name: table
+        input: |
+          select * from :foo;
+    expected:
+      statements:
+        - script: foo.sql
+          statement: 1/1
+          sql: |
+            select 1 as a
+          result: true
+        - script: scalar.sql
+          statement: 1/1
+          sql: |
+            select 3
+          result: true
+      events:
+        - {script: table.sql, event: "failed: analyzer: the table parameter :foo is not available here"}
+      failure: "analyzer: the table parameter :foo is not available here"
+      diagnostics:
+        - {script: table.sql, severity: ERROR, message: "the table parameter :foo is not available here"}
+
+  - name: ParametersOnly
+    capabilities: [params]
+    scripts:
+      - name: placed
+        input: |
+          /**
+           * @param :min = 3
+           * @vis table
+           * @board row=0 column=0 width=6 height=4
+           * @flow x=1 y=2
+           */
+          select :min as a;
+    expected:
+      statements:
+        - script: placed.sql
+          statement: 1/1
+          sql: |
+            select 3 as a
+          result: true
+      diagnostics:
+        - {script: placed.sql, severity: WARNING, message: "@vis is not available here, the tag is ignored"}
+        - {script: placed.sql, severity: WARNING, message: "@board is not available here, the tag is ignored"}
+        - {script: placed.sql, severity: WARNING, message: "@flow is not available here, the tag is ignored"}
+
+  - name: ManualScriptsWaitForARequest
+    scripts:
+      - name: on_request
+        input: |
+          /* @manual */
+          select 2 as b;
+      - name: always
+        input: |
+          select 1 as a;
+    expected:
+      statements:
+        - script: always.sql
+          statement: 1/1
+          sql: |
+            select 1 as a
+          result: true
+      events:
+        - {script: on_request.sql, event: "skipped: runs only on request"}
+
+  - name: CapabilitiesPerConnection
+    connections:
+      - name: dashql
+        local: true
+      - name: console
+        capabilities: []
+    scripts:
+      - name: on_dashql
+        connection: dashql
+        input: |
+          /* @param :min = 3 */
+          select :min as a;
+      - name: on_console
+        connection: console
+        input: |
+          /* @param :min = 3 */
+          select :min as a;
+    expected:
+      statements:
+        - script: on_dashql.sql
+          statement: 1/1
+          connection: dashql
+          sql: |
+            select 3 as a
+          result: true
+      events:
+        - {script: on_console.sql, event: "failed: analyzer: the parameter :min is not available here"}
+      failure: "analyzer: the parameter :min is not available here"
+      diagnostics:
+        - {script: on_console.sql, severity: ERROR, message: "the parameter :min is not available here"}
+        - {script: on_console.sql, severity: WARNING, message: "@param is not available here, the tag is ignored"}

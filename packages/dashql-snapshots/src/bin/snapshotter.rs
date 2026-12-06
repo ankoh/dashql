@@ -2,12 +2,12 @@
 //!
 //! `snapshotter --source_dir=<repository> [--filter=<category>]`, categories: parser, analyzer, planner,
 //! dataflow, completion, formatter, hyper_profile, profile_progress, trino_profile, visualize, diff, edits,
-//! storage_migration, backend_sql. An empty filter updates all of them.
+//! migration, compiler. An empty filter updates all of them.
 //!
 //! The output keeps the format of the checked-in snapshot files (the emitter style of rapidyaml):
 //! - parser, formatter, diff, hyper_profile, profile_progress and trino_profile build new files from the inputs of the
 //!   templates,
-//! - analyzer, completion, planner, dataflow, visualize, storage_migration and backend_sql write the templates back
+//! - analyzer, completion, planner, dataflow, visualize, migration and compiler write the templates back
 //!   with the results appended, edits with the state of the initial text after its input and the state after each
 //!   step in the step,
 //! - comments of the templates are dropped,
@@ -31,7 +31,7 @@ use dashql_snapshots::encode::query_profile::{
 };
 use dashql_snapshots::encode::visualize::{encode_visualize_case, suggest_snapshot, VISUALIZE_KEYS};
 use dashql_snapshots::encode::{
-    analyzer, backend_sql, dataflow, diff, edits, encode_location_text, parser, planner, storage_migration, Map,
+    analyzer, compiler, dataflow, diff, edits, encode_location_text, migration, parser, planner, Map,
 };
 use dashql_snapshots::formatter::{parse_formatting_dialect, parse_formatting_mode};
 use dashql_snapshots::ryml::{self, Node};
@@ -345,7 +345,7 @@ fn generate_visualize_snapshots(dir: &Path) {
 }
 
 // ---------------------------------------------------------------------------
-// Planner, dataflow and storage migration: fixtures, the encoded result replaces their `expected`
+// Planner, dataflow, migration and compiler: fixtures, the encoded result replaces their `expected`
 
 fn generate_fixture_snapshots(dir: &Path, key: &str, encode: impl Fn(&Node) -> Result<Node, String>) {
     for path in templates(dir) {
@@ -688,8 +688,8 @@ const CATEGORIES: [&str; 14] = [
     "visualize",
     "diff",
     "edits",
-    "storage_migration",
-    "backend_sql",
+    "migration",
+    "compiler",
 ];
 
 fn main() -> ExitCode {
@@ -753,14 +753,14 @@ fn main() -> ExitCode {
     if selected("edits") {
         generate_edits_snapshots(&snapshots.join("edits"));
     }
-    if selected("storage_migration") {
-        generate_fixture_snapshots(&snapshots.join("storage_migration"), "storage-migration-snapshots", |fixture| {
-            storage_migration::encode_storage_migration_case(&fixture.to_yaml())
+    if selected("migration") {
+        generate_fixture_snapshots(&snapshots.join("migration"), "migration-snapshots", |fixture| {
+            migration::encode_migration_case(&fixture.to_yaml())
         });
     }
-    if selected("backend_sql") {
-        generate_fixture_snapshots(&snapshots.join("backend_sql"), "backend_sql-snapshots", |fixture| {
-            backend_sql::encode_backend_sql_fixture(&backend_sql::Fixture::from_yaml(&fixture.to_yaml()))
+    if selected("compiler") {
+        generate_fixture_snapshots(&snapshots.join("compiler"), "compiler-snapshots", |fixture| {
+            compiler::encode_compiler_fixture(&compiler::Fixture::from_yaml(&fixture.to_yaml()))
         });
     }
     match ERRORS.load(Ordering::Relaxed) {

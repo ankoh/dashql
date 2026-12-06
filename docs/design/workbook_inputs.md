@@ -86,7 +86,7 @@ The signature of a planned script (`ExecutionGraphScript.signature`) is its AST 
 binds in the Hyper dialect, `:min=10` per line in name order. The result key of a script follows its values, and the
 keys of the scripts that reference it follow it (`workbook_results.md`).
 
-The backend SQL snapshots (`tests/snapshots/backend_sql/`, `//packages/dashql-core-runtime:backend_sql_snapshot_test`)
+The compiler snapshots (`tests/snapshots/compiler/`, `//packages/dashql-core-runtime:compiler_snapshot_test`)
 show the text that a connection receives. A case is a workbook of the runtime: its connections with their dialect, kind,
 capabilities and catalog, its scripts, and the values of `inputs` that controls set (`- {name: min, value: 10}`). The
 harness applies a value like the app, the literal of `SqlLiteral::from_value` with the type of the input written by
@@ -94,7 +94,7 @@ harness applies a value like the app, the literal of `SqlLiteral::from_value` wi
 (`workbook_run::start_run`) hands its statements to a host that records them and ends them at once. The snapshot lists
 the literal or the error of every value, the statements with their script, their SQL, whether they are the result of the
 script with its renderer, the scripts they inline and the file they materialize, the events of the scripts that didn't
-run, the failure of the run and the diagnostics of the analyses. `bazel run //tests/snapshots/backend_sql:update`
+run, the failure of the run and the diagnostics of the analyses. `bazel run //tests/snapshots/compiler:update`
 regenerates them.
 
 ## Running

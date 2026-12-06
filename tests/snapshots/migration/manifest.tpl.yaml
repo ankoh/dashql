@@ -1,0 +1,20 @@
+migration-snapshots:
+  - name: FreshStorage
+    description: 'A storage without a manifest gets one with the current version'
+    files: {}
+
+  - name: NewerVersion
+    files:
+      dashql-manifest.json: '{"sessions":[],"storageVersion":99}'
+
+  - name: VersionAsText
+    files:
+      dashql-manifest.json: '{"storageVersion":"3"}'
+
+  - name: NotAnObject
+    files:
+      dashql-manifest.json: '[]'
+
+  - name: NotJson
+    files:
+      dashql-manifest.json: '{"storageVersion":'

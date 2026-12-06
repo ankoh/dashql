@@ -1,0 +1,172 @@
+compiler-snapshots:
+
+  - name: ValuesOfTheControls
+    catalog: |
+      create table orders (id int, amount int, region text, day date, ts timestamp, tstz timestamptz, open boolean);
+    scripts:
+      - name: report
+        input: |
+          select id from orders
+          where amount > :min::int and region = :region and day >= :day::date and ts > now() - :span
+            and tstz >= :since::timestamptz and open = :open::boolean;
+      - name: other
+        input: |
+          select count(*) from orders;
+    inputs:
+      - name: min
+        value: 10
+      - name: region
+        value: it's
+      - name: day
+        value: 2024-01-01
+      - name: span
+        value: interval '7' day
+      - name: since
+        value: 2024-01-01 10:00 UTC
+      - name: open
+        value: true
+    expected:
+      inputs:
+        - name: min
+          value: "10"
+          literal: "10"
+        - name: region
+          value: "it's"
+          literal: "'it''s'"
+        - name: day
+          value: "2024-01-01"
+          literal: "date '2024-01-01'"
+        - name: span
+          value: "interval '7' day"
+          literal: "interval '7' day"
+        - name: since
+          value: "2024-01-01 10:00 UTC"
+          literal: "timestamptz '2024-01-01 10:00 UTC'"
+        - name: open
+          value: "true"
+          literal: "true"
+      statements:
+        - script: report.sql
+          statement: 1/1
+          sql: |
+            select id from orders
+            where amount > 10::int and region = 'it''s' and day >= date '2024-01-01'::date and ts > now() - interval '7' day
+              and tstz >= timestamptz '2024-01-01 10:00 UTC'::timestamptz and open = true::boolean
+          result: true
+
+  - name: ValuesWithoutAType
+    scripts:
+      - name: untyped
+        input: |
+          select :a as a, :b as b, :c as c, :d as d;
+    inputs:
+      - name: a
+        value: 10
+      - name: b
+        value: EU
+      - name: c
+        value: "'; drop table t; --"
+      - name: d
+        value: false
+    expected:
+      inputs:
+        - name: a
+          value: "10"
+          literal: "10"
+        - name: b
+          value: "EU"
+          literal: "'EU'"
+        - name: c
+          value: "'; drop table t; --"
+          literal: "'''; drop table t; --'"
+        - name: d
+          value: "false"
+          literal: "false"
+      statements:
+        - script: untyped.sql
+          statement: 1/1
+          sql: |
+            select 10 as a, 'EU' as b, '''; drop table t; --' as c, false as d
+          result: true
+
+  - name: ValuesThatTheTypeDoesNotRead
+    catalog: |
+      create table orders (id int, amount int, ts timestamp);
+    scripts:
+      - name: typed
+        input: |
+          /**
+           * @param :min = 5
+           * @param :span = interval '1' day
+           */
+          select id from orders where amount > :min::int and ts > now() - :span;
+    inputs:
+      - name: min
+        value: ten
+      - name: span
+        value: 3 days
+      - name: span
+        value: 2 hour
+    expected:
+      inputs:
+        - name: min
+          value: "ten"
+          error: "integer needs a number, not \"ten\""
+        - name: span
+          value: "3 days"
+          error: "interval needs a number and a unit, e.g. 3 day, not \"3 days\""
+        - name: span
+          value: "2 hour"
+          literal: "interval '2' hour"
+      statements:
+        - script: typed.sql
+          statement: 1/1
+          sql: |
+            select id from orders where amount > 5::int and ts > now() - interval '2' hour
+          result: true
+
+  - name: SeveralScriptsUseTheInput
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: big
+        input: |
+          select id, amount from orders where amount > :min;
+      - name: count_big
+        input: |
+          select count(*) from :big;
+      - name: also_min
+        input: |
+          /* @param :min = 1 */
+          select :min as threshold;
+      - name: unrelated
+        input: |
+          select 1;
+    inputs:
+      - name: min
+        value: 50
+    expected:
+      inputs:
+        - name: min
+          value: "50"
+          literal: "50"
+      statements:
+        - script: big.sql
+          statement: 1/1
+          sql: |
+            select id, amount from orders where amount > 50
+          result: true
+        - script: count_big.sql
+          statement: 1/1
+          sql: |
+            with big as (
+            select id, amount from orders where amount > 50
+            )
+            select count(*) from big
+          result: true
+          inlines: [big.sql]
+        - script: also_min.sql
+          statement: 1/1
+          sql: |
+            select 50 as threshold
+          result: true

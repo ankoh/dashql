@@ -151,8 +151,8 @@ commits on `main` once all tests, without Firefox and WebKit, passed there.
 |--------|---------|
 | `//packages/dashql-parser:all` | Scanner and parser unit tests, Clippy with the safety lints |
 | `//packages/dashql-core:all` | Core unit tests with the script session, compiler, batch and touched relation tests, the analyzer, completion, formatter, diff, visualize and edit snapshot tests, the Hyper validation, Clippy with the safety lints |
-| `//packages/dashql-core-runtime:all` | Runtime tests without the storage, the planner, dataflow and backend SQL snapshot tests, the Hyper validation of the planner, and Clippy with the safety lints (`clippy_test`, see "Clippy") |
-| `//packages/dashql-core-storage:all` | The storage writer, the restore, the workbook format and the migrations of the storage on fake hosts, the storage migration snapshot tests, Clippy with the safety lints |
+| `//packages/dashql-core-runtime:all` | Runtime tests without the storage, the planner, dataflow and compiler snapshot tests, the Hyper validation of the planner, and Clippy with the safety lints (`clippy_test`, see "Clippy") |
+| `//packages/dashql-core-storage:all` | The storage writer, the restore, the workbook format and the migrations of the storage on fake hosts, the migration snapshot tests, Clippy with the safety lints |
 | `//packages/dashql-core-bindings:all` | The bindings of the core module on the host: the unit tests of the parts that call no JS (the marks of the changes of the runtime) and Clippy with the safety lints, see "Clippy" |
 | `//packages/dashql-core-shell:all` | Shell tests, Clippy with the safety lints |
 | `//packages/dashql-core-profile:all` | Query profile unit tests, and the plan and progress snapshot tests, Clippy with the safety lints |
@@ -163,7 +163,7 @@ commits on `main` once all tests, without Firefox and WebKit, passed there.
 | `//packages/dashql-parser:parser_snapshot_test` | Parser snapshot tests |
 | `//packages/dashql-core:analyzer_snapshot_test` | Analyzer snapshot tests |
 | `//packages/dashql-core:formatter_snapshot_test` | Formatter snapshot tests |
-| `//packages/dashql-core-runtime:backend_sql_snapshot_test` | Backend SQL snapshot tests: a run of a workbook on a host that records the SQL text of every statement it hands to a connection, with the values of inputs, the dialects and the capabilities of the connections |
+| `//packages/dashql-core-runtime:compiler_snapshot_test` | Compiler snapshot tests: a run of a workbook on a host that records the SQL text of every statement it hands to a connection, with the values of inputs, the dialects and the capabilities of the connections |
 | `//packages/dashql-core:edits_snapshot_test` | Edit snapshot tests: a script edited step by step in a `ScriptSession`, the state after each step, and the session after the last step against a session of the final text |
 | `//packages/dashql-core:formatter_validation_hyper_test` | Execute the formatted SQL of the formatter snapshots in Hyper |
 | `//packages/dashql-core-runtime:planner_validation_hyper_test` | Execute the planned SQL of the planner snapshots with script references in Hyper |
@@ -315,8 +315,8 @@ bazel run //tests/snapshots/dataflow:update
 bazel run //tests/snapshots/visualize:update
 bazel run //tests/snapshots/diff:update
 bazel run //tests/snapshots/edits:update
-bazel run //tests/snapshots/storage_migration:update
-bazel run //tests/snapshots/backend_sql:update
+bazel run //tests/snapshots/migration:update
+bazel run //tests/snapshots/compiler:update
 bazel run //tests/snapshots/profiles/hyper/tests:update
 bazel run //tests/snapshots/profiles/progress:update
 # The Trino plans and progress, both from the recordings
@@ -336,8 +336,8 @@ These targets regenerate `tests/snapshots/<category>/<name>.yaml` from the templ
   byte-identical files.
 - Single-line flow maps are the exception, they put a space after the commas (`{id: 0, type: comparison}`): the analyzer
   and completion snapshots write one list item per line that way, to keep them dense.
-- Analyzer, completion, planner, dataflow, visualize, edits and backend_sql write their templates back with the results
-  appended, so `ryml::parse` keeps the template styles (scalar styles, flow and multi-line flow containers).
+- Analyzer, completion, planner, dataflow, visualize, edits, migration and compiler write their templates back with the
+  results appended, so `ryml::parse` keeps the template styles (scalar styles, flow and multi-line flow containers).
 - The Hyper plans in `tests/snapshots/profiles/hyper/tests/*.tpl.yaml` come from a real Hyper: after changing the
   queries in `tests/snapshots/profiles/hyper/queries/` or the setup in `setup/setup.sql`, run
   `python3 scripts/update_hyper_plans.py` with the `tableauhyperapi` package installed. It writes each folder of

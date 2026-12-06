@@ -376,8 +376,8 @@ The position of the script is `AnalyzedScript::flow`, the editor session passes 
 The compiler (`dashql-core/src/compiler.rs`) describes a terminal query with a visualization as
 `VISUALIZE` for the editor, the planner attaches the visualization to the node of any visualized query, and
 runs execute the plan. The executed SQL is the statement as written, the tags are comments: no renderer rewrites the
-query that the connection receives, also not the aggregations and bins of a Vega-Lite spec. The backend SQL snapshots
-show it for every renderer (`tests/snapshots/backend_sql/vis.tpl.yaml`, see `workbook_inputs.md`). In the shell, the
+query that the connection receives, also not the aggregations and bins of a Vega-Lite spec. The compiler snapshots
+show it for every renderer (`tests/snapshots/compiler/vis.tpl.yaml`, see `workbook_inputs.md`). In the shell, the
 tags are plain comments.
 
 - `vegalite`: the Vega-Lite spec of the tag is passed through, with `$schema` and the statement as

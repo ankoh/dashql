@@ -5,15 +5,15 @@
 //! through YAML type inference, quoted scalars stay strings.
 
 pub mod analyzer;
-pub mod backend_sql;
+pub mod compiler;
 pub mod completion;
 pub mod dataflow;
 pub mod diff;
 pub mod edits;
+pub mod migration;
 pub mod parser;
 pub mod planner;
 pub mod query_profile;
-pub mod storage_migration;
 pub mod visualize;
 
 use crate::ryml::{ContainerStyle, Node, Scalar, ScalarStyle};

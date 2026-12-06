@@ -1,0 +1,152 @@
+compiler-snapshots:
+
+  - name: KeepsTheText
+    catalog: |
+      create table orders (id int, amount int, region text);
+    scripts:
+      - name: report
+        input: |
+          SELECT  id,
+                  amount   -- the amount in cents
+            FROM orders
+           WHERE region = 'EU' /* only Europe */
+           ORDER BY id DESC;
+    expected:
+      statements:
+        - script: report.sql
+          statement: 1/1
+          sql: |
+            SELECT  id,
+                    amount   -- the amount in cents
+              FROM orders
+             WHERE region = 'EU' /* only Europe */
+             ORDER BY id DESC
+          result: true
+
+  - name: StatementsOfAScript
+    scripts:
+      - name: setup
+        input: |
+          create temp table items (id int, name text);
+          insert into items values (1, 'a'), (2, 'b');
+          select * from items;
+    expected:
+      statements:
+        - script: setup.sql
+          statement: 1/3
+          sql: |
+            create temp table items (id int, name text)
+        - script: setup.sql
+          statement: 2/3
+          sql: |
+            insert into items values (1, 'a'), (2, 'b')
+        - script: setup.sql
+          statement: 3/3
+          sql: |
+            select * from items
+          result: true
+
+  - name: CommentsAroundStatements
+    scripts:
+      - name: commented
+        input: |
+          -- the first query
+          select 1 as a;
+          /* the second query */
+          select 2 as b; -- after the second query
+          /** the third query */ select 3 as c
+    expected:
+      statements:
+        - script: commented.sql
+          statement: 1/3
+          sql: |
+            select 1 as a
+        - script: commented.sql
+          statement: 2/3
+          sql: |
+            select 2 as b
+        - script: commented.sql
+          statement: 3/3
+          sql: |
+            select 3 as c
+          result: true
+
+  - name: ScriptsInFeedOrder
+    scripts:
+      - name: create
+        input: |
+          create table t (x int);
+      - name: fill
+        input: |
+          insert into t values (1);
+      - name: read
+        input: |
+          select x from t;
+    expected:
+      statements:
+        - script: create.sql
+          statement: 1/1
+          sql: |
+            create table t (x int)
+        - script: fill.sql
+          statement: 1/1
+          sql: |
+            insert into t values (1)
+        - script: read.sql
+          statement: 1/1
+          sql: |
+            select x from t
+          result: true
+
+  - name: PositionalParameters
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: positional
+        input: |
+          select id from orders where amount > $1 and id <> ?;
+    expected:
+      statements:
+        - script: positional.sql
+          statement: 1/1
+          sql: |
+            select id from orders where amount > $1 and id <> ?
+          result: true
+
+  - name: ScriptThatDoesNotParse
+    scripts:
+      - name: broken
+        input: |
+          select 1;
+          selec 2 from;
+    expected:
+      statements:
+        - script: broken.sql
+          statement: 1/1
+          sql: |
+            select 1;
+            selec 2 from;
+          result: true
+
+  - name: ObfuscatedLiterals
+    catalog: |
+      create table orders (id int, region text);
+    scripts:
+      - name: obfuscated
+        input: |
+          select id from orders where region = /*String(C5FA)*/ and id > /*Integer(FCD0)*/;
+    expected:
+      statements:
+        - script: obfuscated.sql
+          statement: 1/1
+          sql: |
+            select id from orders where region = 'C5FA' and id > 64720
+          result: true
+
+  - name: EmptyScript
+    scripts:
+      - name: empty
+        input: |
+          /* nothing to run */
+    expected:
+      statements: []

@@ -1,4 +1,4 @@
-// The migrations of the storage root that the snapshots (tests/snapshots/storage_migration/) can't show: migrations
+// The migrations of the storage root that the snapshots (tests/snapshots/migration/) can't show: migrations
 // that fail at an operation or without a UUID and run again, the plan of the global connections, and the stamps of a
 // folder migration. The fake storage in memory is the one of the snapshots.
 
@@ -13,7 +13,7 @@ use dashql_core_storage::workbook_format::migration::{migrate_stamped_folder, Fo
 use dashql_core_storage::workbook_format::storage_migration::{
     plan_connection_migration, MigratingSession, STORAGE_MIGRATION_STEPS,
 };
-use dashql_snapshots::encode::storage_migration::{block_on, FakeRoot, Tree};
+use dashql_snapshots::encode::migration::{block_on, FakeRoot, Tree};
 use serde_json::{json, Value};
 
 const SESSION_A: &str = "11111111-0000-4000-8000-00000000000a";

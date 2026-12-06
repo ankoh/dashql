@@ -1,0 +1,80 @@
+compiler-snapshots:
+  # A statement without annotations reaches the connection as written: its case, spaces, line breaks and comments
+  # within it, without the separator
+  - name: KeepsTheText
+    catalog: |
+      create table orders (id int, amount int, region text);
+    scripts:
+      - name: report
+        input: |
+          SELECT  id,
+                  amount   -- the amount in cents
+            FROM orders
+           WHERE region = 'EU' /* only Europe */
+           ORDER BY id DESC;
+
+  # The statements of a script run one after the other, each on its own, the result of the script is its last query
+  - name: StatementsOfAScript
+    scripts:
+      - name: setup
+        input: |
+          create temp table items (id int, name text);
+          insert into items values (1, 'a'), (2, 'b');
+          select * from items;
+
+  # A comment before a statement is no part of it, a comment between two statements neither
+  - name: CommentsAroundStatements
+    scripts:
+      - name: commented
+        input: |
+          -- the first query
+          select 1 as a;
+          /* the second query */
+          select 2 as b; -- after the second query
+          /** the third query */ select 3 as c
+
+  # The scripts of a workbook run in feed order, the ones that read what others write after them
+  - name: ScriptsInFeedOrder
+    scripts:
+      - name: create
+        input: |
+          create table t (x int);
+      - name: fill
+        input: |
+          insert into t values (1);
+      - name: read
+        input: |
+          select x from t;
+
+  # Positional parameters are plain SQL, they reach the connection as written
+  - name: PositionalParameters
+    catalog: |
+      create table orders (id int, amount int);
+    scripts:
+      - name: positional
+        input: |
+          select id from orders where amount > $1 and id <> ?;
+
+  # A script that does not parse runs as one statement, as written
+  - name: ScriptThatDoesNotParse
+    scripts:
+      - name: broken
+        input: |
+          select 1;
+          selec 2 from;
+
+  # The markers of obfuscated literals become literals
+  - name: ObfuscatedLiterals
+    catalog: |
+      create table orders (id int, region text);
+    scripts:
+      - name: obfuscated
+        input: |
+          select id from orders where region = /*String(C5FA)*/ and id > /*Integer(FCD0)*/;
+
+  # A script without statements sends nothing
+  - name: EmptyScript
+    scripts:
+      - name: empty
+        input: |
+          /* nothing to run */
