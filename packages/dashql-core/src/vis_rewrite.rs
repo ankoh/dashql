@@ -195,7 +195,7 @@ fn rewrite_query(
     text: &str,
     parsed: &ParsedScript,
     statement_id: usize,
-    edit: impl FnOnce(&mut Annotation) -> Result<bool>,
+    edit: impl FnOnce(&mut Annotation) -> bool,
 ) -> Result<String> {
     if !parsed.errors.is_empty() {
         return Err(Error::status(StatusCode::SCRIPT_NOT_PARSED));
@@ -223,7 +223,7 @@ pub fn rewrite_vis_renderer(
         if renderer.is_some() != tags.iter().any(is_renderer) {
             tags.retain(|tag| !is_board(tag));
         }
-        Ok(match (renderer, tags.iter().position(is_renderer)) {
+        match (renderer, tags.iter().position(is_renderer)) {
             (Some(renderer), Some(i)) => {
                 if let Some(tag) = tags.get_mut(i) {
                     // A new chart without args keeps the args of the chart it replaces, e.g. its emphasis
@@ -247,7 +247,7 @@ pub fn rewrite_vis_renderer(
                 false
             }
             (None, None) => false,
-        })
+        }
     })
 }
 
@@ -261,7 +261,7 @@ pub fn rewrite_vis_board(
 ) -> Result<String> {
     crate::annotation::rewrite(text, parsed, statement_id, |annotation| {
         let tags = &mut annotation.tags;
-        Ok(match (board, tags.iter().position(is_board)) {
+        match (board, tags.iter().position(is_board)) {
             (Some(board), Some(i)) => {
                 if let Some(tag) = tags.get_mut(i) {
                     *tag = board.tag();
@@ -282,7 +282,7 @@ pub fn rewrite_vis_board(
                 false
             }
             (None, None) => false,
-        })
+        }
     })
 }
 

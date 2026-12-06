@@ -42,11 +42,6 @@ impl AnnotationTag {
         Self { name: name.into(), lines }
     }
 
-    /// A tag with a text that starts on the line after the tag
-    pub fn with_text(name: impl Into<String>, text: &str) -> Self {
-        Self::new(name, std::iter::once(String::new()).chain(text.lines().map(str::to_string)).collect())
-    }
-
     /// The first word of the content, the kind of a `@vis` tag
     pub fn kind(&self) -> &str {
         self.lines.first().and_then(|l| l.split_whitespace().next()).unwrap_or("")
@@ -164,8 +159,7 @@ impl Annotation {
         Ok(())
     }
 
-    /// Print the annotation as one comment, the lines after the first take `indent`. Returns the comment and
-    /// the spans of its lines without the comment markers.
+    /// Print the annotation as one comment, the lines after the first take `indent`
     pub fn print(&self, indent: &str) -> Result<String> {
         self.check()?;
         let lines = self.lines();
@@ -277,12 +271,12 @@ pub(crate) fn rewrite(
     text: &str,
     parsed: &ParsedScript,
     statement_id: usize,
-    edit: impl FnOnce(&mut Annotation) -> Result<bool>,
+    edit: impl FnOnce(&mut Annotation) -> bool,
 ) -> Result<String> {
     check_statement(parsed, statement_id)?;
     let (before, comments) = read_with_comments(parsed, statement_id)?;
     let mut annotation = before.clone();
-    let written = edit(&mut annotation)?;
+    let written = edit(&mut annotation);
     if !written && annotation == before {
         return Ok(text.to_string());
     }
@@ -391,10 +385,10 @@ pub(crate) fn rewrite_script_tag(
             let tags = &mut annotation.tags;
             let first = tags.iter().position(&is_tag);
             tags.retain(|t| !is_tag(t));
-            let Some(tag) = write else { return Ok(false) };
+            let Some(tag) = write else { return false };
             let i = first.unwrap_or_else(|| insert_at(tags)).min(tags.len());
             tags.insert(i, tag);
-            Ok(true)
+            true
         })?;
     }
     Ok(text)
@@ -424,7 +418,7 @@ mod tests {
     ) -> Result<String> {
         rewrite(text, parsed, statement_id, |current| {
             *current = annotation.clone();
-            Ok(false)
+            false
         })
     }
 
@@ -451,7 +445,7 @@ mod tests {
     fn prints_javadoc_style() {
         let mut annotation = Annotation { preamble: vec![], tags: vec![AnnotationTag::new("vis", lines(&["table"]))] };
         assert_eq!(annotation.print("").unwrap(), "/** @vis table */");
-        annotation.tags.insert(0, AnnotationTag::with_text("param", "Sales.\n\n* per region"));
+        annotation.tags.insert(0, AnnotationTag::new("param", lines(&["", "Sales.", "", "* per region"])));
         assert_eq!(
             annotation.print("  ").unwrap(),
             "/**\n   * @param\n   * Sales.\n   *\n   * * per region\n   * @vis table\n   */"
@@ -478,7 +472,7 @@ mod tests {
         let text = "-- @param Sales.\n\n/* @vis table */\nselect 1";
         let script = parsed(text);
         let mut annotation = read_annotation(&script, 0).unwrap();
-        annotation.tags[0] = AnnotationTag::with_text("param", "Revenue.");
+        annotation.tags[0] = AnnotationTag::new("param", lines(&["", "Revenue."]));
         assert_eq!(
             write_annotation(text, &script, 0, &annotation).unwrap(),
             "/**\n * @param\n * Revenue.\n * @vis table\n */\nselect 1"

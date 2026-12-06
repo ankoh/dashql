@@ -3,7 +3,7 @@
 //!
 //! The value of an input is a tag of any statement: the first `@param` tag of the name in statement order is replaced
 //! where it is, the other tags of the name are removed. Without a tag, a new one goes into the annotation of the
-//! statement that uses the input first, before its `@vis` tags. Removing the value removes every tag of the name.
+//! statement that uses the input first, before its `@vis` tags.
 
 use crate::analyzer::param_tags::{split_param_tag, PARAM_TAG};
 use crate::annotation::{rewrite_script_tag, AnnotationTag};
