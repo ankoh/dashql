@@ -53,7 +53,7 @@ export interface CloudLinkRequest {
     onReady: (cloudId: string) => void;
 }
 
-/// What a cloud is for a link, once the installer looked at it: the cloud of the link, a cloud whose tables can't be
+/// What a cloud is for a link, once the cloud state looked at it: the cloud of the link, a cloud whose tables can't be
 /// read, or a cloud that holds another store
 export type CloudLinkCheck = 'open' | 'unreadable' | 'other_store';
 
@@ -95,7 +95,7 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
     const [configuring, setConfiguring] = React.useState(false);
     const step = cloudSetupStep(cloud, configuring);
     const login = dependencies.useCloudLogin(cloud?.connectionId ?? null);
-    const [installation, setInstallation] = React.useState<CloudInstallation | null>(null);
+    const installation = cloudState?.installation ?? null;
     const { onDone, startup } = props;
     const linkRequest = props.link ?? null;
     const link = linkRequest?.link ?? null;
@@ -103,13 +103,11 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
     // The local cloud needs no login, it connects right away
     useLocalCloudAutoLogin(cloud, login);
 
-    // The installer looked at the tables, at the start of the app the page goes on if nothing is missing
-    // A cloud link waits for the cloud of the link instead
-    const onInspected = React.useCallback((found: CloudInstallation) => {
-        setInstallation(found);
-        if (startup && link == null && found.state === 'current') onDone();
-    }, [link, onDone, startup]);
-    React.useEffect(() => setInstallation(null), [cloud?.connectionId]);
+    // At the start of the app the page goes on if nothing is missing, a cloud link waits for the cloud of the link instead
+    const complete = startup && link == null && step === 'install' && installation?.state === 'current';
+    React.useEffect(() => {
+        if (complete) onDone();
+    }, [complete, onDone]);
 
     // The cloud of a link opens the workbook of the link, once
     const linkCheck = link != null && step === 'install' && installation != null ? checkCloudLink(link, installation) : null;
@@ -152,7 +150,7 @@ export function CloudSetupPage(props: CloudSetupPageProps): React.ReactElement {
             content = (
                 <div className={styles.section} data-testid="cloud-installation">
                     <CloudConnectionRow connection={cloud!} />
-                    <CloudConnectionInstaller cloud={cloud!} onInspected={onInspected} />
+                    <CloudConnectionInstaller cloud={cloud!} />
                     {stats != null && (
                         <p className={styles.workbooks} data-testid="cloud-setup-workbooks">
                             {countOf(stats.workbooks, 'workbook')}{stats.folders > 0 ? `, ${countOf(stats.folders, 'folder')}` : ''}

@@ -5,7 +5,6 @@ import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-rea
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { SyncIcon } from '@akohn/dashql-react/components/symbol_icon';
 import {
-    inspectCloudStore,
     installCloudStore,
     type CloudInstallation,
     type CloudInstallProgress,
@@ -16,7 +15,7 @@ import {
 
 // The installer of DashQL in the cloud connection. See docs/design/cloud.md.
 //
-// It looks at the tables of DashQL in the connection and shows what it finds: no database to keep them in, no tables
+// It shows what the last look of the cloud state found in the connection (cloud_state.tsx): no database to keep them in, no tables
 // yet, tables that miss migrations of this DashQL, or tables of a newer DashQL. Installing and updating are the same:
 // the installer lists the steps that it would run, runs them on request and marks each one as it ends. An installer of
 // another client that holds the lock makes it wait.
@@ -103,53 +102,33 @@ export interface CloudInstallerProps {
     query: CloudQuery;
     /// The database of DashQL and the migrations that this DashQL knows
     options?: CloudStoreOptions;
+    /// What the last look at the tables found, null before one
+    installation: CloudInstallation | null;
+    /// Is a look running?
+    loading: boolean;
+    /// Why the last look failed
+    lookError: string | null;
+    /// Look at the tables again
+    refresh: () => Promise<void>;
     /// More actions next to the ones of the installer
     actions?: React.ReactNode;
-    /// Called with what the installer found, after every look at the tables
-    onInspected?: (installation: CloudInstallation) => void;
 }
 
 export function CloudInstaller(props: CloudInstallerProps): React.ReactElement {
-    const { query, onInspected } = props;
-    // Only the database and the migrations matter, an options object of every render doesn't look again
-    const options = React.useMemo<CloudStoreOptions>(
-        () => ({ database: props.options?.database, migrations: props.options?.migrations }),
-        [props.options?.database, props.options?.migrations]);
-    const [installation, setInstallation] = React.useState<CloudInstallation | null>(null);
+    const { query, options, installation, loading, refresh } = props;
     /// The steps of the current or the last run, null before a run
     const [steps, setSteps] = React.useState<Step[] | null>(null);
     const [status, setStatus] = React.useState<ReadonlyMap<Step['key'], StepStatus>>(new Map());
     const [running, setRunning] = React.useState(false);
     const [waiting, setWaiting] = React.useState(false);
-    const [error, setError] = React.useState<string | null>(null);
-    const [inspection, setInspection] = React.useState(0);
+    /// Why the last run failed
+    const [runError, setRunError] = React.useState<string | null>(null);
+    const error = runError ?? props.lookError;
     const abort = React.useRef<AbortController | null>(null);
 
-    // Look at the tables when the installer opens, after a run and on request
-    const inspected = React.useEffectEvent((found: CloudInstallation) => onInspected?.(found));
-    React.useEffect(() => {
-        const controller = new AbortController();
-        setInstallation(null);
-        inspectCloudStore(query, { ...options, signal: controller.signal })
-            .then(found => {
-                if (controller.signal.aborted) return;
-                setInstallation(found);
-                inspected(found);
-            })
-            .catch(error => {
-                if (!controller.signal.aborted) setError(error instanceof Error ? error.message : String(error));
-            });
-        return () => controller.abort();
-    }, [query, options, inspection]);
     React.useEffect(() => () => abort.current?.abort(), []);
-    // Forget the installation in the update that asks to look again, a render in between would offer a run of the
-    // installation that the run before changed, next to the inspection on the same connection
-    const inspectAgain = React.useCallback(() => {
-        setInstallation(null);
-        setInspection(value => value + 1);
-    }, []);
 
-    const install = React.useCallback(async () => {
+    const install = async () => {
         if (installation == null) return;
         const runSteps = stepsOf(installation);
         const statuses = new Map<Step['key'], StepStatus>(runSteps.map(step => [step.key, 'pending']));
@@ -183,7 +162,7 @@ export function CloudInstaller(props: CloudInstallerProps): React.ReactElement {
         abort.current = controller;
         setSteps(runSteps);
         setStatus(new Map(statuses));
-        setError(null);
+        setRunError(null);
         setRunning(true);
         try {
             await installCloudStore(query, { ...options, signal: controller.signal, onProgress });
@@ -194,15 +173,13 @@ export function CloudInstaller(props: CloudInstallerProps): React.ReactElement {
         } catch (error) {
             if (controller.signal.aborted) return;
             if (current != null) mark(current, 'failed');
-            setError(error instanceof Error ? error.message : String(error));
-        } finally {
-            if (!controller.signal.aborted) {
-                setRunning(false);
-                setWaiting(false);
-                inspectAgain();
-            }
+            setRunError(error instanceof Error ? error.message : String(error));
         }
-    }, [installation, options, query, inspectAgain]);
+        // The run ends with a look at what it changed
+        setWaiting(false);
+        await refresh();
+        setRunning(false);
+    };
 
     const shownSteps = running || steps != null ? steps ?? [] : installation == null ? [] : stepsOf(installation);
     const canInstall = installation != null && (installation.state === 'missing' || installation.state === 'outdated');
@@ -219,20 +196,21 @@ export function CloudInstaller(props: CloudInstallerProps): React.ReactElement {
                 <div className={styles.actions}>
                     {props.actions}
                     <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Small} aria-label="Check again"
-                        disabled={running || (installation == null && error == null)} onClick={() => {
+                        disabled={running || loading} onClick={() => {
                             setSteps(null);
                             setStatus(new Map());
-                            setError(null);
-                            inspectAgain();
+                            setRunError(null);
+                            void refresh();
                         }}>
                         <SyncIcon size={16} />
                     </IconButton>
                     {canInstall && (
-                        <Button variant={ButtonVariant.Primary} size={ButtonSize.Small} disabled={running} onClick={() => void install()}
+                        // A look that runs may find that the tables changed
+                        <Button variant={ButtonVariant.Primary} size={ButtonSize.Small} disabled={running || loading} onClick={() => void install()}
                             data-testid="cloud-installer-run">
                             {running
                                 ? installation.state === 'missing' ? 'Installing' : 'Updating'
-                                : error != null ? 'Try Again'
+                                : runError != null ? 'Try Again'
                                 : installation.state === 'missing' ? 'Install' : 'Update'}
                         </Button>
                     )}

@@ -4,7 +4,7 @@ import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/c
 import { useCloudConnections } from '../connections/cloud_connection.js';
 import { cloudDatabaseOf, useCloudQuery } from './cloud_query.js';
 import { readCloudStats, type CloudStats } from './cloud_store.js';
-import { inspectCloudStore, type CloudInstallation, type CloudQuery } from './cloud_store_schema.js';
+import { inspectCloudStore, type CloudInstallation } from './cloud_store_schema.js';
 
 // What the app knows about its clouds: for every cloud connection whether DashQL is installed in it and how many
 // workbooks it holds. See docs/design/cloud.md.
@@ -31,7 +31,7 @@ export interface CloudState {
     loading: boolean;
     /// Why the last look failed
     error: string | null;
-    /// Counts the looks at the cloud that ended, the listings of the cloud read again when it grows
+    /// Counts the looks at the tables of the cloud, the listings of the cloud read again when it grows
     revision: number;
     /// Look at the cloud again
     refresh: () => Promise<void>;
@@ -79,13 +79,6 @@ export function isCloudReadable(installation: CloudInstallation | null): boolean
     return installation != null && installation.canRead && installation.state !== 'missing';
 }
 
-/// Look at a cloud: is DashQL installed, and how many workbooks does it hold?
-async function lookAtCloud(query: CloudQuery, database: string, signal: AbortSignal): Promise<{ installation: CloudInstallation; stats: CloudStats | null }> {
-    const installation = await inspectCloudStore(query, { database, signal });
-    const stats = isCloudReadable(installation) ? await readCloudStats(query, { database, signal }) : null;
-    return { installation, stats };
-}
-
 type LookState = Pick<CloudState, 'installation' | 'stats' | 'loading' | 'error' | 'revision'>;
 const NO_LOOK: LookState = { installation: null, stats: null, loading: false, error: null, revision: 0 };
 
@@ -110,8 +103,13 @@ function CloudWatcher(props: { connection: ConnectionState; report: (state: Clou
         running.current = controller;
         setLook(previous => ({ ...previous, loading: true, error: null }));
         try {
-            const found = await lookAtCloud(query, database, controller.signal);
-            if (running.current === controller) setLook(previous => ({ ...found, loading: false, error: null, revision: previous.revision + 1 }));
+            const options = { database, signal: controller.signal };
+            const installation = await inspectCloudStore(query, options);
+            if (running.current !== controller) return;
+            // What the look found shows before the counts, e.g. the workbook of a cloud link opens
+            setLook(previous => ({ ...previous, installation, revision: previous.revision + 1 }));
+            const stats = isCloudReadable(installation) ? await readCloudStats(query, options) : null;
+            if (running.current === controller) setLook(previous => ({ ...previous, stats, loading: false }));
         } catch (error) {
             if (running.current === controller) {
                 setLook(previous => ({ ...previous, loading: false, error: error instanceof Error ? error.message : String(error), revision: previous.revision + 1 }));

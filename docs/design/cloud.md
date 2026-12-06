@@ -251,12 +251,11 @@ count.
   (`useCloudWorkbooks().open`). A preview is a local workbook like any other, under a fresh id with `preview` in its
   link, loaded in a step of its own: the version is downloaded and imported like a `.dashql` file, its query results go
   into the results of the preview workbook. A card in place of the feed shows the steps like the card of an imported
-  file: download, connections, scripts, attachments, results, open. A step
-  that the version has nothing for is skipped, a failed step stays on the card until it is closed
-  (`CloudWorkbookLoadingCard`, `cloud_workbook_loading.ts`). A preview is listed below its cloud and not in Local, its
-  menu imports or closes it, the greeter takes the place of a closed preview. One preview at a time: opening another discards the others, and a preview that was shown
-  is discarded once another workbook is shown (`CloudPreviewCleanup`). Opening a version that is shown already shows it
-  again.
+  file: download, connections, scripts, attachments, results, open. A step that the version has nothing for is skipped,
+  a failed step stays on the card until it is closed (`CloudWorkbookLoadingCard`, `cloud_workbook_loading.ts`). A
+  preview is listed below its cloud and not in Local, its menu imports or closes it, the greeter takes the place of a
+  closed preview. One preview at a time: opening another discards the others, and a preview that was shown is discarded
+  once another workbook is shown (`CloudPreviewCleanup`). Opening a version that is shown already shows it again.
 - **The connections of a preview.** A preview keeps the connections of the version, they need not exist in the app.
   The import asks nothing (`connections: 'preview'`): the embedded Hyper is the one of the app, a connection that the
   app has with the same params is used, one that may consolidate with an existing one uses the first candidate, and
@@ -475,15 +474,14 @@ login hints (`sanitize_connection_params_for_sharing`) and its name: `https://da
 `readCloudLink` of the core.
 
 - **The path of a preview.** A preview shows at the path of its version, not at the path of the local workbook that
-  holds it: the address names what is shown, and a reload or a bookmark opens the same version. The
-  history doesn't, going back to a preview that was discarded shows no workbook. The router
-  navigates to it right away (`cloudPreviewPath` in `useRouterNavigate`), so the path of the local workbook never shows,
-  and `cloud/cloud_preview_route.tsx` keeps it when the workbook changes, e.g. after an import. The link of a
-  preview names the store that the version was read from (`storeId` of `WorkbookCloudLink`), so the path follows from the
-  preview also while its cloud is offline. A preview of an earlier version of DashQL, whose link names no store, keeps
-  the path of its workbook and has no link to share. An imported preview goes back to the path of its local workbook. At
-  the start of the app, the path of a version that a preview shows opens the preview without the cloud
-  (`cloudPreviewOfPath`).
+  holds it: the address names what is shown, and a reload or a bookmark opens the same version. The history doesn't,
+  going back to a preview that was discarded shows no workbook. The router navigates to it right away
+  (`cloudPreviewPath` in `useRouterNavigate`), so the path of the local workbook never shows, and
+  `cloud/cloud_preview_route.tsx` keeps it when the workbook changes, e.g. after an import. The link of a preview names
+  the store that the version was read from (`storeId` of `WorkbookCloudLink`), so the path follows from the preview also
+  while its cloud is offline. A preview of an earlier version of DashQL, whose link names no store, keeps the path of
+  its workbook and has no link to share. An imported preview goes back to the path of its local workbook. At the start
+  of the app, the path of a version that a preview shows opens the preview without the cloud (`cloudPreviewOfPath`).
 - **Sharing.** Share as URL in the bar of a preview opens the link at its button (`cloud/cloud_share_overlay.tsx`). It
   opens the latest version by default, so the link stays good across publishes, or the version of the preview. The link
   goes to the app it was shared from, the origin of the page in a browser, e.g. the dev server on localhost, and the web
@@ -495,7 +493,7 @@ login hints (`sanitize_connection_params_for_sharing`) and its name: `https://da
   once the app restored its state (`app/loading/cloud_setup_gate.tsx`). It sets up the cloud with the params of the link
   (`connectionParamsShareEqual`), or the single cloud when the link is a path in the app without the parameter
   (`cloudOfLink`). Without one the page offers Add Cloud of the Link, a new cloud with the params and the name of the
-  link, and the other clouds. The cloud logs in with the account of the recipient. Once the installer looked at the
+  link, and the other clouds. The cloud logs in with the account of the recipient. Once the cloud state looked at the
   tables and they can be read and hold the store of the link (`checkCloudLink`), the page closes and the workbook opens
   as a preview with its card, the latest version for a path without one; the address takes the path of the version, the
   parameter goes. A cloud that holds another store says so and offers to choose another cloud, a cloud without readable
@@ -511,8 +509,8 @@ login hints (`sanitize_connection_params_for_sharing`) and its name: `https://da
 ### The Installer
 
 The cloud setup and the overview of a cloud show the installer when the cloud connection is online
-(`cloud/cloud_installer.tsx`), and ask to connect it otherwise. The installer looks at the tables first (`inspectCloudStore`), with `SELECT`s only, and
-finds one of five states:
+(`cloud/cloud_installer.tsx`), and ask to connect it otherwise. The installer shows what the last look of the cloud state
+found in the tables (`inspectCloudStore`, with `SELECT`s only), one of five states:
 
 | State | What the installer shows |
 |-------|--------------------------|

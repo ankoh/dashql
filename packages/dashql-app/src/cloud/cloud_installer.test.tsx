@@ -7,7 +7,10 @@ import { createTestHyperDB, testDatabasePath } from '../tests/hyperdb_test_clien
 import { clearCloudDatabase } from '../tests/cloud_test_tables.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { CloudInstaller } from './cloud_installer.js';
-import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore, type CloudMigration, type CloudQuery } from './cloud_store_schema.js';
+import {
+    CLOUD_DATABASE, CLOUD_MIGRATIONS, inspectCloudStore, installCloudStore,
+    type CloudInstallation, type CloudMigration, type CloudQuery, type CloudStoreOptions,
+} from './cloud_store_schema.js';
 
 // The installer runs on the embedded Hyper of the tests, the Hyper of Database.com speaks the same SQL
 
@@ -53,8 +56,20 @@ const stepDetails = () => [...root.container.querySelectorAll<HTMLElement>('[dat
 const runButton = () => root.container.querySelector<HTMLButtonElement>('[data-testid="cloud-installer-run"]');
 const settled = async (state: string) => await vi.waitFor(() => expect(installer().dataset.state).toBe(state));
 
-async function render(props: Partial<React.ComponentProps<typeof CloudInstaller>> = {}) {
-    await root.render(<CloudInstaller query={query} {...props} />);
+/// The installer with the look of the cloud state at the tables
+function Installer({ query, options }: { query: CloudQuery; options?: CloudStoreOptions }) {
+    const [look, setLook] = React.useState<{ installation: CloudInstallation | null; loading: boolean }>({ installation: null, loading: true });
+    const refresh = async () => {
+        setLook(previous => ({ ...previous, loading: true }));
+        setLook({ installation: await inspectCloudStore(query, options), loading: false });
+    };
+    const refreshOnce = React.useEffectEvent(refresh);
+    React.useEffect(() => { void refreshOnce(); }, []);
+    return <CloudInstaller query={query} options={options} {...look} lookError={null} refresh={refresh} />;
+}
+
+async function render(options?: CloudStoreOptions) {
+    await root.render(<Installer query={query} options={options} />);
 }
 
 describe('cloud installer', () => {
@@ -81,7 +96,7 @@ describe('cloud installer', () => {
 
     it('updates the tables of an older DashQL', async () => {
         await installCloudStore(query);
-        await render({ options: { migrations: NEWER } });
+        await render({ migrations: NEWER });
         await settled('outdated');
         expect(summary()).toBe(`Version ${KNOWN}, update to ${KNOWN + 1}`);
         expect(steps()).toEqual([['pending', 'Add notes to scripts']]);
@@ -101,7 +116,7 @@ describe('cloud installer', () => {
             return await connection.query(sql, signal);
         };
         await installCloudStore(query);
-        await render({ options: { migrations: NEWER } });
+        await render({ migrations: NEWER });
         await settled('outdated');
         await act(async () => runButton()!.click());
         await vi.waitFor(() => expect(runButton()?.textContent).toBe('Try Again'));
@@ -116,7 +131,7 @@ describe('cloud installer', () => {
     });
 
     it('tells that the connection reaches no database of DashQL', async () => {
-        await render({ options: { database: 'nowhere' } });
+        await render({ database: 'nowhere' });
         await settled('unreachable');
         expect(summary()).toBe('No database nowhere attached');
         expect(steps()).toEqual([]);

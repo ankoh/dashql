@@ -8,37 +8,29 @@ import { CloudInstaller } from './cloud_installer.js';
 import { cloudDatabaseOf, useCloudQuery } from './cloud_query.js';
 import { useCloudState } from './cloud_state.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
-import { dropCloudStore, type CloudInstallation } from './cloud_store_schema.js';
+import { dropCloudStore } from './cloud_store_schema.js';
 
 // The installer of DashQL in a cloud. The local cloud also drops its tables to try the installer again.
 
 export interface CloudConnectionInstallerProps {
     /// The cloud connection, online
     cloud: ConnectionState;
-    /// Called with what the installer found, after every look at the tables
-    onInspected?: (installation: CloudInstallation) => void;
 }
 
 export function CloudConnectionInstaller(props: CloudConnectionInstallerProps): React.ReactElement {
-    const { cloud, onInspected } = props;
+    const { cloud } = props;
     const cloudState = useCloudState(cloud.connectionId);
     const query = useCloudQuery(cloud.connectionId)!;
     const runtime = useRuntime();
     const database = cloudDatabaseOf(cloud);
-    const options = React.useMemo(() => ({ database }), [database]);
     const local = cloud.localCloud;
-    const [installation, setInstallation] = React.useState<CloudInstallation | null>(null);
+    const installation = cloudState?.installation ?? null;
     // A reset of the local cloud shows a new installer
     const [resets, setResets] = React.useState(0);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
 
-    const refresh = cloudState?.refresh;
-    const inspected = React.useCallback((found: CloudInstallation) => {
-        setInstallation(found);
-        void refresh?.();
-        onInspected?.(found);
-    }, [onInspected, refresh]);
+    const refresh = async () => await cloudState?.refresh();
 
     const run = async (action: () => Promise<void>) => {
         setBusy(true);
@@ -54,10 +46,10 @@ export function CloudConnectionInstaller(props: CloudConnectionInstallerProps): 
     const resetLocalCloud = () => run(async () => {
         if (!window.confirm('Reset the local cloud? It drops the tables of DashQL in this browser with the published workbooks.')) return;
         try {
-            await dropCloudStore(runtime.core, query, options);
+            await dropCloudStore(runtime.core, query, { database });
         } finally {
             setResets(count => count + 1);
-            void refresh?.();
+            await refresh();
         }
     });
 
@@ -74,9 +66,12 @@ export function CloudConnectionInstaller(props: CloudConnectionInstallerProps): 
             <CloudInstaller
                 key={`${cloud.connectionId} ${resets}`}
                 query={query}
-                options={options}
+                options={{ database }}
+                installation={installation}
+                loading={cloudState?.loading ?? true}
+                lookError={cloudState?.error ?? null}
+                refresh={refresh}
                 actions={resetAction}
-                onInspected={inspected}
             />
             {error && <p className={styles.error} role="alert">{error}</p>}
         </>

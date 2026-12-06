@@ -203,7 +203,6 @@ const CloudSummary: React.FC<{ cloud: CloudState }> = ({ cloud }) => {
             <div className={styles.card} data-testid="cloud-installation">
                 <div className={styles.label}>Installation</div>
                 <CloudConnectionInstaller cloud={cloud.connection} />
-                {cloud.error != null && <p className={styles.error} role="alert">{cloud.error}</p>}
             </div>
         </>
     );
