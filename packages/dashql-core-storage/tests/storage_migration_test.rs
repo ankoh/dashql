@@ -152,7 +152,7 @@ fn repeats_a_migration_that_failed_at_any_operation_to_the_same_storage() {
         reference.text(&format!("connections/{FRESH_ID}/dashql-catalog-relations.sql")).as_deref(),
         Some("CREATE TABLE c(id int);")
     );
-    let total = reference.fs.borrow().ops;
+    let total = reference.fs.borrow().ops.len();
 
     let mut interrupted_at_versions = BTreeSet::new();
     for op in 0..total {

@@ -5,6 +5,7 @@ migration-snapshots:
       dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000a","notebookPath":"opfs://notebooks/x","name":"n"}'
       dashql-notebook-index.json: '{"scripts":[]}'
       dashql-relations.sql: 'relations'
+      dashql-functions.sql: 'functions'
 
   - name: NotebookFolderToVersion3
     target-version: 3
@@ -66,6 +67,14 @@ migration-snapshots:
   - name: OlderThanTheOldestFormat
     folder:
       dashql-notebook.json: '{"formatVersion":1}'
+
+  - name: MetadataWithoutAVersion
+    folder:
+      dashql-session.json: '{}'
+
+  - name: MetadataThatIsNoJson
+    folder:
+      dashql-session.json: '{'
 
   - name: WithoutMetadata
     folder:

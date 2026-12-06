@@ -406,19 +406,6 @@ fn keeps_any_named_default_view_and_leaves_out_a_missing_one() {
 const SESSION_ID: &str = "11111111-2222-4333-8444-555555555555";
 const LAST_SESSION_FORMAT_VERSION: i64 = 10;
 
-fn notebook_folder() -> MigrationFolder {
-    MigrationFolder::new([
-        (
-            "dashql-notebook.json",
-            json!({ "formatVersion": 2, "notebookId": SESSION_ID, "notebookPath": "opfs://notebooks/x", "name": "n" })
-                .to_string(),
-        ),
-        ("dashql-notebook-index.json", r#"{"scripts":[]}"#.to_string()),
-        ("dashql-relations.sql", "relations".to_string()),
-        ("dashql-functions.sql", "functions".to_string()),
-    ])
-}
-
 fn metadata(folder: &MigrationFolder, name: &str) -> Value {
     serde_json::from_str(folder.read(name).unwrap()).unwrap()
 }
@@ -431,64 +418,6 @@ fn keys(value: &Value) -> Vec<&str> {
 fn ends_with_the_current_format_version() {
     let versions: Vec<i64> = WORKBOOK_MIGRATION_STEPS.iter().map(|step| step.version).collect();
     assert_eq!(versions, (3..=WORKBOOK_FORMAT_VERSION).collect::<Vec<_>>());
-}
-
-#[test]
-fn brings_a_notebook_folder_to_the_current_format() {
-    let mut folder = notebook_folder();
-    assert_eq!(migrate_workbook_folder(&mut folder).unwrap(), WorkbookMigrationResult::Migrated);
-    // The catalog copies are gone, the catalog belongs to the connection
-    assert_eq!(folder.names(), ["dashql-workbook.json"]);
-    let data = metadata(&folder, "dashql-workbook.json");
-    assert_eq!(
-        data,
-        json!({ "formatVersion": WORKBOOK_FORMAT_VERSION, "workbookId": SESSION_ID, "workbookPath": "opfs://notebooks/x", "name": "n", "scripts": [], "attachments": [], "connections": [] })
-    );
-    assert_eq!(keys(&data)[..3], ["formatVersion", "workbookId", "workbookPath"]);
-    // The host writes the new file and removes the old ones
-    let changes = folder.changes();
-    assert!(matches!(changes.first(), Some(FolderChange::Write { name, .. }) if name == "dashql-workbook.json"));
-    assert_eq!(
-        changes.iter().filter(|c| matches!(c, FolderChange::Remove { .. })).count(),
-        notebook_folder().names().len()
-    );
-
-    // A migrated folder stays as it is
-    let mut current = MigrationFolder::new(folder.files().to_vec());
-    assert_eq!(migrate_workbook_folder(&mut current).unwrap(), WorkbookMigrationResult::Current);
-    assert!(current.changes().is_empty());
-}
-
-#[test]
-fn stops_at_a_target_version() {
-    let mut folder = notebook_folder();
-    assert_eq!(
-        migrate_workbook_folder_to(&mut folder, 3, &WORKBOOK_MIGRATION_STEPS).unwrap(),
-        WorkbookMigrationResult::Migrated
-    );
-    assert_eq!(metadata(&folder, "dashql-notebook.json")["formatVersion"], json!(3));
-    assert!(folder.exists("dashql-catalog-relations.sql"));
-    assert!(!folder.exists("dashql-session.json"));
-}
-
-#[test]
-fn leaves_unusable_folders_untouched() {
-    let cases: Vec<(Vec<(&str, String)>, WorkbookMigrationResult)> = vec![
-        (vec![], WorkbookMigrationResult::Missing),
-        (vec![("dashql-session.json", "{}".into())], WorkbookMigrationResult::Unsupported),
-        (vec![("dashql-notebook.json", r#"{"formatVersion":1}"#.into())], WorkbookMigrationResult::Unsupported),
-        (vec![("dashql-session.json", "{".into())], WorkbookMigrationResult::Unsupported),
-        (
-            vec![("dashql-session.json", format!(r#"{{"formatVersion":{}}}"#, WORKBOOK_FORMAT_VERSION + 1))],
-            WorkbookMigrationResult::Newer,
-        ),
-    ];
-    for (mut files, result) in cases {
-        files.push(("dashql-relations.sql", "relations".into()));
-        let mut folder = MigrationFolder::new(files);
-        assert_eq!(migrate_workbook_folder(&mut folder).unwrap(), result);
-        assert!(folder.changes().is_empty());
-    }
 }
 
 fn failing_step(_: &mut MigrationFolder) -> Result<()> {

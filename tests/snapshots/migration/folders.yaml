@@ -6,6 +6,7 @@ migration-snapshots:
       dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000a","notebookPath":"opfs://notebooks/x","name":"n"}'
       dashql-notebook-index.json: '{"scripts":[]}'
       dashql-relations.sql: 'relations'
+      dashql-functions.sql: 'functions'
     expected:
       result: migrated
       operations:
@@ -13,6 +14,7 @@ migration-snapshots:
         - remove dashql-notebook.json
         - remove dashql-notebook-index.json
         - remove dashql-relations.sql
+        - remove dashql-functions.sql
       files:
         dashql-workbook.json: |-
           {
@@ -156,6 +158,24 @@ migration-snapshots:
       result: unsupported
       files:
         dashql-notebook.json: '{"formatVersion":1}'
+      rerun: unsupported
+
+  - name: MetadataWithoutAVersion
+    folder:
+      dashql-session.json: '{}'
+    expected:
+      result: unsupported
+      files:
+        dashql-session.json: '{}'
+      rerun: unsupported
+
+  - name: MetadataThatIsNoJson
+    folder:
+      dashql-session.json: '{'
+    expected:
+      result: unsupported
+      files:
+        dashql-session.json: '{'
       rerun: unsupported
 
   - name: WithoutMetadata

@@ -46,10 +46,10 @@ pub struct Fs {
     pub claims: Vec<String>,
     /// The log lines, `<level>: <message> (<key>=<value>, ...)`
     pub logs: Vec<String>,
-    /// The operations that changed something or tried to, in order
-    pub ops: u32,
-    /// The operation that fails, by its number, e.g. to interrupt a migration
-    pub fail_at: Option<u32>,
+    /// The operations that changed something or tried to, in order, e.g. `write dashql-app.json`
+    pub ops: Vec<String>,
+    /// The operation that fails, by its index, e.g. to interrupt a migration
+    pub fail_at: Option<usize>,
     /// Does the platform fail to give a UUID?
     pub no_uuids: bool,
 }
@@ -71,10 +71,10 @@ impl Fs {
         path.is_empty() || self.dirs.contains(path)
     }
 
-    /// Count an operation that changes the storage, the one to fail fails before it changes anything
-    fn change(&mut self) -> Result<(), HostError> {
-        let op = self.ops;
-        self.ops += 1;
+    /// Record an operation that changes the storage, the one to fail fails before it changes anything
+    fn change(&mut self, operation: String) -> Result<(), HostError> {
+        let op = self.ops.len();
+        self.ops.push(operation);
         if self.fail_at == Some(op) {
             return Err(HostError::new(format!("injected failure of operation {op}")));
         }
@@ -121,7 +121,7 @@ impl FolderHost for FakeFolder {
 
     async fn write_text(&self, name: &str, text: &str) -> Result<Option<FileStamp>, HostError> {
         let mut fs = self.fs.borrow_mut();
-        fs.change()?;
+        fs.change(format!("write {name}"))?;
         let path = format!("{}/{name}", self.dir);
         if self.native {
             fs.native_files.insert(path, text.to_string());
@@ -133,7 +133,7 @@ impl FolderHost for FakeFolder {
 
     async fn remove(&self, name: &str) -> Result<(), HostError> {
         let mut fs = self.fs.borrow_mut();
-        fs.change()?;
+        fs.change(format!("remove {name}"))?;
         let path = format!("{}/{name}", self.dir);
         if self.native {
             fs.native_files.remove(&path);
@@ -166,7 +166,7 @@ impl StorageRootHost for FakeRoot {
 
     async fn write_text(&self, path: &str, text: &str) -> Result<(), HostError> {
         let mut fs = self.fs.borrow_mut();
-        fs.change()?;
+        fs.change(format!("write {path}"))?;
         fs.create_dirs(parent(path));
         fs.files.insert(path.to_string(), text.to_string());
         Ok(())
@@ -174,14 +174,14 @@ impl StorageRootHost for FakeRoot {
 
     async fn create_directory(&self, path: &str) -> Result<(), HostError> {
         let mut fs = self.fs.borrow_mut();
-        fs.change()?;
+        fs.change(format!("create {path}"))?;
         fs.create_dirs(path);
         Ok(())
     }
 
     async fn remove(&self, path: &str) -> Result<(), HostError> {
         let mut fs = self.fs.borrow_mut();
-        fs.change()?;
+        fs.change(format!("remove {path}"))?;
         fs.files.retain(|file, _| file != path && below(path, file).is_none());
         fs.dirs.retain(|dir| dir != path && below(path, dir).is_none());
         Ok(())
@@ -209,7 +209,7 @@ impl StorageRootHost for FakeRoot {
 
     async fn copy_directory(&self, from: &str, to: &str, keep_existing: bool) -> Result<(), HostError> {
         let mut fs = self.fs.borrow_mut();
-        fs.change()?;
+        fs.change(format!("copy {from} to {to}"))?;
         fs.create_dirs(to);
         let dirs: Vec<String> = fs.dirs.iter().filter_map(|dir| below(from, dir)).collect();
         for dir in dirs {
@@ -366,10 +366,13 @@ fn file_text(text: &str) -> Node {
     }
 }
 
-fn encode_files<'a>(files: impl Iterator<Item = (&'a String, &'a String)>) -> Node {
+/// The files below a directory by their path in it, empty for the root
+fn encode_files(files: &BTreeMap<String, String>, dir: &str) -> Node {
     let mut map = Map::new();
     for (path, text) in files {
-        map.insert(path, file_text(text));
+        if let Some(path) = below(dir, path) {
+            map.insert(&path, file_text(text));
+        }
     }
     map.into_node()
 }
@@ -401,13 +404,13 @@ fn encode_root_case(case: &Yaml) -> Result<Node, String> {
         out.insert("log", Node::seq(logs.into_iter().map(Node::auto).collect()));
     }
     let tree = root.tree();
-    out.insert("files", encode_files(tree.files.iter()));
+    out.insert("files", encode_files(&tree.files, ""));
     let empty_dirs = tree.empty_dirs();
     if !empty_dirs.is_empty() {
         out.insert("empty-dirs", Node::seq(empty_dirs.into_iter().map(Node::auto).collect()));
     }
     if !tree.native_files.is_empty() {
-        out.insert("native-files", encode_files(tree.native_files.iter()));
+        out.insert("native-files", encode_files(&tree.native_files, ""));
     }
     if first.is_ok() {
         let rerun = root.migrate().map_err(|error| format!("the second start fails: {}", error.message()))?;
@@ -416,35 +419,13 @@ fn encode_root_case(case: &Yaml) -> Result<Node, String> {
     Ok(out.into_node())
 }
 
-/// A workbook folder in memory that records its writes and removals
-#[derive(Clone, Default)]
-pub struct MemoryFolder {
-    pub files: Rc<RefCell<BTreeMap<String, String>>>,
-    pub operations: Rc<RefCell<Vec<String>>>,
-}
-
-impl FolderHost for MemoryFolder {
-    async fn read_text(&self, name: &str) -> Result<Option<String>, HostError> {
-        Ok(self.files.borrow().get(name).cloned())
-    }
-
-    async fn write_text(&self, name: &str, text: &str) -> Result<Option<FileStamp>, HostError> {
-        self.operations.borrow_mut().push(format!("write {name}"));
-        self.files.borrow_mut().insert(name.to_string(), text.to_string());
-        Ok(None)
-    }
-
-    async fn remove(&self, name: &str) -> Result<(), HostError> {
-        self.operations.borrow_mut().push(format!("remove {name}"));
-        self.files.borrow_mut().remove(name);
-        Ok(())
-    }
-}
-
 /// Migrate the workbook folder of a folder case and encode what it holds after it
 fn encode_folder_case(case: &Yaml) -> Result<Node, String> {
-    let folder = MemoryFolder::default();
-    folder.files.borrow_mut().extend(texts(&case["folder"], "folder")?);
+    let root = FakeRoot::default();
+    for (name, text) in texts(&case["folder"], "folder")? {
+        root.set(&format!("folder/{name}"), text);
+    }
+    let folder = root.folder("folder");
     let target = case["target-version"].as_i64().unwrap_or(WORKBOOK_FORMAT_VERSION);
     let mut out = Map::new();
     let first = block_on_alone(migrate_folder(&folder, target));
@@ -452,11 +433,11 @@ fn encode_folder_case(case: &Yaml) -> Result<Node, String> {
         Ok(result) => out.plain("result", result.as_str()),
         Err(error) => out.quoted("error", error.message()),
     };
-    let operations = folder.operations.borrow().clone();
+    let operations = root.fs.borrow().ops.clone();
     if !operations.is_empty() {
         out.insert("operations", Node::seq(operations.into_iter().map(Node::auto).collect()));
     }
-    out.insert("files", encode_files(folder.files.borrow().iter()));
+    out.insert("files", encode_files(&root.fs.borrow().files, "folder"));
     if first.is_ok() {
         let rerun = block_on_alone(migrate_folder(&folder, target))
             .map_err(|error| format!("the second run fails: {}", error.message()))?;
