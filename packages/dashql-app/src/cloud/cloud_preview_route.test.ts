@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { cloudOfLink } from '../app/loading/cloud_setup_gate.js';
-import { cloudPreviewOfPath, cloudPreviewPath, isCloudPath } from './cloud_preview_route.js';
+import { cloudPreviewOfPath, isCloudPath } from './cloud_preview_route.js';
+import { cloudPreviewPath } from './cloud_preview_path.js';
 import type { CloudInstallation } from './cloud_store_schema.js';
 
 // The path of a preview names the store, the published workbook and the version, a link finds its cloud by the store

@@ -457,8 +457,9 @@ login hints (`sanitize_connection_params_for_sharing`) and its name: `https://da
 `readCloudLink` of the core.
 
 - **The path of a preview.** A preview shows at the path of its version, not at the path of the local workbook that
-  holds it (`cloud/cloud_preview_route.tsx`): the address names what is shown, and a reload, a bookmark or the history
-  open the same version. The link of a preview names the store (`storeId` of `WorkbookCloudLink`), so the path follows
+  holds it: the address names what is shown, and a reload, a bookmark or the history open the same version. The router
+  navigates to it right away (`cloudPreviewPath` in `useRouterNavigate`), so the path of the local workbook never shows,
+  and `cloud/cloud_preview_route.tsx` keeps it when the workbook changes, e.g. after an import. The link of a preview names the store (`storeId` of `WorkbookCloudLink`), so the path follows
   from the preview also while its cloud is offline; a preview of a store without an id keeps the path of its workbook.
   An imported preview goes back to the path of its local workbook. At the start of the app, the path of a version that
   a preview shows opens the preview without the cloud (`cloudPreviewOfPath`).

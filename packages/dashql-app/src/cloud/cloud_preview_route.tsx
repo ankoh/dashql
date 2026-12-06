@@ -3,10 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import type * as core from '@akohn/dashql';
 import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
-import { isCloudPreview, workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { CLOUD_QUERY_PARAMETER } from './cloud_link_parameter.js';
 import { useRouteContext, workbookPath } from '../app/router.js';
 import { findLinkedWorkbook } from './cloud_workbooks.js';
+import { cloudPreviewPath } from './cloud_preview_path.js';
 
 // The path of a preview: a preview shows at the path of its version in its store,
 // `/clouds/<store>/workbooks/<workbook>/versions/<version>`, not at the path of the local workbook that holds it. So
@@ -15,17 +16,6 @@ import { findLinkedWorkbook } from './cloud_workbooks.js';
 
 /// The prefix of the paths of published workbooks
 const CLOUD_PATH_PREFIX = '/clouds/';
-
-/// The path of a preview in the app, null for a workbook that is no preview or a preview of a store without an id
-export function cloudPreviewPath(dql: Pick<core.DashQL, 'cloudLinkURL'>, workbook: Pick<WorkbookScripts, 'cloud' | 'workbookMetadata'>): string | null {
-    const link = isCloudPreview(workbook) ? workbookCloudLink(workbook) : null;
-    if (link?.storeId == null) return null;
-    try {
-        return dql.cloudLinkURL({ storeId: link.storeId, workbookId: link.workbookId, versionId: link.versionId }, '');
-    } catch {
-        return null;
-    }
-}
 
 /// The preview that the path of a version names, null for another path or a version without a preview
 export function cloudPreviewOfPath(dql: Pick<core.DashQL, 'readCloudLink'>, path: string, workbooks: Iterable<WorkbookScripts>): string | null {

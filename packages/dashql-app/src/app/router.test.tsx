@@ -4,6 +4,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
+import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
+import type { Runtime } from '@akohn/dashql/runtime';
 import {
     OPEN_IMPORTED_WORKBOOK,
     SELECT_IMPORTED_WORKBOOK,
@@ -46,7 +48,7 @@ describe('useRouterNavigate', () => {
 
     /// Navigate from the route of workbook s0 and return the path and the context of the next location.
     /// The router navigates in a transition, so we wait for the next route context.
-    async function navigateFrom(context: RouteContext, target: RouteTarget, search = '') {
+    async function navigateFrom(context: RouteContext, target: RouteTarget, search = '', runtime: Runtime | null = null) {
         const current = { navigate: null as ReturnType<typeof useRouterNavigate> | null, pathname: '', search: '', context: null as RouteContext | null };
         function Probe() {
             current.navigate = useRouterNavigate();
@@ -55,11 +57,14 @@ describe('useRouterNavigate', () => {
             current.context = useRouteContext();
             return null;
         }
+        root?.unmount();
         root = createTestRoot();
         root.render(
-            <MemoryRouter initialEntries={[{ pathname: workbookPath('s0'), search, state: context }]}>
-                <Probe />
-            </MemoryRouter>,
+            <RuntimeContextProvider value={runtime}>
+                <MemoryRouter initialEntries={[{ pathname: workbookPath('s0'), search, state: context }]}>
+                    <Probe />
+                </MemoryRouter>
+            </RuntimeContextProvider>,
         );
         const before = current.context;
         act(() => current.navigate!(target));
@@ -90,6 +95,21 @@ describe('useRouterNavigate', () => {
     ])('keeps an imported workbook only while it shows: %s', async (_name, target, importedWorkbookId) => {
         const imported = { ...LOADING_WORKBOOK, importedWorkbookId: 's0' };
         expect((await navigateFrom(imported, target)).context?.importedWorkbookId).toBe(importedWorkbookId);
+    });
+
+    it('navigates to the path of the version of a preview', async () => {
+        // The first location is already the path of the version, the preview route doesn't replace it after the paint
+        const cloud = { storeId: 'store', workbookId: 'published', versionId: 'version' };
+        const preview = { workbookId: 's1', cloud: { preview: true }, workbookMetadata: { cloud } };
+        const runtime = {
+            core: { cloudLinkURL: (link: typeof cloud) => `/clouds/${link.storeId}/workbooks/${link.workbookId}/versions/${link.versionId}` },
+            store: { get: (_slice: string, workbookId: string) => workbookId === 's1' ? preview : undefined },
+        } as unknown as Runtime;
+        const next = await navigateFrom(LOADING_WORKBOOK, { type: SELECT_IMPORTED_WORKBOOK, value: 's1' }, '', runtime);
+        expect(next.pathname).toBe('/clouds/store/workbooks/published/versions/version');
+        expect(next.context).toMatchObject({ workbookId: 's1', importedWorkbookId: 's1' });
+        // Other workbooks keep the path of the local workbook
+        expect((await navigateFrom(LOADING_WORKBOOK, { type: SELECT_WORKBOOK, value: 's2' }, '', runtime)).pathname).toBe('/workbooks/s2');
     });
 
     it('settles an imported workbook in place', async () => {
