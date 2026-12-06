@@ -3,12 +3,12 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CloudPublishForm } from './cloud_publish_overlay.js';
-import { CloudStateProvider } from './cloud_state.js';
+import { CloudPublishForm, cloudPublishState } from './cloud_publish_overlay.js';
+import { CloudStateProvider, type CloudState } from './cloud_state.js';
 import type { CloudPublishRequest, CloudWorkbooks } from './cloud_workbooks.js';
 import { createCloudFolder, listCloudEntries, readCloudFolderPath } from './cloud_folders.js';
 import type { CloudWorkbookVersion } from './cloud_store.js';
-import { CLOUD_DATABASE, installCloudStore, type CloudQuery } from './cloud_store_schema.js';
+import { CLOUD_DATABASE, installCloudStore, type CloudInstallationState, type CloudQuery } from './cloud_store_schema.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
 import { FlavorProvider } from '../config/flavor_provider.js';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
@@ -166,6 +166,19 @@ describe('CloudPublishForm', () => {
         expect(find('cloud-publish-login')).not.toBeNull();
         expect((find('cloud-publish-start') as HTMLButtonElement).disabled).toBe(true);
         expect(find('cloud-publish-path')).toBeNull();
+    });
+
+    it('takes a publish only with tables that this DashQL can write', () => {
+        const state = (installed: CloudInstallationState | null, error: string | null = null) => cloudPublishState({
+            online: true, error, installation: installed == null ? null : { state: installed, canRead: true },
+        } as unknown as CloudState);
+        expect(state('current')).toEqual({ ready: true, text: 'Ready' });
+        // The workbooks of these clouds can be read, a publish would fail
+        expect(state('outdated')).toEqual({ ready: false, text: 'DashQL needs an update' });
+        expect(state('newer').ready).toBe(false);
+        expect(state('missing')).toEqual({ ready: false, text: 'DashQL is not set up' });
+        expect(state(null).text).toBe('Checking the cloud');
+        expect(state(null, 'offline').text).toBe('Checking the cloud failed');
     });
 
     it('publishes into the folder that is picked', async () => {

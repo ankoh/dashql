@@ -28,8 +28,17 @@ const LOG_CTX = 'cloud_publish';
 
 /// Can a cloud take a publish, and what it lacks
 export function cloudPublishState(cloud: CloudState): { ready: boolean; text: string } {
-    if (cloud.online && cloud.readable) return { ready: true, text: 'Ready' };
-    if (cloud.online) return { ready: false, text: cloud.installation == null && cloud.loading ? 'Checking the cloud' : 'DashQL is not set up' };
+    if (cloud.online) {
+        switch (cloud.installation?.state) {
+            case undefined: return { ready: false, text: cloud.error == null ? 'Checking the cloud' : 'Checking the cloud failed' };
+            case 'current': return { ready: true, text: 'Ready' };
+            // The workbooks of the cloud may be read, a publish is refused
+            case 'outdated':
+            case 'newer': return { ready: false, text: 'DashQL needs an update' };
+            case 'missing':
+            case 'unreachable': return { ready: false, text: 'DashQL is not set up' };
+        }
+    }
     if (cloud.connection.connectionHealth === ConnectionHealth.CONNECTING) return { ready: false, text: 'Logging in' };
     return { ready: false, text: 'Not logged in' };
 }

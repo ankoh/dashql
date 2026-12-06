@@ -373,8 +373,6 @@ export interface CloudInstallation {
     pending: CloudPendingMigration[];
     /// May this client read the tables?
     canRead: boolean;
-    /// May this client write the tables?
-    canWrite: boolean;
     /// Another installer holds the lock, the installer waits for it
     locked: boolean;
     /// The id of the store that cloud links name, null without one or if this client may not read the tables
@@ -391,7 +389,7 @@ export async function inspectCloudStore(query: CloudQuery, options: CloudStoreOp
         try {
             await query(`SELECT count(*) AS n FROM ${qualifiedName(database, 'pg_catalog', 'pg_namespace')}`, options.signal);
         } catch {
-            return { state: 'unreachable', database, store: null, known, pending: [], canRead: false, canWrite: false, locked: false, storeId: null };
+            return { state: 'unreachable', database, store: null, known, pending: [], canRead: false, locked: false, storeId: null };
         }
     }
     const version = store?.version ?? 0;
@@ -404,7 +402,7 @@ export async function inspectCloudStore(query: CloudQuery, options: CloudStoreOp
         : 'current';
     const locked = store != null && store.lockOwner != null && !store.lockExpired;
     const storeId = canRead ? store?.storeId ?? null : null;
-    return { state, database, store, known, pending, canRead, canWrite, locked, storeId };
+    return { state, database, store, known, pending, canRead, locked, storeId };
 }
 
 /// A step of the installer

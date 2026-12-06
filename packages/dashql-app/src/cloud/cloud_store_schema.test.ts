@@ -306,7 +306,7 @@ describe('cloud store schema', () => {
     it('tells the installer what it finds and what it would run', async () => {
         expect(await inspectCloudStore(clients[0], { database: 'nowhere' })).toMatchObject({ state: 'unreachable', database: 'nowhere', pending: [] });
         const missing = await inspectCloudStore(clients[0]);
-        expect(missing).toMatchObject({ state: 'missing', store: null, known: CLOUD_MIGRATIONS.length, canRead: true, canWrite: true, locked: false });
+        expect(missing).toMatchObject({ state: 'missing', store: null, known: CLOUD_MIGRATIONS.length, canRead: true, locked: false });
         expect(missing.pending.map(pending => pending.version)).toEqual(CLOUD_MIGRATIONS.map((_migration, index) => index + 1));
         expect(statements.every(sql => sql.startsWith('SELECT'))).toBe(true);
 
@@ -322,7 +322,7 @@ describe('cloud store schema', () => {
         await connections[0].execute(`UPDATE "dashql"."public"."cloud_store" SET lock_owner = NULL, lock_expires_at = NULL`);
 
         await installCloudStore(clients[0], { migrations });
-        expect(await inspectCloudStore(clients[1])).toMatchObject({ state: 'newer', canRead: true, canWrite: false });
+        expect(await inspectCloudStore(clients[1])).toMatchObject({ state: 'newer', canRead: true });
     });
 
     it('gives the store an id once, the inspection reads it', async () => {
