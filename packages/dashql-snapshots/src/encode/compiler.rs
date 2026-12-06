@@ -8,6 +8,7 @@
 //! with a result, so the snapshot holds the text that a connection receives, in the order the run hands it over.
 
 use super::Map;
+use crate::executor::Executor;
 use crate::ryml::Node;
 use dashql_buffers::analyzer::AnalyzerErrorSeverity;
 use dashql_buffers::editor::EditorOffsetUnit;
@@ -28,11 +29,8 @@ use dashql_core_runtime::workbook_run::{
     StatementRequest,
 };
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Wake, Waker};
 use yaml_rust2::Yaml;
 
 /// The directory that the host of the snapshots mounts materialized results in
@@ -131,50 +129,6 @@ impl Fixture {
 }
 
 // The host of the run
-
-/// The tasks of a run on one thread, polled when they were woken
-#[derive(Default)]
-struct Executor {
-    tasks: RefCell<HashMap<u64, LocalTask>>,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-    next_id: Cell<u64>,
-}
-
-struct TaskWaker {
-    id: u64,
-    queue: Arc<Mutex<VecDeque<u64>>>,
-}
-
-impl Wake for TaskWaker {
-    fn wake(self: Arc<Self>) {
-        if let Ok(mut queue) = self.queue.lock() {
-            queue.push_back(self.id);
-        }
-    }
-}
-
-impl Executor {
-    fn spawn(&self, task: LocalTask) {
-        let id = self.next_id.get();
-        self.next_id.set(id + 1);
-        self.tasks.borrow_mut().insert(id, task);
-        if let Ok(mut queue) = self.queue.lock() {
-            queue.push_back(id);
-        }
-    }
-
-    /// Poll the tasks until none can make progress
-    fn run_until_stalled(&self) {
-        loop {
-            let Some(id) = self.queue.lock().ok().and_then(|mut queue| queue.pop_front()) else { return };
-            let Some(mut task) = self.tasks.borrow_mut().remove(&id) else { continue };
-            let waker = Waker::from(Arc::new(TaskWaker { id, queue: self.queue.clone() }));
-            if task.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-                self.tasks.borrow_mut().insert(id, task);
-            }
-        }
-    }
-}
 
 /// A host whose statements end at once with a result. It keeps no stored results and mounts the materialized results
 /// below `MOUNT_PREFIX`.
