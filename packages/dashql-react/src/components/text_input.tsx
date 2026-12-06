@@ -22,13 +22,12 @@ interface TextInputFrameProps {
     disabled?: boolean;
 }
 
-function TextInputFrame(props: TextInputFrameProps & { multiline?: boolean; children: React.ReactNode }): React.ReactElement {
+function TextInputFrame(props: TextInputFrameProps & { children: React.ReactNode }): React.ReactElement {
     const { leadingVisual: LeadingVisual, trailingVisual: TrailingVisual } = props;
     return (
         <span className={classNames(styles.root, props.className, {
             [styles.root_disabled]: props.disabled,
             [styles.root_block]: props.block,
-            [styles.root_multiline]: props.multiline,
             [styles.root_validation_success]: props.validationStatus == TextInputValidationStatus.Success,
             [styles.root_validation_warning]: props.validationStatus == TextInputValidationStatus.Warning,
             [styles.root_validation_error]: props.validationStatus == TextInputValidationStatus.Error,
@@ -74,31 +73,6 @@ export const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>((pro
                 autoComplete={typeof autoComplete === 'string' ? autoComplete : autoComplete ? 'on' : 'off'}
                 autoCorrect="off"
                 autoCapitalize="off"
-            />
-        </TextInputFrame>
-    );
-});
-
-interface TextAreaProps extends TextInputFrameProps, Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'className' | 'autoComplete'> {
-    autoComplete?: boolean | string;
-}
-
-/// A text input of several lines, the visuals and actions stay on the first line. The lines do not wrap, `rows` sets
-/// the height.
-export const TextArea = React.forwardRef<HTMLTextAreaElement, TextAreaProps>((props, ref): React.ReactElement => {
-    const { autoComplete, block, className, disabled, leadingVisual, leadingAction, trailingAction, trailingVisual, validationStatus, ...textAreaProps } = props;
-    return (
-        <TextInputFrame multiline {...{ block, className, disabled, leadingVisual, leadingAction, trailingAction, trailingVisual, validationStatus }}>
-            <textarea
-                wrap="off"
-                {...textAreaProps}
-                ref={ref}
-                className={styles.input_container}
-                disabled={disabled}
-                autoComplete={typeof autoComplete === 'string' ? autoComplete : autoComplete ? 'on' : 'off'}
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
             />
         </TextInputFrame>
     );

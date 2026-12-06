@@ -26,9 +26,9 @@ describe('TableFormatter', () => {
         const formatter = new ArrowTextColumnFormatter(logger, 0, table.schema, table.batches);
 
         expect(formatter.getValue(0, 1)).toEqual('20');
-        expect(formatter.formattedRowCount).toEqual(1);
+        expect(formatter.loadedBatchValueCount[0]).toEqual(1);
         expect(formatter.getValue(0, 1)).toEqual('20');
-        expect(formatter.formattedRowCount).toEqual(1);
+        expect(formatter.loadedBatchValueCount[0]).toEqual(1);
     });
 });
 

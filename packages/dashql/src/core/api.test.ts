@@ -201,7 +201,6 @@ describe('DashQL planner', () => {
             ]);
             expect(b.rewriteParamTag('min', '20')).toBe('/** @param :min = 20 */\nselect :min, :region where :flag');
             expect(() => b.rewriteParamTag('min', 'now()')).toThrow();
-            expect(a.removeParamTag('span')).toBe('/** @param :min = 10 */\nselect * from (select 1 as x) t where x > :min::int and now() - :span < now()');
             // The literal of the value of a control follows the type of the input
             expect(dql!.inputLiteral('3 day', 'interval')).toBe("interval '3' day");
             expect(() => dql!.inputLiteral('3 days', 'interval')).toThrow();
@@ -485,15 +484,5 @@ describe('DashQL editor sessions', () => {
         const entryId = session.catalog_entry_id;
         session.destroy();
         expect(catalog.containsEntryId(entryId)).toBeTruthy();
-    });
-});
-
-describe('ContextObjectChildID', () => {
-    it('create child ids', () => {
-        const parentId = dashql.ExternalObjectID.create(1234, 5678);
-        const childId = dashql.ContextObjectChildID.create(parentId, 91011);
-        expect(childId).not.toEqual(parentId);
-        expect(dashql.ContextObjectChildID.getParent(childId)).toEqual(parentId);
-        expect(dashql.ContextObjectChildID.getChild(childId)).toEqual(91011);
     });
 });

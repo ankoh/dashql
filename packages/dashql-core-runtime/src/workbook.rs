@@ -2008,7 +2008,7 @@ impl Workbook {
             }
             let from_text = script.text();
             // A script that doesn't parse keeps its tags
-            let Ok(text) = script.session.borrow_mut().script_mut().rewrite_param_tag(name, Some(literal), true) else {
+            let Ok(text) = script.session.borrow_mut().script_mut().rewrite_param_tag(name, literal, true) else {
                 continue;
             };
             if text != from_text {

@@ -23,18 +23,16 @@ use dashql_buffers::status::StatusCode;
 use dashql_parser::comment_blocks::{is_comment_tag, CommentBlock, CommentBlocks, COMMENT_TAG_END, COMMENT_TAG_PREFIX};
 use dashql_parser::parser::ParsedScript;
 use dashql_parser::span::TextSpan;
-use serde::{Deserialize, Serialize};
 
 /// The gutter of the lines of a printed annotation
 pub(crate) const ANNOTATION_GUTTER: &str = " * ";
 
-/// A tag of an annotation, as JSON `{"name": ..., "lines": [...]}`
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// A tag of an annotation
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AnnotationTag {
     /// The tag name without `@`, e.g. `vis`
     pub name: String,
     /// The content lines, the first one is the text on the line of the tag and may be empty
-    #[serde(default)]
     pub lines: Vec<String>,
 }
 
@@ -72,16 +70,10 @@ impl AnnotationTag {
         }
         std::iter::once(first).chain(self.lines.iter().skip(1).cloned())
     }
-
-    /// The number of printed lines
-    fn printed_len(&self) -> usize {
-        self.lines.len().max(1)
-    }
 }
 
-/// The annotation of a statement, as JSON `{"preamble": [...], "tags": [...]}`
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+/// The annotation of a statement
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Annotation {
     /// The description: the text of the ordinary comments and the text before the first tag of a block comment
     pub preamble: Vec<String>,
@@ -149,12 +141,6 @@ impl Annotation {
         self.preamble.iter().cloned().chain(self.separator()).chain(tags).collect()
     }
 
-    /// The index of the first printed line of a tag
-    fn first_line_of(&self, tag: usize) -> usize {
-        let separator = usize::from(self.separator().is_some());
-        self.preamble.len() + separator + self.tags.iter().take(tag).map(AnnotationTag::printed_len).sum::<usize>()
-    }
-
     /// Check that the annotation reads back unchanged
     fn check(&self) -> Result<()> {
         for tag in &self.tags {
@@ -180,30 +166,27 @@ impl Annotation {
 
     /// Print the annotation as one comment, the lines after the first take `indent`. Returns the comment and
     /// the spans of its lines without the comment markers.
-    pub fn print(&self, indent: &str) -> Result<(String, Vec<(usize, usize)>)> {
+    pub fn print(&self, indent: &str) -> Result<String> {
         self.check()?;
         let lines = self.lines();
         let mut out = String::new();
-        let mut spans = Vec::with_capacity(lines.len());
         if let [line] = &lines[..] {
             out.push_str("/** ");
-            spans.push((out.len(), out.len() + line.len()));
             out.push_str(line);
             out.push_str(" */");
-            return Ok((out, spans));
+            return Ok(out);
         }
         out.push_str("/**");
         for line in &lines {
             out.push('\n');
             out.push_str(indent);
             out.push_str(if line.is_empty() { ANNOTATION_GUTTER.trim_end() } else { ANNOTATION_GUTTER });
-            spans.push((out.len(), out.len() + line.len()));
             out.push_str(line);
         }
         out.push('\n');
         out.push_str(indent);
         out.push_str(" */");
-        Ok((out, spans))
+        Ok(out)
     }
 }
 
@@ -286,23 +269,22 @@ fn splice(text: &str, edits: &[(usize, usize, String)]) -> Result<String> {
     Ok(out)
 }
 
-/// Rewrite the annotation of a statement. `edit` changes the annotation and returns the index of the tag
-/// it wrote, if any. The annotation is printed as one comment in place of its first comments, the other
-/// comments in front of the statement are removed. An edit that neither writes a tag nor changes the annotation leaves
-/// the text alone. Returns the new text and the span of the written tag in it, from `@` to the end of its
-/// last line.
+/// Rewrite the annotation of a statement. `edit` changes the annotation and says whether it wrote a tag. The
+/// annotation is printed as one comment in place of its first comments, the other comments in front of the statement
+/// are removed. An edit that neither writes a tag nor changes the annotation leaves the text alone. Returns the new
+/// text.
 pub(crate) fn rewrite(
     text: &str,
     parsed: &ParsedScript,
     statement_id: usize,
-    edit: impl FnOnce(&mut Annotation) -> Result<Option<usize>>,
-) -> Result<(String, Option<TextSpan>)> {
+    edit: impl FnOnce(&mut Annotation) -> Result<bool>,
+) -> Result<String> {
     check_statement(parsed, statement_id)?;
     let (before, comments) = read_with_comments(parsed, statement_id)?;
     let mut annotation = before.clone();
     let written = edit(&mut annotation)?;
-    if written.is_none() && annotation == before {
-        return Ok((text.to_string(), None));
+    if !written && annotation == before {
+        return Ok(text.to_string());
     }
     let outdated = || Error::invalid_argument("the parsed script is outdated");
     let bytes = text.as_bytes();
@@ -326,7 +308,6 @@ pub(crate) fn rewrite(
         }
     }
     let mut edits = Vec::with_capacity(runs.len().max(1));
-    let mut span = None;
     let mut removed = &runs[..];
     if !annotation.is_empty() {
         // The comment replaces the first run, or goes on a line of its own before the statement
@@ -348,24 +329,11 @@ pub(crate) fn rewrite(
         }
         let line_start = starts_line(bytes, begin);
         let indent = if line_start { text.get(skip_space_before(bytes, begin)..begin).unwrap_or("") } else { "" };
-        let (comment, line_spans) = annotation.print(indent)?;
+        let comment = annotation.print(indent)?;
         let mut insert = String::new();
         if runs.is_empty() && !line_start {
             begin = skip_space_before(bytes, begin);
             insert.push('\n');
-        }
-        if let Some(i) = written {
-            // The printed lines of the written tag, none for an index outside of the annotation
-            let first_line = annotation.first_line_of(i);
-            let lines = annotation
-                .tags
-                .get(i)
-                .and_then(|tag| line_spans.get(first_line..first_line + tag.printed_len()))
-                .unwrap_or_default();
-            if let (Some(&(first_begin, _)), Some(&(_, last_end))) = (lines.first(), lines.last()) {
-                let offset = begin + insert.len() + first_begin;
-                span = Some(TextSpan::new(offset as u32, (last_end - first_begin) as u32));
-            }
         }
         insert.push_str(&comment);
         if runs.is_empty() {
@@ -378,21 +346,7 @@ pub(crate) fn rewrite(
         let (begin, end) = removal(bytes, run);
         edits.push((begin, end, String::new()));
     }
-    Ok((splice(text, &edits)?, span))
-}
-
-/// Replace the annotation of a statement, an empty annotation removes it. Returns the new text.
-pub fn write_annotation(
-    text: &str,
-    parsed: &ParsedScript,
-    statement_id: usize,
-    annotation: &Annotation,
-) -> Result<String> {
-    Ok(rewrite(text, parsed, statement_id, |current| {
-        *current = annotation.clone();
-        Ok(None)
-    })?
-    .0)
+    splice(text, &edits)
 }
 
 /// Set or remove a tag that a script holds once, in the annotation of any statement. The first tag that `is_tag`
@@ -437,13 +391,11 @@ pub(crate) fn rewrite_script_tag(
             let tags = &mut annotation.tags;
             let first = tags.iter().position(&is_tag);
             tags.retain(|t| !is_tag(t));
-            Ok(write.map(|tag| {
-                let i = first.unwrap_or_else(|| insert_at(tags)).min(tags.len());
-                tags.insert(i, tag);
-                i
-            }))
-        })?
-        .0;
+            let Some(tag) = write else { return Ok(false) };
+            let i = first.unwrap_or_else(|| insert_at(tags)).min(tags.len());
+            tags.insert(i, tag);
+            Ok(true)
+        })?;
     }
     Ok(text)
 }
@@ -461,6 +413,19 @@ mod tests {
 
     fn lines(lines: &[&str]) -> Vec<String> {
         lines.iter().map(|l| l.to_string()).collect()
+    }
+
+    /// Replace the annotation of a statement, an empty annotation removes it
+    fn write_annotation(
+        text: &str,
+        parsed: &ParsedScript,
+        statement_id: usize,
+        annotation: &Annotation,
+    ) -> Result<String> {
+        rewrite(text, parsed, statement_id, |current| {
+            *current = annotation.clone();
+            Ok(false)
+        })
     }
 
     #[test]
@@ -485,10 +450,10 @@ mod tests {
     #[test]
     fn prints_javadoc_style() {
         let mut annotation = Annotation { preamble: vec![], tags: vec![AnnotationTag::new("vis", lines(&["table"]))] };
-        assert_eq!(annotation.print("").unwrap().0, "/** @vis table */");
+        assert_eq!(annotation.print("").unwrap(), "/** @vis table */");
         annotation.tags.insert(0, AnnotationTag::with_text("param", "Sales.\n\n* per region"));
         assert_eq!(
-            annotation.print("  ").unwrap().0,
+            annotation.print("  ").unwrap(),
             "/**\n   * @param\n   * Sales.\n   *\n   * * per region\n   * @vis table\n   */"
         );
     }
@@ -528,18 +493,5 @@ mod tests {
             write_annotation(text, &parsed(text), 0, &annotation).unwrap(),
             "/** @param Tables. */\ncreate table t (a int)"
         );
-    }
-
-    #[test]
-    fn converts_to_and_from_json() {
-        let annotation =
-            Annotation { preamble: lines(&["Note."]), tags: vec![AnnotationTag::new("vis", lines(&["table"]))] };
-        let json = serde_json::to_string(&annotation).unwrap();
-        assert_eq!(json, r#"{"preamble":["Note."],"tags":[{"name":"vis","lines":["table"]}]}"#);
-        assert_eq!(serde_json::from_str::<Annotation>(&json).unwrap(), annotation);
-        assert_eq!(serde_json::from_str::<Annotation>("{}").unwrap(), Annotation::default());
-        assert!(serde_json::from_str::<Annotation>("\"x\"").is_err());
-        assert!(serde_json::from_str::<Annotation>(r#"{"tags": [{"lines": []}]}"#).is_err());
-        assert!(serde_json::from_str::<Annotation>(r#"{"tags": [{"name": "vis", "lines": [1]}]}"#).is_err());
     }
 }

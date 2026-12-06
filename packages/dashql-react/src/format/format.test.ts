@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ByteFormat, formatBytes, formatHHMMSS, formatMilliseconds, formatNanoseconds, formatThousands, formatTimeDifference, quoteIfAnyUpper } from './format.js';
+import { ByteFormat, formatBytes, formatHHMMSS, formatMilliseconds, formatNanoseconds, formatTimeDifference } from './format.js';
 
 describe('formatting', () => {
     it('formats bytes in SI and IEC units', () => {
@@ -9,12 +9,6 @@ describe('formatting', () => {
         expect(formatBytes(1500)).toBe('1.5 kB');
         expect(formatBytes(2048, ByteFormat.IEC)).toBe('2 KiB');
         expect(formatBytes(3 * 1000 * 1000)).toBe('3 MB');
-    });
-
-    it('formats thousands', () => {
-        expect(formatThousands(999)).toBe('999');
-        expect(formatThousands(12_500)).toBe('12.5 k');
-        expect(formatThousands(2_000_000)).toBe('2 M');
     });
 
     it.each([
@@ -42,10 +36,5 @@ describe('formatting', () => {
         expect(formatTimeDifference(new Date(from.getTime() + 3 * 60 * 60 * 1000), from)).toBe('in 3 hours');
         expect(formatTimeDifference(new Date(from.getTime() - 2 * 24 * 60 * 60 * 1000), from)).toBe('2 days ago');
         expect(formatTimeDifference(new Date(from.getTime() - 500), from)).toBe('now');
-    });
-
-    it('quotes names with upper-case letters', () => {
-        expect(quoteIfAnyUpper('orders')).toBe('orders');
-        expect(quoteIfAnyUpper('Orders')).toBe('"Orders"');
     });
 });

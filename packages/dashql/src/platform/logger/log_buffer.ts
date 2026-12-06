@@ -22,8 +22,6 @@ export interface TraceInfo {
     traceId: number;
     /// The span ID
     spanId: number;
-    /// The parent span ID (null if no parent)
-    parentSpanId: number | null;
 }
 
 /// The value of a key of a log record: text, or a list of texts, e.g. the files that a command changed

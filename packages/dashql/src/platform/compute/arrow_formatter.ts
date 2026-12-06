@@ -277,20 +277,7 @@ function formatInterval(value: IntervalValue, _typeId: arrow.Type): string {
     return String(value);
 }
 
-export interface ColumnLayoutInfo {
-    /// The header width
-    headerWidth: number;
-    /// The average width of values
-    valueAvgWidth: number;
-    /// The max width of values
-    valueMaxWidth: number;
-}
-
 export interface ArrowColumnFormatter {
-    /// The the column name
-    getColumnName(): string;
-    /// The statistics about the column layout
-    getLayoutInfo(): ColumnLayoutInfo;
     /// We maintain a row to batch mapping per table.
     /// Individual column formatter therefore don't have to worry about resolving the "correct" batch.
     /// It's provided as input.
@@ -500,13 +487,9 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
 export class ArrowTextColumnFormatter implements ArrowColumnFormatter {
     readonly logger: LoggerLike;
     readonly columnId: number;
-    readonly columnName: string;
     readonly batches: arrow.RecordBatch[];
     readonly batchValues: ((string | null)[] | null)[];
     readonly loadedBatchValueCount: Uint32Array;
-    formattedRowCount: number;
-    formattedLengthMax: number;
-    formattedLengthSum: number;
     formatter: ValueFormatter;
 
     public constructor(
@@ -517,13 +500,9 @@ export class ArrowTextColumnFormatter implements ArrowColumnFormatter {
     ) {
         this.logger = logger;
         this.columnId = columnId;
-        this.columnName = schema.fields[columnId].name;
         this.batches = batches;
         this.batchValues = Array.from({ length: batches.length }, () => null);
         this.loadedBatchValueCount = new Uint32Array(batches.length);
-        this.formattedRowCount = 0;
-        this.formattedLengthMax = 0;
-        this.formattedLengthSum = 0;
 
         // Setup the formatter (shared with single-value callers via makeArrowValueFormatter).
         const valueFormatter = makeArrowValueFormatter(schema.fields[columnId], logger);
@@ -555,22 +534,7 @@ export class ArrowTextColumnFormatter implements ArrowColumnFormatter {
         const text = raw == null ? null : (this.formatter(raw) || '');
         values[row] = text;
         this.loadedBatchValueCount[batch]++;
-        this.formattedRowCount++;
-        if (text != null) {
-            this.formattedLengthSum += text.length;
-            this.formattedLengthMax = Math.max(this.formattedLengthMax, text.length);
-        }
         return text;
-    }
-    public getColumnName(): string {
-        return this.columnName;
-    }
-    public getLayoutInfo(): ColumnLayoutInfo {
-        return {
-            headerWidth: this.columnName.length,
-            valueMaxWidth: this.formattedLengthMax,
-            valueAvgWidth: this.formattedLengthSum / Math.max(this.formattedRowCount, 1),
-        };
     }
 }
 

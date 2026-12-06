@@ -53,7 +53,7 @@ describe('TraceLogPanel', () => {
             message,
             level: LogLevel.Info,
             timestamp: Date.UTC(2026, 10, 5, 9, 15, 30),
-            tracing: traceId === undefined ? null : { traceId, spanId: 1, parentSpanId: null },
+            tracing: traceId === undefined ? null : { traceId, spanId: 1 },
         }));
     }
 

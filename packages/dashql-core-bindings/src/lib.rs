@@ -6,7 +6,7 @@
 //!
 //! Scripts share their catalog through a reference-counted handle, so a script can outlive the JS
 //! catalog object. Freeing a script or session releases its memory and leaves the catalog as it is: its owner
-//! drops it from the catalog explicitly (`Catalog.dropScript`, `ScriptSession.dropFromCatalog`).
+//! drops it from the catalog explicitly (`ScriptSession.dropFromCatalog`).
 
 // Clippy fails on any warning (`clippy_test`). Allowed by choice: enums whose variants differ in size, errors that
 // carry their details, types of listeners spelled out in place, and the generated FlatBuffers objects, which are
@@ -21,7 +21,6 @@
 )]
 
 use dashql_buffers::formatting::{FormattingConfigT, FormattingDialect, FormattingMode, KeywordCase};
-use dashql_core::annotation::Annotation;
 use dashql_core::catalog::{Catalog as CoreCatalog, CatalogLayer};
 use dashql_core::completion::Completion;
 use dashql_core::error::Error;
@@ -59,11 +58,6 @@ pub fn install_panic_hook() {
 /// Convert a core error into a JS exception
 fn js_error(error: Error) -> JsError {
     JsError::new(&error.message)
-}
-
-/// Read an annotation from its JSON
-fn parse_annotation(json: &str) -> Result<Annotation, JsError> {
-    serde_json::from_str(json).map_err(|e| JsError::new(&format!("invalid annotation: {e}")))
 }
 
 /// Finish a FlatBuffers object API value into bytes
@@ -273,13 +267,6 @@ impl Catalog {
     pub fn load_scripts(&self, batch: &ScriptBatch) -> Result<(), JsError> {
         self.writable()?.load_scripts(&batch.scripts).map_err(js_error)
     }
-
-    /// Drop a script from the catalog
-    #[wasm_bindgen(js_name = dropScript)]
-    pub fn drop_script(&self, script: &Script) -> Result<(), JsError> {
-        self.writable()?.drop_script(script.inner.catalog_entry_id());
-        Ok(())
-    }
 }
 
 impl Default for Catalog {
@@ -458,41 +445,6 @@ impl Script {
         let config = formatting_config(dialect, mode, max_width, indentation_width, false, 0);
         let catalog = self.catalog.borrow();
         finish!(dashql_core::compiler::compile(&mut self.inner, &catalog, &config))
-    }
-
-    /// The first parsed statement without its separator or surrounding trivia
-    #[wasm_bindgen(js_name = getStatementText)]
-    pub fn get_statement_text(&mut self, parse_if_outdated: bool) -> Result<String, JsError> {
-        self.inner.statement_text(parse_if_outdated).map_err(js_error)
-    }
-
-    /// Visualize the terminal query with a Vega-Lite spec in the text of the script, returns the UTF-8 offset
-    /// and length of the written tag
-    #[wasm_bindgen(js_name = rewriteVegaLite)]
-    pub fn rewrite_vegalite(&mut self, spec: &str, parse_if_outdated: bool) -> Result<Vec<u32>, JsError> {
-        let (text, tag) = self.inner.rewrite_vegalite(spec, parse_if_outdated).map_err(js_error)?;
-        self.inner.replace_text(&text);
-        Ok(vec![tag.offset, tag.length])
-    }
-
-    /// The annotation of a statement as JSON, `{"preamble": [...], "tags": [{"name": ..., "lines": [...]}]}`
-    #[wasm_bindgen(js_name = readAnnotation)]
-    pub fn read_annotation(&mut self, statement_id: u32, parse_if_outdated: bool) -> Result<String, JsError> {
-        let annotation = self.inner.read_annotation(statement_id as usize, parse_if_outdated).map_err(js_error)?;
-        serde_json::to_string(&annotation).map_err(|e| JsError::new(&e.to_string()))
-    }
-
-    /// Replace the annotation of a statement, given as JSON like `readAnnotation` returns it. Returns the new
-    /// text, the script is not changed.
-    #[wasm_bindgen(js_name = rewriteAnnotation)]
-    pub fn rewrite_annotation(
-        &mut self,
-        statement_id: u32,
-        annotation: &str,
-        parse_if_outdated: bool,
-    ) -> Result<String, JsError> {
-        let annotation = parse_annotation(annotation)?;
-        self.inner.rewrite_annotation(statement_id as usize, &annotation, parse_if_outdated).map_err(js_error)
     }
 
     /// Format the script into a new script of the catalog of this script
@@ -734,34 +686,6 @@ impl ScriptSession {
         self.format_with(catalog.inner.clone(), config, parse_if_outdated)
     }
 
-    /// The annotation of a statement as JSON, like `Script.readAnnotation`
-    #[wasm_bindgen(js_name = readAnnotation)]
-    pub fn read_annotation(&self, statement_id: u32, parse_if_outdated: bool) -> Result<String, JsError> {
-        let annotation = self
-            .inner
-            .borrow_mut()
-            .script_mut()
-            .read_annotation(statement_id as usize, parse_if_outdated)
-            .map_err(js_error)?;
-        serde_json::to_string(&annotation).map_err(|e| JsError::new(&e.to_string()))
-    }
-
-    /// Replace the annotation of a statement, given as JSON. Returns the new text.
-    #[wasm_bindgen(js_name = rewriteAnnotation)]
-    pub fn rewrite_annotation(
-        &self,
-        statement_id: u32,
-        annotation: &str,
-        parse_if_outdated: bool,
-    ) -> Result<String, JsError> {
-        let annotation = parse_annotation(annotation)?;
-        self.inner
-            .borrow_mut()
-            .script_mut()
-            .rewrite_annotation(statement_id as usize, &annotation, parse_if_outdated)
-            .map_err(js_error)
-    }
-
     /// Set the `@board` tag of a query, negative rows and columns are absent. Returns the new text.
     #[wasm_bindgen(js_name = rewriteVisBoard)]
     pub fn rewrite_vis_board(
@@ -805,13 +729,7 @@ impl ScriptSession {
     /// Set the `@param` tag of an input of the script, its value. Returns the new text.
     #[wasm_bindgen(js_name = rewriteParamTag)]
     pub fn rewrite_param_tag(&self, name: &str, value: &str, parse_if_outdated: bool) -> Result<String, JsError> {
-        self.inner.borrow_mut().script_mut().rewrite_param_tag(name, Some(value), parse_if_outdated).map_err(js_error)
-    }
-
-    /// Remove the `@param` tags of an input of the script. Returns the new text.
-    #[wasm_bindgen(js_name = removeParamTag)]
-    pub fn remove_param_tag(&self, name: &str, parse_if_outdated: bool) -> Result<String, JsError> {
-        self.inner.borrow_mut().script_mut().rewrite_param_tag(name, None, parse_if_outdated).map_err(js_error)
+        self.inner.borrow_mut().script_mut().rewrite_param_tag(name, value, parse_if_outdated).map_err(js_error)
     }
 
     /// Select the columns of the result of the terminal query below it, the new statement formatted with the
@@ -1042,29 +960,6 @@ impl WorkbookScriptSession {
         self.format_with(catalog.inner.clone(), config, parse_if_outdated)
     }
 
-    /// The annotation of a statement as JSON, like `Script.readAnnotation`
-    #[wasm_bindgen(js_name = readAnnotation)]
-    pub fn read_annotation(&self, statement_id: u32, parse_if_outdated: bool) -> Result<String, JsError> {
-        let annotation =
-            self.parsed()?.script_mut().read_annotation(statement_id as usize, parse_if_outdated).map_err(js_error)?;
-        serde_json::to_string(&annotation).map_err(|e| JsError::new(&e.to_string()))
-    }
-
-    /// Replace the annotation of a statement, given as JSON. Returns the new text, the session stays.
-    #[wasm_bindgen(js_name = rewriteAnnotation)]
-    pub fn rewrite_annotation(
-        &self,
-        statement_id: u32,
-        annotation: &str,
-        parse_if_outdated: bool,
-    ) -> Result<String, JsError> {
-        let annotation = parse_annotation(annotation)?;
-        self.parsed()?
-            .script_mut()
-            .rewrite_annotation(statement_id as usize, &annotation, parse_if_outdated)
-            .map_err(js_error)
-    }
-
     /// Set the `@board` tag of a query, negative rows and columns are absent. Returns the new text, the session stays.
     #[wasm_bindgen(js_name = rewriteVisBoard)]
     pub fn rewrite_vis_board(
@@ -1106,13 +1001,7 @@ impl WorkbookScriptSession {
     /// Set the `@param` tag of an input of the script. Returns the new text, the session stays.
     #[wasm_bindgen(js_name = rewriteParamTag)]
     pub fn rewrite_param_tag(&self, name: &str, value: &str, parse_if_outdated: bool) -> Result<String, JsError> {
-        self.parsed()?.script_mut().rewrite_param_tag(name, Some(value), parse_if_outdated).map_err(js_error)
-    }
-
-    /// Remove the `@param` tags of an input of the script. Returns the new text, the session stays.
-    #[wasm_bindgen(js_name = removeParamTag)]
-    pub fn remove_param_tag(&self, name: &str, parse_if_outdated: bool) -> Result<String, JsError> {
-        self.parsed()?.script_mut().rewrite_param_tag(name, None, parse_if_outdated).map_err(js_error)
+        self.parsed()?.script_mut().rewrite_param_tag(name, value, parse_if_outdated).map_err(js_error)
     }
 
     /// Select the columns of the result of the terminal query below it. Returns the new text, the session stays.

@@ -1,5 +1,5 @@
 import { LogBuffer, LogLevel, LogRecord, TraceInfo, type LogKeyValues, type LogValue } from "./log_buffer.js";
-import { createChildSpan, injectTraceContext, TraceContext, TRACE_ID_KEY, SPAN_ID_KEY, PARENT_SPAN_ID_KEY } from "./trace_context.js";
+import { injectTraceContext, TraceContext, TRACE_ID_KEY, SPAN_ID_KEY } from "./trace_context.js";
 
 /// A helper for log statistics
 export class LogStatistics {
@@ -58,19 +58,14 @@ function extractContextAndTraceFields(keyValues: LogKeyValues): {
     const context = typeof keyValues[CONTEXT_KEY] === 'string' ? keyValues[CONTEXT_KEY] : null;
     const traceId = parseNumberOrUndefined(keyValues[TRACE_ID_KEY]);
     const spanId = parseNumberOrUndefined(keyValues[SPAN_ID_KEY]);
-    const parentSpanId = parseNumberOrUndefined(keyValues[PARENT_SPAN_ID_KEY]);
 
     // Create trace info if we have at least traceId and spanId
-    const tracing: TraceInfo | null = (traceId !== undefined && spanId !== undefined) ? {
-        traceId,
-        spanId,
-        parentSpanId: parentSpanId ?? null,
-    } : null;
+    const tracing: TraceInfo | null = (traceId !== undefined && spanId !== undefined) ? { traceId, spanId } : null;
 
     // Create a new object without context and trace fields
     const filteredKeyValues: LogKeyValues = {};
     for (const [key, value] of Object.entries(keyValues)) {
-        if (key !== CONTEXT_KEY && key !== TRACE_ID_KEY && key !== SPAN_ID_KEY && key !== PARENT_SPAN_ID_KEY) {
+        if (key !== CONTEXT_KEY && key !== TRACE_ID_KEY && key !== SPAN_ID_KEY) {
             filteredKeyValues[key] = value;
         }
     }
@@ -224,10 +219,6 @@ export class TracedLogger {
     /// Access the log statistics
     public get statistics() { return this.base.statistics; }
 
-    /// Derive a child logger with a new span under the same trace
-    public childSpan(): TracedLogger {
-        return new TracedLogger(this.base, createChildSpan(this.context));
-    }
     /// Bind a different trace context
     public withTrace(ctx: TraceContext): TracedLogger {
         return new TracedLogger(this.base, ctx);

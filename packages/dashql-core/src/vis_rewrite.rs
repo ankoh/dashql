@@ -15,7 +15,6 @@ use crate::error::{Error, Result};
 use dashql_buffers::parser::StatementType;
 use dashql_buffers::status::StatusCode;
 use dashql_parser::parser::ParsedScript;
-use dashql_parser::span::TextSpan;
 use serde_json::{Map, Value};
 
 /// The width of the JSON in `@vis vegalite` tags: 80 columns behind a comment prefix of 3 characters
@@ -196,8 +195,8 @@ fn rewrite_query(
     text: &str,
     parsed: &ParsedScript,
     statement_id: usize,
-    edit: impl FnOnce(&mut Annotation) -> Result<Option<usize>>,
-) -> Result<(String, Option<TextSpan>)> {
+    edit: impl FnOnce(&mut Annotation) -> Result<bool>,
+) -> Result<String> {
     if !parsed.errors.is_empty() {
         return Err(Error::status(StatusCode::SCRIPT_NOT_PARSED));
     }
@@ -209,13 +208,13 @@ fn rewrite_query(
 }
 
 /// Set or remove the renderer of a query. Adding the first renderer or removing the last one also removes the board
-/// placement. Returns the new text and the span of the written tag.
-pub(crate) fn rewrite_vis_renderer_tag(
+/// placement.
+pub fn rewrite_vis_renderer(
     text: &str,
     parsed: &ParsedScript,
     statement_id: usize,
     renderer: Option<&VisRenderer>,
-) -> Result<(String, Option<TextSpan>)> {
+) -> Result<String> {
     rewrite_query(text, parsed, statement_id, |annotation| {
         let tags = &mut annotation.tags;
         // A statement that gains or loses its renderer moves between the sections of the board, its placement in the
@@ -236,30 +235,20 @@ pub(crate) fn rewrite_vis_renderer_tag(
                     };
                     *tag = kept.as_ref().unwrap_or(renderer).tag();
                 }
-                Some(i)
+                true
             }
             (Some(renderer), None) => {
                 let i = tags.iter().position(is_vis_family).unwrap_or(tags.len());
                 tags.insert(i, renderer.tag());
-                Some(i)
+                true
             }
             (None, Some(i)) => {
                 tags.remove(i);
-                None
+                false
             }
-            (None, None) => None,
+            (None, None) => false,
         })
     })
-}
-
-/// Set or remove the renderer of a query
-pub fn rewrite_vis_renderer(
-    text: &str,
-    parsed: &ParsedScript,
-    statement_id: usize,
-    renderer: Option<&VisRenderer>,
-) -> Result<String> {
-    Ok(rewrite_vis_renderer_tag(text, parsed, statement_id, renderer)?.0)
 }
 
 /// Set or remove the board placement of a statement. Any statement is placed, a statement without a renderer is a
@@ -270,14 +259,14 @@ pub fn rewrite_vis_board(
     statement_id: usize,
     board: Option<&VisBoard>,
 ) -> Result<String> {
-    let (text, _) = crate::annotation::rewrite(text, parsed, statement_id, |annotation| {
+    crate::annotation::rewrite(text, parsed, statement_id, |annotation| {
         let tags = &mut annotation.tags;
         Ok(match (board, tags.iter().position(is_board)) {
             (Some(board), Some(i)) => {
                 if let Some(tag) = tags.get_mut(i) {
                     *tag = board.tag();
                 }
-                Some(i)
+                true
             }
             (Some(board), None) => {
                 // After the renderer, or where a renderer would go
@@ -286,16 +275,15 @@ pub fn rewrite_vis_board(
                     None => tags.iter().position(is_vis_family).unwrap_or(tags.len()),
                 };
                 tags.insert(i, board.tag());
-                Some(i)
+                true
             }
             (None, Some(i)) => {
                 tags.remove(i);
-                None
+                false
             }
-            (None, None) => None,
+            (None, None) => false,
         })
-    })?;
-    Ok(text)
+    })
 }
 
 /// Set or remove the flow position of a script. The position is a tag of any statement: the first `@flow` tag in

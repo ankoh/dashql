@@ -312,10 +312,8 @@ the `@vis` and `@board` tags of the terminal statement, and removing the positio
 The tags are edited in the annotation of the statement (`annotation.rs`): its comment tags
 (`@vis`, `@board`, `@flow`, `@param`) as one list, the `Annotation` with the description (`preamble`: the text of the
 ordinary comments in front of the statement and the text before the first tag of a block comment) and the tags, each a
-name and content lines whose first line is the text on the line of the tag. `Script::read_annotation` reads it, `Script::rewrite_annotation` replaces it; the app and
-core-js reach both as `readAnnotation` and `rewriteAnnotation` of a script or script session, with the
-annotation as JSON (`{"preamble": [...], "tags": [{"name": ..., "lines": [...]}]}`). The `@vis` rewrites
-are small edits of the annotation, the description and any other tag are written the same way. The annotation printer is shared with the formatter, so an edit and a formatting print the same
+name and content lines whose first line is the text on the line of the tag. The `@vis`, `@board`, `@flow` and `@param`
+rewrites are small edits of the annotation, the description and any other tag are written the same way. The annotation printer is shared with the formatter, so an edit and a formatting print the same
 comment.
 
 Writing an annotation consolidates it. The comments in front of the statement become one comment, in place of the
@@ -421,8 +419,8 @@ Completion works inside comments (`completion_vis.rs`), although the rest of the
 
 A rewrite of the chart of a script checks the spec before it touches the script: it must be a JSON object that Vega-Lite
 compiles without errors or warnings (with empty data), and the analyzer must not warn about the new tag,
-e.g. about a `field` that is no output column or about `data`. `Script::rewrite_vegalite` then replaces
-the renderer tag of the terminal query (`vegalite`, `markdown`, `kpi` or `table`) or adds one, and consolidates
+e.g. about a `field` that is no output column or about `data`. `Script::rewrite_vis_renderer` then replaces
+the renderer tag of the query (`vegalite`, `markdown`, `kpi` or `table`) or adds one, and consolidates
 the annotation like the other rewrites (see Rewriting tags); the spec is printed compactly (see Formatting).
 
 The editor highlights comment tags like code (`vis_highlight.rs`), so the tags of an annotation read

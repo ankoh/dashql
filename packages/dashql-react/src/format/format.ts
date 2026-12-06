@@ -10,13 +10,6 @@ export function formatBytes(value: number, format: ByteFormat = ByteFormat.SI): 
     return `${size} ${exp ? `${k}MGTPEZY`[exp - 1] + suffix : `byte${size !== 1 ? 's' : ''}`}`;
 }
 
-export function formatThousands(value: number): string {
-    const [multiple, k] = [1000, 'k'];
-    const exp = (Math.log(value) / Math.log(multiple)) | 0;
-    const size = Number((value / Math.pow(multiple, exp)).toFixed(2));
-    return size + (exp ? ` ${`${k}MGTPEZY`[exp - 1]}` : '');
-}
-
 export function formatNanoseconds(value: number): string {
     const suffix = 'ns';
     if (value >= 1000 * 1000 * 1000) {
@@ -72,8 +65,4 @@ export function formatTimeDifference(to: Date, from: Date = new Date()): string 
         }
     }
     return '';
-}
-
-export function quoteIfAnyUpper(text: string) {
-    return /[A-Z]/.test(text) ? `"${text}"` : text;
 }

@@ -1807,13 +1807,6 @@ impl Runtime {
         Ok(params.connector.connector().login_hint(&params.params))
     }
 
-    /// The database that the catalog of a Salesforce connection names its relations with, also the alias of the Hyper
-    /// Cloud database of a Database.com connection
-    #[wasm_bindgen(js_name = salesforceCatalogDatabase)]
-    pub fn salesforce_catalog_database() -> String {
-        dashql_core_runtime::connections::SALESFORCE_CATALOG_DATABASE.to_string()
-    }
-
     /// The scripts that a reported run reports, by their file names in the order of the workbook, every script without
     /// names. A name is a path or a name with or without `.sql`, compared case-insensitively.
     #[wasm_bindgen(js_name = runScripts, unchecked_return_type = "RunScriptSelection")]

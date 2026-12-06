@@ -305,7 +305,7 @@ fn print_tagged_comment(input: &[u8], comments: &[TextSpan], max_width: usize) -
             _ => {}
         }
     }
-    annotation.print("").ok().map(|(comment, _)| comment.into_bytes())
+    annotation.print("").ok().map(String::into_bytes)
 }
 
 /// Is a comment a block comment?

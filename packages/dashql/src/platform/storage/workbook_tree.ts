@@ -15,7 +15,6 @@ export const STORAGE_FOLDER_FILE = 'dashql-folder.json';
 export const INITIAL_WORKBOOK_FOLDER: readonly string[] = ['My Workbooks'];
 
 export type WorkbookEntry = app_folder.WorkbookEntry;
-export type WorkbookFolderFile = app_folder.WorkbookFolder;
 
 /// A folder of the workbook tree.
 ///

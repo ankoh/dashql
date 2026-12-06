@@ -1,4 +1,4 @@
-//! Tests of `Script`: text edits and versions, parsing, analysis, statement text, dashboard and Vega-Lite rewrites,
+//! Tests of `Script`: text edits and versions, parsing, analysis, dashboard and Vega-Lite rewrites,
 //! formatting and statistics.
 
 use dashql_buffers::status::StatusCode;
@@ -226,17 +226,11 @@ fn parsed_script(text: &str) -> Script {
     script
 }
 
-#[test]
-fn statement_text_is_the_first_statement_without_separator() {
-    assert_eq!(parsed_script("  select 1 ; select 2").statement_text(false).unwrap(), "select 1");
-    assert_eq!(parsed_script("").statement_text(false).unwrap(), "");
-    assert_eq!(parsed_script("-- only a comment").statement_text(false).unwrap(), "");
-
-    let catalog = Catalog::new();
-    let mut script = Script::new(&catalog);
-    script.replace_text("select 1");
-    assert_eq!(script.statement_text(false).unwrap_err().status, Some(StatusCode::SCRIPT_NOT_PARSED));
-    assert_eq!(script.statement_text(true).unwrap(), "select 1");
+/// Chart a query with a Vega-Lite spec, a JSON object, as the chart builder does
+fn chart(script: &mut Script, statement_id: usize, spec: &str) -> String {
+    let Ok(serde_json::Value::Object(spec)) = serde_json::from_str(spec) else { panic!("no JSON object: {spec}") };
+    let renderer = VisRenderer::VegaLite { args: String::new(), spec };
+    script.rewrite_vis_renderer(statement_id, Some(&renderer), false).unwrap()
 }
 
 fn board(row: Option<i32>, column: Option<i32>, width: i32, height: i32) -> VisBoard {
@@ -505,7 +499,7 @@ fn rewrite_vis_renderer_drops_the_placement_of_another_section() {
     );
     let mut script = parsed_script("/** @board row=2 width=4 */\nselect 1 as a");
     assert_eq!(
-        script.rewrite_vegalite("{\"mark\": \"bar\"}", false).unwrap().0,
+        chart(&mut script, 0, "{\"mark\": \"bar\"}"),
         "/**\n * @vis vegalite\n * {\"mark\": \"bar\"}\n */\nselect 1 as a"
     );
     // A visualization that loses its renderer collapses into the scripts, its placement is dropped
@@ -596,12 +590,12 @@ fn rewrite_vis_renderer_writes_a_kpi_card() {
 fn rewrite_vis_renderer_keeps_the_args_of_a_chart() {
     // The args of a chart stay on the line of the tag
     let mut script = parsed_script("select 'a' as k, true as b");
-    let chart = vegalite(" highlight = b {\"mark\": \"bar\"}");
-    let text = script.rewrite_vis_renderer(0, Some(&chart), false).unwrap();
+    let highlighted = vegalite(" highlight = b {\"mark\": \"bar\"}");
+    let text = script.rewrite_vis_renderer(0, Some(&highlighted), false).unwrap();
     assert_eq!(text, "/**\n * @vis vegalite highlight=b\n * {\"mark\": \"bar\"}\n */\nselect 'a' as k, true as b");
     // A new spec without args keeps the args of the chart it replaces, e.g. from the chart builder
     let mut script = parsed_script(&text);
-    let (text, _) = script.rewrite_vegalite("{\"mark\": \"point\"}", false).unwrap();
+    let text = chart(&mut script, 0, "{\"mark\": \"point\"}");
     assert_eq!(text, "/**\n * @vis vegalite highlight=b\n * {\"mark\": \"point\"}\n */\nselect 'a' as k, true as b");
     let catalog = Catalog::new();
     let mut written = Script::new(&catalog);
@@ -699,22 +693,22 @@ fn rewrite_vis_tags_apply_spans_to_the_current_text() {
 }
 
 #[test]
-fn rewrite_vegalite_inserts_a_comment() {
+fn charting_inserts_a_comment() {
     let mut script = parsed_script("select 1 as a");
     assert_eq!(
-        script.rewrite_vegalite(r#"{"mark":"bar","encoding":{"x":{"field":"a"}}}"#, false).unwrap().0,
+        chart(&mut script, 0, r#"{"mark":"bar","encoding":{"x":{"field":"a"}}}"#),
         "/**\n * @vis vegalite\n * {\"mark\": \"bar\", \"encoding\": {\"x\": {\"field\": \"a\"}}}\n */\nselect 1 as a"
     );
     // The parameter joins the comment
     let mut script = parsed_script("/* @param Revenue. */\nselect 1 as a");
     assert_eq!(
-        script.rewrite_vegalite(r#"{"mark":"bar"}"#, false).unwrap().0,
+        chart(&mut script, 0, r#"{"mark":"bar"}"#),
         "/**\n * @param Revenue.\n * @vis vegalite\n * {\"mark\": \"bar\"}\n */\nselect 1 as a"
     );
 }
 
 #[test]
-fn rewrite_vegalite_puts_the_description_on_top() {
+fn charting_puts_the_description_on_top() {
     let vis = "@vis vegalite\n * {\"mark\": \"bar\"}";
     let cases = [
         // The description joins the comment of the tags, an empty line separates them
@@ -751,11 +745,11 @@ fn rewrite_vegalite_puts_the_description_on_top() {
         ),
     ];
     for (before, after) in cases {
-        assert_eq!(parsed_script(&before).rewrite_vegalite(r#"{"mark": "bar"}"#, false).unwrap().0, after, "{before}");
+        assert_eq!(chart(&mut parsed_script(&before), 0, r#"{"mark": "bar"}"#), after, "{before}");
     }
     // The comments of the previous statement stay
     assert_eq!(
-        parsed_script("select 1; -- one\n-- Two.\nselect 2").rewrite_vegalite(r#"{"mark": "bar"}"#, false).unwrap().0,
+        chart(&mut parsed_script("select 1; -- one\n-- Two.\nselect 2"), 1, r#"{"mark": "bar"}"#),
         format!("select 1; -- one\n/**\n * Two.\n *\n * {vis}\n */\nselect 2")
     );
 }
@@ -779,23 +773,23 @@ fn param_values_end_at_their_line() {
 }
 
 #[test]
-fn rewrite_vegalite_replaces_the_renderer() {
+fn charting_replaces_the_renderer() {
     // The JSON goes on the line after the tag, the board placement stays
     let mut script = parsed_script("/* @vis vegalite {\"mark\": \"line\"}\n   @board width=6 */\nselect 1");
     assert_eq!(
-        script.rewrite_vegalite(r#"{"mark": "bar"}"#, false).unwrap().0,
+        chart(&mut script, 0, r#"{"mark": "bar"}"#),
         "/**\n * @vis vegalite\n * {\"mark\": \"bar\"}\n * @board width=6\n */\nselect 1"
     );
     // A multi-line spec and other renderers are replaced
     let mut script =
         parsed_script("/* @board width=6\n   @vis vegalite\n   {\n     \"mark\": \"line\"\n   }\n*/\nselect 1");
     assert_eq!(
-        script.rewrite_vegalite(r#"{"mark": "bar"}"#, false).unwrap().0,
+        chart(&mut script, 0, r#"{"mark": "bar"}"#),
         "/**\n * @board width=6\n * @vis vegalite\n * {\"mark\": \"bar\"}\n */\nselect 1"
     );
     let mut script = parsed_script("/* @vis table */ select 1");
     assert_eq!(
-        script.rewrite_vegalite(r#"{"mark": "bar"}"#, false).unwrap().0,
+        chart(&mut script, 0, r#"{"mark": "bar"}"#),
         "/**\n * @vis vegalite\n * {\"mark\": \"bar\"}\n */ select 1"
     );
     // Line comments and gutters become the canonical comment
@@ -806,26 +800,16 @@ fn rewrite_vegalite_replaces_the_renderer() {
     ] {
         let mut script = parsed_script(&format!("{before}select 1"));
         assert_eq!(
-            script.rewrite_vegalite(r#"{"mark": "bar"}"#, false).unwrap().0,
+            chart(&mut script, 0, r#"{"mark": "bar"}"#),
             "/**\n * @vis vegalite\n * {\"mark\": \"bar\"}\n * @board width=2\n */\nselect 1"
         );
     }
 }
 
 #[test]
-fn rewrite_vegalite_returns_the_span_of_the_tag() {
-    let (text, span) = parsed_script("/* @param Sales.\n   @vis table\n   @board width=6 */\nselect 1")
-        .rewrite_vegalite("{}", false)
-        .unwrap();
-    assert_eq!(&text[span.offset as usize..span.end() as usize], "@vis vegalite\n * {}");
-    let (text, span) = parsed_script("select 1").rewrite_vegalite("{}", false).unwrap();
-    assert_eq!(&text[span.offset as usize..span.end() as usize], "@vis vegalite\n * {}");
-}
-
-#[test]
-fn rewrite_vegalite_escapes_comment_delimiters() {
+fn charting_escapes_comment_delimiters() {
     let mut script = parsed_script("select 1");
-    let (text, _) = script.rewrite_vegalite(r#"{"title": "a */ b /* c"}"#, false).unwrap();
+    let text = chart(&mut script, 0, r#"{"title": "a */ b /* c"}"#);
     assert_eq!(text, "/**\n * @vis vegalite\n * {\"title\": \"a *\\/ b /\\u002a c\"}\n */\nselect 1");
     // The comment neither nests nor ends early, the spec reads back unchanged
     let catalog = Catalog::new();
@@ -840,7 +824,7 @@ fn rewrite_vegalite_escapes_comment_delimiters() {
 }
 
 #[test]
-fn rewrite_vegalite_spans_lines_in_every_comment() {
+fn charting_spans_lines_in_every_comment() {
     // A spec of several lines reads back unchanged behind the indentation, `-- ` and the ` * ` gutter
     let spec = r#"{"mark": "bar", "encoding": {"x": {"field": "a", "type": "nominal", "axis": {"title": "The first column of the query"}}}}"#;
     for before in [
@@ -849,7 +833,7 @@ fn rewrite_vegalite_spans_lines_in_every_comment() {
         "/*\n * @vis table\n */\n",
         "/** @vis table\n  * @board width=2 */\n",
     ] {
-        let (text, _) = parsed_script(&format!("{before}select 1 as a")).rewrite_vegalite(spec, false).unwrap();
+        let text = chart(&mut parsed_script(&format!("{before}select 1 as a")), 0, spec);
         assert!(text.lines().count() > 3, "{text}");
         let catalog = Catalog::new();
         let mut written = Script::new(&catalog);
@@ -860,19 +844,6 @@ fn rewrite_vegalite_spans_lines_in_every_comment() {
         let expected: serde_json::Value = serde_json::from_str(spec).unwrap();
         assert_eq!(vegalite_of(analyzed).0, expected.as_object().unwrap(), "{text}");
     }
-}
-
-#[test]
-fn rewrite_vegalite_needs_a_terminal_query_and_a_json_object() {
-    let not_parsed = Some(StatusCode::SCRIPT_NOT_PARSED);
-    assert_eq!(parsed_script("").rewrite_vegalite("{}", false).unwrap_err().status, not_parsed);
-    assert_eq!(parsed_script("select 1 +").rewrite_vegalite("{}", false).unwrap_err().status, not_parsed);
-    let error = parsed_script("select 1; create table t (a int)").rewrite_vegalite("{}", false).unwrap_err();
-    assert_eq!(error.message, "the last statement of the script is no query");
-    let error = parsed_script("select 1").rewrite_vegalite("[1]", false).unwrap_err();
-    assert_eq!(error.message, "the Vega-Lite spec is no JSON object");
-    let error = parsed_script("select 1").rewrite_vegalite("{\"mark\":", false).unwrap_err();
-    assert!(error.message.starts_with("the Vega-Lite spec is no valid JSON"), "{}", error.message);
 }
 
 #[test]
@@ -938,58 +909,30 @@ fn statistics_describe_the_latest_analysis() {
 }
 
 #[test]
-fn annotations_read_and_rewrite_through_the_script() {
-    use dashql_core::annotation::AnnotationTag;
-    let text = "select 1;\n-- @param Sales.\n/* @vis table */\nselect 2";
-    let mut script = Script::new(&Catalog::new());
-    script.replace_text(text);
-    // Without a parse there is no annotation unless the script may parse itself
-    assert!(script.read_annotation(1, false).is_err());
-    let mut annotation = script.read_annotation(1, true).unwrap();
-    assert_eq!(annotation.tags.len(), 2);
-    assert!(script.read_annotation(0, false).unwrap().is_empty());
-    assert!(script.read_annotation(2, false).is_err());
-
-    annotation.tags[0] = AnnotationTag::with_text("param", "Revenue.");
-    assert_eq!(
-        script.rewrite_annotation(1, &annotation, false).unwrap(),
-        "select 1;\n/**\n * @param\n * Revenue.\n * @vis table\n */\nselect 2"
-    );
-    // The script keeps its text
-    assert_eq!(script.to_text(), text);
-    assert_eq!(script.rewrite_annotation(1, &Default::default(), false).unwrap(), "select 1;\nselect 2");
-}
-
-#[test]
 fn param_tags_go_to_the_first_use_of_the_input() {
     let catalog = Catalog::new();
     let mut script = Script::new(&catalog);
     script.replace_text("select 1;\nselect :min;\nselect :min + 1");
     // Without an analysis the new tag goes to the last statement
     assert_eq!(
-        script.rewrite_param_tag("min", Some("10"), true).unwrap(),
+        script.rewrite_param_tag("min", "10", true).unwrap(),
         "select 1;\nselect :min;\n/** @param :min = 10 */\nselect :min + 1"
     );
     // The analysis knows the statement that uses the input first
     script.analyze(&catalog, true).unwrap();
     assert_eq!(
-        script.rewrite_param_tag("min", Some("10"), false).unwrap(),
+        script.rewrite_param_tag("min", "10", false).unwrap(),
         "select 1;\n/** @param :min = 10 */\nselect :min;\nselect :min + 1"
     );
     // An analysis of an older parse is not used
     script.replace_text("select :min;\nselect 2");
     assert_eq!(
-        script.rewrite_param_tag("min", Some("'a'"), true).unwrap(),
+        script.rewrite_param_tag("min", "'a'", true).unwrap(),
         "select :min;\n/** @param :min = 'a' */\nselect 2"
     );
-    // Removing a value without a tag leaves the text
-    assert_eq!(script.rewrite_param_tag("min", None, false).unwrap(), "select :min;\nselect 2");
-    assert!(script.rewrite_param_tag("min", Some("1 +"), false).is_err());
+    assert!(script.rewrite_param_tag("min", "1 +", false).is_err());
 
     let mut unparsed = Script::new(&catalog);
     unparsed.replace_text("select :min");
-    assert_eq!(
-        unparsed.rewrite_param_tag("min", Some("1"), false).unwrap_err().status,
-        Some(StatusCode::SCRIPT_NOT_PARSED)
-    );
+    assert_eq!(unparsed.rewrite_param_tag("min", "1", false).unwrap_err().status, Some(StatusCode::SCRIPT_NOT_PARSED));
 }

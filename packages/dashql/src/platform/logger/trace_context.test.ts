@@ -1,8 +1,6 @@
 import {
-    createChildSpan,
     createTrace,
     injectTraceContext,
-    PARENT_SPAN_ID_KEY,
     SPAN_ID_KEY,
     TRACE_ID_KEY,
 } from './trace_context.js';
@@ -16,7 +14,6 @@ describe('trace_context', () => {
             expect(ctx.traceId).toBeGreaterThan(0);
             expect(typeof ctx.spanId).toBe('number');
             expect(ctx.spanId).toBeGreaterThan(0);
-            expect(ctx.parentSpanId).toBeNull();
         });
 
         it('accepts a custom trace id', () => {
@@ -32,28 +29,6 @@ describe('trace_context', () => {
         });
     });
 
-    describe('createChildSpan', () => {
-        it('inherits parent trace id and sets parent span id', () => {
-            const parent = createTrace();
-            const child = createChildSpan(parent);
-
-            expect(child.traceId).toBe(parent.traceId);
-            expect(child.spanId).not.toBe(parent.spanId);
-            expect(child.parentSpanId).toBe(parent.spanId);
-        });
-
-        it('supports nested children', () => {
-            const root = createTrace();
-            const child1 = createChildSpan(root);
-            const child2 = createChildSpan(child1);
-
-            expect(child1.parentSpanId).toBe(root.spanId);
-            expect(child2.parentSpanId).toBe(child1.spanId);
-            expect(child1.traceId).toBe(root.traceId);
-            expect(child2.traceId).toBe(root.traceId);
-        });
-    });
-
     describe('injectTraceContext', () => {
         it('writes trace id and span id into the key/value map', () => {
             const ctx = createTrace();
@@ -63,17 +38,6 @@ describe('trace_context', () => {
 
             expect(kv[TRACE_ID_KEY]).toBe(ctx.traceId.toString());
             expect(kv[SPAN_ID_KEY]).toBe(ctx.spanId.toString());
-            expect(kv[PARENT_SPAN_ID_KEY]).toBeUndefined();
-        });
-
-        it('writes parent span id for child spans', () => {
-            const parent = createTrace();
-            const child = createChildSpan(parent);
-            const kv: Record<string, string | null | undefined> = {};
-
-            injectTraceContext(kv, child);
-
-            expect(kv[PARENT_SPAN_ID_KEY]).toBe(parent.spanId.toString());
         });
 
         it('overwrites existing trace fields', () => {

@@ -80,27 +80,6 @@
     padding-right: 12px;
 }
 
-/* Several lines: the field grows, the visuals and actions stay centered on the first line of 30px */
-.root_multiline > textarea {
-    display: block;
-    margin: 0;
-    padding-block: 5px;
-    line-height: inherit;
-    resize: none;
-    white-space: pre;
-    overflow-x: auto;
-}
-.root_multiline > .leading_visual_container,
-.root_multiline > .trailing_visual_container {
-    align-self: flex-start;
-    margin-top: 7px;
-}
-.root_multiline > .leading_action_container,
-.root_multiline > .trailing_action_container {
-    align-self: flex-start;
-    margin-top: 4px;
-}
-
 .trailing_visual_container {
     margin-left: 8px;
 

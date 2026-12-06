@@ -103,8 +103,7 @@ describe('connectionParamsHaveLoginHint', () => {
 });
 
 describe('the databases of Salesforce connections', () => {
-    it('names the catalog database and the Hyper Cloud database of Database.com', () => {
-        expect(dql.salesforceCatalogDatabase()).toBe('lakehouse');
+    it('names the Hyper Cloud database of Database.com', () => {
         expect(dql.hyperCloudDefaultDatabaseName()).toBe('default');
     });
 });

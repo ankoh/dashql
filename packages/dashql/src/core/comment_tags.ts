@@ -16,19 +16,12 @@ export interface CommentTag {
 
 const decoder = new TextDecoder();
 
-/// Read the tagged comment blocks of a parsed script, optionally within a slice of the comment blocks.
-/// `bytes` is the UTF-8 encoded script text.
-export function readCommentTags(
-    parsed: buffers.parser.ParsedScript,
-    bytes: Uint8Array,
-    blocksBegin = 0,
-    blocksCount = parsed.commentBlocksLength() - blocksBegin,
-): CommentTag[] {
+/// Read the tagged comment blocks of a parsed script. `bytes` is the UTF-8 encoded script text.
+export function readCommentTags(parsed: buffers.parser.ParsedScript, bytes: Uint8Array): CommentTag[] {
     const tags: CommentTag[] = [];
     const block = new buffers.parser.CommentBlock();
     const line = new buffers.parser.TextSpan();
-    const end = Math.min(blocksBegin + blocksCount, parsed.commentBlocksLength());
-    for (let blockId = blocksBegin; blockId < end; ++blockId) {
+    for (let blockId = 0; blockId < parsed.commentBlocksLength(); ++blockId) {
         parsed.commentBlocks(blockId, block);
         if (block.blockType() !== buffers.parser.CommentBlockType.DASHQL_TAG) {
             continue;
@@ -50,38 +43,4 @@ export function readCommentTags(
         });
     }
     return tags;
-}
-
-/// Read the tagged comment blocks among the description comments of a statement
-export function readStatementCommentTags(parsed: buffers.parser.ParsedScript, bytes: Uint8Array, statementId: number): CommentTag[] {
-    const statement = parsed.statements(statementId);
-    if (statement == null) {
-        return [];
-    }
-    return readCommentTags(parsed, bytes, statement.descriptionBlocksBegin(), statement.descriptionBlocksCount());
-}
-
-/// A tag of the annotation of a statement. The first line is the text on the line of the tag and may be empty.
-export interface AnnotationTag {
-    name: string;
-    lines: string[];
-}
-
-/// The annotation of a statement: the comment tags in front of it, read and written as one comment by
-/// `readAnnotation` and `rewriteAnnotation` of a script or script session
-export interface ScriptAnnotation {
-    /// The text before the first tag of a block comment
-    preamble: string[];
-    /// The tags in their order
-    tags: AnnotationTag[];
-}
-
-/// A tag with a text that starts on the line after the tag
-export function annotationTag(name: string, text: string): AnnotationTag {
-    return { name, lines: ['', ...text.split(/\r?\n/)] };
-}
-
-/// The text of a tag: its lines joined with line breaks, without an empty first line
-export function annotationTagText(tag: AnnotationTag): string {
-    return (tag.lines[0] === '' ? tag.lines.slice(1) : tag.lines).join('\n');
 }

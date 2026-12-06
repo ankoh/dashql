@@ -62,40 +62,6 @@ describe('DashQL scripts', () => {
         });
     });
 
-    it('returns statement text without its separator or surrounding trivia', () => {
-        const catalog = dql!.createCatalog();
-        const script = dql!.createScript(catalog);
-        script.insertTextAt(0, `  SELECT ';' AS value ; -- trailing comment\n`);
-
-        expect(script.getStatementText()).toBe(`SELECT ';' AS value`);
-
-        script.destroy();
-        catalog.destroy();
-    });
-
-    it('visualizes the terminal query with a Vega-Lite spec', () => {
-        const catalog = dql!.createCatalog();
-        const script = dql!.createScript(catalog);
-        script.insertTextAt(0, '/* @vis table */ select 1 as a');
-
-        const rewritten = script.rewriteVegaLite('{"mark": "bar"}');
-        expect(script.toString()).toBe('/**\n * @vis vegalite\n * {"mark": "bar"}\n */ select 1 as a');
-        // The rewrite reports the range of the tag that it wrote
-        expect(script.toString().slice(rewritten.offset, rewritten.offset + rewritten.length)).toBe('@vis vegalite\n * {"mark": "bar"}');
-        expect(() => script.rewriteVegaLite('[]')).toThrow('the Vega-Lite spec is no JSON object');
-
-        // The analyzer warns about fields that are no output columns
-        script.rewriteVegaLite('{"mark": "bar", "encoding": {"x": {"field": "b"}}}');
-        script.analyze();
-        const analyzed = script.getAnalyzed();
-        const error = analyzed.read().errors(0);
-        expect(error?.errorType()).toBe(dashql.buffers.analyzer.AnalyzerErrorType.INVALID_VIS_TAG);
-        expect(error?.message()).toContain('"b"');
-
-        script.destroy();
-        catalog.destroy();
-    });
-
     it('flags a transaction that the script does not end', () => {
         const catalog = dql!.createCatalog();
         const script = dql!.createScript(catalog);

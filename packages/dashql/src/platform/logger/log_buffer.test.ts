@@ -4,7 +4,7 @@ import { LogBuffer, LogLevel, TARGET_CHUNK_SIZE } from './log_buffer.js';
 import { testLogRecord } from '../testing/test_logger.js';
 
 const traced = (traceId: number, message = `trace ${traceId}`) =>
-    testLogRecord({ message, tracing: { traceId, spanId: 1, parentSpanId: null } });
+    testLogRecord({ message, tracing: { traceId, spanId: 1 } });
 
 describe('LogBuffer', () => {
     it('drops records below the minimum level', () => {

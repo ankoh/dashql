@@ -8,8 +8,8 @@ describe('Workbook log', () => {
         const traces = new Set([7]);
         expect(isWorkbookLogRecord(testLogRecord({ keyValues: { workbookId: 'w1' } }), 'w1', traces)).toBe(true);
         expect(isWorkbookLogRecord(testLogRecord({ keyValues: { workbookId: 'w2' } }), 'w1', traces)).toBe(false);
-        expect(isWorkbookLogRecord(testLogRecord({ tracing: { traceId: 7, spanId: 1, parentSpanId: null } }), 'w1', traces)).toBe(true);
-        expect(isWorkbookLogRecord(testLogRecord({ tracing: { traceId: 8, spanId: 1, parentSpanId: null } }), 'w1', traces)).toBe(false);
+        expect(isWorkbookLogRecord(testLogRecord({ tracing: { traceId: 7, spanId: 1 } }), 'w1', traces)).toBe(true);
+        expect(isWorkbookLogRecord(testLogRecord({ tracing: { traceId: 8, spanId: 1 } }), 'w1', traces)).toBe(false);
         // Another key for the workbook does not count
         expect(isWorkbookLogRecord(testLogRecord({ keyValues: { workbook: 'w1' } }), 'w1', traces)).toBe(false);
     });

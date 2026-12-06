@@ -5,7 +5,6 @@ import * as flatbuffers from 'flatbuffers';
 import * as glue from '@akohn/dashql-wasm/dashql_core.js';
 import { decodeBatchResult, encodeBatchRequest } from './batch.js';
 import type { BatchRequest, BatchResult } from './batch.js';
-import type { ScriptAnnotation } from './comment_tags.js';
 import { DashQLQueryProgressFollower } from './query_history.js';
 import { loadWasmNextToGlue } from './wasm_file.js';
 
@@ -225,11 +224,7 @@ export class DashQL {
         return decodeBatchResult(this.bindings.processBatch(encodeBatchRequest(request)));
     }
 
-    public createScript(
-        catalog: DashQLCatalog,
-        _databaseName: string | null = null,
-        _schemaName: string | null = null,
-    ): DashQLScript {
+    public createScript(catalog: DashQLCatalog): DashQLScript {
         const native = new this.bindings.Script(catalog.ptr.assertNotNull());
         return new DashQLScript(new Ptr(SCRIPT_TYPE, this, native));
     }
@@ -333,12 +328,6 @@ export class DashQL {
     /// an unknown connector.
     public connectionParamsLoginHint(params: object): string | null {
         return this.bindings.Runtime.connectionParamsLoginHint(params as Record<string, unknown>) ?? null;
-    }
-
-    /// The database that the catalog of a Salesforce connection names its relations with, also the alias of the Hyper
-    /// Cloud database of a Database.com connection
-    public salesforceCatalogDatabase(): string {
-        return this.bindings.Runtime.salesforceCatalogDatabase();
     }
 
     /// The scripts that a reported run reports: a name names the script of its base name, every script without names
@@ -536,10 +525,6 @@ export class FlatBufferPtr<T extends FlatBufferObject<T, O>, O = ReturnType<T['u
         this.bytes = bytes;
         this.factory = factory;
     }
-    /// The data length
-    public get dataLength(): number {
-        return this.bytes.byteLength;
-    }
     /// Get the data
     public get data(): Uint8Array {
         return this.bytes;
@@ -554,14 +539,6 @@ export class FlatBufferPtr<T extends FlatBufferObject<T, O>, O = ReturnType<T['u
     // Get the flatbuffer object and unpack it
     public unpack(obj: T | null = null): O {
         return this.read(obj).unpack();
-    }
-}
-
-export class ParserError extends Error {
-    public parsed: FlatBufferPtr<buffers.parser.ParsedScript>;
-    constructor(parsed: FlatBufferPtr<buffers.parser.ParsedScript>, firstError: buffers.parser.Error) {
-        super(firstError.message()!);
-        this.parsed = parsed;
     }
 }
 
@@ -686,17 +663,6 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
         return formatScript(this.ptr, config, catalog, parseIfOutdated);
     }
 
-    /// The annotation of a statement: the comment tags in front of it.
-    public readAnnotation(statementId: number, parseIfOutdated: boolean = true): ScriptAnnotation {
-        return JSON.parse(this.ptr.assertNotNull().readAnnotation(statementId, parseIfOutdated)) as ScriptAnnotation;
-    }
-
-    /// Replace the annotation of a statement, printed as one comment in place of its tagged comments. An empty
-    /// annotation removes them. Returns the new text, the session is not changed.
-    public rewriteAnnotation(statementId: number, annotation: ScriptAnnotation, parseIfOutdated: boolean = true): string {
-        return this.ptr.assertNotNull().rewriteAnnotation(statementId, JSON.stringify(annotation), parseIfOutdated);
-    }
-
     /// Set the dashboard placement of a query, its `@board` tag. Returns the new text, the script is not changed.
     public rewriteVisBoard(
         statementId: number,
@@ -731,11 +697,6 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
     /// new tag goes to the statement that uses the input first. Returns the new text, the script is not changed.
     public rewriteParamTag(name: string, literal: string, parseIfOutdated: boolean = true): string {
         return this.ptr.assertNotNull().rewriteParamTag(name, literal, parseIfOutdated);
-    }
-
-    /// Remove the `@param` tags of an input of the script. Returns the new text, the script is not changed.
-    public removeParamTag(name: string, parseIfOutdated: boolean = true): string {
-        return this.ptr.assertNotNull().removeParamTag(name, parseIfOutdated);
     }
 
     /// Select the columns of the result of the terminal query below it, `with base as (<query>) select a, b from base`,
@@ -917,26 +878,6 @@ export class DashQLScript {
     /// Convert the script, or a UTF-8 byte range of it, to a string.
     public toString(offset?: number, length?: number): string {
         return this.ptr.assertNotNull().toString(offset, length);
-    }
-    /// Return the first parsed statement without its separator or surrounding trivia.
-    public getStatementText(parseIfOutdated: boolean = true): string {
-        return this.ptr.assertNotNull().getStatementText(parseIfOutdated);
-    }
-    /// The annotation of a statement: the comment tags in front of it.
-    public readAnnotation(statementId: number, parseIfOutdated: boolean = true): ScriptAnnotation {
-        return JSON.parse(this.ptr.assertNotNull().readAnnotation(statementId, parseIfOutdated)) as ScriptAnnotation;
-    }
-    /// Replace the annotation of a statement, printed as one comment in place of its tagged comments. An empty
-    /// annotation removes them. Returns the new text, the script is not changed.
-    public rewriteAnnotation(statementId: number, annotation: ScriptAnnotation, parseIfOutdated: boolean = true): string {
-        return this.ptr.assertNotNull().rewriteAnnotation(statementId, JSON.stringify(annotation), parseIfOutdated);
-    }
-    /// Visualize the terminal query with a Vega-Lite spec, a JSON object: replace its `@vis vegalite`,
-    /// `markdown`, `kpi` or `table` tag in the text, or insert a `@vis vegalite` comment. Returns the UTF-8 byte
-    /// range of the written tag in the new text.
-    public rewriteVegaLite(spec: string, parseIfOutdated: boolean = true): { offset: number; length: number } {
-        const [offset, length] = this.ptr.assertNotNull().rewriteVegaLite(spec, parseIfOutdated);
-        return { offset, length };
     }
     /// Compile the script into an executable query.
     public compileQuery(config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
@@ -1156,10 +1097,6 @@ export class DashQLCatalog {
             batch.free();
         }
     }
-    /// Drop a script from the registry
-    public dropScript(script: DashQLScript) {
-        this.ptr.assertNotNull().dropScript(script.ptr.assertNotNull());
-    }
 }
 
 export namespace ExternalObjectID {
@@ -1183,23 +1120,6 @@ export namespace ExternalObjectID {
     /// Is a null id?
     export function isNull(value: Value): boolean {
         return ExternalObjectID.getObject(value) == 0xffffffff;
-    }
-}
-
-export namespace ContextObjectChildID {
-    export type Value = bigint;
-
-    /// Create the external id
-    export function create(parent: bigint, child: number): bigint {
-        return (parent << 32n) | BigInt(child);
-    }
-    /// Get the context id
-    export function getParent(value: Value): bigint {
-        return value >> 32n;
-    }
-    /// Mask index
-    export function getChild(value: Value): number {
-        return Number(value & 0xffffffffn);
     }
 }
 

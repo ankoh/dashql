@@ -54,7 +54,7 @@ have a fraction (`interval '1.5' second`). Hyper and Trino read it alike. Interv
 `interval '1 day 2 hours'`, is no literal: Trino has no form of it, and DashQL doesn't read the text of intervals. The
 unit is part of the value, the type of an input with an interval literal is `interval`.
 
-`param_rewrite::rewrite_param_tag` (`ScriptSession.rewriteParamTag`, `removeParamTag`) writes a literal: the first tag
+`param_rewrite::rewrite_param_tag` (`ScriptSession.rewriteParamTag`) writes a literal: the first tag
 of the name is replaced where it is and the others are removed. Without a tag a new one goes into the annotation of the
 statement that uses the input first, after its other `@param` tags and before its `@vis` tags. A script binds the value
 of its own tag and the value of the workbook otherwise. The app writes a value into every script that uses the input, so

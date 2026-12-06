@@ -19,8 +19,6 @@ export const STORAGE_CONNECTIONS_FOLDER = 'connections';
 
 /// The relations of the catalog, as the last catalog refresh described them
 export const STORAGE_CATALOG_RELATIONS = 'dashql-catalog-relations.sql';
-/// The functions of the catalog
-export const STORAGE_CATALOG_FUNCTIONS = 'dashql-catalog-functions.sql';
 
 export interface DataFile {
     name: string;

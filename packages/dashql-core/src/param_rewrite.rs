@@ -31,17 +31,17 @@ pub fn param_tag(name: &str, literal: &SqlLiteral) -> AnnotationTag {
     AnnotationTag::new(PARAM_TAG, vec![format!("{} = {}", tag_name(name), literal.to_hyper())])
 }
 
-/// Set or remove the value of an input, a literal in the Hyper dialect. `first_use` is the statement that uses the
-/// input first, a new tag goes there, the last statement if unknown.
+/// Set the value of an input, a literal in the Hyper dialect. `first_use` is the statement that uses the input first,
+/// a new tag goes there, the last statement if unknown. The other tags of the input are removed.
 pub fn rewrite_param_tag(
     text: &str,
     parsed: &ParsedScript,
     name: &str,
-    literal: Option<&str>,
+    literal: &str,
     first_use: Option<usize>,
 ) -> Result<String> {
-    let literal = literal.map(SqlLiteral::parse).transpose().map_err(Error::invalid_argument)?;
-    let tag = literal.map(|literal| param_tag(name, &literal));
+    let literal = SqlLiteral::parse(literal).map_err(Error::invalid_argument)?;
+    let tag = Some(param_tag(name, &literal));
     // After the other inputs, before the visualization
     let insert_at = |tags: &[AnnotationTag]| {
         tags.iter()
@@ -59,7 +59,7 @@ mod tests {
     use dashql_parser::parser::parse;
     use dashql_parser::scanner::scan;
 
-    fn rewrite(text: &str, name: &str, value: Option<&str>, first_use: Option<usize>) -> String {
+    fn rewrite(text: &str, name: &str, value: &str, first_use: Option<usize>) -> String {
         let parsed = parse(std::sync::Arc::new(scan(text, 0, 0)));
         rewrite_param_tag(text, &parsed, name, value, first_use).unwrap()
     }
@@ -67,11 +67,11 @@ mod tests {
     #[test]
     fn adds_a_tag_to_the_first_use() {
         assert_eq!(
-            rewrite("select 1;\nselect :min", "min", Some("10"), Some(1)),
+            rewrite("select 1;\nselect :min", "min", "10", Some(1)),
             "select 1;\n/** @param :min = 10 */\nselect :min"
         );
         assert_eq!(
-            rewrite("select :span", "span", Some("INTERVAL '3' DAY"), None),
+            rewrite("select :span", "span", "INTERVAL '3' DAY", None),
             "/** @param :span = interval '3' day */\nselect :span"
         );
     }
@@ -79,50 +79,40 @@ mod tests {
     #[test]
     fn replaces_the_tag_in_place() {
         assert_eq!(
-            rewrite("/* @param :min = 10 */\nselect :min", "min", Some("20"), None),
+            rewrite("/* @param :min = 10 */\nselect :min", "min", "20", None),
             "/** @param :min = 20 */\nselect :min"
         );
         assert_eq!(
-            rewrite(
-                "/** @param :a = 1\n * @param :min = 10\n * @vis table */\nselect :min",
-                "min",
-                Some("'x y'"),
-                None
-            ),
+            rewrite("/** @param :a = 1\n * @param :min = 10\n * @vis table */\nselect :min", "min", "'x y'", None),
             "/**\n * @param :a = 1\n * @param :min = 'x y'\n * @vis table\n */\nselect :min"
         );
         // An unset input gets its value
-        assert_eq!(
-            rewrite("/* @param :min */\nselect :min", "min", Some("1"), None),
-            "/** @param :min = 1 */\nselect :min"
-        );
+        assert_eq!(rewrite("/* @param :min */\nselect :min", "min", "1", None), "/** @param :min = 1 */\nselect :min");
     }
 
     #[test]
     fn adds_before_the_visualization() {
         assert_eq!(
-            rewrite("/* @vis table */\nselect :min", "min", Some("3"), Some(0)),
+            rewrite("/* @vis table */\nselect :min", "min", "3", Some(0)),
             "/**\n * @param :min = 3\n * @vis table\n */\nselect :min"
         );
     }
 
     #[test]
-    fn removes_duplicates_and_values() {
+    fn removes_duplicates() {
         assert_eq!(
-            rewrite("/* @param :min = 1 */\nselect 1;\n/* @param :min = 2 */\nselect :min", "min", Some("3"), Some(1)),
+            rewrite("/* @param :min = 1 */\nselect 1;\n/* @param :min = 2 */\nselect :min", "min", "3", Some(1)),
             "/** @param :min = 3 */\nselect 1;\nselect :min"
         );
-        assert_eq!(rewrite("/* @param :min = 1 */\nselect :min", "min", None, None), "select :min");
-        assert_eq!(rewrite("select :min", "min", None, None), "select :min");
     }
 
     #[test]
     fn quotes_names_and_rejects_expressions() {
         assert_eq!(
-            rewrite("select :\"foo 2\"", "foo 2", Some("'a'"), None),
+            rewrite("select :\"foo 2\"", "foo 2", "'a'", None),
             "/** @param :\"foo 2\" = 'a' */\nselect :\"foo 2\""
         );
         let parsed = parse(std::sync::Arc::new(scan("select :min", 0, 0)));
-        assert!(rewrite_param_tag("select :min", &parsed, "min", Some("1 + 1"), None).is_err());
+        assert!(rewrite_param_tag("select :min", &parsed, "min", "1 + 1", None).is_err());
     }
 }

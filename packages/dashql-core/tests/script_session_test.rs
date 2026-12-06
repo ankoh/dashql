@@ -866,19 +866,11 @@ fn projects_the_flow_position_of_the_script() {
 
 #[test]
 fn sessions_rewrite_the_tags_of_their_script() {
-    use dashql_core::annotation::AnnotationTag;
     use dashql_core::vis_rewrite::{VisFlow, VisRenderer};
     let catalog = new_catalog();
     let mut session = session(&catalog, UTF8);
     analyze(&mut session, "select :min;\n-- @param Sales.\nselect 2");
 
-    let mut annotation = session.script_mut().read_annotation(1, false).unwrap();
-    assert_eq!(annotation.tags.len(), 1);
-    annotation.tags.push(AnnotationTag::new("vis", vec!["table".to_string()]));
-    assert_eq!(
-        session.script_mut().rewrite_annotation(1, &annotation, false).unwrap(),
-        "select :min;\n/**\n * @param Sales.\n * @vis table\n */\nselect 2"
-    );
     assert_eq!(
         session.script_mut().rewrite_vis_renderer(1, Some(&VisRenderer::Table), false).unwrap(),
         "select :min;\n/**\n * @param Sales.\n * @vis table\n */\nselect 2"
@@ -892,12 +884,12 @@ fn sessions_rewrite_the_tags_of_their_script() {
     );
     // The analysis puts the value at the first use of the input
     assert_eq!(
-        session.script_mut().rewrite_param_tag("min", Some("3"), false).unwrap(),
+        session.script_mut().rewrite_param_tag("min", "3", false).unwrap(),
         "/** @param :min = 3 */\nselect :min;\n-- @param Sales.\nselect 2"
     );
     // The rewrites return the text, the session keeps its own
     assert_eq!(session.text(), "select :min;\n-- @param Sales.\nselect 2");
-    assert!(session.script_mut().read_annotation(2, false).is_err());
+    assert!(session.script_mut().rewrite_vis_renderer(2, Some(&VisRenderer::Table), false).is_err());
 }
 
 #[test]
@@ -1127,15 +1119,7 @@ fn catalog_load_and_drop_use_session_owned_script_and_layer() {
     assert!(!catalog.borrow().contains(entry_id));
 }
 
-// Statement text, failed catalog analyses and 64-bit text versions
-
-#[test]
-fn get_statement_text_excludes_separator_and_trivia() {
-    let catalog = Catalog::new();
-    let mut script = Script::new(&catalog);
-    script.insert_text_at(0, "  SELECT ';' AS value ; -- trailing comment\n");
-    assert_eq!(script.statement_text(true).unwrap(), "SELECT ';' AS value");
-}
+// Failed catalog analyses and 64-bit text versions
 
 #[test]
 fn failed_catalog_analysis_does_not_block_script_sessions() {

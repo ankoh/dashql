@@ -2,7 +2,7 @@ import type * as app_workbook from '@akohn/dashql-jsonschema/app_workbook.js';
 import type { TopLevelSpec } from 'vega-lite';
 
 import type * as core_buffers from '../../core/buffers.js';
-import type { WorkbookBoardPosition, WorkbookCardCaption, WorkbookFlowPosition, WorkbookScriptAnnotations } from '../../core/workbook.js';
+import type { WorkbookCardCaption, WorkbookFlowPosition, WorkbookScriptAnnotations } from '../../core/workbook.js';
 
 export interface DashboardSpec {
     row?: number | null;
@@ -71,8 +71,6 @@ export type ResolvedVisualizeQuery =
 export type ScriptAnnotations = WorkbookScriptAnnotations & { visualizeQuery: ResolvedVisualizeQuery | null };
 /// The caption of the card of a script, from the description of its last statement
 export type CardCaption = WorkbookCardCaption;
-/// The dashboard placement of a script, the `@board` tag of its last statement
-export type BoardPosition = WorkbookBoardPosition;
 /// The position of a script on the dataflow canvas, its `@flow` tag
 export type FlowPosition = WorkbookFlowPosition;
 

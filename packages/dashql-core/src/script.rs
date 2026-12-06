@@ -17,7 +17,7 @@ use crate::formatter::Formatter;
 use crate::table_parameters::TableParameters;
 use crate::vis_rewrite::{VisBoard, VisFlow, VisRenderer};
 use dashql_buffers::formatting::FormattingConfigT;
-use dashql_buffers::parser::{Node, StatementType};
+use dashql_buffers::parser::Node;
 use dashql_buffers::statistics::ScriptMemoryStatisticsT;
 use dashql_buffers::status::StatusCode;
 use dashql_parser::parser::{parse, ParsedScript};
@@ -303,42 +303,6 @@ impl Script {
         Ok(Completion::compute(cursor, limit))
     }
 
-    /// The text of the first statement without its separator or surrounding trivia
-    pub fn statement_text(&mut self, parse_if_outdated: bool) -> Result<String> {
-        let parsed = self.parsed_or_parse(parse_if_outdated)?;
-        if parsed.statements.is_empty() {
-            return Ok(String::new());
-        }
-        // One description per statement
-        let Some(description) = parsed.descriptions.first().copied() else { return Ok(String::new()) };
-        Ok(self.to_text_span(description.statement_span))
-    }
-
-    /// The annotation of a statement: the comment tags in front of it (see `annotation`)
-    pub fn read_annotation(
-        &mut self,
-        statement_id: usize,
-        parse_if_outdated: bool,
-    ) -> Result<crate::annotation::Annotation> {
-        let parsed = self.parsed_or_parse(parse_if_outdated)?;
-        crate::annotation::read_annotation(&parsed, statement_id)
-    }
-
-    /// Replace the annotation of a statement, printed as one comment in place of its tagged comments. An
-    /// empty annotation removes them. Returns the new text, the script is not changed.
-    ///
-    /// The spans of the parsed script are applied to the current text, which differs from the parsed
-    /// text if the script was edited and `parse_if_outdated` is false (see docs/design/core_quirks.md).
-    pub fn rewrite_annotation(
-        &mut self,
-        statement_id: usize,
-        annotation: &crate::annotation::Annotation,
-        parse_if_outdated: bool,
-    ) -> Result<String> {
-        let parsed = self.parsed_or_parse(parse_if_outdated)?;
-        crate::annotation::write_annotation(&self.text.to_string(), &parsed, statement_id, annotation)
-    }
-
     /// Set or remove the renderer of a query, its `@vis vegalite`, `markdown`, `kpi` or `table` tag (see
     /// `vis_rewrite`). Returns the new text, the script is not changed.
     ///
@@ -373,9 +337,9 @@ impl Script {
         crate::vis_rewrite::rewrite_vis_flow(&self.text.to_string(), &parsed, flow)
     }
 
-    /// Set or remove the value of an input of the script, its `@param` tag. A new tag goes to the statement that uses
-    /// the input first. Returns the new text like `rewrite_vis_renderer`.
-    pub fn rewrite_param_tag(&mut self, name: &str, value: Option<&str>, parse_if_outdated: bool) -> Result<String> {
+    /// Set the value of an input of the script, its `@param` tag. A new tag goes to the statement that uses the input
+    /// first. Returns the new text like `rewrite_vis_renderer`.
+    pub fn rewrite_param_tag(&mut self, name: &str, value: &str, parse_if_outdated: bool) -> Result<String> {
         let parsed = self.parsed_or_parse(parse_if_outdated)?;
         let first_use = self
             .analyzed
@@ -402,42 +366,6 @@ impl Script {
     ) -> Result<String> {
         let parsed = self.parsed_or_parse(parse_if_outdated)?;
         crate::result_projection::rewrite_result_projection(&self.text.to_string(), &parsed, columns, config)
-    }
-
-    /// Visualize the terminal query with a Vega-Lite spec: replace its renderer tag (`@vis vegalite`,
-    /// `markdown`, `kpi` or `table`) by `@vis vegalite <spec>`, or add one. The annotation of the query is
-    /// consolidated into one comment (see `vis_rewrite`). The args of the `@vis vegalite` tag it replaces stay, e.g.
-    /// the column of its emphasis.
-    ///
-    /// The spec must be a JSON object, it is written compactly with its key order kept (`compact_json`).
-    /// `/*` and `*/` in its strings are escaped as `/\u002a` and `*\/`, they would nest or end a block comment.
-    /// The spans of the parsed script are applied to the current text, as in `rewrite_vis_board`.
-    ///
-    /// Returns the rewritten text and the span of the written tag in it, from `@vis` to the end of the spec.
-    pub fn rewrite_vegalite(&mut self, spec: &str, parse_if_outdated: bool) -> Result<(String, TextSpan)> {
-        let not_parsed = || Error::status(StatusCode::SCRIPT_NOT_PARSED);
-        let parsed = self.parsed_or_parse(parse_if_outdated)?;
-        if !parsed.errors.is_empty() || parsed.statements.is_empty() {
-            return Err(not_parsed());
-        }
-        let statement_id = parsed.statements.len() - 1;
-        if parsed.statements.get(statement_id).is_none_or(|s| s.statement_type != StatementType::SELECT) {
-            return Err(Error::invalid_argument("the last statement of the script is no query"));
-        }
-        let spec = match serde_json::from_str(spec) {
-            Ok(serde_json::Value::Object(spec)) => spec,
-            Ok(_) => return Err(Error::invalid_argument("the Vega-Lite spec is no JSON object")),
-            Err(e) => return Err(Error::invalid_argument(format!("the Vega-Lite spec is no valid JSON: {e}"))),
-        };
-        let renderer = VisRenderer::VegaLite { args: String::new(), spec };
-        let (text, span) = crate::vis_rewrite::rewrite_vis_renderer_tag(
-            &self.text.to_string(),
-            &parsed,
-            statement_id,
-            Some(&renderer),
-        )?;
-        let span = span.ok_or_else(|| Error::invalid_argument("the Vega-Lite tag was not written"))?;
-        Ok((text, span))
     }
 
     /// Format the script
