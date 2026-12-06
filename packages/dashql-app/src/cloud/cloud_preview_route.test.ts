@@ -31,7 +31,7 @@ describe('the path of a preview', () => {
     it('names the store, the workbook and the version of a preview', () => {
         expect(cloudPreviewPath(dql, linked('p', true))).toBe(PATH);
         expect(isCloudPath(PATH)).toBe(true);
-        // An imported version is a local workbook, a store without an id has no path
+        // An imported version is a local workbook, a link without a store has no path
         expect(cloudPreviewPath(dql, linked('i', false))).toBeNull();
         expect(cloudPreviewPath(dql, linked('p', true, null))).toBeNull();
     });

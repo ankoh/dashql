@@ -81,7 +81,7 @@ describe('local cloud', () => {
             workbook: testWorkbook({ name: 'Sales', scripts: [{ name: 'a.sql', connectionId: TEST_CONNECTION_ID }] }),
             scripts: { 'a.sql': 'select 1' },
         });
-        const sales = await publishCloudWorkbook(dql, query, first.database, tables, { folderId: reports.folderId });
+        const { version: sales } = await publishCloudWorkbook(dql, query, first.database, tables, { folderId: reports.folderId });
         // A reload: the worker goes away while the session attaches the database
         await first.reload();
 

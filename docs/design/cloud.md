@@ -477,18 +477,19 @@ login hints (`sanitize_connection_params_for_sharing`) and its name: `https://da
 - **The path of a preview.** A preview shows at the path of its version, not at the path of the local workbook that
   holds it: the address names what is shown, and a reload, a bookmark or the history open the same version. The router
   navigates to it right away (`cloudPreviewPath` in `useRouterNavigate`), so the path of the local workbook never shows,
-  and `cloud/cloud_preview_route.tsx` keeps it when the workbook changes, e.g. after an import. The link of a preview names the store (`storeId` of `WorkbookCloudLink`), so the path follows
-  from the preview also while its cloud is offline; a preview of a store without an id keeps the path of its workbook.
-  An imported preview goes back to the path of its local workbook. At the start of the app, the path of a version that
-  a preview shows opens the preview without the cloud (`cloudPreviewOfPath`).
+  and `cloud/cloud_preview_route.tsx` keeps it when the workbook changes, e.g. after an import. The link of a
+  preview names the store that the version was read from (`storeId` of `WorkbookCloudLink`), so the path follows from the
+  preview also while its cloud is offline. A preview of an earlier version of DashQL, whose link names no store, keeps
+  the path of its workbook and has no link to share. An imported preview goes back to the path of its local workbook. At
+  the start of the app, the path of a version that a preview shows opens the preview without the cloud
+  (`cloudPreviewOfPath`).
 - **Sharing.** Share as URL in the bar of a preview opens the link at its button (`cloud/cloud_share_overlay.tsx`). It
   opens the latest version by default, so the link stays good across publishes, or the version of the preview. The link
   goes to the app it was shared from, the origin of the page in a browser, e.g. the dev server on localhost, and the web
   app (`DASHQL_APP_URL`) in the desktop apps, whose loopback origin no other device reaches (`app/share_link_base.ts`,
-  also for the links of connections). A store without an id has no link, the overlay asks to update DashQL in the
-  cloud. The link of a local cloud opens only in the browser of that cloud, e.g. in another tab or from a bookmark, the
-  overlay says so: another browser has a local cloud of its own, with another store, and the setup says that it holds
-  other workbooks.
+  also for the links of connections). The link of a local cloud opens only in the browser of that cloud, e.g. in
+  another tab or from a bookmark, the overlay says so: another browser has a local cloud of its own, with another store,
+  and the setup says that it holds other workbooks.
 - **Opening.** At the start of the app, a path of a published workbook that no preview shows goes to the cloud setup
   once the app restored its state (`app/loading/cloud_setup_gate.tsx`). It sets up the cloud whose tables hold the store
   of the link, else a cloud with the params of the link (`connectionParamsShareEqual`), else the single cloud when the

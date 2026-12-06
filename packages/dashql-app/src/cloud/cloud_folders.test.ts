@@ -58,7 +58,7 @@ function tablesNamed(name: string, sql = 'select 1'): WorkbookTables {
 }
 
 async function publish(name: string, folderId?: string, sql?: string): Promise<CloudWorkbookVersion> {
-    return await publishCloudWorkbook(dql, query, database, tablesNamed(name, sql), { folderId });
+    return (await publishCloudWorkbook(dql, query, database, tablesNamed(name, sql), { folderId })).version;
 }
 
 /// The entries of a listing, page by page, with the sizes of the pages
@@ -313,7 +313,7 @@ describe('cloud folders', () => {
         const gone = await createCloudFolder(query, 'Gone', null);
         await deleteCloudFolder(query, gone.folderId);
         const sales = await publish('Sales', reports.folderId);
-        const update = await publishCloudWorkbook(dql, query, database, tablesNamed('Sales'), { workbookId: sales.workbookId });
+        const { version: update } = await publishCloudWorkbook(dql, query, database, tablesNamed('Sales'), { workbookId: sales.workbookId });
         const deleted = await publish('Deleted');
         await deleteCloudWorkbook(dql, query, deleted.workbookId);
         // An upload that runs counts once it is ready

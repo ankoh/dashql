@@ -76,7 +76,7 @@ async function publish(name: string, folderId: string | null = null, sql = 'sele
         workbook: testWorkbook({ name, scripts: [{ name: 'a.sql', connectionId: TEST_CONNECTION_ID }] }),
         scripts: { 'a.sql': sql },
     });
-    return await publishCloudWorkbook(dql, query, database, tables, { folderId: folderId ?? undefined });
+    return (await publishCloudWorkbook(dql, query, database, tables, { folderId: folderId ?? undefined })).version;
 }
 
 /// The local cloud as a connection of the runtime

@@ -62,12 +62,6 @@ import {
 
 const LOG_CTX = 'cloud_workbooks';
 
-/// The store of a cloud as a link names it, nothing for a store without an id
-function storeOf(cloud: CloudState): { storeId?: string } {
-    const storeId = cloud.installation?.storeId;
-    return storeId == null ? {} : { storeId };
-}
-
 /// Find the local workbook that shows a version of a published workbook, a preview or an imported one
 export function findLinkedWorkbook(
     workbooks: Iterable<WorkbookScripts>,
@@ -267,8 +261,8 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         const { query, database } = readyCloud(cloudId);
         if (archiveDatabase == null) throw new Error('Reading a published workbook needs the embedded database');
         const local = await archiveDatabase('cloud_read');
-        const { version, tables } = await readCloudWorkbook(runtime.core, query, local, cloudWorkbookId, { database, versionId });
-        return { version, tables, preview: await readTables(tables) };
+        const { version, storeId, tables } = await readCloudWorkbook(runtime.core, query, local, cloudWorkbookId, { database, versionId });
+        return { version, storeId, tables, preview: await readTables(tables) };
     }, [archiveDatabase, readTables, readyCloud, runtime]);
 
     /// Import a version that was read as a local workbook of its own, linked to the version, with its query results.
@@ -303,7 +297,6 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         options: { versionId?: string; preview: boolean },
         progress: CloudLoadingProgress,
     ) => {
-        const { cloud } = readyCloud(cloudId);
         const workbooks = readWorkbooks();
         // A preview of the version is shown again
         const shown = options.preview && options.versionId != null
@@ -314,7 +307,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
             navigate({ type: SELECT_IMPORTED_WORKBOOK, value: shown.workbookId });
             return shown.workbookId;
         }
-        const { version, tables, preview } = await readVersion(cloudId, cloudWorkbookId, options.versionId);
+        const { version, storeId, tables, preview } = await readVersion(cloudId, cloudWorkbookId, options.versionId);
         progress.downloaded({
             version: version.version,
             connections: importedWorkbook(preview).connections.length,
@@ -331,7 +324,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
             }
         }
         // The link names the store, the path of a preview follows from it while the cloud is offline
-        const link: WorkbookCloudLink = { workbookId: cloudWorkbookId, versionId: version.versionId, connectionId: cloudId, ...storeOf(cloud) };
+        const link: WorkbookCloudLink = { workbookId: cloudWorkbookId, versionId: version.versionId, connectionId: cloudId, storeId };
         let imported: string | null;
         if (options.preview) {
             // A preview keeps the connections of the version, the ones the app doesn't have are registered for it
@@ -353,7 +346,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
             }
         }
         return imported;
-    }, [discardPreview, importVersion, logger, navigate, readWorkbooks, readVersion, readyCloud, workbookImport]);
+    }, [discardPreview, importVersion, logger, navigate, readWorkbooks, readVersion, workbookImport]);
 
     const open = React.useCallback(async (cloudId: string, cloudWorkbookId: string, options: { versionId?: string; preview: boolean; name?: string }) => {
         setCloudWorkbookLoading(startCloudLoading(options.name ?? 'Untitled', options.preview));
@@ -413,11 +406,11 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         // The runtime reads the workbook from the storage with the changes that are pending. The stored results go
         // along, a preview shows them for the connections that it doesn't run on, they stay pinned until the publish
         // sent them. Whoever opens the workbook logs in to the connections with their own account.
-        const written: { version: CloudWorkbookVersion | null; results: number } = { version: null, results: 0 };
+        const written: { published: Awaited<ReturnType<typeof publishCloudWorkbook>> | null; results: number } = { published: null, results: 0 };
         const publishTables = (results: boolean) => {
             return runtime.exportTables(workbookId, { withCatalog: true, withLoginHint: false, results }, async tables => {
                 written.results = tables.workbook_results.length;
-                written.version = await publishCloudWorkbook(runtime.core, query, local, tables, {
+                written.published = await publishCloudWorkbook(runtime.core, query, local, tables, {
                     database, workbookId: cloudWorkbookId, folderId, onProgress: tracker.report, signal: tracker.signal,
                 });
             });
@@ -429,11 +422,11 @@ export function useCloudWorkbooks(): CloudWorkbooks {
             tracker.withoutResults();
             return await publishTables(false);
         });
-        const publishedVersion = written.version;
-        if (publishedVersion == null) throw new Error(`The publish of workbook ${workbookId} wrote no version`);
+        if (written.published == null) throw new Error(`The publish of workbook ${workbookId} wrote no version`);
+        const { version: publishedVersion, storeId } = written.published;
         dispatchScripts(workbookId, {
             kind: 'setCloudLink',
-            value: { link: { workbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId, connectionId: options.cloudId, ...storeOf(cloud) } },
+            value: { link: { workbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId, connectionId: options.cloudId, storeId } },
         });
         logger.info('Published a workbook', {
             workbookId, cloudId: options.cloudId, cloudWorkbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId,

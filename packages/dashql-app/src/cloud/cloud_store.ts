@@ -235,13 +235,14 @@ function versionWhere(key: CloudVersionKey): string {
 ///
 /// A failed publish removes what it wrote, also when a cleanup took its row away in the meantime. What a lost connection
 /// leaves behind stays `uploading` until a cleanup removes it. `local` reads the Parquet files of the data tables.
+/// Returns the version with the id of the store that took it, which cloud links name.
 export async function publishCloudWorkbook(
     instance: core.DashQL,
     query: CloudQuery,
     local: EmbeddedComputeDatabase,
     tables: WorkbookTables,
     options: CloudPublishOptions = {},
-): Promise<CloudWorkbookVersion> {
+): Promise<{ version: CloudWorkbookVersion; storeId: string }> {
     if (tables[VERSIONS_TABLE].length !== 1) {
         throw new Error(`Expected one workbook version, found ${tables[VERSIONS_TABLE].length}`);
     }
@@ -295,7 +296,7 @@ export async function publishCloudWorkbook(
         }
     };
     progress({ type: 'step', id: 'check' });
-    await openCloudStore(send, 'write', options);
+    const view = await openCloudStore(send, 'write', options);
     progress({ type: 'step', id: 'version' });
     const createdRow = await ensureWorkbookRow(send, workbookId, options);
 
@@ -338,7 +339,8 @@ export async function publishCloudWorkbook(
         if (published == null) {
             throw new Error(`The publish of workbook ${workbookId} did not complete`);
         }
-        return published;
+        // A store that takes a version has a row with its id
+        return { version: published, storeId: view.storeId! };
     } catch (error) {
         // The publish is abandoned, a cleanup removes what this leaves behind
         const unsignaled = { ...options, signal: undefined };
@@ -525,14 +527,14 @@ function textColumn(table: arrow.Table, name: string): string[] {
 }
 
 /// Read the tables of a version of a workbook, named by its id, the latest without one. `local` writes the attachment
-/// and result tables as Parquet files.
+/// and result tables as Parquet files. Returns the version with the id of the store that holds it, which cloud links name.
 export async function readCloudWorkbook(
     instance: core.DashQL,
     query: CloudQuery,
     local: EmbeddedComputeDatabase,
     workbookId: string,
     options: CloudStoreOptions & { versionId?: string } = {},
-): Promise<{ version: CloudWorkbookVersion; tables: CloudWorkbookTables }> {
+): Promise<{ version: CloudWorkbookVersion; storeId: string; tables: CloudWorkbookTables }> {
     checkCloudId(workbookId, 'workbook');
     if (options.versionId != null) checkCloudId(options.versionId, 'version');
     const view = await openCloudStore(query, 'read', options);
@@ -566,7 +568,8 @@ export async function readCloudWorkbook(
         const bytes = await exportArrowTableAsParquet(local, result);
         tables.data.push({ tableName: name, file: new Blob([bytes as Uint8Array<ArrayBuffer>]) });
     }
-    return { version: row, tables };
+    // A store that holds a version has a row with its id
+    return { version: row, storeId: view.storeId!, tables };
 }
 
 /// Delete a workbook with all its versions. A single UPDATE marks its row, the workbook is hidden from then on and can be

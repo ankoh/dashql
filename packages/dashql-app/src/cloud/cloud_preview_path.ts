@@ -4,7 +4,8 @@ import { isCloudPreview, workbookCloudLink, type WorkbookScripts } from '@akohn/
 // The path of a preview, a module without imports of the app: the router navigates to it and the preview route keeps
 // it, and the preview route imports the router. See docs/design/cloud.md, Cloud Links.
 
-/// The path of a preview in the app, null for a workbook that is no preview or a preview of a store without an id
+/// The path of a preview in the app, null for a workbook that is no preview or a preview of an earlier version of DashQL,
+/// whose link names no store
 export function cloudPreviewPath(dql: Pick<core.DashQL, 'cloudLinkURL'>, workbook: Pick<WorkbookScripts, 'cloud' | 'workbookMetadata'>): string | null {
     const link = isCloudPreview(workbook) ? workbookCloudLink(workbook) : null;
     if (link?.storeId == null) return null;

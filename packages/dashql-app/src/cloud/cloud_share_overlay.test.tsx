@@ -6,7 +6,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { CloudSharePanel, cloudPreviewLink, type CloudLinkTarget, type CloudPreviewLink } from './cloud_share_overlay.js';
-import type { CloudInstallation } from './cloud_store_schema.js';
 
 // Share as URL of a preview: the link names the cloud by its params, its name and its store, the published workbook,
 // and the version only when it opens that one
@@ -22,14 +21,14 @@ const LINK = {
     workbookId: 'c0ffee00-0000-4000-8000-000000000001',
     versionId: 'c0ffee00-0000-4000-8000-000000000011',
     connectionId: 'cloud',
+    storeId: STORE_ID,
     preview: true,
 };
 const PARAMS = { hyper: { protocol: 'V3_HTTP', endpoint: 'https://hyper.example.com', metadata: { authorization: 'secret' } } };
 
-function cloud(options: { localCloud?: boolean; storeId?: string | null } = {}) {
+function cloud(options: { localCloud?: boolean } = {}) {
     return {
         connection: { params: PARAMS, name: 'Team', localCloud: options.localCloud ?? false } as unknown as ConnectionState,
-        installation: { storeId: options.storeId === undefined ? STORE_ID : options.storeId } as CloudInstallation,
     };
 }
 
@@ -52,12 +51,11 @@ describe('cloudPreviewLink', () => {
         expect(shared.url).not.toContain('secret');
     });
 
-    it('links the version of the preview in the store of the preview', () => {
-        const otherStore = 'f0f0f0f0-0000-4000-8000-000000000000';
-        const shared = cloudPreviewLink(dql, cloud({ storeId: null }), { ...LINK, storeId: otherStore }, 'version', 'http://localhost:9002');
+    it('links the version of the preview', () => {
+        const shared = cloudPreviewLink(dql, cloud(), LINK, 'version', 'http://localhost:9002');
         const parsed = new URL(shared.url!);
         expect(parsed.origin).toBe('http://localhost:9002');
-        expect(dql.readCloudLink(parsed.pathname, parsed.searchParams.get('cloud'))).toMatchObject({ storeId: otherStore, versionId: LINK.versionId });
+        expect(dql.readCloudLink(parsed.pathname, parsed.searchParams.get('cloud'))).toMatchObject({ storeId: STORE_ID, versionId: LINK.versionId });
     });
 
     it('links a workbook of the local cloud, which opens only in this browser', () => {
@@ -69,8 +67,8 @@ describe('cloudPreviewLink', () => {
     it('says why there is no link', () => {
         expect(cloudPreviewLink(dql, null, LINK, 'latest', 'https://dashql.app'))
             .toEqual({ url: null, error: 'The cloud of the published workbook is gone.', local: false });
-        expect(cloudPreviewLink(dql, cloud({ storeId: null }), LINK, 'latest', 'https://dashql.app'))
-            .toEqual({ url: null, error: expect.stringContaining('update DashQL in the cloud'), local: false });
+        expect(cloudPreviewLink(dql, cloud(), { ...LINK, storeId: undefined }, 'latest', 'https://dashql.app'))
+            .toEqual({ url: null, error: expect.stringContaining('opened by an earlier version of DashQL'), local: false });
         expect(cloudPreviewLink(dql, cloud(), { ...LINK, workbookId: 'one' }, 'latest', 'https://dashql.app'))
             .toEqual({ url: null, error: expect.stringContaining('the workbook of the cloud link is no UUID'), local: false });
     });

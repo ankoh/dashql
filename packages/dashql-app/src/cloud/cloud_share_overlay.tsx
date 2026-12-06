@@ -31,11 +31,11 @@ export interface CloudPreviewLink {
 }
 
 /// The link to the published workbook of a preview: the store of the cloud, the workbook, the version only when the
-/// link opens that one, and the params and the name of the cloud connection. The store is the one of the preview, or
-/// the one of its cloud for a preview that was opened before the store had an id.
+/// link opens that one, and the params and the name of the cloud connection. A preview of an earlier version of DashQL
+/// names no store and has no link, its cloud may hold another store now.
 export function cloudPreviewLink(
     dql: Pick<core.DashQL, 'cloudLinkURL'>,
-    cloud: Pick<CloudState, 'connection' | 'installation'> | null,
+    cloud: Pick<CloudState, 'connection'> | null,
     link: WorkbookCloudLink | null,
     target: CloudLinkTarget,
     linkBase: string,
@@ -43,8 +43,8 @@ export function cloudPreviewLink(
     if (link == null) return { url: null, error: 'The workbook is no preview of a published workbook.', local: false };
     if (cloud == null) return { url: null, error: 'The cloud of the published workbook is gone.', local: false };
     const local = cloud.connection.localCloud;
-    const storeId = link.storeId ?? cloud.installation?.storeId ?? null;
-    if (storeId == null) return { url: null, error: 'The cloud keeps no id of its store yet, update DashQL in the cloud to share its workbooks.', local };
+    const storeId = link.storeId;
+    if (storeId == null) return { url: null, error: 'The preview was opened by an earlier version of DashQL, it has no link.', local };
     try {
         const url = dql.cloudLinkURL({
             storeId,

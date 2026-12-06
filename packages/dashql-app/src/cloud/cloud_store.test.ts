@@ -28,10 +28,9 @@ import {
     readCloudWorkbook,
     readParquetAsText,
     type CloudWorkbook,
-    type CloudWorkbookVersion,
     type CloudPublishProgress,
 } from './cloud_store.js';
-import { CLOUD_DATABASE, CLOUD_MIGRATIONS, installCloudStore, type CloudMigration, type CloudQuery } from './cloud_store_schema.js';
+import { CLOUD_DATABASE, CLOUD_MIGRATIONS, inspectCloudStore, installCloudStore, type CloudMigration, type CloudQuery } from './cloud_store_schema.js';
 
 let database: HyperDB;
 let dispose: () => Promise<void>;
@@ -190,7 +189,7 @@ describe('cloud store', () => {
     it('keeps publishing to tables that a newer client migrated', async () => {
         const newer = [...CLOUD_MIGRATIONS, { description: 'Add a note to scripts', columns: { workbook_scripts: [{ name: 'note', type: 'text', nullable: true }] } }];
         await installCloudStore(query, { migrations: newer });
-        const published = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: published } = await publishCloudWorkbook(dql, query, database, await testTables());
         const { tables } = await readCloudWorkbook(dql, query, database, published.workbookId);
         expect(cloudRows(tables, SCRIPTS_TABLE)[0].text).toBe("select 'it''s'");
         expect((await connection.query(`SELECT note FROM "dashql"."public"."workbook_scripts"`)).get(0)!.note).toBeNull();
@@ -233,7 +232,7 @@ describe('cloud store', () => {
     });
 
     it('refuses to read a version of a newer format', async () => {
-        const published = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: published } = await publishCloudWorkbook(dql, query, database, await testTables());
         await connection.execute(`UPDATE "dashql"."public"."workbook_versions" SET format_version = 1000`);
         expect((await listWorkbooks())[0].formatVersion).toBe(1000);
         await expect(readCloudWorkbook(dql, query, database, published.workbookId)).rejects.toThrow('published by a newer DashQL');
@@ -242,7 +241,7 @@ describe('cloud store', () => {
     it('publishes a workbook as rows of the merged tables under a fresh id and reads it back', async () => {
         const tables = await testTables();
         statements = [];
-        const published = await publishCloudWorkbook(dql, query, database, tables, { maxStatementLength: 256, publishedBy: 'bob@example.com', appVersion: '1.2.3' });
+        const { version: published, storeId } = await publishCloudWorkbook(dql, query, database, tables, { maxStatementLength: 256, publishedBy: 'bob@example.com', appVersion: '1.2.3' });
         expect(published.state).toBe('ready');
         expect(published.publishedBy).toBe('bob@example.com');
         expect(published.appVersion).toBe('1.2.3');
@@ -269,8 +268,11 @@ describe('cloud store', () => {
         const ready = statements.findIndex(sql => sql.startsWith('UPDATE') && sql.includes("'ready'"));
         expect(statements.slice(ready + 1).every(sql => sql.startsWith('SELECT') || sql.startsWith('WITH'))).toBe(true);
 
-        const { version, tables: read } = await readCloudWorkbook(dql, query, database, published.workbookId);
+        const { version, storeId: readStoreId, tables: read } = await readCloudWorkbook(dql, query, database, published.workbookId);
         expect(version).toEqual(published);
+        // Both name the store, a link to the version follows from it
+        expect(storeId).toBe((await inspectCloudStore(query)).storeId);
+        expect(readStoreId).toBe(storeId);
         // The cloud reads the workbook tables as the file holds them, the rows under the key of the published version
         const [versionRow] = cloudRows(read, VERSIONS_TABLE);
         expect(Object.keys(versionRow)).toEqual(Object.keys(tables[VERSIONS_TABLE][0]));
@@ -299,18 +301,18 @@ describe('cloud store', () => {
     });
 
     it('keeps the publishes of new workbooks apart', async () => {
-        const first = await publishCloudWorkbook(dql, query, database, await testTables());
-        const second = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: first } = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: second } = await publishCloudWorkbook(dql, query, database, await testTables());
         expect(first.workbookId).not.toBe(second.workbookId);
         expect((await listWorkbooks()).map(row => row.workbookId).sort()).toEqual([first.workbookId, second.workbookId].sort());
     });
 
     it('updates a workbook with a new version and keeps the earlier ones readable', async () => {
-        const first = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: first } = await publishCloudWorkbook(dql, query, database, await testTables());
         const updated = await testTables();
         updated[SCRIPTS_TABLE][0].text = 'select 2';
         await nextMillisecond();
-        const second = await publishCloudWorkbook(dql, query, database, updated, { workbookId: first.workbookId });
+        const { version: second } = await publishCloudWorkbook(dql, query, database, updated, { workbookId: first.workbookId });
         expect(second.workbookId).toBe(first.workbookId);
         expect(second.version).toBe(2);
         expect(second.versionId).not.toBe(first.versionId);
@@ -328,8 +330,8 @@ describe('cloud store', () => {
     });
 
     it('makes the publish that turns ready last the current version, the other stays a version', async () => {
-        const first = await publishCloudWorkbook(dql, query, database, await testTables());
-        let other: Promise<CloudWorkbookVersion> | null = null;
+        const { version: first } = await publishCloudWorkbook(dql, query, database, await testTables());
+        let other: ReturnType<typeof publishCloudWorkbook> | null = null;
         // Another client publishes a version while this one is about to turn ready
         const racing: CloudQuery = async (sql, signal) => {
             if (other == null && sql.startsWith('UPDATE') && sql.includes("'ready'")) {
@@ -339,8 +341,8 @@ describe('cloud store', () => {
             }
             return await query(sql, signal);
         };
-        const mine = await publishCloudWorkbook(dql, racing, database, await testTables(), { workbookId: first.workbookId });
-        const theirs = await other!;
+        const { version: mine } = await publishCloudWorkbook(dql, racing, database, await testTables(), { workbookId: first.workbookId });
+        const { version: theirs } = await other!;
         expect([first.version, theirs.version, mine.version]).toEqual([1, 2, 3]);
         expect(await listWorkbooks()).toEqual([{ ...mine, folderId: null }]);
         expect(await listCloudWorkbookVersions(query, first.workbookId)).toEqual([mine, theirs, first]);
@@ -403,7 +405,7 @@ describe('cloud store', () => {
     });
 
     it('removes what a publish wrote after a cleanup took its version away', async () => {
-        const first = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: first } = await publishCloudWorkbook(dql, query, database, await testTables());
         const cleaning: CloudQuery = async (sql, signal) => {
             if (sql.startsWith('UPDATE') && sql.includes("'ready'")) {
                 await connection.execute(`UPDATE "dashql"."public"."workbook_versions" SET state = 'deleting' WHERE state = 'uploading'`);
@@ -419,8 +421,8 @@ describe('cloud store', () => {
     });
 
     it('keeps a data table that another version names', async () => {
-        const first = await publishCloudWorkbook(dql, query, database, await testTables());
-        const second = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: first } = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: second } = await publishCloudWorkbook(dql, query, database, await testTables());
         // The second version shares the attachment table of the first one, as a client that shares tables would
         const [shared] = (await connection.query(`SELECT table_name FROM "dashql"."public"."workbook_attachments" `
             + `WHERE version_id = '${first.versionId}'`)).toArray().map(row => String(row.table_name));
@@ -461,8 +463,8 @@ describe('cloud store', () => {
     });
 
     it('hides a deleted workbook until a cleanup removes it with all its versions', async () => {
-        const first = await publishCloudWorkbook(dql, query, database, await testTables());
-        const second = await publishCloudWorkbook(dql, query, database, await testTables(), { workbookId: first.workbookId });
+        const { version: first } = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: second } = await publishCloudWorkbook(dql, query, database, await testTables(), { workbookId: first.workbookId });
         const rows = await rowCount();
         await deleteCloudWorkbook(dql, query, first.workbookId);
         expect(await listWorkbooks()).toEqual([]);
@@ -485,8 +487,8 @@ describe('cloud store', () => {
         const sales = await testTables();
         sales[VERSIONS_TABLE][0].name = 'Sales Q3';
         sales[SCRIPTS_TABLE][0].text = 'select * from Orders';
-        const first = await publishCloudWorkbook(dql, query, database, sales);
-        const other = await publishCloudWorkbook(dql, query, database, await testTables());
+        const { version: first } = await publishCloudWorkbook(dql, query, database, sales);
+        const { version: other } = await publishCloudWorkbook(dql, query, database, await testTables());
         expect((await searchWorkbooks('q3')).map(workbook => workbook.workbookId)).toEqual([first.workbookId]);
         expect((await searchWorkbooks('ORDERS')).map(workbook => workbook.workbookId)).toEqual([first.workbookId]);
         expect((await searchWorkbooks("'IT''s'")).map(workbook => workbook.workbookId)).toEqual([other.workbookId]);
