@@ -207,9 +207,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     const outdated = props.model.outdated;
     // Only a query is visualized, Markdown needs the columns of a result. The renderer that the card shows stays enabled.
     const rendererDisabled = ({ renderer }: CardRenderer) => renderer !== currentRenderer
-        && (readOnly || (renderer != null && (!visualizable || (renderer === 'markdown' && template == null))));
-    const rendererDescription = ({ renderer, description }: CardRenderer) => readOnly ? description
-        : renderer == null ? description
+        && renderer != null && (!visualizable || (renderer === 'markdown' && template == null));
+    const rendererDescription = ({ renderer, description }: CardRenderer) => renderer == null ? description
         : !visualizable ? notVisualizable
             : renderer === 'markdown' && template == null ? 'Run the script first' : description;
     // A chart starts with the form that the result suggests, the board opens its chart builder
@@ -383,7 +382,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                                 />
                             </ButtonGroup>
                         )}
-                        <SegmentedControl
+                        {/* A read-only card keeps its renderer, the lock says so */}
+                        {!readOnly && <SegmentedControl
                             aria-label={`Renderer of ${displayName}`}
                             className={styles.card_segments}
                             size={SegmentedControlSize.Tiny}
@@ -400,7 +400,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                                     selected={currentRenderer === r.renderer}
                                 />
                             ))}
-                        </SegmentedControl>
+                        </SegmentedControl>}
                     </>
                 )}
             </header>

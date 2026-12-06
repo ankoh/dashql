@@ -94,9 +94,8 @@ describe('DashboardCard', () => {
         expect(find('[aria-label^="Resize "]')).toBeNull();
         expect(find('[data-testid="dashboard-card-run"]')).toBeNull();
         expect(find('[data-testid="dashboard-card-chart-builder"]')).toBeNull();
-        // The renderer that the card shows stays selected, the others are disabled
-        const renderers = [...container.querySelectorAll<HTMLButtonElement>('[data-testid^="dashboard-card-renderer-"]')];
-        expect(renderers.filter(button => !button.disabled)).toHaveLength(1);
+        // The card keeps its renderer, the lock says so
+        expect(find('[data-testid^="dashboard-card-renderer-"]')).toBeNull();
         act(() => find('[data-testid="dashboard-card-edit"]')!.click());
         expect(onOpenEditor).toHaveBeenCalledWith(1);
     });
