@@ -117,9 +117,16 @@ bazel test //packages/dashql-core:dashql_core_unit_tests
 # Run all tests in a package
 bazel test //packages/dashql-core:all
 
-# Run all tests in the repo
+# Run all tests in the repo, without the Firefox and WebKit suites
+bazel test --config=precommit //...
+
+# Run all tests in the repo, every browser
 bazel test //...
 ```
+
+`--config=precommit` (`.bazelrc`) leaves out the tests tagged `firefox` or `webkit`, the suites of the app and of the
+bindings in those browsers; Chromium stays. It is the set to run before a commit. The `manual` tests stay out of `//...`
+either way, `coverage_chromium` among them.
 
 ### The Tests of a Change
 
@@ -133,9 +140,10 @@ Bazel for the tests that depend on the changed files and run them before calling
 ```bash
 # The changed files against the base of the change, without deleted files and docs
 FILES=$(git diff --name-only --diff-filter=d <base> -- packages tests proto | tr '\n' ' ')
-# The tests that depend on them, without the manual ones and with one browser
-TESTS=$(bazel query --keep_going "let t = tests(rdeps(//..., set($FILES))) in \$t except attr(tags, manual, \$t) except attr(name, 'firefox|webkit|coverage', \$t)")
-bazel test --test_output=errors $TESTS
+# The tests that depend on them, without the manual ones
+TESTS=$(bazel query --keep_going "let t = tests(rdeps(//..., set($FILES))) in \$t except attr(tags, manual, \$t)")
+# With one browser
+bazel test --config=precommit $TESTS
 ```
 
 A change of a Rust crate reaches most tests of the repository, that is expected: run them all at once, Bazel takes
@@ -656,8 +664,8 @@ echo "SELECT  1" | bazel run //tools/sql_format -- -
 ### Before Committing
 
 ```bash
-# Run all tests
-bazel test //...
+# Run all tests, without Firefox and WebKit
+bazel test --config=precommit //...
 
 # Or run tests for changed areas only
 bazel test //packages/dashql-app:all

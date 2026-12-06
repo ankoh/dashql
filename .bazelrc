@@ -89,6 +89,9 @@ coverage --test_tag_filters=-lint
 test --test_output=errors
 # Show all tests with verbose test config
 test:verbose --test_output=all
+# The tests of a change and before a commit: everything but the Firefox and WebKit suites, which run in CI and for
+# changes that reach the browser APIs or the layout of the app. `bazel test --config=precommit //...`
+test:precommit --test_tag_filters=-firefox,-webkit
 
 # Xcode 26 resolves system headers to absolute paths that Bazel's sandbox rejects.
 # Force CommandLineTools clang until Bazel's toolchain detection handles the new paths.
