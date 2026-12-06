@@ -48,7 +48,7 @@ import { useDeviceSymbol } from '../../app/window_layout.js';
 import { useNewWorkbookConnection } from '../../connections/embedded_connection_hooks.js';
 import { CloudsFolder } from '../../cloud/cloud_sidebar.js';
 import { useClouds } from '../../cloud/cloud_state.js';
-import { useCloudWorkbooks } from '../../cloud/cloud_workbooks.js';
+import { CloudPublishOverlay } from '../../cloud/cloud_publish_overlay.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
@@ -56,7 +56,7 @@ import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.
 import { useStorageReader, useWorkbookTree } from '../../storage/storage_provider.js';
 import { browserWorkbookFolder } from '../persistence/browser_workbook_folder.js';
 import { useWorkbookImport } from '../persistence/workbook_import_provider.js';
-import { EPHEMERAL_WORKBOOK_NAME, isCloudPreview, workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { EPHEMERAL_WORKBOOK_NAME, isCloudPreview, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useScriptSelection } from '../scripts/script_selection.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { useDeleteWorkbook, useInvalidWorkbooks } from '../workbook_lifecycle.js';
@@ -255,9 +255,7 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
                             </ActionList.ItemText>
                         </ActionList.ListItem>
                     )}</>
-                    <>{clouds.length > 0 && (
-                        <WorkbookPublishItems item={item} onRun={() => close()} />
-                    )}</>
+                    <>{clouds.length > 0 && <WorkbookPublishItem item={item} />}</>
                     <ActionList.ListItem data-testid="workbook-menu-item" data-action="delete" className={actionMenuStyles.delete_action} onClick={() => { close(); onDelete(); }}>
                         <ActionList.Leading>{item.isNative ? <UnlinkIcon size={16} /> : <TrashIcon size={16} />}</ActionList.Leading>
                         <ActionList.ItemText>{item.isNative ? 'Unlink' : 'Delete'}</ActionList.ItemText>
@@ -268,46 +266,20 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
     );
 };
 
-/// Publish a workbook to a cloud: a new version of the published workbook it is linked to, or a new published workbook.
-/// With several clouds every item names its cloud.
-const WorkbookPublishItems: React.FC<{ item: WorkbookItem; onRun: () => void }> = ({ item, onRun }) => {
-    const cloudWorkbooks = useCloudWorkbooks();
-    const { clouds } = useClouds();
-    const logger = useLogger();
-    const linkedCloud = workbookCloudLink(item.scripts)?.connectionId ?? null;
-    const named = clouds.length > 1;
-    const publish = (cloudId: string, asNew: boolean) => {
-        onRun();
-        cloudWorkbooks.publish(item.workbookId, { cloudId, asNew }).catch(error => {
-            logger.error(`Publishing "${item.label}" failed`, { workbookId: item.workbookId, error: String(error instanceof Error ? error.message : error) }, 'workbook_workbench');
-        });
-    };
-    const entries: { key: string; action: string; cloudId: string; asNew: boolean; text: string }[] = [];
-    for (const cloud of clouds) {
-        const name = cloud.connection.label.text;
-        if (cloud.connectionId === linkedCloud) {
-            entries.unshift({ key: `${cloud.connectionId}:version`, action: 'publish', cloudId: cloud.connectionId, asNew: false, text: named ? `Publish new version to ${name}` : 'Publish new version' });
-            entries.push({ key: `${cloud.connectionId}:new`, action: 'publish-as-new', cloudId: cloud.connectionId, asNew: true, text: named ? `Publish as new workbook to ${name}` : 'Publish as new workbook' });
-        } else {
-            entries.push({ key: `${cloud.connectionId}:new`, action: 'publish', cloudId: cloud.connectionId, asNew: true, text: named ? `Publish to ${name}` : 'Publish to cloud' });
-        }
-    }
+/// Publish a workbook to a cloud: the item opens the overlay that asks where to and shows the steps of the publish
+const WorkbookPublishItem: React.FC<{ item: WorkbookItem }> = ({ item }) => {
+    const [open, setOpen] = React.useState(false);
     return (
-        <>
-            {entries.map(entry => (
-                <ActionList.ListItem
-                    key={entry.key}
-                    data-testid="workbook-menu-item"
-                    data-action={entry.action}
-                    data-cloud={entry.cloudId}
-                    disabled={!cloudWorkbooks.isReady(entry.cloudId)}
-                    onClick={() => publish(entry.cloudId, entry.asNew)}
-                >
-                    <ActionList.Leading><PaperAirplaneIcon size={16} /></ActionList.Leading>
-                    <ActionList.ItemText>{entry.text}</ActionList.ItemText>
-                </ActionList.ListItem>
-            ))}
-        </>
+        <ActionList.ListItem data-testid="workbook-menu-item" data-action="publish" onClick={(event) => {
+            event.stopPropagation();
+            setOpen(value => !value);
+        }}>
+            <ActionList.Leading><PaperAirplaneIcon size={16} /></ActionList.Leading>
+            <ActionList.ItemText>
+                Publish to Cloud
+                <CloudPublishOverlay workbookScripts={item.scripts} isOpen={open} setIsOpen={setOpen} />
+            </ActionList.ItemText>
+        </ActionList.ListItem>
     );
 };
 

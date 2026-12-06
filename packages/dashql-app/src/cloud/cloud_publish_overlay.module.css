@@ -1,0 +1,119 @@
+/* The overlay of a publish: where to, then the steps of the publish */
+.panel {
+    display: flex;
+    flex-direction: column;
+    width: 340px;
+    max-width: calc(100vw - 32px);
+    max-height: min(560px, calc(100vh - 64px));
+    overflow: auto;
+}
+
+.header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 16px 8px;
+}
+
+.title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.subtitle {
+    overflow: hidden;
+    color: var(--color_fg_muted);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 16px;
+}
+
+.label {
+    color: var(--color_fg_muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.list {
+    padding: 0;
+}
+
+/* A cloud that can't take the publish, with the step that it needs */
+.hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--color_fg_muted);
+    font-size: 0.75rem;
+}
+
+/* The path of the folder from the top of the cloud */
+.path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.8rem;
+}
+
+.segment {
+    max-width: 140px;
+    padding: 2px 4px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color_fg_muted);
+    background: transparent;
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.segment:hover {
+    color: var(--color_fg);
+    background: var(--color_bg_hover);
+}
+
+.segment[aria-current] {
+    color: var(--color_fg);
+    font-weight: 500;
+}
+
+.separator {
+    color: var(--color_fg_subtle);
+}
+
+.folders {
+    max-height: 160px;
+    padding: 0;
+    overflow: auto;
+}
+
+.note {
+    color: var(--color_fg_muted);
+    font-size: 0.75rem;
+}
+
+.error {
+    color: var(--color_danger_fg);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 16px 12px;
+    border-top: 1px solid var(--color_border);
+}

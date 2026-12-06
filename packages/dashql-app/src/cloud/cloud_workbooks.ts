@@ -35,7 +35,7 @@ import {
 import { useDeleteWorkbook } from '../workbook/workbook_lifecycle.js';
 import { useClouds, type CloudState } from './cloud_state.js';
 import { useCloudQueries } from './cloud_query.js';
-import { trackCloudPublish } from './cloud_publish_status.js';
+import { trackCloudPublish, type CloudPublishTracker } from './cloud_publish_status.js';
 import { CloudPublishTooLargeError, deleteCloudWorkbook, listCloudWorkbookVersions, publishCloudWorkbook, readCloudWorkbook, type CloudWorkbookTables, type CloudWorkbookVersion } from './cloud_store.js';
 import type { CloudQuery } from './cloud_store_schema.js';
 import { useWorkbookResults } from '../storage/workbook_results_provider.js';
@@ -135,6 +135,15 @@ export function linkedWorkbookMetadata<M extends { cloud?: WorkbookCloudLink; ep
     return { ...rest, cloud: link } as M;
 }
 
+/// Where a workbook is published
+export interface CloudPublishRequest {
+    cloudId: string;
+    /// Publish a new published workbook, also when the workbook is linked to one of the cloud
+    asNew: boolean;
+    /// The folder of a new published workbook, the top without one
+    folderId?: string | null;
+}
+
 export interface CloudWorkbooks {
     /// Can the published workbooks of a cloud be read and written? Its connection is online and DashQL is installed.
     isReady: (cloudId: string) => boolean;
@@ -147,7 +156,7 @@ export interface CloudWorkbooks {
     discardPreview: (workbookId: string) => Promise<void>;
     /// Publish a local workbook to a cloud: a new version of the published workbook it is linked to if that is in the
     /// cloud, otherwise a new published workbook
-    publish: (workbookId: string, options: { cloudId: string; asNew: boolean; folderId?: string | null }) => Promise<CloudWorkbookVersion>;
+    publish: (workbookId: string, options: CloudPublishRequest) => Promise<CloudWorkbookVersion>;
     /// Delete a published workbook, a cleanup removes it after 30 days
     remove: (cloudId: string, cloudWorkbookId: string) => Promise<void>;
     /// A page of the folders and workbooks of a folder, or of the workbooks that a search finds
@@ -379,7 +388,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         return imported;
     }, [discardPreview, dispatchScripts, importVersion, logger, navigate, readTables, readWorkbook, readVersion]);
 
-    const publishVersion = React.useCallback(async (workbookId: string, options: { cloudId: string; asNew: boolean; folderId?: string | null }) => {
+    const publishVersion = React.useCallback(async (workbookId: string, options: CloudPublishRequest, tracker: CloudPublishTracker) => {
         const { cloud, query, database } = readyCloud(options.cloudId);
         const scripts = readWorkbook(workbookId);
         if (scripts == null) throw new Error(`Unknown workbook ${workbookId}`);
@@ -396,14 +405,20 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         // along, a preview shows them for the connections that it doesn't run on, they stay pinned until the publish
         // sent them. Whoever opens the workbook logs in to the connections with their own account.
         const written: { version: CloudWorkbookVersion | null; results: number } = { version: null, results: 0 };
-        const publishTables = (results: boolean) => runtime.exportTables(workbookId, { withCatalog: true, withLoginHint: false, results }, async tables => {
-            written.results = tables.workbook_results.length;
-            written.version = await publishCloudWorkbook(runtime.core, query, local, tables, { database, workbookId: cloudWorkbookId, folderId });
-        });
+        const publishTables = (results: boolean) => {
+            tracker.step({ step: 'export' });
+            return runtime.exportTables(workbookId, { withCatalog: true, withLoginHint: false, results }, async tables => {
+                written.results = tables.workbook_results.length;
+                written.version = await publishCloudWorkbook(runtime.core, query, local, tables, {
+                    database, workbookId: cloudWorkbookId, folderId, onProgress: tracker.step,
+                });
+            });
+        };
         const published = await publishTables(workbookResults != null).catch(async error => {
             // Only the query results are left out, a workbook that is too large without them fails
             if (!(error instanceof CloudPublishTooLargeError) || written.results === 0) throw error;
             logger.warn('The query results are too large to publish, publishing without them', { workbookId, error: stringifyError(error) }, LOG_CTX);
+            tracker.withoutResults();
             return await publishTables(false);
         });
         const publishedVersion = written.version;
@@ -421,7 +436,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
     }, [archiveDatabase, dispatchScripts, logger, workbookResults, readWorkbook, readyCloud, runtime]);
     // The status of the workbook tells the publish
     const publish = React.useCallback(
-        (workbookId: string, options: Parameters<typeof publishVersion>[1]) => trackCloudPublish(workbookId, publishVersion(workbookId, options)),
+        (workbookId: string, options: CloudPublishRequest) => trackCloudPublish(workbookId, options.cloudId, tracker => publishVersion(workbookId, options, tracker)),
         [publishVersion],
     );
 

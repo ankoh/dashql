@@ -5,12 +5,14 @@ import * as actionMenuStyles from '../../app/action_menu.module.css';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
-import { LinkIcon, PaperclipIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { LinkIcon, PaperAirplaneIcon, PaperclipIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { ATTACHMENT_EXTENSION } from '@akohn/dashql/platform/storage/storage_backend';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { CloudPreviewActions } from '../../cloud/cloud_preview_actions.js';
+import { CloudPublishOverlay } from '../../cloud/cloud_publish_overlay.js';
+import { useClouds } from '../../cloud/cloud_state.js';
 import { useAppFlavor } from '../../config/flavor_provider.js';
 import { WorkbookFileSaveOverlay } from '../persistence/workbook_file_save_overlay.js';
 import { WorkbookURLShareOverlay } from '../persistence/workbook_url_share_overlay.js';
@@ -37,8 +39,8 @@ interface Props {
 }
 
 /// The group of the actions of a workbook in the bar: the actions of a preview, Export .dashql and the menu with Share
-/// as URL, Export .dashql and Attach File. Share as URL opens at the menu button, Export .dashql at the button that
-/// opened it.
+/// as URL, Export .dashql, Publish to Cloud and Attach File. Share as URL and Publish to Cloud open at the menu button,
+/// Export .dashql at the button that opened it.
 export function WorkbookActions(props: Props): React.ReactElement {
     const { workbookScripts, ephemeral, preview, attach } = props;
     const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
@@ -46,6 +48,8 @@ export function WorkbookActions(props: Props): React.ReactElement {
     const attachInputRef = React.useRef<HTMLInputElement>(null);
     const [menuOpen, setMenuOpen] = React.useState(false);
     const [shareOpen, setShareOpen] = React.useState(false);
+    const [publishOpen, setPublishOpen] = React.useState(false);
+    const cloudsShown = useClouds().clouds.length > 0;
     const [exportOpen, setExportOpen] = React.useState<'button' | 'menu' | null>(null);
     const setExportOverlayOpen = React.useCallback((open: boolean) => setExportOpen(current => open ? current ?? 'button' : null), []);
     const flavor = useAppFlavor();
@@ -102,6 +106,17 @@ export function WorkbookActions(props: Props): React.ReactElement {
                                     <ActionList.ItemText>Export .dashql</ActionList.ItemText>
                                 </ActionList.ListItem>
                             )}</>
+                            <>{cloudsShown && (
+                                <ActionList.ListItem data-testid="workbook-action" data-action="publish" onClick={() => {
+                                    setMenuOpen(false);
+                                    setShareOpen(false);
+                                    setExportOpen(null);
+                                    setPublishOpen(true);
+                                }}>
+                                    <ActionList.Leading><PaperAirplaneIcon size={16} /></ActionList.Leading>
+                                    <ActionList.ItemText>Publish to Cloud</ActionList.ItemText>
+                                </ActionList.ListItem>
+                            )}</>
                             <>{attach != null && (
                                 <ActionList.ListItem data-testid="workbook-action" data-action="attach" disabled={!attach.enabled} onClick={() => {
                                     setMenuOpen(false);
@@ -116,6 +131,9 @@ export function WorkbookActions(props: Props): React.ReactElement {
                 </AnchoredOverlay>
             )}
             <WorkbookURLShareOverlay workbookId={workbookScripts.workbookId} isOpen={shareOpen} setIsOpen={setShareOpen} anchorRef={menuTriggerRef} />
+            {cloudsShown && ownActions && (
+                <CloudPublishOverlay workbookScripts={workbookScripts} isOpen={publishOpen} setIsOpen={setPublishOpen} anchorRef={menuTriggerRef} />
+            )}
             {archiveExport && ownActions && (
                 <WorkbookFileSaveOverlay
                     isOpen={exportOpen != null}

@@ -29,7 +29,8 @@ a cloud come from a single statement.
 | Clouds in the sidebar, the overview of a cloud in place of the feed (`cloud/cloud_sidebar.tsx`, `cloud/cloud_overview_page.tsx`) | done, tested against the embedded Hyper |
 | Read-only previews, import with the link, publish over or as new, to a chosen cloud (`cloud/cloud_workbooks.ts`) | done |
 | A search of the workbooks with SQL in the overview | planned |
-| Publishing into a cloud folder, the login as `published_by` | planned |
+| Publishing into a cloud folder | done |
+| The login as `published_by` | planned |
 | Restoring deleted workbooks and folders in the overview | planned |
 | The cloud link: log in to the connection, read the workbook, import it | planned |
 | The local cloud keeps its changes across reloads, with a redo log of Hyper | done, tested against the embedded Hyper |
@@ -275,14 +276,18 @@ count.
   one that a regular import asks about, or a preview that outlived the page, is imported again instead, now with the
   questions, and the preview is discarded. Import in the menu of a published workbook or a version imports it with the
   questions right away. Each import is a local workbook of its own, an import never replaces a local workbook.
-- **Publishing.** The menu of a local workbook offers Publish to Cloud, with several clouds Publish to <cloud> for each
-  one. A workbook linked to a published workbook of a cloud offers Publish New Version and Publish as New Workbook for
-  that cloud instead, naming the cloud when there are several. The workbook is exported like a shared `.dashql` file,
-  with the catalogs and the stored query results and without the login hints (`exportWorkbook` of the runtime with
-  the format `tables`, which retains the stored results until the publish sent them), and its link follows the
-  published version and its cloud. Results that are too large
-  to publish are left out. A publish to a deleted workbook fails, Publish as New Workbook publishes it again. A new
-  workbook lands at the top of the cloud.
+- **Publishing.** Publish to Cloud in the menu of a local workbook, in the sidebar and in the bar, opens an overlay that
+  asks where to (`cloud/cloud_publish_overlay.tsx`): the cloud, by default the one of the link, else the first that
+  can take the publish. A cloud that is not online offers Log In, one without the tables of DashQL Set Up. A workbook
+  linked to a published workbook of that cloud publishes a New Version of it or a New Workbook. A new workbook goes
+  into the folder that the overlay shows, picked from the path of the cloud and the folders of the folder, the top by
+  default; a new version stays where its workbook is. Publish turns the overlay into the steps of the publish (export,
+  scripts, attachments and results with a count, the version) and how it ended, the publish goes on when the overlay
+  closes and the bar of Wobble tells it (`cloud/cloud_publish_status.ts`). The workbook is exported like a shared
+  `.dashql` file, with the catalogs and the stored query results and without the login hints (`exportWorkbook` of the
+  runtime with the format `tables`, which retains the stored results until the publish sent them), and its link
+  follows the published version and its cloud. Results that are too large to publish are left out, the overlay says
+  so. A publish to a deleted workbook fails, a New Workbook publishes it again.
 - **Deleting.** The menu of a published workbook deletes it from the cloud. Local workbooks linked to it keep their
   link.
 

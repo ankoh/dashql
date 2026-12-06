@@ -104,7 +104,16 @@ export interface CloudPublishOptions extends CloudStoreOptions {
     appVersion?: string;
     /// The most data that a publish sends, the text of the values of the attachments and results, 64 MiB by default
     maxDataBytes?: number;
+    /// Follow the steps of the publish, e.g. to show them
+    onProgress?: (progress: CloudPublishProgress) => void;
 }
+
+/// A step of a publish: the rows of the version and its scripts, the tables of its attachments and query results with
+/// how many of them were sent, then the version turns ready
+export type CloudPublishProgress =
+    | { step: 'scripts' }
+    | { step: 'data'; sent: number; total: number }
+    | { step: 'finish' };
 
 /// The most data that a publish sends by default
 export const DEFAULT_MAX_DATA_BYTES = 64 * 1024 * 1024;
@@ -245,6 +254,8 @@ export async function publishCloudWorkbook(
     // The data tables of every publish get fresh names, the tables of the cloud are shared by all versions
     const created: string[] = [];
 
+    const progress = options.onProgress ?? (() => {});
+    progress({ step: 'scripts' });
     const createdRow = await ensureWorkbookRow(query, workbookId, options);
 
     const versionColumns = workbookColumns(instance, VERSIONS_TABLE);
@@ -261,6 +272,9 @@ export async function publishCloudWorkbook(
             const columns = workbookColumns(instance, tableName);
             await insertRows(query, cloudTable(tableName, options), [...KEY_COLUMNS, ...columns], versionRows(key, columns, tables[tableName]), maxLength, signal);
         }
+        const dataTotal = tables[ATTACHMENTS_TABLE].length + tables[RESULTS_TABLE].length;
+        let dataSent = 0;
+        progress({ step: 'data', sent: dataSent, total: dataTotal });
         for (const [tableName, prefix] of [[ATTACHMENTS_TABLE, ATTACHMENT_TABLE_PREFIX], [RESULTS_TABLE, RESULT_TABLE_PREFIX]] as const) {
             const columns = workbookColumns(instance, tableName);
             for (const row of tables[tableName]) {
@@ -274,8 +288,10 @@ export async function publishCloudWorkbook(
                 if (dataBytes > maxDataBytes) throw new CloudPublishTooLargeError(maxDataBytes);
                 await query(createTableSQL(dataTable(instance, name, options), dataColumns), signal);
                 await insertRows(query, dataTable(instance, name, options), dataColumns, rows, maxLength, signal);
+                progress({ step: 'data', sent: ++dataSent, total: dataTotal });
             }
         }
+        progress({ step: 'finish' });
         await query(`UPDATE ${versionsTable(options)} SET state = 'ready', ready_at = now(), updated_at = now() `
             + `WHERE ${versionWhere(key)} AND state = 'uploading'`, signal);
         const published = (await readVersions(query, workbookId, options)).find(row => row.versionId === versionId);

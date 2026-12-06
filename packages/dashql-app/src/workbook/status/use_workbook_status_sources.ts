@@ -15,6 +15,9 @@ import { useLiveWorkbookStatuses, useWorkbookOutcomeTransitions } from './workbo
 import { useOptionalRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 
+/// What the bar of Wobble tells of a publish: whether it runs and how it ended
+type CloudPublishPhase = Pick<CloudPublishStatus, 'phase' | 'error'>;
+
 /// The latest query of a script
 export interface ScriptQuery {
     scriptKey: number;
@@ -116,7 +119,7 @@ export function liveWorkbookStatuses(args: {
     queries: readonly ScriptQuery[];
     execution: WorkbookRunState | null;
     connections: readonly WorkbookConnectionStatus[];
-    publish: CloudPublishStatus | null;
+    publish: CloudPublishPhase | null;
     now: number;
 }): WorkbookStatus[] {
     const { now } = args;
@@ -254,7 +257,7 @@ export function diffConnections(prev: readonly WorkbookConnectionStatus[], next:
 }
 
 /// The line of the log when a publish finishes
-export function diffPublish(prev: CloudPublishStatus | null, next: CloudPublishStatus | null, now: number): WorkbookStatus[] {
+export function diffPublish(prev: CloudPublishPhase | null, next: CloudPublishPhase | null, now: number): WorkbookStatus[] {
     if (next == null || prev?.phase !== 'publishing' || next.phase === 'publishing') return [];
     return [next.phase === 'published' ? {
         key: `cloud:${now}`, source: WorkbookStatusSource.Cloud, tone: WorkbookStatusTone.Success,
