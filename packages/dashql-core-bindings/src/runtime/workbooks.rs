@@ -110,7 +110,8 @@ pub(crate) struct WorkbookEntry {
     pub id: String,
     /// The workbook, shared with its runs
     pub workbook: Rc<RefCell<Workbook>>,
-    /// The metadata of the workbook file that the workbook doesn't keep: its origin and the whole link to a cloud
+    /// The metadata of the workbook file, e.g. the file that it was created from. Whether the workbook is ephemeral and
+    /// its link to a cloud are those of the workbook.
     pub metadata: Value,
 }
 
@@ -589,21 +590,10 @@ impl Workbooks {
         Ok(write)
     }
 
-    /// The metadata of a workbook
-    fn metadata(&self, workbook_id: &str) -> Value {
-        self.entries
-            .borrow()
-            .iter()
-            .find(|entry| entry.id == workbook_id)
-            .map(|entry| entry.metadata.clone())
-            .unwrap_or(Value::Null)
-    }
-
     /// Schedule the writes of the effects of an action, in order. Nothing is written without storage.
     pub fn write_effects(&self, workbook_id: &str, effects: Vec<WorkbookEffect>) {
         results::follow_effects(&self.platform, workbook_id, &effects);
-        let metadata = self.metadata(workbook_id);
-        self.persistence.workbook_effects(workbook_id, effects, metadata.get("cloud"));
+        self.persistence.workbook_effects(workbook_id, effects);
     }
 
     /// Create a workbook without scripts on a connection and write it, returns its id
@@ -724,43 +714,6 @@ impl Workbooks {
         self.platform.changed(Slice::WorkbookList, true);
     }
 
-    /// Link a workbook to a published workbook, the whole link goes into the workbook file, none removes it. A failed
-    /// link leaves the workbook and its metadata as they were.
-    pub fn set_cloud_link(&self, workbook_id: &str, link: Option<Value>) -> Result<bool> {
-        let ids = match &link {
-            Some(link) => Some(
-                WorkbookCloudLink::origin(link)
-                    .ok_or_else(|| Error::invalid_argument("the link to a cloud misses its ids"))?,
-            ),
-            None => None,
-        };
-        let workbook = self
-            .get(workbook_id)
-            .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let outcome = workbook
-            .try_borrow_mut()
-            .map_err(|_| Error::invalid_argument("the workbook is busy"))?
-            .apply(WorkbookAction::SetOrigin { origin: ids })?;
-        // The metadata changes with the workbook, before its effects write the link into the workbook file
-        {
-            let mut entries = self.entries.borrow_mut();
-            let entry = entries.iter_mut().find(|entry| entry.id == workbook_id);
-            let Some(entry) = entry else {
-                // The link of the workbook changed
-                drop(entries);
-                self.platform.changed(Slice::Workbook(workbook_id), true);
-                return Err(Error::invalid_argument(format!("no workbook registered with id {workbook_id}")));
-            };
-            if let Value::Object(metadata) = &mut entry.metadata {
-                match link {
-                    Some(link) => metadata.insert("cloud".into(), link),
-                    None => metadata.remove("cloud"),
-                };
-            }
-        }
-        Ok(self.settle(workbook_id, &workbook, outcome, Changed::Workbook))
-    }
-
     /// The scripts that storage holds, with the connections of the runtime
     pub fn stored_scripts(&self, scripts: Vec<StoredScriptRef>) -> Result<Vec<StoredScript>> {
         scripts
@@ -864,8 +817,9 @@ pub(crate) fn workbook_view(entry: &WorkbookEntry, workbook: &Workbook) -> Workb
     if workbook.ephemeral() {
         metadata.insert("ephemeral".into(), Value::Bool(true));
     }
-    if workbook.origin().is_none() {
-        metadata.remove("cloud");
+    metadata.remove("cloud");
+    if let Some(origin) = workbook.origin() {
+        metadata.insert("cloud".into(), origin.link.clone());
     }
     let scripts = workbook.scripts();
     WorkbookView {

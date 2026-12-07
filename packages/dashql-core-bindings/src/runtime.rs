@@ -84,7 +84,8 @@ use storage::restore_view::{RestoreOutcome, RestoreProgress as RestoreProgressVi
 use storage::view::{StorageHoldReason, StorageKeyStatistics, StorageWriteStatistics};
 use storage::{error_value, JsStorage, StorageCommand, StorageState, StorageView};
 use workbooks::view::{
-    EditorEventOutcome, WorkbookDerivedView, WorkbookListView, WorkbookScriptKeys, WorkbookScriptView, WorkbookView,
+    EditorEventOutcome, WorkbookCloudLink, WorkbookDerivedView, WorkbookListView, WorkbookScriptKeys,
+    WorkbookScriptView, WorkbookView,
 };
 use workbooks::{Applied, NewWorkbook, Workbooks};
 
@@ -691,10 +692,13 @@ impl Runtime {
                 self.runs.describe_attachments();
                 return outcome;
             }
-
             W::SetCloudLink { link } => {
                 let link = link.map(|link| link.0).filter(|link| !link.is_null());
-                return self.workbook_outcome(workbooks.set_cloud_link(&workbook_id, link));
+                let origin = link.as_ref().and_then(WorkbookCloudLink::origin);
+                if link.is_some() && origin.is_none() {
+                    return DispatchOutcome::failed("the link to a cloud misses its ids".to_string());
+                }
+                A::SetOrigin { origin }
             }
         };
         match workbooks.apply(&workbook_id, action) {

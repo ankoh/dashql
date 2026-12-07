@@ -249,9 +249,8 @@ impl Persistence {
         self.write_durable(task)
     }
 
-    /// Schedule the writes of the effects of an action of a workbook, in order. `cloud` is the whole link to a cloud
-    /// that the metadata of the workbook keeps, the workbook file holds it while the workbook has an origin.
-    pub fn workbook_effects(&self, workbook_id: &str, effects: Vec<WorkbookEffect>, cloud: Option<&Value>) {
+    /// Schedule the writes of the effects of an action of a workbook, in order
+    pub fn workbook_effects(&self, workbook_id: &str, effects: Vec<WorkbookEffect>) {
         // Memory keeps the files of the attachments, the rest is the state of the workbook
         if let Some(memory) = self.memory() {
             for effect in effects {
@@ -297,13 +296,13 @@ impl Persistence {
                         .collect(),
                 },
                 WorkbookEffect::WriteProperties { name, default_view, ephemeral, origin } => {
-                    let link = cloud.and_then(StoredCloudLink::from_json);
                     WriteTask::WriteWorkbookProperties {
                         workbook_id: workbook_id.to_string(),
                         name,
                         default_view,
                         ephemeral,
-                        cloud: origin.and(link),
+                        // The origin of the workbook is its link to a cloud
+                        cloud: origin.and_then(|origin| StoredCloudLink::from_json(&origin.link)),
                     }
                 }
                 WorkbookEffect::PatchConnection { connection_id, params, replaces } => {
