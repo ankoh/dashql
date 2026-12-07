@@ -8,4 +8,3 @@ export * from './runtime.js';
 export * from './flatbuffer_view.js';
 export * from './dataflow.js';
 export * from './batch.js';
-export * from './comment_tags.js';

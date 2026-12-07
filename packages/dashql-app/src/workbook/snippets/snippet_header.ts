@@ -20,11 +20,12 @@ export interface SnippetFile {
 }
 
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 /// The comments of a snippet file
 interface SnippetComments {
-    /// The comment tag blocks, a snippet has none
-    tags: dashql.CommentTag[];
+    /// The name of the first comment tag, a snippet has none
+    tag: string | null;
     /// The ordinary comment blocks that don't lead the file, a snippet has none
     inner: number;
     /// The number of statements
@@ -44,12 +45,17 @@ function readComments(core: dashql.DashQL, text: string, bytes: Uint8Array): Sni
         const statements = reader.statementsLength();
         const bodyBegin = statements > 0 ? reader.statements(0)!.statementSpan()!.offset() : bytes.length;
         const block = new dashql.buffers.parser.CommentBlock();
+        let tag: string | null = null;
         let inner = 0;
         for (let i = 0; i < reader.commentBlocksLength(); ++i) {
             reader.commentBlocks(i, block);
             if (block.blockType() === dashql.buffers.parser.CommentBlockType.COMMENT && block.textSpan()!.offset() >= bodyBegin) ++inner;
+            if (block.blockType() === dashql.buffers.parser.CommentBlockType.DASHQL_TAG && tag == null) {
+                const span = block.tagSpan()!;
+                tag = decoder.decode(bytes.subarray(span.offset(), span.offset() + span.length()));
+            }
         }
-        return { tags: dashql.readCommentTags(reader, bytes), inner, statements };
+        return { tag, inner, statements };
     } finally {
         script.destroy();
         catalog.destroy();
@@ -69,13 +75,13 @@ export function parseSnippetFile(core: dashql.DashQL, path: string, raw: string)
     }
 
     const bytes = encoder.encode(raw);
-    const { tags, inner, statements } = readComments(core, raw, bytes);
+    const { tag, inner, statements } = readComments(core, raw, bytes);
     // The formatter of the preview moves comments within a statement, explanations belong into the description
     if (inner > 0) {
         throw new Error(`snippet ${path} has comments after its description, move them into the description`);
     }
-    if (tags.length > 0) {
-        throw new Error(`snippet ${path} has a @${tags[0].name} tag, snippets only have a description`);
+    if (tag != null) {
+        throw new Error(`snippet ${path} has a @${tag} tag, snippets only have a description`);
     }
     // The description stays in the applied text, a snippet needs statements besides it
     if (statements === 0) {

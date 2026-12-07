@@ -436,9 +436,8 @@ select 3;
 The parser does not interpret the content. Every tag is a `DASHQL_TAG` block with its tag name
 (`tag_span`) and its content lines (`comment_lines`). Text after the tag on the same line is the first
 content line. The blocks of one block comment share the comment and cover it without gaps
-(`text_span`). Readers pick blocks by name and parse the content themselves, e.g. `readCommentTags` in
-`packages/dashql/src/core/comment_tags.ts` and the analyzer, which reads `@vis`, `@board`, `@flow`, `@param` and `@manual`. A
-statement points to the blocks of its description comments
+(`text_span`). Readers pick blocks by name and parse the content themselves, e.g. the analyzer, which reads `@vis`,
+`@board`, `@flow`, `@param` and `@manual`. A statement points to the blocks of its description comments
 (`description_blocks_begin` / `description_blocks_count`). Only structural problems are warnings
 (`MALFORMED_COMMENT_TAG`): an `@end` without an opening tag. The formatter prints tagged comments as one
 Javadoc-style comment (see `vis_comments.md`).
