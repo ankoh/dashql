@@ -67,6 +67,18 @@ export function revealEditorOffset(view: EditorView, offset: number): void {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
 
+/// A symbol of the atlas as an element of the editor
+export function symbolElement(symbol: string, size: number): SVGSVGElement {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('width', `${size}px`);
+    svg.setAttribute('height', `${size}px`);
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttributeNS(XLINK_NS, 'xlink:href', `${icons}#${symbol}`);
+    svg.appendChild(use);
+    return svg;
+}
+
 /// The message of a diagnostic at the end of its line
 class DiagnosticMessageWidget extends WidgetType {
     constructor(readonly diagnostic: LineDiagnostic) {
@@ -86,15 +98,9 @@ class DiagnosticMessageWidget extends WidgetType {
         dom.dataset.severity = severity;
         dom.title = more > 0 ? `${message} (${more} more on this line)` : message;
 
-        const svg = document.createElementNS(SVG_NS, 'svg');
-        svg.setAttribute('class', 'dashql-inline-diagnostic-icon');
-        svg.setAttribute('width', '12px');
-        svg.setAttribute('height', '12px');
-        svg.setAttribute('aria-hidden', 'true');
-        const use = document.createElementNS(SVG_NS, 'use');
-        use.setAttributeNS(XLINK_NS, 'xlink:href', `${icons}#${severity === 'error' ? 'x_circle_16' : 'alert_16'}`);
-        svg.appendChild(use);
-        dom.appendChild(svg);
+        const icon = symbolElement(severity === 'error' ? 'x_circle_16' : 'alert_16', 12);
+        icon.setAttribute('class', 'dashql-inline-diagnostic-icon');
+        dom.appendChild(icon);
 
         const text = document.createElement('span');
         text.className = 'dashql-inline-diagnostic-message';
