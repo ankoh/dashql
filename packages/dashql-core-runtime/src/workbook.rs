@@ -16,6 +16,7 @@ use dashql_buffers::editor::{
 };
 use dashql_buffers::execution::{CompiledVisualizationT, ExecutionGraphT, ScriptCompilationStatementKind};
 use dashql_buffers::formatting::{FormattingConfigT, FormattingDialect, FormattingMode};
+use dashql_buffers::status::StatusCode;
 use dashql_core::analyzer::AnalyzedScript;
 use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer, CatalogVersion, EntryIdSource};
 use dashql_core::error::{Error, Result};
@@ -699,7 +700,8 @@ pub enum WorkbookAction {
     /// Set the Vega-Lite spec of the chart of a script, its `@vis vegalite` tag. Every edit restages the diff against
     /// the text before the first edit, the script shows the whole edit of the chart as one diff.
     SetScriptVisSpec { key: ScriptKey, spec: String },
-    /// Set the value of an input in the scripts that use it, their `@param :name = <literal>` tags
+    /// Set the value of an input in the scripts that use it, their `@param :name = <literal>` tags. All of them change or
+    /// none: a script that can't hold the value refuses it, only a script that doesn't parse is left out.
     SetWorkbookInput { name: String, literal: String, keys: Vec<ScriptKey> },
     /// Apply an event of the editor of a script, e.g. a typed character or a moved cursor. The event names the text
     /// version that the editor shows, an event of an editor that missed a change of the text is stale. An edit of the
@@ -2007,9 +2009,15 @@ impl Workbook {
                 continue;
             }
             let from_text = script.text();
-            // A script that doesn't parse keeps its tags
-            let Ok(text) = script.session.borrow_mut().script_mut().rewrite_param_tag(name, literal, true) else {
-                continue;
+            let text = match script.session.borrow_mut().script_mut().rewrite_param_tag(name, literal, true) {
+                Ok(text) => text,
+                // A script that doesn't parse keeps its tags
+                Err(error) if error.status == Some(StatusCode::SCRIPT_NOT_PARSED) => continue,
+                // E.g. a line comment whose text a block comment can't hold
+                Err(error) => {
+                    let file = script.file_name();
+                    return Err(Error::invalid_argument(format!("{file} can't hold the value: {}", error.what())));
+                }
             };
             if text != from_text {
                 let changes = vec![text_change(&from_text, &text, unit)];

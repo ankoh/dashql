@@ -438,6 +438,27 @@ fn writes_the_value_of_an_input_into_the_scripts_that_use_it() {
 }
 
 #[test]
+fn refuses_the_value_of_an_input_that_a_script_cannot_hold() {
+    let (mut workbook, _) = workbook(&[("a.sql", ""), ("b.sql", ""), ("c.sql", "")]);
+    let (a, b, c) = (key(&workbook, "a.sql"), key(&workbook, "b.sql"), key(&workbook, "c.sql"));
+    set_text(&mut workbook, a, "/** @param :path = 'x' */\nselect :path", false);
+    // The rewrite turns the line comment into a block comment, which can't hold the other input
+    let line_comment = "-- @param :glob = '/*.x'\n-- @param :path = 'x'\nselect :path, :glob";
+    set_text(&mut workbook, b, line_comment, false);
+    set_text(&mut workbook, c, "selec :path", false);
+    let input =
+        |keys: Vec<ScriptKey>| WorkbookAction::SetWorkbookInput { name: "path".into(), literal: "'y'".into(), keys };
+    let error = workbook.apply(input(vec![a, b, c])).unwrap_err();
+    assert_eq!(error.message, "b.sql can't hold the value: a comment tag cannot contain /* or */");
+    assert_eq!(text(&workbook, a), "/** @param :path = 'x' */\nselect :path");
+    assert_eq!(text(&workbook, b), line_comment);
+    // A script that doesn't parse is left out
+    workbook.apply(input(vec![a, c])).unwrap();
+    assert_eq!(text(&workbook, a), "/** @param :path = 'y' */\nselect :path");
+    assert_eq!(text(&workbook, c), "selec :path");
+}
+
+#[test]
 fn describes_a_text_change_by_its_common_prefix_and_suffix() {
     let utf16 = EditorOffsetUnit::UTF16_CODE_UNITS;
     let change = |from: u64, to: u64, insert: &str| TextChange { from, to, insert: insert.into() };
