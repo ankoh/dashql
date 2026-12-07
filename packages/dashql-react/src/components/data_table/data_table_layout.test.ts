@@ -22,7 +22,7 @@ function createTableState() {
         ordinal('a'),
         ordinal('b'),
     ];
-    return { columnGroups, schema: table.schema };
+    return { columnGroups, dataTableFields: [], schema: table.schema };
 }
 
 function columnWidths(layout: DataTableLayout): number[] {
@@ -42,7 +42,7 @@ function createTableStateWithTwoKinds() {
         { type: ORDINAL_COLUMN, value: valueColumn('a', 'Int32', { inputFieldNullable: false, binFieldName: 'a_bin', binCount: 2 }) },
         { type: STRING_COLUMN, value: valueColumn('s', 'Utf8', { inputFieldNullable: false, valueIdFieldName: 's_id' }) },
     ];
-    return { state: { columnGroups, schema: table.schema }, table };
+    return { state: { columnGroups, dataTableFields: [], schema: table.schema }, table };
 }
 
 describe('computeTableLayout', () => {

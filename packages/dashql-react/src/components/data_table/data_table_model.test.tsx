@@ -35,6 +35,23 @@ function nameTable() {
     return fakeComputationModel(computation, new Map([[1, table]]));
 }
 
+/// A computation of the table 1 that names two columns alike, e.g. `SELECT id, id`, before its import finished: the
+/// computation has the unique names of the import already, the table is the result with its own names
+function repeatedNameTable() {
+    const ids = [Int32Array.from([7, 8]), Int32Array.from([70, 80])].map(values => vectorFromArray(values));
+    const schema = new arrow.Schema(ids.map(column => new arrow.Field('id', column.type, false)));
+    const children = ids.map(column => column.data[0]);
+    const data = arrow.makeData({ type: new arrow.Struct(schema.fields), length: 2, nullCount: 0, children });
+    const table = new arrow.Table(schema, [new arrow.RecordBatch(schema, data)]);
+    const dataTableFields = ['id', 'id_1'];
+    const columnGroups = dataTableFields.map((name): ComputationColumnGroup => (
+        { type: ORDINAL_COLUMN, value: valueColumn(name, 'Int32', { inputFieldNullable: false }) }
+    ));
+    const computation = mockTableComputation(columnGroups, { dataTableRows: 2, dataTableFields, dataFrame: null, rowNumberColumnName: null });
+    // The rows are read once the import finished
+    return fakeComputationModel(computation, new Map([[1, table]]), { readRows: vi.fn(() => new Promise<never>(() => {})) });
+}
+
 /// A computation of the table 1 with 10000 numbered rows of an ordinal column `id`
 function largeTable() {
     const rows = 10_000;
@@ -72,6 +89,13 @@ describe('DataTable', () => {
             for (const value of ['id', 'name', 'alpha', 'beta', 'gamma', '9']) {
                 expect(text).toContain(value);
             }
+        });
+    });
+
+    it('shows the columns of a result that names two alike while it is imported', async () => {
+        await render(<DataTable model={repeatedNameTable()} columnHeader={TableColumnHeader.WithColumnPlots} fillHeight />);
+        await waitForRender(() => {
+            expect(root.container.querySelectorAll('button[aria-label^="Sort id"]')).toHaveLength(2);
         });
     });
 

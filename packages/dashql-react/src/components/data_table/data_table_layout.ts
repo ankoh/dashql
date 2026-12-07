@@ -34,20 +34,23 @@ function computeColumnCount(columnGroups: ComputationColumnGroup[], visibleColum
     return columnCount;
 }
 
-/// What the layout of a table reads: its column groups and the schema of the table
+/// What the layout of a table reads: its column groups, the names of its fields and the schema of the table
 export interface DataTableLayoutInput {
     columnGroups: ComputationColumnGroup[];
+    /// The unique names of the fields of the result in order, the column groups name their fields by them
+    dataTableFields: readonly string[];
     schema: arrow.Schema;
 }
 
 /// The layout of the columns of a table. A column is as wide as its name, between the minimum and the maximum width,
 /// the values don't widen it.
 export function computeTableLayout(state: DataTableLayoutInput, headerRowCount: number, containerWidth: number = 0, visibleColumnGroups?: ReadonlySet<number> | null, resizedColumnWidths?: ReadonlyMap<string, number> | null): DataTableLayout {
-    // Index table fields by name
+    // Index the table fields by their names in the computation. Until the result is imported, the table has the names of
+    // the result, which can repeat. The row numbers follow the fields of the result under their own name.
     const tableSchema = state.schema;
     const fieldIndexByName = new Map<string, number>();
     for (let i = 0; i < tableSchema.fields.length; ++i) {
-        fieldIndexByName.set(tableSchema.fields[i].name, i);
+        fieldIndexByName.set(state.dataTableFields[i] ?? tableSchema.fields[i].name, i);
     }
 
     // Allocate column offsets

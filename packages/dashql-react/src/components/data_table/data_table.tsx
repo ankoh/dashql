@@ -154,7 +154,7 @@ function DataTableGrid(props: Props & { dataTable: arrow.Table; matchingRows: Co
     const dataTable = props.dataTable;
     const matchingRows = props.matchingRows;
     // The summaries of the columns that the plots draw, they keep their objects while their tables are the same
-    const { tableAggregation, columnAggregates, filteredColumnAggregates, columnGroups } = computationState;
+    const { tableAggregation, columnAggregates, filteredColumnAggregates, columnGroups, dataTableFields } = computationState;
     const dataTableHandle = computationState.dataTable;
     const summaries = React.useMemo(
         () => resolveSummaries(
@@ -210,8 +210,8 @@ function DataTableGrid(props: Props & { dataTable: arrow.Table; matchingRows: Co
     // The widths of the columns follow their names in the schema, the rows are formatted by the formatter of a window
     const schema = dataTable.schema;
     const gridLayout = React.useMemo<DataTableLayout>(
-        () => computeTableLayout({ columnGroups, schema }, headerRowCount, gridContainerWidth, visibleColumnGroups, resizedColumnWidths),
-        [columnGroups, schema, gridContainerWidth, headerRowCount, visibleColumnGroups, resizedColumnWidths],
+        () => computeTableLayout({ columnGroups, dataTableFields, schema }, headerRowCount, gridContainerWidth, visibleColumnGroups, resizedColumnWidths),
+        [columnGroups, dataTableFields, schema, gridContainerWidth, headerRowCount, visibleColumnGroups, resizedColumnWidths],
     );
 
     // Compute helper to resolve column widths
