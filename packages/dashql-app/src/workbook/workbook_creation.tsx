@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { OPEN_EPHEMERAL_WORKBOOK, useRouterNavigate } from '../app/router.js';
+import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
+import { OPEN_EPHEMERAL_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/router.js';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { findEmbeddedConnection, newWorkbookConnection } from '../connections/embedded_connection.js';
 import { getHyperLinkTabState } from '../connections/hyper/hyper_link.js';
@@ -68,4 +69,21 @@ export function useOpenGreeter(): () => void {
         setMode(WorkbookViewMode.Feed);
         navigate({ type: OPEN_EPHEMERAL_WORKBOOK, value: workbook.workbookId });
     }, [ensureEphemeralWorkbook, navigate, setMode]);
+}
+
+/// Open the greeter when the user goes back or forward in the history to a workbook that is gone, e.g. a deleted one or a
+/// preview that was discarded. Only a move in the history counts that arrives once the app `opened` its first workbook:
+/// the start of the app, an import and a cloud link navigate to their workbook themselves, and a workbook that is deleted
+/// while it is shown is left by the command that deletes it.
+export function useGreeterOfGoneWorkbook(opened: boolean): void {
+    const runtime = useOptionalRuntime();
+    const location = useLocation();
+    const navigationType = useNavigationType();
+    const { workbookId } = useRouteContext();
+    const openGreeter = useOpenGreeter();
+    const arrive = React.useEffectEvent(() => {
+        if (!opened || navigationType !== NavigationType.Pop || runtime == null) return;
+        if (workbookId == null || runtime.store.get('workbook', workbookId) == null) openGreeter();
+    });
+    React.useEffect(() => arrive(), [location]);
 }

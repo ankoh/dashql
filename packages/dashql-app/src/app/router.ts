@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useLocation, useNavigate } from "react-router-dom";
 import { VariantKind } from "@akohn/dashql/platform/utils/variant";
-import { useOptionalRuntime } from "@akohn/dashql-react/hooks";
+import { useOptionalRuntime, useWorkbook } from "@akohn/dashql-react/hooks";
 import { cloudPreviewPath, isCloudPath } from "../cloud/cloud_preview_path.js";
 
 /// The workbook of a route. The setup of the app is not part of it, the app loader holds it.
@@ -167,10 +167,12 @@ export function useRouterNavigate() {
             case OPEN_EPHEMERAL_WORKBOOK:
                 // The greeter stays at the root until a script promotes the workbook. The startup replaces its entry,
                 // also of the path of a published workbook that the cloud setup opens: going back to it would find a
-                // path without a route context and show the loading page.
+                // path without a route context and show the loading page. The greeter also replaces the entry of a
+                // workbook that is gone, going back to it would only open the greeter again.
                 // The workbook is not opening, the loader would open the path of the workbook.
                 navigate("/", {
-                    replace: location.pathname === "/" || isCloudPath(location.pathname),
+                    replace: location.pathname === "/" || isCloudPath(location.pathname)
+                        || (runtime != null && context.workbookId != null && runtime.store.get('workbook', context.workbookId) == null),
                     state: {
                         workbookId: route.value,
                         openingWorkbook: false,
@@ -194,13 +196,12 @@ export function useRouterNavigate() {
 }
 
 /// Select the workbook that is opening, once the app shows it, see `openingWorkbook` of the route context. The app
-/// loader does it.
+/// loader does it. An entry of the history may name a workbook that is gone, it selects nothing.
 export function useSelectOpeningWorkbook(): void {
     const navigate = useRouterNavigate();
     const context = useRouteContext();
+    const openingWorkbookId = useWorkbook(context.openingWorkbook ? context.workbookId : null)?.workbookId ?? null;
     React.useEffect(() => {
-        if (context.openingWorkbook && context.workbookId != null) {
-            navigate({ type: SELECT_WORKBOOK, value: context.workbookId });
-        }
-    }, [navigate, context.workbookId, context.openingWorkbook]);
+        if (openingWorkbookId != null) navigate({ type: SELECT_WORKBOOK, value: openingWorkbookId });
+    }, [navigate, openingWorkbookId]);
 }

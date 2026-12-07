@@ -151,7 +151,20 @@ async function testAppGreeter(page, navigate) {
     // Opening the app at the root greets as well, with workbooks in the list
     await navigate('/');
     await expectGreeter();
-    await page.getByTestId('workbook-row-menu').waitFor();
+    const menu = page.getByTestId('workbook-row-menu');
+    await menu.waitFor();
+    // So does going back to a workbook that was deleted
+    await page.locator('li').filter({ has: menu }).locator('button').first().click();
+    await scriptEditor(page, 'select 42 as answer').waitFor();
+    await page.getByTestId('create-workbook').click();
+    await expectGreeter();
+    page.once('dialog', dialog => void dialog.accept());
+    await menu.click();
+    await page.locator('[data-testid="workbook-menu-item"][data-action="delete"]').click();
+    await menu.waitFor({ state: 'detached' });
+    await page.goBack();
+    await page.waitForURL(url => url.pathname === '/');
+    await expectGreeter();
 }
 
 /// The views of a workbook on the real providers: the dashboard, the dataflow canvas and its editor dialog.

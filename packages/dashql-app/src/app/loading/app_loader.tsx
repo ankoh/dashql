@@ -12,6 +12,7 @@ import { AppSetupConfirmationProvider } from './app_setup_confirmation.js';
 import { useSharedWorkbookImport } from './shared_workbook_import.js';
 import { cloudLinkParameter, useCloudSetupGate } from './cloud_setup_gate.js';
 import { useHyperLinks } from '../hyper_links.js';
+import { useGreeterOfGoneWorkbook } from '../../workbook/workbook_creation.js';
 import { recordAppSetup } from '../../telemetry/app_telemetry.js';
 
 export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsWithChildren) => {
@@ -53,6 +54,7 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     const confirmFinishedSetup = React.useCallback(() => setConfirmed(true), []);
 
     useSelectOpeningWorkbook();
+    useGreeterOfGoneWorkbook(opened);
 
     if (sharedWorkbookCard != null) {
         return sharedWorkbookCard;

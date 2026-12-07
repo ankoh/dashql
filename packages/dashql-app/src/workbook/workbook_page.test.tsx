@@ -3,7 +3,7 @@ import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes, useLocation, type InitialEntry, type Location } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, type InitialEntry, type Location } from 'react-router-dom';
 import * as core from '@akohn/dashql';
 
 import type { Runtime } from '@akohn/dashql/runtime';
@@ -15,6 +15,7 @@ import { TestRuntime } from '../tests/test_runtime.js';
 import { addTestConnection } from '../tests/test_connections.js';
 import { WorkbookViewMode, WorkbookViewModeProvider, useWorkbookViewMode, type WorkbookViewModeContextValue } from './workbook_view_mode.js';
 import { WorkbookPage } from './workbook_page.js';
+import { useGreeterOfGoneWorkbook } from './workbook_creation.js';
 import { OPEN_IMPORTED_WORKBOOK, OPEN_LINK_WORKBOOK, SELECT_WORKBOOK, useRouterNavigate, useSelectOpeningWorkbook, workbookPath } from '../app/router.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -38,6 +39,7 @@ describe('WorkbookPage view transitions', () => {
     let location: Location;
     let viewMode: WorkbookViewModeContextValue;
     let navigate: ReturnType<typeof useRouterNavigate>;
+    let go: (delta: number) => void;
     let feedMounts: number;
     let feedUnmounts: number;
     let transitions: number;
@@ -50,6 +52,7 @@ describe('WorkbookPage view transitions', () => {
         const renderedLocation = useLocation();
         const renderedViewMode = useWorkbookViewMode();
         const renderedNavigate = useRouterNavigate();
+        const renderedGo = useNavigate();
         const [renderedTransitions, setRenderedTransitions] = React.useState(0);
         // The setter of a state stays the same
         setTransitions = setRenderedTransitions;
@@ -58,6 +61,7 @@ describe('WorkbookPage view transitions', () => {
             location = renderedLocation;
             viewMode = renderedViewMode;
             navigate = renderedNavigate;
+            go = delta => void renderedGo(delta);
             transitions = renderedTransitions;
         });
         return null;
@@ -273,5 +277,92 @@ describe('WorkbookPage view transitions', () => {
         // The default view of the workbook would show in a navigation of an effect
         await settle();
         expect(viewMode.mode).toBe(WorkbookViewMode.Shell);
+    });
+
+    describe('of a workbook that is gone', () => {
+        const GREETER = '00000000-0000-4000-8000-000000000303';
+        const GREETER_SHOWN = { pathname: '/', workbookId: GREETER };
+        let setOpened: (opened: boolean) => void;
+
+        /// The app loader around the page, the app opened its first workbook or still starts
+        function Loader(props: React.PropsWithChildren<{ opened: boolean }>) {
+            const [opened, setOpenedState] = React.useState(props.opened);
+            setOpened = setOpenedState;
+            useSelectOpeningWorkbook();
+            useGreeterOfGoneWorkbook(opened);
+            return props.children;
+        }
+
+        const shown = () => ({ pathname: location.pathname, workbookId: (location.state as { workbookId?: string } | null)?.workbookId });
+
+        async function seedWithGreeter(workbookIds: string[]) {
+            await act(async () => {
+                await addTestConnection(runtime, { connectionId: 'embedded', params: { hyper: { protocol: 'WASM' } } as ConnectionParams });
+            });
+            await seed([{ workbookId: GREETER, ephemeral: true }, ...workbookIds.map(workbookId => ({ workbookId }))]);
+        }
+
+        it('opens the greeter in its place when the history goes back to it', async () => {
+            render(greeter(GREETER), <Loader opened>{page}</Loader>);
+            await seedWithGreeter([WORKBOOK, NEXT]);
+            // An import opens its workbook in two steps, both stay in the history
+            act(() => navigate({ type: OPEN_IMPORTED_WORKBOOK, value: WORKBOOK }));
+            await waitForRender(() => expect(location.state).toMatchObject({ workbookId: WORKBOOK, openingWorkbook: false }));
+            act(() => navigate({ type: SELECT_WORKBOOK, value: NEXT }));
+            await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT)));
+            // A workbook that is still there shows again
+            act(() => go(-1));
+            await waitForRender(() => expect(location.pathname).toBe(workbookPath(WORKBOOK)));
+            await settle();
+            expect(location.pathname).toBe(workbookPath(WORKBOOK));
+            act(() => go(1));
+            await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT)));
+
+            await act(async () => { await runtime.removeWorkbook(WORKBOOK); });
+            for (let entry = 0; entry < 2; ++entry) {
+                const before = location.key;
+                act(() => go(-1));
+                await waitForRender(() => {
+                    expect(location.key).not.toBe(before);
+                    expect(shown()).toEqual(GREETER_SHOWN);
+                });
+                await settle();
+                expect(shown()).toEqual(GREETER_SHOWN);
+                expect(feed()).not.toBeNull();
+            }
+            // The greeter replaced both entries, the next workbook is still two steps ahead
+            act(() => go(2));
+            await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT)));
+        });
+
+        it('keeps the path while the app starts and opens its first workbook', async () => {
+            render(workbookPath(WORKBOOK), <Loader opened={false}>{page}</Loader>);
+            await seedWithGreeter([NEXT]);
+            await settle();
+            expect(location.pathname).toBe(workbookPath(WORKBOOK));
+            // The app opened, the navigation to the workbook of the start or of an import is on its way
+            act(() => setOpened(true));
+            await settle();
+            expect(location.pathname).toBe(workbookPath(WORKBOOK));
+            act(() => navigate({ type: OPEN_IMPORTED_WORKBOOK, value: NEXT }));
+            await waitForRender(() => expect(location.state).toMatchObject({ workbookId: NEXT, openingWorkbook: false }));
+            await settle();
+            expect(location.pathname).toBe(workbookPath(NEXT));
+        });
+
+        it('waits for a workbook that the app navigates to before it is there', async () => {
+            render(greeter(GREETER), <Loader opened>{page}</Loader>);
+            await seedWithGreeter([]);
+            act(() => navigate({ type: OPEN_IMPORTED_WORKBOOK, value: WORKBOOK }));
+            await waitForRender(() => expect(location.pathname).toBe(workbookPath(WORKBOOK)));
+            await settle();
+            expect(location.pathname).toBe(workbookPath(WORKBOOK));
+            act(() => {
+                runtime.createWorkbook('database', 'Workbook', false, undefined, WORKBOOK);
+                runtime.flush();
+            });
+            await waitForRender(() => expect(location.state).toMatchObject({ workbookId: WORKBOOK, openingWorkbook: false }));
+            expect(feed()).not.toBeNull();
+        });
     });
 });
