@@ -26,7 +26,6 @@ const SEVEN = queryModelOf({ queryId: 7 } as never);
 const dependencies = {
     QueryResultPanel: (props: { onShowTable?: () => void }) => <div data-testid="output" onClick={props.onShowTable}>output</div>,
     VisualizationDispatch: () => <div data-testid="visualization">visualization</div>,
-    ScriptEditor: () => <div data-testid="content">content</div>,
 } as unknown as DashboardCardDependencies;
 
 const script = {
@@ -221,7 +220,6 @@ describe('DashboardCard', () => {
         act(() => container.querySelector<HTMLButtonElement>('[data-testid="dashboard-card-edit"]')!.click());
         expect(onOpenEditor).toHaveBeenCalledWith(1);
         expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull();
-        expect(container.querySelector('[data-testid="content"]')).toBeNull();
 
         act(() => container.querySelector<HTMLButtonElement>('[data-testid="dashboard-card-renderer-collapsed"]')!.click());
         expect(onRemoveVisualization).toHaveBeenCalledWith(1);
@@ -412,7 +410,6 @@ describe('DashboardCard', () => {
         ));
 
         expect(container.querySelector('[data-testid="output"]')).not.toBeNull();
-        expect(container.querySelector('[data-testid="content"]')).toBeNull();
         act(() => container.querySelector<HTMLElement>('[data-testid="output"]')!.click());
         expect(onOpenTable).toHaveBeenCalledWith(1);
     });

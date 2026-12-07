@@ -6,7 +6,6 @@ import { QueryResultPanel } from '../../results/query_result_header.js';
 import { VisualizationDispatch } from '../../results/visualization_dispatch.js';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import { scriptDisplayName, type ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
-import { ScriptEditor } from '../scripts/script_editor.js';
 import { QueryExecutionStatus, queryIsDone } from '@akohn/dashql/platform/query/query_execution_state';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ButtonGroup } from '@akohn/dashql-react/components/button_group';
@@ -57,13 +56,11 @@ const TrashIcon = SymbolIcon('trash_16');
 export interface DashboardCardDependencies {
     QueryResultPanel: typeof QueryResultPanel;
     VisualizationDispatch: typeof VisualizationDispatch;
-    ScriptEditor: typeof ScriptEditor;
 }
 
 const DEFAULT_DEPENDENCIES: DashboardCardDependencies = {
     QueryResultPanel,
     VisualizationDispatch,
-    ScriptEditor,
 };
 
 export interface DashboardCardProps {

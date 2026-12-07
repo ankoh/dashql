@@ -57,7 +57,6 @@ function useFakeScriptModel(_workbookId: string, scriptKey: number | null | unde
 const cardDependencies = {
     QueryResultPanel: (props: { onShowTable?: () => void }) => <button data-testid="card-table" onClick={props.onShowTable}>table</button>,
     VisualizationDispatch: () => <div data-testid="card-visualization" />,
-    ScriptEditor: () => <div data-testid="card-editor" />,
 } as unknown as DashboardCardDependencies;
 
 interface VisOptions {
