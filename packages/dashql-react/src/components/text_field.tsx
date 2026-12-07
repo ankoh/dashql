@@ -19,6 +19,20 @@ export type TextFieldValidationStatus =
     | VariantKind<typeof VALIDATION_WARNING, string>
     | VariantKind<typeof VALIDATION_ERROR, string>;
 
+/// The status of the input of a field
+function inputStatusOf(validation: TextFieldValidationStatus | undefined): TextInputValidationStatus | undefined {
+    switch (validation?.type) {
+        case VALIDATION_OK:
+            return TextInputValidationStatus.Success;
+        case VALIDATION_WARNING:
+            return TextInputValidationStatus.Warning;
+        case VALIDATION_ERROR:
+            return TextInputValidationStatus.Error;
+        default:
+            return undefined;
+    }
+}
+
 function TextFieldValidation(props: { id: string; validation?: TextFieldValidationStatus }) {
     if (!props.validation) {
         return undefined;
@@ -76,14 +90,7 @@ export function TextField(props: {
     'data-testid'?: string;
 }) {
     const validationId = React.useId();
-    let validationStatus: undefined | TextInputValidationStatus = undefined;
-    if (props.validation?.type === VALIDATION_OK) {
-        validationStatus = TextInputValidationStatus.Success;
-    } else if (props.validation?.type === VALIDATION_WARNING) {
-        validationStatus = TextInputValidationStatus.Warning;
-    } else if (props.validation?.type === VALIDATION_ERROR) {
-        validationStatus = TextInputValidationStatus.Error;
-    }
+    const validationStatus = inputStatusOf(props.validation);
     const hasValidationMessage = props.validation?.type === VALIDATION_WARNING || props.validation?.type === VALIDATION_ERROR;
     return (
         <div className={classNames(styles.text_field, props.className)} style={props.style}>
@@ -136,14 +143,7 @@ export function KeyValueTextField(props: {
     logContext: string;
 }) {
     const validationId = React.useId();
-    let validationStatus: undefined | TextInputValidationStatus = undefined;
-    if (props.validation?.type === VALIDATION_OK) {
-        validationStatus = TextInputValidationStatus.Success;
-    } else if (props.validation?.type === VALIDATION_WARNING) {
-        validationStatus = TextInputValidationStatus.Warning;
-    } else if (props.validation?.type === VALIDATION_ERROR) {
-        validationStatus = TextInputValidationStatus.Error;
-    }
+    const validationStatus = inputStatusOf(props.validation);
     const hasValidationMessage = props.validation?.type === VALIDATION_WARNING || props.validation?.type === VALIDATION_ERROR;
     return (
         <div className={classNames(styles.kv_field, props.className)}>

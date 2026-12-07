@@ -29,8 +29,7 @@
     background-color: var(--color_bg_subtle);
     box-shadow: none;
 }
-.root_disabled > input,
-.root_disabled > textarea {
+.root_disabled > input {
     cursor: not-allowed;
 }
 .root_validation_success {

@@ -9,9 +9,8 @@ export enum TextInputValidationStatus {
     Error = 3,
 }
 
-/// The frame around the field: the border, the visuals and the actions
-interface TextInputFrameProps {
-    className?: string;
+interface TextInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'autoComplete'> {
+    autoComplete?: boolean | string;
     leadingVisual?: React.ElementType;
     /// A button before the text, stays usable while the input is disabled
     leadingAction?: React.ReactElement<React.HTMLProps<HTMLButtonElement>>;
@@ -19,22 +18,21 @@ interface TextInputFrameProps {
     trailingAction?: React.ReactElement<React.HTMLProps<HTMLButtonElement>>;
     block?: boolean;
     validationStatus?: TextInputValidationStatus;
-    disabled?: boolean;
 }
 
-function TextInputFrame(props: TextInputFrameProps & { children: React.ReactNode }): React.ReactElement {
-    const { leadingVisual: LeadingVisual, trailingVisual: TrailingVisual } = props;
+export const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>((props, ref): React.ReactElement => {
+    const { autoComplete, block, className, disabled, leadingVisual: LeadingVisual, leadingAction, trailingAction, trailingVisual: TrailingVisual, validationStatus, ...inputProps } = props;
     return (
-        <span className={classNames(styles.root, props.className, {
-            [styles.root_disabled]: props.disabled,
-            [styles.root_block]: props.block,
-            [styles.root_validation_success]: props.validationStatus == TextInputValidationStatus.Success,
-            [styles.root_validation_warning]: props.validationStatus == TextInputValidationStatus.Warning,
-            [styles.root_validation_error]: props.validationStatus == TextInputValidationStatus.Error,
+        <span className={classNames(styles.root, className, {
+            [styles.root_disabled]: disabled,
+            [styles.root_block]: block,
+            [styles.root_validation_success]: validationStatus == TextInputValidationStatus.Success,
+            [styles.root_validation_warning]: validationStatus == TextInputValidationStatus.Warning,
+            [styles.root_validation_error]: validationStatus == TextInputValidationStatus.Error,
         })}>
-            {props.leadingAction && (
+            {leadingAction && (
                 <span className={styles.leading_action_container}>
-                    {props.leadingAction}
+                    {leadingAction}
                 </span>
             )}
             {LeadingVisual && (
@@ -42,29 +40,6 @@ function TextInputFrame(props: TextInputFrameProps & { children: React.ReactNode
                     <LeadingVisual />
                 </span>
             )}
-            {props.children}
-            {TrailingVisual && (
-                <span className={styles.trailing_visual_container}>
-                    <TrailingVisual />
-                </span>
-            )}
-            {props.trailingAction && (
-                <span className={styles.trailing_action_container}>
-                    {props.trailingAction}
-                </span>
-            )}
-        </span>
-    );
-}
-
-interface TextInputProps extends TextInputFrameProps, Omit<React.InputHTMLAttributes<HTMLInputElement>, 'className' | 'size' | 'autoComplete'> {
-    autoComplete?: boolean | string;
-}
-
-export const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>((props, ref): React.ReactElement => {
-    const { autoComplete, block, className, disabled, leadingVisual, leadingAction, trailingAction, trailingVisual, validationStatus, ...inputProps } = props;
-    return (
-        <TextInputFrame {...{ block, className, disabled, leadingVisual, leadingAction, trailingAction, trailingVisual, validationStatus }}>
             <input
                 {...inputProps}
                 ref={ref}
@@ -74,6 +49,16 @@ export const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>((pro
                 autoCorrect="off"
                 autoCapitalize="off"
             />
-        </TextInputFrame>
+            {TrailingVisual && (
+                <span className={styles.trailing_visual_container}>
+                    <TrailingVisual />
+                </span>
+            )}
+            {trailingAction && (
+                <span className={styles.trailing_action_container}>
+                    {trailingAction}
+                </span>
+            )}
+        </span>
     );
 });
