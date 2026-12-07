@@ -99,8 +99,8 @@ describe('useRouterNavigate', () => {
 
     it('navigates to the path of the version of a preview', async () => {
         // The first location is already the path of the version, the preview route doesn't replace it after the paint
-        const cloud = { storeId: 'store', workbookId: 'published', versionId: 'version' };
-        const preview = { workbookId: 's1', cloud: { preview: true }, workbookMetadata: { cloud } };
+        const cloud = { storeId: 'store', workbookId: 'published', versionId: 'version', preview: true };
+        const preview = { workbookId: 's1', workbookMetadata: { cloud } };
         const runtime = {
             core: { cloudLinkURL: (link: typeof cloud) => `/clouds/${link.storeId}/workbooks/${link.workbookId}/versions/${link.versionId}` },
             store: { get: (_slice: string, workbookId: string) => workbookId === 's1' ? preview : undefined },

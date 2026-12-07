@@ -11,7 +11,7 @@ export function isCloudPath(path: string): boolean {
 
 /// The path of a preview in the app, null for a workbook that is no preview or a preview of an earlier version of DashQL,
 /// whose link names no store
-export function cloudPreviewPath(dql: Pick<core.DashQL, 'cloudLinkURL'>, workbook: Pick<WorkbookScripts, 'cloud' | 'workbookMetadata'>): string | null {
+export function cloudPreviewPath(dql: Pick<core.DashQL, 'cloudLinkURL'>, workbook: Pick<WorkbookScripts, 'workbookMetadata'>): string | null {
     const link = isCloudPreview(workbook) ? workbookCloudLink(workbook) : null;
     if (link?.storeId == null) return null;
     try {

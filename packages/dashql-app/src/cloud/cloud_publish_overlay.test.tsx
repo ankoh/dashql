@@ -63,7 +63,6 @@ function workbook(linked: boolean): WorkbookScripts {
         workbookId: WORKBOOK_ID,
         name: 'Sales',
         workbookMetadata: linked ? { cloud: { workbookId: CLOUD_WORKBOOK, versionId: VERSION, connectionId: 'trial' } } : {},
-        cloud: null,
     } as unknown as WorkbookScripts;
 }
 

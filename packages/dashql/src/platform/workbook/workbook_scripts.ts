@@ -105,8 +105,8 @@ export function workbookCloudLink(state: Pick<WorkbookScripts, 'workbookMetadata
 
 /// Is this a read-only look at a version of a published workbook? It is hidden from the local workbooks, its scripts
 /// can't be changed, and importing it turns it into a workbook of its own. See docs/design/cloud.md.
-export function isCloudPreview(state: Pick<WorkbookScripts, 'cloud'>): boolean {
-    return state.cloud?.preview === true;
+export function isCloudPreview(state: Pick<WorkbookScripts, 'workbookMetadata'>): boolean {
+    return workbookCloudLink(state)?.preview === true;
 }
 
 /// The ids of the connections that the scripts of a workbook run on, in the order the scripts first use them. A

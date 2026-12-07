@@ -8,7 +8,6 @@ export type {
     WorkbookAttachmentView,
     WorkbookBoardPosition,
     WorkbookCardCaption,
-    WorkbookCloudLink,
     WorkbookDataFile,
     WorkbookDerivedView,
     WorkbookExternalChanges,

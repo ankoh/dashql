@@ -33,7 +33,7 @@ use super::results;
 use crate::host::JsPlatform;
 use crate::runtime::storage::restore_view::RestoredInvalidWorkbook;
 use crate::views::JsonValue;
-use view::{WorkbookAttachmentView, WorkbookCloudLink, WorkbookListEntry, WorkbookListView, WorkbookView};
+use view::{WorkbookAttachmentView, WorkbookListEntry, WorkbookListView, WorkbookView};
 
 /// The target of the log messages of the workbooks
 const LOG_TARGET: &str = "workbook_scripts";
@@ -829,7 +829,6 @@ pub(crate) fn workbook_view(entry: &WorkbookEntry, workbook: &Workbook) -> Workb
         workbook_metadata: JsonValue(Value::Object(metadata)),
         ephemeral: workbook.ephemeral(),
         pending_connection_id: workbook.pending_connection().map(|c| c.connection_id.clone()),
-        cloud: workbook.origin().and_then(WorkbookCloudLink::of),
         attachments: workbook
             .attachments()
             .map(|attachments| attachments.iter().map(WorkbookAttachmentView::from).collect()),

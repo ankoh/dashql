@@ -33,7 +33,6 @@ function workbook(workbookId: string, cloud?: { workbookId: string; versionId: s
     return {
         workbookId,
         workbookMetadata: cloud == null ? {} : { cloud },
-        cloud: cloud == null ? null : { workbookId: cloud.workbookId, versionId: cloud.versionId, preview: cloud.preview === true },
     } as unknown as WorkbookScripts;
 }
 

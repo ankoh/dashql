@@ -23,7 +23,7 @@ const PATH = `/clouds/${STORE_ID}/workbooks/${CLOUD_WORKBOOK}/versions/${VERSION
 /// A local workbook linked to the version, a preview or an imported one
 function linked(workbookId: string, preview: boolean, storeId: string | null = STORE_ID): WorkbookScripts {
     const cloud = { workbookId: CLOUD_WORKBOOK, versionId: VERSION, connectionId: 'cloud', preview, ...(storeId == null ? {} : { storeId }) };
-    return { workbookId, cloud: { preview }, workbookMetadata: { cloud } } as unknown as WorkbookScripts;
+    return { workbookId, workbookMetadata: { cloud } } as unknown as WorkbookScripts;
 }
 
 describe('the path of a preview', () => {

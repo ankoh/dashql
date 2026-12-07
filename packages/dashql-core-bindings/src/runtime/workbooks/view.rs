@@ -14,35 +14,13 @@ use super::editor_update_key;
 use crate::runtime::storage::restore_view::RestoredInvalidWorkbook;
 use crate::views::{FlatBufferBytes, JsonValue};
 
-/// The published workbook of a cloud that a workbook came from or was published to: the origin of the workbook in
-/// DashQL, a preview is a read-only workbook
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null)]
-pub struct WorkbookCloudLink {
-    pub workbook_id: String,
-    pub version_id: String,
-    pub preview: bool,
-}
-
-impl WorkbookCloudLink {
-    /// The link to a cloud of an origin, none for an origin that names no published workbook and version
-    pub fn of(origin: &WorkbookOrigin) -> Option<Self> {
-        let text = |key: &str| origin.link.get(key).and_then(serde_json::Value::as_str).map(str::to_string);
-        Some(WorkbookCloudLink {
-            workbook_id: text("workbookId")?,
-            version_id: text("versionId")?,
-            preview: origin.read_only,
-        })
-    }
-
-    /// The origin of a workbook that a link to a cloud names, none without its ids
-    pub fn origin(link: &serde_json::Value) -> Option<WorkbookOrigin> {
-        let ids = link.get("workbookId").and_then(serde_json::Value::as_str).is_some()
-            && link.get("versionId").and_then(serde_json::Value::as_str).is_some();
-        let read_only = link.get("preview").and_then(serde_json::Value::as_bool).unwrap_or(false);
-        ids.then(|| WorkbookOrigin { link: link.clone(), read_only })
-    }
+/// The origin of a workbook that a link to a cloud names, a preview is read-only. None without the ids of the published
+/// workbook and the version.
+pub fn cloud_origin(link: &serde_json::Value) -> Option<WorkbookOrigin> {
+    let ids = link.get("workbookId").and_then(serde_json::Value::as_str).is_some()
+        && link.get("versionId").and_then(serde_json::Value::as_str).is_some();
+    let read_only = link.get("preview").and_then(serde_json::Value::as_bool).unwrap_or(false);
+    ids.then(|| WorkbookOrigin { link: link.clone(), read_only })
 }
 
 /// A data file of a workbook as storage lists it
@@ -102,12 +80,11 @@ pub struct WorkbookView {
     pub name: Option<String>,
     /// The view that the workbook opens in, a name of the host, null for the default of the host
     pub default_view: Option<String>,
-    /// The metadata of the workbook file: the origin, whether it is ephemeral, the whole link to a cloud
+    /// The metadata of the workbook file: the origin, whether it is ephemeral, the link to a cloud
     pub workbook_metadata: JsonValue,
     pub ephemeral: bool,
     /// The connection of the next appended script when no script determines it
     pub pending_connection_id: Option<String>,
-    pub cloud: Option<WorkbookCloudLink>,
     /// Null until storage listed the files of the workbook
     pub attachments: Option<Vec<WorkbookAttachmentView>>,
     /// The keys of the scripts in feed order
