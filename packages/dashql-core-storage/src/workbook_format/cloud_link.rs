@@ -128,14 +128,3 @@ impl CloudLink {
         Self::new(store_id, workbook_id, version_id, connection.as_ref(), name.as_deref()).map(Some)
     }
 }
-
-/// The base of a link: the URL of an http(s) app without a path gets the path `/`
-pub fn link_base_with_path(link_base: &str) -> String {
-    let mut base = link_base.to_string();
-    if let Some(authority) = base.strip_prefix("https://").or_else(|| base.strip_prefix("http://")) {
-        if !authority.contains('/') {
-            base.push('/');
-        }
-    }
-    base
-}

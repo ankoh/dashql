@@ -13,7 +13,6 @@ use dashql_core::error::Result;
 use crate::workbook_format::bundle::{
     prune_bundle_connections, regenerate_connection_ids, WorkbookBundle, WorkbookBundleCatalog, WorkbookBundleResult,
 };
-use crate::workbook_format::cloud_link::link_base_with_path;
 use crate::workbook_format::data::{WorkbookConnection, WorkbookData, WorkbookMetadata, WORKBOOK_FORMAT_VERSION};
 use crate::workbook_format::layout::{validate_data_file_name, DRAFT_SCRIPT_FILE};
 use crate::workbook_format::tables::{
@@ -189,8 +188,18 @@ pub fn connection_link_workbook(
     }
 }
 
-/// A link that carries an archive inline, base64url-encoded once in the `zip` parameter. The URL of an http(s) app
-/// without a path gets the path `/`, like `new URL` writes it.
+/// The base of a link: the URL of an http(s) app without a path gets the path `/`, like `new URL` writes it
+fn link_base_with_path(link_base: &str) -> String {
+    let mut base = link_base.to_string();
+    if let Some(authority) = base.strip_prefix("https://").or_else(|| base.strip_prefix("http://")) {
+        if !authority.contains('/') {
+            base.push('/');
+        }
+    }
+    base
+}
+
+/// A link that carries an archive inline, base64url-encoded once in the `zip` parameter
 pub fn workbook_link(archive: &[u8], link_base: &str) -> String {
     let zip = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(archive);
     format!("{}?{ZIP_QUERY_PARAMETER}={zip}", link_base_with_path(link_base))
