@@ -624,36 +624,6 @@ describe('The queries of the runtime', () => {
         runtime.free();
     });
 
-    it('stores the result of a query as the newest file of its script, the older files stay for the end of the run', async () => {
-        const platform = new TestPlatform();
-        const key = 'a'.repeat(64);
-        const files: { name: string; size: number; mtimeMs: number }[] = [{ name: `q.${'b'.repeat(64)}.00000000000100000001.parquet`, size: 1, mtimeMs: 1 }];
-        const results = {
-            files: async () => files,
-            pin: async () => 1,
-            release: async () => { },
-            write: async (_workbookId: string, name: string) => {
-                files.push({ name, size: 100, mtimeMs: 2 });
-                return 1;
-            },
-            remove: async (_workbookId: string, name: string) => {
-                files.splice(files.findIndex(file => file.name === name), 1);
-                return true;
-            },
-        } as unknown as dashql.RuntimeResults;
-        Object.assign(platform.platform, { results });
-        const runtime = createRuntime(platform);
-        await setupTrino(runtime, platform);
-        const name = `q.${key}.0000000000010000000a.parquet`;
-        const result = { workbookId: 'w', script: 'q.sql', key, name };
-        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { result } }, undefined, null);
-        expect((await ticket.done).status).toBe('resolved');
-        await runtime.flushResultWrites();
-        expect(files.map(file => file.name)).toEqual([`q.${'b'.repeat(64)}.00000000000100000001.parquet`, name]);
-        expect(viewOf(runtime, 'query', ticket.queryId)!.servedFromCache).toBe(false);
-        runtime.free();
-    });
-
     it('keeps the memory of the module at a page while a large Trino result streams', async () => {
         // 64 pages of 4096 rows with a text of 256 characters, 69 MB as Arrow. The module grows by about 5 MB, it grew
         // by 200 MB when the executor collected the batches and wrote them as one stream.

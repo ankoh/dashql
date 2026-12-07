@@ -228,9 +228,9 @@ that wants the composition would depend on that rather than copy it.
 ### Queries and the executor
 
 - **Description in Rust.** `executeQuery` registers the query in the history of its connection and describes it
-  (`queries.rs`): the target on the channel of the connection, the key of its result, whether the statement touches
-  relations, and the options of the caller (`QueryOptions`: analyze, publish, throw on error, the read
-  timeout, the stored result of its script). The platform describes only a channel of the host by its handle (`channels.describe`),
+  (`queries.rs`): the target on the channel of the connection, the stored result of the script for a statement of a
+  run, whether the statement touches relations, and the options of the caller (`QueryOptions`: analyze, publish, throw
+  on error, the read timeout). The platform describes only a channel of the host by its handle (`channels.describe`),
   the targets of the channels that the module speaks come from the connection.
 - **The result key** is the lowercase hex SHA-256 of the signature of the script, its inputs, its attachments and
   the results it references, never the connection (`workbook_run/result_key.rs`, SHA-256 of our own). It names the

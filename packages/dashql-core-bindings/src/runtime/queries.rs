@@ -34,7 +34,7 @@ use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as R
 use dashql_core_runtime::connections::{ConnectionAction, ConnectionChannel, ConnectorType, DetailedError};
 use dashql_core_runtime::executor::{
     ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, HostTable, QueryControls, QueryEvent, QueryFailure,
-    QueryId, QueryOutcome, QueryRequest, QueryTarget, ResultRequest, StoredFile,
+    QueryId, QueryOutcome, QueryRequest, QueryTarget, ResultRequest,
 };
 use dashql_core_runtime::handles::Handle;
 use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
@@ -100,73 +100,6 @@ pub struct QueryOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub read_timeout_ms: Option<u32>,
-    /// The stored result of the script of the query, none for a query of no script
-    #[serde(default)]
-    #[tsify(optional)]
-    pub result: Option<QueryResultOptions>,
-}
-
-/// The stored result of the script of a query (docs/design/workbook_results.md)
-#[derive(Clone, Debug, Default, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-pub struct QueryResultOptions {
-    /// The workbook of the script
-    pub workbook_id: String,
-    /// The file name of the script
-    pub script: String,
-    /// The result key of the script, the file of the result is named after it
-    pub key: String,
-    /// The name of the file of the result, the run names it when it plans
-    pub name: String,
-    /// Read this file of the results of the workbook instead of running the query, fail with a miss if it is gone
-    #[serde(default)]
-    #[tsify(optional)]
-    pub read: Option<QueryResultFile>,
-}
-
-/// A file of the results of a workbook
-#[derive(Clone, Debug, Default, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-pub struct QueryResultFile {
-    /// The file name
-    pub name: String,
-    /// The key in its name
-    pub key: String,
-    /// When it was written, in milliseconds since the epoch
-    pub written_at: f64,
-}
-
-impl From<&ResultRequest> for QueryResultOptions {
-    fn from(result: &ResultRequest) -> Self {
-        QueryResultOptions {
-            workbook_id: result.workbook_id.clone(),
-            script: result.script.clone(),
-            key: result.key.clone(),
-            name: result.name.clone(),
-            read: result.read.as_ref().map(|file| QueryResultFile {
-                name: file.name.clone(),
-                key: file.key.clone(),
-                written_at: file.written_at,
-            }),
-        }
-    }
-}
-
-impl From<&QueryResultOptions> for ResultRequest {
-    fn from(result: &QueryResultOptions) -> Self {
-        ResultRequest {
-            workbook_id: result.workbook_id.clone(),
-            script: result.script.clone(),
-            key: result.key.clone(),
-            name: result.name.clone(),
-            read: result.read.as_ref().map(|file| StoredFile {
-                name: file.name.clone(),
-                key: file.key.clone(),
-                written_at: file.written_at,
-                origin: None,
-            }),
-        }
-    }
 }
 
 /// A query that runs: its id and its outcome
@@ -246,12 +179,13 @@ pub enum QueryCallerEvent {
 }
 
 /// A query that the runtime describes before the executor runs it: its connection, the text and the metadata of the
-/// history, and the options of the caller
+/// history, the options of the caller and, for a statement of a run, the stored result of its script
 struct QueryDescription {
     connection_id: String,
     text: String,
     metadata: QueryMetadata,
     options: QueryOptions,
+    result: Option<ResultRequest>,
 }
 
 /// A query of a channel of the host as the platform needs it to run the query on the channel
@@ -927,6 +861,7 @@ impl Connections {
             text: args.text,
             metadata,
             options: args.options,
+            result: None,
         };
         let connections = self.clone();
         let done = wasm_bindgen_futures::future_to_promise(async move {
@@ -984,7 +919,7 @@ impl Connections {
         }
         let options = &description.options;
         // The executor reads and writes the files of the results with the compute database
-        let result = options.result.as_ref().filter(|_| self.platform.has_results()).map(ResultRequest::from);
+        let result = description.result.clone().filter(|_| self.platform.has_results());
         let publish_results = options.publish_results != Some(false);
         let query = ChannelQuery {
             text: &description.text,
@@ -1103,6 +1038,7 @@ impl Connections {
             text: text.to_string(),
             metadata: metadata.clone(),
             options: QueryOptions { read_timeout_ms, throw_on_error: Some(true), ..Default::default() },
+            result: None,
         };
         let state = QueryExecutionState::new(query_id, 0, text.to_string(), metadata, self.now() as i64);
         if self.apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true).is_err()
@@ -1164,8 +1100,8 @@ impl Connections {
                 publish_results: Some(statement.publish_results),
                 throw_on_error: Some(true),
                 read_timeout_ms: None,
-                result: statement.result.as_ref().map(QueryResultOptions::from),
             },
+            result: statement.result,
         };
         // The log messages of the query show with the ones of the other statements of its script
         let trace_id = statement.trace.trace_id;

@@ -683,6 +683,31 @@ describe('the runs of scripts of the runtime', () => {
         expect(f.cache!.names(f.workbookId)).toHaveLength(1);
     });
 
+    it('keeps the older file of a script until the run that wrote the newest ended', async () => {
+        const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select 2 as b;']], { cache: true });
+        expect((await f.core.runWorkbook(f.workbookId)).outcome.failure).toBeNull();
+        await f.core.module.flushResultWrites();
+        const older = f.cache!.names(f.workbookId);
+        expect(older).toHaveLength(2);
+        // The statement of bar holds the run after foo wrote its new file
+        const held = deferred();
+        const answer = f.executeQuery.getMockImplementation()!;
+        f.executeQuery.mockImplementation(async (query: string) => {
+            if (query.includes('select 2')) await held.promise;
+            return await answer(query);
+        });
+        const run = f.core.runWorkbook(f.workbookId, { refresh: true });
+        await vi.waitFor(() => expect(f.cache!.writeTable).toHaveBeenCalledTimes(3));
+        await f.core.module.flushResultWrites();
+        expect(f.cache!.names(f.workbookId)).toHaveLength(3);
+        expect(f.cache!.names(f.workbookId)).toEqual(expect.arrayContaining(older));
+        held.resolve();
+        expect((await run).outcome.failure).toBeNull();
+        const names = f.cache!.names(f.workbookId);
+        expect(names).toHaveLength(2);
+        expect(names.filter(name => older.includes(name))).toEqual([]);
+    });
+
     it('shows the stored result of a script on its view, outdated once its key changed', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']], { cache: true });
         expect(f.script('foo.sql').storedResult).toBeNull();

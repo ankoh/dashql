@@ -93,8 +93,6 @@ export type {
     SetupAuthentication,
     QueryArgs,
     QueryOptions,
-    QueryResultOptions,
-    QueryResultFile,
     QueryTicket,
     QueryRunOutcome,
     QueryRunFailure,
