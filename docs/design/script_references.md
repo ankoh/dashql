@@ -191,13 +191,16 @@ it reads, `INLINE`, `SCAN`, `ATTACHMENT` or `INVALID`, the referenced script or 
 spans in the offset unit of the session of the script (`ScriptReferenceCheck` in `execution_graph.fbs`). The
 planner snapshots list the check under `checked-references`.
 
-The runtime checks the workbook whenever a name, a connection or an analysis of a script changes: the checked
-references are a buffer of the `workbookDerived` view (`Workbook::with_planner`, see
-[dashql_core.md](dashql_core.md#workbooks-and-scripts)). The editor underlines the errors, shows them at the cursor and in the diagnostics
-of the script (`dashql_script_references.ts`). A table parameter that reads a script with a result is a table
-reference of the analysis that resolves to the result: the cursor on it, on its alias or on a column of it highlights
-the reference and the columns like those of a table. The planner and the check of the script references skip these
-table references, they read the script through the script reference.
+The runtime checks the workbook whenever a name, a connection or an analysis of a script changes: the checked references
+are a buffer of the `workbookDerived` view (`Workbook::with_planner`, see
+[dashql_core.md](dashql_core.md#workbooks-and-scripts)). The editor underlines the errors, shows them at the cursor and
+in the diagnostics of the script (`dashql_script_references.ts`). Typing brings no new diagnostics to the editor, of the
+references or of the SQL, it only removes those that it fixes: the new ones show once the cursor moves without an edit
+or the editor loses the focus (`dashql_shown_diagnostics.ts`). The header of the card and the bar of the workbook count
+all of them meanwhile. A table parameter that reads a script with a result is a table reference of the analysis that
+resolves to the result: the cursor on it, on its alias or on a column of it highlights the reference and the columns
+like those of a table. The planner and the check of the script references skip these table references, they read the
+script through the script reference.
 
 ### Table Parameters and Completion
 

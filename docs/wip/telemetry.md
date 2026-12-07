@@ -228,21 +228,14 @@ Where they come from:
 The core has `arrow-ipc` already (`executor/ipc.rs`, `workbook_format/tables.rs`), so the core encodes and the page only
 moves bytes ([core_first.md](../agents/core_first.md)):
 
-- The first flush of an instance returns the schema message and the first batch, each later one a batch message. With
-  `arrow_ipc::writer::IpcDataGenerator::encoded_batch` and `write_message` the core encodes one message at a time into a
-  `Vec<u8>`, without a `StreamWriter` that would hold the stream open between flushes. The `StreamWriter` would do as
-  well: it writes the schema when it is created and a batch on each `write`, and the bytes after the last flush are the
-  new message, `finish` is never called.
+- Every flush creates a `StreamWriter` of `arrow_ipc` in memory, which writes the schema, and writes the batch of the
+  pending events; `finish` is never called. The first flush of a segment returns all of its bytes, each later one those
+  after the schema (`flush` of `telemetry.rs` of the core runtime).
 - The page appends the bytes: `createWritable({ keepExistingData: true })`, `seek(size)`, `write`, `close`
   (`directory_files.ts` writes the other files of the app the same way). Chromium copies the file into a swap file
   `<name>.crswap` on every `createWritable` and moves it back on `close`, so an append costs the size of the file: fine
   for a file per instance, it would not be for one file of all instances. A `FileSystemSyncAccessHandle` in a worker
   appends in place, but needs a worker and holds an exclusive lock, there's no need for it at this size.
-
-In TypeScript alone, `apache-arrow` (21.2, already a dependency) could do it: `tableToIPC(table, 'stream')` of a table
-of the new events is the schema message, the batch and the end-of-stream marker; the batch is that minus the bytes of
-`tableToIPC` of an empty table of the same schema (schema and marker) and minus the 8 bytes of the marker. It works, but
-puts the schema of the events into TypeScript, a second copy of what the core knows.
 
 Reading: `arrow_ipc::reader::StreamReader` returns the batches one by one and ends at the end of the bytes without a
 marker; a torn message is an error after the batches before it. `apache-arrow`'s `RecordBatchReader` does the same in

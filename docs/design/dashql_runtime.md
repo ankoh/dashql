@@ -378,12 +378,9 @@ is a typed method with its contract rather than a generated table, the app reads
 | `computeDatabase` | The compute database of the platform and whether it is ready |
 | `flush`, `destroy` | Take the changes now; shut the runtime down, see below |
 
-The app calls the module only through the facade, which also passes on the commands that need nothing of it:
-`allocateId`, `catalogRelationsFile`, `bindHyperLink`, `revealConnectionSecrets`, `exportConnection`,
-`exportedResults`, `withStoredResult`, `dropImport`, `checkWorkbookFolders` and `answerExternalChange`;
-`//packages/dashql-app:component_boundary_test` fails on a `runtime.module` in a module of the app. The tests reach the
-module (`runtime.module`) for the rest, e.g. `runCatalogLoader`, `resultKeys`, `queryProgressRecording` and
-`followQueryProgress`.
+The app calls the module only through the facade; `//packages/dashql-app:component_boundary_test` fails on a
+`runtime.module` in a module of the app. The tests reach the module (`runtime.module`) for the rest, e.g.
+`runCatalogLoader`, `resultKeys`, `queryProgressRecording` and `followQueryProgress`.
 
 **Reported runs.** `runWorkbookReported` (`src/runtime/workbook_run_report.ts`) runs the scripts of a workbook and
 reports what happens as `RunEvent`s (`src/platform/workbook/run_events.ts`): the page prints them for the `dashql run`

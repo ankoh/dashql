@@ -135,15 +135,15 @@ over the script when the write closes.
 ### The results of the scripts
 
 `workbooks/<id>/results/` holds the [stored results](workbook_results.md) of the scripts of the workbook: one Parquet
-file per script named `<script>.<key>.<gen>.parquet`, and the transient files of runs (`<uuid>.transient.parquet`).
-Workbooks never share results. hyperdb-wasm mounts the folder read-write at `/mnt/external/results/<id>`. A native
-workbook keeps its results here as well, next to the mirror of its attachments: a workbook that moves to a native
-folder keeps them, and so does a workbook that a native folder of the same id replaces (`registerNativeWorkbook`, which
-`relocateWorkbook` of the runtime calls as well, removes only its workbook file, scripts and attachments from
-`workbooks/<id>/`; the keys of the results tell whether they fit the scripts of the folder). A `.dashql` file carries the results
-of its scripts when the export asks for them, an import adds them to the folder (see Exported and Published Results in
-`workbook_results.md`). Up to storage version 9 the app kept one query result cache for every workbook in `cache/`;
-the migration to version 10 removes it.
+file per script named `<script>.<key>.<gen>.parquet`, or `<script>.<key>.<gen>.imported.parquet` for one that an import
+brought, and the transient files of runs (`<uuid>.transient.parquet`). Workbooks never share results. hyperdb-wasm
+mounts the folder read-write at `/mnt/external/results/<id>`. A native workbook keeps its results here as well, next to
+the mirror of its attachments: a workbook that moves to a native folder keeps them, and so does a workbook that a native
+folder of the same id replaces (`registerNativeWorkbook`, which `relocateWorkbook` of the runtime calls as well, removes
+only its workbook file, scripts and attachments from `workbooks/<id>/`; the keys of the results tell whether they fit
+the scripts of the folder). A `.dashql` file carries the results of its scripts when the export asks for them, an import
+adds them to the folder (see Exported and Published Results in `workbook_results.md`). Up to storage version 9 the app
+kept one query result cache for every workbook in `cache/`; the migration to version 10 removes it.
 
 ### Connections
 
@@ -243,6 +243,7 @@ files again. Deleting the workbook removes the mount, and so does destroying the
 |------------|-----------|
 | `/mnt/fs/...` | the OPFS root |
 | `/mnt/external/<name>` | browser files and directories registered with `registerExternalFile` and `registerExternalDirectory`, e.g. shell file mounts and Parquet exports |
+| `/mnt/external/attachments/<id>` | the folder `workbooks/<id>/attachments/`, mounted read-only (Attachments above) |
 | `/mnt/external/results/<id>` | the folder `workbooks/<id>/results/` of the stored results of a workbook (`createWorkbookResultFiles`), mounted read-write once a run or a read of a stored result uses it |
 
 `/mnt/external/` paths only exist while they are registered and are not stored.
