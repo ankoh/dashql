@@ -153,7 +153,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const preview = isCloudPreview(props.workbookScripts);
     // The feed attaches the Parquet files dropped on the app or picked in the menu, its section shows them once there
     const attachmentsVisible = useAppConfig()?.settings?.experimental_file_attachments === true;
-    const attachEnabled = attachmentsVisible && !preview && (props.connection?.readsAttachments ?? false);
+    const attachEnabled = attachmentsVisible && (props.connection?.readsAttachments ?? false);
     const attachRef = React.useRef<((files: File[]) => void) | null>(null);
     const attachFromMenu = React.useMemo<WorkbookAttach | null>(() => !attachmentsVisible ? null : {
         enabled: attachEnabled,
@@ -225,8 +225,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         closeOverview();
         setMode(view);
     }, [setMode, closeOverview]);
-    // A preview shows every view, read-only: the views change nothing of the workbook until it is imported
-    const viewSwitchShown = !overviewActive;
     // The face of Wobble in the tab bar of a compact window tells the run of the workbook
     const tabBarRun: WorkbookTabBarRun = execution.busy ? 'running'
         : execution.state?.phase === 'failed' ? 'failed' : execution.state?.phase === 'succeeded' ? 'succeeded' : 'idle';
@@ -236,9 +234,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const setDefaultView = React.useCallback((view: WorkbookViewMode) => {
         modifyWorkbookScripts({ kind: 'setDefaultView', value: { view: defaultViewOfViewMode(view) } });
     }, [modifyWorkbookScripts]);
-    // The groups at the end of the bar. An ephemeral workbook has no actions and no Execute All, a preview has its own
-    // actions and has Import in place of Execute All, next to the badge that says it is read-only.
-    const actionsShown = preview || !ephemeral;
     // A script opened from the sidebar shows in the feed
     const [revealRequest, setRevealRequest] = React.useState<WorkbookFeedRevealRequest | null>(null);
     const openScript = React.useCallback((workbookId: string, fileName: string) => {
@@ -434,11 +429,12 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             {sidebarHidden ? <ExpandSidebarIcon size={16} /> : <CollapseSidebarIcon size={16} />}
                         </IconButton>
                     </div>
-                    {/* A connection overview is not part of the workbook, its controls are hidden */}
+                    {/* A connection overview is not part of the workbook, its controls are hidden. An ephemeral workbook
+                        has no actions and no Execute All. */}
                     {!overviewActive && <>
-                        {actionsShown && <BarSeparator className={styles.start_separator} />}
-                        {actionsShown && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
-                            {!ephemeral && !preview && (
+                        {!ephemeral && <BarSeparator className={styles.start_separator} />}
+                        {!ephemeral && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
+                            {!preview && (
                                 <WorkbookExecutionControls
                                     workbookId={props.workbookScripts.workbookId}
                                     target={executionTarget}
@@ -452,38 +448,32 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             {preview && <CloudPreviewActions workbookId={props.workbookScripts.workbookId} labelClassName={styles.action_label} />}
                             {preview && <CloudPreviewBadge labelClassName={styles.action_label} />}
                             {/* The errors of the scripts, a script with errors doesn't run as intended */}
-                            {!ephemeral && (
-                                <WorkbookErrors
-                                    workbookId={props.workbookScripts.workbookId}
-                                    scriptKeys={props.workbookScripts.scriptKeys}
-                                    showScript={promptFeed.show}
-                                />
-                            )}
+                            <WorkbookErrors
+                                workbookId={props.workbookScripts.workbookId}
+                                scriptKeys={props.workbookScripts.scriptKeys}
+                                showScript={promptFeed.show}
+                            />
                         </div>}
                         {/* The groups at the end of the bar: the actions of the workbook, then its views. A separator stands
                             between two groups that show. The connections of the workbook head its views, the connections
                             of the app open from the stripe. */}
                         <div className={styles.bar_end}>
-                            {actionsShown && (
-                                <WorkbookActions workbookScripts={props.workbookScripts} ephemeral={ephemeral} preview={preview} attach={attachFromMenu} />
-                            )}
-                            {actionsShown && viewSwitchShown && <BarSeparator />}
-                            {viewSwitchShown && (
-                                <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
-                                    <WorkbookViewSwitch
-                                        activeView={activeView}
-                                        onShowView={showView}
-                                        defaultView={defaultView}
-                                        onSetDefaultView={ephemeral || preview ? undefined : setDefaultView}
-                                        arrowKeys={pageShown}
-                                    />
-                                </div>
-                            )}
+                            {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} preview={preview} attach={attachFromMenu} />}
+                            {!ephemeral && <BarSeparator />}
+                            <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
+                                <WorkbookViewSwitch
+                                    activeView={activeView}
+                                    onShowView={showView}
+                                    defaultView={defaultView}
+                                    onSetDefaultView={ephemeral || preview ? undefined : setDefaultView}
+                                    arrowKeys={pageShown}
+                                />
+                            </div>
                         </div>
                     </>}
                 </header>
                 {/* The views at the bottom of a compact window with Wobble in their middle, the bar at the top has no switch there */}
-                {viewSwitchShown && pageShown && (
+                {!overviewActive && pageShown && (
                     <div className={styles.tab_bar}>
                         <WorkbookTabBar
                             activeView={activeView}
