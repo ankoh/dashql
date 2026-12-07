@@ -159,13 +159,11 @@ timeout only where the work is real and load-bound (engine start, process spawns
 
 Don't report these again unless their code changed:
 - negative checks after sleeps without a cheap positive signal: `workbook_shell_page.test.tsx` (empty Enter, rename,
-  focus tests), `workbook_url_share_overlay.test.tsx` (unknown workbook), `workbook_workbench_sidebar_creation.test.tsx`
-  (settings stay open), `native_workbook_sync.test.tsx` (stops checking on unmount), `host/app_ownership.test.ts`,
-  `app/hyper_links_follow.test.tsx`, `results/cell_detail_overlay_view.test.tsx` (format kept),
-  `app/loading/shared_workbook_import.test.tsx` (signal not aborted);
+  focus tests), `workbook_workbench_sidebar_creation.test.tsx` (settings stay open), `native_workbook_sync.test.tsx`
+  (stops checking on unmount), `host/app_ownership.test.ts`, `app/hyper_links_follow.test.tsx`,
+  `results/cell_detail_overlay_view.test.tsx` (format kept), `app/loading/shared_workbook_import.test.tsx` (signal not
+  aborted);
 - `DETACHED_SELECTION` (`scripts/script_selection.ts`) and `sizeObservers` (`feed/workbook_feed.test.tsx`) shared
   between files, latent;
 - `hyperdb-edge/stores/claude_agent_sdk_usage.test.ts`: its tests build on each other on purpose;
-- `tests/trino`: manual target with sampled QueryInfo and a picked port;
-- the duplicated single-thread fake executor and clock of 7 Rust runtime test files (deterministic, a candidate for one
-  test-support module, not a flake).
+- `tests/trino`: manual target with sampled QueryInfo and a picked port.

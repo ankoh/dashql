@@ -71,7 +71,7 @@ runtime (`packages/dashql-core-storage/src/workbook_format/files.rs`):
 - A script whose connection cannot be resolved runs on the default connection, and the workbook file keeps
   its original reference (`script_connections.rs`). Unused connections are pruned from the list.
 
-Older formats are migrated: v5 moved the order of `dashql-workbook-index.json` into the script list, v6
+Older formats are migrated: v5 moved the order of `dashql-session-index.json` into the script list, v6
 turned `mainDatabase` and `attachedDatabases` into the connection list, and v7 moved the catalogs out of the
 workbook folder into the connections (`packages/dashql-core-storage/src/workbook_format/migration.rs`). Remote workbooks of older
 formats are migrated in memory.

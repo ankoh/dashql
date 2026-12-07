@@ -12,12 +12,12 @@ function, and window nodes; UPDATE, MERGE, COPY, prepared statements, session co
 database commands, and additional DDL use dedicated statement and clause nodes. There is no secondary
 recognizer, parse retry, generic rule node, or token-sequence fallback.
 
-The schema has explicit SQL object, attribute, statement, and enum values. The enum node types sit in
-the range of the enums, so adding one shifts the ordinals of the objects (`SCRIPT_SIGNATURE_VERSION`). New
-flags and optional children are absent for old forms. Ordered lists preserve ordering,
-duplicate options, and all operands; command and clause variants remain distinguishable. The tests
-assert the statement and clause shapes, not just acceptance. Analyzer, formatter, and runtime support
-for newly modeled constructs remain separate work.
+The schema has explicit SQL object, attribute, statement, and enum values. The enum node types sit in the range of the
+enums, so adding one shifts the ordinals of the objects and needs a new `RESULT_KEY_NAMESPACE`
+(`workbook_run/result_key.rs`). New flags and optional children are absent for old forms. Ordered lists preserve
+ordering, duplicate options, and all operands; command and clause variants remain distinguishable. The tests assert the
+statement and clause shapes, not just acceptance. Analyzer, formatter, and runtime support for newly modeled constructs
+remain separate work.
 
 The main additions are typed UPDATE assignments and MERGE actions; COPY sources and options;
 PREPARE/EXECUTE/DEALLOCATE; settings and cursor operations; database and DDL objects; function bodies,
