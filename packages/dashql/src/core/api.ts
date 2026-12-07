@@ -108,24 +108,6 @@ interface NativeObject {
     free(): void;
 }
 
-const ANALYZED_SCRIPT_TYPE = Symbol('ANALYZED_SCRIPT_TYPE');
-const CATALOG_ENTRIES_TYPE = Symbol('CATALOG_ENTRIES_TYPE');
-const CATALOG_TYPE = Symbol('CATALOG_TYPE');
-const COMPLETION_TYPE = Symbol('COMPLETION_TYPE');
-const CURSOR_TYPE = Symbol('CURSOR_TYPE');
-const SCRIPT_SESSION_TYPE = Symbol('SCRIPT_SESSION_TYPE');
-const WORKBOOK_SCRIPT_SESSION_TYPE = Symbol('WORKBOOK_SCRIPT_SESSION_TYPE');
-const EDITOR_UPDATE_TYPE = Symbol('EDITOR_UPDATE_TYPE');
-const SCRIPT_DIFF_TYPE = Symbol('SCRIPT_DIFF_TYPE');
-const SCRIPT_COMPILATION_TYPE = Symbol('SCRIPT_COMPILATION_TYPE');
-const SESSION_INPUTS_TYPE = Symbol('SESSION_INPUTS_TYPE');
-const FLAT_CATALOG_TYPE = Symbol('FLAT_CATALOG_TYPE');
-const FLAT_QUERY_PROFILE_TYPE = Symbol('FLAT_QUERY_PROFILE_TYPE');
-const QUERY_PROFILE_EVENTS_TYPE = Symbol('QUERY_PROFILE_EVENTS_TYPE');
-const PARSED_SCRIPT_TYPE = Symbol('PARSED_SCRIPT_TYPE');
-const QUERY_PROFILE_TYPE = Symbol('QUERY_PROFILE_TYPE');
-const SCRIPT_TYPE = Symbol('SCRIPT_TYPE');
-
 /// The instantiation of the module by this copy of the package
 let moduleInstantiation: Promise<void> | null = null;
 /// The linear memory of the module, once this copy of the package instantiated it
@@ -139,11 +121,11 @@ export class DashQL {
     /// The native objects owned by this instance, held weakly. Freeing a native object releases its memory and
     /// leaves the catalog as it is, so a script or session that misses its `destroy()` is freed by the finalizer of
     /// wasm-bindgen once it is unreachable.
-    registeredMemory: Set<WeakRef<Ptr<symbol>>>;
+    registeredMemory: Set<WeakRef<Ptr>>;
     /// The entries of `registeredMemory` by object
-    registeredMemoryRefs: WeakMap<Ptr<symbol>, WeakRef<Ptr<symbol>>>;
+    registeredMemoryRefs: WeakMap<Ptr, WeakRef<Ptr>>;
     /// Removes the entries of collected objects from `registeredMemory`
-    registeredMemoryCleanup: FinalizationRegistry<WeakRef<Ptr<symbol>>>;
+    registeredMemoryCleanup: FinalizationRegistry<WeakRef<Ptr>>;
 
     public constructor(bindings: DashQLBindings) {
         this.encoder = new TextEncoder();
@@ -189,13 +171,13 @@ export class DashQL {
         return moduleMemory?.buffer.byteLength ?? 0;
     }
 
-    public registerMemory(ptr: Ptr<symbol>) {
+    public registerMemory(ptr: Ptr) {
         const ref = new WeakRef(ptr);
         this.registeredMemory.add(ref);
         this.registeredMemoryRefs.set(ptr, ref);
         this.registeredMemoryCleanup.register(ptr, ref, ref);
     }
-    public unregisterMemory(ptr: Ptr<symbol>) {
+    public unregisterMemory(ptr: Ptr) {
         const ref = this.registeredMemoryRefs.get(ptr);
         if (ref == null) return;
         this.registeredMemory.delete(ref);
@@ -224,11 +206,11 @@ export class DashQL {
 
     public createScript(catalog: DashQLCatalog): DashQLScript {
         const native = new this.bindings.Script(catalog.ptr.assertNotNull());
-        return new DashQLScript(new Ptr(SCRIPT_TYPE, this, native));
+        return new DashQLScript(new Ptr(this, native));
     }
 
     public createCatalog(): DashQLCatalog {
-        return new DashQLCatalog(new Ptr(CATALOG_TYPE, this, new this.bindings.Catalog()));
+        return new DashQLCatalog(new Ptr(this, new this.bindings.Catalog()));
     }
 
     public createScriptSession(
@@ -236,7 +218,7 @@ export class DashQL {
         offsetUnit = buffers.editor.EditorOffsetUnit.UTF16_CODE_UNITS,
     ): DashQLScriptSession {
         const native = new this.bindings.ScriptSession(catalog.ptr.assertNotNull(), offsetUnit);
-        return new DashQLScriptSession(new Ptr(SCRIPT_SESSION_TYPE, this, native));
+        return new DashQLScriptSession(new Ptr(this, native));
     }
 
     /// The literal of the value of an input control in the Hyper dialect, the value of an `@param` tag: a number,
@@ -265,14 +247,14 @@ export class DashQL {
     /// call is a handle of its own that the caller destroys.
     public runtimeCatalog(runtime: glue.Runtime, connectionId: string): DashQLCatalog | null {
         const native = runtime.catalog(connectionId);
-        return native == null ? null : new DashQLCatalog(new Ptr(CATALOG_TYPE, this, native));
+        return native == null ? null : new DashQLCatalog(new Ptr(this, native));
     }
 
     /// Tests that stand in for the catalog loader: the catalog of a connection as a handle that writes, its writes
     /// bypass the runtime. Null for an unknown connection. The caller destroys the handle.
     public runtimeTestCatalog(runtime: glue.Runtime, connectionId: string): DashQLCatalog | null {
         const native = runtime.testCatalog(connectionId);
-        return native == null ? null : new DashQLCatalog(new Ptr(CATALOG_TYPE, this, native));
+        return native == null ? null : new DashQLCatalog(new Ptr(this, native));
     }
 
     /// The session of a script of a workbook of a runtime of this instance, shared with the workbook, as a handle that
@@ -280,7 +262,7 @@ export class DashQL {
     /// collected, or when the caller destroys it.
     public runtimeScriptSession(runtime: glue.Runtime, scriptKey: number): DashQLWorkbookScriptSession | null {
         const native = runtime.scriptSession(scriptKey);
-        return native == null ? null : new DashQLWorkbookScriptSession(new Ptr(WORKBOOK_SCRIPT_SESSION_TYPE, this, native));
+        return native == null ? null : new DashQLWorkbookScriptSession(new Ptr(this, native));
     }
 
     /// Create a follower of the progress of queries with a layout of its plans, e.g. the other orientation
@@ -296,7 +278,7 @@ export class DashQL {
 
     /// A packed query profile, e.g. of a progress view, as the FlatBuffer of the core
     public readQueryProfile(bytes: Uint8Array): FlatBufferPtr<buffers.profile.QueryProfile, buffers.profile.QueryProfileT> {
-        return new FlatBufferPtr(FLAT_QUERY_PROFILE_TYPE, this, bytes, () => new buffers.profile.QueryProfile());
+        return new FlatBufferPtr(this, bytes, () => new buffers.profile.QueryProfile());
     }
 
     /// Connection params without their secrets, as a link or a file shares them: the identity stays, the login hint
@@ -452,7 +434,7 @@ export class DashQL {
     }
 
     public createQueryProfile(layoutConfig: buffers.profile.ProfileLayoutConfigT): DashQLQueryProfile {
-        const ptr = new Ptr(QUERY_PROFILE_TYPE, this, new this.bindings.QueryProfile());
+        const ptr = new Ptr(this, new this.bindings.QueryProfile());
         return new DashQLQueryProfile(ptr, layoutConfig);
     }
 
@@ -480,16 +462,13 @@ export class DashQL {
 export const NULL_POINTER_EXCEPTION = new Error('tried to access a null pointer');
 
 /// An owned native object of the wasm module
-export class Ptr<T extends symbol, O extends NativeObject = NativeObject> {
-    /// The object type
-    public readonly type: T;
+export class Ptr<O extends NativeObject = NativeObject> {
     /// The DashQL api
     public readonly api: DashQL;
     /// The native object
     private object: O | null;
 
-    public constructor(type: T, api: DashQL, object: O) {
-        this.type = type;
+    public constructor(api: DashQL, object: O) {
         this.api = api;
         this.object = object;
         api.registerMemory(this);
@@ -524,8 +503,6 @@ export class Ptr<T extends symbol, O extends NativeObject = NativeObject> {
 
 /// A FlatBuffer returned by the wasm module. The bytes are owned by JS.
 export class FlatBufferPtr<T extends FlatBufferObject<T, O>, O = ReturnType<T['unpack']>> {
-    /// The object type
-    public readonly type: symbol;
     /// The DashQL api
     public readonly api: DashQL;
     /// The bytes
@@ -533,8 +510,7 @@ export class FlatBufferPtr<T extends FlatBufferObject<T, O>, O = ReturnType<T['u
     /// The factory
     factory: () => T;
 
-    public constructor(type: symbol, api: DashQL, bytes: Uint8Array, factory: () => T) {
-        this.type = type;
+    public constructor(api: DashQL, bytes: Uint8Array, factory: () => T) {
         this.api = api;
         this.bytes = bytes;
         this.factory = factory;
@@ -568,7 +544,7 @@ type NativeScriptText = NativeScript | NativeScriptSession | NativeWorkbookScrip
 
 /// Format the text of a script into a new script, into a catalog if given
 function formatScript(
-    ptr: Ptr<symbol, NativeScriptText>,
+    ptr: Ptr<NativeScriptText>,
     config: buffers.formatting.FormattingConfigT,
     catalog: DashQLCatalog | null,
     parseIfOutdated: boolean,
@@ -584,11 +560,11 @@ function formatScript(
         parseIfOutdated,
     ] as const;
     const native = catalog == null ? self.format(...args) : self.formatInto(...args, catalog.ptr.assertNotNull());
-    return new DashQLScript(new Ptr(SCRIPT_TYPE, ptr.api, native));
+    return new DashQLScript(new Ptr(ptr.api, native));
 }
 
 /// Can the formatter print the text of a script without placeholders of unsupported nodes?
-function isFullyFormattable(ptr: Ptr<symbol, NativeScriptText>, config: buffers.formatting.FormattingConfigT, parseIfOutdated: boolean): boolean {
+function isFullyFormattable(ptr: Ptr<NativeScriptText>, config: buffers.formatting.FormattingConfigT, parseIfOutdated: boolean): boolean {
     return ptr.assertNotNull().isFullyFormattable(
         config.dialect,
         config.mode,
@@ -600,19 +576,19 @@ function isFullyFormattable(ptr: Ptr<symbol, NativeScriptText>, config: buffers.
 }
 
 /// Compile the text of a script into an executable query
-function compileQuery(ptr: Ptr<symbol, NativeScriptText>, config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
+function compileQuery(ptr: Ptr<NativeScriptText>, config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
     const bytes = ptr.assertNotNull().compileQuery(config.dialect, config.mode, config.maxWidth, config.indentationWidth);
-    return new FlatBufferPtr(SCRIPT_COMPILATION_TYPE, ptr.api, bytes, () => new buffers.execution.ScriptCompilationResult());
+    return new FlatBufferPtr(ptr.api, bytes, () => new buffers.execution.ScriptCompilationResult());
 }
 
 /// What a session reads of its script: the text, the completion, the compilation, the formatting and the texts of
 /// rewrites. A session of a script of a workbook reads only (`DashQLWorkbookScriptSession`), a session of its own
 /// changes too (`DashQLScriptSession`).
 export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | NativeWorkbookScriptSession = NativeScriptSession | NativeWorkbookScriptSession> {
-    public readonly ptr: Ptr<symbol, O>;
+    public readonly ptr: Ptr<O>;
     public readonly catalog_entry_id: number;
 
-    protected constructor(ptr: Ptr<symbol, O>) {
+    protected constructor(ptr: Ptr<O>) {
         this.ptr = ptr;
         this.catalog_entry_id = ptr.assertNotNull().catalogEntryId();
     }
@@ -662,7 +638,7 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
 
     public completeAtCursor(limit: number, keywordCase = buffers.formatting.KeywordCase.LOWER): FlatBufferPtr<buffers.completion.Completion> {
         const bytes = this.ptr.assertNotNull().completeAtCursor(limit, keywordCase);
-        return new FlatBufferPtr(COMPLETION_TYPE, this.ptr.api, bytes, () => new buffers.completion.Completion());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.completion.Completion());
     }
 
     public compileQuery(config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
@@ -754,14 +730,14 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
 
     public computeDiff(target: DashQLScript): FlatBufferPtr<buffers.diff.ScriptDiff> {
         const bytes = this.ptr.assertNotNull().computeDiff(target.ptr.assertNotNull());
-        return new FlatBufferPtr(SCRIPT_DIFF_TYPE, this.ptr.api, bytes, () => new buffers.diff.ScriptDiff());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.diff.ScriptDiff());
     }
 }
 
 /// The session of a script of a workbook of a runtime, shared with the workbook. It reads the script, the runtime
 /// changes it: the editors apply their events with `Runtime.applyEditorEvent`.
 export class DashQLWorkbookScriptSession extends DashQLScriptSessionReader<NativeWorkbookScriptSession> {
-    public constructor(ptr: Ptr<typeof WORKBOOK_SCRIPT_SESSION_TYPE, NativeWorkbookScriptSession>) {
+    public constructor(ptr: Ptr<NativeWorkbookScriptSession>) {
         super(ptr);
     }
 }
@@ -772,7 +748,7 @@ export class DashQLScriptSession extends DashQLScriptSessionReader<NativeScriptS
     /// analysis out and the update reuses the arrays of this one.
     private lastAnalysis: buffers.editor.EditorUpdateT | null = null;
 
-    public constructor(ptr: Ptr<typeof SCRIPT_SESSION_TYPE, NativeScriptSession>) {
+    public constructor(ptr: Ptr<NativeScriptSession>) {
         super(ptr);
     }
 
@@ -780,7 +756,7 @@ export class DashQLScriptSession extends DashQLScriptSessionReader<NativeScriptS
     /// see docs/design/workbook_inputs.md. None if the analysis lags behind the text.
     public collectInputs(): FlatBufferPtr<buffers.execution.SessionInputs> {
         const bytes = this.ptr.assertNotNull().collectInputs();
-        return new FlatBufferPtr(SESSION_INPUTS_TYPE, this.ptr.api, bytes, () => new buffers.execution.SessionInputs());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.execution.SessionInputs());
     }
 
     public replaceText(expectedTextVersion: bigint, text: string): buffers.editor.EditorUpdateT {
@@ -809,13 +785,13 @@ export class DashQLScriptSession extends DashQLScriptSessionReader<NativeScriptS
     /// The latest parse of the script, with the tokens of the scanner
     public getParsed(): FlatBufferPtr<buffers.parser.ParsedScript> {
         const bytes = this.ptr.assertNotNull().getParsed();
-        return new FlatBufferPtr(PARSED_SCRIPT_TYPE, this.ptr.api, bytes, () => new buffers.parser.ParsedScript());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.parser.ParsedScript());
     }
 
     /// The latest analysis of the script
     public getAnalyzed(): FlatBufferPtr<buffers.analyzer.AnalyzedScript> {
         const bytes = this.ptr.assertNotNull().getAnalyzed();
-        return new FlatBufferPtr(ANALYZED_SCRIPT_TYPE, this.ptr.api, bytes, () => new buffers.analyzer.AnalyzedScript());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.analyzer.AnalyzedScript());
     }
 
     /// Publish the analysis into the session layer of the catalog
@@ -831,7 +807,6 @@ export class DashQLScriptSession extends DashQLScriptSessionReader<NativeScriptS
     /// unchanged analysis keeps its identity.
     private readUpdate(bytes: Uint8Array): buffers.editor.EditorUpdateT {
         const update = new FlatBufferPtr<buffers.editor.EditorUpdate, buffers.editor.EditorUpdateT>(
-            EDITOR_UPDATE_TYPE,
             this.ptr.api,
             bytes,
             () => new buffers.editor.EditorUpdate(),
@@ -858,10 +833,10 @@ export function takeKnownAnalysis(update: buffers.editor.EditorUpdateT, known: b
 }
 
 export class DashQLScript {
-    public readonly ptr: Ptr<typeof SCRIPT_TYPE, NativeScript>;
+    public readonly ptr: Ptr<NativeScript>;
     public readonly catalog_entry_id: number;
 
-    public constructor(ptr: Ptr<typeof SCRIPT_TYPE, NativeScript>) {
+    public constructor(ptr: Ptr<NativeScript>) {
         this.ptr = ptr;
         this.catalog_entry_id = ptr.assertNotNull().catalogEntryId();
     }
@@ -908,27 +883,27 @@ export class DashQLScript {
     /// Get the parsed script
     public getParsed(): FlatBufferPtr<buffers.parser.ParsedScript> {
         const bytes = this.ptr.assertNotNull().getParsed();
-        return new FlatBufferPtr(PARSED_SCRIPT_TYPE, this.ptr.api, bytes, () => new buffers.parser.ParsedScript());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.parser.ParsedScript());
     }
     /// Get the analyzed script
     public getAnalyzed(): FlatBufferPtr<buffers.analyzer.AnalyzedScript> {
         const bytes = this.ptr.assertNotNull().getAnalyzed();
-        return new FlatBufferPtr(ANALYZED_SCRIPT_TYPE, this.ptr.api, bytes, () => new buffers.analyzer.AnalyzedScript());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.analyzer.AnalyzedScript());
     }
     /// Compute a statement-level semantic diff from this (source/old) script to another (target/new) script
     public computeDiff(target: DashQLScript): FlatBufferPtr<buffers.diff.ScriptDiff> {
         const bytes = this.ptr.assertNotNull().computeDiff(target.ptr.assertNotNull());
-        return new FlatBufferPtr(SCRIPT_DIFF_TYPE, this.ptr.api, bytes, () => new buffers.diff.ScriptDiff());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.diff.ScriptDiff());
     }
     /// Move the cursor
     public moveCursor(textOffset: number): FlatBufferPtr<buffers.cursor.ScriptCursor> {
         const bytes = this.ptr.assertNotNull().moveCursor(textOffset);
-        return new FlatBufferPtr(CURSOR_TYPE, this.ptr.api, bytes, () => new buffers.cursor.ScriptCursor());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.cursor.ScriptCursor());
     }
     /// Complete at the cursor
     public completeAtCursor(limit: number, keywordCase = buffers.formatting.KeywordCase.LOWER): FlatBufferPtr<buffers.completion.Completion> {
         const bytes = this.ptr.assertNotNull().completeAtCursor(limit, keywordCase);
-        return new FlatBufferPtr(COMPLETION_TYPE, this.ptr.api, bytes, () => new buffers.completion.Completion());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.completion.Completion());
     }
     /// Format the script
     public format(
@@ -989,13 +964,13 @@ function assertLayer(layer: buffers.catalog.CatalogLayer): void {
 }
 
 export class DashQLCatalog {
-    public readonly ptr: Ptr<typeof CATALOG_TYPE, NativeCatalog>;
+    public readonly ptr: Ptr<NativeCatalog>;
     /// The cached flat catalog
     public flat: DashQLFlatCatalog | null;
     /// The version of the catalog that the cached flat catalog shows
     private flatVersion: number | null;
 
-    public constructor(ptr: Ptr<typeof CATALOG_TYPE, NativeCatalog>) {
+    public constructor(ptr: Ptr<NativeCatalog>) {
         this.ptr = ptr;
         this.flat = null;
         this.flatVersion = null;
@@ -1064,7 +1039,7 @@ export class DashQLCatalog {
     /// Describe catalog entries
     public describeEntries(): FlatBufferPtr<buffers.catalog.CatalogEntries> {
         const bytes = this.ptr.assertNotNull().describeEntries();
-        return new FlatBufferPtr(CATALOG_ENTRIES_TYPE, this.ptr.api, bytes, () => new buffers.catalog.CatalogEntries());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.catalog.CatalogEntries());
     }
     /// Describe the catalog entries of an entry
     public describeEntriesOf(id: number): FlatBufferPtr<buffers.catalog.CatalogEntries> {
@@ -1072,7 +1047,7 @@ export class DashQLCatalog {
         if (bytes == null) {
             throw new Error(`unknown catalog entry: ${id}`);
         }
-        return new FlatBufferPtr(CATALOG_ENTRIES_TYPE, this.ptr.api, bytes, () => new buffers.catalog.CatalogEntries());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.catalog.CatalogEntries());
     }
     /// The catalog as one read-only view, merged across its entries. It is cached until the version of the catalog
     /// changes, so its identity tells when the catalog changed.
@@ -1083,7 +1058,7 @@ export class DashQLCatalog {
         }
         const bytes = this.ptr.assertNotNull().flatten();
         this.flat = new DashQLFlatCatalog(
-            new FlatBufferPtr(FLAT_CATALOG_TYPE, this.ptr.api, bytes, () => new buffers.catalog.FlatCatalog()),
+            new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.catalog.FlatCatalog()),
         );
         this.flatVersion = version;
         return this.flat;
@@ -1138,11 +1113,11 @@ export namespace ExternalObjectID {
 }
 
 export class DashQLQueryProfile {
-    public readonly ptr: Ptr<typeof QUERY_PROFILE_TYPE, NativeQueryProfile>;
+    public readonly ptr: Ptr<NativeQueryProfile>;
     public layout: buffers.profile.ProfileLayoutConfigT;
     public buffer: FlatBufferPtr<buffers.profile.QueryProfile, buffers.profile.QueryProfileT> | null;
 
-    public constructor(ptr: Ptr<typeof QUERY_PROFILE_TYPE, NativeQueryProfile>, layout: buffers.profile.ProfileLayoutConfigT) {
+    public constructor(ptr: Ptr<NativeQueryProfile>, layout: buffers.profile.ProfileLayoutConfigT) {
         this.ptr = ptr;
         this.layout = layout;
         this.reconfigure(layout);
@@ -1180,7 +1155,7 @@ export class DashQLQueryProfile {
     /// Pack the query profile as FlatBuffer
     public pack(): FlatBufferPtr<buffers.profile.QueryProfile, buffers.profile.QueryProfileT> {
         const bytes = this.ptr.assertNotNull().pack();
-        this.buffer = new FlatBufferPtr(FLAT_QUERY_PROFILE_TYPE, this.ptr.api, bytes, () => new buffers.profile.QueryProfile());
+        this.buffer = new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.profile.QueryProfile());
         return this.buffer;
     }
     /// Reset the plan
@@ -1228,11 +1203,11 @@ export class DashQLQueryProfile {
         if (this.buffer == null || this.buffer.read().structureVersion() !== this.ptr.assertNotNull().structureVersion()) {
             this.pack();
         }
-        return new FlatBufferPtr(QUERY_PROFILE_EVENTS_TYPE, this.ptr.api, bytes, () => new buffers.profile.QueryProfileEvents());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.profile.QueryProfileEvents());
     }
     /// The current execution state: one update per entity that has a state
     public snapshotEvents(): FlatBufferPtr<buffers.profile.QueryProfileEvents> {
         const bytes = this.ptr.assertNotNull().snapshotEvents();
-        return new FlatBufferPtr(QUERY_PROFILE_EVENTS_TYPE, this.ptr.api, bytes, () => new buffers.profile.QueryProfileEvents());
+        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.profile.QueryProfileEvents());
     }
 }

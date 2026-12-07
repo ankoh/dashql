@@ -47,10 +47,8 @@ export type {
     WorkbookScriptRunEvent,
 } from '@akohn/dashql-wasm/dashql_core.js';
 
-const SCRIPT_DIFF_TYPE = Symbol('WORKBOOK_SCRIPT_DIFF_TYPE');
-
 
 /// The staged diff of a script view as the sessions return their diffs
 export function scriptDiffBuffer(api: DashQL, bytes: FlatBuffer<buffers.diff.ScriptDiff>): FlatBufferPtr<buffers.diff.ScriptDiff> {
-    return new FlatBufferPtr(SCRIPT_DIFF_TYPE, api, bytes, () => new buffers.diff.ScriptDiff());
+    return new FlatBufferPtr(api, bytes, () => new buffers.diff.ScriptDiff());
 }

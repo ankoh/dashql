@@ -156,13 +156,14 @@ describe('the runtime', () => {
         runtime.dispatch({ workbook: workbook.workbookId }, { kind: 'createScript', value: { text: 'select 1', base: 'a' } });
         runtime.flush();
         const scriptKey = runtime.store.get('workbook', workbook.workbookId)!.scriptKeys[0];
-        expect(runtime.store.get('script', scriptKey)?.scriptSession).not.toBeNull();
+        const sessionClass = runtime.store.get('script', scriptKey)!.scriptSession!.ptr.get()!.constructor;
+        const live = () => [...own.registeredMemory].map(ref => ref.deref()).filter(ptr => ptr?.get()?.constructor === sessionClass);
+        expect(live()).toHaveLength(1);
         const destroyed = runtime.destroy();
         // A script changes while the runtime shuts down, the last changes project it
         runtime.module.dispatch({ workbook: workbook.workbookId }, { kind: 'setScriptText', value: { scriptKey, text: 'select 2' } } as never);
         await destroyed;
-        const live = [...own.registeredMemory].map(ref => ref.deref()).filter(ptr => ptr != null && !ptr.isNull() && ptr.type.description === 'SCRIPT_SESSION_TYPE');
-        expect(live).toEqual([]);
+        expect(live()).toEqual([]);
     });
 
     it('refuses its commands once destroyed instead of calling the freed module', async () => {
