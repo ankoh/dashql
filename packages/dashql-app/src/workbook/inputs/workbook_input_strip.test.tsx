@@ -36,16 +36,19 @@ describe('WorkbookInputStrip', () => {
         await runtime.destroy();
     });
 
-    it('puts the time inputs first in one row', async () => {
-        const workbook = runtime.addWorkbook('database', [['orders.sql', TEXT]]);
+    function render(workbookId: string) {
         act(() => root.render(
             <RuntimeContextProvider value={runtime}>
                 <WorkbookInputStrip
-                    workbookId={workbook.workbookId}
-                    modifyWorkbookScripts={action => runtime.dispatch({ workbook: workbook.workbookId }, action)}
+                    workbookId={workbookId}
+                    modifyWorkbookScripts={action => runtime.dispatch({ workbook: workbookId }, action)}
                 />
             </RuntimeContextProvider>,
         ));
+    }
+
+    it('puts the time inputs first in one row', async () => {
+        render(runtime.addWorkbook('database', [['orders.sql', TEXT]]).workbookId);
         const row = () => container.querySelector<HTMLElement>('[data-testid="workbook-input-strip"] [role="group"]');
         await vi.waitFor(() => expect(row()).not.toBeNull());
         const names = [...row()!.children].map(child => child.getAttribute('data-workbook-input'));
@@ -53,5 +56,32 @@ describe('WorkbookInputStrip', () => {
         // The time input opens its presets, the others edit their value in place
         expect(row()!.children[0].tagName).toBe('BUTTON');
         expect(row()!.querySelector<HTMLInputElement>('input[aria-label="Value of :min"]')!.value).toBe('3');
+    });
+
+    it('runs the scripts with a value that they hold, a refused one runs nothing', async () => {
+        const run = vi.spyOn(runtime, 'runWorkbook').mockReturnValue(new Promise(() => {}));
+        // The rewrite turns the line comment into a block comment, which can't hold the pattern
+        const workbook = runtime.addWorkbook('database', [
+            ['amounts.sql', '/** @param :min = 3 */\nselect * from orders where amount > :min'],
+            ['paths.sql', `-- @param :glob = '/*.x'\n-- @param :path = 'x'\nselect :path, :glob`],
+        ]);
+        render(workbook.workbookId);
+        const control = (name: string) => container.querySelector<HTMLInputElement>(`input[aria-label="Value of :${name}"]`);
+        const enter = (name: string, value: string) => {
+            act(() => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(control(name), value);
+                control(name)!.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            act(() => { control(name)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+        };
+        await vi.waitFor(() => expect(control('path')).not.toBeNull());
+
+        const dispatch = vi.spyOn(runtime, 'dispatch');
+        enter('path', 'y');
+        expect(dispatch).toHaveLastReturnedWith(expect.objectContaining({ ok: false, error: expect.stringContaining("paths.sql can't hold the value") }));
+        expect(run).not.toHaveBeenCalled();
+        enter('min', '4');
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(run).toHaveBeenCalledWith(workbook.workbookId, expect.objectContaining({ inputs: ['min'] }));
     });
 });

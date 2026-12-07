@@ -7,8 +7,9 @@ import { useOptionalRuntime, useView, useWorkbookExecution, useWorkbookInputs } 
 const NO_INPUTS: ReadonlySet<string> = new Set();
 
 /// Apply the value of an input: write its `@param` tag into every script that uses it, then run the scripts that the
-/// change affects. Returns the function, the literal of a value of a control, and the inputs whose run is active: the
-/// runtime holds them while the run that applies their change runs or waits, so every view of the workbook agrees.
+/// change affects. A value that a script refuses changes no script and runs nothing. Returns the function, the literal
+/// of a value of a control, and the inputs whose run is active: the runtime holds them while the run that applies their
+/// change runs or waits, so every view of the workbook agrees.
 export function useApplyWorkbookInput(workbookId: string, modifyWorkbookScripts: ModifyWorkbookScripts) {
     const execution = useWorkbookExecution(workbookId);
     const inputs = useWorkbookInputs(workbookId);
@@ -29,7 +30,9 @@ export function useApplyWorkbookInput(workbookId: string, modifyWorkbookScripts:
     const apply = React.useCallback((name: string, literal: string) => {
         const input = inputsRef.current?.find(i => i.name === name);
         if (input == null) return;
-        modifyWorkbookScripts({ kind: 'setWorkbookInput', value: { name, literal, scriptKeys: inputConsumerScripts(input) } });
+        const outcome = modifyWorkbookScripts({ kind: 'setWorkbookInput', value: { name, literal, scriptKeys: inputConsumerScripts(input) } });
+        // E.g. a script can't hold the value, the runtime logs why
+        if (!outcome.ok) return;
         // The run reads the scripts with their new tags
         runtime?.flush();
         executionRef.current.start({ inputs: [name] });

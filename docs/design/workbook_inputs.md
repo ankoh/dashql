@@ -101,16 +101,16 @@ regenerates them.
 
 `setWorkbookInput` writes the value into the scripts that use the input, all of them or none: a script whose comments
 can't be written again, e.g. a line comment with `/*`, refuses the value, only a script that doesn't parse is left out.
-A mounted editor applies the rewrite as a change (`ScriptData.externalChanges`), it keeps its cursor and undoes it as one
-step.
-`useApplyWorkbookInput` then starts a run of the workbook with `inputs` (`runWorkbook` of the runtime): the run analyzes the
-scripts, derives the dataflow and plans the scripts that the change affects as targets (`affected_scripts` in `workbook_run/plan.rs` of the core runtime), the
-scripts that use one of the inputs and every script downstream of them by an inline, scan or table edge, except the
-scripts that run only on request (`@manual`, `DataflowScript.manual`); the scripts downstream of them are targets. The targets
-run with what they read, the scripts they scan are served from their stored results when their keys are reusable.
-A change that no script reads runs nothing. A run that holds the workbook stops, the run of the change starts once the
-workbook is free, with the inputs of every change since. The `run` slice of the workbook names the inputs whose change
-waits (`pendingInputs`) and those whose change waits or runs (`busyInputs`, the inputs of the run that holds the
+A refused value runs nothing, the runtime logs why. A mounted editor applies the rewrite as a change
+(`ScriptData.externalChanges`), it keeps its cursor and undoes it as one step. `useApplyWorkbookInput` then starts a run
+of the workbook with `inputs` (`runWorkbook` of the runtime): the run analyzes the scripts, derives the dataflow and
+plans the scripts that the change affects as targets (`affected_scripts` in `workbook_run/plan.rs` of the core runtime),
+the scripts that use one of the inputs and every script downstream of them by an inline, scan or table edge, except the
+scripts that run only on request (`@manual`, `DataflowScript.manual`); the scripts downstream of them are targets. The
+targets run with what they read, the scripts they scan are served from their stored results when their keys are
+reusable. A change that no script reads runs nothing. A run that holds the workbook stops, the run of the change starts
+once the workbook is free, with the inputs of every change since. The `run` slice of the workbook names the inputs whose
+change waits (`pendingInputs`) and those whose change waits or runs (`busyInputs`, the inputs of the run that holds the
 workbook and the pending ones): every control of an input, in the filter row, the overlay and the dataflow, shows it
 busy from the change until the run that applies it ended.
 
