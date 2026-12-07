@@ -450,6 +450,12 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         followedRef.current = { scriptKey, target };
         setFollowRequest(n => n + 1);
     }, []);
+    // A script that the user goes to stays in view like a followed one, the feed follows the agent no longer
+    const keepInView = React.useCallback((scriptKey: number) => {
+        followAgentRef.current = false;
+        followedRef.current = { scriptKey, target: 'script' };
+        setFollowRequest(n => n + 1);
+    }, []);
     React.useEffect(() => {
         const followed = followedRef.current;
         if (followed == null) return;
@@ -471,10 +477,8 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         const scriptKey = props.workbookScripts.scriptRefs[revealRequest.fileName]?.scriptId;
         if (scriptKey == null) return;
         revealedRef.current = revealRequest;
-        followAgentRef.current = false;
-        followedRef.current = { scriptKey, target: 'script' };
-        setFollowRequest(n => n + 1);
-    }, [revealRequest, props.active, props.workbookScripts.workbookId, props.workbookScripts.scriptRefs]);
+        keepInView(scriptKey);
+    }, [keepInView, revealRequest, props.active, props.workbookScripts.workbookId, props.workbookScripts.scriptRefs]);
 
     // A click on a scalar parameter in a script opens its input at the parameter, a click on a table parameter brings
     // the card of the script it references into view
@@ -492,10 +496,8 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         const target = fileName == null ? null : latest.current.workbookScripts.scriptRefs[fileName]?.scriptId;
         if (fileName == null || target == null || target === scriptKey) return;
         handleFocus(fileName);
-        followAgentRef.current = false;
-        followedRef.current = { scriptKey: target, target: 'script' };
-        setFollowRequest(n => n + 1);
-    }, [handleFocus, readView, workbookId]);
+        keepInView(target);
+    }, [handleFocus, keepInView, readView, workbookId]);
 
     const handleCreate = React.useCallback((index: number) => {
         const prev = latest.current.workbookScripts;
@@ -505,12 +507,10 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         const scriptKey = outcome.id;
         selection.select(prev.workbookId, scriptKey);
         // The created script stays in view like a followed one, until the user scrolls, clicks or types in the feed
-        followAgentRef.current = false;
-        followedRef.current = { scriptKey, target: 'script' };
-        setFollowRequest(n => n + 1);
+        keepInView(scriptKey);
         // The row of the script mounts with the next render, its editor takes the focus then
         pendingCreatedScriptKeyRef.current = scriptKey;
-    }, [modifyWorkbookScripts, selection]);
+    }, [modifyWorkbookScripts, selection, keepInView]);
 
     // The agent of a session in the terminal answers questions in the scripts of the workbook, the prompt follows the
     // session and the feed shows the scripts of the agent
