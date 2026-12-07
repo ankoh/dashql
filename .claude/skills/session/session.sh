@@ -2,7 +2,7 @@
 # A worktree of its own for a session: start it from main, ship its commits onto main once all tests pass, end it.
 # Never pushes. See SKILL.md of this folder.
 #   session.sh start <name>   a worktree .claude/worktrees/<name> on a branch session/<name> from main, prints its path
-#   session.sh ship           in the worktree: rebase onto main, run all tests, fast-forward main
+#   session.sh ship           in the worktree: rebase onto main, run all tests, fast-forward main with its checkout
 #   session.sh end <name>     remove the worktree, its branch and its Bazel output base; refuses unshipped work
 set -euo pipefail
 die() { echo "session: $*" >&2; exit 1; }
@@ -30,31 +30,11 @@ ship() {
     # All tests with Chromium as the one browser, the tests of other platforms skip
     "$GOV" test --config=precommit --build_tests_only --test_output=errors \
         -- //... || die "the tests failed, main stays"
-    git update-ref refs/heads/main HEAD "$main" || die "main moved, run ship again"
-    # The checkouts of main follow for the shipped files: the index takes the commit, a file that still has the old
-    # content takes the new one, a file that the commits add is written unless the checkout has one of that name, a
-    # file with edits of another session keeps them
-    local new files checkout f
-    new=$(git rev-parse HEAD)
-    mapfile -t files < <(git diff --no-renames --name-only "$main" "$new")
-    git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} /^branch refs\/heads\/main$/{print w}' |
-    while IFS= read -r checkout; do
-        for f in "${files[@]}"; do
-            if [ -e "$checkout/$f" ] && [ "$(git -C "$checkout" hash-object -- "$f")" = "$(git rev-parse -q --verify "$main:$f" || true)" ]; then
-                if git cat-file -e "$new:$f" 2>/dev/null; then git cat-file blob "$new:$f" > "$checkout/$f"; else rm -f -- "$checkout/$f"; fi
-            elif [ ! -e "$checkout/$f" ] && ! git cat-file -e "$main:$f" 2>/dev/null && git cat-file -e "$new:$f" 2>/dev/null; then
-                mkdir -p -- "$(dirname -- "$checkout/$f")"
-                git cat-file blob "$new:$f" > "$checkout/$f"
-                # An executable keeps its mode
-                if [ "$(git ls-tree "$new" -- "$f" | awk '{print $1}')" = 100755 ]; then chmod +x -- "$checkout/$f"; fi
-            fi
-            if git cat-file -e "$new:$f" 2>/dev/null; then
-                git -C "$checkout" update-index --add --cacheinfo "$(git ls-tree "$new" -- "$f" | awk '{print $1}'),$(git rev-parse "$new:$f"),$f"
-            else
-                git -C "$checkout" update-index --force-remove -- "$f"
-            fi
-        done
-    done
+    [ "$(git -C "$REPO" symbolic-ref -q HEAD)" = refs/heads/main ] || die "the main checkout is not on main, main stays"
+    [ "$(git rev-parse refs/heads/main)" = "$main" ] || die "main moved, run ship again"
+    # The main checkout follows with its files and its index. Git keeps its other edits, and refuses before it changes
+    # anything when they are in a shipped file.
+    git -C "$REPO" merge --ff-only -q "$(git rev-parse HEAD)" || die "git refused the fast-forward, main stays"
     echo "main: $(git log --oneline -1 refs/heads/main)"
 }
 

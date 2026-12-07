@@ -112,9 +112,9 @@ Write a common brief to the scratchpad and give each agent the brief, its findin
 ## Landing (the orchestrator)
 
 Read the branch's diff, the product code first. Then `land.sh <main the branch is based on> flake-<area>-fixes` of this
-folder: it fast-forwards main with a compare-and-swap and brings the main checkout's files and index along, and refuses
-when main moved or the main checkout has edits in those files. When main moved, cherry-pick the branch onto main in a
-worktree, run the touched tests again, and land that. Never stash or reset the main checkout.
+folder: it fast-forwards main with the main checkout, keeps the edits in its other files, and refuses when main moved or
+the main checkout has edits in the files of the branch. When main moved, cherry-pick the branch onto main in a worktree,
+run the touched tests again, and land that. Never stash or reset the main checkout.
 
 ## Cleanup after each fix agent
 
