@@ -32,17 +32,3 @@
         background: var(--chrome_bg_100);
     }
 }
-
-.shell_loading {
-    width: calc(100% - 8px);
-    height: calc(100% - 4px);
-    padding: 12px 8px;
-    margin: 0 4px 4px;
-    overflow: hidden;
-    border-radius: 12px;
-    color: var(--shell_fg);
-    font-family: var(--font_family_mono);
-    font-size: 13px;
-    line-height: 1.2;
-    white-space: pre-wrap;
-}

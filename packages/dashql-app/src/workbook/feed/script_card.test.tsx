@@ -110,7 +110,7 @@ describe('the card of a script', () => {
         act(() => root.render(wrap(<ScriptCard {...props} />)));
     const click = (testId: string) => act(() => container.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click());
 
-    it('shows the scripts of a read-only workbook greyed out, without what runs or changes them', () => {
+    it('shows the scripts of a read-only workbook without what runs or changes them', () => {
         render(cardProps().props, card => <WorkbookReadOnlyContext.Provider value={true}>{card}</WorkbookReadOnlyContext.Provider>);
         expect(container.querySelector('[data-testid="script-cell"]')!.hasAttribute('data-read-only')).toBe(true);
         expect(container.querySelector('[data-testid="script-read-only"]')).not.toBeNull();

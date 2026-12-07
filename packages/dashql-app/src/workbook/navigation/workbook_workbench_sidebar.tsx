@@ -274,7 +274,7 @@ interface WorkbookRowProps {
     /// The depth of the workbook in the workbook tree, the workbooks of the root are at depth 0
     depth: number;
     selected: boolean;
-    onOpen: (anchor: HTMLButtonElement) => void;
+    onOpen: () => void;
     onDuplicate: () => void;
     onDelete: () => void;
     /// Where a dragged workbook lands next to this one, null without a drag
@@ -311,9 +311,9 @@ const WorkbookRow: React.FC<WorkbookRowProps> = ({ item, depth, selected, onOpen
         : <span aria-hidden="true" />;
     // A click opens the workbook, a click on the open workbook shows or hides its scripts like a folder.
     // Renaming the workbook is in the row menu.
-    const clickName = (anchor: HTMLButtonElement) => {
+    const clickName = () => {
         if (!selected) {
-            onOpen(anchor);
+            onOpen();
         } else if (scriptNames.length > 0) {
             onToggle();
         }
@@ -363,7 +363,7 @@ const WorkbookRow: React.FC<WorkbookRowProps> = ({ item, depth, selected, onOpen
                     aria-current={selected ? 'page' : undefined}
                     aria-expanded={scriptNames.length > 0 ? expanded : undefined}
                     title={item.path}
-                    onClick={event => clickName(event.currentTarget)}
+                    onClick={clickName}
                 >
                     {caret}
                     <StackIcon size={14} aria-hidden="true" />
@@ -524,7 +524,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const workbookImport = useWorkbookImport();
     const logger = useLogger();
     const { invalidWorkbooks, deleteInvalidWorkbook } = useInvalidWorkbooks();
-    const createButtonRef = React.useRef<HTMLButtonElement>(null);
     const folderButtonRef = React.useRef<HTMLButtonElement>(null);
     const folderInputRef = React.useRef<HTMLInputElement>(null);
     // The folders and workbooks of the sidebar as the storage shows them, with the changes of every sidebar
@@ -883,7 +882,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                             ><FileDirectoryPlusIcon size={14} /></IconButton>
                         )}
                         <IconButton
-                            ref={createButtonRef}
                             data-testid="create-workbook"
                             size={ButtonSize.Small}
                             variant={ButtonVariant.Invisible}

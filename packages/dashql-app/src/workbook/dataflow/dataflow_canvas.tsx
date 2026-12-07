@@ -301,7 +301,6 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         }
         return out;
     }, [positions, drag, resize, graph, chartStatement, config]);
-    // The edges between boxes go around the other boxes, routed by the core
     // Edges follow the routes of the layout, the edges of a dragged or resized box are routed around the boxes
     const routing: DataflowRouting = React.useMemo(
         () => ({ laidOut: layout.laidOut, route: (boxes, edges) => layoutModule.routeDataflowEdges(boxes, edges) }),

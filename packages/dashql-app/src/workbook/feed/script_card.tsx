@@ -132,10 +132,10 @@ const CheckIcon: Icon = SymbolIcon('check_16');
 const RunIcon: Icon = SymbolIcon('paper_airplane_16');
 const CrossIcon: Icon = SymbolIcon('x_16');
 
-// Memoized, the row renders again with its script and the card with the parts of the script that it shows
 /// The lines of SQL that a folded script shows on a compact window
 const FOLDED_SQL_LINES = 4;
 
+// Memoized, the row renders again with its script and the card with the parts of the script that it shows
 export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCardProps) => {
     const { model, connection, position, display, result, feed } = props;
     const dependencies = props.dependencies ?? DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES;
@@ -167,7 +167,7 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
 
     // Labels use the display name (the file name without ".sql"), the file name stays the identity of the commands
     const displayName = scriptDisplayName(fileName);
-    // A read-only workbook shows its cards greyed out
+    // A read-only workbook shows its scripts without what runs or changes them
     const readOnly = useWorkbookReadOnly();
     return (
         <article
@@ -374,24 +374,22 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                     </>
                 }
             />
-            {query != null ? (
-                <div id={resultContentId} hidden={!result.expanded}>
-                    {/* A result that no longer fits the script fades, the strip tells why and what it doesn't show */}
-                    <div className={outdated != null ? OUTDATED_RESULT_CLASS : undefined}>
-                        {props.resultPanel({
-                            selectedTab: resultTabs.selectedTab,
-                            onShowTable: showTable,
-                            onShowChart: showChart,
-                            moreRows,
-                            onShowMoreRows: showMoreRows,
-                            onShowFewerRows: showFewerRows,
-                        })}
-                    </div>
+            <div id={resultContentId} hidden={!result.expanded}>
+                {/* A result that no longer fits the script fades, the strip tells why and what it doesn't show */}
+                <div className={outdated != null ? OUTDATED_RESULT_CLASS : undefined}>
+                    {props.resultPanel({
+                        selectedTab: resultTabs.selectedTab,
+                        onShowTable: showTable,
+                        onShowChart: showChart,
+                        moreRows,
+                        onShowMoreRows: showMoreRows,
+                        onShowFewerRows: showFewerRows,
+                    })}
                 </div>
-            ) : null}
+            </div>
             {/* The row of an outdated result stays when the result is folded, right below the status bar then */}
             {outdated != null && <OutdatedResultStrip outdated={outdated} onRun={runnable ? runScript : undefined} />}
-            {overlay != null && query != null && props.resultTable({ scriptName: props.scriptName, kind: overlay, onClose: closeOverlay })}
+            {overlay != null && props.resultTable({ scriptName: props.scriptName, kind: overlay, onClose: closeOverlay })}
         </div>
     );
 });
