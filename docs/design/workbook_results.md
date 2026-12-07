@@ -342,7 +342,8 @@ with it.
 - An imported result is shown and stands in for its script while the connection can't run: an archive from someone
   else can put results in front of a connection of the app until a run on the connection replaces them. Import files
   only from people you trust.
-- Links never carry results, an import of a link drops them.
+- A `?zip=` link never carries results, an import of one drops them. A cloud link opens the published workbook with its
+  results.
 
 ## Upgrading
 

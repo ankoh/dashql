@@ -107,13 +107,10 @@ Set this up before pushing the first tag that runs the job:
    load.
 4. Add `https://stable.dashql.app` to the CORS list of each Salesforce org, see `docs/misc/setup_data_cloud.md`.
 
-The site is a separate origin, so its browser storage is separate from `dashql.app`. Two things still lead to
-`dashql.app`:
-
-- Salesforce only redirects to the registered `https://dashql.app/oauth.html`, which forwards the popup to
-  `stable.dashql.app/oauth.html` (`isAllowedOAuthCallbackUrl`). A login on the stable site therefore needs a working
-  `dashql.app`.
-- Workbook links use the build-time `DASHQL_APP_URL` and open on `dashql.app`, also when created on the stable site.
+The site is a separate origin, so its browser storage is separate from `dashql.app`. One thing still leads to
+`dashql.app`: Salesforce only redirects to the registered `https://dashql.app/oauth.html`, which forwards the popup to
+`stable.dashql.app/oauth.html` (`isAllowedOAuthCallbackUrl`). A login on the stable site therefore needs a working
+`dashql.app`. Links shared from the site open on the site.
 
 Verify the deployment after the first tag:
 
@@ -150,9 +147,9 @@ Set this up before the first push to `dev`:
 4. Add `https://dev.dashql.app` to the CORS list of each Salesforce org, see `docs/misc/setup_data_cloud.md`.
 
 Like `stable.dashql.app`, the site is a separate origin with its own browser storage, logins pass through
-`https://dashql.app/oauth.html` (`isAllowedOAuthCallbackUrl`), and workbook links open on `dashql.app`
-(`DASHQL_APP_URL`). The app and Electron accept `https://dev.dashql.app` links like the other two hosts. Secrets of integrations that only dev uses belong to the
-`dashql-dev` project, not to `dashql`.
+`https://dashql.app/oauth.html` (`isAllowedOAuthCallbackUrl`), and links shared from the site open on it. The app and
+Electron accept `https://dev.dashql.app` links like the other two hosts. Secrets of integrations that only dev uses
+belong to the `dashql-dev` project, not to `dashql`.
 
 Verify the deployment after the first push:
 

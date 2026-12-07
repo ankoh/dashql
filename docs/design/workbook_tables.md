@@ -14,7 +14,7 @@ cloud writes and reads the rows itself (`storage/workbook_tables.ts` has their t
 | Way | What travels | Where |
 |-----|--------------|-------|
 | `.dashql` file | the workbook tables as Parquet entries of a ZIP, the query results on request | this document |
-| Link, `?zip=` | the same ZIP inline, without query results and by default without catalogs | Links below |
+| Link, `?zip=` | the same ZIP inline, without query results and catalogs; the app writes one only to share a connection, a workbook is shared as a file or as a cloud link | Links below |
 | Hosted folder, `?workbook=` | a workbook folder on a static host, read over HTTP | `workbook_publishing.md` |
 | Cloud | the rows of the workbook tables in the tables of a cloud connection | `cloud.md` |
 | Picked folder | the files of a workbook folder that the user picked in the browser, by their paths | below |
@@ -36,17 +36,17 @@ attachments directly inside `attachments/`. The errors start with `Invalid workb
 
 ### Default View
 
-A workbook opens in its default view: `defaultView` of `dashql-workbook.json` and `default_view` of
-`workbook_versions`, `dashboard` or `dataflow`. The field is optional, absent (or empty) means the feed, and the feed
-is never written. The name is the app's: the core and the storage keep any name without reading it
-(`Workbook::default_view`, an `Option<String>`), the app maps it to its views (`viewModeOfDefaultView` of
-`workbook_view_mode.tsx`) and opens the feed for a name it doesn't know, e.g. one of a newer app. A shared workbook opens in it wherever it arrives, e.g. in its dashboard. The bookmark left of the
-arrows of the view switch marks the view that shows as the default one (filled while the default view shows, again on
-the bookmarked view returns the workbook to the feed), and the overlays of the link and of the file pick it as well
-(`Default View` of the export settings). Both change the workbook (`setDefaultView`), not only the export. The app opens
-the default view whenever it shows another workbook, unless the URL names a view (`?view=`) or the shell is open.
-The console (`?view=console`, the scripts as tabs with an editor over their results) is no view that a workbook opens
-in: it has no name in the file, and its bookmark is disabled (`isDefaultViewMode`).
+A workbook opens in its default view: `defaultView` of `dashql-workbook.json` and `default_view` of `workbook_versions`,
+`dashboard` or `dataflow`. The field is optional, absent (or empty) means the feed, and the feed is never written. The
+name is the app's: the core and the storage keep any name without reading it (`Workbook::default_view`, an
+`Option<String>`), the app maps it to its views (`viewModeOfDefaultView` of `workbook_view_mode.tsx`) and opens the feed
+for a name it doesn't know, e.g. one of a newer app. A shared workbook opens in it wherever it arrives, e.g. in its
+dashboard. The bookmark left of the arrows of the view switch marks the view that shows as the default one (filled while
+the default view shows, again on the bookmarked view returns the workbook to the feed), and the overlay of the `.dashql`
+export picks it as well (`Default View` of the export settings). Both change the workbook (`setDefaultView`), not only
+the export. The app opens the default view whenever it shows another workbook, unless the URL names a view (`?view=`) or
+the shell is open. The console (`?view=console`, the scripts as tabs with an editor over their results) is no view that
+a workbook opens in: it has no name in the file, and its bookmark is disabled (`isDefaultViewMode`).
 
 A workbook that was just imported from outside the app, a dropped file, a shared link or a version that opens from its
 cloud, shows its default view without the workbench, whatever the setting of the app says. There is no field in
@@ -76,10 +76,10 @@ Hyper link or of the sidebar opens with the setting.
   tables of all published workbooks side by side under the same names and columns (`cloud.md`), only its versions
   table has more: the columns of the store after these.
 - **The key.** `workbook_id` and `version_id` are the first columns of every table but the data tables, a version row
-  has a key of its own, every other row the key of its version. An export writes one version under a fresh
-  `version_id`, every export of a workbook is a version of its own. A reader takes the tables of exactly one version
-  and doesn't read the key of their rows. A cloud gives a published version a key of its own (`cloud.md`), so the key
-  of a file doesn't carry over into it. In a file the key is `text`, in a cloud `uuid`.
+  has a key of its own, every other row the key of its version. An export writes one version under a fresh `version_id`,
+  every export of a workbook is a version of its own. A reader takes the tables of exactly one version and doesn't read
+  the key of their rows. A cloud gives a published version a key of its own (`cloud.md`), so the key of a file doesn't
+  carry over into it. The key is `text`, in a file and in a cloud.
 - **Data tables.** Every attachment and every stored result of a script is a table of its own. `workbook_attachments`
   and `workbook_results` name them, the name is unique across versions. A row of `workbook_results` names the file name
   of its script and the key in the name of its file (`workbook_results.md`); archives of earlier versions name only the
@@ -145,6 +145,7 @@ https://dashql.app/?zip=<base64url>
 dashql://localhost?zip=<base64url>
 ```
 
-Links never carry query results and leave out the catalogs by default. Links of older versions carry the archive inside
-an app event, `?data=<base64url of {"workbook": <base64url of the ZIP>}>`, and still open. The `data` parameter stays for
-the small JSON app events, such as Hyper links (`hyper_links.md`) and OAuth redirects.
+The app writes such a link only to share a connection, as a workbook without scripts, query results and catalogs
+(Connections only above). Links of earlier versions with scripts still open, and so do those that carry the archive
+inside an app event, `?data=<base64url of {"workbook": <base64url of the ZIP>}>`. The `data` parameter stays for the
+small JSON app events, such as Hyper links (`hyper_links.md`) and OAuth redirects.
