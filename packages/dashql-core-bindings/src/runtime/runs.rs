@@ -1020,11 +1020,11 @@ impl Runs {
         let online = self.online(&scope.connections, scope.preview);
         let (graph, names, runs) = {
             let workbook = scope.workbook.try_borrow().map_err(|_| "the workbook is busy".to_string())?;
-            let request = RunPlanRequest { mount_prefix: "/mnt/external/dashql-keys", ..RunPlanRequest::default() };
             let names: Vec<String> = workbook.scripts().iter().map(|script| script.file_name().to_string()).collect();
             let runs: Vec<bool> =
                 workbook.scripts().iter().map(|script| online.contains(&script.connection().connection_id)).collect();
-            (workbook.plan_run(&request), names, runs)
+            // The keys cover no paths, the plan needs no mount prefix
+            (workbook.plan_run(&RunPlanRequest::default()), names, runs)
         };
         let platform = self.platform.clone();
         let workbook_id = workbook_id.to_string();

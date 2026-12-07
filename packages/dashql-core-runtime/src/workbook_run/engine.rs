@@ -292,20 +292,6 @@ fn detail(key: &str, value: impl Into<String>) -> (String, String) {
     (key.to_string(), value.into())
 }
 
-/// A unique mount prefix of a plan without the mounts of the results of the workbook. Its materializations can't run, the
-/// plan fails if it has any.
-fn unique_mount_prefix(now: f64) -> String {
-    thread_local! {
-        static NEXT: Cell<u64> = const { Cell::new(0) };
-    }
-    let next = NEXT.with(|next| {
-        let value = next.get() + 1;
-        next.set(value);
-        value
-    });
-    format!("/mnt/external/dashql-run-{}-{next}", now as u64)
-}
-
 impl<H: RunHost> Run<H> {
     fn log(&self, level: LogLevel, message: &str, details: Details) {
         let details: Vec<(&str, &str)> = details.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
@@ -953,7 +939,8 @@ impl<H: RunHost> Run<H> {
                 self.workbook.try_borrow().map_err(|_| RunFailure::error("The workbook is busy"))?.dataflow();
             targets = Some(required_scripts(&dataflow, given));
         }
-        let mount_prefix = host.mount_prefix().unwrap_or_else(|| unique_mount_prefix(host.now()));
+        // Without the mounts of the results, a plan with a materialization that would run fails
+        let mount_prefix = host.mount_prefix().unwrap_or_default();
         // The plan of the targets checks the workbook and gives the result keys
         let mut graph = self.plan(targets.as_deref(), &[], &[], &mount_prefix)?;
         if self.options.local {
@@ -1711,25 +1698,18 @@ impl<H: RunHost> Run<H> {
                 return Err(failure);
             }
         };
+        // The stored file that will hold the result of the script, also the one that its materialized result is written
+        // to. The run named the files of the scripts with keys when it derived the keys.
+        let result_file = context.names.get(&script).filter(|_| node.script_result).cloned();
         // The result of a script becomes its stored result, a materialized result is the file of the script already
-        let key = context.keys.get(script as usize).cloned().flatten();
-        let result = match key {
-            Some(key) if node.script_result && !context.materialized.contains(&script) => {
-                let file = self.file(script);
-                let name = context.names.get(&script).cloned();
-                let name = name.unwrap_or_else(|| self.host.mount_file_name(Some((file.as_str(), key.key.as_str()))));
-                StatementResult::Store { script: file, key: key.key, name }
+        let key = context.keys.get(script as usize).and_then(Option::as_ref);
+        let result = match (key, &result_file) {
+            (Some(key), Some(name)) if !context.materialized.contains(&script) => {
+                StatementResult::Store { script: self.file(script), key: key.key.clone(), name: name.clone() }
             }
             _ => StatementResult::None,
         };
         let stores = matches!(result, StatementResult::Store { .. });
-        // The stored file that will hold the result of the script: its new file, also the one that its materialized result
-        // is written to
-        let result_file = match &result {
-            StatementResult::Store { name, .. } => Some(name.clone()),
-            _ if node.script_result => context.names.get(&script).cloned(),
-            _ => None,
-        };
         let request = StatementRequest {
             connection_id: connection_id.clone(),
             script_key,

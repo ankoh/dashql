@@ -1101,7 +1101,7 @@ fn a_result_over_an_outdated_result_upstream_is_outdated_downstream_of_it() {
         workbook
     };
     let s = setup(true, Some("/mnt/cache"), 1);
-    let request = RunPlanRequest { mount_prefix: "/mnt/external/dashql-keys", ..RunPlanRequest::default() };
+    let request = RunPlanRequest::default();
     let lookup =
         |workbook: &Rc<RefCell<Workbook>>, can_run: [bool; 3], files: Vec<Option<StoredFile>>| {
             let graph = workbook.borrow().plan_run(&request);
@@ -1162,9 +1162,7 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     assert_eq!(script, "top.sql");
     let top = StoredFile { name: top_name, key: top_key.clone(), written_at: 2.0, origin: None };
     // The lookup over the listing of the folder
-    let graph = workbook
-        .borrow()
-        .plan_run(&RunPlanRequest { mount_prefix: "/mnt/external/dashql-keys", ..RunPlanRequest::default() });
+    let graph = workbook.borrow().plan_run(&RunPlanRequest::default());
     let files = vec![Some(orders.clone()), Some(top.clone())];
     let lookup = |online: bool| {
         let files = files.clone();
