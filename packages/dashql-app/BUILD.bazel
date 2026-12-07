@@ -112,6 +112,17 @@ js_test(
     entry_point = "test/component_boundary_test.mjs",
 )
 
+# The SVG symbols that the app and @akohn/dashql-react name are in the atlas, see docs/design/ui_icons.md
+js_test(
+    name = "symbols_test",
+    data = [
+        ":dep_svg_symbols",
+        ":srcs",
+        "//packages/dashql-react:dev_srcs",
+    ],
+    entry_point = "test/symbols_test.mjs",
+)
+
 copy_to_bin(
     name = "srcs",
     srcs = glob([

@@ -254,3 +254,6 @@ change has no dedicated visual test, so standalone preview and in-context inspec
 
 There is currently no generated TypeScript union or runtime registry of valid symbol ids. Symbol
 references are string-based, so exact ids and visual verification are part of the icon workflow.
+`bazel test //packages/dashql-app:symbols_test` compares the literal ids in the modules of the app and of
+`@akohn/dashql-react` with the atlas: those after the atlas URL, the arguments of `SymbolIcon` and every
+string that ends in `_12`, `_16` or `_24`. It doesn't see ids that code assembles.
