@@ -30,9 +30,9 @@ pub const UNMATCHED_RESULT_KEY: &str = "0000000000000000000000000000000000000000
 pub struct ResultKey {
     /// The key, the file of the result of the script is named after it
     pub key: String,
-    /// The signature that the key derives from: the signature of the script and the keys and files of the scripts it
-    /// references, one per line
-    pub signature: String,
+    /// The key of the script as it is now, of its signature and the keys and files of the scripts it references. The key
+    /// differs for a script whose stored result stands in for it, it is the key of its stored file then.
+    pub own: String,
     /// May a run read the stored result of the script instead of running it, if the file has this key? The script and
     /// the scripts it references are cacheable.
     pub reusable: bool,
@@ -231,8 +231,7 @@ where
                     None => lines.push(key.key.clone()),
                 }
             }
-            let signature = lines.join("\n");
-            let own = result_key(&signature);
+            let own = result_key(&lines.join("\n"));
             let key = key_of(index as u32, own.clone()).await.map(|key| {
                 let mut stand_ins: Vec<u32> = referenced.iter().flat_map(|r| r.stand_ins.iter().copied()).collect();
                 if key != own {
@@ -241,7 +240,7 @@ where
                 stand_ins.sort_unstable();
                 stand_ins.dedup();
                 let reusable = script.cacheable && referenced.iter().all(|r| r.reusable);
-                ResultKey { key, signature, reusable, stand_ins }
+                ResultKey { key, own, reusable, stand_ins }
             });
             if let Some(key) = &key {
                 let file = file_of(index as u32, key.clone()).await;
@@ -284,19 +283,13 @@ pub async fn stored_result_keys(
 }
 
 impl ResultKey {
-    /// The key of the script as it is now, from its signature. The key of a run differs for a script whose connection
-    /// can't run, it is the key of its stored file then (`stored_result_keys`).
-    pub fn script_key(&self) -> String {
-        result_key(&self.signature)
-    }
-
     /// Why a stored file of a script with this key doesn't show the script as it is now: the scripts in feed order
     /// whose results don't fit them, empty if it does. The script itself (`script`, its feed index) when the key of
     /// the file isn't its own key, and the scripts upstream whose stored results stood in for them: a result computed
     /// over an outdated result is outdated too, even with its own key.
     pub fn outdated_by(&self, script: u32, file_key: &str) -> Vec<u32> {
         let mut causes: Vec<u32> = self.stand_ins.iter().copied().filter(|cause| *cause != script).collect();
-        if self.script_key() != file_key {
+        if self.own != file_key {
             causes.push(script);
             causes.sort_unstable();
         }

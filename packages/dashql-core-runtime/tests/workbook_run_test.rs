@@ -1174,9 +1174,9 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     // orders is outdated, the key of its file stands in for it only in the runs. top has its own key but is computed
     // over the outdated result of orders, it is outdated too.
     assert_eq!(top_key_now.key, top_key);
-    assert_eq!(top_key_now.script_key(), top_key);
+    assert_eq!(top_key_now.own, top_key);
     assert_eq!(orders_key.key, UNMATCHED_RESULT_KEY);
-    assert_ne!(orders_key.script_key(), UNMATCHED_RESULT_KEY);
+    assert_ne!(orders_key.own, UNMATCHED_RESULT_KEY);
     assert_eq!(orders_key.outdated_by(0, &orders.key), vec![0]);
     assert_eq!(top_key_now.outdated_by(1, &top.key), vec![0]);
     // A run of top alone reuses its result
@@ -1189,8 +1189,8 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     assert!(stores(&s).is_empty(), "{:?}", stores(&s));
     // Once orders can run, Execute All runs it and top: both are outdated
     let keys = lookup(true);
-    assert_ne!(keys[0].clone().unwrap().script_key(), UNMATCHED_RESULT_KEY);
-    assert_ne!(keys[1].clone().unwrap().script_key(), top_key);
+    assert_ne!(keys[0].clone().unwrap().own, UNMATCHED_RESULT_KEY);
+    assert_ne!(keys[1].clone().unwrap().own, top_key);
 }
 
 #[test]

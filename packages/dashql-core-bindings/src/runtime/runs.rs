@@ -1009,7 +1009,7 @@ impl Runs {
     /// scripts keep theirs. Plans every script and analyzes nothing. The keys downstream of a script cover its stored
     /// file: `files` names the file of every script in feed order, without them the results folder of the workbook is
     /// listed. A script whose connection isn't online takes the key of its stored file like in a run
-    /// (`stored_result_keys`), `ResultKey::script_key` is its own key.
+    /// (`stored_result_keys`), `ResultKey::own` is its own key.
     pub fn result_keys(
         &self,
         workbook_id: &str,
