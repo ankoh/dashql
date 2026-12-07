@@ -34,8 +34,7 @@ function script(scriptKey: number, statements: number): DataflowScript {
     return {
         scriptKey,
         fileName: `${scriptKey}.sql`,
-        connectionId: 'main',
-        statements: Array.from({ length: statements }, (_, i) => ({ statementId: i, statementType: SELECT, target: null, from: 0, to: 1, label: `s${i}` })),
+        statements: Array.from({ length: statements }, (_, i) => ({ statementId: i, statementType: SELECT, label: `s${i}` })),
         current: true,
     };
 }

@@ -48,11 +48,10 @@ describe('dataflow graph', () => {
 
 describe('dataflow graph merge', () => {
     const SELECT = core.buffers.parser.StatementType.SELECT;
-    const statement = (statementId: number, label: string) => ({ statementId, statementType: SELECT, target: null, from: 0, to: 1, label });
+    const statement = (statementId: number, label: string) => ({ statementId, statementType: SELECT, label });
     const script = (scriptKey: number, statements: number, current = true): DataflowScript => ({
         scriptKey,
         fileName: `${scriptKey}.sql`,
-        connectionId: 'main',
         statements: Array.from({ length: statements }, (_, i) => statement(i, `s${i}`)),
         current,
     });

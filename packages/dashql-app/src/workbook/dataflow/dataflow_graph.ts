@@ -25,12 +25,7 @@ export enum DataflowEdgeKind {
 export interface DataflowStatement {
     statementId: number;
     statementType: core.buffers.parser.StatementType;
-    /// The relation that the statement creates, writes or drops
-    target: string | null;
-    /// The text of the statement, in UTF-16 code units of the analyzed text
-    from: number;
-    to: number;
-    /// The label of the statement row: the target, or the first line of the statement
+    /// The label of the statement row: the relation that the statement creates, writes or drops, or its first line
     label: string;
 }
 
@@ -38,7 +33,6 @@ export interface DataflowStatement {
 export interface DataflowScript {
     scriptKey: number;
     fileName: string;
-    connectionId: string;
     statements: DataflowStatement[];
     /// Are the statements those of the current text? A script that is being edited keeps its last statements.
     current: boolean;
@@ -164,22 +158,15 @@ function computeDataflowGraph(derived: WorkbookDerived, scriptMap: ScriptDataMap
         const analyzed = derived?.analyzed ?? false;
         const text = analyzed ? script.scriptSession.getText() : '';
         const statements = !analyzed ? NO_STATEMENTS : derived.statements.map((statement, statementId) => {
+            // In UTF-16 code units of the analyzed text
             const from = statement.textSpan?.offset ?? 0;
             const to = from + (statement.textSpan?.length ?? 0);
             const target = statement.target != null ? String(statement.target) : null;
-            return {
-                statementId,
-                statementType: statement.statementType,
-                target,
-                from,
-                to,
-                label: statementLabel(text.slice(from, to), target),
-            };
+            return { statementId, statementType: statement.statementType, label: statementLabel(text.slice(from, to), target) };
         });
         return {
             scriptKey: script.scriptKey,
             fileName: script.fileName,
-            connectionId: script.connectionId,
             statements,
             current: analyzed,
         };
@@ -218,15 +205,12 @@ function computeDataflowGraph(derived: WorkbookDerived, scriptMap: ScriptDataMap
 }
 
 function sameStatements(l: DataflowStatement[], r: DataflowStatement[]): boolean {
-    return l.length === r.length && l.every((s, i) => {
-        const o = r[i];
-        return s.statementType === o.statementType && s.target === o.target && s.from === o.from && s.to === o.to && s.label === o.label;
-    });
+    return l.length === r.length && l.every((s, i) => s.statementType === r[i].statementType && s.label === r[i].label);
 }
 
 function sameScript(l: DataflowScript, r: DataflowScript): boolean {
-    return l.scriptKey === r.scriptKey && l.fileName === r.fileName && l.connectionId === r.connectionId
-        && l.current === r.current && sameStatements(l.statements, r.statements);
+    return l.scriptKey === r.scriptKey && l.fileName === r.fileName && l.current === r.current
+        && sameStatements(l.statements, r.statements);
 }
 
 /// Merge a new graph into the previous one. A script without a current analysis keeps its last statements and the

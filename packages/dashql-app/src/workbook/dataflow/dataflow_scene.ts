@@ -44,9 +44,6 @@ export interface DataflowSceneBox extends Rect {
     rows: DataflowSceneRow[];
     /// The chart below the visualized statement
     chart: Rect | null;
-    /// Does an edge end or start at a statement of the box that has no row?
-    input: boolean;
-    output: boolean;
 }
 
 /// The box of an input or of a connection: a header and one row, the value of the input or the health of the
@@ -311,7 +308,7 @@ export function buildDataflowScene(
             width: p.width - 2 * config.rowPadding,
             height: dataflowChartHeight(p, chartAt, config),
         };
-        return { script, x: p.x, y: p.y, width: p.width, height: p.height, rows, chart, input: false, output: false };
+        return { script, x: p.x, y: p.y, width: p.width, height: p.height, rows, chart };
     });
     const sources: DataflowSceneSource[] = dataflowNodes(graph).flatMap((node, i) => {
         const p = positions[i];
@@ -340,8 +337,7 @@ export function buildDataflowScene(
         if (to == null || from == null) continue;
         const toY = portY(to, edge.to.statementId, config);
         const toRow = to.rows[edge.to.statementId];
-        if (toRow == null) to.input = true;
-        else toRow.input = true;
+        if (toRow != null) toRow.input = true;
         const internal = from === to;
         const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, source: edge.source, fromStatement: edge.fromStatement, to: edge.to, internal, path: '', badge: null };
         edges.push(sceneEdge);
@@ -355,9 +351,10 @@ export function buildDataflowScene(
         const fromY = portY(from, edge.fromStatement, config);
         // The rows have their own ports
         const fromRow = from.rows[edge.fromStatement];
-        if (fromRow == null) from.output = true;
-        else if (internal) fromRow.input = true;
-        else fromRow.output = true;
+        if (fromRow != null) {
+            if (internal) fromRow.input = true;
+            else fromRow.output = true;
+        }
         if (internal) {
             sceneEdge.path = internalEdgePath(from, fromY, toY, Math.abs(edge.to.statementId - edge.fromStatement), config);
             continue;
@@ -434,8 +431,6 @@ function denseEdges(
         const sceneEdge: DataflowSceneEdge = { key: edge.key, kind: edge.kind, source: edge.source, fromStatement: edge.fromStatement, to: edge.to, internal, path: '', badge: null };
         edges.push(sceneEdge);
         if (internal) continue;
-        from.output = true;
-        if ('script' in to) to.input = true;
         const laidOut = routing.laidOut.get(dataflowRouteKey(dataflowNodeKey(edge.source), edge.fromStatement, toKey, edge.to.statementId));
         if (laidOut != null) sceneEdge.path = orthogonalPath(laidOut.points, ROUTE_CORNER_RADIUS);
     }
