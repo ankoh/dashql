@@ -43,11 +43,12 @@ Other sessions edit the main checkout concurrently: never stash, reset or stage 
 ### Choosing the areas
 
 The codebase splits along its seams into areas of a size one reviewer can read in a night, roughly 5–15k lines of
-code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The areas, as of 2026-12-01:
+code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The areas, as of 2026-12-07:
 - core: formatter, `tools/sql_format`;
 - core: analyzer, catalog, name resolution (`dashql-core/src` without the formatter, completion and vis files);
 - core: completion, vis tags, visualize, script diff;
 - parser, grammar, scanner (`packages/dashql-parser`, `grammar/`);
+- the snapshot tests (`packages/dashql-snapshots`, `tests/snapshots`, the `tests/` folders of the Rust crates);
 - core bindings, flatbuffers and JSON schemas (`packages/dashql-core-bindings`, `proto/`);
 - Rust runtime: workbook runs, planner, executor, query (`dashql-core-runtime/src/{workbook.rs,workbook_run,planner,executor,query}`);
 - Rust runtime: connections, connection setup, catalog loader, HTTP, Hyper, Salesforce, Trino, host;
