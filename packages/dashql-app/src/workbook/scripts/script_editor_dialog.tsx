@@ -18,8 +18,7 @@ import { DashQLCompletionStatus } from '../editor/completion/dashql_completion_s
 import { EntryStatusBar } from '../entry_status_bar.js';
 import { deriveEntryStatus } from '../entry_status_model.js';
 import { ScriptEntryHeader } from '../feed/script_entry_header.js';
-import type { ModifyWorkbookScripts, ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { deleteScript, useScriptSelection } from './script_selection.js';
+import type { ModifyWorkbookScripts, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { ScriptEditor } from './script_editor.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 
@@ -29,8 +28,6 @@ export interface ScriptEditorDialogProps {
     scriptKey: number;
     /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
-    /// Delete the script, the workbook deletes it by default. The dialog closes.
-    onDelete?: (script: ScriptData) => void;
     onClose: () => void;
 }
 
@@ -63,13 +60,6 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
     }, [editorView, onClose]);
     // The menus of the header open outside of the dialog, a click outside keeps it open
     const ignoreOutsideClick = React.useCallback(() => {}, []);
-    const selection = useScriptSelection();
-    const { onDelete } = props;
-    const remove = React.useCallback((target: ScriptData) => {
-        if (onDelete != null) onDelete(target);
-        else deleteScript(selection, workbookScripts, modifyWorkbookScripts, target.fileName);
-        onClose();
-    }, [onDelete, selection, workbookScripts, modifyWorkbookScripts, onClose]);
     // The editor takes the focus once it is there
     React.useEffect(() => {
         if (editorView == null) return;
@@ -106,7 +96,7 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                             scriptConnections={props.scriptConnections}
                             scriptReferences={scriptReferences}
                             editorView={editorView}
-                            onDelete={remove}
+                            onDeleted={onClose}
                             className={styles.header}
                         />
                     </div>

@@ -43,7 +43,7 @@ import {
     type DataflowSelection,
 } from './dataflow_scene.js';
 import { createFlowScript, persistFlowPlacement, removeFlowPositions } from './dataflow_source.js';
-import { deleteScript as deleteWorkbookScript, useScriptSelection } from '../scripts/script_selection.js';
+import { useScriptSelection } from '../scripts/script_selection.js';
 import { useOptionalRuntime, useWorkbookDerived, useWorkbookScriptMap } from '@akohn/dashql-react/hooks';
 import { useQueryModel } from '@akohn/dashql-react/models/query_model';
 import { useOutdatedResult, useScriptModel } from '@akohn/dashql-react/models/script_model';
@@ -528,13 +528,9 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
         commitLayout({ node: { scriptKey: box.script.scriptKey }, position: null, size });
     }, [commitLayout, config]);
 
-    // Creating and removing scripts
+    // Creating scripts
     // The selected script of the workbook, not the selection of the boxes
     const scriptSelection = useScriptSelection();
-    const deleteScript = React.useCallback(
-        (script: ScriptData) => { deleteWorkbookScript(scriptSelection, workbookScripts, modifyWorkbookScripts, script.fileName); },
-        [scriptSelection, workbookScripts, modifyWorkbookScripts],
-    );
     // The headers of the boxes show the diagnostics of the script references like the feed
     const scriptReferences = derived?.references ?? NO_REFERENCES;
     // The core of the runtime, or the one that the package instantiated, e.g. of a canvas without a runtime
@@ -791,7 +787,6 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 onSelect={setSelection}
                                 onHover={setHover}
                                 onInspect={props.onInspect}
-                                onDelete={deleteScript}
                                 onCreateDownstream={readOnly ? undefined : createDownstream}
                             />
                         ))}
@@ -1005,7 +1000,6 @@ interface BoxProps {
     /// The pointer enters a box with its selection or leaves it with null
     onHover: (selection: DataflowSelection | null) => void;
     onInspect?: (scriptKey: number) => void;
-    onDelete: (script: ScriptData) => void;
     /// Add a script that reads the box, a read-only workbook adds none
     onCreateDownstream?: (box: DataflowSceneBox) => void;
 }
@@ -1124,7 +1118,6 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                         scriptKey={scriptKey}
                         scriptConnections={props.scriptConnections}
                         scriptReferences={props.scriptReferences}
-                        onDelete={props.onDelete}
                         onEdit={onInspect != null ? edit : undefined}
                         // The snippets show in the editor dialog, the box has no room for them
                         snippets={false}

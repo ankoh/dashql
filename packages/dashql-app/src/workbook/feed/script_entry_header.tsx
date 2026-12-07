@@ -5,7 +5,7 @@ import { useAppConfig } from '../../config/app_config.js';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { useStorageReader } from '../../storage/storage_provider.js';
 import { useConnectionLabeler } from '../connections/connection_labels.js';
-import type { ModifyWorkbookScripts, ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import type { ModifyWorkbookScripts, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { deleteScript, useScriptSelection } from '../scripts/script_selection.js';
 import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 import { getKeywordCase } from '../scripts/script_format.js';
@@ -23,8 +23,8 @@ export interface ScriptEntryHeaderProps {
     scriptReferences: ScriptReferenceReport | null;
     /// The editor of the script, formatting needs it
     editorView?: EditorView | null;
-    /// Delete the script, the workbook deletes it by default
-    onDelete?: (script: ScriptData) => void;
+    /// The header deleted the script, e.g. its dialog closes
+    onDeleted?: () => void;
     /// Show the snippets button, true by default. The boxes of the dataflow leave it to the editor dialog.
     snippets?: boolean;
     /// Show the button that runs and stops the script, true by default. The console runs its script from the bar.
@@ -71,8 +71,8 @@ export const ScriptEntryHeader: React.FC<ScriptEntryHeaderProps> = React.memo((p
         modifyWorkbookScripts({ kind: 'renameScript', value: { fileName, newName: name } });
     };
     const remove = () => {
-        if (props.onDelete != null) props.onDelete(model.script);
-        else deleteScript(selection, workbookScripts, modifyWorkbookScripts, fileName);
+        deleteScript(selection, workbookScripts, modifyWorkbookScripts, fileName);
+        props.onDeleted?.();
     };
     return (
         <FeedEntryHeader

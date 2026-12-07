@@ -40,7 +40,7 @@ const dependencies: DataflowCanvasDependencies = {
     // The header of the feed entry needs the connections and the storage of the app
     ScriptEntryHeader: ((props: React.ComponentProps<DataflowCanvasDependencies['ScriptEntryHeader']>) => (
         <div data-testid="entry-header" data-script={props.scriptKey}>
-            <button data-testid="script-delete" onClick={() => props.onDelete!(scripts[props.scriptKey])} />
+            <button data-testid="script-delete" />
             {props.onEdit != null && <button data-testid="script-edit" onClick={props.onEdit} />}
         </div>
     )) as unknown as DataflowCanvasDependencies['ScriptEntryHeader'],
@@ -408,7 +408,7 @@ describe('DataflowCanvas', () => {
         expect(box('report.sql').getAttribute('data-dragging')).toBeNull();
     });
 
-    it('adds a script that reads a box, deletes a box and opens a script', () => {
+    it('adds a script that reads a box and opens a script', () => {
         const onInspect = vi.fn();
         render(onInspect);
         act(() => box('report.sql').querySelector<SVGGElement>('[data-dataflow-action="add"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
@@ -420,9 +420,6 @@ describe('DataflowCanvas', () => {
 
         act(() => box('report.sql').querySelector<HTMLButtonElement>('[data-testid="script-edit"]')!.click());
         expect(onInspect).toHaveBeenCalledWith(key('report.sql'));
-
-        act(() => box('report.sql').querySelector<HTMLButtonElement>('[data-testid="script-delete"]')!.click());
-        expect(modify.mock.calls[modify.mock.calls.length - 1]?.[0]).toEqual({ kind: 'deleteScript', value: { fileName: 'report.sql' } });
     });
 
     it('shows the header of the feed entry in a box, a drag on its free space moves the box', () => {
