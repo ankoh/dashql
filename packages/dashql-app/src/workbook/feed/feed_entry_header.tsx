@@ -4,7 +4,7 @@ import type * as dashql from '@akohn/dashql';
 import type { EditorView } from '@codemirror/view';
 
 import type { Icon } from '@akohn/dashql-react/components/symbol_icon';
-import { GraphIcon, LockIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { GraphIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { useRowContextMenu } from '@akohn/dashql-react/dom/row_context_menu';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
@@ -25,7 +25,7 @@ import { SnippetsOverlay } from '../snippets/snippets_overlay.js';
 import { ChartBuilderOverlay } from '../chart_builder/chart_builder_overlay.js';
 import { ScriptMentionTag } from './script_mention_tag.js';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
+import { ReadOnlyLock, useWorkbookReadOnly } from '../workbook_read_only.js';
 import { formattingDialectForConnector, isScriptFormattable, useScriptText } from '../scripts/script_format.js';
 import { formatScriptEditor } from '../editor/script_format_editor.js';
 
@@ -148,12 +148,7 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
 
     return (
         <div className={classNames(styles.feed_entry_action_bar, props.className)} onContextMenu={readOnly ? undefined : contextMenu.onContextMenu}>
-            {readOnly ? (
-                <span className={styles.feed_entry_read_only} title="Read-only: import the workbook to run or change it"
-                    role="img" aria-label="Read-only" data-testid="script-read-only">
-                    <LockIcon size={14} />
-                </span>
-            ) : props.execute !== false && (
+            {readOnly ? <ReadOnlyLock className={styles.feed_entry_read_only} testId="script-read-only" /> : props.execute !== false && (
             <ExecuteConnectionGuard blocked={!queryActive && connectionHealth !== ConnectionHealth.ONLINE}>
             <IconButton
                 className={needsConnection ? styles.feed_entry_execute_offline : display.focused ? styles.feed_entry_execute_focused : styles.feed_entry_execute_unfocused}
@@ -177,21 +172,20 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
             </IconButton>
             </ExecuteConnectionGuard>
             )}
-            {/* A read-only workbook runs on no connection, a preview maps its connections when it is imported */}
-            {!readOnly && <>
-            {props.execute !== false && <span className={styles.feed_entry_action_separator} aria-hidden="true" />}
+            {!readOnly && props.execute !== false && <span className={styles.feed_entry_action_separator} aria-hidden="true" />}
             <div className={styles.feed_entry_file_name}>
-                <ScriptConnectionPicker
-                    workbookId={workbookId}
-                    scriptName={displayName}
-                    connection={props.connection}
-                    disabled={queryActive || model.runActive}
-                    onPick={props.onPickConnection}
-                    entryHeader
-                />
+                {/* A read-only workbook runs on no connection, a preview maps its connections when it is imported */}
+                {!readOnly && (
+                    <ScriptConnectionPicker
+                        workbookId={workbookId}
+                        scriptName={displayName}
+                        connection={props.connection}
+                        disabled={queryActive || model.runActive}
+                        onPick={props.onPickConnection}
+                        entryHeader
+                    />
+                )}
             </div>
-            </>}
-            {readOnly && <div className={styles.feed_entry_file_name} aria-hidden="true" />}
             {display.scriptDebugMode && (
                 <div className={styles.feed_entry_stats_bar} data-entry-optional="1">
                     <dependencies.ScriptStatisticsBar stats={script.statistics} />

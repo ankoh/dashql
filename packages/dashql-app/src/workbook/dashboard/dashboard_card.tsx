@@ -10,7 +10,7 @@ import { QueryExecutionStatus, queryIsDone } from '@akohn/dashql/platform/query/
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ButtonGroup } from '@akohn/dashql-react/components/button_group';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
-import { CheckIcon, CodeIcon, EyeClosedIcon, GraphIcon, LockIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon, SyncIcon, TableIcon, ToolsIcon, XIcon, type Icon } from '@akohn/dashql-react/components/symbol_icon';
+import { CheckIcon, CodeIcon, EyeClosedIcon, GraphIcon, PaperAirplaneIcon, PencilIcon, SquareFillIcon, SymbolIcon, SyncIcon, TableIcon, ToolsIcon, XIcon, type Icon } from '@akohn/dashql-react/components/symbol_icon';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
@@ -23,7 +23,7 @@ import { newChartSpec } from '../chart_builder/chart_columns.js';
 import { useDashQLCore } from '@akohn/dashql-react/platform/core_provider';
 import { markdownTemplate, type DashboardRenderer } from './dashboard_source.js';
 import { OutdatedResultFrame, OutdatedResultIcon } from '../persistence/outdated_result.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
+import { ReadOnlyLock, useWorkbookReadOnly } from '../workbook_read_only.js';
 import * as styles from './dashboard.module.css';
 
 const DragHandleIcon = SymbolIcon('drag_handle_16');
@@ -240,12 +240,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
             } as React.CSSProperties}
         >
             <header className={styles.card_header}>
-                {readOnly ? (
-                    <span className={styles.read_only} title="Read-only: import the workbook to run or change it"
-                        role="img" aria-label="Read-only" data-testid="dashboard-card-read-only">
-                        <LockIcon size={14} />
-                    </span>
-                ) : (
+                {readOnly ? <ReadOnlyLock className={styles.read_only} testId="dashboard-card-read-only" /> : (
                     <button
                         type="button"
                         className={styles.drag_handle}
@@ -320,21 +315,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                     <>
                         {/* The immediate actions, the editors open in an overlay of the board since a small card has no room
                             for them. The renderers follow at the right edge. */}
-                        {readOnly ? (
-                            <ButtonGroup className={styles.card_actions} aria-label={`Actions of ${displayName}`}>
-                                <IconButton
-                                    size={ButtonSize.Small}
-                                    variant={ButtonVariant.Default}
-                                    aria-label={`Show ${displayName}`}
-                                    description="Show the script"
-                                    data-testid="dashboard-card-edit"
-                                    onClick={() => props.onOpenEditor(script.scriptKey)}
-                                >
-                                    <CodeIcon size={12} />
-                                </IconButton>
-                            </ButtonGroup>
-                        ) : (
-                            <ButtonGroup className={styles.card_actions} aria-label={`Actions of ${displayName}`}>
+                        <ButtonGroup className={styles.card_actions} aria-label={`Actions of ${displayName}`}>
+                            {!readOnly && (
                                 <IconButton
                                     size={ButtonSize.Small}
                                     variant={ButtonVariant.Default}
@@ -347,28 +329,30 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                                 >
                                     {runAction.icon}
                                 </IconButton>
-                                {currentRenderer === 'vegalite' && (
-                                    <IconButton
-                                        size={ButtonSize.Small}
-                                        variant={ButtonVariant.Default}
-                                        aria-label="Chart builder"
-                                        description="Build the chart"
-                                        data-testid="dashboard-card-chart-builder"
-                                        onClick={() => props.onOpenChart(script.scriptKey)}
-                                    >
-                                        <ToolsIcon size={12} />
-                                    </IconButton>
-                                )}
+                            )}
+                            {!readOnly && currentRenderer === 'vegalite' && (
                                 <IconButton
                                     size={ButtonSize.Small}
                                     variant={ButtonVariant.Default}
-                                    aria-label={`Edit ${displayName}`}
-                                    description="Edit the script"
-                                    data-testid="dashboard-card-edit"
-                                    onClick={() => props.onOpenEditor(script.scriptKey)}
+                                    aria-label="Chart builder"
+                                    description="Build the chart"
+                                    data-testid="dashboard-card-chart-builder"
+                                    onClick={() => props.onOpenChart(script.scriptKey)}
                                 >
-                                    <PencilIcon size={12} />
+                                    <ToolsIcon size={12} />
                                 </IconButton>
+                            )}
+                            <IconButton
+                                size={ButtonSize.Small}
+                                variant={ButtonVariant.Default}
+                                aria-label={`${readOnly ? 'Show' : 'Edit'} ${displayName}`}
+                                description={`${readOnly ? 'Show' : 'Edit'} the script`}
+                                data-testid="dashboard-card-edit"
+                                onClick={() => props.onOpenEditor(script.scriptKey)}
+                            >
+                                {readOnly ? <CodeIcon size={12} /> : <PencilIcon size={12} />}
+                            </IconButton>
+                            {!readOnly && (
                                 <DashboardCardMenu
                                     scriptName={displayName}
                                     onRename={() => setRenaming(true)}
@@ -377,8 +361,8 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
                                     selectedRenderer={CARD_RENDERERS.findIndex(r => r.renderer === currentRenderer)}
                                     onRenderer={switchRenderer}
                                 />
-                            </ButtonGroup>
-                        )}
+                            )}
+                        </ButtonGroup>
                         {/* A read-only card keeps its renderer, the lock says so */}
                         {!readOnly && <SegmentedControl
                             aria-label={`Renderer of ${displayName}`}

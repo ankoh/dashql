@@ -48,8 +48,8 @@ function TimeFilter(props: Props): React.ReactElement {
     const title = readOnly ? READ_ONLY_TITLE : input.warnings[0] ?? (unset ? 'The input has no value, the scripts that use it fail' : input.literal ?? undefined);
     return (
         <AnchoredOverlay
-            open={open && !readOnly}
-            onOpen={() => { if (!readOnly) setOpen(true); }}
+            open={open}
+            onOpen={() => setOpen(true)}
             onClose={close}
             side={AnchorSide.OutsideBottom}
             align={AnchorAlignment.Start}
