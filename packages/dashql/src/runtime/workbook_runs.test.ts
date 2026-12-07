@@ -555,12 +555,11 @@ describe('the runs of scripts of the runtime', () => {
         await vi.waitFor(() => expect(computationOf(f, latest)?.rowNumberColumnName ?? null).not.toBeNull(), { timeout: 30_000 });
     });
 
-    it('stops the analyses of the results of a run that is stopped, the results keep their computations', async () => {
-        const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select 2 as b;']]);
-        // The statement of bar streams until the run stops it
+    /// The statements with a text stream until the run stops them
+    function holdStatements(f: Awaited<ReturnType<typeof scripts>>, text: string) {
         const answer = f.executeQuery.getMockImplementation()!;
         f.executeQuery.mockImplementation(async (query: string) => {
-            if (!query.includes('select 2')) return await answer(query);
+            if (!query.includes(text)) return await answer(query);
             f.statements.push(query);
             return {
                 getMetrics: createQueryResponseStreamMetrics,
@@ -572,6 +571,11 @@ describe('the runs of scripts of the runtime', () => {
                 }),
             } satisfies QueryExecutionResponseStream;
         });
+    }
+
+    it('stops the analyses of the results of a run that is stopped, the results keep their computations', async () => {
+        const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select 2 as b;']]);
+        holdStatements(f, 'select 2');
         const imports = holdImports(database!);
         const run = f.core.runWorkbook(f.workbookId);
         await imports.importing;
@@ -595,6 +599,35 @@ describe('the runs of scripts of the runtime', () => {
         expect(second.outcome.refused).toBe('a run holds the workbook');
         expect((await first).outcome.failure).toBeNull();
         expect(f.executeQuery).toHaveBeenCalledOnce();
+    });
+
+    it('stops the run of a script that is cancelled, also from the card of a script that it reads', async () => {
+        const f = await scripts([
+            ['foo.sql', 'create table foo as select 1 as a;\ncreate table other as select 2 as b;'],
+            ['bar.sql', 'select a from foo;'],
+        ]);
+        holdStatements(f, 'create table foo');
+        for (const stopped of ['bar.sql', 'foo.sql']) {
+            f.statements.length = 0;
+            const run = f.run('bar.sql');
+            await vi.waitFor(() => expect(f.statements).toHaveLength(1));
+            await f.core.cancelScript(f.workbookId, f.script(stopped).scriptKey);
+            // The run was stopped, it didn't fail, and nothing runs after the statement that it stopped
+            expect((await run).outcome.failure?.kind).toBe('cancelled');
+            expect(f.statements).toEqual([expect.stringContaining('create table foo')]);
+            expect(queryView(f.core, f.script('foo.sql').latestQueryId!)?.status).toBe(QueryExecutionStatus.CANCELLED);
+            // The script that waited for it shows no error
+            expect(f.script('bar.sql').latestQueryId).toBeNull();
+        }
+    });
+
+    it('shows no error on a script whose run is stopped before its first statement', async () => {
+        const f = await scripts([['foo.sql', 'select 1 as a;']]);
+        const run = f.run('foo.sql');
+        await f.core.cancelScript(f.workbookId, f.script('foo.sql').scriptKey);
+        expect((await run).outcome).toMatchObject({ failure: { kind: 'cancelled' }, launched: false });
+        expect(f.executeQuery).not.toHaveBeenCalled();
+        expect(f.script('foo.sql').latestQueryId).toBeNull();
     });
 
     it('analyzes an outdated script before it runs', async () => {

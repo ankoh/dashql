@@ -42,7 +42,7 @@ export interface ScriptModel {
     /// Run the script with the scripts it references, a refresh reads no cached results. Resolves once the run ended,
     /// a failure shows on the script.
     run(options?: { refresh?: boolean }): Promise<void>;
-    /// Cancel what runs for the script: the run of the workbook while one is busy, the latest query otherwise
+    /// Cancel what runs for the script: the run that holds the workbook, the latest query without one
     cancel(): Promise<void>;
     /// Replace the text of the script. The rewrite is staged as a diff to accept or reject unless the script is blank.
     setText(text: string): Promise<void>;

@@ -328,8 +328,8 @@ export class Runtime {
         return { ...outcome, settled: this.store.afterFlush() };
     }
 
-    /// Cancel what runs for a script of a workbook: the run of the workbook while one is busy, the latest query of the
-    /// script otherwise. Resolves once a cancelled query ended.
+    /// Cancel what runs for a script of a workbook: the run that holds the workbook, also one of a single script, the
+    /// latest query of the script without one. Resolves once a cancelled query ended.
     async cancelScript(workbookId: string, scriptKey: number): Promise<void> {
         if (this.stopping) return;
         await this.module.cancelScript(workbookId, scriptKey);

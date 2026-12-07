@@ -2097,13 +2097,12 @@ impl Runtime {
         self.runs.stop(workbook_id);
     }
 
-    /// Cancel what runs for a script: the run of its workbook while one plans, runs or stops, the latest query of the
-    /// script otherwise. Resolves once a cancelled query ended, at once for a run (its view follows) and for a script
-    /// that runs nothing.
+    /// Cancel what runs for a script: the run that holds its workbook, also one of a single script, the latest query of
+    /// the script without one. Resolves once a cancelled query ended, at once for a run (its view follows) and for a
+    /// script that runs nothing.
     #[wasm_bindgen(js_name = cancelScript, unchecked_return_type = "Promise<void>")]
     pub fn cancel_script(&self, workbook_id: &str, script_key: u32) -> Promise {
-        if self.runs.busy(workbook_id) {
-            self.runs.stop(workbook_id);
+        if self.runs.stop(workbook_id) {
             return Promise::resolve(&JsValue::UNDEFINED);
         }
         let latest = self.workbooks.get(workbook_id).and_then(|workbook| {

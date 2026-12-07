@@ -543,8 +543,8 @@ impl Runs {
     }
 
     /// Run a script with the scripts it references. An outdated analysis of the script is analyzed first. A plan that
-    /// fails and a run that fails before its statements show their error as a failed query of the script. Resolves
-    /// with how the run ended and what the platform failed with.
+    /// fails and a run that fails before its statements show their error as a failed query of the script, a run that
+    /// was stopped shows none. Resolves with how the run ended and what the platform failed with.
     pub fn run_script(
         self: &Rc<Self>,
         workbook_id: &str,
@@ -635,7 +635,7 @@ impl Runs {
             if let Some(telemetry) = &telemetry {
                 telemetry.finish(&result);
             }
-            if let Some(failure) = &result.failure {
+            if let Some(failure) = result.failure.as_ref().filter(|failure| failure.kind != RunFailureKind::Cancelled) {
                 // The script shows why it can't be planned or run where it shows the error of a failed statement
                 if failure.kind == RunFailureKind::Plan || !result.launched {
                     runs.record_failure(&workbook_id, script_key, &connection_id, &failure.message);
@@ -828,21 +828,14 @@ impl Runs {
         self.describe_attachments();
     }
 
-    /// Stop the run of a workbook
-    pub fn stop(&self, workbook_id: &str) {
+    /// Stop the run that holds a workbook. Returns whether there is one, also one that stops already.
+    pub fn stop(&self, workbook_id: &str) -> bool {
         let handle =
             self.read(workbook_id, |entry| entry.and_then(|entry| entry.held.as_ref()).map(|held| held.handle.clone()));
-        if let Some(handle) = handle {
+        if let Some(handle) = &handle {
             handle.cancel();
         }
-    }
-
-    /// Does a run of the workbook plan, run or stop? False while a task holds the runs.
-    pub fn busy(&self, workbook_id: &str) -> bool {
-        let Ok(entries) = self.entries.try_borrow() else { return false };
-        let state =
-            entries.iter().find(|entry| entry.workbook_id == workbook_id).and_then(|entry| entry.state.as_ref());
-        state.is_some_and(|state| state.busy)
+        handle.is_some()
     }
 
     /// Stop every run, e.g. when the runtime is destroyed. The changes of inputs that wait are dropped. The telemetry
