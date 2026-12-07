@@ -53,33 +53,22 @@ function formatDuration(value: bigint, unit: arrow.TimeUnit): string {
     return (isNegative ? '-' : '') + parts.join(' ');
 }
 
-/// Format a list/array value to a string representation
-function formatList(vector: arrow.Vector): string {
-    const values: string[] = [];
-    const maxItems = 5; // Limit display to avoid very long strings
+/// The items of a list, struct or map that show, the rest is counted
+const MAX_ITEMS = 5;
 
-    for (let i = 0; i < Math.min(vector.length, maxItems); i++) {
-        const val = vector.get(i);
-        if (val === null) {
-            values.push('null');
-        } else if (typeof val === 'string') {
-            values.push(`"${val}"`);
-        } else if (typeof val === 'bigint') {
-            values.push(val.toString());
-        } else if (typeof val === 'number') {
-            values.push(Number.isInteger(val) ? val.toString() : val.toFixed(4));
-        } else if (val instanceof arrow.Vector) {
-            values.push(formatList(val)); // Nested list
-        } else {
-            values.push(String(val));
-        }
-    }
+/// Join the first items of a list, struct or map
+function formatItems(length: number, formatItem: (i: number) => string): string {
+    const items = Array.from({ length: Math.min(length, MAX_ITEMS) }, (_, i) => formatItem(i));
+    if (length > MAX_ITEMS) items.push(`... +${length - MAX_ITEMS} more`);
+    return items.join(', ');
+}
 
-    if (vector.length > maxItems) {
-        values.push(`... +${vector.length - maxItems} more`);
-    }
-
-    return `[${values.join(', ')}]`;
+/// The formatter of the items of a list, struct or map: by their type like a cell, but texts are quoted and numbers have
+/// no separators of thousands, which would read like the ones between the items
+function makeItemFormatter(field: arrow.Field, logger?: LoggerLike): (value: unknown) => string {
+    if (arrow.DataType.isInt(field.type) || arrow.DataType.isFloat(field.type)) return value => String(value);
+    const { format } = makeArrowValueFormatter(field, logger);
+    return value => value == null ? 'null' : typeof value === 'string' ? `"${value}"` : format(value) ?? '';
 }
 
 /// Convert Arrow's nested runtime values (Vectors and row proxies) into values understood by the
@@ -182,99 +171,21 @@ function formatTime(value: number | bigint, unit: arrow.TimeUnit): string {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 }
 
-/// Format a struct value to a string representation
-function formatStruct(value: Map<string, unknown> | Record<string, unknown>): string {
-    if (value == null) return '';
-    const entries: string[] = [];
-    const maxEntries = 5;
-    let count = 0;
-
-    const iterate = (key: string, val: unknown) => {
-        if (count >= maxEntries) return;
-        let formatted: string;
-        if (val === null) {
-            formatted = 'null';
-        } else if (typeof val === 'string') {
-            formatted = `"${val}"`;
-        } else if (typeof val === 'number' || typeof val === 'bigint') {
-            formatted = String(val);
-        } else {
-            formatted = String(val);
-        }
-        entries.push(`${key}: ${formatted}`);
-        count++;
-    };
-
-    if (value instanceof Map) {
-        for (const [key, val] of value) {
-            iterate(key, val);
-        }
-        if (value.size > maxEntries) {
-            entries.push(`... +${value.size - maxEntries} more`);
-        }
-    } else {
-        const keys = Object.keys(value);
-        for (const key of keys) {
-            iterate(key, value[key]);
-        }
-        if (keys.length > maxEntries) {
-            entries.push(`... +${keys.length - maxEntries} more`);
-        }
-    }
-
-    return `{${entries.join(', ')}}`;
-}
-
-/// The value of an interval: the months of IntervalYearMonth, the parts of the others
-type IntervalValue = number | { days: number; milliseconds: number } | { months: number; days: number; nanoseconds: number | bigint };
-
-/// Format interval value
-function formatInterval(value: IntervalValue, _typeId: arrow.Type): string {
-    if (value == null) return '';
-
-    // IntervalDayTime: { days, milliseconds }
-    // IntervalYearMonth: months as Int32
-    // IntervalMonthDayNano: { months, days, nanoseconds }
-
-    if (typeof value === 'number') {
-        // IntervalYearMonth - value is months
-        const years = Math.floor(value / 12);
-        const months = value % 12;
-        const parts: string[] = [];
-        if (years !== 0) parts.push(`${years}y`);
-        if (months !== 0 || parts.length === 0) parts.push(`${months}mo`);
-        return parts.join(' ');
-    }
-
-    if (typeof value === 'object') {
-        const parts: string[] = [];
-        if ('days' in value && value.days !== 0) {
-            parts.push(`${value.days}d`);
-        }
-        if ('months' in value && value.months !== 0) {
-            const years = Math.floor(value.months / 12);
-            const months = value.months % 12;
-            if (years !== 0) parts.push(`${years}y`);
-            if (months !== 0) parts.push(`${months}mo`);
-        }
-        if ('milliseconds' in value && value.milliseconds !== 0) {
-            parts.push(`${value.milliseconds}ms`);
-        }
-        if ('nanoseconds' in value) {
-            const ns = BigInt(value.nanoseconds);
-            if (ns !== 0n) {
-                const ms = ns / 1000000n;
-                if (ms !== 0n) {
-                    parts.push(`${ms}ms`);
-                } else {
-                    parts.push(`${ns}ns`);
-                }
-            }
-        }
-        return parts.length > 0 ? parts.join(' ') : '0';
-    }
-
-    return String(value);
+/// Format an interval, Arrow reads the parts of its unit: years and months, days and milliseconds, or months, days and
+/// the two halves of the nanoseconds
+function formatInterval(value: Int32Array, unit: arrow.IntervalUnit): string {
+    const [months, days, nanoseconds] =
+        unit === arrow.IntervalUnit.YEAR_MONTH ? [value[0] * 12 + value[1], 0, 0n]
+            : unit === arrow.IntervalUnit.DAY_TIME ? [0, value[0], BigInt(value[1]) * 1_000_000n]
+                : [value[0], value[1], (BigInt(value[3]) << 32n) | BigInt(value[2] >>> 0)];
+    const milliseconds = nanoseconds / 1_000_000n;
+    const parts = [
+        [Math.trunc(months / 12), 'y'],
+        [months % 12, 'mo'],
+        [days, 'd'],
+        milliseconds !== 0n ? [milliseconds, 'ms'] : [nanoseconds, 'ns'],
+    ];
+    return parts.filter(([count]) => Number(count) !== 0).map(([count, name]) => `${count}${name}`).join(' ') || '0';
 }
 
 export interface ArrowColumnFormatter {
@@ -425,23 +336,29 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
         }
         case arrow.Type.List:
         case arrow.Type.FixedSizeList: {
-            formatter = ofValues((v: arrow.Vector) => {
-                if (v == null) return null;
-                return formatList(v);
-            });
+            const item: arrow.Field = (field.type as arrow.List).children[0];
+            const formatItem = makeItemFormatter(item, logger);
+            // A list of floats is often a vector of many digits
+            const formatValue = (v: unknown) => typeof v === 'number' && arrow.DataType.isFloat(item.type) && !Number.isInteger(v) ? v.toFixed(4) : formatItem(v);
+            formatter = ofValues((v: arrow.Vector) => `[${formatItems(v.length, i => formatValue(v.get(i)))}]`);
             break;
         }
         case arrow.Type.Struct: {
-            formatter = ofValues((v: Map<string, unknown> | Record<string, unknown>) => {
-                if (v == null) return null;
-                return formatStruct(v);
+            const formatValues = (field.type as arrow.Struct).children.map(child => makeItemFormatter(child, logger));
+            formatter = ofValues((v: Iterable<[string, unknown]>) => {
+                const entries = [...v];
+                return `{${formatItems(entries.length, i => `${entries[i][0]}: ${formatValues[i](entries[i][1])}`)}}`;
             });
             break;
         }
         case arrow.Type.Map: {
-            formatter = ofValues((v: Map<string, unknown> | Record<string, unknown>) => {
-                if (v == null) return null;
-                return formatStruct(v);
+            const [formatKey, formatValue] = (field.type as arrow.Map_).children[0].type.children.map(child => makeItemFormatter(child, logger));
+            formatter = ofValues((v: Iterable<[unknown, unknown]>) => {
+                const entries = [...v];
+                return `{${formatItems(entries.length, i => {
+                    const [key, value] = entries[i];
+                    return `${typeof key === 'string' ? key : formatKey(key)}: ${formatValue(value)}`;
+                })}}`;
             });
             break;
         }
@@ -449,11 +366,8 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
         case arrow.Type.IntervalDayTime:
         case arrow.Type.IntervalYearMonth:
         case arrow.Type.IntervalMonthDayNano: {
-            const intervalType = field.type;
-            formatter = ofValues((v: IntervalValue) => {
-                if (v == null) return null;
-                return formatInterval(v, intervalType.typeId);
-            });
+            const { unit } = field.type as arrow.Interval;
+            formatter = ofValues((v: Int32Array) => formatInterval(v, unit));
             break;
         }
         case arrow.Type.Union:
@@ -467,16 +381,9 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
             };
             break;
         }
-        case arrow.Type.Dictionary: {
-            // Dictionary values are decoded to their actual values by Arrow
-            formatter = (v: unknown) => {
-                if (v == null) return null;
-                if (typeof v === 'string') return v;
-                if (typeof v === 'number' || typeof v === 'bigint') return String(v);
-                return String(v);
-            };
-            break;
-        }
+        case arrow.Type.Dictionary:
+            // Arrow reads the value that the key names, it formats by its own type
+            return makeArrowValueFormatter(new arrow.Field(field.name, (field.type as arrow.Dictionary).dictionary), logger);
         default:
             logger?.warn("unsupport column type in Arrow text formatter", {
                 typeId: field.type.toString(),

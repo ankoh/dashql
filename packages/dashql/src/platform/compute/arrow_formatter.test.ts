@@ -68,12 +68,57 @@ describe('makeArrowValueFormatter', () => {
         expect(f.format(undefined)).toBeNull();
     });
 
-    it('formats list values as compact previews', () => {
-        const type = new arrow.List(new arrow.Field('item', new arrow.Int32(), true));
-        const values = vectorFromArray([[1, 2, null, 4, 5, 6]], type);
-        const f = makeArrowValueFormatter(field('items', type));
+    it('formats the items of a list by their type', () => {
+        const listOf = (type: arrow.DataType) => new arrow.List(field('item', type));
+        expect(formatVector(listOf(new arrow.Int32()), [[1000, 2, null, 4, 5, 6], [], null])).toEqual(['[1000, 2, null, 4, 5, ... +1 more]', '[]', null]);
+        expect(formatVector(listOf(new arrow.Float64()), [[1, 0.123456]])).toEqual(['[1, 0.1235]']);
+        expect(formatVector(listOf(new arrow.Utf8()), [['a', '', null]])).toEqual(['["a", "", null]']);
+        expect(formatVector(listOf(new arrow.Decimal(2, 10, 128)), [[Int128.encodeLE(105n), Int128.encodeLE(-200n)]])).toEqual(['[1.05, -2]']);
+        expect(formatVector(listOf(new arrow.DateDay()), [[new Date(Date.UTC(2024, 0, 1))]])).toEqual(['[Mon, Jan 1, 2024]']);
+        expect(formatVector(listOf(listOf(new arrow.Bool())), [[[true], [false, null]]])).toEqual(['[[true], [false, null]]']);
+        expect(formatVector(new arrow.FixedSizeList(2, field('item', new arrow.Int32())), [[1, 2]])).toEqual(['[1, 2]']);
+    });
 
-        expect(f.format(values.get(0))).toBe('[1, 2, null, 4, 5, ... +1 more]');
+    it('formats the fields of a struct by their type', () => {
+        const type = new arrow.Struct([
+            field('n', new arrow.Int32()),
+            field('s', new arrow.Utf8()),
+            field('amount', new arrow.Decimal(2, 10, 128)),
+            field('days', new arrow.List(field('item', new arrow.DateDay()))),
+        ]);
+        expect(formatVector(type, [
+            { n: 1000, s: 'x', amount: Int128.encodeLE(105n), days: [new Date(Date.UTC(2024, 0, 1))] },
+            { n: null, s: null, amount: null, days: null },
+            null,
+        ])).toEqual(['{n: 1000, s: "x", amount: 1.05, days: [Mon, Jan 1, 2024]}', '{n: null, s: null, amount: null, days: null}', null]);
+        const wide = new arrow.Struct(['a', 'b', 'c', 'd', 'e', 'f'].map(name => field(name, new arrow.Int32())));
+        expect(formatVector(wide, [{ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 }])).toEqual(['{a: 1, b: 2, c: 3, d: 4, e: 5, ... +1 more}']);
+    });
+
+    it('formats the keys and the values of a map by their type', () => {
+        const mapOf = (key: arrow.DataType, value: arrow.DataType) =>
+            new arrow.Map_(field('entries', new arrow.Struct([field('key', key), field('value', value)])) as never);
+        expect(formatVector(mapOf(new arrow.Utf8(), new arrow.Decimal(2, 10, 128)), [new Map([['k', Int128.encodeLE(105n)], ['l', null]])])).toEqual(['{k: 1.05, l: null}']);
+        expect(formatVector(mapOf(new arrow.DateDay(), new arrow.Utf8()), [new Map([[new Date(Date.UTC(2024, 0, 1)), 'x']])])).toEqual(['{Mon, Jan 1, 2024: "x"}']);
+    });
+
+    it('formats the values of a dictionary by their type', () => {
+        expect(formatVector(new arrow.Dictionary(new arrow.Utf8(), new arrow.Int32()), ['x', null, 'x'])).toEqual(['x', null, 'x']);
+        expect(formatVector(new arrow.Dictionary(new arrow.DateDay(), new arrow.Int32()), [new Date(Date.UTC(2024, 0, 1))])).toEqual(['Mon, Jan 1, 2024']);
+    });
+
+    it('formats intervals of every unit', () => {
+        const parts = (...values: number[]) => Int32Array.from(values);
+        expect(formatVector(new arrow.IntervalYearMonth(), [parts(1, 2), parts(-1, -2), parts(0, 0), null])).toEqual(['1y 2mo', '-1y -2mo', '0', null]);
+        expect(formatVector(new arrow.IntervalDayTime(), [parts(2, 5), parts(-1, 0), parts(0, 0)])).toEqual(['2d 5ms', '-1d', '0']);
+        // The nanoseconds are the two halves of an integer of 64 bits, the low one first
+        expect(formatVector(new arrow.IntervalMonthDayNano(), [
+            parts(13, 2, 3_000_000, 0),
+            parts(0, 0, 5, 0),
+            parts(0, 0, 2 ** 31, 1),
+            parts(0, 0, -3_000_000, -1),
+            parts(0, 0, 0, 0),
+        ])).toEqual(['1y 1mo 2d 3ms', '5ns', '6442ms', '-3ms', '0']);
     });
 
     it('formats decimals with the scale of their type', () => {
@@ -111,7 +156,6 @@ describe('makeArrowValueFormatter', () => {
 });
 
 describe('makeArrowValueFormatter of other types', () => {
-    const struct = new arrow.Struct([field('a', new arrow.Int32())]);
     it.each<[string, arrow.DataType, unknown, string | null]>([
         ['days of a duration', new arrow.DurationSecond(), 90061n, '1d 1h 1m 1s'],
         ['milliseconds of a duration', new arrow.DurationMillisecond(), 1500n, '1.500s'],
@@ -123,19 +167,9 @@ describe('makeArrowValueFormatter of other types', () => {
         ['a time in nanoseconds', new arrow.TimeNanosecond(), 1_500_000_000n, '00:00:01.500'],
         ['bytes as hex', new arrow.Binary(), Uint8Array.from([1, 255]), '0x01ff'],
         ['long bytes truncated', new arrow.Binary(), new Uint8Array(40), `0x${'00'.repeat(32)}... (+8 bytes)`],
-        ['a struct', struct, { a: 1, b: 'x', c: null }, '{a: 1, b: "x", c: null}'],
-        ['a wide struct truncated', struct, { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 }, '{a: 1, b: 2, c: 3, d: 4, e: 5, ... +1 more}'],
-        ['a map', new arrow.Map_(field('entries', new arrow.Struct([field('key', new arrow.Utf8()), field('value', new arrow.Int64())]))), new Map([['k', 2n]]), '{k: 2}'],
-        ['months of an interval', new arrow.IntervalYearMonth(), 14, '1y 2mo'],
-        ['an empty month interval', new arrow.IntervalYearMonth(), 0, '0mo'],
-        ['days and milliseconds of an interval', new arrow.IntervalDayTime(), { days: 2, milliseconds: 5 }, '2d 5ms'],
-        ['months and nanoseconds of an interval', new arrow.IntervalMonthDayNano(), { months: 13, days: 0, nanoseconds: 3_000_000n }, '1y 1mo 3ms'],
-        ['sub-millisecond nanoseconds of an interval', new arrow.IntervalMonthDayNano(), { months: 0, days: 0, nanoseconds: 5n }, '5ns'],
-        ['an empty interval', new arrow.IntervalDayTime(), { days: 0, milliseconds: 0 }, '0'],
         ['a union string', new arrow.DenseUnion([0], [field('s', new arrow.Utf8())]), 'x', 'x'],
         ['a union number', new arrow.DenseUnion([0], [field('n', new arrow.Int32())]), 3, '3'],
         ['a union object', new arrow.DenseUnion([0], [field('n', new arrow.Int32())]), { n: 3 }, '{"n":3}'],
-        ['a dictionary value', new arrow.Dictionary(new arrow.Utf8(), new arrow.Int32()), 'x', 'x'],
         ['a null column', new arrow.Null(), 1, null],
     ])('formats %s', (_name, type, value, expected) => {
         expect(makeArrowValueFormatter(field('c', type)).format(value)).toEqual(expected);
