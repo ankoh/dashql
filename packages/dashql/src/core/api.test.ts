@@ -260,7 +260,7 @@ describe('DashQL editor sessions', () => {
         const session = dql!.createScriptSession(catalog);
 
         expect(session.getText()).toBe('');
-        expect(session.getCatalogEntryId()).toBe(session.catalog_entry_id);
+        expect(catalog.containsEntryId(session.getCatalogEntryId())).toBe(false);
         expect(session.getTextVersion()).toBe(0n);
         expect(session.getStateRevision()).toBe(0n);
         const withSession = dql!.registeredMemory.size;
@@ -472,16 +472,16 @@ describe('DashQL editor sessions', () => {
         const session = dql!.createScriptSession(catalog);
         session.replaceText(0n, 'create table items (id int)');
         session.analyze();
+        const entryId = session.getCatalogEntryId();
 
-        expect(catalog.containsEntryId(session.catalog_entry_id)).toBeFalsy();
+        expect(catalog.containsEntryId(entryId)).toBeFalsy();
         session.loadIntoCatalog();
-        expect(catalog.containsEntryId(session.catalog_entry_id)).toBeTruthy();
+        expect(catalog.containsEntryId(entryId)).toBeTruthy();
         session.dropFromCatalog();
-        expect(catalog.containsEntryId(session.catalog_entry_id)).toBeFalsy();
+        expect(catalog.containsEntryId(entryId)).toBeFalsy();
 
         // Freeing the session releases its memory and leaves the catalog as it is, its owner drops it
         session.loadIntoCatalog();
-        const entryId = session.catalog_entry_id;
         session.destroy();
         expect(catalog.containsEntryId(entryId)).toBeTruthy();
     });

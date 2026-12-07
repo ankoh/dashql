@@ -586,11 +586,9 @@ function compileQuery(ptr: Ptr<NativeScriptText>, config: buffers.formatting.For
 /// changes too (`DashQLScriptSession`).
 export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | NativeWorkbookScriptSession = NativeScriptSession | NativeWorkbookScriptSession> {
     public readonly ptr: Ptr<O>;
-    public readonly catalog_entry_id: number;
 
     protected constructor(ptr: Ptr<O>) {
         this.ptr = ptr;
-        this.catalog_entry_id = ptr.assertNotNull().catalogEntryId();
     }
 
     public destroy(): void {
@@ -834,11 +832,9 @@ export function takeKnownAnalysis(update: buffers.editor.EditorUpdateT, known: b
 
 export class DashQLScript {
     public readonly ptr: Ptr<NativeScript>;
-    public readonly catalog_entry_id: number;
 
     public constructor(ptr: Ptr<NativeScript>) {
         this.ptr = ptr;
-        this.catalog_entry_id = ptr.assertNotNull().catalogEntryId();
     }
     /// Delete the script, this drops it from its catalog
     public destroy() {
@@ -1085,30 +1081,6 @@ export class DashQLCatalog {
         } finally {
             batch.free();
         }
-    }
-}
-
-export namespace ExternalObjectID {
-    export type Value = bigint;
-
-    /// Create the external id
-    export function create(context: number, value: number): bigint {
-        if (context == 0xffffffff) {
-            throw new Error('context id 0xFFFFFFFF is reserved');
-        }
-        return (BigInt(context) << 32n) | BigInt(value);
-    }
-    /// Get the context id
-    export function getOrigin(value: Value): number {
-        return Number(value >> 32n);
-    }
-    /// Mask index
-    export function getObject(value: Value): number {
-        return Number(value & 0xffffffffn);
-    }
-    /// Is a null id?
-    export function isNull(value: Value): boolean {
-        return ExternalObjectID.getObject(value) == 0xffffffff;
     }
 }
 

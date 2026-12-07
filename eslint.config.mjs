@@ -46,7 +46,7 @@ export default defineConfig(
             ],
             // Off: the terminal and the shell match ANSI escape sequences on purpose
             'no-control-regex': 'off',
-            // Off: the ids of the core (ExternalObjectID) and the generated protobuf modules are grouped in namespaces
+            // Off: the generated protobuf modules are grouped in namespaces
             '@typescript-eslint/no-namespace': 'off',
             // An interface that extends one other names it, a recursive type needs one
             '@typescript-eslint/no-empty-object-type': ['error', { allowInterfaces: 'with-single-extends' }],

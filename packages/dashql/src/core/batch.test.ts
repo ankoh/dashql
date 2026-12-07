@@ -253,7 +253,8 @@ describe('DashQL catalog descriptors', () => {
         query.replaceText('select id from db.sch.items');
         query.analyze();
         const analyzed = query.getAnalyzed().unpack();
-        expect(analyzed.tableReferences[0].resolvedTable.catalogTableId).toBe(dashql.ExternalObjectID.create(id, 0));
+        // The id of the entry in the upper half, the first table of it in the lower one
+        expect(analyzed.tableReferences[0].resolvedTable.catalogTableId).toBe(BigInt(id) << 32n);
         expect(analyzed.resolvedColumnReferencesById).toHaveLength(1);
         for (const [text, expected] of [
             ['select * from ite', 'items'],
@@ -305,8 +306,8 @@ describe('DashQL catalog descriptors', () => {
         query.analyze();
         // Table ids are keyed by name, the replaced descriptor declares another table than the original
         const updatedTableId = query.getAnalyzed().unpack().tableReferences[0].resolvedTable.catalogTableId;
-        expect(dashql.ExternalObjectID.getOrigin(updatedTableId)).toBe(id);
-        expect(updatedTableId).not.toBe(dashql.ExternalObjectID.create(id, 0));
+        expect(updatedTableId >> 32n).toBe(BigInt(id));
+        expect(updatedTableId).not.toBe(BigInt(id) << 32n);
 
         catalog.replaceDescriptor(otherId, dashql.buffers.catalog.CatalogLayer.CONNECTION, original);
         expect(catalog.flatten()).not.toBe(current);
