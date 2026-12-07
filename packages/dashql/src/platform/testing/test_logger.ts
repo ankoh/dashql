@@ -1,6 +1,6 @@
 import type { LogRecord } from '../logger/log_buffer.js';
 import { LogLevel } from '../logger/log_buffer.js';
-import { Logger } from '../logger/logger.js';
+import { BufferLogger } from '../logger/logger.js';
 
 /// A log record for tests, an info message unless overridden
 export function testLogRecord(fields: Partial<LogRecord> = {}): LogRecord {
@@ -16,24 +16,5 @@ export function testLogRecord(fields: Partial<LogRecord> = {}): LogRecord {
     };
 }
 
-export class TestLogger extends Logger {
-    constructor() {
-        super();
-    }
-
-    /// Destroy the logger
-    public async destroy(): Promise<void> { }
-
-    /// Helper to flush pending records
-    protected flushPendingRecords(): void {
-        if (this.pendingRecords.length == 0) {
-            return;
-        }
-        const pending = this.pendingRecords;
-        this.pendingRecords = [];
-        for (let i = 0; i < pending.length; ++i) {
-            const record = pending[i];
-            this.outputBuffer.push(record);
-        }
-    }
-};
+/// The logger of the tests
+export class TestLogger extends BufferLogger { }

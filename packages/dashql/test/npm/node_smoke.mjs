@@ -49,10 +49,7 @@ const { Logger } = await load('platform/logger/logger.js');
 const { newDefaultHyperWasmConnection } = await load('platform/connections/connection_params.js');
 
 class SilentLogger extends Logger {
-    destroy() { }
-    flushPendingRecords() {
-        this.pendingRecords = [];
-    }
+    push() { }
 }
 const folder = await mkdtemp(join(process.env.TEST_TMPDIR ?? tmpdir(), 'dashql-node-smoke-'));
 try {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { LogBuffer, LogLevel, TARGET_CHUNK_SIZE } from './log_buffer.js';
-import { testLogRecord } from '../testing/test_logger.js';
+import { testLogRecord, TestLogger } from '../testing/test_logger.js';
 
 const traced = (traceId: number, message = `trace ${traceId}`) =>
     testLogRecord({ message, tracing: { traceId, spanId: 1 } });
@@ -39,6 +39,23 @@ describe('LogBuffer', () => {
         buffer.push(testLogRecord());
         expect(observer).toHaveBeenCalledTimes(2);
         expect(buffer.observers.has(observer)).toBe(true);
+    });
+
+    it('takes the records of a logger at once and in order, also those that an observer logs', () => {
+        const logger = new TestLogger();
+        // A record from before the first observer
+        logger.info('early', {});
+        const seen: (string | undefined)[] = [];
+        logger.buffer.subscribe(buffer => {
+            const message = buffer.at(buffer.length - 1)?.message;
+            seen.push(message);
+            if (message === 'first') logger.warn('nested', {});
+        });
+        logger.error('first', {});
+        logger.debug('below the minimum level', {});
+        logger.push(testLogRecord({ message: 'second' }));
+        expect(seen).toEqual(['first', 'nested', 'second']);
+        expect([0, 1, 2, 3, 4].map(i => logger.buffer.at(i)?.message)).toEqual(['early', ...seen, undefined]);
     });
 
     it('notifies the observers of a trace until they unsubscribe', () => {

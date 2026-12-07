@@ -4,11 +4,7 @@ import { Logger } from '@akohn/dashql/platform/logger/logger';
 
 /// The logger of a host without a provider: it drops the records
 class DroppingLogger extends Logger {
-    public destroy(): void { }
-
-    protected flushPendingRecords(): void {
-        this.pendingRecords = [];
-    }
+    public push(): void { }
 }
 
 /// The logger of the components, e.g. of a copy to the clipboard. The host provides it, the app with its

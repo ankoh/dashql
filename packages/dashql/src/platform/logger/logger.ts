@@ -1,25 +1,6 @@
 import { LogBuffer, LogLevel, LogRecord, TraceInfo, type LogKeyValues, type LogValue } from "./log_buffer.js";
 import { injectTraceContext, TraceContext, TRACE_ID_KEY, SPAN_ID_KEY } from "./trace_context.js";
 
-/// A helper for log statistics
-export class LogStatistics {
-    /// The max width of the target attribute
-    public maxTargetWidth: number;
-    /// The max width of the message attribute
-    public maxMessageWidth: number;
-
-    constructor() {
-        this.maxTargetWidth = 0;
-        this.maxMessageWidth = 0;
-    }
-
-    /// Push a log record
-    public push(record: LogRecord) {
-        this.maxTargetWidth = Math.max(record.target.length, this.maxTargetWidth);
-        this.maxMessageWidth = Math.max(record.message.length, this.maxMessageWidth);
-    }
-}
-
 export function stringifyError(e: unknown): string {
     if (e instanceof Error) {
         return e.message;
@@ -74,7 +55,7 @@ function extractContextAndTraceFields(keyValues: LogKeyValues): {
 }
 
 /// Structural logger interface satisfied by both Logger and TracedLogger.
-/// Functions that just emit logs (and don't touch buffer/statistics/destroy)
+/// Functions that just emit logs (and don't touch the buffer)
 /// should accept this type so either a raw or traced logger can be passed in.
 export interface LoggerLike {
     trace(message: string, keyValues: LogKeyValues, target?: string): void;
@@ -113,74 +94,36 @@ function buildRecord(level: LogLevel, message: string, target: string | undefine
 
 /// A platform logger
 export abstract class Logger {
-    /// The pending log messages
-    protected pendingRecords: LogRecord[];
-    /// The output log buffer.
-    /// To be populated by `flushPendingRecords`
-    protected outputBuffer: LogBuffer;
-    /// The log statistics
-    protected logStatistics: LogStatistics;
+    /// The log buffer
+    public readonly buffer = new LogBuffer();
 
-    constructor() {
-        this.pendingRecords = [];
-        this.outputBuffer = new LogBuffer();
-        this.logStatistics = new LogStatistics();
-    }
-
-    /// Destroy the logger
-    public abstract destroy(): void;
-    /// Helper to flush pending records
-    protected abstract flushPendingRecords(): void;
-    /// Access the log buffer
-    public get buffer() { return this.outputBuffer; }
-    /// Access the log statistics
-    public get statistics() { return this.logStatistics; }
+    /// Push a log record
+    public abstract push(entry: LogRecord): void;
 
     /// Bind a trace context and return a logger that tags every record with it
     public withTrace(ctx: TraceContext): TracedLogger {
         return new TracedLogger(this, ctx);
     }
 
-    /// Push a log record
-    public push(entry: LogRecord): void {
-        this.pendingRecords.push(entry);
-        this.logStatistics.push(entry);
-        this.flushPendingRecords();
-    }
     /// Log a trace message
     public trace(message: string, keyValues: LogKeyValues, target?: string): void {
-        const entry = buildRecord(LogLevel.Trace, message, target, keyValues);
-        this.pendingRecords.push(entry);
-        this.logStatistics.push(entry);
-        this.flushPendingRecords();
+        this.push(buildRecord(LogLevel.Trace, message, target, keyValues));
     }
     /// Log an debug message
     public debug(message: string, keyValues: LogKeyValues, target?: string): void {
-        const entry = buildRecord(LogLevel.Debug, message, target, keyValues);
-        this.pendingRecords.push(entry);
-        this.logStatistics.push(entry);
-        this.flushPendingRecords();
+        this.push(buildRecord(LogLevel.Debug, message, target, keyValues));
     }
     /// Log an info message
     public info(message: string, keyValues: LogKeyValues, target?: string): void {
-        const entry = buildRecord(LogLevel.Info, message, target, keyValues);
-        this.pendingRecords.push(entry);
-        this.logStatistics.push(entry);
-        this.flushPendingRecords();
+        this.push(buildRecord(LogLevel.Info, message, target, keyValues));
     }
     /// Log a warning message
     public warn(message: string, keyValues: LogKeyValues, target?: string): void {
-        const entry = buildRecord(LogLevel.Warn, message, target, keyValues);
-        this.pendingRecords.push(entry);
-        this.logStatistics.push(entry);
-        this.flushPendingRecords();
+        this.push(buildRecord(LogLevel.Warn, message, target, keyValues));
     }
     /// Log an error message
     public error(message: string, keyValues: LogKeyValues, target?: string): void {
-        const entry = buildRecord(LogLevel.Error, message, target, keyValues);
-        this.pendingRecords.push(entry);
-        this.logStatistics.push(entry);
-        this.flushPendingRecords();
+        this.push(buildRecord(LogLevel.Error, message, target, keyValues));
     }
     /// Log an exception
     public exception(error: unknown) {
@@ -194,14 +137,8 @@ export abstract class Logger {
 
 /// A logger that keeps its records in its buffer, e.g. the one of a page that shows its log
 export class BufferLogger extends Logger {
-    public destroy(): void { }
-
-    protected flushPendingRecords(): void {
-        const pending = this.pendingRecords;
-        this.pendingRecords = [];
-        for (const record of pending) {
-            this.outputBuffer.push(record);
-        }
+    public push(entry: LogRecord): void {
+        this.buffer.push(entry);
     }
 }
 
@@ -216,8 +153,6 @@ export class TracedLogger {
     public get logger(): Logger { return this.base; }
     /// Access the log buffer
     public get buffer() { return this.base.buffer; }
-    /// Access the log statistics
-    public get statistics() { return this.base.statistics; }
 
     /// Bind a different trace context
     public withTrace(ctx: TraceContext): TracedLogger {
