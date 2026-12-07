@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import * as styles from '../workbook/persistence/workbook_url_share_overlay.module.css';
+import * as styles from '../workbook/persistence/share_url_field.module.css';
 
 import { AnchorAlignment } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';

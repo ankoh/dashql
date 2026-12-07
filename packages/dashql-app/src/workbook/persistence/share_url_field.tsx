@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import * as styles from './workbook_url_share_overlay.module.css';
+import * as styles from './share_url_field.module.css';
 
 import { CheckIcon, PaperclipIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { IconButton } from '@akohn/dashql-react/components/button';
