@@ -944,9 +944,9 @@ impl Connections {
     }
 
     /// Describe where a query runs and what the executor does around it: the target on the channel of its connection,
-    /// the key of its stored result, whether it touches relations and the details of its log messages. The connection
-    /// owns its channel: the module speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, the platform
-    /// describes only a channel of the host, which it then keeps for the query until the query is forgotten.
+    /// its stored result, whether it touches relations and the details of its log messages. The connection owns its
+    /// channel: the module speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, the platform describes only
+    /// a channel of the host, which it then keeps for the query until the query is forgotten.
     async fn describe(
         self: &Rc<Self>,
         run: &QueryRun,
@@ -1145,10 +1145,10 @@ impl Connections {
         (query_id, InternalQuery::Waiting(receiver))
     }
 
-    /// Run a statement of a run of a workbook on its connection. It is a query of the history of the connection, the
-    /// platform describes where it runs with the options of the statement (`queries.describe`): its stored result and
-    /// whether it publishes and analyzes its result. Returns its id and a future of its end, once its result is there:
-    /// whether it has a result, or its failure. The analysis of the result runs on after it.
+    /// Run a statement of a run of a workbook on its connection. It is a query of the history of the connection with the
+    /// options of the statement: its stored result and whether it publishes and analyzes its result. Returns its id and
+    /// a future of its end, once its result is there: whether it has a result, or its failure. The analysis of the
+    /// result runs on after it.
     pub(crate) fn run_statement(
         self: &Rc<Self>,
         statement: Statement,

@@ -131,8 +131,8 @@ export function useTable(handle: number | null | undefined): arrow.Table | null 
 /// A workbook, it renders again when the workbook changes, not with the keystrokes of its scripts
 export const useWorkbook = (workbookId: string | null | undefined): WorkbookScripts | null => useView('workbook', workbookId);
 
-/// Show a workbook: the first time it is shown, the runtime reads the stored results of its scripts
-/// (docs/design/workbook_results.md). Without a runtime nothing is read.
+/// Show a workbook: the first time it is shown, it runs on the embedded Hyper, and the scripts of the other connections
+/// show their stored results (docs/design/workbook_results.md). Without a runtime nothing runs.
 export function useWorkbookShown(workbookId: string | null | undefined) {
     const runtime = React.useContext(RUNTIME_CTX);
     React.useEffect(() => {

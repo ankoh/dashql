@@ -1121,8 +1121,8 @@ impl Runtime {
         Ok(())
     }
 
-    /// A view shows a workbook. The first time a workbook is shown, the runtime reads the stored results of its scripts
-    /// that show no result yet (docs/design/workbook_results.md).
+    /// A view shows a workbook. The first time a workbook is shown, it runs on the embedded Hyper, and the scripts of the
+    /// other connections that show no result yet show their stored ones (docs/design/workbook_results.md).
     #[wasm_bindgen(js_name = showWorkbook)]
     pub fn show_workbook(&self, workbook_id: &str) {
         self.runs.show_workbook(workbook_id);

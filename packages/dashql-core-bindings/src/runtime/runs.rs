@@ -1062,7 +1062,7 @@ pub(crate) struct RuntimeRunHost {
     workbooks: Weak<Workbooks>,
     workbook: Weak<RefCell<Workbook>>,
     workbook_id: String,
-    /// The number of the run, the platform names the files of the run by it
+    /// The number of the run, a run changes the slice of the workbook only while it holds the workbook
     number: u64,
     /// The connections that statements run on, every connection without
     can_run: Option<Vec<String>>,

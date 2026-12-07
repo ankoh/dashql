@@ -9,9 +9,10 @@
 //! the result tables. The run registers the queries and the results of the scripts on the workbook and captures the
 //! visualization of every output, the host learns that the workbook changed. A statement is done once its result is
 //! there: the analysis of the result runs on after it and holds up neither the statements that follow it nor the end
-//! of the run, a Stop of the run stops the analyses of its results that still run. A failed statement cancels the running
-//! ones, the run settles once they are done and then releases its files: the stored files it kept and the pins of the
-//! files it scans and writes, then it removes its transient files (docs/design/workbook_results.md).
+//! of the run, a Stop of the run stops the analyses of its results that still run. A failed statement fails its script:
+//! the statements that follow it don't run, the other scripts run on. A Stop, or a change of the workbook, cancels the
+//! running statements. The run settles once they are done and then releases its files: the stored files it kept and the
+//! pins of the files it scans and writes, then it removes its transient files (docs/design/workbook_results.md).
 
 mod engine;
 pub mod plan;
@@ -158,7 +159,7 @@ pub trait RunHost: Host {
     /// run is about to write. Returns the id that `result_release` releases the pin with.
     fn mount_pin(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static;
     /// Write the result of a statement as Parquet file at a path below the prefix that the run pinned, returns its rows.
-    /// The file of a script replaces the older files of the script.
+    /// The older files of the script stay until the run ended.
     fn mount_write(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static;
     /// Remove a transient file of the run that nobody pins any more
     fn mount_remove(&self, name: &str) -> impl Future<Output = ()> + 'static;

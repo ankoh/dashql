@@ -577,8 +577,8 @@ export class Runtime {
 
     // The workbooks
 
-    /// Show a workbook: the first time it is shown, the runtime reads the stored results of its scripts that show no
-    /// result yet (docs/design/workbook_results.md)
+    /// Show a workbook: the first time it is shown, it runs on the embedded Hyper, and the scripts of the other
+    /// connections that show no result yet show their stored ones (docs/design/workbook_results.md)
     showWorkbook(workbookId: string): void {
         if (!this.stopping) this.module.showWorkbook(workbookId);
     }
