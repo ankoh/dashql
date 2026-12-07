@@ -22,9 +22,11 @@ the rules that keep the module alive. The deep design docs are linked where a to
 | `dashql_core_bindings` | `packages/dashql-core-bindings` | The wasm-bindgen bindings of all of the above: the classes of the core and the `Runtime` of DashQL with its platform | all of the above |
 | `dashql_dataflow` | `packages/dashql-dataflow` | The layout of the dataflow canvas with ELK (elk-rs) | |
 | `dashql_dataflow_bindings` | `packages/dashql-dataflow/bindings` | The second module, for the layout only, loaded when the canvas opens, so the core module carries no ELK | dataflow |
+| `dashql_snapshots` | `packages/dashql-snapshots` | For the tests only: loads the snapshot files of `tests/snapshots/`, writes what the code produces, regenerates the files, and the executor that the tests drive the runtime with | all but the shell and the bindings |
 
-All third-party crates of these come from the isolated `@core_crates` universe (`bazel/crates/core.MODULE.bazel`).
-`packages/dashql-native/proxy` (the gRPC proxy of the desktop app) is Rust as well but not part of the core.
+All third-party crates of these come from the isolated `@core_crates` universe (`bazel/crates/core.MODULE.bazel`). The
+native hosts (`packages/dashql-native/proxy`, `packages/dashql-tauri`), `packages/dashql-cli` and the tools are Rust as
+well but not part of the core.
 
 The language is the contract of the core: integrations that use the core on its own get the classes of the core
 (`Catalog`, `Script`, `ScriptSession`, the shell, through `DashQL` of `packages/dashql/src/core/api.ts`) and the
@@ -534,12 +536,11 @@ the core blocks it.
 
 ## Tests
 
-The services are tested on fake hosts in `packages/dashql-core-runtime/tests/*_test.rs`, one file per service, with
-the planner and dataflow snapshots and the Hyper validation of the planner. The bindings test the parts that call no
-JS (the change marks) on the host; the runtime of the module runs in Node in the tests of the bindings, see
-[dashql_runtime.md](dashql_runtime.md#tests). New core outputs get snapshot tests, derived graphs come from the
-analyzer and the planner. The targets and how to run them are in
-[build_bazel_targets.md](../agents/build_bazel_targets.md).
+The services are tested on fake hosts in `packages/dashql-core-runtime/tests/*_test.rs`, one file per service, with the
+planner, dataflow and compiler snapshots and the Hyper validation of the planner. The bindings test the parts that call
+no JS (the change marks) on the host; the runtime of the module runs in Node in the tests of the bindings, see
+[dashql_runtime.md](dashql_runtime.md#tests). New core outputs get snapshot tests, derived graphs come from the analyzer
+and the planner. The targets and how to run them are in [build_bazel_targets.md](../agents/build_bazel_targets.md).
 
 ## Further reading
 

@@ -462,7 +462,8 @@ bazel run //bazel:rustfmt -- packages/dashql-core-runtime
 bazel test //packages/dashql-core-runtime:rustfmt_test
 ```
 
-A new package with Rust files adds a `rustfmt_test(name = "rustfmt_test", srcs = glob(["**/*.rs"]))`.
+A new package with Rust files loads `rustfmt_test` from `//bazel:rustfmt.bzl` and calls `rustfmt_test()` in its
+`BUILD.bazel`.
 
 ### C++
 
@@ -619,8 +620,8 @@ crate universe, and each universe keeps its `Cargo.lock` under `bazel/crates/<un
 
 | Universe | Specs | Used by |
 |---|---|---|
-| `@crates` | `bazel/crates/native.MODULE.bazel` | `dashql-native/proxy`, `tools/pack`, `tools/datasets` |
-| `@core_crates` | `bazel/crates/core.MODULE.bazel` | `dashql-parser`, `dashql-core`, `dashql-core-runtime`, `dashql-core-shell`, `dashql-core-profile`, `dashql-dataflow`, `dashql-core-bindings`, `dashql-cli`, `dashql-snapshots` |
+| `@crates` | `bazel/crates/native.MODULE.bazel` | The native hosts and the tools: `dashql-native/proxy`, `dashql-tauri`, `tools/pack`, `tools/datasets`, `tests/trino` |
+| `@core_crates` | `bazel/crates/core.MODULE.bazel` | Every other Rust package |
 
 To add or change a dependency, edit the spec, reference the crate from the BUILD file as
 `@<universe>//:<crate>`, and build. Bazel re-resolves the lockfile on the next build. To upgrade crates

@@ -1,5 +1,5 @@
-# Crate universe @core_crates of the Rust core (//packages/dashql-{parser,core,snapshots,core-bindings,shell-wasm}) and
-# the dashql command line tool of the agents of the desktop app (//packages/dashql-cli).
+# Crate universe @core_crates of the Rust core: the crates of the core module, the layout of the dataflow, the snapshot
+# tests, and the dashql command line tool of the agents of the desktop app (//packages/dashql-cli).
 # Isolated from @crates because the core is built natively (tests, snapshotter, benchmarks) and for
 # wasm32, and its pins (wasm-bindgen, serde_json) conflict with the native crates.
 #
