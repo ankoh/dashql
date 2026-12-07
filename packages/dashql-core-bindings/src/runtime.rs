@@ -1479,15 +1479,6 @@ impl Runtime {
         Some(Catalog::read_write(SharedCatalog(catalog)))
     }
 
-    /// The text of the script with the functions of a connection, none once it is deleted
-    #[wasm_bindgen(js_name = functionScriptText)]
-    pub fn function_script_text(&self, connection_id: &str) -> Result<Option<String>, JsError> {
-        let registry = self.connections.registry.try_borrow().map_err(|_| busy())?;
-        let Some(connection) = registry.get(connection_id) else { return Ok(None) };
-        let state = connection.state.try_borrow().map_err(|_| busy())?;
-        Ok(state.function_script().map(|script| script.to_text()))
-    }
-
     /// The recording of the progress of a query as JSON, none without structured progress
     #[wasm_bindgen(js_name = queryProgressRecording)]
     pub fn query_progress_recording(&self, query_id: f64) -> Result<Option<String>, JsError> {
@@ -2119,24 +2110,6 @@ impl Runtime {
             cancelled.await;
             Ok(JsValue::UNDEFINED)
         })
-    }
-
-    /// The reusable result keys of the scripts of a workbook in feed order, the keys that a run of every script reuses
-    /// the stored results with, the keys downstream of a script cover its stored file. Null for a script without one,
-    /// e.g. one that can't be planned.
-    #[wasm_bindgen(js_name = resultKeys, unchecked_return_type = "Promise<(string | null)[]>")]
-    pub fn result_keys(&self, workbook_id: &str) -> Result<Promise, JsError> {
-        let keys = self.runs.result_keys(workbook_id, None).map_err(|message| JsError::new(&message))?;
-        Ok(future_to_promise(async move {
-            let keys = keys.await;
-            Ok(keys
-                .into_iter()
-                .map(|key| {
-                    key.filter(|key| key.reusable).map(|key| JsValue::from_str(&key.key)).unwrap_or(JsValue::NULL)
-                })
-                .collect::<Array>()
-                .into())
-        }))
     }
 
     // The imports and exports of workbooks

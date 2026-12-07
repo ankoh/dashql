@@ -323,7 +323,7 @@ loader. See [catalog_updates.md](catalog_updates.md) and [catalog_batching.md](c
 
 ### Runs of workbooks
 
-`runWorkbook`, `runScript`, `stopRun` and `resultKeys` (`runs.rs` over `workbook_run/`):
+`runWorkbook`, `runScript` and `stopRun` (`runs.rs` over `workbook_run/`):
 
 - A run analyzes the outdated scripts and publishes their declarations until none is outdated
   (`Workbook::analyze_for_run`), plans with `planner::plan_session` (all scripts, targets with what they need, or the

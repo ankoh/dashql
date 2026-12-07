@@ -664,10 +664,8 @@ describe('the runs of scripts of the runtime', () => {
         const first = await f.run('foo.sql');
         expect(first.outcome.failure).toBeNull();
         await f.core.module.flushResultWrites();
-        const [key] = await f.core.module.resultKeys(f.workbookId);
-        expect(key).not.toBeNull();
         // The workbook keeps one file of the script, named after the script and its key
-        expect(f.cache!.names(f.workbookId)).toEqual([expect.stringMatching(new RegExp(`^foo\\.${key}\\.[0-9a-f]{20}\\.parquet$`))]);
+        expect(f.cache!.names(f.workbookId)).toEqual([expect.stringMatching(/^foo\.[0-9a-f]{64}\.[0-9a-f]{20}\.parquet$/)]);
         f.core.flush();
         expect(queryView(f.core, f.script('foo.sql').latestQueryId!)).toMatchObject({ servedFromCache: false });
         // The second run reuses the stored result instead of the connection. The script shows the result that it wrote
@@ -713,8 +711,8 @@ describe('the runs of scripts of the runtime', () => {
         expect(f.script('foo.sql').storedResult).toBeNull();
         await f.run('foo.sql');
         await f.core.module.flushResultWrites();
-        const [key] = await f.core.module.resultKeys(f.workbookId);
         const [name] = f.cache!.names(f.workbookId);
+        const [, key] = name.split('.');
         // The runtime looks the results up once the run wrote its result
         await f.settled(() => expect(f.script('foo.sql').storedResult).toEqual({ name, key, writtenAt: expect.any(Number), current: true, outdatedBy: [] }));
         // The script itself is why its result is outdated
@@ -728,9 +726,7 @@ describe('the runs of scripts of the runtime', () => {
         const f = await scripts([['foo.sql', 'select 1 as a;'], ...broken.map((text, i): [string, string] => [`broken${i}.sql`, text])], { cache: true });
         expect((await f.run('foo.sql')).outcome.failure).toBeNull();
         await f.core.module.flushResultWrites();
-        const [key] = await f.core.module.resultKeys(f.workbookId);
-        expect(key).not.toBeNull();
-        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ key, current: true }));
+        await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ current: true, outdatedBy: [] }));
     });
 
     it('outdates the stored results downstream of a refreshed script and runs them again', async () => {

@@ -354,7 +354,7 @@ describe('The connections of the runtime', () => {
         runtime.free();
     });
 
-    it('shares the catalog of a connection read-only and keeps its function script', () => {
+    it('shares the catalog of a connection read-only', () => {
         const platform = new TestPlatform();
         const runtime = createRuntime(platform);
         const catalog = dql!.runtimeCatalog(runtime, 'main')!;
@@ -377,7 +377,6 @@ describe('The connections of the runtime', () => {
         const reset = catalog.version();
         runtime.dispatch({ connection: 'main' }, { kind: 'resetConnection' });
         expect(catalog.version()).toBeGreaterThan(reset);
-        expect(runtime.functionScriptText('main')).toContain('DashQL Connection Functions');
         script.destroy();
         catalog.destroy();
         runtime.free();
