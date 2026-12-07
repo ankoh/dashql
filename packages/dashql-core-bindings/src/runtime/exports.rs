@@ -254,13 +254,13 @@ impl Exports {
             };
             retained.ids.push(id);
             // A file that can't be read is no stored result, the archive leaves it out
-            let file = match self.platform.results_file(workbook_id, &result.name).await {
+            let file = match self.platform.results_file(workbook_id, &result.file.name).await {
                 Ok(file) => file,
                 Err(error) => {
                     let details = [
                         ("workbookId", workbook_id),
                         ("script", script.as_str()),
-                        ("file", result.name.as_str()),
+                        ("file", result.file.name.as_str()),
                         ("error", error.message()),
                     ];
                     self.platform.log_on(
@@ -277,7 +277,7 @@ impl Exports {
             counts.bytes += file.size as f64;
             counts.cached_scripts += 1;
             bundled.push(WorkbookBundleResult {
-                key: result.key,
+                key: result.file.key,
                 generation: Some(result.generation),
                 script: Some(script),
                 bytes: file,

@@ -56,9 +56,9 @@ pub(crate) async fn retain(
     let Some(result) = listing(platform, workbook_id, None).await?.result(script).cloned() else {
         return Ok(None);
     };
-    let pin = platform.results_pin(workbook_id, &result.name).await?;
+    let pin = platform.results_pin(workbook_id, &result.file.name).await?;
     let present = match platform.results_files(workbook_id).await {
-        Ok(files) => files.iter().any(|file| file.name == result.name),
+        Ok(files) => files.iter().any(|file| file.name == result.file.name),
         Err(error) => {
             platform.results_release(pin).await;
             return Err(error);
@@ -132,17 +132,17 @@ pub(crate) async fn rename_script(
     to: &str,
 ) -> Result<(), HostError> {
     let current = listing(platform, workbook_id, None).await?;
-    let Some(result) = current.result(from).cloned() else { return Ok(()) };
+    let Some(file) = current.result(from).map(|result| &result.file) else { return Ok(()) };
     // An imported result stays one
-    let name = match result.origin {
-        Some(_) => new_imported_file_name(platform, to, &result.key, None)?,
-        None => new_file_name(platform, to, &result.key)?,
+    let name = match file.origin {
+        Some(_) => new_imported_file_name(platform, to, &file.key, None)?,
+        None => new_file_name(platform, to, &file.key)?,
     };
     let Some(name) = name else {
-        platform.results_remove(workbook_id, &result.name).await?;
+        platform.results_remove(workbook_id, &file.name).await?;
         return Ok(());
     };
-    if !platform.results_move(workbook_id, &result.name, &name).await? {
+    if !platform.results_move(workbook_id, &file.name, &name).await? {
         platform.log_on(
             LogLevel::Info,
             "The result of a renamed script is read, it stays until the next listing",

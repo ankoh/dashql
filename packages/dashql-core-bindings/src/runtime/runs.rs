@@ -1032,17 +1032,9 @@ impl Runs {
             let files = match files {
                 Some(files) => files,
                 None if platform.has_results() => match results::listing(&platform, &workbook_id, Some(&names)).await {
-                    Ok(listing) => names
-                        .iter()
-                        .map(|name| {
-                            listing.result(name).map(|result| StoredFile {
-                                name: result.name.clone(),
-                                key: result.key.clone(),
-                                written_at: result.written_at,
-                                origin: result.origin.clone(),
-                            })
-                        })
-                        .collect(),
+                    Ok(listing) => {
+                        names.iter().map(|name| listing.result(name).map(|result| result.file.clone())).collect()
+                    }
                     Err(_) => Vec::new(),
                 },
                 None => Vec::new(),
@@ -1214,15 +1206,7 @@ impl RunHost for RuntimeRunHost {
         let script = script.to_string();
         async move {
             let retained = results::retain(&platform, &workbook_id, &script).await?;
-            Ok(retained.map(|(id, result)| RetainedFile {
-                id,
-                file: StoredFile {
-                    name: result.name,
-                    key: result.key,
-                    written_at: result.written_at,
-                    origin: result.origin,
-                },
-            }))
+            Ok(retained.map(|(id, result)| RetainedFile { id, file: result.file }))
         }
     }
 

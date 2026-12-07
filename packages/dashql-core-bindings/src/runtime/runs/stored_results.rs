@@ -113,18 +113,9 @@ impl Runs {
             if let (Some(listing), false) = (&listing, held) {
                 results::remove_garbage(&platform, &workbook_id, listing).await;
             }
-            let file = |name: &str| listing.as_ref().and_then(|listing| listing.result(name));
-            let files: Vec<Option<StoredFile>> = scripts
-                .iter()
-                .map(|(_, name)| {
-                    file(name).map(|result| StoredFile {
-                        name: result.name.clone(),
-                        key: result.key.clone(),
-                        written_at: result.written_at,
-                        origin: result.origin.clone(),
-                    })
-                })
-                .collect();
+            let file =
+                |name: &str| listing.as_ref().and_then(|listing| listing.result(name)).map(|result| &result.file);
+            let files: Vec<Option<StoredFile>> = scripts.iter().map(|(_, name)| file(name).cloned()).collect();
             let keys = runs.upgrade().map(|runs| runs.result_keys(&workbook_id, Some(files)));
             let keys = match keys {
                 Some(Ok(keys)) => Some(keys.await),
@@ -141,22 +132,22 @@ impl Runs {
                 return;
             };
             for (index, (key, name)) in scripts.iter().enumerate() {
-                let stored = file(name).map(|result| {
+                let stored = file(name).map(|file| {
                     // The keys downstream of a script whose connection can't run cover its stored file like in a run,
                     // the stored result of the script itself fits only its own key, and a result over an outdated
                     // one upstream is outdated too. A script without a key has an outdated result.
                     let outdated_by = match keys.get(index).and_then(Option::as_ref) {
                         Some(script_key) => script_key
-                            .outdated_by(index as u32, &result.key)
+                            .outdated_by(index as u32, &file.key)
                             .into_iter()
                             .filter_map(|cause| scripts.get(cause as usize).map(|(key, _)| *key))
                             .collect(),
                         None => vec![*key],
                     };
                     ScriptStoredResult {
-                        name: result.name.clone(),
-                        key: result.key.clone(),
-                        written_at: result.written_at,
+                        name: file.name.clone(),
+                        key: file.key.clone(),
+                        written_at: file.written_at,
                         outdated_by,
                     }
                 });

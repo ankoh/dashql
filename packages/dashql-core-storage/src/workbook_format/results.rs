@@ -6,6 +6,8 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
+use dashql_core_runtime::executor::StoredFile;
+
 use crate::workbook_format::files::{file_name_key, is_safe_file_name};
 
 /// The folder of the results in a workbook folder
@@ -193,19 +195,12 @@ pub struct ResultFileStat {
 /// The stored result of a script
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoredResult {
-    /// The file name
-    pub name: String,
-    /// The key in the name of the file
-    pub key: String,
+    /// The file, written at the time of its generation
+    pub file: StoredFile,
     /// The generation in the name of the file
     pub generation: String,
-    /// When the file was written, in milliseconds since the epoch: the time of its generation
-    pub written_at: f64,
     /// The size in bytes
     pub size: u64,
-    /// The name of the file where an imported result was computed, none for any other result
-    /// (`ResultFileName::origin`)
-    pub origin: Option<String>,
 }
 
 /// A listing of the results folder of a workbook
@@ -269,12 +264,14 @@ pub fn sort_result_files(files: &[ResultFileStat], scripts: Option<&[&str]>, now
         listing.results.insert(
             script,
             StoredResult {
-                name: file.name.clone(),
-                key: parsed.key.to_string(),
+                file: StoredFile {
+                    name: file.name.clone(),
+                    key: parsed.key.to_string(),
+                    written_at: generation_time(parsed.generation),
+                    origin: parsed.origin(),
+                },
                 generation: parsed.generation.to_string(),
-                written_at: generation_time(parsed.generation),
                 size: file.size,
-                origin: parsed.origin(),
             },
         );
     }
@@ -454,7 +451,7 @@ mod tests {
             stat("notes.txt", 1, now),
         ];
         let listing = sort_result_files(&files, Some(&["a.sql", "b.sql", "c.sql"]), now);
-        let result = listing.result("a.SQL").unwrap();
+        let result = &listing.result("a.SQL").unwrap().file;
         assert_eq!(
             (result.name.as_str(), result.key.as_str(), result.written_at, result.origin.as_deref()),
             (a_new.as_str(), key('b').as_str(), 2.0, None)
@@ -463,7 +460,7 @@ mod tests {
         let imported = format!("d.{}.{}.imported.parquet", key('e'), generation(7, 0));
         let imports = sort_result_files(&[stat(&imported, 10, now)], Some(&["d.sql"]), now);
         let origin = format!("d.{}.{}.parquet", key('e'), generation(7, 0));
-        assert_eq!(imports.result("d.sql").and_then(|result| result.origin.as_deref()), Some(origin.as_str()));
+        assert_eq!(imports.result("d.sql").and_then(|result| result.file.origin.as_deref()), Some(origin.as_str()));
         assert_eq!(listing.result("b.sql"), None);
         assert_eq!(listing.result("c.sql"), None);
         let mut garbage =

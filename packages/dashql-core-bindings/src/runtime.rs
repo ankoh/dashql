@@ -1142,7 +1142,7 @@ impl Runtime {
             let retained =
                 results::retain(&platform, &workbook_id, &script).await.map_err(|error| error_value(&error))?;
             let Some((id, result)) = retained else { return Ok(JsValue::NULL) };
-            let used = match callback.call1(&JsValue::NULL, &JsValue::from_str(&result.name)) {
+            let used = match callback.call1(&JsValue::NULL, &JsValue::from_str(&result.file.name)) {
                 Ok(value) => JsFuture::from(Promise::resolve(&value)).await,
                 Err(error) => Err(error),
             };
