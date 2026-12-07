@@ -71,34 +71,38 @@ function makeItemFormatter(field: arrow.Field, logger?: LoggerLike): (value: unk
     return value => value == null ? 'null' : typeof value === 'string' ? `"${value}"` : format(value) ?? '';
 }
 
-/// Convert Arrow's nested runtime values (Vectors and row proxies) into values understood by the
-/// JSON tree viewer. BigInts and Dates are intentionally preserved; the viewer renders both.
-export function arrowValueToJson(value: unknown): unknown {
-    if (value instanceof arrow.Vector) {
-        return Array.from(value, item => arrowValueToJson(item));
-    }
-    if (value instanceof Map) {
-        return Object.fromEntries(Array.from(value, ([key, item]) => [String(key), arrowValueToJson(item)]));
-    }
-    if (Array.isArray(value)) {
-        return value.map(item => arrowValueToJson(item));
-    }
-    if (ArrayBuffer.isView(value) && !(value instanceof DataView) && 'length' in value) {
-        return Array.from(value as unknown as ArrayLike<unknown>, item => arrowValueToJson(item));
-    }
-    if (value instanceof Date || value == null || typeof value !== 'object') {
-        return value;
-    }
+/// The types whose raw values can't be read, e.g. the words of a decimal, the JSON tree shows their text in the grid
+const JSON_TEXT_TYPES = new Set([
+    arrow.Type.Decimal, arrow.Type.Date, arrow.Type.Timestamp, arrow.Type.Time, arrow.Type.Duration, arrow.Type.Interval,
+    arrow.Type.Binary, arrow.Type.LargeBinary, arrow.Type.FixedSizeBinary,
+]);
 
-    const jsonValue = 'toJSON' in value && typeof value.toJSON === 'function'
-        ? value.toJSON()
-        : value;
-    if (jsonValue !== value) {
-        return arrowValueToJson(jsonValue);
+/// The conversion of the values of a field, built once for all items of a list
+function makeJsonConverter(field: arrow.Field): (value: unknown) => unknown {
+    const { type } = field;
+    let convert: (value: unknown) => unknown = value => value;
+    if (arrow.DataType.isDictionary(type)) {
+        return makeJsonConverter(new arrow.Field(field.name, type.dictionary));
+    } else if (isArrowListType(type)) {
+        const item = makeJsonConverter((type as arrow.List).children[0]);
+        convert = value => Array.from(value as arrow.Vector, item);
+    } else if (arrow.DataType.isStruct(type)) {
+        const items = type.children.map(makeJsonConverter);
+        convert = value => Object.fromEntries(Array.from(value as Iterable<[string, unknown]>, ([name, item], i) => [name, items[i](item)]));
+    } else if (arrow.DataType.isMap(type)) {
+        const [toKey, toValue] = type.children[0].type.children.map(makeJsonConverter);
+        convert = value => Object.fromEntries(Array.from(value as Iterable<[unknown, unknown]>, ([key, item]) => [String(toKey(key)), toValue(item)]));
+    } else if (JSON_TEXT_TYPES.has(type.typeId)) {
+        convert = makeArrowValueFormatter(field).format;
     }
-    return Object.fromEntries(
-        Object.entries(jsonValue).map(([key, item]) => [key, arrowValueToJson(item)]),
-    );
+    return value => value == null ? null : convert(value);
+}
+
+/// Convert a nested value of Arrow (the Vector of a list, the row of a struct or a map) into arrays and objects for the
+/// JSON tree viewer, by its type: decimals, dates, times, intervals and bytes as their text in the grid, numbers,
+/// booleans, texts and nulls as they are. BigInts stay, the viewer renders them.
+export function arrowValueToJson(value: unknown, type: arrow.DataType): unknown {
+    return makeJsonConverter(new arrow.Field('', type))(value);
 }
 
 export function isArrowListType(type: arrow.DataType): boolean {

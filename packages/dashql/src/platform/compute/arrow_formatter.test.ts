@@ -211,7 +211,7 @@ describe('arrowValueToJson', () => {
         const outerType = new arrow.List(new arrow.Field('item', innerType, true));
         const values = vectorFromArray([[[1n, 2n], null, [3n, 4n, 5n, 6n, 7n, 8n]]], outerType);
 
-        expect(arrowValueToJson(values.get(0))).toEqual([
+        expect(arrowValueToJson(values.get(0), outerType)).toEqual([
             [1n, 2n],
             null,
             [3n, 4n, 5n, 6n, 7n, 8n],
@@ -226,7 +226,63 @@ describe('arrowValueToJson', () => {
         const listType = new arrow.List(new arrow.Field('item', structType, true));
         const values = vectorFromArray([[{ name: 'one', active: true }]], listType);
 
-        expect(arrowValueToJson(values.get(0))).toEqual([{ name: 'one', active: true }]);
+        expect(arrowValueToJson(values.get(0), listType)).toEqual([{ name: 'one', active: true }]);
+    });
+
+    it('shows the values in lists, structs and maps like the grid, plain values as they are', () => {
+        const midnight = Date.UTC(2024, 0, 1);
+        const decimal = new arrow.Decimal(2, 10, 128);
+        const listOf = (type: arrow.DataType) => new arrow.List(field('item', type));
+        const mapType = new arrow.Map_(field('entries', new arrow.Struct([field('key', new arrow.DateDay()), field('value', decimal)])) as never);
+        const type = new arrow.Struct([
+            field('amounts', listOf(decimal)),
+            field('day', new arrow.DateDay()),
+            field('at', new arrow.TimestampMicrosecond()),
+            field('time', new arrow.TimeMicrosecond()),
+            field('span', new arrow.IntervalMonthDayNano()),
+            field('bytes', new arrow.Binary()),
+            field('rows', listOf(new arrow.Struct([field('amount', decimal), field('n', new arrow.Int32())]))),
+            field('rates', mapType),
+            field('label', new arrow.Dictionary(new arrow.Utf8(), new arrow.Int32())),
+            field('half', new arrow.Float64()),
+            field('big', new arrow.Int64()),
+            field('active', new arrow.Bool()),
+            field('text', new arrow.Utf8()),
+            field('nothing', decimal),
+        ]);
+        const values = vectorFromArray([{
+            amounts: [Int128.encodeLE(105n), null, Int128.encodeLE(-50n)],
+            day: new Date(midnight),
+            at: midnight,
+            time: 3_600_000_000n,
+            span: Int32Array.from([14, 2, 0, 0]),
+            bytes: Uint8Array.from([1, 255]),
+            rows: [{ amount: Int128.encodeLE(1n), n: 1000 }],
+            rates: new Map([[new Date(midnight), Int128.encodeLE(250n)]]),
+            label: 'x',
+            half: 0.5,
+            big: 7n,
+            active: true,
+            text: '',
+            nothing: null,
+        }], type);
+
+        expect(arrowValueToJson(values.get(0), type)).toEqual({
+            amounts: ['1.05', null, '-0.5'],
+            day: 'Mon, Jan 1, 2024',
+            at: '1/1/24, 12:00:00 AM',
+            time: '01:00:00',
+            span: '1y 2mo 2d',
+            bytes: '0x01ff',
+            rows: [{ amount: '0.01', n: 1000 }],
+            rates: { 'Mon, Jan 1, 2024': '2.5' },
+            label: 'x',
+            half: 0.5,
+            big: 7n,
+            active: true,
+            text: '',
+            nothing: null,
+        });
     });
 });
 

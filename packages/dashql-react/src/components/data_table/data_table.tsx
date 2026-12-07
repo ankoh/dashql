@@ -564,7 +564,7 @@ function cellDetailOf(table: arrow.Table, formatter: ArrowTableFormatter, row: n
     if (!isText && !isStructured) return null;
     const formattedValue = formatter.getValue(row, fieldId);
     const rawValue = isStructured ? table.getChildAt(fieldId)?.get(row) : null;
-    const structuredValue = rawValue == null ? null : arrowValueToJson(rawValue) as object;
+    const structuredValue = rawValue == null ? null : arrowValueToJson(rawValue, field.type) as object;
     return { visibleRow, fieldId, formattedValue, structuredValue, columnName: field.name ?? null };
 }
 
