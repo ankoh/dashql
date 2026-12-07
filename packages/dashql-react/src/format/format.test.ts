@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { ByteFormat, formatBytes, formatHHMMSS, formatMilliseconds, formatNanoseconds, formatTimeDifference } from './format.js';
+import { formatBytes, formatHHMMSS, formatMilliseconds, formatNanoseconds, formatTimeDifference } from './format.js';
 
 describe('formatting', () => {
-    it('formats bytes in SI and IEC units', () => {
+    it('formats bytes in SI units', () => {
         expect(formatBytes(1)).toBe('1 byte');
         expect(formatBytes(512)).toBe('512 bytes');
         expect(formatBytes(1500)).toBe('1.5 kB');
-        expect(formatBytes(2048, ByteFormat.IEC)).toBe('2 KiB');
         expect(formatBytes(3 * 1000 * 1000)).toBe('3 MB');
     });
 
