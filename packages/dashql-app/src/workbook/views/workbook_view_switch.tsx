@@ -100,7 +100,7 @@ export function WorkbookViewSwitch(props: Props): React.ReactElement {
                     : `The workbook opens in the ${activeLabel}, click to open it in the feed`;
     return (
         <>
-            {(onSetDefaultView != null || readOnly) && (
+            {onSetDefaultView != null && (
                 <IconButton size={ButtonSize.Small} variant={ButtonVariant.Invisible}
                     className={classNames(styles.view_default, activeViewIsDefault && styles.view_default_set)}
                     aria-label="Default view" aria-pressed={activeViewIsDefault} description={defaultViewDescription}

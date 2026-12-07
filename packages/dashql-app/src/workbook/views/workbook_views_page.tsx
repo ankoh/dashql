@@ -465,7 +465,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                                     activeView={activeView}
                                     onShowView={showView}
                                     defaultView={defaultView}
-                                    onSetDefaultView={ephemeral || preview ? undefined : setDefaultView}
+                                    onSetDefaultView={ephemeral ? undefined : setDefaultView}
                                     arrowKeys={pageShown}
                                 />
                             </div>

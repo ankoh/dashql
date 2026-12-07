@@ -18,7 +18,7 @@ describe('WorkbookViewSwitch', () => {
         const render = (activeView: WorkbookViewMode) => root!.render(
             <WorkbookReadOnlyContext.Provider value={true}>
                 <WorkbookViewSwitch activeView={activeView} onShowView={vi.fn()} defaultView={WorkbookViewMode.Dashboard}
-                    arrowKeys={false} />
+                    onSetDefaultView={vi.fn()} arrowKeys={false} />
             </WorkbookReadOnlyContext.Provider>);
         const bookmark = () => root!.container.querySelector<HTMLButtonElement>('[data-testid="workbook-view-default"]')!;
         // The bookmark tells the view that the workbook opens in, without a way to change it
