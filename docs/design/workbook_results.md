@@ -169,18 +169,18 @@ health-check queries.
 
 **Execute All** also runs while connections of the workbook aren't connected (`can_run` of the host of the run, the
 connections that are online when the run starts). A script whose connection can't run doesn't run, so it doesn't keep
-the scripts after it from reusing their results: the script can't change what they read during the run. A script of
-such a connection uses its stored result whatever its key: the key of the file is the key of the script for the run
-(`key_of` of `workbook_run/engine.rs`), e.g. for a Trino connection with OAuth that isn't logged in. An imported
-result, a result of another version of the keys or of an earlier text of the script is better than none: a `.dashql` file with its results renders without its connections, also after the keys changed. The
-card marks such a result as outdated, the log names the key of the script and the key of the file. The scripts
-downstream of it cover its file like any reused file and scan it. A refresh uses no stored result. A script of such a
-connection without a stored result, or one that isn't cacheable, is skipped with every statement that follows it. A
-script runs completely or not at all. A script that runs only on request (`@manual`,
-`script_references.md`) is held back with the scripts that follow it in the plan, they count as completed. The run
-counts the skipped scripts that need a connection (`WorkbookRunState.skippedScripts`, `skippedFiles`), the status
-shows `3/5 completed · 2 need a connection`, its tooltip names the scripts, and the connections of the workbook pulse
-in the bar once a run of the open page settles. A
+the scripts after it from reusing their results: the script can't change what they read during the run. A script of such
+a connection uses its stored result whatever its key: the key of the file is the key of the script for the run (`key_of`
+of `workbook_run/engine.rs`), e.g. for a Trino connection with OAuth that isn't logged in. An imported result, a result
+of another version of the keys or of an earlier text of the script is better than none: a `.dashql` file with its
+results renders without its connections, also after the keys changed. The card marks such a result as outdated, the log
+names the key of the script and the key of the file. The scripts downstream of it cover its file like any reused file
+and scan it. A refresh uses no stored result. A script of such a connection without a stored result, or one that isn't
+cacheable, is skipped with every statement that follows it. A script runs completely or not at all. A script that runs
+only on request (`@manual`, `script_references.md`) is held back with the scripts that follow it in the plan, they count
+as completed. The run counts the skipped scripts that need a connection (`WorkbookRunState.skippedScripts`,
+`skippedFiles`), the status shows `3/5 completed · 2 need a connection`, its tooltip names the scripts, and the cards of
+the connections that are not connected pulse once a run of the open page settles (`wip/workbook_connections.md`). A
 skipped script keeps showing its stored result. The log of a run that skipped scripts names each one with the reason,
 the key it looked for and the key of the stored file.
 

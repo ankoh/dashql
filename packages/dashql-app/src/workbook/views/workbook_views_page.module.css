@@ -302,10 +302,9 @@
     text-decoration: underline;
 }
 
-/* A compact window keeps the bar to one row: the drawer, Execute All with the indicator of its run, the connections, the
-   actions and the views. The text of the run shows in the bar of Wobble, Export .dashql stays in the menu of the
-   actions, the bookmark of the default view and the arrows stay on wider windows, the separators give their room to
-   the buttons. */
+/* A compact window keeps the bar of the workbook to one row below the dark chrome: Execute All with its run, the errors
+   of the scripts and the actions. The views switch in the tab bar at the bottom, the bookmark of the default view and
+   the arrows stay on wider windows. */
 @media only screen and (max-width: 839px) {
     .page {
         --workbook_header_height: 44px;
@@ -359,8 +358,7 @@
         align-items: center;
         gap: 8px;
     }
-    /* The bar of the workbook is the top of the card, like on a wide window: the execution with its status, the
-       connections and the actions. The views switch in the tab bar at the bottom. */
+    /* The bar of the workbook is the top of the card, like on a wide window */
     .view_bar {
         grid-row: 2;
         flex-wrap: nowrap;

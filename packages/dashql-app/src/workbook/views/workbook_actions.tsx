@@ -71,7 +71,7 @@ export function WorkbookActions(props: Props): React.ReactElement {
                 </Button>
             )}
             {exportButton && !preview && (
-                <Button ref={exportTriggerRef} className={styles.export_button} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={FileZipIcon} aria-label="Export .dashql" data-testid="export-workbook" aria-expanded={exportOpen === 'button'} onClick={() => setExportOpen(value => value === 'button' ? null : 'button')}>
+                <Button ref={exportTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={FileZipIcon} aria-label="Export .dashql" data-testid="export-workbook" aria-expanded={exportOpen === 'button'} onClick={() => setExportOpen(value => value === 'button' ? null : 'button')}>
                     <span className={styles.action_label}>Export .dashql</span>
                 </Button>
             )}

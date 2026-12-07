@@ -29,12 +29,12 @@ app doesn't read, so that older manifests stay valid.
 
 - **The top of a compact window** is dark chrome in place of the stripe and the rail (`data-workbook-chrome` of
   `workbook/views/workbook_views_page.tsx`, the stripe and the rail don't show next to it, `navbar.module.css`): the
-  drawer and the pages of the rail (Workspace, Shell) at its start, the overlays of the stripe (the client, the
-  version, the color scheme) at its end. They render there on a compact window only, the rail and the stripe have them
-  on wider windows. Below it the bar of the workbook is the top of the card with the rounded corners of the card below
-  the stripe of a wide window, one row of 44px like there: Execute All with the text of its run, the connections and
-  the actions. The views switch in the tab bar at the bottom, the bookmark of the default view and the arrows stay on
-  wider windows. Without their labels the buttons are as narrow as their icons.
+  drawer and the pages of the rail (Workspace, Shell) at its start, the overlays of the stripe (the connections, the
+  client, the version, the color scheme) at its end. They render there on a compact window only, the rail and the stripe
+  have them on wider windows. Below it the bar of the workbook is the top of the card with the rounded corners of the
+  card below the stripe of a wide window, one row of 44px like there: Execute All with the text of its run, the errors
+  of the scripts and the actions. The views switch in the tab bar at the bottom, the bookmark of the default view and
+  the arrows stay on wider windows. Without their labels the buttons are as narrow as their icons.
 - **The bottom of a compact window** is the tab bar of the views (`WorkbookTabBar`), the light bottom of the card:
   Feed and Board, Wobble in the middle, Flow and Console, the active view in the color of the text. The face of Wobble
   tells the run of the workbook by a dot (running, succeeded, failed), a tap opens the composer over the view and
@@ -86,7 +86,7 @@ monitor else.
 
 The cards of the feed hide the optional controls of their header when they get narrow, by a container query on the
 card like the console and the dataflow: below 760px the statistics and Delete (also in the menu of the script), below
-400px the chart builder and the snippets. A compact window narrows the gutter of the page to 8px
+400px the chart builder and the snippets. A compact window narrows the gutter of the page to 16px
 (`--page_gutter` of the workbook page) and starts the composer shrunk into the bar of Wobble in the feed as well, a tap
 expands it; open, it would cover the cards.
 

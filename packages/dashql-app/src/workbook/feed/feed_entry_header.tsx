@@ -110,7 +110,7 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
     const hasPendingDiff = script.pendingDiff != null;
     const connectionHealth = props.connection?.connectionHealth ?? null;
     const connectorType = props.connection?.connectorInfo.connectorType ?? ConnectorType.HYPER;
-    // A script on a connection that is not connected keeps a greyed play button that pulses the connections in the bar
+    // A script on a connection that is not connected keeps a greyed play button that pulses the cards of the connections
     const needsConnection = !queryActive && connectionHealth !== ConnectionHealth.ONLINE;
     const displayName = scriptDisplayName(fileName);
 

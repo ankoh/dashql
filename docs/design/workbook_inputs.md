@@ -131,11 +131,12 @@ hours, is marked and not written, and so is one that the comment of the tag can'
 break like `s3://bucket/*.parquet`.
 
 - **The filter row.** `WorkbookInputStrip` puts the inputs in one left-aligned row above the content they scope, in the
-  section "Parameters". The controls are quiet like the chrome of the charts: 28px high, a hairline border, the name as
-  a muted label, no inner fills or dividers; the row wraps where the width doesn't hold it, the same on a phone and on a
-  desktop. The time inputs come first, a date, a timestamp or an interval, then the others, both in workbook order
-  (`filterRowOrder`). A time input is a button with its name and value (`WorkbookInputFilter`, `30 days` for
-  `interval '30' day`, the date or the timestamp as it is) that opens its presets as rows (`WorkbookInputPresets`):
+  section "Parameters". The controls are quiet like the chrome of the charts: 40px high like the header of a script
+  card, a hairline border, the name as a muted label, no inner fills or dividers; the row wraps where the width doesn't
+  hold it, the same on a phone and on a desktop. The time inputs come first, a date, a timestamp or an interval, then
+  the others, both in workbook order (`filterRowOrder`). A time input is a button with its name and value
+  (`WorkbookInputFilter`, `30 days` for `interval '30' day`, the date or the timestamp as it is) that opens its presets
+  as rows (`WorkbookInputPresets`):
 
   | Type | Presets | Value of the control | Literal |
   |---|---|---|---|
