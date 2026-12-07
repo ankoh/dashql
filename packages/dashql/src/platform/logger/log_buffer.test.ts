@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { LogBuffer, LogLevel, TARGET_CHUNK_SIZE } from './log_buffer.js';
+import { LogBuffer, LogLevel } from './log_buffer.js';
 import { testLogRecord, TestLogger } from '../testing/test_logger.js';
 
 const traced = (traceId: number, message = `trace ${traceId}`) =>
@@ -20,15 +20,12 @@ describe('LogBuffer', () => {
         expect(buffer.version).toBeGreaterThan(version);
     });
 
-    it('reads every record across frozen chunks', () => {
+    it('reads a record by its position', () => {
         const buffer = new LogBuffer();
-        const count = 2 * TARGET_CHUNK_SIZE + 3;
-        for (let i = 0; i < count; ++i) buffer.push(testLogRecord({ message: `${i}` }));
-        expect(buffer.length).toEqual(count);
-        // The first and last records of every chunk
-        const edges = [0, TARGET_CHUNK_SIZE - 1, TARGET_CHUNK_SIZE, 2 * TARGET_CHUNK_SIZE - 1, 2 * TARGET_CHUNK_SIZE, count - 1];
-        expect(edges.map(i => buffer.at(i)?.message)).toEqual(edges.map(i => `${i}`));
-        expect(buffer.at(count)).toBeNull();
+        for (let i = 0; i < 3; ++i) buffer.push(testLogRecord({ message: `${i}` }));
+        expect(buffer.length).toEqual(3);
+        expect([0, 1, 2].map(i => buffer.at(i)?.message)).toEqual(['0', '1', '2']);
+        expect(buffer.at(3)).toBeNull();
     });
 
     it('notifies the observers of every record', () => {
@@ -71,13 +68,10 @@ describe('LogBuffer', () => {
         buffer.unsubscribeTrace(9, observer);
     });
 
-    it('collects the records of a trace from frozen chunks and pending records', () => {
+    it('collects the records of a trace in order', () => {
         const buffer = new LogBuffer();
-        for (let i = 0; i < TARGET_CHUNK_SIZE; ++i) buffer.push(i === 3 ? traced(5, 'frozen') : traced(100 + (i % 2)));
-        // A chunk without any traces
-        for (let i = 0; i < TARGET_CHUNK_SIZE; ++i) buffer.push(testLogRecord());
-        buffer.push(traced(5, 'pending'));
-        expect(buffer.collectTraceLogs(5).map(record => record.message)).toEqual(['frozen', 'pending']);
+        for (const record of [traced(5, 'first'), testLogRecord(), traced(6), traced(5, 'second')]) buffer.push(record);
+        expect(buffer.collectTraceLogs(5).map(record => record.message)).toEqual(['first', 'second']);
         expect(buffer.collectTraceLogs(1000)).toEqual([]);
     });
 });

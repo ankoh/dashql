@@ -47,50 +47,14 @@ export interface LogRecord {
     keyValues: LogKeyValues;
 }
 
-export const TARGET_CHUNK_SIZE = 1024;
-
-class FrozenLogChunk {
-    /// The entries of the chunk
-    readonly entries: LogRecord[];
-    /// Minimum trace ID in this chunk (undefined if no traces)
-    readonly minTraceId: number | null;
-    /// Maximum trace ID in this chunk (undefined if no traces)
-    readonly maxTraceId: number | null;
-
-    constructor(entries: LogRecord[]) {
-        this.entries = entries;
-
-        // Compute min and max trace IDs
-        let min: number | null = null;
-        let max: number | null = null;
-
-        for (const entry of entries) {
-            if (entry.tracing?.traceId !== undefined) {
-                const traceId = entry.tracing.traceId;
-                if (min === null || traceId < min) {
-                    min = traceId;
-                }
-                if (max === null || traceId > max) {
-                    max = traceId;
-                }
-            }
-        }
-
-        this.minTraceId = min;
-        this.maxTraceId = max;
-    }
-}
-
 type LogObserver = (buffer: LogBuffer) => void;
 type LogRecordObserver = (record: LogRecord) => void;
 
 export class LogBuffer {
     /// Internal version counter
     protected version_: number;
-    /// The last entries
-    protected lastEntries_: LogRecord[];
-    /// The frozen chunks
-    protected frozenChunks_: FrozenLogChunk[];
+    /// The entries
+    protected entries: LogRecord[];
     /// The log observers
     protected logObservers: Set<LogObserver>;
     /// The trace record observers (map from trace ID to set of observers)
@@ -100,8 +64,7 @@ export class LogBuffer {
 
     constructor() {
         this.version_ = 1;
-        this.lastEntries_ = [];
-        this.frozenChunks_ = [];
+        this.entries = [];
         this.logObservers = new Set();
         this.traceObservers = new Map();
         this.minLogLevel = LogLevel.Info;
@@ -110,7 +73,7 @@ export class LogBuffer {
     /// Get the current version
     public get version(): number { return this.version_; }
     /// Get the total amount of log entries
-    public get length(): number { return this.lastEntries_.length + this.frozenChunks_.length * TARGET_CHUNK_SIZE; }
+    public get length(): number { return this.entries.length; }
     /// Get the observers
     public get observers(): Set<LogObserver> { return this.logObservers; }
 
@@ -160,13 +123,7 @@ export class LogBuffer {
             return;
         }
 
-        // Buffer entries before compacting
-        this.lastEntries_.push(entry);
-        // Freeze full chunks, at() and length expect exactly TARGET_CHUNK_SIZE entries per chunk
-        if (this.lastEntries_.length >= TARGET_CHUNK_SIZE) {
-            this.frozenChunks_.push(new FrozenLogChunk(this.lastEntries_));
-            this.lastEntries_ = [];
-        }
+        this.entries.push(entry);
         // Bump the version
         this.version_ += 1;
         // Notify all observers
@@ -186,54 +143,11 @@ export class LogBuffer {
 
     /// Get at position
     public at(index: number): LogRecord | null {
-        const frozenEntries = this.frozenChunks_.length * TARGET_CHUNK_SIZE
-        if (index < frozenEntries) {
-            const chunkIndex = Math.floor(index / TARGET_CHUNK_SIZE);
-            const indexInChunk = index - (chunkIndex * TARGET_CHUNK_SIZE);
-            if (chunkIndex >= this.frozenChunks_.length) {
-                return null;
-            }
-            const chunk = this.frozenChunks_[chunkIndex];
-            if (indexInChunk >= chunk.entries.length) {
-                return null;
-            }
-            return chunk.entries[indexInChunk];
-        }
-        const pendingIndex = index - frozenEntries;
-        if (pendingIndex < this.lastEntries_.length) {
-            return this.lastEntries_[pendingIndex];
-        }
-        return null;
+        return this.entries[index] ?? null;
     }
 
     /// Collect all log records for a specific trace ID
     public collectTraceLogs(traceId: number): LogRecord[] {
-        const results: LogRecord[] = [];
-
-        // Scan frozen chunks, using min/max trace IDs to skip irrelevant chunks
-        for (const chunk of this.frozenChunks_) {
-            // Skip chunk if trace ID is outside its range
-            if (chunk.minTraceId !== null && chunk.maxTraceId !== null) {
-                if (traceId < chunk.minTraceId || traceId > chunk.maxTraceId) {
-                    continue;
-                }
-            }
-
-            // Scan entries in this chunk
-            for (const entry of chunk.entries) {
-                if (entry.tracing?.traceId === traceId) {
-                    results.push(entry);
-                }
-            }
-        }
-
-        // Scan pending entries
-        for (const entry of this.lastEntries_) {
-            if (entry.tracing?.traceId === traceId) {
-                results.push(entry);
-            }
-        }
-
-        return results;
+        return this.entries.filter(entry => entry.tracing?.traceId === traceId);
     }
 }
