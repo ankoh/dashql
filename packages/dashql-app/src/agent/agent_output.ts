@@ -1,9 +1,10 @@
 // The text that the `dashql` commands of an agent print: the page answers every call with text, the command line tool
 // only prints it (docs/design/agent_integration.md). Results, errors with the statement they point at, the diagnostics
 // of a script and what a KPI card shows.
-import type * as arrow from 'apache-arrow';
+import * as arrow from 'apache-arrow';
 import type * as core from '@akohn/dashql';
 
+import { makeArrowValueFormatter } from '@akohn/dashql/platform/compute/arrow_formatter';
 import { kpiAgainst, kpiBase, kpiChangeText, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
 import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
 import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
@@ -28,14 +29,19 @@ export function summaryText(finished: Extract<RunEvent, { type: 'run_finished' }
 /// The longest value of a cell
 const MAX_CELL_LENGTH = 40;
 
-/// A value in a cell
-function cellText(value: unknown): string {
-    let text: string;
-    if (value == null) text = 'NULL';
-    else if (value instanceof Date) text = value.toISOString();
-    else if (typeof value === 'object') text = JSON.stringify(value, (_key, v) => typeof v === 'bigint' ? v.toString() : v);
-    else text = String(value);
-    text = text.replace(/\s+/g, ' ');
+/// The text of the values of a column: numbers, booleans and texts as they are, without the separators of thousands of
+/// the grid. The values of the other types say nothing without their type, e.g. the digits of a decimal or the
+/// milliseconds of a date, they show like in the grid.
+function valueFormatter(field: arrow.Field): (value: unknown) => string | null {
+    const { DataType } = arrow;
+    const type = DataType.isDictionary(field.type) ? field.type.dictionary : field.type;
+    const plain = DataType.isInt(type) || DataType.isFloat(type) || DataType.isBool(type) || DataType.isUtf8(type) || DataType.isLargeUtf8(type);
+    return plain ? String : makeArrowValueFormatter(field).format;
+}
+
+/// A value in a cell, on one line and cut
+function cellText(value: unknown, format: (value: unknown) => string | null): string {
+    const text = value == null ? 'NULL' : (format(value) ?? '').replace(/\s+/g, ' ');
     return text.length > MAX_CELL_LENGTH ? `${text.slice(0, MAX_CELL_LENGTH - 1)}…` : text;
 }
 
@@ -48,7 +54,8 @@ export function describeTable(table: arrow.Table, rows: number, total: number = 
     if (shown === 0 || fields.length === 0) return out;
     const columns = fields.map((field, c) => {
         const vector = table.getChildAt(c)!;
-        const cells = Array.from({ length: shown }, (_, r) => cellText(vector.get(r)));
+        const format = valueFormatter(field);
+        const cells = Array.from({ length: shown }, (_, r) => cellText(vector.get(r), format));
         return [field.name, ...cells];
     });
     const widths = columns.map(cells => Math.max(...cells.map(cell => cell.length)));
