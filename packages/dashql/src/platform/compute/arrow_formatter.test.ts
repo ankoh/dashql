@@ -22,15 +22,23 @@ describe('TableFormatter', () => {
         expect(formatter.getValue(0, 0)).toEqual(testData[0].toString());
     });
 
-    it("formats only requested rows until the full batch is requested", () => {
-        const logger = new TestLogger();
+    it("reads only requested rows and reads them once", () => {
         const table = tableFromArrays({ test: Int32Array.from([10, 20, 30]) });
-        const formatter = new ArrowTextColumnFormatter(logger, 0, table.schema, table.batches);
+        const column = table.batches[0].getChildAt(0)!;
+        vi.spyOn(table.batches[0], 'getChildAt').mockReturnValue(column);
+        const get = vi.spyOn(column, 'get');
+        const formatter = new ArrowTableFormatter(table.schema, table.batches, new TestLogger());
 
-        expect(formatter.getValue(0, 1)).toEqual('20');
-        expect(formatter.loadedBatchValueCount[0]).toEqual(1);
-        expect(formatter.getValue(0, 1)).toEqual('20');
-        expect(formatter.loadedBatchValueCount[0]).toEqual(1);
+        expect(formatter.getValue(1, 0)).toEqual('20');
+        expect(formatter.getValue(1, 0)).toEqual('20');
+        expect(get.mock.calls).toEqual([[1]]);
+    });
+
+    it("finds the rows of every batch", () => {
+        const batchOf = (...values: number[]) => tableFromArrays({ test: Int32Array.from(values) }).batches[0];
+        const batches = [batchOf(), batchOf(1, 2), batchOf(), batchOf(3), batchOf(4, 5), batchOf()];
+        const formatter = new ArrowTableFormatter(batches[0].schema, batches, new TestLogger());
+        expect(Array.from({ length: 5 }, (_, row) => formatter.getValue(row, 0))).toEqual(['1', '2', '3', '4', '5']);
     });
 });
 

@@ -111,7 +111,6 @@ export function isArrowStructuredType(type: arrow.DataType): boolean {
 
 /// Format binary data as hex string
 function formatBinary(data: Uint8Array): string {
-    if (data == null) return '';
     const maxBytes = 32; // Limit display length
     const bytes = data.slice(0, maxBytes);
     const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -123,41 +122,18 @@ function formatBinary(data: Uint8Array): string {
 
 /// Format time value (time of day) to a string
 function formatTime(value: number | bigint, unit: arrow.TimeUnit): string {
-    let totalMs: number;
-    if (typeof value === 'bigint') {
-        switch (unit) {
-            case arrow.TimeUnit.SECOND:
-                totalMs = Number(value) * 1000;
-                break;
-            case arrow.TimeUnit.MILLISECOND:
-                totalMs = Number(value);
-                break;
-            case arrow.TimeUnit.MICROSECOND:
-                totalMs = Number(value / 1000n);
-                break;
-            case arrow.TimeUnit.NANOSECOND:
-                totalMs = Number(value / 1000000n);
-                break;
-            default:
-                totalMs = Number(value);
-        }
-    } else {
-        switch (unit) {
-            case arrow.TimeUnit.SECOND:
-                totalMs = value * 1000;
-                break;
-            case arrow.TimeUnit.MILLISECOND:
-                totalMs = value;
-                break;
-            case arrow.TimeUnit.MICROSECOND:
-                totalMs = value / 1000;
-                break;
-            case arrow.TimeUnit.NANOSECOND:
-                totalMs = value / 1000000;
-                break;
-            default:
-                totalMs = value;
-        }
+    // The nanoseconds of a day are a safe integer
+    let totalMs = Number(value);
+    switch (unit) {
+        case arrow.TimeUnit.SECOND:
+            totalMs *= 1000;
+            break;
+        case arrow.TimeUnit.MICROSECOND:
+            totalMs /= 1000;
+            break;
+        case arrow.TimeUnit.NANOSECOND:
+            totalMs /= 1000000;
+            break;
     }
 
     const hours = Math.floor(totalMs / 3600000);
@@ -189,9 +165,7 @@ function formatInterval(value: Int32Array, unit: arrow.IntervalUnit): string {
 }
 
 export interface ArrowColumnFormatter {
-    /// We maintain a row to batch mapping per table.
-    /// Individual column formatter therefore don't have to worry about resolving the "correct" batch.
-    /// It's provided as input.
+    /// The value of a row of a batch, the table formatter finds the batch of a row
     getValue(batch: number, row: number): (string | null);
 }
 
@@ -228,7 +202,7 @@ function readRawInt64(column: arrow.Vector, row: number): bigint | null {
     return null;
 }
 
-/// A formatter of the values of a column
+/// A formatter of the values of a column, it gets no nulls
 type ValueFormatter = (o: unknown) => null | string;
 
 /// The formatter of a column of one Arrow type, the visitor of Arrow reads the values of that type from its vectors
@@ -254,7 +228,7 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
         case arrow.Type.Float32:
         case arrow.Type.Float64: {
             const fmt = Intl.NumberFormat('en-US');
-            formatter = ofValues((v: number) => (v == null ? null : fmt.format(v)));
+            formatter = ofValues((v: number) => fmt.format(v));
             break;
         }
         case arrow.Type.Decimal: {
@@ -270,7 +244,7 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
             formatter = ofValues((v: string) => v || null);
             break;
         case arrow.Type.Bool: {
-            formatter = ofValues((v: boolean) => (v == null ? null : v ? 'true' : 'false'));
+            formatter = ofValues((v: boolean) => v ? 'true' : 'false');
             break;
         }
         case arrow.Type.Null: {
@@ -280,7 +254,7 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
         case arrow.Type.Binary:
         case arrow.Type.LargeBinary:
         case arrow.Type.FixedSizeBinary: {
-            formatter = ofValues((v: Uint8Array) => (v == null ? null : formatBinary(v)));
+            formatter = ofValues((v: Uint8Array) => formatBinary(v));
             break;
         }
         case arrow.Type.Time:
@@ -289,7 +263,7 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
         case arrow.Type.TimeMicrosecond:
         case arrow.Type.TimeNanosecond: {
             const timeType = field.type as arrow.Time;
-            formatter = ofValues((v: number | bigint) => (v == null ? null : formatTime(v, timeType.unit)));
+            formatter = ofValues((v: number | bigint) => formatTime(v, timeType.unit));
             break;
         }
         case arrow.Type.Timestamp:
@@ -305,7 +279,7 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
             // Without a zone in its type, a timestamp is its wall clock as if that were UTC.
             const timeZone = (field.type as arrow.Timestamp).timezone ? undefined : 'UTC';
             const fmt = Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'medium', timeZone });
-            formatter = ofValues((v: number | bigint) => (v == null ? null : formatEpochMilliseconds(fmt, v)));
+            formatter = ofValues((v: number | bigint) => formatEpochMilliseconds(fmt, v));
             break;
         }
         case arrow.Type.DateMillisecond:
@@ -319,7 +293,7 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
                 year: 'numeric',
                 timeZone: 'UTC',
             });
-            formatter = ofValues((v: number | bigint) => (v == null ? null : formatEpochMilliseconds(fmt, v)));
+            formatter = ofValues((v: number | bigint) => formatEpochMilliseconds(fmt, v));
             break;
         }
         case arrow.Type.Duration:
@@ -328,10 +302,7 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
         case arrow.Type.DurationMicrosecond:
         case arrow.Type.DurationNanosecond: {
             const durationType = field.type as arrow.Duration;
-            formatter = ofValues((v: bigint) => {
-                if (v == null) return null;
-                return formatDuration(v, durationType.unit);
-            });
+            formatter = ofValues((v: bigint) => formatDuration(v, durationType.unit));
             break;
         }
         case arrow.Type.List:
@@ -374,7 +345,6 @@ export function makeArrowValueFormatter(field: arrow.Field, logger?: LoggerLike)
         case arrow.Type.DenseUnion:
         case arrow.Type.SparseUnion: {
             formatter = (v: unknown) => {
-                if (v == null) return null;
                 if (typeof v === 'string') return v;
                 if (typeof v === 'number' || typeof v === 'bigint') return String(v);
                 return JSON.stringify(v);
@@ -399,8 +369,8 @@ export class ArrowTextColumnFormatter implements ArrowColumnFormatter {
     readonly logger: LoggerLike;
     readonly columnId: number;
     readonly batches: arrow.RecordBatch[];
-    readonly batchValues: ((string | null)[] | null)[];
-    readonly loadedBatchValueCount: Uint32Array;
+    /// The texts of the rows that were read, per batch
+    readonly batchValues: (string | null)[][];
     formatter: ValueFormatter;
 
     public constructor(
@@ -412,8 +382,7 @@ export class ArrowTextColumnFormatter implements ArrowColumnFormatter {
         this.logger = logger;
         this.columnId = columnId;
         this.batches = batches;
-        this.batchValues = Array.from({ length: batches.length }, () => null);
-        this.loadedBatchValueCount = new Uint32Array(batches.length);
+        this.batchValues = batches.map(() => []);
 
         // Setup the formatter (shared with single-value callers via makeArrowValueFormatter).
         const valueFormatter = makeArrowValueFormatter(schema.fields[columnId], logger);
@@ -421,15 +390,7 @@ export class ArrowTextColumnFormatter implements ArrowColumnFormatter {
     }
 
     public getValue(batch: number, row: number): string | null {
-        const loaded = this.batchValues[batch];
-        if (loaded != null && this.loadedBatchValueCount[batch] === this.batches[batch].numRows) {
-            return loaded[row];
-        }
-
-        const values = loaded ?? new Array<string | null>(this.batches[batch].numRows);
-        if (loaded == null) {
-            this.batchValues[batch] = values;
-        }
+        const values = this.batchValues[batch];
         if (row in values) {
             return values[row];
         }
@@ -444,7 +405,6 @@ export class ArrowTextColumnFormatter implements ArrowColumnFormatter {
         }
         const text = raw == null ? null : (this.formatter(raw) || '');
         values[row] = text;
-        this.loadedBatchValueCount[batch]++;
         return text;
     }
 }
@@ -454,8 +414,6 @@ export class ArrowTableFormatter {
     columns: ArrowColumnFormatter[];
     /// Stores the offsets of a batch
     batchOffsets: Uint32Array;
-    /// Matches rows to batches
-    rowIndex: Uint32Array;
 
     public constructor(schema: arrow.Schema, batches: arrow.RecordBatch[], logger: LoggerLike) {
         // Resolve the starting offset for all batches
@@ -465,15 +423,6 @@ export class ArrowTableFormatter {
             batchOffsets[i] = numRows;
             numRows += batches[i].numRows;
         }
-        // Write for each row in which batch they are stored.
-        // This is not cheap but gives us very fast access later.
-        const rowIndex = new Uint32Array(numRows);
-        let rowIndexWriter = 0;
-        for (let i = 0; i < batches.length; ++i) {
-            for (let j = 0; j < batches[i].numRows; ++j) {
-                rowIndex[rowIndexWriter++] = i;
-            }
-        }
         const columns: ArrowColumnFormatter[] = [];
         for (let i = 0; i < schema.fields.length; ++i) {
             const renderer = new ArrowTextColumnFormatter(logger, i, schema, batches);
@@ -481,11 +430,12 @@ export class ArrowTableFormatter {
         }
         this.columns = columns;
         this.batchOffsets = batchOffsets;
-        this.rowIndex = rowIndex;
     }
 
     public getValue(row: number, column: number): (string | null) {
-        const batch = this.rowIndex[row];
+        // The last batch that starts at or before the row, empty batches before it start there as well
+        let batch = 0;
+        while (this.batchOffsets[batch + 1] <= row) ++batch;
         const indexInBatch = row - this.batchOffsets[batch];
         return this.columns[column].getValue(batch, indexInBatch);
     }
