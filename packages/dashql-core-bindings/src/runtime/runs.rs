@@ -326,6 +326,15 @@ impl Runs {
         Some(WorkbookScope { workbook, connections, preview, empty })
     }
 
+    /// Why a preview of a published workbook doesn't run, none for another workbook. It runs nothing until it is imported.
+    fn preview_refusal(&self, workbook_id: &str, scope: &WorkbookScope) -> Option<&'static str> {
+        if !scope.preview {
+            return None;
+        }
+        self.log(LogLevel::Warn, "A preview of a published workbook does not run", &[("workbookId", workbook_id)]);
+        Some("the workbook is a preview of a published workbook")
+    }
+
     /// Why a run of a workbook can't start now, none if it can
     fn blocker(&self, workbook_id: &str, connections: &[String], prepares: bool) -> Option<String> {
         // The compute database reads the stored results, a run before its setup would fail or skip them
@@ -424,6 +433,9 @@ impl Runs {
         let Some(scope) = self.scope(workbook_id) else {
             return refused(&format!("no workbook registered with id {workbook_id}"));
         };
+        if let Some(reason) = self.preview_refusal(workbook_id, &scope) {
+            return refused(reason);
+        }
         let prepares = listener.as_ref().and_then(|listener| member_function(listener, "prepareConnection")).is_some();
         // The app runs nothing in a workbook without scripts, the command line tool reports an empty run
         if scope.empty && !prepares {
@@ -471,7 +483,7 @@ impl Runs {
             return refused(&reason);
         }
         // A connection that comes online during the run doesn't join it. A run that prepares its connections runs on all.
-        let online = if prepares { Vec::new() } else { self.online(&scope.connections, scope.preview) };
+        let online = if prepares { Vec::new() } else { self.online(&scope.connections, false) };
         let can_run = (!prepares).then(|| online.clone());
         let offline: Vec<String> = scope.connections.iter().filter(|id| !online.contains(id)).cloned().collect();
         let results = self.platform.has_results().to_string();
@@ -563,10 +575,8 @@ impl Runs {
         if self.read(workbook_id, |entry| entry.is_some_and(|entry| entry.held.is_some())) {
             return refused("a run holds the workbook");
         }
-        // A preview of a published workbook runs nothing until it is imported
-        if scope.preview {
-            self.log(LogLevel::Warn, "A preview of a published workbook does not run", &[("workbookId", workbook_id)]);
-            return refused("the workbook is a preview of a published workbook");
+        if let Some(reason) = self.preview_refusal(workbook_id, &scope) {
+            return refused(reason);
         }
         let script = scope.workbook.try_borrow().ok().and_then(|workbook| {
             let index = workbook.scripts().iter().position(|script| script.key() == script_key)?;

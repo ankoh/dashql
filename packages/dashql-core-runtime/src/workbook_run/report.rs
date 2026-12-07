@@ -82,8 +82,8 @@ pub enum ReportedRunEnd {
 /// How a run ended, as its report has it
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunEnd {
-    /// The run never started, e.g. another run holds the workbook
-    pub refused: bool,
+    /// Why the run never started, e.g. another run holds the workbook, none for a run that started
+    pub refused: Option<String>,
     /// The message of the failure of the run, none for a run that succeeded or was cancelled
     pub failure: Option<String>,
     /// Was the run stopped from outside?
@@ -121,13 +121,8 @@ pub fn finish_run_report(
     }
     let outcome_of = |script: &str| scripts.iter().find(|(name, _)| *name == script).map(|(_, outcome)| *outcome);
     let script_failed = scripts.iter().any(|(_, outcome)| *outcome == ReportedScriptOutcome::Failed);
-    let run_error = if end.interrupted || script_failed {
-        None
-    } else if end.refused {
-        Some("the workbook is running elsewhere".to_string())
-    } else {
-        end.failure.clone()
-    };
+    let run_error =
+        if end.interrupted || script_failed { None } else { end.refused.clone().or_else(|| end.failure.clone()) };
     let reason = if end.interrupted {
         "interrupted"
     } else if script_failed {
@@ -234,8 +229,12 @@ mod tests {
         let plan = finish_run_report(&selected, &[], &RunEnd { failure: Some("no plan".into()), ..RunEnd::default() });
         assert_eq!(plan.run_error.as_deref(), Some("no plan"));
         assert_eq!(plan.not_run[0].1, "the run failed");
-        let refused = finish_run_report(&selected, &[], &RunEnd { refused: true, ..RunEnd::default() });
-        assert_eq!(refused.run_error.as_deref(), Some("the workbook is running elsewhere"));
+        let refused = finish_run_report(
+            &selected,
+            &[],
+            &RunEnd { refused: Some("a run holds the workbook".into()), ..RunEnd::default() },
+        );
+        assert_eq!(refused.run_error.as_deref(), Some("a run holds the workbook"));
 
         // A stopped run is interrupted, whatever its scripts did
         let stopped = finish_run_report(

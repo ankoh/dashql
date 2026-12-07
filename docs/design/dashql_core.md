@@ -344,7 +344,8 @@ loader. See [catalog_updates.md](catalog_updates.md) and [catalog_batching.md](c
   of a change of inputs, still needs all of its plan.
 - One run holds a workbook. A run of the whole workbook takes the connections of its scripts and starts only while they
   are idle; otherwise it resolves `refused` with the reason. A change of inputs while the workbook is busy stops the run
-  and waits in the `run` slice, it is dropped after 5 s.
+  and waits in the `run` slice, it is dropped after 5 s. A read-only workbook, a preview of a published one, refuses
+  every run.
 - The run borrows the workbook only between its awaits; a script, an order or a session that changed during a statement
   fails the run at the next one.
 - A workbook that is deleted or replaced (a restore or an import under the same id) takes its `run` slice with it: the

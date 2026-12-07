@@ -351,18 +351,19 @@ describe('the runs of workbooks of the runtime', () => {
         expect(current.state).toMatchObject({ phase: 'succeeded', totalScripts: 1, completedScripts: 0, skippedScripts: 1, totalStatements: 0 });
     });
 
-    it('runs a preview of a published workbook on the embedded Hyper only, its other connections are skipped', async () => {
-        const [embedded, remote] = fixtures;
-        for (const f of fixtures) f.database.preview = true;
-        // The second connection is a Hyper server, it is online but a preview doesn't run on it
-        remote.database.protocol = 'V3_GRPC';
+    it('runs nothing in a preview of a published workbook', async () => {
+        const f = fixtures[0];
+        f.database.preview = true;
         await openWorkbook();
-        void current.start();
-        await vi.waitFor(() => expect(embedded.stream.read).toHaveBeenCalledTimes(1));
-        await openWorkbook('second');
-        await current.start();
-        expect(remote.executeQuery).not.toHaveBeenCalled();
-        expect(current.state).toMatchObject({ phase: 'succeeded', totalScripts: 1, completedScripts: 0, skippedScripts: 1, totalStatements: 0 });
+        const refused = 'the workbook is a preview of a published workbook';
+        expect((await current.start()).outcome.refused).toBe(refused);
+        // A change of inputs doesn't wait for the workbook either
+        expect((await current.start({ inputs: ['min'] })).outcome.refused).toBe(refused);
+        const scriptKey = runtime!.store.get('workbook', f.workbookId)!.scriptKeys[0];
+        expect((await runtime!.runScript(f.workbookId, scriptKey)).outcome.refused).toBe(refused);
+        expect(f.executeQuery).not.toHaveBeenCalled();
+        expect(current.state).toBeNull();
+        expect(runtime!.store.get('run', f.workbookId)?.pendingInputs ?? []).toEqual([]);
     });
 
     it('runs a change of inputs while the connection is not connected', async () => {

@@ -402,8 +402,10 @@ pub struct RunReportInput {
     pub outcomes: Vec<ReportedScript>,
     /// Was the run stopped from outside?
     pub interrupted: bool,
-    /// Did the run never start, e.g. because another run holds the workbook?
-    pub refused: bool,
+    /// Why the run never started, e.g. another run holds the workbook, null for a run that started
+    #[serde(default)]
+    #[tsify(optional)]
+    pub refused: Option<String>,
     /// The message of the failure of the run, null for a run that succeeded or was cancelled
     #[serde(default)]
     #[tsify(optional)]

@@ -174,7 +174,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
         selected,
         outcomes,
         interrupted,
-        refused: run == null || run.outcome.refused != null,
+        refused: run?.outcome.refused ?? undefined,
         failure: failure != null && failure.kind !== 'cancelled' ? failure.message : undefined,
     });
     if (end.runError != null) emit({ type: 'run_failed', error: end.runError });
