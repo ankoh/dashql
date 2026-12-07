@@ -14,27 +14,6 @@ A cloud may hold very many workbooks. Nothing in the app reads all of them: the 
 workbooks, the overview of a cloud reads one folder a page at a time and the search runs in the cloud, and the counts of
 a cloud come from a single statement.
 
-## Status
-
-| Part | State |
-|------|-------|
-| Clouds: connections of their own in the clouds of the app manifest, apart from the connections of the workbooks | done |
-| The store: publish, update, read any version, delete, cleanup (`cloud/cloud_store.ts`) | done, tested against the embedded Hyper; the cloud setup runs the cleanup on request |
-| Nested folders, paged listings, search, counts (`cloud/cloud_folders.ts`, `cloud/cloud_store.ts`) | done, tested against the embedded Hyper |
-| Migrations of the tables, with a lock for the installer that runs them (`cloud/cloud_store_schema.ts`) | done, tested against the embedded Hyper |
-| The installer: finds what is missing, installs and updates the tables (`cloud/cloud_installer.tsx`) | done, tested against the embedded Hyper |
-| Reaching the `dashql` database on a Hyper server and on Database.com | open, see Open below |
-| The local cloud: a connection of the embedded Hyper that attaches `clouds/local.hyper` as `dashql`, across reloads | done, tested against the embedded Hyper |
-| The cloud setup before the workbench, on a cloud link or on request: choose or add a cloud, log in, install (`cloud/cloud_setup_page.tsx`) | done, tested against the embedded Hyper |
-| Clouds in the sidebar, the overview of a cloud in place of the feed (`cloud/cloud_sidebar.tsx`, `cloud/cloud_overview_page.tsx`) | done, tested against the embedded Hyper |
-| Read-only previews, import with the link, publish over or as new, to a chosen cloud (`cloud/cloud_workbooks.ts`) | done |
-| A search of the workbooks with SQL in the overview | planned |
-| Publishing into a cloud folder | done |
-| The login as `published_by` | planned |
-| Restoring deleted workbooks and folders in the overview | planned |
-| Cloud links: the paths of published workbooks and previews, Share as URL of a preview, the setup of the cloud of a link, the id of the store (`cloud/cloud_preview_route.tsx`, `cloud/cloud_share_overlay.tsx`, `app/loading/cloud_setup_gate.tsx`, `cloud_link.rs` of the storage crate) | done, tested against the embedded Hyper |
-| The local cloud keeps its changes across reloads, with a redo log of Hyper | done, tested against the embedded Hyper |
-
 ## The Clouds
 
 A cloud is a connection of its own, apart from the connections of the workbooks. The app manifest keeps the clouds in
@@ -148,7 +127,7 @@ table of the workbook tables with the columns of the store after its columns, a 
 | `created_at` | `timestamptz` | |
 | `ready_at` | `timestamptz` | when the version turned ready, null before |
 | `updated_at` | `timestamptz` | when the state last changed |
-| `published_by` | `text` | the login of the cloud connection that published, null if unknown |
+| `published_by` | `text` | who published, null: the app doesn't pass the login of the cloud yet (Open below) |
 | `app_version` | `text` | the version of DashQL that published, null if unknown |
 | `default_view` | `text` | a column of the workbook tables, the view that the workbook opens in, null for the feed |
 
@@ -228,11 +207,11 @@ count.
   follows in its compact form (`CloudConnectionInstaller`).
 - **Browsing.** Once the tables can be read, a search field and New Folder sit above the path of the folder that is
   shown, from the cloud down, and its folders and workbooks. A folder shows how many folders and workbooks it holds and
-  opens on a click, a segment of the path goes back up. A workbook shows its latest version, who published it and
-  when, a click opens it read-only and its caret lists its versions. The menu of a folder renames it, moves it to the
-  folder above and deletes it, the menu of a workbook opens it, imports it, moves it to the folder above and deletes it
-  from the cloud. A folder or a workbook dragged onto a folder or a segment of the path moves there
-  (`moveCloudFolder`, `moveCloudWorkbook`). A folder that the overview creates is named right away.
+  opens on a click, a segment of the path goes back up. A workbook shows its latest version and when it was published, a
+  click opens it read-only and its caret lists its versions. The menu of a folder renames it, moves it to the folder
+  above and deletes it, the menu of a workbook opens it, imports it, moves it to the folder above and deletes it from
+  the cloud. A folder or a workbook dragged onto a folder or a segment of the path moves there (`moveCloudFolder`,
+  `moveCloudWorkbook`). A folder that the overview creates is named right away.
 - **Pages.** The overview reads a folder a page of 100 entries at a time (`listCloudEntries`), the next page when the
   end of the list comes into view or on Load More. After every look at the cloud, e.g. after a change, the listing is
   read again with as many entries as it showed, at most 1000.
@@ -248,14 +227,15 @@ count.
   file. A `.dashql` file, a link and a publish never carry it (`shared_workbook_tables`), whoever reads the workbook
   links it again.
 - **Previews.** A click on a published workbook opens its latest version, a click on a version that version
-  (`useCloudWorkbooks().open`). A preview is a local workbook like any other, under a fresh id with `preview` in its
-  link, loaded in a step of its own: the version is downloaded and imported like a `.dashql` file, its query results go
-  into the results of the preview workbook. A card in place of the feed shows the steps like the card of an imported
-  file: download, connections, scripts, attachments, results, open. A step that the version has nothing for is skipped,
-  a failed step stays on the card until it is closed (`CloudWorkbookLoadingCard`, `cloud_workbook_loading.ts`). A
-  preview is listed below its cloud and not in Local, its menu imports or closes it, the greeter takes the place of a
-  closed preview. One preview at a time: opening another discards the others, and a preview that was shown is discarded
-  once another workbook is shown (`CloudPreviewCleanup`). Opening a version that is shown already shows it again.
+  (`useCloudWorkbooks().open`, `cloud/cloud_workbooks.ts`). A preview is a local workbook like any other, under a fresh
+  id with `preview` in its link, loaded in a step of its own: the version is downloaded and imported like a `.dashql`
+  file, its query results go into the results of the preview workbook. A card in place of the feed shows the steps like
+  the card of an imported file: download, connections, scripts, attachments, results, open. A step that the version has
+  nothing for is skipped, a failed step stays on the card until it is closed (`CloudWorkbookLoadingCard`,
+  `cloud_workbook_loading.ts`). A preview is listed below its cloud and not in Local, its menu imports or closes it, the
+  greeter takes the place of a closed preview. One preview at a time: opening another discards the others, and a preview
+  that was shown is discarded once another workbook is shown (`CloudPreviewCleanup`). Opening a version that is shown
+  already shows it again.
 - **The connections of a preview.** A preview keeps the connections of the version, they need not exist in the app.
   The import asks nothing (`connections: 'preview'`): the embedded Hyper is the one of the app, a connection that the
   app has with the same params is used, one that may consolidate with an existing one uses the first candidate, and
@@ -269,17 +249,17 @@ count.
   results, serve them to a run if their keys match, or are skipped, like the scripts of a connection that is not
   connected. The results go with the preview when it is discarded.
 - **Read-only.** A preview changes nothing until it is imported. The feed page provides `WorkbookReadOnlyContext`: the
-  cards keep their style and show a lock where the run button is, no connection and no actions, the editors are
-  read-only, the inputs show their values in disabled controls and open no presets or overlays, and there is no
-  composer, no adding of scripts or attachments and no agent. The switch of the bar offers every view, each read-only:
-  the dashboard has no drag, resize, Arrange, renderers, chart builder or menu on its cards, and their editor shows the
-  script; the dataflow creates, deletes, resizes and runs nothing and saves no layout, a drag moves a box while the
-  canvas is open; the console adds no tab and runs no script by itself. Ctrl+E runs nothing in any view. A preview
-  opens in the default view of its workbook, the bookmark of the switch shows it disabled. A single script doesn't run
-  (`runScript`), and the workbook refuses what changes the scripts, the names, the inputs or the connections of the
-  scripts (`Workbook::is_read_only` of the core runtime, a preview is a read-only origin). The bar has Import in place
-  of Execute All, says Read-only preview next to it and offers Share as URL with the link to the published workbook
-  (Cloud Links below) and a menu with Export .dashql and Close Preview.
+  cards keep their style and show a lock where the run button is, no connection and no actions, their results offer no
+  run, no refresh and no action menu, the editors are read-only, the inputs show their values in disabled controls and
+  open no presets or overlays, and there is no composer, no adding of scripts or attachments and no agent. The switch of
+  the bar offers every view, each read-only: the dashboard has no drag, resize, Arrange, renderers, chart builder or
+  menu on its cards, and their editor shows the script; the dataflow creates, deletes, resizes and runs nothing and
+  saves no layout, a drag moves a box while the canvas is open; the console adds no tab and runs no script by itself.
+  Ctrl+E runs nothing in any view. A preview opens in the default view of its workbook, the bookmark of the switch shows
+  it disabled. A single script doesn't run (`runScript`), and the workbook refuses what changes the scripts, the names,
+  the inputs or the connections of the scripts (`Workbook::is_read_only` of the core runtime, a preview is a read-only
+  origin). The bar has Import in place of Execute All, says Read-only preview next to it and offers Share as URL with
+  the link to the published workbook (Cloud Links below) and a menu with Export .dashql and Close Preview.
 - **Importing.** Import in the bar promotes a preview: it drops `preview` (`setCloudLink`), the workbook
   stays where it is with its results and is listed in Local from then on. A preview whose connections used an existing
   one that a regular import asks about, or a preview that outlived the page, is imported again instead, now with the
@@ -329,9 +309,9 @@ few that can each run again.
   a workbook under the same id may write two rows, the one created first counts, by `created_at` and then the folder
   id, and a deleted row hides the workbook. A listing shows the workbook once.
 - **Deleting and restoring.** Deleting a workbook sets `deleted_at`. The workbook and its versions are hidden from then
-  on, and a publish to it is refused. Restoring clears `deleted_at`. A cleanup removes workbooks that were deleted more
-  than 30 days ago (`purgeAfterSeconds`), with all their versions, their rows last. A publish that races a delete adds a
-  version that stays hidden.
+  on, and a publish to it is refused. Nothing restores it yet (Open below). A cleanup removes workbooks that were
+  deleted more than 30 days ago (`purgeAfterSeconds`), with all their versions, their rows last. A publish that races a
+  delete adds a version that stays hidden.
 - **Folders nest.** A folder names its parent, null at the top (`cloud/cloud_folders.ts`). Creating a folder refuses a
   parent that is missing or deleted. Moving a folder refuses a target that is missing or deleted, the folder itself and
   its descendants: it walks up from the target, a query per level, at most 64 levels (`CLOUD_FOLDER_DEPTH`), and stops
@@ -369,15 +349,13 @@ few that can each run again.
 ### Evolving the Tables
 
 Clients of different versions share the tables, an app that wasn't reloaded keeps the version it started with. The
-tables evolve by migrations (`CLOUD_MIGRATIONS`), a list that only grows, and the first one creates the tables. A
-migration declares the tables it creates and the columns it adds, so the columns of the tables follow from the number of
-migrations that ran (`cloudColumnsAfter`).
+tables evolve by migrations (`CLOUD_MIGRATIONS` of `cloud/cloud_store_schema.ts`), a list that only grows, and the first
+one creates the tables. A migration declares the tables it creates and the columns it adds, so the columns of the tables
+follow from the number of migrations that ran (`cloudColumnsAfter`).
 
-There is one migration, it creates the tables with all their columns. Database.com doesn't support `ALTER TABLE` yet: the
-installer of earlier dev builds of v0.0.20 stopped there at version 1 of 5, at the first column that it added. No release
-has tables in the schema `public`, so the five migrations became one. A store of such a dev build has no `store_id` in
-`cloud_store` if it stopped, it counts as not installed and the installer fails until its tables are dropped. A migration
-that adds a column waits for `ALTER TABLE` in Database.com, one that adds a table works there.
+There is one migration, it creates the tables with all their columns, because Database.com doesn't support `ALTER TABLE`
+yet. A migration that adds a column waits for it, one that adds a table works there. A `cloud_store` without a
+`store_id`, of a dev build, counts as not installed, and the installer fails until its tables are dropped.
 
 The `cloud_store` table has one row:
 
@@ -514,7 +492,7 @@ found in the tables (`inspectCloudStore`, with `SELECT`s only), one of five stat
 
 | State | What the installer shows |
 |-------|--------------------------|
-| `unreachable` | The connection reaches no database `dashql`, a probe of `"dashql"."pg_catalog"."pg_namespace"` fails. It asks to attach one. |
+| `unreachable` | The connection doesn't reach the database of the cloud (The database, above), a probe of its `pg_catalog.pg_namespace` fails. It names the database that isn't attached. |
 | `missing` | No store row, or one whose first migration never ran. Install DashQL, with the steps it runs. |
 | `outdated` | The tables miss migrations that this DashQL knows. Update DashQL, with the migrations it runs. |
 | `current` | Nothing to do, also when a newer DashQL ran more migrations than this one knows. |
@@ -546,6 +524,9 @@ found in the tables (`inspectCloudStore`, with `SELECT`s only), one of five stat
   the publish, would make a page cost what it shows.
 - **A search with SQL.** The search field of the overview will take a query over the tables of DashQL, another kind of
   `CloudSearch`, and list the workbooks that it finds in the same pages.
+- **Who published.** The app doesn't pass the login of the cloud to the store, `published_by` and `created_by` are null.
+  The overview shows who published a version once it is set.
+- **Restoring.** Nothing restores a deleted workbook or folder before a cleanup removes it, it would clear `deleted_at`.
 - **A cleanup by schedule.** The cleanup runs when a user asks for it in the cloud setup. A cloud that nobody sets up
   keeps its deleted workbooks hidden in the tables; a scheduled job of the cloud could run it instead.
 - **Atomic statements.** The store relies on a single-row `UPDATE` being atomic, its condition checked against the
