@@ -1,4 +1,4 @@
-//! The compiler snapshot encoder: the SQL text that each statement of a run hands to its connection.
+//! The compiler snapshots: the SQL text that each statement of a run hands to its connection.
 //!
 //! A case is a workbook of the runtime with its connections (dialect, kind, capabilities and catalog) and its scripts.
 //! The values of `inputs` are applied like the controls of the app apply them: the literal of the value
@@ -7,6 +7,7 @@
 //! workbook. The run is `workbook_run::start_run` on a host that records every statement request and ends it at once
 //! with a result, so the snapshot holds the text that a connection receives, in the order the run hands it over.
 
+use super::analyzer::capabilities_of;
 use super::planner::{self, load_catalog, FixtureConnection, FixtureScript, PLANNER_MOUNT_PREFIX};
 use super::Map;
 use crate::executor::Executor;
@@ -31,30 +32,30 @@ use std::rc::Rc;
 use yaml_rust2::Yaml;
 
 /// The value that a control sets for an input
-pub struct FixtureInput {
-    pub name: String,
-    pub value: String,
+struct FixtureInput {
+    name: String,
+    value: String,
 }
 
 /// A case: connections and scripts like those of the planner snapshots, and the values of inputs
-pub struct Fixture {
+struct Fixture {
     /// The connections, one LOCAL Hyper connection `hyper` with the top-level `catalog` and `capabilities` if absent
-    pub connections: Vec<FixtureConnection>,
-    pub scripts: Vec<FixtureScript>,
+    connections: Vec<FixtureConnection>,
+    scripts: Vec<FixtureScript>,
     /// The values of the inputs, a run of their change. A run of the workbook if empty.
-    pub inputs: Vec<FixtureInput>,
+    inputs: Vec<FixtureInput>,
 }
 
 impl Fixture {
     /// Read a case of a snapshot file
-    pub fn from_yaml(case: &Yaml) -> Self {
+    fn from_yaml(case: &Yaml) -> Self {
         let text = |node: &Yaml| node.as_str().unwrap_or("").to_string();
         let planner::Fixture { catalog, mut connections, scripts, .. } = planner::Fixture::from_yaml(case);
         if connections.is_empty() {
             connections.push(FixtureConnection {
                 name: "hyper".into(),
                 local: true,
-                capabilities: crate::capabilities_of(case).unwrap_or_default(),
+                capabilities: capabilities_of(case),
                 catalog,
                 ..Default::default()
             });
@@ -257,8 +258,9 @@ fn sql_node(text: &str) -> Node {
     }
 }
 
-/// Run a case and encode what the connections received
-pub fn encode_compiler_fixture(fixture: &Fixture) -> Result<Node, String> {
+/// Run a case, its connections record what they receive
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let fixture = Fixture::from_yaml(&case.to_yaml());
     let mut connections = Vec::new();
     for c in &fixture.connections {
         connections.push(connection(c)?);
@@ -371,10 +373,6 @@ pub fn encode_compiler_fixture(fixture: &Fixture) -> Result<Node, String> {
     if !diagnostics.is_empty() {
         out.insert("diagnostics", Node::seq(diagnostics));
     }
-    Ok(out.into_node())
-}
-
-/// Run a case of a snapshot file and encode the result
-pub fn encode_fixture(case: &Yaml) -> Result<Yaml, String> {
-    encode_compiler_fixture(&Fixture::from_yaml(case)).map(|node| node.to_yaml())
+    case.set("expected", out.into_node());
+    Ok(())
 }

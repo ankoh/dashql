@@ -1,16 +1,21 @@
-//! The analyzer snapshot encoder.
+//! The analyzer snapshots.
 
 use super::visualize::{encode_dashboard_spec, encode_kpi_spec};
 use super::{encode_location_text, object_id_text, Map};
 use crate::ryml::Node;
+use crate::trim_input;
 use dashql_buffers::algebra::LiteralType;
 use dashql_buffers::parser::{Node as AstNode, SymbolSpan};
 use dashql_core::analyzer::*;
-use dashql_core::catalog::{Catalog, ColumnLoc, QualifiedCatalogObjectId, TableDeclaration};
+use dashql_core::capabilities::Capabilities;
+use dashql_core::catalog::{Catalog, CatalogLayer, ColumnLoc, QualifiedCatalogObjectId, TableDeclaration};
 use dashql_core::touched_relations::touched_relations_of_statement;
 use dashql_core::visualize::pack_kpi_spec;
 use dashql_parser::parser::context::resolve_text_span;
+use dashql_parser::parser::parse;
+use dashql_parser::scanner::scan;
 use dashql_parser::span::TextSpan;
+use std::sync::Arc;
 use yaml_rust2::Yaml;
 
 /// Encodes an analyzed script into a snapshot node
@@ -666,61 +671,49 @@ fn encode_visualization(e: &Encoder, spec: &VisualizationSpec) -> Node {
     m.into_node()
 }
 
-/// The keys the analyzer snapshot test compares
-pub const COMPARED_KEYS: [&str; 17] = [
-    "errors",
-    "transactions",
-    "tables",
-    "touched-relations",
-    "table-refs",
-    "inserts",
-    "expressions",
-    "constants",
-    "parameters",
-    "param-values",
-    "visualizations",
-    "board",
-    "caption",
-    "flow",
-    "manual",
-    "name-scopes",
-    "inferred-tables",
-];
-
-/// Analyze the scripts of an analyzer snapshot case: the catalog script is analyzed and loaded into the connection layer, then the main script is analyzed.
-/// Returns the encoded catalog script (if any), the encoded main script and the analyzed main script.
-pub fn analyze_case(
-    capabilities: Option<dashql_core::capabilities::Capabilities>,
-    catalog_input: Option<&str>,
-    functions_complete: bool,
-    main_input: &str,
-) -> Result<(Option<Yaml>, Yaml, AnalyzedScript), String> {
-    use dashql_core::catalog::Catalog;
-    use dashql_parser::parser::parse;
-    use dashql_parser::scanner::scan;
-    use std::sync::Arc;
-
-    let mut catalog = Catalog::new();
-    if let Some(capabilities) = capabilities {
-        catalog.set_capabilities(capabilities);
-    }
-    let analyze_text = |catalog: &Catalog, text: &str| -> Result<AnalyzedScript, String> {
-        let entry_id = catalog.allocate_entry_id();
-        let parsed = Arc::new(parse(Arc::new(scan(text, 0, entry_id))));
-        dashql_core::analyzer::analyze(parsed, catalog).map_err(|e| e.message)
-    };
-    let mut catalog_yaml = None;
-    if let Some(input) = catalog_input {
-        let analyzed = analyze_text(&catalog, input)?;
-        catalog_yaml = Some(encode_catalog_script(&analyzed).to_yaml());
-        crate::publish_catalog_script(&mut catalog, analyzed, functions_complete)?;
-    }
-    let analyzed = analyze_text(&catalog, main_input)?;
-    let main_yaml = encode_script(&analyzed, Some(&catalog)).to_yaml();
-    Ok((catalog_yaml, main_yaml, analyzed))
+/// The capabilities of a case or of a connection, `capabilities: [vis, board]` offers only those, all without the key
+pub fn capabilities_of(node: &Yaml) -> Capabilities {
+    let Some(names) = node["capabilities"].as_vec() else { return Capabilities::ALL };
+    let names = names.iter().map(|n| n.as_str().expect("a capability is a name"));
+    Capabilities::only(names).unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// Compare the keys that the analyzer snapshot test compares
-pub fn compare_script(expected: &Yaml, actual: &Yaml) -> Result<(), String> {
-    crate::compare_keys(&COMPARED_KEYS, expected, actual)
+/// Analyze a script against a catalog
+pub fn analyze_script(catalog: &Catalog, input: &str) -> Result<AnalyzedScript, String> {
+    let entry_id = catalog.allocate_entry_id();
+    let parsed = Arc::new(parse(Arc::new(scan(input, 0, entry_id))));
+    analyze(parsed, catalog).map_err(|e| e.message)
+}
+
+/// Analyze the script `catalog.script` of a case, add the analysis to it and return the catalog with its declarations
+/// in the connection layer: as the script, or with `catalog.functions_complete: true` as a descriptor that declares
+/// all functions of the engine (`CatalogDescriptor.functions_complete`), like the functions that the catalog loader
+/// reads from a Hyper
+pub fn complete_catalog(case: &mut Node) -> Result<Catalog, String> {
+    let mut catalog = Catalog::new();
+    catalog.set_capabilities(capabilities_of(&case.to_yaml()));
+    let Some(node) = case.get_mut("catalog") else { return Ok(catalog) };
+    let functions_complete = node.text("functions_complete") == "true";
+    let Some(script) = node.get_mut("script") else { return Ok(catalog) };
+    let analyzed = analyze_script(&catalog, &trim_input(script.text("input")))?;
+    script.extend(encode_catalog_script(&analyzed));
+    if functions_complete {
+        let mut declarations = (*analyzed.entry).clone();
+        declarations.functions_complete = true;
+        let descriptor = dashql_core::pack::pack_catalog_descriptor(&declarations).map_err(|e| e.message)?;
+        let entry_id = catalog.allocate_entry_id();
+        catalog.replace_descriptor(entry_id, CatalogLayer::CONNECTION, &descriptor).map_err(|e| e.message)?;
+    } else {
+        catalog.load_script(Arc::new(analyzed), CatalogLayer::CONNECTION).map_err(|e| e.message)?;
+    }
+    Ok(catalog)
+}
+
+/// Analyze the script of a case against its catalog
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let catalog = complete_catalog(case)?;
+    let script = case.get_mut("script").ok_or("a case needs a script")?;
+    let analyzed = analyze_script(&catalog, &trim_input(script.text("input")))?;
+    script.extend(encode_script(&analyzed, Some(&catalog)));
+    Ok(())
 }

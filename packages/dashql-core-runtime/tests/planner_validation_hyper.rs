@@ -14,7 +14,7 @@ use dashql_core_runtime::planner::script_references::RESULT_ROW_COLUMN;
 use dashql_snapshots::encode::planner::{
     plan_fixture, Fixture, FixtureScript, PlannedFixture, PLANNER_ATTACHMENT_PREFIX, PLANNER_MOUNT_PREFIX,
 };
-use dashql_snapshots::{load_category, run, Arguments, Failed, Trial};
+use dashql_snapshots::{load_cases, run, Arguments, Failed, Trial};
 use hyper_ffi::{hyper_process, HyperConnection, HyperProcess, TemporaryDatabase};
 use std::sync::{Arc, OnceLock};
 
@@ -135,20 +135,18 @@ fn main() {
     let args = Arguments::from_args();
     let process = Arc::new(OnceLock::new());
     let mut trials = Vec::new();
-    for case in load_category("planner").expect("cannot load planner snapshots") {
-        if case.node["hyper"].as_str() == Some("skip") {
+    for (trial, case) in load_cases("planner").expect("cannot load planner snapshots") {
+        if case["hyper"].as_str() == Some("skip") {
             continue;
         }
-        let fixture = Fixture::from_yaml(&case.node);
-        let planned = plan_fixture(&fixture).unwrap_or_else(|e| panic!("cannot plan {}: {e}", case.trial_name()));
+        let fixture = Fixture::from_yaml(&case);
+        let planned = plan_fixture(&fixture).unwrap_or_else(|e| panic!("cannot plan {trial}: {e}"));
         if !planned.graph.valid || !has_references(&planned.graph) {
             continue;
         }
         let process = process.clone();
-        let name = case.trial_name().replace(['/', ' ', ':'], "_");
-        trials.push(Trial::test(case.trial_name(), move || {
-            check(&process, &name, &fixture, &planned).map_err(Failed::from)
-        }));
+        let name = trial.replace(['/', ' ', ':'], "_");
+        trials.push(Trial::test(trial, move || check(&process, &name, &fixture, &planned).map_err(Failed::from)));
     }
     println!("{} planner cases with script references", trials.len());
     let conclusion = run(&args, trials);

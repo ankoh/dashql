@@ -87,11 +87,7 @@ DASHQL_CORE_RUNTIME_SNAPSHOT_TESTS = {
     data = [data],
     edition = "2021",
     use_libtest_harness = False,
-    deps = [
-        ":dashql_core_runtime",
-        "//packages/dashql-snapshots:dashql_snapshots",
-        "//proto/fb:dashql_buffers_rs",
-    ],
+    deps = ["//packages/dashql-snapshots:dashql_snapshots"],
 ) for name, (src, data) in DASHQL_CORE_RUNTIME_SNAPSHOT_TESTS.items()]
 
 # Executes the planned SQL of the planner snapshots with script references in Hyper, through the C ABI

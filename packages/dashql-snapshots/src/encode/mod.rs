@@ -1,8 +1,5 @@
-//! Encoders that produce the `expected` YAML of the snapshot tests.
-//!
-//! The encoders build styled trees ([`Node`]) so that the snapshotter can write the snapshot files in the
-//! format of the checked-in files. The tests compare them structurally through [`Node::to_yaml`]: plain scalars go
-//! through YAML type inference, quoted scalars stay strings.
+//! The snapshot categories, a module per category. `complete` adds to a case of a template what the code produces,
+//! encoded as a styled tree ([`Node`]) in the format of the snapshot files.
 
 pub mod analyzer;
 pub mod compiler;
@@ -10,6 +7,7 @@ pub mod completion;
 pub mod dataflow;
 pub mod diff;
 pub mod edits;
+pub mod formatter;
 pub mod migration;
 pub mod parser;
 pub mod planner;

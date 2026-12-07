@@ -1,4 +1,4 @@
-//! The dataflow snapshot encoder: the statements of every script, the edges between them and the boxes of the
+//! The dataflow snapshots: the statements of every script, the edges between them and the boxes of the
 //! canvas, for sessions described like the planner snapshots.
 //!
 //! The boxes are laid out like the app lays them out on its first render: a script with a `@flow` tag is laid out
@@ -17,18 +17,6 @@ use dashql_dataflow::layout::{
     compute_dataflow_layout_with_routes, compute_dense_dataflow_layout_with_routes, dense_columns_for_width,
     DataflowEdgeRoute, DataflowLayoutBox, DataflowLayoutConfig, DataflowLayoutEdge,
 };
-use yaml_rust2::Yaml;
-
-/// Derive the dataflow of a fixture and encode it
-pub fn encode_fixture(fixture: &Yaml) -> Result<Yaml, String> {
-    let dense = fixture["dense"].as_i64().map(|w| w as f64).or_else(|| fixture["dense"].as_f64());
-    encode_dataflow_fixture(&Fixture::from_yaml(fixture), dense).map(|node| node.to_yaml())
-}
-
-/// The width of the narrow canvas of a template fixture whose boxes are laid out densely
-pub fn dense_of(fixture: &Node) -> Option<f64> {
-    fixture.get("dense").and_then(Node::val).and_then(|v| v.parse().ok())
-}
 
 /// The box of an edge source or target in the layout: the scripts, then the inputs, then the attachments, then the
 /// connections
@@ -100,9 +88,10 @@ fn box_node((x, y, w, h): (f64, f64, f64, f64)) -> Node {
     Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect())
 }
 
-/// Derive the dataflow of a fixture and encode it as a styled tree
-pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<Node, String> {
-    let mut prepared = prepare_fixture(fixture)?;
+/// Derive the dataflow of a case
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let dense = case.get("dense").and_then(Node::val).and_then(|width| width.parse().ok());
+    let mut prepared = prepare_fixture(&Fixture::from_yaml(&case.to_yaml()))?;
     let dataflow = prepared.with_request(None, derive_session_dataflow);
     // The chart of an analyzed script is the one of its visualization, the views of the app show it
     let charts: Vec<Option<u32>> = prepared
@@ -252,5 +241,6 @@ pub fn encode_dataflow_fixture(fixture: &Fixture, dense: Option<f64>) -> Result<
         out.insert("connections", Node::seq(connection_nodes));
     }
     out.insert("edges", Node::seq(edges));
-    Ok(out.into_node())
+    case.set("expected", out.into_node());
+    Ok(())
 }

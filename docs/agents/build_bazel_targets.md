@@ -315,24 +315,29 @@ bazel run //tests/snapshots/profiles/hyper/tests:update
 bazel run //tests/snapshots/profiles/progress:update
 # The Trino plans and progress, both from the recordings
 bazel run //tests/snapshots/profiles/trino/plans:update
+bazel run //tests/snapshots/profiles/trino/progress:update
 # All categories at once
 bazel run //tests/snapshots:update
 ```
 
 These targets regenerate `tests/snapshots/<category>/<name>.yaml` from the templates `<name>.tpl.yaml` next to them with the Rust core
-(`//packages/dashql-snapshots:snapshotter`, flags `--source_dir=<repository> [--filter=<category>]`).
+(`//packages/dashql-snapshots:snapshotter`, flags `--source_dir=<repository> [--filter=<directory below tests/snapshots>]`).
 
-- The snapshot tests compare YAML trees structurally, including the key order of every map; numbers
-  compare by value.
-- The encoders in `dashql_snapshots::encode` build styled trees (`dashql_snapshots::ryml::Node`) and
+- A category is defined once, in `CATEGORIES` of `packages/dashql-snapshots/src/lib.rs`: its directory, and the `complete` of
+  its module in `dashql_snapshots::encode`, which adds to a case of a template what the code produces. The snapshotter writes
+  the completed cases, the tests (`dashql_snapshots::test`) compare them with the snapshot files. A case that was
+  changed in or added to a template fails its test until `:update` ran.
+- `complete` also fails if a rule of the category is broken, e.g. a `coverage_*` case of the formatter whose output
+  doesn't parse. A file with such a case stays as it is.
+- The snapshot tests compare the YAML trees of whole cases, including the key order of every map.
+- The encoders build styled trees (`dashql_snapshots::ryml::Node`) and
   `ryml::emit_root` writes them in the format of rapidyaml 0.12.1, quirks included (flow sequences without spaces like
   `[0,2]`, `|2` for block literals with leading spaces). Regenerating unchanged snapshots gives
   byte-identical files.
 - Single-line flow maps are the exception, they put a space after the commas (`{id: 0, type: comparison}`): the analyzer
   and completion snapshots write one list item per line that way, to keep them dense.
-- Analyzer, completion, planner, dataflow, visualize, edits, migration and compiler write their templates back with the
-  results appended, so `ryml::parse` keeps the styles of the scalars and the flow containers of the templates. A folded
-  scalar (`>`) becomes a literal, and a flow container is written on a single line.
+- A snapshot file is its template with the results added, so `ryml::parse` keeps the styles of the scalars and the flow
+  containers of the templates. A folded scalar (`>`) becomes a literal, and a flow container is written on a single line.
 - The Hyper plans in `tests/snapshots/profiles/hyper/tests/*.tpl.yaml` come from a real Hyper: after changing the
   queries in `tests/snapshots/profiles/hyper/queries/` or the setup in `setup/setup.sql`, run
   `python3 scripts/update_hyper_plans.py` with the `tableauhyperapi` package installed. It writes each folder of

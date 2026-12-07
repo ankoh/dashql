@@ -1,16 +1,18 @@
-//! The visualize snapshot encoders.
+//! The visualize snapshots.
 
+use super::analyzer::{analyze_script, complete_catalog};
 use super::{plain, Map};
 use crate::ryml::Node;
+use crate::trim_input;
 use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiSpecT, MarkdownNodeType};
-use dashql_core::analyzer::{AnalyzedScript, DashboardSpec, VisRendererSpec, VisualizationSpec};
+use dashql_core::analyzer::{DashboardSpec, VisRendererSpec};
 use dashql_core::visualize::{
     compile_markdown_template, generate_vegalite_spec, pack_kpi_spec, suggest_vegalite_spec, ChartColumn,
     MarkdownDocument, MarkdownNode, VegaLiteType,
 };
 
 /// The snapshot name of a markdown node type
-pub fn markdown_node_name(node_type: MarkdownNodeType) -> &'static str {
+fn markdown_node_name(node_type: MarkdownNodeType) -> &'static str {
     match node_type {
         MarkdownNodeType::DOCUMENT => "document",
         MarkdownNodeType::PARAGRAPH => "paragraph",
@@ -72,7 +74,7 @@ fn encode_markdown_node(node: &MarkdownNode) -> Node {
 }
 
 /// Encode a markdown spec
-pub fn encode_markdown_spec(spec: &MarkdownDocument) -> Node {
+fn encode_markdown_spec(spec: &MarkdownDocument) -> Node {
     let mut map = Map::new();
     // Multi-line templates are emitted as block literals
     if spec.template.contains('\n') {
@@ -126,32 +128,34 @@ pub fn encode_kpi_spec(spec: &KpiSpecT) -> Node {
     map.into_node()
 }
 
-/// The keys of a visualize case that the snapshotter writes, the other keys are the inputs of the case
-pub const VISUALIZE_KEYS: [&str; 4] = ["dashboard", "kpi", "vegalite", "markdown"];
-
-/// Encode the visualization of a visualize case: its dashboard placement and the spec of its renderer, the packed spec
-/// of `kpi`, the Vega-Lite JSON of `vegalite` and the document of `markdown`
-pub fn encode_visualize_case(spec: &VisualizationSpec, script: &AnalyzedScript) -> Map {
-    let mut out = Map::new();
-    out.insert("dashboard", encode_dashboard_spec(&spec.dashboard).into_node());
+/// The visualization of the script of a case: its dashboard placement and the spec of its renderer, the packed spec
+/// of `kpi`, the Vega-Lite JSON of `vegalite` and the document of `markdown`. A case with `columns`, the names and
+/// Vega-Lite types of the columns of a result, gets the chart that they suggest.
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    if let Some(columns) = case.get("columns") {
+        let columns: Vec<_> = columns
+            .children()
+            .into_iter()
+            .map(|c| ChartColumn { name: c.text("name"), vegalite_type: VegaLiteType::from_name(c.text("type")) })
+            .collect();
+        let suggestion = serde_json::to_string_pretty(&suggest_vegalite_spec(&columns)).map_err(|e| e.to_string())?;
+        case.set("suggestion", Node::literal(suggestion));
+        return Ok(());
+    }
+    let catalog = complete_catalog(case)?;
+    let script = case.get("script").ok_or("a case needs a script or columns")?;
+    let analyzed = analyze_script(&catalog, &trim_input(script.text("input")))?;
+    let spec = analyzed.visualization_specs.first().ok_or("no visualization spec")?;
+    case.set("dashboard", encode_dashboard_spec(&spec.dashboard).into_node());
     match &spec.renderer {
-        VisRendererSpec::Kpi(kpi) => {
-            out.insert("kpi", encode_kpi_spec(&pack_kpi_spec(kpi)));
-        }
+        VisRendererSpec::Kpi(kpi) => case.set("kpi", encode_kpi_spec(&pack_kpi_spec(kpi))),
         VisRendererSpec::VegaLite { .. } => {
-            out.insert("vegalite", Node::literal(generate_vegalite_spec(spec, script)));
+            case.set("vegalite", Node::literal(generate_vegalite_spec(spec, &analyzed)))
         }
         VisRendererSpec::Markdown(template) => {
-            out.insert("markdown", encode_markdown_spec(&compile_markdown_template(template)));
+            case.set("markdown", encode_markdown_spec(&compile_markdown_template(template)))
         }
         VisRendererSpec::Table => {}
     }
-    out
-}
-
-/// The suggested Vega-Lite spec of the columns of a result, as pretty JSON. A column is its name and Vega-Lite type.
-pub fn suggest_snapshot(columns: &[(String, String)]) -> String {
-    let columns: Vec<_> =
-        columns.iter().map(|(name, t)| ChartColumn { name, vegalite_type: VegaLiteType::from_name(t) }).collect();
-    serde_json::to_string_pretty(&suggest_vegalite_spec(&columns)).unwrap_or_default()
+    Ok(())
 }

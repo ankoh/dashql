@@ -95,10 +95,7 @@ rust_test(
     data = ["//tests/snapshots/migration:files"],
     edition = "2021",
     use_libtest_harness = False,
-    deps = [
-        ":dashql_core_storage",
-        "//packages/dashql-snapshots:dashql_snapshots",
-    ],
+    deps = ["//packages/dashql-snapshots:dashql_snapshots"],
 )
 
 rust_test(

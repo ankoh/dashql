@@ -1,82 +1,155 @@
 //! The shared YAML snapshot tests (`//tests/snapshots/<category>/*.yaml`) for the Rust core.
 //!
-//! This crate loads the snapshot files, turns every case into a libtest-mimic trial, and compares
-//! produced YAML structurally against the `expected` node of a case.
+//! A [`Category`] completes the cases of its templates (`<name>.tpl.yaml`) with what the code produces. The snapshotter
+//! writes the completed cases into the snapshot files (`<name>.yaml`), the tests compare them with those files.
 
 pub mod encode;
 pub mod executor;
-pub mod formatter;
 pub mod ryml;
 
+use encode::{
+    analyzer, compiler, completion, dataflow, diff, edits, formatter, migration, parser, planner, query_profile,
+    visualize,
+};
+use ryml::Node;
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use libtest_mimic::{run, Arguments, Failed, Trial};
-pub use yaml_rust2::{Yaml, YamlLoader};
+pub use yaml_rust2::Yaml;
 
-/// One entry of a `<category>-snapshots` list.
-#[derive(Clone, Debug)]
-pub struct SnapshotCase {
-    /// The snapshot category (e.g. `parser`)
-    pub category: String,
-    /// The file stem (e.g. `sql_select`)
-    pub file: String,
-    /// The case name
-    pub name: String,
-    /// The YAML node of the case
-    pub node: Yaml,
+/// The directory of the snapshot categories in the runfiles of a test and in the repository
+pub const SNAPSHOT_ROOT: &str = "tests/snapshots";
+
+/// A snapshot category
+pub struct Category {
+    /// The name, the cases of a file are the list `<name>-snapshots`
+    pub name: &'static str,
+    /// The directory below `tests/snapshots`
+    pub dir: &'static str,
+    /// Completes a case of a template with what the code produces, an error if that breaks a rule of the category
+    pub complete: fn(&mut Node) -> Result<(), String>,
 }
 
-impl SnapshotCase {
-    /// The test name, unique within a category
-    pub fn trial_name(&self) -> String {
-        format!("{}::{}::{}", self.category, self.file, self.name)
+/// The snapshot categories
+pub const CATEGORIES: &[Category] = &[
+    Category { name: "parser", dir: "parser", complete: parser::complete },
+    Category { name: "analyzer", dir: "analyzer", complete: analyzer::complete },
+    Category { name: "planner", dir: "planner", complete: planner::complete },
+    Category { name: "dataflow", dir: "dataflow", complete: dataflow::complete },
+    Category { name: "completion", dir: "completion", complete: completion::complete },
+    Category { name: "formatter", dir: "formatter", complete: formatter::complete },
+    Category { name: "profile", dir: "profiles/hyper/tests", complete: query_profile::complete_hyper },
+    Category { name: "progress", dir: "profiles/progress", complete: query_profile::complete_progress },
+    Category { name: "trino-profile", dir: "profiles/trino/plans", complete: query_profile::complete_trino },
+    Category {
+        name: "trino-progress",
+        dir: "profiles/trino/progress",
+        complete: query_profile::complete_trino_progress,
+    },
+    Category { name: "visualize", dir: "visualize", complete: visualize::complete },
+    Category { name: "diff", dir: "diff", complete: diff::complete },
+    Category { name: "edits", dir: "edits", complete: edits::complete },
+    Category { name: "migration", dir: "migration", complete: migration::complete },
+    Category { name: "compiler", dir: "compiler", complete: compiler::complete },
+];
+
+/// The categories in a directory below `tests/snapshots`, e.g. `parser` or `profiles/trino`, all for an empty one
+pub fn categories_in(dir: &str) -> impl Iterator<Item = &'static Category> + '_ {
+    CATEGORIES.iter().filter(move |category| Path::new(category.dir).starts_with(dir))
+}
+
+impl Category {
+    /// The path of a file
+    pub fn path(&self, file: &str) -> PathBuf {
+        Path::new(SNAPSHOT_ROOT).join(self.dir).join(file)
     }
 
-    /// The input script, trimmed with [`trim_input`].
-    pub fn input(&self) -> Option<String> {
-        self.node["input"].as_str().map(trim_input)
+    /// The stems of the templates and snapshot files
+    pub fn stems(&self) -> Result<BTreeSet<String>, String> {
+        let dir = self.path("");
+        let files = fs::read_dir(&dir).map_err(|e| format!("cannot list {}: {e}", dir.display()))?;
+        Ok(files
+            .filter_map(|file| {
+                let name = file.ok()?.file_name().into_string().ok()?;
+                let stem = name.strip_suffix(".yaml")?;
+                Some(stem.strip_suffix(".tpl").unwrap_or(stem).to_string())
+            })
+            .collect())
     }
 
-    /// The expected output, `None` for template-only entries
-    pub fn expected(&self) -> Option<&Yaml> {
-        match &self.node["expected"] {
-            Yaml::BadValue => None,
-            expected => Some(expected),
+    /// Read the cases of a file, none if there is no such file
+    pub fn read(&self, file: &str) -> Result<Vec<Node>, String> {
+        let path = self.path(file);
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text = fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        self.parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// The cases in the text of a file
+    fn parse(&self, text: &str) -> Result<Vec<Node>, String> {
+        let key = format!("{}-snapshots", self.name);
+        match ryml::parse(text)?.as_mut().and_then(|root| root.get_mut(&key)) {
+            Some(Node::Seq(cases, _)) => Ok(std::mem::take(cases)),
+            _ => Err(format!("no list {key}")),
         }
     }
-}
 
-/// The capabilities of a snapshot case, `capabilities: [vis, board]` offers only those, all without the key
-pub fn capabilities_of(case: &Yaml) -> Option<dashql_core::capabilities::Capabilities> {
-    let names = case["capabilities"].as_vec()?;
-    let names = names.iter().map(|n| n.as_str().expect("a capability is a name"));
-    Some(dashql_core::capabilities::Capabilities::only(names).unwrap_or_else(|e| panic!("{e}")))
-}
-
-/// Does the catalog of a snapshot case declare all functions of its engine, `catalog.functions_complete: true`?
-pub fn functions_complete_of(case: &Yaml) -> bool {
-    case["catalog"]["functions_complete"].as_bool().unwrap_or(false)
-}
-
-/// Publish the catalog script of a case into the connection layer: as the script, or as a descriptor that declares all
-/// functions of the engine (`CatalogDescriptor.functions_complete`), like the functions that the catalog loader reads
-/// from a Hyper
-pub fn publish_catalog_script(
-    catalog: &mut dashql_core::catalog::Catalog,
-    analyzed: dashql_core::analyzer::AnalyzedScript,
-    functions_complete: bool,
-) -> Result<(), String> {
-    use dashql_core::catalog::CatalogLayer;
-    if !functions_complete {
-        return catalog.load_script(std::sync::Arc::new(analyzed), CatalogLayer::CONNECTION).map_err(|e| e.message);
+    /// The text of a snapshot file
+    pub fn emit(&self, cases: Vec<Node>) -> String {
+        let mut root = Node::map();
+        root.set(&format!("{}-snapshots", self.name), Node::seq(cases));
+        let mut text = ryml::emit_root(&root);
+        ryml::inject_blank_lines(&mut text);
+        text
     }
-    let mut declarations = (*analyzed.entry).clone();
-    declarations.functions_complete = true;
-    let descriptor = dashql_core::pack::pack_catalog_descriptor(&declarations).map_err(|e| e.message)?;
-    let entry_id = catalog.allocate_entry_id();
-    catalog.replace_descriptor(entry_id, CatalogLayer::CONNECTION, &descriptor).map_err(|e| e.message)
+
+    /// Is the completed case of a template the case at the same position of the snapshot file?
+    fn check(&self, template: Option<Node>, snapshot: Option<Node>) -> Result<(), String> {
+        let lacks = |file| format!("the {file} lacks the case, run `bazel run //tests/snapshots/{}:update`", self.dir);
+        let mut case = template.ok_or_else(|| lacks("template"))?;
+        let snapshot = snapshot.ok_or_else(|| lacks("snapshot file"))?;
+        (self.complete)(&mut case)?;
+        // As the snapshotter writes it, without trailing spaces
+        let written = self.parse(&self.emit(vec![case]))?;
+        compare(&snapshot.to_yaml(), &written[0].to_yaml())
+    }
+}
+
+/// The main function of a snapshot test, a trial per case of the categories in a directory
+pub fn test(dir: &str) {
+    let mut trials = Vec::new();
+    for category in categories_in(dir) {
+        for stem in category.stems().unwrap() {
+            let mut templates = category.read(&format!("{stem}.tpl.yaml")).unwrap().into_iter();
+            let mut snapshots = category.read(&format!("{stem}.yaml")).unwrap().into_iter();
+            loop {
+                let (template, snapshot) = (templates.next(), snapshots.next());
+                let Some(case) = template.as_ref().or(snapshot.as_ref()) else { break };
+                trials.push(Trial::test(format!("{}::{stem}::{}", category.name, case.text("name")), move || {
+                    category.check(template, snapshot).map_err(Failed::from)
+                }));
+            }
+        }
+    }
+    assert!(!trials.is_empty(), "no snapshots in {dir}");
+    run(&Arguments::from_args(), trials).exit();
+}
+
+/// The cases of the snapshot files of a category with their names `<category>::<file>::<case>`
+pub fn load_cases(name: &str) -> Result<Vec<(String, Yaml)>, String> {
+    let category = CATEGORIES.iter().find(|c| c.name == name).ok_or_else(|| format!("no category {name}"))?;
+    let mut cases = Vec::new();
+    for stem in category.stems()? {
+        for case in category.read(&format!("{stem}.yaml"))? {
+            cases.push((format!("{name}::{stem}::{}", case.text("name")), case.to_yaml()));
+        }
+    }
+    Ok(cases)
 }
 
 /// Trim an input: leading spaces and newlines, trailing newlines and carriage returns.
@@ -84,67 +157,9 @@ pub fn trim_input(input: &str) -> String {
     input.trim_start_matches([' ', '\n']).trim_end_matches(['\n', '\r']).to_string()
 }
 
-/// The directory of the snapshot categories in the runfiles of a test
-pub const SNAPSHOT_ROOT: &str = "tests/snapshots";
-
-/// Load all cases of a category, ordered by file name. Template files (`*.tpl.yaml`) are skipped.
-pub fn load_category(category: &str) -> Result<Vec<SnapshotCase>, String> {
-    load_category_from(&Path::new(SNAPSHOT_ROOT).join(category), category)
-}
-
-/// Load all cases of a category from a directory.
-pub fn load_category_from(dir: &Path, category: &str) -> Result<Vec<SnapshotCase>, String> {
-    let mut files: Vec<PathBuf> = fs::read_dir(dir)
-        .map_err(|e| format!("cannot list {}: {e}", dir.display()))?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| {
-            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-            name.ends_with(".yaml") && !name.ends_with(".tpl.yaml")
-        })
-        .collect();
-    files.sort();
-
-    let key = format!("{category}-snapshots");
-    let mut cases = Vec::new();
-    for path in files {
-        let text = fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-        let docs = YamlLoader::load_from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let file = path.file_stem().unwrap().to_string_lossy().to_string();
-        let Some(entries) = docs.first().and_then(|doc| doc[key.as_str()].as_vec()) else {
-            return Err(format!("{}: missing key {key}", path.display()));
-        };
-        for entry in entries {
-            let name = entry["name"].as_str().ok_or_else(|| format!("{}: case without name", path.display()))?;
-            cases.push(SnapshotCase {
-                category: category.to_string(),
-                file: file.clone(),
-                name: name.to_string(),
-                node: entry.clone(),
-            });
-        }
-    }
-    Ok(cases)
-}
-
-/// Compare some keys of two YAML mappings, a key is missing on both sides or present on both sides: the encoders leave
-/// out empty keys.
-pub fn compare_keys(keys: &[&str], expected: &Yaml, actual: &Yaml) -> Result<(), String> {
-    for key in keys {
-        let (want, have) = (&expected[*key], &actual[*key]);
-        match (matches!(want, Yaml::BadValue), matches!(have, Yaml::BadValue)) {
-            (true, true) => {}
-            // A stale snapshot, the actual output has a key that the snapshot does not show
-            (true, false) => return Err(format!("{key}: missing in the snapshot, the output has {have:?}")),
-            _ => compare(want, have).map_err(|e| format!("{key}: {e}"))?,
-        }
-    }
-    Ok(())
-}
-
 /// Compare two YAML trees and describe the first difference.
 ///
-/// Mappings must have the same keys in the same order: the snapshot files are emitted in encoder
-/// order, and the Rust encoders must reproduce them byte for byte eventually.
+/// Mappings must have the same keys in the same order: the snapshot files are emitted in encoder order.
 pub fn compare(expected: &Yaml, actual: &Yaml) -> Result<(), String> {
     let mut path = String::new();
     compare_at(&mut path, expected, actual)
@@ -184,18 +199,7 @@ fn compare_at(path: &mut String, expected: &Yaml, actual: &Yaml) -> Result<(), S
             Ok(())
         }
         (e, a) if e == a => Ok(()),
-        // Numbers compare by value, so `1` equals `1.0`
-        (e, a) if number(e).is_some_and(|e| number(a) == Some(e)) => Ok(()),
         (e, a) => Err(format!("{}: expected {}, got {}", location(path), describe(e), describe(a))),
-    }
-}
-
-/// The value of a numeric scalar
-fn number(value: &Yaml) -> Option<f64> {
-    match value {
-        Yaml::Integer(i) => Some(*i as f64),
-        Yaml::Real(_) => value.as_f64(),
-        _ => None,
     }
 }
 
@@ -237,7 +241,7 @@ mod tests {
     use super::*;
 
     fn yaml(text: &str) -> Yaml {
-        YamlLoader::load_from_str(text).unwrap().remove(0)
+        ryml::parse(text).unwrap().unwrap().to_yaml()
     }
 
     #[test]
@@ -257,25 +261,27 @@ mod tests {
         );
         assert_eq!(compare(&yaml("a: [1, 2]"), &yaml("a: [1]")), Err(".a: expected 2 entries, got 1".to_string()));
         assert!(compare(&yaml("a: 1\nb: 2"), &yaml("b: 2\na: 1")).unwrap_err().contains("keys differ"));
-        assert!(compare(&yaml("a: [1, -45, 1e+06]"), &yaml("a: [1.0, -45.0, 1000000.0]")).is_ok());
         assert!(compare(&yaml("a: 1"), &yaml("a: '1'")).is_err());
     }
 
     #[test]
-    fn loads_categories() {
-        let dir = std::env::temp_dir().join(format!("dashql-snapshots-test-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(
-            dir.join("a.yaml"),
-            "parser-snapshots:\n  - name: one\n    input: |-\n      select 1\n    expected: {statements: []}\n",
-        )
-        .unwrap();
-        fs::write(dir.join("a.tpl.yaml"), "parser-snapshots:\n  - name: one\n    input: select 1\n").unwrap();
-        let cases = load_category_from(&dir, "parser").unwrap();
-        fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(cases.len(), 1);
-        assert_eq!(cases[0].trial_name(), "parser::a::one");
-        assert_eq!(cases[0].input().as_deref(), Some("select 1"));
-        assert!(cases[0].expected().is_some());
+    fn checks_the_template_against_the_snapshot() {
+        let category = Category {
+            name: "test",
+            dir: "test",
+            complete: |case| {
+                let length = case.text("input").len() as i64;
+                case.set("expected", Node::int(length));
+                Ok(())
+            },
+        };
+        let case = |text: &str| Some(category.parse(&format!("test-snapshots:\n  - {text}")).unwrap().remove(0));
+        let snapshot = || case("{name: a, input: abc, expected: 3}");
+        assert_eq!(category.check(case("{name: a, input: abc}"), snapshot()), Ok(()));
+        let error = |template, snapshot| category.check(template, snapshot).unwrap_err();
+        assert!(error(case("{name: a, input: xyz}"), snapshot()).starts_with(".input: expected"));
+        assert!(error(case("{name: a, input: abc, new: 1}"), snapshot()).contains("keys differ"));
+        assert!(error(None, snapshot()).starts_with("the template lacks the case"));
+        assert!(error(case("{name: a}"), None).starts_with("the snapshot file lacks the case"));
     }
 }

@@ -1,7 +1,8 @@
-//! The planner snapshot encoder.
+//! The planner snapshots.
 
+use super::analyzer::capabilities_of;
+use super::formatter::parse_formatting_dialect;
 use super::{plain, Map};
-use crate::formatter::parse_formatting_dialect;
 use crate::ryml::Node;
 use dashql_buffers::execution::{ExecutionGraphEntityType, ExecutionGraphT};
 use dashql_buffers::formatting::FormattingDialect;
@@ -160,7 +161,7 @@ impl Fixture {
                 .map(|c| FixtureConnection {
                     name: text(&c["name"]),
                     local: c["kind"].as_str() == Some("LOCAL"),
-                    capabilities: crate::capabilities_of(c).unwrap_or_default(),
+                    capabilities: capabilities_of(c),
                     catalog: present(&c["catalog"]).then(|| text(&c["catalog"])),
                     dialect: parse_formatting_dialect(&text(&c["dialect"])),
                     default_database: text(&c["default-database"]),
@@ -196,25 +197,36 @@ impl Fixture {
                 .collect(),
         }
     }
+}
 
-    /// Read a fixture of a template
-    pub fn from_node(fixture: &Node) -> Self {
-        Self::from_yaml(&fixture.to_yaml())
+/// The nodes of a plan are in statement order of the scripts in session order, edges point forward
+fn check_order(graph: &ExecutionGraphT) -> Result<(), String> {
+    let nodes = graph.nodes.as_deref().unwrap_or_default();
+    let (scripts, connections) =
+        (graph.scripts.as_ref().map_or(0, Vec::len), graph.connections.as_ref().map_or(0, Vec::len));
+    for (i, node) in nodes.iter().enumerate() {
+        if node.script as usize >= scripts || node.connection as usize >= connections {
+            return Err(format!("node {i} references an unknown script or connection"));
+        }
+        if i > 0 && (nodes[i - 1].script, nodes[i - 1].statement_id) >= (node.script, node.statement_id) {
+            return Err(format!("node {i} is not in statement order"));
+        }
+    }
+    match graph.edges.iter().flatten().find(|e| e.from >= e.to || e.to as usize >= nodes.len()) {
+        Some(e) => Err(format!("the edge {} -> {} does not point forward", e.from, e.to)),
+        None => Ok(()),
     }
 }
 
-/// Plan a fixture and encode the execution graph
-pub fn encode_fixture(fixture: &Yaml) -> Result<Yaml, String> {
-    encode_planner_fixture(&Fixture::from_yaml(fixture)).map(|node| node.to_yaml())
-}
-
-/// Plan a fixture and encode the execution graph as a styled tree
-pub fn encode_planner_fixture(fixture: &Fixture) -> Result<Node, String> {
-    let planned = plan_fixture(fixture)?;
+/// Plan a case and check the order of the plan
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let fixture = Fixture::from_yaml(&case.to_yaml());
+    let planned = plan_fixture(&fixture)?;
+    check_order(&planned.graph)?;
     let inputs: Vec<&Script> = planned.scripts.iter().collect();
     let connection_names: Vec<String> = planned.connections.iter().map(|c| c.name.clone()).collect();
     let declared = !fixture.connections.is_empty();
-    Ok(encode_graph(
+    let expected = encode_graph(
         &planned.graph,
         &planned.checks,
         &planned.collisions,
@@ -222,7 +234,9 @@ pub fn encode_planner_fixture(fixture: &Fixture) -> Result<Node, String> {
         &planned.names,
         declared.then_some(&connection_names[..]),
         fixture.targets.is_some(),
-    ))
+    );
+    case.set("expected", expected);
+    Ok(())
 }
 
 /// A planned fixture

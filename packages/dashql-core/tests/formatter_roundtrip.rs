@@ -10,7 +10,7 @@ use dashql_buffers::formatting::{FormattingConfigT, FormattingDialect, Formattin
 use dashql_core::formatter::Formatter;
 use dashql_parser::parser::{parse, ParsedScript};
 use dashql_parser::scanner::scan;
-use dashql_snapshots::load_category;
+use dashql_snapshots::{load_cases, trim_input};
 use std::sync::Arc;
 
 // The Hyper cases of the parser, the positive cases of its grammar tests
@@ -63,8 +63,8 @@ fn config(mode: FormattingMode) -> FormattingConfigT {
 /// The scripts of the round trip: the error-free scripts of the parser snapshots and the Hyper cases of the parser,
 /// with their names
 fn corpus() -> Vec<(String, String, ParsedScript)> {
-    let snapshots =
-        load_category("parser").unwrap().into_iter().filter_map(|case| Some((case.trial_name(), case.input()?)));
+    let snapshots = load_cases("parser").unwrap().into_iter();
+    let snapshots = snapshots.filter_map(|(name, case)| Some((name, trim_input(case["input"].as_str()?))));
     let hyper = hyper_cases::CASES.iter().map(|&(name, sql)| (format!("hyper_cases::{name}"), sql.to_string()));
     let mut scripts = Vec::new();
     for (name, input) in snapshots.chain(hyper) {

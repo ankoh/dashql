@@ -9,12 +9,12 @@
 //! The run of a case also checks that the session after the last step equals a session that opened the final text in
 //! one event: the same parse, analysis, completion at the cursor and editor projection.
 
-use super::analyzer::encode_script as encode_analyzed_script;
+use super::analyzer::{analyze_script, encode_script as encode_analyzed_script};
 use super::completion::encode_completion;
 use super::parser::encode_script as encode_parsed_script;
 use super::{encode_location_text, Map};
-use crate::ryml::{ContainerStyle, Node};
-use crate::{publish_catalog_script, trim_input};
+use crate::ryml::{ContainerStyle, Node, Scalar, ScalarStyle};
+use crate::trim_input;
 use dashql_buffers::editor::{
     EditorCursorSemanticKind, EditorEventAction, EditorEventIntent, EditorEventOrigin, EditorEventT, EditorOffsetUnit,
     EditorSelectionT, EditorSemanticReferenceKind, EditorTextChangeT, EditorUpdateStatus, EditorUpdateT,
@@ -23,15 +23,13 @@ use dashql_buffers::formatting::KeywordCase;
 use dashql_core::catalog::{Catalog, CatalogLayer};
 use dashql_core::script::Script;
 use dashql_core::script_session::ScriptSession;
-use dashql_parser::parser::parse;
-use dashql_parser::scanner::scan;
 use std::collections::HashMap;
 use std::sync::Arc;
 use yaml_rust2::Yaml;
 
 /// A position in the text before a step
 #[derive(Clone, Debug)]
-pub enum Position {
+enum Position {
     /// The cursor, where the last step left it
     Cursor,
     Start,
@@ -44,7 +42,7 @@ pub enum Position {
 
 /// What a step does
 #[derive(Clone, Debug)]
-pub enum Action {
+enum Action {
     /// Insert a text in one event, like a paste
     Insert { text: String, at: Position },
     /// Type a text, one event per character
@@ -59,20 +57,20 @@ pub enum Action {
 
 /// A step of a case
 #[derive(Clone, Debug)]
-pub struct Step {
-    pub action: Action,
+struct Step {
+    action: Action,
     /// Complete at the cursor after the step, with this limit
-    pub complete: Option<usize>,
+    complete: Option<usize>,
 }
 
 /// An edit snapshot case
 #[derive(Clone, Debug)]
-pub struct Fixture {
+struct Fixture {
     /// The catalog script, published into the connection layer
-    pub catalog: Option<String>,
+    catalog: Option<String>,
     /// The initial text
-    pub input: String,
-    pub steps: Vec<Step>,
+    input: String,
+    steps: Vec<Step>,
 }
 
 /// A string of a step
@@ -116,7 +114,7 @@ impl Step {
 }
 
 impl Fixture {
-    pub fn from_yaml(case: &Yaml) -> Result<Self, String> {
+    fn from_yaml(case: &Yaml) -> Result<Self, String> {
         let steps = match &case["steps"] {
             Yaml::BadValue => Vec::new(),
             steps => {
@@ -182,10 +180,8 @@ impl Editor {
     fn new(catalog_input: Option<&str>) -> Result<Self, String> {
         let mut catalog = Catalog::new();
         if let Some(input) = catalog_input {
-            let entry_id = catalog.allocate_entry_id();
-            let parsed = Arc::new(parse(Arc::new(scan(input, 0, entry_id))));
-            let analyzed = dashql_core::analyzer::analyze(parsed, &catalog).map_err(|e| e.message)?;
-            publish_catalog_script(&mut catalog, analyzed, false)?;
+            let analyzed = Arc::new(analyze_script(&catalog, input)?);
+            catalog.load_script(analyzed, CatalogLayer::CONNECTION).map_err(|e| e.message)?;
         }
         let session = ScriptSession::new(&catalog, EditorOffsetUnit::UTF8_BYTES).map_err(|e| e.message)?;
         Ok(Self { catalog, session })
@@ -535,34 +531,21 @@ fn check_fresh(fixture: &Fixture, incremental: &mut Editor) -> Result<(), String
     Ok(())
 }
 
-/// The states of a case: the one of the initial text and one per step
-pub struct EditsOutcome {
-    pub initial: Node,
-    pub steps: Vec<Node>,
-}
-
-/// Run the steps of a case, encode the state after each, and check the final state against a session of the final text
-pub fn encode_edits_fixture(fixture: &Fixture) -> Result<EditsOutcome, String> {
+/// Run the steps of a case, add the state of the initial text and of each step, and check the final state against a
+/// session of the final text
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let fixture = Fixture::from_yaml(&case.to_yaml())?;
     let mut editor = Editor::new(fixture.catalog.as_deref())?;
     editor.apply(vec![change(0, 0, &fixture.input)], fixture.input.len(), EditorEventAction::APPLY)?;
-    let initial = encode_state(&editor, None)?;
-    let mut steps = Vec::with_capacity(fixture.steps.len());
-    for (i, step) in fixture.steps.iter().enumerate() {
-        editor.step(&step.action).map_err(|e| format!("step {}: {e}", i + 1))?;
-        steps.push(encode_state(&editor, step.complete).map_err(|e| format!("step {}: {e}", i + 1))?);
+    // The state of the initial text follows the input
+    let entries = case.entries_mut().ok_or("a case is a mapping")?;
+    let at = entries.iter().position(|(key, _)| key.as_str() == "input").map_or(entries.len(), |i| i + 1);
+    entries.insert(at, (Scalar::new("expected", ScalarStyle::Auto), encode_state(&editor, None)?));
+    let steps = case.get_mut("steps").map(Node::children_mut).unwrap_or_default();
+    for (i, (node, step)) in steps.into_iter().zip(&fixture.steps).enumerate() {
+        let state = editor.step(&step.action).and_then(|()| encode_state(&editor, step.complete));
+        node.set("expected", state.map_err(|e| format!("step {}: {e}", i + 1))?);
     }
-    check_fresh(fixture, &mut editor)
-        .map_err(|e| format!("the session after the steps differs from a session of the final text: {e}"))?;
-    Ok(EditsOutcome { initial, steps })
-}
-
-/// Compare an edit snapshot case with the states of its steps
-pub fn compare_case(case: &Yaml) -> Result<(), String> {
-    let outcome = encode_edits_fixture(&Fixture::from_yaml(case)?)?;
-    crate::compare(&case["expected"], &outcome.initial.to_yaml()).map_err(|e| format!("initial text: {e}"))?;
-    let steps = case["steps"].as_vec().map(Vec::as_slice).unwrap_or_default();
-    for (i, (step, state)) in steps.iter().zip(&outcome.steps).enumerate() {
-        crate::compare(&step["expected"], &state.to_yaml()).map_err(|e| format!("step {}: {e}", i + 1))?;
-    }
-    Ok(())
+    check_fresh(&fixture, &mut editor)
+        .map_err(|e| format!("the session after the steps differs from a session of the final text: {e}"))
 }

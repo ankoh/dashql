@@ -1,12 +1,18 @@
-//! The query profile snapshot encoder.
+//! The query profile snapshots:
+//! - profiles/hyper/tests: the structure of Hyper plans (and the state of analyzed plans)
+//! - profiles/progress: a Hyper plan, input events, and the output events of the rollups
+//! - profiles/trino/progress: recorded Trino statement polls through the Trino adapter
+//! - profiles/trino/plans: recorded Trino plans, with the statement polls on top, laid out top-down or left-to-right
+//!   (`layout`)
 
 use super::{plain, Map};
 use crate::ryml::Node;
+use crate::SNAPSHOT_ROOT;
 use dashql_buffers::profile as fb;
 use dashql_core_profile::{ProfileInputEvent, QueryProfile};
 
 /// The layout config of the query profile snapshots
-pub fn snapshot_config() -> fb::ProfileLayoutConfig {
+fn snapshot_config() -> fb::ProfileLayoutConfig {
     let mut config = fb::ProfileLayoutConfig::default();
     config.set_level_height(64.0);
     config.set_node_height(32.0);
@@ -22,15 +28,15 @@ pub fn snapshot_config() -> fb::ProfileLayoutConfig {
 }
 
 /// The layout config of a snapshot case with an optional `layout` (`top-down` by default, or `left-to-right`)
-pub fn snapshot_config_with_layout(layout: Option<&str>) -> Result<fb::ProfileLayoutConfig, String> {
+fn snapshot_config_with_layout(layout: &str) -> Result<fb::ProfileLayoutConfig, String> {
     let mut config = snapshot_config();
     match layout {
-        None | Some("top-down") => {}
-        Some("left-to-right") => {
+        "" | "top-down" => {}
+        "left-to-right" => {
             config.set_node_margin_vertical(12.0);
             config.set_orientation(fb::ProfileLayoutOrientation::LEFT_TO_RIGHT);
         }
-        Some(other) => return Err(format!("unknown layout {other}")),
+        other => return Err(format!("unknown layout {other}")),
     }
     Ok(config)
 }
@@ -95,7 +101,7 @@ fn role_name(role: fb::ProfileSlotRole) -> String {
 
 /// Encode a packed query profile: the sections `fragments`, `operators`,
 /// `operator-edges` and `pipelines`
-pub fn encode_query_profile(buffer: &[u8]) -> Map {
+fn encode_query_profile(buffer: &[u8]) -> Map {
     let vm = flatbuffers::root::<fb::QueryProfile>(buffer).expect("valid query profile");
     let roots = vm.root_operators().unwrap();
     let fragment_operators = vm.fragment_operators().unwrap();
@@ -184,38 +190,49 @@ const STATS_FIELDS: [&str; 13] = [
     "work-total",
 ];
 
-/// Encode a Hyper plan snapshot case: the sections of `encode_query_profile`, plus `events` (the execution state
-/// as snapshot events) if the plan is analyzed
-pub fn encode_hyper_profile(input: &str) -> Result<Map, String> {
+/// Encode the structure of the Hyper plan `input`, plus `events` (the execution state as snapshot events) if the plan
+/// is analyzed
+pub fn complete_hyper(case: &mut Node) -> Result<(), String> {
+    // The plan is not trimmed
+    let input = case.text("input").to_string();
     let mut view_model = QueryProfile::new();
     view_model.parse_hyper_plan(input.as_bytes()).map_err(|e| format!("cannot parse plan: {e:?}"))?;
     view_model.configure(&snapshot_config());
     view_model.compute_layout();
-    let mut out = encode_query_profile(&view_model.pack_buffer());
+    case.set("input", Node::literal(input));
+    case.extend(encode_query_profile(&view_model.pack_buffer()).into_node());
     let events = view_model.snapshot_events();
     if !events.is_empty() {
-        out.insert("events", encode_profile_events(&view_model.pack_events(&events)));
+        case.set("events", encode_profile_events(&view_model.pack_events(&events)));
     }
-    Ok(out)
+    Ok(())
 }
 
-/// Encode a progress snapshot case: load a Hyper plan, replay input events (a JSON array) and encode the output
-/// events of all batches (`updates`)
-pub fn encode_profile_progress(plan: &str, events: &str) -> Result<Node, String> {
+/// Load the Hyper plan `plan`, replay the input events `events` (a JSON array) and encode the output events of all
+/// batches (`updates`)
+pub fn complete_progress(case: &mut Node) -> Result<(), String> {
+    let (plan, events) = (case.text("plan").to_string(), case.text("events").to_string());
     let mut view_model = QueryProfile::new();
     view_model.parse_hyper_plan(plan.as_bytes()).map_err(|e| format!("cannot parse plan: {e:?}"))?;
-    let events: Vec<ProfileInputEvent> = serde_json::from_str(events).map_err(|e| format!("invalid events: {e}"))?;
-    let updates = view_model.replay(&events);
-    Ok(encode_profile_events(&view_model.pack_events(&updates)))
+    let inputs: Vec<ProfileInputEvent> = serde_json::from_str(&events).map_err(|e| format!("invalid events: {e}"))?;
+    let updates = view_model.replay(&inputs);
+    case.set("plan", Node::literal(plan));
+    case.set("events", Node::literal(events));
+    case.set("updates", encode_profile_events(&view_model.pack_events(&updates)));
+    Ok(())
 }
 
-/// Encode a Trino progress snapshot case: replay the `/v1/statement` responses of a recording
-/// (tests/snapshots/profiles/trino/recordings/, written by //tests/trino:trino_recorder) through the statement
-/// adapter. Returns the sections `fragments` (the registered stages) and `updates` (the output events of all
-/// polls, the time is the elapsed time of the poll).
-pub fn encode_trino_statement_progress(recording: &str) -> Result<Map, String> {
-    let recording: serde_json::Value =
-        serde_json::from_str(recording).map_err(|e| format!("invalid recording: {e}"))?;
+/// Read the recording of a case (tests/snapshots/profiles/trino/recordings/, written by //tests/trino:trino_recorder)
+fn read_recording(case: &Node) -> Result<serde_json::Value, String> {
+    let path = format!("{SNAPSHOT_ROOT}/profiles/trino/recordings/{}.json", case.text("recording"));
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+}
+
+/// Replay the `/v1/statement` responses of a recording through the statement adapter: `fragments` are the registered
+/// stages, `updates` the output events of all polls (the time is the elapsed time of the poll)
+pub fn complete_trino_progress(case: &mut Node) -> Result<(), String> {
+    let recording = read_recording(case)?;
     let responses = recording["statementResponses"].as_array().ok_or("recording without statement responses")?;
     let mut view_model = QueryProfile::new();
     view_model.start_query(fb::ProfileEngine::TRINO);
@@ -226,35 +243,29 @@ pub fn encode_trino_statement_progress(recording: &str) -> Result<Map, String> {
         let stats = serde_json::to_vec(stats).expect("a JSON value always serializes");
         updates.extend(view_model.apply_trino_statement_stats(&stats, time).map_err(|e| e.to_string())?);
     }
-    let mut out = Map::new();
-    let structure = encode_query_profile(&view_model.pack_buffer());
-    let fragments = structure.0.into_iter().find(|(key, _)| key.text.as_deref() == Some("fragments"));
-    if let Some((_, fragments)) = fragments {
-        out.insert("fragments", fragments);
-    }
-    out.insert("updates", encode_profile_events(&view_model.pack_events(&updates)));
-    Ok(out)
+    let structure = encode_query_profile(&view_model.pack_buffer()).into_node();
+    case.set("fragments", structure.get("fragments").ok_or("no fragments")?.clone());
+    case.set("updates", encode_profile_events(&view_model.pack_events(&updates)));
+    Ok(())
 }
 
-/// Encode a Trino profile snapshot case: parse the plan of a recording, from the EXPLAIN plan (`explain`) or the
-/// stage plans of the final QueryInfo (`query-info`), lay it out, and replay the statement polls and QueryInfo
-/// samples on top, in the order they arrived. The plan grows top-down unless `layout` is `left-to-right`.
-/// Returns the sections of `encode_query_profile` and `updates`.
-pub fn encode_trino_profile(recording: &str, source: &str, layout: Option<&str>) -> Result<Map, String> {
-    let recording: serde_json::Value =
-        serde_json::from_str(recording).map_err(|e| format!("invalid recording: {e}"))?;
-    let plan = match source {
+/// Parse the plan of a recording, from the EXPLAIN plan (`source: explain`) or the stage plans of the final QueryInfo
+/// (`source: query-info`), lay it out, and replay the statement polls and QueryInfo samples on top (`updates`), in the
+/// order they arrived. The plan grows top-down unless `layout` is `left-to-right`.
+pub fn complete_trino(case: &mut Node) -> Result<(), String> {
+    let recording = read_recording(case)?;
+    let plan = match case.text("source") {
         "explain" => recording["explain"].clone(),
         "query-info" => {
             let infos = recording["queryInfos"].as_array().ok_or("recording without query infos")?;
             infos.last().ok_or("recording without query infos")?["body"].clone()
         }
-        _ => return Err(format!("unknown plan source {source}")),
+        source => return Err(format!("unknown plan source {source}")),
     };
     let mut profile = QueryProfile::new();
     let plan = serde_json::to_vec(&plan).expect("a JSON value always serializes");
     profile.parse_trino_plan(&plan).map_err(|e| format!("cannot parse plan: {e:?}"))?;
-    profile.configure(&snapshot_config_with_layout(layout)?);
+    profile.configure(&snapshot_config_with_layout(case.text("layout"))?);
     profile.compute_layout();
     // Replay the statement polls and the QueryInfo samples in the order they arrived
     let mut payloads: Vec<(u64, bool, Vec<u8>)> = Vec::new();
@@ -277,13 +288,13 @@ pub fn encode_trino_profile(recording: &str, source: &str, layout: Option<&str>)
         };
         updates.extend(applied.map_err(|e| e.to_string())?);
     }
-    let mut out = encode_query_profile(&profile.pack_buffer());
-    out.insert("updates", encode_profile_events(&profile.pack_events(&updates)));
-    Ok(out)
+    case.extend(encode_query_profile(&profile.pack_buffer()).into_node());
+    case.set("updates", encode_profile_events(&profile.pack_events(&updates)));
+    Ok(())
 }
 
 /// Encode packed `QueryProfileEvents`: one entry per update with its status and reported statistics
-pub fn encode_profile_events(buffer: &[u8]) -> Node {
+fn encode_profile_events(buffer: &[u8]) -> Node {
     let events = flatbuffers::root::<fb::QueryProfileEvents>(buffer).expect("valid plan events");
     let mut out = Vec::new();
     for event in events.events().unwrap() {

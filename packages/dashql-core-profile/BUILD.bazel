@@ -49,10 +49,7 @@ rust_test(
     ],
     edition = "2021",
     use_libtest_harness = False,
-    deps = [
-        ":dashql_core_profile",
-        "//packages/dashql-snapshots:dashql_snapshots",
-    ],
+    deps = ["//packages/dashql-snapshots:dashql_snapshots"],
 )
 
 # rustfmt of the Rust files of the package, see //bazel:rustfmt.bzl

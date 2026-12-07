@@ -3,5 +3,5 @@
 
 load("//tests/snapshots:defs.bzl", "snapshot_update")
 
-# Empty filter = update all categories in one run. Run with: bazel run //tests/snapshots:update
-snapshot_update(filter = "")
+# Update all categories in one run: bazel run //tests/snapshots:update
+snapshot_update()

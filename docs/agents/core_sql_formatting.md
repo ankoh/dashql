@@ -94,24 +94,25 @@ This generates/updates `tests/snapshots/formatter/<category>.yaml` from all `.tp
 
 ## 4) Snapshot tests
 
-No test needs a registration: the first two read every `tests/snapshots/formatter/*.yaml`, the round trip every
+No test needs a registration: the first two read every file of `tests/snapshots/formatter/`, the round trip every
 `tests/snapshots/parser/*.yaml` and the Hyper cases of the parser (`packages/dashql-parser/src/parser/hyper_cases.rs`).
 
 ### Snapshot equality
 Target:
 - `//packages/dashql-core:formatter_snapshot_test` (`packages/dashql-core/tests/formatter_snapshots.rs`)
 
-Formats the input of every case for every expectation of every dialect. Cases named `coverage_*` must also be fully
-formattable, and their output must scan and parse without errors.
+Formats the input of every template case in every mode for each of its dialects and compares the outputs with the
+snapshot file. Cases named `coverage_*` must also be fully formattable, and their output must scan and parse without
+errors, else `:update` fails as well.
 
 ### Hyper validation
 Target:
 - `//packages/dashql-core:formatter_validation_hyper_test` (`packages/dashql-core/tests/formatter_validation_hyper.rs`)
 
 Every case of every formatter snapshot file with a `dialects.hyper.validation` block runs
-in a fresh Hyper database. The test executes `validation.setup`, checks that the Rust formatter output equals each
-expectation of the `hyper` dialect, and executes it statement by statement. Hyper is reached through
-`//tests/hyper:hyper_ffi_rs`, the Rust side of the C ABI `//tests/hyper:hyper_ffi`.
+in a fresh Hyper database. The test executes `validation.setup` and then the outputs of the `hyper` dialect in the
+snapshot file, statement by statement. The snapshot test checks that the formatter writes these outputs. Hyper is
+reached through `//tests/hyper:hyper_ffi_rs`, the Rust side of the C ABI `//tests/hyper:hyper_ffi`.
 
 This ensures both textual snapshot checks and executable SQL validation are covered.
 

@@ -159,10 +159,6 @@ impl Node {
         }
     }
 
-    pub fn is_map(&self) -> bool {
-        matches!(self, Node::Map(..))
-    }
-
     /// The value of the first entry with a key (`node[key]`)
     pub fn get(&self, key: &str) -> Option<&Node> {
         self.entries().iter().find(|(k, _)| k.as_str() == key).map(|(_, v)| v)
@@ -172,24 +168,24 @@ impl Node {
         self.entries_mut()?.iter_mut().find(|(k, _)| k.as_str() == key).map(|(_, v)| v)
     }
 
-    /// Does a mapping have a key (`has_child`)?
-    pub fn has(&self, key: &str) -> bool {
-        self.get(key).is_some()
+    /// The text of a scalar of a mapping, empty if it is missing or null
+    pub fn text(&self, key: &str) -> &str {
+        self.get(key).and_then(Node::val).unwrap_or("")
     }
 
-    /// Append an entry to a mapping
-    pub fn push(&mut self, key: &str, value: Node) {
-        if let Some(entries) = self.entries_mut() {
+    /// Set an entry of a mapping, a new key goes to the end
+    pub fn set(&mut self, key: &str, value: Node) {
+        if let Some(entry) = self.get_mut(key) {
+            *entry = value;
+        } else if let Some(entries) = self.entries_mut() {
             entries.push((Scalar::new(key, ScalarStyle::Auto), value));
         }
     }
 
-    /// Remove the first entry with a key (`remove_child`)
-    pub fn remove(&mut self, key: &str) {
-        if let Some(entries) = self.entries_mut() {
-            if let Some(i) = entries.iter().position(|(k, _)| k.as_str() == key) {
-                entries.remove(i);
-            }
+    /// Set the entries of another mapping
+    pub fn extend(&mut self, other: Node) {
+        if let Node::Map(entries, _) = other {
+            entries.into_iter().for_each(|(key, value)| self.set(key.as_str(), value));
         }
     }
 
@@ -243,16 +239,16 @@ mod tests {
     #[test]
     fn chooses_scalar_styles() {
         let mut root = Node::map();
-        root.push("a", Node::auto("x: y"));
-        root.push("b", Node::auto(""));
-        root.push("c", Node::auto("?"));
-        root.push("d", Node::auto("-1"));
-        root.push("e", Node::auto(" x"));
-        root.push("f", Node::dquo("a\"b\nc"));
-        root.push("g", Node::literal("a\nb\n"));
-        root.push("h", Node::flow_seq(vec![Node::int(1), Node::int(2)]));
-        root.push("i", Node::seq(vec![]));
-        root.push("j", Node::null());
+        root.set("a", Node::auto("x: y"));
+        root.set("b", Node::auto(""));
+        root.set("c", Node::auto("?"));
+        root.set("d", Node::auto("-1"));
+        root.set("e", Node::auto(" x"));
+        root.set("f", Node::dquo("a\"b\nc"));
+        root.set("g", Node::literal("a\nb\n"));
+        root.set("h", Node::flow_seq(vec![Node::int(1), Node::int(2)]));
+        root.set("i", Node::seq(vec![]));
+        root.set("j", Node::null());
         assert_eq!(
             emit_root(&root),
             "a: 'x: y'\nb: ''\nc: '?'\nd: -1\ne: \" x\"\nf: \"a\\\"b\\nc\"\ng: |\n  a\n  b\nh: [1,2]\ni: []\nj: \n"
@@ -262,10 +258,10 @@ mod tests {
     #[test]
     fn types_like_yaml_rust() {
         let mut root = Node::map();
-        root.push("a", Node::int(1));
-        root.push("b", Node::dquo("1"));
-        root.push("c", Node::auto("?"));
-        root.push("d", Node::boolean(true));
+        root.set("a", Node::int(1));
+        root.set("b", Node::dquo("1"));
+        root.set("c", Node::auto("?"));
+        root.set("d", Node::boolean(true));
         let yaml = root.to_yaml();
         assert_eq!(yaml["a"], Yaml::Integer(1));
         assert_eq!(yaml["b"], Yaml::String("1".into()));

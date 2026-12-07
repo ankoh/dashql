@@ -1,6 +1,6 @@
-# The crate of the snapshot tests (dashql_snapshots): it loads the snapshot files of tests/snapshots/<category>/ as
-# libtest-mimic trials for the tests of the packages, its encoders and harnesses write what the code produces, and
-# :snapshotter regenerates the snapshot files from their templates.
+# The crate of the snapshot tests (dashql_snapshots): its categories complete the cases of the templates in
+# tests/snapshots/<category>/ with what the code produces. The tests of the packages compare them with the snapshot
+# files, a libtest-mimic trial per case, and :snapshotter writes them into the snapshot files.
 #
 # All third-party crates resolve from the isolated @core_crates universe (MODULE.bazel).
 
@@ -61,13 +61,7 @@ rust_binary(
     # Snapshot generation runs the whole pipeline over large scripts (TPC-DS), always optimize
     rustc_flags = ["-Copt-level=3"],
     visibility = ["//tests/snapshots:__subpackages__"],
-    deps = [
-        ":dashql_snapshots",
-        "//packages/dashql-core:dashql_core",
-        "//packages/dashql-core-profile:dashql_core_profile",
-        "//packages/dashql-parser:dashql_parser",
-        "//proto/fb:dashql_buffers_rs",
-    ],
+    deps = [":dashql_snapshots"],
 )
 
 # rustfmt of the Rust files of the package, see //bazel:rustfmt.bzl

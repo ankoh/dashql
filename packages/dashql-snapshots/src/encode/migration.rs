@@ -1,4 +1,4 @@
-//! The migration snapshot encoder: a storage root of some storage version, or a workbook folder of some format
+//! The migration snapshots: a storage root of some storage version, or a workbook folder of some format
 //! version, and what the migration makes of it.
 //!
 //! A root case lists the files of the root by path (`files`), the empty directories (`empty-dirs`) and the files of the
@@ -20,10 +20,10 @@ use crate::executor::block_on_alone;
 use crate::ryml::Node;
 use dashql_core_runtime::host::{HostError, LogLevel};
 use dashql_core_storage::storage::FileStamp;
-use dashql_core_storage::workbook_format::data::WORKBOOK_FORMAT_VERSION;
+use dashql_core_storage::workbook_format::data::{STORAGE_VERSION, WORKBOOK_FORMAT_VERSION};
 use dashql_core_storage::workbook_format::migration::{migrate_folder, FolderHost};
 use dashql_core_storage::workbook_format::storage_migration::{
-    migrate_storage, DirEntry, StorageMigrationSummary, StorageRootHost,
+    migrate_storage, run_storage_migration_step, DirEntry, StorageMigrationSummary, StorageRootHost,
 };
 use yaml_rust2::Yaml;
 
@@ -336,13 +336,8 @@ fn texts(node: &Yaml, key: &str) -> Result<Vec<(String, String)>, String> {
     }
 }
 
-/// Is a case one of a workbook folder?
-pub fn is_folder_case(case: &Yaml) -> bool {
-    !matches!(case["folder"], Yaml::BadValue)
-}
-
 /// The storage root of a root case
-pub fn root_of_case(case: &Yaml) -> Result<FakeRoot, String> {
+fn root_of_case(case: &Yaml) -> Result<FakeRoot, String> {
     let root = FakeRoot::default();
     root.fs.borrow_mut().has_native = case["native-folders"].as_bool().unwrap_or(true);
     for (path, text) in texts(&case["files"], "files")? {
@@ -384,7 +379,8 @@ fn encode_summary(summary: &StorageMigrationSummary) -> Node {
     map.into_flow_node()
 }
 
-/// Migrate the storage of a root case and encode what it holds after it
+/// Migrate the storage of a root case and encode what it holds after it. The steps that ran, run again on the migrated
+/// storage, change nothing: steps are idempotent, an interrupted migration repeats its step.
 fn encode_root_case(case: &Yaml) -> Result<Node, String> {
     let root = root_of_case(case)?;
     let first = root.migrate();
@@ -412,8 +408,18 @@ fn encode_root_case(case: &Yaml) -> Result<Node, String> {
     if !tree.native_files.is_empty() {
         out.insert("native-files", encode_files(&tree.native_files, ""));
     }
-    if first.is_ok() {
+    if let Ok(summary) = first {
+        for version in (STORAGE_VERSION - i64::from(summary.steps) + 1)..=STORAGE_VERSION {
+            block_on_alone(run_storage_migration_step(&root, version))
+                .map_err(|error| format!("step {version} fails again: {}", error.message()))?;
+            if root.tree() != tree {
+                return Err(format!("step {version} changes the migrated storage again"));
+            }
+        }
         let rerun = root.migrate().map_err(|error| format!("the second start fails: {}", error.message()))?;
+        if root.tree() != tree {
+            return Err("the second start changes the migrated storage".to_string());
+        }
         out.insert("rerun", encode_summary(&rerun));
     }
     Ok(out.into_node())
@@ -446,18 +452,11 @@ fn encode_folder_case(case: &Yaml) -> Result<Node, String> {
     Ok(out.into_node())
 }
 
-/// Migrate the storage root or the workbook folder of a case and encode the outcome as a styled tree
-pub fn encode_migration_case(case: &Yaml) -> Result<Node, String> {
-    if is_folder_case(case) {
-        encode_folder_case(case)
-    } else {
-        encode_root_case(case)
-    }
-}
-
-/// Migrate the storage root or the workbook folder of a case and encode the outcome
-pub fn encode_case(case: &Yaml) -> Result<Yaml, String> {
-    encode_migration_case(case).map(|node| node.to_yaml())
+/// Migrate the storage root or the workbook folder of a case
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let encode = if case.get("folder").is_some() { encode_folder_case } else { encode_root_case };
+    case.set("expected", encode(&case.to_yaml())?);
+    Ok(())
 }
 
 #[cfg(test)]

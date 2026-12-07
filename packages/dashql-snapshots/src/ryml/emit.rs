@@ -383,7 +383,7 @@ mod tests {
             (ScalarStyle::Auto, newlines),
         ] {
             let mut root = Node::map();
-            root.push("a", Node::Scalar(Scalar::new(text, style)));
+            root.set("a", Node::Scalar(Scalar::new(text, style)));
             let yaml = emit_root(&root);
             assert_eq!(yaml, format!("a: {expected}\n"));
             let read = crate::ryml::parse::parse(&yaml).unwrap().unwrap();

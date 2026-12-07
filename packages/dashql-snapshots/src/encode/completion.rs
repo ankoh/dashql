@@ -1,18 +1,15 @@
-//! The completion snapshot encoder and the runner of completion snapshot cases.
+//! The completion snapshots.
 
 use super::{encode_location_text, object_id_text, plain, Map};
-use crate::encode::analyzer::{encode_catalog_script, encode_script};
+use crate::encode::analyzer::{analyze_script, complete_catalog, encode_script};
 use crate::ryml::Node;
+use crate::trim_input;
 use dashql_buffers::analyzer::NameTag;
 use dashql_buffers::completion::CandidateTag;
-use dashql_core::catalog::{Catalog, CatalogLayer};
 use dashql_core::completion::{CandidateInfo, CandidateObjectRef, Completion};
 use dashql_core::cursor::{ScriptCursor, ScriptView};
 use dashql_core::utils::quote_identifier;
-use dashql_parser::parser::parse;
-use dashql_parser::scanner::scan;
 use std::sync::Arc;
-use yaml_rust2::Yaml;
 
 /// The names of the set bits of a tag bitset, in bit order
 fn tag_names(value: u32, bits: u32, name: impl Fn(u32) -> Option<&'static str>) -> Vec<Node> {
@@ -142,71 +139,43 @@ pub fn encode_completion(out: &mut Map, completion: &Completion) {
     out.insert("entries", Node::seq(entries));
 }
 
-/// The output of a completion snapshot case
-pub struct CompletionCase {
-    /// The encoded catalog script, if the case has one
-    pub catalog: Option<Yaml>,
-    /// The encoded editor script
-    pub editor: Yaml,
-    /// The encoded completion at the cursor
-    pub completions: Yaml,
-}
+/// Analyze the catalog and the editor script of a case, and complete at its cursor, `index` bytes after the beginning
+/// of the first occurrence of `text` (`cursor.search`)
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let catalog = complete_catalog(case)?;
+    let editor = case.get_mut("editor").ok_or("a case needs an editor")?;
+    let analyzed = Arc::new(analyze_script(&catalog, &trim_input(editor.text("input")))?);
+    editor.extend(encode_script(&analyzed, None));
 
-/// Run a completion snapshot case: analyze the catalog script and the editor script like the
-/// analyzer snapshots, place the cursor at the first occurrence of `search_text` plus `search_index`, and complete.
-pub fn complete_case(
-    capabilities: Option<dashql_core::capabilities::Capabilities>,
-    catalog_input: Option<&str>,
-    editor_input: &str,
-    search_text: &str,
-    search_index: usize,
-    limit: usize,
-) -> Result<CompletionCase, String> {
-    let mut catalog = Catalog::new();
-    if let Some(capabilities) = capabilities {
-        catalog.set_capabilities(capabilities);
-    }
-    let mut catalog_yaml = None;
-    if let Some(input) = catalog_input {
-        let entry_id = catalog.allocate_entry_id();
-        let parsed = Arc::new(parse(Arc::new(scan(input, 0, entry_id))));
-        let analyzed = dashql_core::analyzer::analyze(parsed, &catalog).map_err(|e| e.message)?;
-        catalog_yaml = Some(encode_catalog_script(&analyzed).to_yaml());
-        catalog.load_script(Arc::new(analyzed), CatalogLayer::CONNECTION).map_err(|e| e.message)?;
-    }
-    let entry_id = catalog.allocate_entry_id();
-    let scanned = Arc::new(scan(editor_input, 0, entry_id));
-    let parsed = Arc::new(parse(scanned.clone()));
-    let analyzed = Arc::new(dashql_core::analyzer::analyze(parsed.clone(), &catalog).map_err(|e| e.message)?);
-    let editor_yaml = encode_script(&analyzed, None).to_yaml();
-
-    let search_pos =
-        editor_input.find(search_text).ok_or_else(|| format!("cursor search text {search_text:?} not found"))?;
-    let offset = search_pos + search_index;
-    if offset > editor_input.len() {
-        return Err("cursor out of bounds".into());
+    let (parsed, scanned) = (&analyzed.parsed, &analyzed.parsed.scanned);
+    let search = case.get("cursor").and_then(|c| c.get("search")).ok_or("a case needs a cursor")?;
+    let search_text = search.text("text");
+    let found = scanned.text.find(search_text).ok_or_else(|| format!("couldn't locate cursor `{search_text}`"))?;
+    let offset = found + search.text("index").parse::<usize>().map_err(|e| format!("cursor index: {e}"))?;
+    if offset > scanned.text.len() {
+        return Err("cursor index out of bounds".into());
     }
     let view =
-        ScriptView { scanned: Some(&scanned), parsed: Some(&parsed), analyzed: Some(&analyzed), catalog: &catalog };
+        ScriptView { scanned: Some(scanned), parsed: Some(parsed), analyzed: Some(&analyzed), catalog: &catalog };
     let cursor = ScriptCursor::place(view, offset);
     if cursor.scanner_location.is_none() {
-        return Err("COMPLETION_MISSES_SCANNER_TOKEN".into());
+        return Err("the cursor misses the scanner tokens".into());
     }
+    let completions = case.get_mut("completions").ok_or("a case needs completions")?;
+    let limit = completions.text("limit").parse().map_err(|e| format!("completions limit: {e}"))?;
     let completion = Completion::compute(&cursor, limit);
     let mut out = Map::new();
-    out.int("limit", limit as i64);
     // Completions inside comments have no target symbol, only those of comment tags have candidates
     if completion.target_symbol.is_none() {
         out.int("no-target", 1);
-        if !completion.top_candidates.is_empty() {
-            encode_completion(&mut out, &completion);
-        }
-        return Ok(CompletionCase { catalog: catalog_yaml, editor: editor_yaml, completions: out.into_yaml() });
     }
-    encode_completion(&mut out, &completion);
+    if completion.target_symbol.is_some() || !completion.top_candidates.is_empty() {
+        encode_completion(&mut out, &completion);
+    }
     if let Some(target) = completion.target_symbol {
         let loc = target.symbol.location;
-        encode_location_text(&mut out, editor_input, loc.offset, loc.length, "text");
+        encode_location_text(&mut out, &scanned.text, loc.offset, loc.length, "text");
     }
-    Ok(CompletionCase { catalog: catalog_yaml, editor: editor_yaml, completions: out.into_yaml() })
+    completions.extend(out.into_node());
+    Ok(())
 }

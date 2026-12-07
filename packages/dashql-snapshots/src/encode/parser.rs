@@ -1,12 +1,15 @@
-//! The parser snapshot encoder.
+//! The parser snapshots.
 
 use super::{encode_location_range, encode_location_text, Map};
 use crate::ryml::Node;
+use crate::trim_input;
 use dashql_buffers::parser::{CommentBlockType, Node as AstNode, NodeType, StatementType};
 use dashql_parser::parser::actions::enum_text;
 use dashql_parser::parser::context::resolve_text_span;
-use dashql_parser::parser::ParsedScript;
+use dashql_parser::parser::{parse, ParsedScript};
+use dashql_parser::scanner::scan;
 use dashql_parser::span::TextSpan;
+use std::sync::Arc;
 
 fn enum_name(name: Option<&'static str>) -> &'static str {
     name.unwrap_or("")
@@ -182,4 +185,13 @@ pub fn encode_script(parsed: &ParsedScript, text: &str) -> Node {
         .collect();
     root.insert("comment-warnings", Node::seq(warnings));
     root.into_node()
+}
+
+/// Parse the input of a case
+pub fn complete(case: &mut Node) -> Result<(), String> {
+    let input = trim_input(case.text("input"));
+    let parsed = parse(Arc::new(scan(&input, 0, 1)));
+    case.set("expected", encode_script(&parsed, &input));
+    case.set("input", Node::literal(input));
+    Ok(())
 }
