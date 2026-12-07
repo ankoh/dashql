@@ -1,5 +1,5 @@
-//! The exports of workbooks: a `.dashql` file, a link that carries the archive, the workbook tables of a cloud, and the
-//! link of a connection (docs/design/dashql_core.md, docs/design/workbook_tables.md).
+//! The exports of workbooks: a `.dashql` file and the workbook tables of a cloud, and the link of a connection
+//! (docs/design/dashql_core.md, docs/design/workbook_tables.md).
 //!
 //! The runtime reads the workbook from the storage of the platform, the stored results of its scripts from the results
 //! of the workbook (retained while the export reads them) and the live params and names of its connections from its
@@ -39,8 +39,6 @@ pub enum ExportFormat {
     /// A `.dashql` archive, a Blob of the handle table
     #[default]
     Archive,
-    /// A link that carries the archive inline, without the stored results
-    Link,
     /// The workbook tables, e.g. for a cloud: the rows and the Parquet files of the attachments and results by handle
     Tables,
 }
@@ -53,11 +51,11 @@ pub struct ExportOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub format: ExportFormat,
-    /// Carry the stored results of the scripts, a link never does
+    /// Carry the stored results of the scripts
     #[serde(default)]
     #[tsify(optional)]
     pub results: Option<bool>,
-    /// Carry the catalogs of the connections, true for files and tables and false for links if absent
+    /// Carry the catalogs of the connections, true if absent
     #[serde(default)]
     #[tsify(optional)]
     pub with_catalog: Option<bool>,
@@ -69,10 +67,6 @@ pub struct ExportOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub preserve_uuids: Option<bool>,
-    /// The URL of the app that opens a link
-    #[serde(default)]
-    #[tsify(optional)]
-    pub link_base: Option<String>,
 }
 
 /// The options of the link of a connection
@@ -144,8 +138,6 @@ pub struct ExportedResults {
 pub struct ExportOutcome {
     /// The archive, a Blob of the handle table that the caller releases
     pub archive: Option<u32>,
-    /// The link
-    pub link: Option<String>,
     /// The stored results that the export carries
     pub results: ExportedResults,
 }
@@ -334,20 +326,18 @@ impl Exports {
         files: &HostFiles,
         retained: &mut RetainedResults,
     ) -> Result<ExportOutcome, HostError> {
-        let link = options.format == ExportFormat::Link;
         let mut shared = SharedWorkbookExportOptions {
             with_login_hint: options.with_login_hint,
-            with_catalog: options.with_catalog,
             preserve_uuids: options.preserve_uuids.unwrap_or(false),
             connection_names: HashMap::new(),
         };
         let Some(stamps) = self.workbooks.persistence.writer().map(|writer| writer.stamps().clone()) else {
             return Err(HostError::new("the runtime keeps no files, its platform has no storage"));
         };
+        let with_catalog = options.with_catalog.unwrap_or(true);
         let bundle =
-            super::archives::read_stored_bundle(&self.platform, &stamps, files, workbook_id, shared.with_catalog(link))
-                .await?;
-        let (results, counts) = if !link && options.results.unwrap_or(false) {
+            super::archives::read_stored_bundle(&self.platform, &stamps, files, workbook_id, with_catalog).await?;
+        let (results, counts) = if options.results.unwrap_or(false) {
             self.retain_results(workbook_id, files, retained).await?
         } else {
             (Vec::new(), ExportedResults::default())
@@ -370,11 +360,6 @@ impl Exports {
             ExportFormat::Archive => {
                 let archive = write_archive(&self.platform, &tables).await?;
                 outcome.archive = Some(self.platform.register(&archive)?);
-            }
-            ExportFormat::Link => {
-                let base =
-                    options.link_base.as_deref().ok_or_else(|| HostError::new("a link needs the URL of the app"))?;
-                outcome.link = Some(archive_link(&self.platform, files, &tables, base).await?);
             }
             ExportFormat::Tables => {
                 let consume =

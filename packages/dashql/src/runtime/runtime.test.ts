@@ -175,7 +175,7 @@ describe('the runtime', () => {
         await expect(execution).rejects.toThrow('the runtime was destroyed');
         await expect(runtime.setupConnection(connection.connectionId)).rejects.toThrow('the runtime was destroyed');
         await expect(runtime.runWorkbook(workbook.workbookId)).rejects.toThrow('the runtime was destroyed');
-        await expect(runtime.exportLink(workbook.workbookId, 'https://dashql.app')).rejects.toThrow('the runtime was destroyed');
+        await expect(runtime.exportArchive(workbook.workbookId)).rejects.toThrow('the runtime was destroyed');
         await expect(runtime.restore()).rejects.toThrow('the runtime was destroyed');
         await expect(runtime.settleCatalog(connection.connectionId)).rejects.toThrow('the runtime was destroyed');
         await expect(runtime.renameAttachment(workbook.workbookId, 'sales.parquet', 'revenue')).rejects.toThrow('the runtime was destroyed');

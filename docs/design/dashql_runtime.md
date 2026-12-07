@@ -370,7 +370,7 @@ is a typed method with its contract rather than a generated table, the app reads
 | `restore`, `restoreWorkbook`, `deleteInvalidWorkbook` | The restore |
 | `attachFiles`, `renameAttachment`, `detachFile`, `refreshAttachments` | Attachments |
 | `runWorkbook`, `runScript`, `stopRun`, `cancelScript`, `setUpOpenedWorkbook` | Runs; `cancelScript` stops the run that holds the workbook, also one of a single script, else cancels the latest query of the script; the setups of the connections of an opened workbook |
-| `exportArchive`, `exportLink`, `exportTables`, `readImport`, `commitImport` | Imports and exports |
+| `exportArchive`, `exportTables`, `readImport`, `commitImport` | Imports and exports |
 | `duplicateWorkbook`, `relocateWorkbook` | Copies of a stored workbook, written and verified like an import: the copy of the sidebar under a new id with " (copy)" after its name, restored; the move of a workbook of the origin private file system into a native folder (`folderStorage` of the platform), whose files there are verified before the workbook tree routes it there and its files in OPFS go. The app writes the pending writes of the workbook and pauses the writer before a move, and reloads after it |
 | `allocateId`, `catalogRelationsFile`, `bindHyperLink`, `revealConnectionSecrets`, `exportConnection`, `exportedResults`, `withStoredResult`, `dropImport`, `checkWorkbookFolders`, `answerExternalChange` | Commands of the module that the app needs, passed on and refused once the runtime is destroyed |
 | `storage` | `StorageCommands`, the commands of the storage writer: flush (`closing` while the window closes), flush of a workbook, holds, handover, discarding failed writes, statistics |

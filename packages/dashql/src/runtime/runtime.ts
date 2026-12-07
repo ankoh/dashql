@@ -110,7 +110,7 @@ export type ImportSource =
     | { tables: { rows: Record<string, Uint8Array>; data: { tableName: string; file: Blob | Uint8Array; crc32?: number | null }[]; errorPrefix?: string } };
 
 /// The options of an export of a workbook, without its format
-export type ExportOptions = Omit<core.ExportOptions, 'format' | 'linkBase'>;
+export type ExportOptions = Omit<core.ExportOptions, 'format'>;
 
 /// Connects the channels of the host that the setups ask for: the embedded Hyper and Hyper over gRPC. The runtime speaks
 /// Trino, Hyper over HTTP and the Hyper of Salesforce itself. Node connects the embedded Hyper.
@@ -761,14 +761,6 @@ export class Runtime {
         if (outcome.archive != null) this.handles.release(outcome.archive);
         if (archive == null) throw new Error('the export wrote no archive');
         return { archive, results: outcome.results };
-    }
-
-    /// Export a workbook as a link that carries its archive inline, without cached results and, by default, without
-    /// the catalogs. `linkBase` is the URL of the app that opens the link.
-    async exportLink(workbookId: string, linkBase: string, options: Omit<ExportOptions, 'results'> = {}): Promise<string> {
-        const outcome = await this.live().exportWorkbook(workbookId, { ...options, format: 'link', linkBase }, null);
-        if (outcome.link == null) throw new Error('the export wrote no link');
-        return outcome.link;
     }
 
     /// Export the workbook tables of a workbook, e.g. for a cloud. `consume` gets the rows and the Parquet files of the

@@ -1467,7 +1467,6 @@ fn exports_only_the_connections_that_the_scripts_use_with_fresh_ids() {
     let (workbook, _) = shared_export_head(&bundle.workbook, &bundle.catalogs, &live, &preserved, &mut uuids());
     assert_eq!(workbook.workbook_id, TEST_WORKBOOK_ID);
     assert_eq!(workbook.connections[0].params["trino"]["auth"]["basic"]["username"], json!(""));
-    assert!(options.with_catalog(false) && !options.with_catalog(true));
 }
 
 #[test]

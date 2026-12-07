@@ -81,12 +81,10 @@ describe('The imports and exports of the runtime', () => {
         runtime.free();
     });
 
-    it('export an archive and a link, and import the archive as a new workbook', async () => {
+    it('export an archive and import it as a new workbook', async () => {
         const { runtime, platform, storage } = createRuntime();
         const exported = await runtime.exportWorkbook(WB, { format: 'archive' }, null);
         expect(exported.archive).not.toBeNull();
-        const link = await runtime.exportWorkbook(WB, { format: 'link', linkBase: 'https://app.dashql.app' }, null);
-        expect(link.link).toMatch(/^https:\/\/app\.dashql\.app\/\?zip=/);
 
         // The export gave the workbook and its connection fresh ids, the import registers it as a new workbook
         const preview = await runtime.readImport({ archive: exported.archive! });
@@ -105,6 +103,15 @@ describe('The imports and exports of the runtime', () => {
         // The runtime restored the workbook
         expect(runtime.views('workbook', [workbook.workbookId])[0]).toMatchObject({ name: 'Sales' });
         platform.handles.release(exported.archive!);
+        runtime.free();
+    });
+
+    it('link a connection as an archive in the parameter zip', async () => {
+        const { runtime } = createRuntime();
+        const preview = await runtime.readImport({ archive: (await runtime.exportWorkbook(WB, { format: 'archive' }, null)).archive! });
+        const { registered } = await runtime.commitImport(preview.importId, {}, null);
+        const link = await runtime.exportConnection(registered[0], { linkBase: 'https://app.dashql.app' });
+        expect(link).toBe('https://app.dashql.app/?zip=YXJjaGl2ZQ');
         runtime.free();
     });
 

@@ -109,23 +109,14 @@ pub fn workbook_archive_entries<B>(tables: &WorkbookTables<B>) -> Vec<ArchiveWri
 pub struct SharedWorkbookExportOptions {
     /// Carry the login hint of the sharer, true if absent
     pub with_login_hint: Option<bool>,
-    /// Include the catalogs of the connections, true for files and false for links if absent
-    pub with_catalog: Option<bool>,
     /// Keep the workbook and connection ids instead of fresh ones
     pub preserve_uuids: bool,
     /// The names the user gave the connections, an import names new connections after them
     pub connection_names: HashMap<String, String>,
 }
 
-impl SharedWorkbookExportOptions {
-    /// Does the export read the catalogs of the connections? Links leave them out by default.
-    pub fn with_catalog(&self, link: bool) -> bool {
-        self.with_catalog.unwrap_or(!link)
-    }
-}
-
-/// The bundle of a workbook that is exported: only the connections that the scripts use, with the query results of a
-/// file export (never those of a link)
+/// The bundle of a workbook that is exported: only the connections that the scripts use, with the query results that the
+/// export carries
 pub fn exported_bundle<B>(mut bundle: WorkbookBundle<B>, results: Vec<WorkbookBundleResult<B>>) -> WorkbookBundle<B> {
     let (workbook, catalogs) = prune_bundle_connections(&bundle.workbook, &bundle.catalogs);
     bundle.workbook = workbook;

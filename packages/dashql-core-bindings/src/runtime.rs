@@ -2141,10 +2141,9 @@ impl Runtime {
 
     // The imports and exports of workbooks
 
-    /// Export a workbook: a `.dashql` archive (a Blob of the handle table that the caller releases), a link, or the
-    /// workbook tables, which go to `consume` and stay readable until it settled. The pending writes of the workbook
-    /// are written first, the stored results are retained while the export reads them. Rejects with what the platform
-    /// failed with.
+    /// Export a workbook: a `.dashql` archive (a Blob of the handle table that the caller releases) or the workbook
+    /// tables, which go to `consume` and stay readable until it settled. The pending writes of the workbook are written
+    /// first, the stored results are retained while the export reads them. Rejects with what the platform failed with.
     #[wasm_bindgen(js_name = exportWorkbook, unchecked_return_type = "Promise<ExportOutcome>")]
     pub fn export_workbook(
         &self,
