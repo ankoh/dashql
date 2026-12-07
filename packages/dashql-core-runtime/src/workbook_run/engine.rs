@@ -31,24 +31,17 @@ use crate::workbook::{RunPlanRequest, ScriptKey, ScriptVisualization, SessionHan
 /// The statements that settle between two yields to the host
 const EXECUTION_YIELD_INTERVAL: usize = 8;
 
-/// A query that runs, by its id
-struct ActiveQuery {
-    connection_id: String,
-    /// Was it asked to stop?
-    cancelling: bool,
-}
-
 /// What the run and the tasks of its statements share
 struct Control {
     /// Was the run cancelled?
     cancelled: Cell<bool>,
     /// Did the run end?
     finished: Cell<bool>,
-    /// The queries that run
-    active: RefCell<BTreeMap<QueryId, ActiveQuery>>,
-    /// The queries that ended with a result to analyze, by connection: their analyses may still run, a Stop stops them.
-    /// The run lets go of them once it ended.
-    analyzed: RefCell<Vec<(String, QueryId)>>,
+    /// The queries that run, with whether they were asked to stop
+    active: RefCell<BTreeMap<QueryId, bool>>,
+    /// The queries that ended with a result to analyze: their analyses may still run, a Stop stops them. The run lets go
+    /// of them once it ended.
+    analyzed: RefCell<Vec<QueryId>>,
     /// Wakes the run, it waits for a statement or a task
     waker: RefCell<Option<Sender<()>>>,
     /// Was the run woken while it didn't wait?
@@ -465,33 +458,28 @@ impl<H: RunHost> Run<H> {
 
     /// Cancel the queries that run
     fn cancel_active(&self) {
-        let cancels: Vec<(String, QueryId)> = {
+        let cancels: Vec<QueryId> = {
             let mut active = self.control.active.borrow_mut();
             active
                 .iter_mut()
-                .filter(|(_, query)| !query.cancelling)
-                .map(|(id, query)| {
-                    query.cancelling = true;
-                    (query.connection_id.clone(), *id)
-                })
+                .filter_map(|(query_id, cancelling)| (!std::mem::replace(cancelling, true)).then_some(*query_id))
                 .collect()
         };
-        for (connection_id, query_id) in cancels {
-            let cancel = self.host.cancel(&connection_id, query_id);
-            self.spawn(cancel);
+        for query_id in cancels {
+            self.spawn(self.host.cancel(query_id));
         }
     }
 
     /// A query of the run ended with a result whose analysis may still run
-    fn analyzes(&self, connection_id: &str, query_id: QueryId) {
-        self.control.analyzed.borrow_mut().push((connection_id.to_string(), query_id));
+    fn analyzes(&self, query_id: QueryId) {
+        self.control.analyzed.borrow_mut().push(query_id);
     }
 
     /// Stop the analyses of the results of the run that still run, the run doesn't wait for them
     fn stop_analyses(&self) {
         let analyzed = std::mem::take(&mut *self.control.analyzed.borrow_mut());
-        for (connection_id, query_id) in analyzed {
-            self.host.spawn(Box::pin(self.host.cancel(&connection_id, query_id)));
+        for query_id in analyzed {
+            self.host.spawn(Box::pin(self.host.cancel(query_id)));
         }
     }
 
@@ -1315,13 +1303,12 @@ impl<H: RunHost> Run<H> {
         let Some(mut statement) = statements.get(result_node).cloned() else { return Ok(None) };
         statement.cached = true;
         let Some(script_key) = self.keys.get(script as usize).copied() else { return Ok(None) };
-        let connection_id = self.connection_of(script).to_string();
         let mut details = vec![detail("workbookId", self.workbook_id.clone()), detail("key", file.key.clone())];
         details.extend(statement.log_fields());
         let trace = self.statement_trace(script)?;
         details.extend(trace.log_fields());
         let request = StatementRequest {
-            connection_id: connection_id.clone(),
+            connection_id: self.connection_of(script).to_string(),
             script_key,
             text: node.sql.clone().unwrap_or_default(),
             analyze_results: self.options.analyze,
@@ -1335,7 +1322,7 @@ impl<H: RunHost> Run<H> {
         let query_id = handle.query_id;
         details.insert(1, detail("query", query_id.to_string()));
         self.log(LogLevel::Info, "Reusing the stored result of a script", details);
-        self.control.active.borrow_mut().insert(query_id, ActiveQuery { connection_id, cancelling: false });
+        self.control.active.borrow_mut().insert(query_id, false);
         // The status names the script while its file is read, a large result takes a while
         let file_name = self.file(script);
         self.emit(|state| state.step = Some(RunStep::Reading { file: file_name }));
@@ -1344,7 +1331,7 @@ impl<H: RunHost> Run<H> {
         let has_result = match served {
             Ok(has_result) => {
                 if has_result && self.options.analyze {
-                    self.analyzes(self.connection_of(script), query_id);
+                    self.analyzes(query_id);
                 }
                 has_result
             }
@@ -1766,16 +1753,13 @@ impl<H: RunHost> Run<H> {
         let mut details = vec![
             detail("workbookId", self.workbook_id.clone()),
             detail("query", query_id.to_string()),
-            detail("connectionId", connection_id.clone()),
+            detail("connectionId", connection_id),
         ];
         details.extend(planned.log_fields());
         details.push(detail("storesResult", stores.to_string()));
         details.extend(trace.log_fields());
         self.log(LogLevel::Info, "Running a planned statement", details);
-        self.control
-            .active
-            .borrow_mut()
-            .insert(query_id, ActiveQuery { connection_id: connection_id.clone(), cancelling: false });
+        self.control.active.borrow_mut().insert(query_id, false);
         self.apply(WorkbookAction::RegisterQuery { key: script_key, query_id: query_id as u32 })?;
         if output {
             self.apply(WorkbookAction::SetExecutionVisualization {
@@ -1792,7 +1776,7 @@ impl<H: RunHost> Run<H> {
                 // The statements after it start once its result is there, a materialized result must be written first
                 let has_result = done.await.map_err(RunFailure::from_statement)?;
                 if has_result && analyzes {
-                    run.analyzes(&connection_id, query_id);
+                    run.analyzes(query_id);
                 }
                 if let Some(path) = &materialization {
                     // A failed or cancelled run writes no more files

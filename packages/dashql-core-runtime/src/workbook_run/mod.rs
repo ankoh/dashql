@@ -129,7 +129,7 @@ pub trait RunHost: Host {
     /// Run a statement on its connection
     fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure>;
     /// Cancel a statement, completes once it is cancelled. A statement that ended stops the analysis of its result.
-    fn cancel(&self, connection_id: &str, query_id: QueryId) -> impl Future<Output = ()> + 'static;
+    fn cancel(&self, query_id: QueryId) -> impl Future<Output = ()> + 'static;
 
     /// Can the statements of a connection run? The scripts of one that can't use their stored results whatever their
     /// keys, the others are skipped with the scripts that follow them.

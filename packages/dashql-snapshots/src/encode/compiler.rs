@@ -117,7 +117,7 @@ impl RunHost for RecordingHost {
         self.statements.borrow_mut().push(request);
         Ok(StatementHandle { query_id, done: Box::pin(std::future::ready(Ok(has_result))) })
     }
-    fn cancel(&self, _connection_id: &str, _query_id: QueryId) -> impl Future<Output = ()> + 'static {
+    fn cancel(&self, _query_id: QueryId) -> impl Future<Output = ()> + 'static {
         std::future::ready(())
     }
     fn can_run(&self, _connection_id: &str) -> bool {

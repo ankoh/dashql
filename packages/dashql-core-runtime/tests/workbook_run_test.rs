@@ -154,7 +154,7 @@ impl RunHost for FakeHost {
         })
     }
 
-    fn cancel(&self, _connection_id: &str, query_id: QueryId) -> impl Future<Output = ()> + 'static {
+    fn cancel(&self, query_id: QueryId) -> impl Future<Output = ()> + 'static {
         let mut state = self.state.borrow_mut();
         state.calls.push(format!("cancel {query_id}"));
         let sender = state.statements.iter_mut().find(|s| s.query_id == query_id).and_then(|s| s.done.take());
