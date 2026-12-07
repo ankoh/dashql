@@ -22,8 +22,7 @@ use dashql_core_runtime::connection_setup::{
 use dashql_core_runtime::connections::authentication::SharedCredentials;
 use dashql_core_runtime::connections::open_setup::OpenSetup;
 use dashql_core_runtime::connections::{
-    ChannelId, ConnectionAction, ConnectionHealth, ConnectorType, DetailedError, HyperAction, JsonObject,
-    OAuthPkceChallenge, SalesforceAction, TrinoAction,
+    ChannelId, ConnectionAction, ConnectionHealth, ConnectorType, DetailedError, JsonObject, OAuthPkceChallenge,
 };
 use dashql_core_runtime::executor::FailureKind;
 use dashql_core_runtime::host::{Host, HostError, LogLevel, OnHost};
@@ -56,11 +55,6 @@ pub struct SetupOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub params: Option<JsonParams>,
-    /// The params that the channel connects with when they differ from the ones that the connection keeps, e.g. the
-    /// credentials of the environment that are never written
-    #[serde(default)]
-    #[tsify(optional)]
-    pub channel_params: Option<JsonParams>,
     /// Log in again instead of using a session of the browser
     #[serde(default)]
     #[tsify(optional)]
@@ -129,8 +123,6 @@ pub(crate) struct RuntimeSetupHost {
     /// The setup attempt of the connection that the actions belong to, the connection ignores them once a later setup,
     /// a reset or a delete replaced the attempt
     epoch: u64,
-    /// The params that the connection keeps when the channel connects with others
-    kept_params: Option<JsonObject>,
     /// The listener of the steps of a login, it hears their names
     events: Option<Function>,
 }
@@ -168,29 +160,6 @@ fn tokens_json(tokens: &SalesforceTokens) -> Value {
 }
 
 impl RuntimeSetupHost {
-    /// An action with the params that the connection keeps
-    fn kept(&self, action: &ConnectionAction) -> ConnectionAction {
-        let Some(params) = &self.kept_params else { return action.clone() };
-        match action {
-            ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { .. }) => {
-                ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: params.clone() })
-            }
-            ConnectionAction::Trino(TrinoAction::OAuthStarted { .. }) => {
-                ConnectionAction::Trino(TrinoAction::OAuthStarted { params: params.clone() })
-            }
-            ConnectionAction::Salesforce(SalesforceAction::SetupStarted { .. }) => {
-                ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: params.clone() })
-            }
-            ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { .. }) => {
-                ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: params.clone() })
-            }
-            ConnectionAction::Hyper(HyperAction::ChannelReady { channel, .. }) => {
-                ConnectionAction::Hyper(HyperAction::ChannelReady { channel: channel.clone(), params: params.clone() })
-            }
-            action => action.clone(),
-        }
-    }
-
     /// Connect a channel through the platform
     fn connect(&self, request: Value) -> impl Future<Output = Result<ChannelId, HostError>> + 'static {
         self.platform.connect_channel(&self.setup_id, &js_json(request))
@@ -304,7 +273,7 @@ impl SetupHost for RuntimeSetupHost {
             return;
         };
         let Some(connections) = self.connections.upgrade() else { return };
-        let step = ConnectionAction::SetupStep { epoch: self.epoch, step: Box::new(self.kept(action)) };
+        let step = ConnectionAction::SetupStep { epoch: self.epoch, step: Box::new(action.clone()) };
         connections.apply_setup_step(connection_id, step);
     }
 
@@ -466,7 +435,6 @@ impl Connections {
         self: &Rc<Self>,
         setup_id: &str,
         connection_id: Option<String>,
-        kept_params: Option<JsonObject>,
         events: Option<Function>,
     ) -> Rc<RuntimeSetupHost> {
         let epoch = connection_id
@@ -483,7 +451,6 @@ impl Connections {
             setup_id: setup_id.to_string(),
             connection_id,
             epoch,
-            kept_params,
             events,
         })
     }
@@ -503,7 +470,7 @@ impl Connections {
         let force_relogin = options.force_relogin.unwrap_or(false);
         // The credentials of the login of the authentication, unless the user logs in again
         let credentials = if force_relogin { None } else { self.registry.borrow().shared_credentials(&connection_id) };
-        let prepared = (|| -> Result<(ConnectorType, JsonObject, Option<JsonObject>), String> {
+        let prepared = (|| -> Result<(ConnectorType, JsonObject), String> {
             let registry = self.registry.borrow();
             let connection = registry
                 .get(&connection_id)
@@ -514,20 +481,16 @@ impl Connections {
                 Some(params) => connector_params(params, connector)?,
                 None => state.params().without_draft_rows().params,
             };
-            let (params, kept) = match options.channel_params {
-                Some(channel) => (connector_params(channel, connector)?, Some(params)),
-                None => (params, None),
-            };
             if with_other && credentials.is_none() && logs_in(connector, &params) {
                 return Err("no connection of the authentication holds a login to share".to_string());
             }
-            Ok((connector, params, kept))
+            Ok((connector, params))
         })();
         // Params that don't read fail the setup before it touches the connection: the setup that runs goes on. The
         // attempt of a setup begins right away, the steps of the setup that it cancelled change nothing from now on.
-        let started = prepared.map(|(connector, params, kept)| {
+        let started = prepared.map(|(connector, params)| {
             let (number, token) = self.start_setup(&connection_id);
-            let host = self.setup_host(&connection_id, Some(connection_id.clone()), kept, None);
+            let host = self.setup_host(&connection_id, Some(connection_id.clone()), None);
             (connector, params, number, token, host)
         });
         let connections = self.clone();
@@ -695,7 +658,7 @@ impl Connections {
         events: Option<Function>,
     ) -> impl Future<Output = SetupOutcome> + 'static {
         let (number, token) = self.start_setup(&setup_id);
-        let host = self.setup_host(&setup_id, None, None, events);
+        let host = self.setup_host(&setup_id, None, events);
         let connections = self.clone();
         async move {
             let config = SalesforceOAuthConfig { oauth_redirect: options.oauth_redirect.unwrap_or_default() };
