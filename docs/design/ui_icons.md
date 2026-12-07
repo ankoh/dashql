@@ -238,8 +238,8 @@ decorative in one place and meaningful in another.
 bazel build //packages/dashql-app:tsc --output_groups=typecheck
 ```
 
-Run `bazel test //packages/dashql-app:test_chromium //packages/dashql-app:test_firefox` as well when behavior or components changed. An SVG-only
-change has no dedicated visual test, so standalone preview and in-context inspection remain important.
+Run `bazel test //packages/dashql-app:test_chromium` as well when behavior or components changed. An SVG-only change has
+no dedicated visual test, so standalone preview and in-context inspection remain important.
 
 ## Common Failures
 

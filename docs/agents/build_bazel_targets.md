@@ -4,26 +4,11 @@
 
 **All building, testing, and verification MUST be done through Bazel targets.**
 
-Do not invoke language-specific tools or package-manager scripts directly (`npx tsc`, `yarn build`, `yarn test`, `pnpm run build`, `pnpm test`, `npm run build`, `cargo build`, `cargo test`, etc.). These bypass the build system's dependency tracking, caching, and reproducibility guarantees — even when the underlying `package.json` script exists, the Bazel target is the source of truth.
-
-## Why Bazel Only?
-
-### Problems with Direct Tool Invocation
-
-Running `npx tsc` or `cargo build` directly:
-- **Breaks incremental builds** — Bazel doesn't know about changes made outside its sandbox
-- **Misses dependencies** — Tool may succeed locally but fail in CI due to missing deps
-- **Wastes time** — No shared cache, rebuilds everything
-- **Creates inconsistency** — Different results between local dev and CI
-- **Corrupts bazel-bin/** — Manual writes can invalidate Bazel's cache
-
-### Bazel Benefits
-
-- **Hermetic builds** — Same inputs always produce same outputs
-- **Shared cache** — [bazel-cache.dashql.app](https://bazel-cache.dashql.app) speeds up builds for everyone
-- **Correct dependencies** — Bazel enforces that all inputs are declared
-- **Parallel execution** — Bazel automatically parallelizes independent actions
-- **Cross-language support** — One tool for C++, Rust, TypeScript, and WebAssembly
+Do not invoke language-specific tools or package-manager scripts directly (`npx tsc`, `pnpm test`, `cargo build`, etc.).
+These bypass the dependency tracking, the caches and the reproducibility of the build, even when the underlying
+`package.json` script exists: the result can differ from CI. `pnpm install` (the lockfile, see "Updating Node
+Dependencies") and `pnpm dev` (the dev server, see "Development Servers") are the exceptions. Never write into
+`bazel-bin/` by hand, and trust the incremental builds, no `bazel clean`.
 
 ## Building Targets
 
@@ -397,7 +382,9 @@ bazel build //packages/dashql-app:tsc --output_groups=typecheck
 bazel test //packages/dashql:tsc_typecheck_test //packages/dashql:tsc_typecheck_tests_test //packages/dashql:tsc_typecheck_node_test
 ```
 
-**Never run `npx tsc` directly.** The check of the app uses `packages/dashql-app/tsconfig.bazel.json` in Bazel's sandbox and resolves `@akohn/dashql-react` through its package exports. The editor and the type checker of the dev server use the root `tsconfig.json`, so a mapping that is missing there does not fail the check.
+The check of the app uses `packages/dashql-app/tsconfig.bazel.json` in Bazel's sandbox and resolves
+`@akohn/dashql-react` through its package exports. The editor and the type checker of the dev server use the root
+`tsconfig.json`, so a mapping that is missing there does not fail the check.
 
 ### ESLint
 
@@ -549,50 +536,10 @@ Code and styles used by both the app and the website live in `packages/dashql-re
 `//packages/dashql-native:dev` defaults to `http://localhost:9002`; set
 `DASHQL_ELECTRON_RENDERER_URL` to use another loopback HTTP origin.
 
-## Anti-Patterns
-
-### Never Do This
-
-```bash
-# ❌ Direct TypeScript compilation
-npx tsc
-npx tsc --noEmit
-
-# ❌ Direct Cargo commands
-cargo build
-cargo test
-cargo check
-
-# ❌ Direct yarn / pnpm / npm scripts for building or testing
-yarn build
-yarn test
-yarn typecheck
-pnpm run build
-pnpm test
-npm run build
-
-# ❌ Manual file operations in bazel-bin/
-cp something.wasm bazel-bin/packages/foo/
-rm -rf bazel-bin/packages/bar/
-```
-
-### Always Do This
-
-```bash
-# ✅ Bazel type checking
-bazel build //packages/dashql-app:tsc --output_groups=typecheck
-
-# ✅ Bazel building
-bazel build //packages/dashql-native/proxy:addon
-
-# ✅ Bazel testing
-bazel test //packages/dashql-native:test
-
-# ✅ Bazel target for code generation
-bazel run //tests/snapshots/parser:update
-```
-
 ## Common Workflows
+
+These are the commands while a change is in the works. Before it is done, run the tests that depend on it, see "The
+Tests of a Change".
 
 ### After Changing TypeScript Code
 
@@ -600,9 +547,9 @@ bazel run //tests/snapshots/parser:update
 # Lint, type check and run tests
 bazel test //packages/dashql-app:eslint_test //packages/dashql-react:eslint_test //packages/dashql:eslint_test
 bazel build //packages/dashql-app:tsc --output_groups=typecheck
-bazel test //packages/dashql-app:test_chromium //packages/dashql-app:test_firefox
-# The package @akohn/dashql in Node and its bindings in the browsers
-bazel test //packages/dashql:all //packages/dashql/test/browser:all
+bazel test //packages/dashql-app:test_chromium
+# The package @akohn/dashql in Node and its bindings in Chromium
+bazel test --config=precommit //packages/dashql:all //packages/dashql/test/browser:all
 ```
 
 ### After Changing Rust Code
@@ -663,17 +610,6 @@ bazel run //tools/sql_format -- --write examples/snippets/hyper
 echo "SELECT  1" | bazel run //tools/sql_format -- -
 ```
 
-### Before Committing
-
-```bash
-# Run all tests, without Firefox and WebKit
-bazel test --config=precommit //...
-
-# Or run tests for changed areas only
-bazel test //packages/dashql-app:all
-bazel test //packages/dashql-core:all
-```
-
 ## Dependency Management
 
 ### Updating Rust Dependencies
@@ -713,15 +649,3 @@ pnpm install
 # Bazel will automatically pick up changes on next build
 bazel build //packages/dashql-app:pages
 ```
-
-## Summary
-
-When working as an agent:
-
-1. **Query first** — Use `bazel query` to discover targets
-2. **Build through Bazel** — Never invoke `tsc`, `cargo`, `npm run`, etc.
-3. **Test through Bazel** — All tests are Bazel targets
-4. **Verify through Bazel** — Type checking is a test target
-5. **Trust the cache** — Bazel's incrementality is correct; avoid `clean`
-
-If you find yourself typing `yarn`, `pnpm`, `npm`, `npx`, or `cargo`, stop and find the Bazel target instead.

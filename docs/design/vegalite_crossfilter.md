@@ -332,7 +332,7 @@ The relevant Bazel targets are:
 
 ```bash
 bazel build //packages/dashql-app:tsc --output_groups=typecheck
-bazel test //packages/dashql-app:test_chromium //packages/dashql-app:test_firefox
+bazel test //packages/dashql-app:test_chromium
 ```
 
 ## Future work
