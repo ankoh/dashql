@@ -9,12 +9,9 @@ import {
 } from '@akohn/dashql/platform/workbook/chart_config';
 
 import { loadVega } from './vegalite_loader.js';
-import { createVegaLiteConfig, resolveChartColors } from './vegalite_theme.js';
+import { createVegaLiteConfig, resolveChartColors, VEGA_LOG_LEVEL_ERROR } from './vegalite_theme.js';
 
 export { CHART_IMAGE_HEIGHT, CHART_IMAGE_SCALE, CHART_IMAGE_WIDTH };
-
-/// The Vega log level that only logs errors (vega.Error)
-const VEGA_LOG_LEVEL_ERROR = 1;
 
 export interface ChartImageOptions {
     /// The width in CSS pixels

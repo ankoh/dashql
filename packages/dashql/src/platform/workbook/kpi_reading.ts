@@ -79,8 +79,7 @@ function numberOf(type: arrow.DataType, value: unknown, temporal: boolean): numb
         if (!(value instanceof Uint32Array)) return null;
         return Number(Int128.decodeLE(value)) / 10 ** type.scale;
     }
-    const isTemporal = arrow.DataType.isTimestamp(type) || arrow.DataType.isDate(type);
-    if (arrow.DataType.isInt(type) || arrow.DataType.isFloat(type) || (temporal && isTemporal)) {
+    if (arrow.DataType.isInt(type) || arrow.DataType.isFloat(type) || (temporal && isTemporal(type))) {
         const number = typeof value === 'bigint' ? Number(value) : typeof value === 'number' ? value : value instanceof Date ? value.getTime() : NaN;
         return Number.isFinite(number) ? number : null;
     }
@@ -90,6 +89,11 @@ function numberOf(type: arrow.DataType, value: unknown, temporal: boolean): numb
 /// Is a column a column of numbers?
 function isNumeric(type: arrow.DataType): boolean {
     return arrow.DataType.isInt(type) || arrow.DataType.isFloat(type) || arrow.DataType.isDecimal(type);
+}
+
+/// Is a column a column of dates or timestamps?
+function isTemporal(type: arrow.DataType): boolean {
+    return arrow.DataType.isTimestamp(type) || arrow.DataType.isDate(type);
 }
 
 /// A string of a FlatBuffer, the object API may hold its bytes
@@ -249,7 +253,7 @@ export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {
     const xs: (number | null)[] = [];
     for (let row = 0; row < rows; ++row) xs.push(xField != null && xVector != null ? numberOf(xField.type, xVector.get(row), true) : null);
     let ordered: boolean | null = null;
-    if (xField != null && (isNumeric(xField.type) || arrow.DataType.isTimestamp(xField.type) || arrow.DataType.isDate(xField.type))) {
+    if (xField != null && (isNumeric(xField.type) || isTemporal(xField.type))) {
         const known = xs.filter((x): x is number => x != null);
         ordered = known.every((x, i) => i === 0 || known[i - 1] <= x);
     }
@@ -273,7 +277,7 @@ export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {
     const ys = charted.map(row => numbers[row]!);
     const range = chart === 'bar' ? extent(ys, [0, 0]) : extent(ys);
     if (chart != null && charted.length >= 2) {
-        const temporal = xField != null && (arrow.DataType.isTimestamp(xField.type) || arrow.DataType.isDate(xField.type));
+        const temporal = xField != null && isTemporal(xField.type);
         const dates = temporal ? xs.filter((x): x is number => x != null) : [];
         const format = temporal ? dateFormat(dates) : null;
         const xLabel = (row: number): string | null => {
@@ -315,11 +319,7 @@ export function readKpi(table: arrow.Table, spec: KpiSpec): KpiReading {
 /// Fit points into the unit square, y over its range, a flat line sits in the middle
 function normalize(points: [number, number][], [minY, maxY]: [number, number]): [number, number][] {
     if (points.length < 2) return [];
-    let [minX, maxX] = [Infinity, -Infinity];
-    for (const [x] of points) {
-        minX = Math.min(minX, x);
-        maxX = Math.max(maxX, x);
-    }
+    const [minX, maxX] = extent(points.map(([x]) => x));
     const width = maxX - minX;
     const height = maxY - minY;
     return points.map(([x, y]) => [

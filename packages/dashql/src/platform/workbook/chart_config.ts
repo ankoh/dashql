@@ -86,11 +86,6 @@ function jobExtent(job: keyof typeof SCHEME_EXTENTS, surface: string): number[] 
     return [...SCHEME_EXTENTS[job][isDarkColor(surface) ? 'dark' : 'light']];
 }
 
-/// A scheme of Vega for a job in the color scheme of a surface, as the scheme of a scale
-function jobScheme(name: string, job: keyof typeof SCHEME_EXTENTS, surface: string): { name: string; extent: number[] } {
-    return { name, extent: jobExtent(job, surface) };
-}
-
 /// A scheme of Vega for a job in the color scheme of a surface, as a named range of the config
 function jobRange(name: string, job: keyof typeof SCHEME_EXTENTS, surface: string): { scheme: string; extent: number[] } {
     return { scheme: name, extent: jobExtent(job, surface) };
@@ -306,8 +301,6 @@ export function withViewEncodings<T>(spec: T): T {
 const MAX_BAR_SIZE = 24;
 /// The channels of positions whose scales the look of a view reads
 const POSITION_CHANNELS = ['x', 'y'] as const;
-/// The channels whose legends are a row of keys above the plot
-const LEGEND_CHANNELS = ['color', 'fill', 'stroke'] as const;
 /// The width of a column of the legend row, a key and a label of at most `LEGEND_LABEL_LIMIT`
 const LEGEND_COLUMN_WIDTH = 120;
 const LEGEND_LABEL_LIMIT = 96;
@@ -318,7 +311,7 @@ const LEGEND_AXIS_ALLOWANCE = 60;
 /// the plot would get a second row after the fit and stick out above the chart.
 const LEGEND_COLUMNS = `max(1, floor(((containerSize()[0] || ${CHART_IMAGE_WIDTH}) - ${LEGEND_AXIS_ALLOWANCE}) / ${LEGEND_COLUMN_WIDTH}))`;
 
-/// The channels whose scales map values to colors
+/// The channels whose scales map values to colors, their legends are a row of keys above the plot
 const COLOR_CHANNELS = ['color', 'fill', 'stroke'] as const;
 /// The named ranges of the config, one per job of a color scale
 const COLOR_JOB_RANGES = new Set(['category', 'ordinal', 'ramp', 'heatmap', 'diverging']);
@@ -365,7 +358,7 @@ function withColorJob(def: Record<string, unknown>, surface: string): Record<str
     const { scheme, range: _range, ...rest } = scale;
     const name = schemeName(scheme);
     if (job !== 'category' && name != null && scale.range == null && schemesOf(job).includes(name)) {
-        return { ...def, scale: { ...rest, scheme: jobScheme(name, job, surface) } };
+        return { ...def, scale: { ...rest, scheme: { name, extent: jobExtent(job, surface) } } };
     }
     return { ...def, scale: job === 'category' ? rest : { ...rest, range: job } };
 }
@@ -463,7 +456,7 @@ function withViewLook(view: Record<string, unknown>, colors: ChartColors): Recor
 
     // The legend of the series is a row of keys above the plot, as many columns as fit the width, without the title
     // that repeats the name of the field. A legend of numbers keeps its place and its title.
-    for (const channel of LEGEND_CHANNELS) {
+    for (const channel of COLOR_CHANNELS) {
         const def = encoding[channel];
         if (!isObject(def) || typeof def.field !== 'string' || (def.type !== 'nominal' && def.type !== 'ordinal')) continue;
         if (def.legend === null || (isObject(def.legend) && def.legend.orient != null)) continue;

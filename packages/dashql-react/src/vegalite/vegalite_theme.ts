@@ -98,7 +98,7 @@ function resolveFont(): string {
     return family === '' ? CHART_FALLBACK_FONT : `${family}, ${CHART_FALLBACK_FONT}`;
 }
 
-/// The Vega-Lite config of all charts of the app: recessive axes and grids, thin marks, square bars.
+/// The Vega-Lite config of all charts of the app: recessive axes and grids, thin marks, bars with a rounded data end.
 export function createVegaLiteConfig(colors: ChartColors): Config {
     return createChartConfig(colors, resolveFont());
 }
@@ -251,4 +251,4 @@ export function withoutWindowResize(spec: VegaSpec): VegaSpec {
 /// The Vega log level that only logs errors (vega.Error).
 /// Charts are embedded with empty datasets and filled by updates, and windows can be empty,
 /// on empty data the extent transforms warn "Infinite extent" for every scale.
-const VEGA_LOG_LEVEL_ERROR = 1;
+export const VEGA_LOG_LEVEL_ERROR = 1;
