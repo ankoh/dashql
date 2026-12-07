@@ -12,8 +12,6 @@ export enum TextInputValidationStatus {
 interface TextInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'autoComplete'> {
     autoComplete?: boolean | string;
     leadingVisual?: React.ElementType;
-    /// A button before the text, stays usable while the input is disabled
-    leadingAction?: React.ReactElement<React.HTMLProps<HTMLButtonElement>>;
     trailingVisual?: React.ElementType;
     trailingAction?: React.ReactElement<React.HTMLProps<HTMLButtonElement>>;
     block?: boolean;
@@ -21,7 +19,7 @@ interface TextInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement
 }
 
 export const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>((props, ref): React.ReactElement => {
-    const { autoComplete, block, className, disabled, leadingVisual: LeadingVisual, leadingAction, trailingAction, trailingVisual: TrailingVisual, validationStatus, ...inputProps } = props;
+    const { autoComplete, block, className, disabled, leadingVisual: LeadingVisual, trailingAction, trailingVisual: TrailingVisual, validationStatus, ...inputProps } = props;
     return (
         <span className={classNames(styles.root, className, {
             [styles.root_disabled]: disabled,
@@ -30,11 +28,6 @@ export const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>((pro
             [styles.root_validation_warning]: validationStatus == TextInputValidationStatus.Warning,
             [styles.root_validation_error]: validationStatus == TextInputValidationStatus.Error,
         })}>
-            {leadingAction && (
-                <span className={styles.leading_action_container}>
-                    {leadingAction}
-                </span>
-            )}
             {LeadingVisual && (
                 <span className={styles.leading_visual_container}>
                     <LeadingVisual />
