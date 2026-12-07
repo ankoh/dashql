@@ -160,7 +160,7 @@ export function DataflowCanvas(props: Props): React.ReactElement {
 
 function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDependencies; layoutModule: core.DashQLDataflow }): React.ReactElement {
     const { workbookScripts, modifyWorkbookScripts, dependencies, layoutModule } = props;
-    // A read-only workbook creates, deletes and runs no script and saves no layout: a drag or a resize moves the boxes
+    // A read-only workbook creates, deletes and runs no script, resizes no box and saves no layout: a drag moves a box
     // while the canvas is open, the tags of the scripts stay
     const readOnly = useWorkbookReadOnly();
     // The sizes of the canvas, set by the layout
@@ -786,7 +786,7 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                 resizing={resize?.scriptKey === box.script.scriptKey}
                                 dependencies={dependencies}
                                 onHandleDown={startDrag}
-                                onResizeDown={onResizeDown}
+                                onResizeDown={readOnly ? undefined : onResizeDown}
                                 onResizeKey={onResizeKey}
                                 onSelect={setSelection}
                                 onHover={setHover}
@@ -998,7 +998,8 @@ interface BoxProps {
     dependencies: DataflowCanvasDependencies;
     /// Start a drag of a node from where it is
     onHandleDown: (event: React.PointerEvent, node: DataflowNode, origin: Position) => void;
-    onResizeDown: (event: React.PointerEvent, box: DataflowSceneBox) => void;
+    /// Start a resize of the box, a read-only workbook resizes none
+    onResizeDown?: (event: React.PointerEvent, box: DataflowSceneBox) => void;
     onResizeKey: (event: React.KeyboardEvent, box: DataflowSceneBox) => void;
     onSelect: (selection: DataflowSelection) => void;
     /// The pointer enters a box with its selection or leaves it with null
@@ -1205,7 +1206,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                 <circle r={8} />
                 <path d="M -4 0 L 4 0 M 0 -4 L 0 4" />
             </g>}
-            <g
+            {props.onResizeDown != null && <g
                 className={styles.resize_handle}
                 role="button"
                 tabIndex={0}
@@ -1215,13 +1216,13 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                 data-dataflow-resize={scriptKey}
                 data-chart={box.chart != null || undefined}
                 transform={`translate(${box.x + box.width - RESIZE_HANDLE}, ${box.y + box.height - RESIZE_HANDLE})`}
-                onPointerDown={event => props.onResizeDown(event, box)}
+                onPointerDown={event => props.onResizeDown?.(event, box)}
                 onClick={event => event.stopPropagation()}
                 onKeyDown={event => props.onResizeKey(event, box)}
             >
                 <rect width={RESIZE_HANDLE} height={RESIZE_HANDLE} className={styles.resize_hit} />
                 <path d="M 12 6 V 12 H 6 Z" />
-            </g>
+            </g>}
         </g>
     );
 }

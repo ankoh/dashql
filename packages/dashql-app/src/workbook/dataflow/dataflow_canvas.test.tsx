@@ -8,6 +8,7 @@ import type { ConnectionState } from '@akohn/dashql/platform/connections/connect
 import { DataflowCanvas, type DataflowCanvasDependencies, RESIZE_KEY_STEP } from './dataflow_canvas.js';
 import { analyzedTestWorkbook, withTestScript, type TestWorkbook } from './dataflow_test_workbook.js';
 import { loadDataflowModule } from './dataflow_module.js';
+import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -485,6 +486,24 @@ describe('DataflowCanvas', () => {
         expect(written().get('report.sql')).toMatch(new RegExp(`^/\\*\\* @flow x=-?\\d+ y=-?\\d+ width=${wider} \\*/\nselect a from t$`));
         expect(written().get('schema.sql')).toMatch(/@flow x=-?\d+ y=-?\d+ \*\//);
         expect(box('report.sql').getAttribute('data-resizing')).toBeNull();
+    });
+
+    it('moves the boxes of a read-only workbook while the canvas is open, without a resize and without saving them', () => {
+        act(() => root.render(
+            <WorkbookReadOnlyContext.Provider value={true}>
+                <DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={dependencies} />
+            </WorkbookReadOnlyContext.Provider>,
+        ));
+        expect(container.querySelector('[data-dataflow-resize]')).toBeNull();
+        expect(container.querySelector('[data-dataflow-action="add"]')).toBeNull();
+        const header = box('report.sql').querySelector('[data-dataflow-handle]')!;
+        const pointer = (type: string, y: number) => new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: 100, clientY: y });
+        const before = cardAt('report.sql');
+        act(() => { header.dispatchEvent(pointer('pointerdown', 100)); });
+        act(() => { header.dispatchEvent(pointer('pointermove', 260)); });
+        act(() => { header.dispatchEvent(pointer('pointerup', 260)); });
+        expect(cardAt('report.sql').y).toBeGreaterThan(before.y);
+        expect(modify).not.toHaveBeenCalled();
     });
 
     it('resizes a box with the arrow keys and keeps the y of its @flow tag', () => {

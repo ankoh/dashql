@@ -273,8 +273,8 @@ count.
   read-only, the inputs show their values in disabled controls and open no presets or overlays, and there is no
   composer, no adding of scripts or attachments and no agent. The switch of the bar offers every view, each read-only:
   the dashboard has no drag, resize, Arrange, renderers, chart builder or menu on its cards, and their editor shows the
-  script; the dataflow creates, deletes and runs nothing and saves no layout, a drag or a resize moves the boxes while
-  the canvas is open; the console adds no tab and runs no script by itself. Ctrl+E runs nothing in any view. A preview
+  script; the dataflow creates, deletes, resizes and runs nothing and saves no layout, a drag moves a box while the
+  canvas is open; the console adds no tab and runs no script by itself. Ctrl+E runs nothing in any view. A preview
   opens in the default view of its workbook, the bookmark of the switch shows it disabled. A single script doesn't run
   (`runScript`), and the workbook refuses what changes the scripts, the names, the inputs or the connections of the
   scripts (`Workbook::is_read_only` of the core runtime, a preview is a read-only origin). The bar has Import in place
