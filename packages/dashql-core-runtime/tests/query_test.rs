@@ -383,7 +383,6 @@ fn tracked_queries_use_the_shared_query_lifecycle_for_successful_executions() {
     assert_eq!(query.query_text, "SELECT 1");
     assert_eq!(query.query_metadata, internal_metadata());
     assert_eq!(query.status, QueryExecutionStatus::Succeeded);
-    assert_eq!(query.metrics.text_length, Some("SELECT 1".len() as u64));
 }
 
 #[test]

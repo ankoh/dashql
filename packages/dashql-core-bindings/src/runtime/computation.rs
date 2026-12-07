@@ -466,7 +466,6 @@ pub struct ComputationFilterTable {
     pub data_table: u32,
     pub rows: u64,
     pub data_frame: u64,
-    pub input_row_number_column_name: String,
     pub version: ComputationVersionValue,
 }
 
@@ -478,7 +477,6 @@ pub struct ComputationOrderingTable {
     pub data_table: u32,
     pub rows: u64,
     pub data_frame: u64,
-    pub input_row_number_column_name: String,
     pub ordering_constraints: Vec<ComputationOrderBy>,
     pub version: ComputationVersionValue,
     pub data_search_request_id: Option<u64>,
@@ -492,7 +490,6 @@ pub struct ComputationDataSearchTable {
     pub data_table: u32,
     pub rows: u64,
     pub data_frame: u64,
-    pub input_row_number_column_name: String,
     pub version: ComputationVersionValue,
     pub request_id: u64,
 }
@@ -626,14 +623,12 @@ impl From<&TableComputation> for ComputationView {
                 data_table: t.table.id,
                 rows: t.table.rows(),
                 data_frame: t.data_frame,
-                input_row_number_column_name: t.input_row_number_column_name.clone(),
                 version: t.version.into(),
             }),
             ordering_table: c.ordering_table.as_ref().map(|t| ComputationOrderingTable {
                 data_table: t.table.id,
                 rows: t.table.rows(),
                 data_frame: t.data_frame,
-                input_row_number_column_name: t.input_row_number_column_name.clone(),
                 ordering_constraints: order_by(&t.ordering_constraints),
                 version: t.version.into(),
                 data_search_request_id: t.data_search_request_id,
@@ -644,7 +639,6 @@ impl From<&TableComputation> for ComputationView {
                 data_table: t.table.id,
                 rows: t.table.rows(),
                 data_frame: t.data_frame,
-                input_row_number_column_name: t.input_row_number_column_name.clone(),
                 version: t.version.into(),
                 request_id: t.request_id,
             }),

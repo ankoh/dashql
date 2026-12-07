@@ -130,8 +130,6 @@ pub struct QueryMetrics {
     pub progress_updates_received: u64,
     /// The duration of the query in milliseconds, from running (or requested) until done
     pub query_duration_ms: Option<i64>,
-    /// The length of the query text in UTF-16 code units, like a JavaScript string
-    pub text_length: Option<u64>,
     /// The metrics of the response stream
     pub stream_metrics: QueryExecutionMetrics,
 }
@@ -253,16 +251,13 @@ impl QueryExecutionState {
         query_metadata: QueryMetadata,
         requested_at: Timestamp,
     ) -> Self {
-        let query_text = query_text.into();
-        let text_length = query_text.encode_utf16().count() as u64;
         Self {
             query_id,
             trace_id,
-            query_text,
+            query_text: query_text.into(),
             query_metadata,
             status: QueryExecutionStatus::Requested,
             metrics: QueryMetrics {
-                text_length: Some(text_length),
                 query_requested_at: Some(requested_at),
                 last_updated_at: Some(requested_at),
                 ..Default::default()

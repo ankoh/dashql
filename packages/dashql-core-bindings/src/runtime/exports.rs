@@ -125,9 +125,7 @@ pub struct ExportedResults {
     pub cached_scripts: u32,
     /// The scripts
     pub total_scripts: u32,
-    /// The files of the results, one per script
-    pub files: u32,
-    /// The bytes of the files. An archive stores them as they are, it grows by about as much.
+    /// The bytes of their files. An archive stores them as they are, it grows by about as much.
     pub bytes: f64,
 }
 
@@ -219,7 +217,6 @@ impl Exports {
         for script in &scripts {
             if let Some(result) = listing.result(script) {
                 counts.cached_scripts += 1;
-                counts.files += 1;
                 counts.bytes += result.size as f64;
             }
         }
@@ -265,7 +262,6 @@ impl Exports {
                 }
             };
             let file = files.keep(&file)?;
-            counts.files += 1;
             counts.bytes += file.size as f64;
             counts.cached_scripts += 1;
             bundled.push(WorkbookBundleResult {

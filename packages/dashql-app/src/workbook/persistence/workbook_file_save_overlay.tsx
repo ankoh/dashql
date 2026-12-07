@@ -41,7 +41,7 @@ async function packAndCompressFile(
         results: withResults,
     });
     const fields = {
-        workbookId, bytes: archive.size.toString(), results: results.files.toString(), resultBytes: results.bytes.toString(),
+        workbookId, bytes: archive.size.toString(), results: results.cachedScripts.toString(), resultBytes: results.bytes.toString(),
         cachedScripts: results.cachedScripts.toString(), totalScripts: results.totalScripts.toString(),
         durationMs: Math.round(performance.now() - started).toString(),
     };

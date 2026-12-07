@@ -425,7 +425,7 @@ export function useCloudWorkbooks(): CloudWorkbooks {
         });
         logger.info('Published a workbook', {
             workbookId, cloudId: options.cloudId, cloudWorkbookId: publishedVersion.workbookId, versionId: publishedVersion.versionId,
-            version: String(publishedVersion.version), results: String(published.files),
+            version: String(publishedVersion.version), results: String(published.cachedScripts),
         }, LOG_CTX);
         // The version is there, the publish doesn't wait for the counts of the cloud
         void cloud.refresh();

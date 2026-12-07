@@ -312,7 +312,6 @@ pub struct QueryMetricsView {
     pub last_updated_at: Option<i64>,
     pub progress_updates_received: u64,
     pub query_duration_ms: Option<i64>,
-    pub text_length: Option<u64>,
     pub stream_metrics: QueryStreamMetrics,
 }
 
@@ -385,7 +384,6 @@ impl QueryView {
                 last_updated_at: m.last_updated_at,
                 progress_updates_received: m.progress_updates_received,
                 query_duration_ms: m.query_duration_ms,
-                text_length: m.text_length,
                 stream_metrics: (&m.stream_metrics).into(),
             },
             error: query

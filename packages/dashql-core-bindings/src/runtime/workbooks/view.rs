@@ -155,14 +155,12 @@ pub struct WorkbookCardCaption {
     pub subtitle: Option<String>,
 }
 
-/// What the views read of the analysis of a script: its tables, its positions on the canvas and the board, the caption
-/// of its card, whether its last statement is a query and whether it runs only on request. Empty without an analysis.
+/// What the views read of the analysis of a script: its positions on the canvas and the board, the caption of its card,
+/// whether its last statement is a query and whether it runs only on request. Empty without an analysis.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
 pub struct WorkbookScriptAnnotations {
-    /// The names of the tables that the script defines, sorted
-    pub table_defs: Vec<String>,
     pub flow_position: Option<WorkbookFlowPosition>,
     pub board_position: Option<WorkbookBoardPosition>,
     /// The caption of the card of the script, null if its last statement has no description
@@ -181,12 +179,8 @@ impl WorkbookScriptAnnotations {
         else {
             return Self::default();
         };
-        let mut table_defs: Vec<String> =
-            annotations.table_definitions.iter().flatten().filter_map(|table| table.name.clone()).collect();
-        table_defs.sort();
         let last = annotations.statements.iter().flatten().max_by_key(|statement| statement.statement_id);
         WorkbookScriptAnnotations {
-            table_defs,
             flow_position: annotations.flow_position.as_deref().map(|flow| WorkbookFlowPosition {
                 statement_id: flow.statement_id,
                 x: flow.x,

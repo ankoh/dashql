@@ -182,10 +182,10 @@ that wants the composition would depend on that rather than copy it.
   its catalog can be refreshed (`canRefresh`). The labels of connections (`connections/label.rs`) are in the view: the
   connection carries its `label` and the list of the connections the label with the ordinal that tells the listed
   connections of a connector apart; an import names the params of its connections (`paramsLabel`). So are whether a
-  connection is the embedded Hyper of the app (`embedded`), a local cloud (`localCloud`, `hyper/local_cloud.rs`) or
-  can be a cloud (`cloudCapable`), whether it speaks to the Hyper of a link (`hyperLink`, its token stays in the
-  storage of the tab), whether it has an overview (`supportsOverview`) and the databases of the clouds
-  folder that it attaches (`cloudDatabases`). Sharing params (`sanitizeConnectionParams`,
+  connection is the embedded Hyper of the app (`embedded`) or a local cloud (`localCloud`, `hyper/local_cloud.rs`), the
+  database of DashQL if it can be a cloud (`cloudDatabase`), whether it speaks to the Hyper of a link (`hyperLink`, its
+  token stays in the storage of the tab), whether it has an overview (`supportsOverview`) and the databases of the
+  clouds folder that it attaches (`cloudDatabases`). Sharing params (`sanitizeConnectionParams`,
   `connectionParamsShareEqual`) is `connections/sharing.rs`.
 - **Tokens stay in the runtime and have one owner, the channel of their connection.** The Trino channel holds the
   OAuth token, the Salesforce channel (`salesforce::SharedSalesforceChannel`) the core and the Data Cloud token. The

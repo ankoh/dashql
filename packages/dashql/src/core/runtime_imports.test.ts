@@ -69,7 +69,7 @@ describe('The imports and exports of the runtime', () => {
             rows = tables.rows;
             files = tables.data.map(entry => platform.handles.get(entry.file));
         });
-        expect(outcome.results).toEqual({ cachedScripts: 0, totalScripts: 0, files: 0, bytes: 0 });
+        expect(outcome.results).toEqual({ cachedScripts: 0, totalScripts: 0, bytes: 0 });
         // One version under a fresh id, every row carries its key
         expect(rows['workbook_versions']).toEqual([expect.objectContaining({ workbook_id: WB, name: 'Sales' })]);
         const key = { workbook_id: WB, version_id: rows['workbook_versions'][0].version_id };

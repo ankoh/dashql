@@ -44,8 +44,8 @@ connection view:
 All clouds are equal: none is a default, and none is disabled.
 
 - **Which connections.** A Hyper server that speaks `V3_GRPC` or `V3_HTTP`, Database.com, or a local cloud
-  (`cloudCapable` of the connection view, `is_cloud_capable` of `connections/label.rs` in the core runtime). All speak Hyper SQL, so a `.dashql` file, a hyperd, Database.com and the local cloud share one set
-  of tables. The token of a Hyper link lives only in its tab, and Salesforce Data Cloud and Trino don't write.
+  (`is_cloud_capable` of `connections/label.rs` in the core runtime). All speak Hyper SQL, so a `.dashql` file, a
+  hyperd, Database.com and the local cloud share one set of tables. The token of a Hyper link lives only in its tab, and Salesforce Data Cloud and Trino don't write.
 - **The database.** The cloud store keeps its tables in the database that the sessions of a cloud connection attach
   for DashQL (`cloudDatabase` of the connection view, `cloud_database` of `connections/label.rs`): a Hyper server and the local cloud attach it as `dashql`, Database.com attaches the
   Hyper Cloud database of its settings as `lakehouse`. The store names the tables `"<database>"."public"."<table>"`.

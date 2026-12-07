@@ -325,14 +325,12 @@ pub struct RunOutcome {
     /// The queries of the last outputs of the scripts in feed order
     pub outputs: Vec<Option<u64>>,
     pub failure: Option<WorkbookRunFailure>,
-    /// Did the run hand a statement to the executor?
-    pub launched: bool,
 }
 
 impl RunOutcome {
     /// A run that didn't start
     pub fn refused(reason: impl Into<String>) -> Self {
-        RunOutcome { refused: Some(reason.into()), outputs: Vec::new(), failure: None, launched: false }
+        RunOutcome { refused: Some(reason.into()), outputs: Vec::new(), failure: None }
     }
 
     /// How a run ended and what the platform failed with, undefined without
@@ -341,7 +339,7 @@ impl RunOutcome {
             Some((failure, value)) => (Some(failure), value),
             None => (None, wasm_bindgen::JsValue::UNDEFINED),
         };
-        (RunOutcome { refused: None, outputs: result.outputs.clone(), failure, launched: result.launched }, value)
+        (RunOutcome { refused: None, outputs: result.outputs.clone(), failure }, value)
     }
 }
 

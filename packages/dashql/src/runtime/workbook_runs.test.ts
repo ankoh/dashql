@@ -238,7 +238,7 @@ describe('the runs of workbooks of the runtime', () => {
         expect(fixtures[0].executeQuery).toHaveBeenCalledTimes(1);
         expect(fixtures[0].latestQueryId()).not.toBeNull();
         fixtures[0].execution.resolve();
-        expect((await first).outcome).toMatchObject({ refused: null, failure: null, launched: true });
+        expect((await first).outcome).toMatchObject({ refused: null, failure: null });
         expect(current.state?.phase).toBe('succeeded');
         expect(current.held).toBe(false);
     });
@@ -492,7 +492,7 @@ describe('the runs of scripts of the runtime', () => {
     it('runs a script with the scripts it references and shows its result on the script', async () => {
         const f = await scripts([['base.sql', 'select 1 as a;'], ['bar.sql', 'select a from :base;']]);
         const run = await f.run('bar.sql');
-        expect(run.outcome).toMatchObject({ refused: null, failure: null, launched: true });
+        expect(run.outcome).toMatchObject({ refused: null, failure: null });
         // The reference is inlined into the query of the script
         expect(f.statements).toHaveLength(1);
         expect(f.statements[0]).toContain('select 1 as a');
@@ -626,7 +626,7 @@ describe('the runs of scripts of the runtime', () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']]);
         const run = f.run('foo.sql');
         await f.core.cancelScript(f.workbookId, f.script('foo.sql').scriptKey);
-        expect((await run).outcome).toMatchObject({ failure: { kind: 'cancelled' }, launched: false });
+        expect((await run).outcome).toMatchObject({ failure: { kind: 'cancelled' } });
         expect(f.executeQuery).not.toHaveBeenCalled();
         expect(f.script('foo.sql').latestQueryId).toBeNull();
     });
@@ -901,9 +901,9 @@ describe('the runs of scripts of the runtime', () => {
         await f.core.module.flushResultWrites();
         await f.rt.storage.flush();
         const exported = async () => await f.core.exportTables(f.workbookId, { results: true }, async () => {});
-        expect(await exported()).toMatchObject({ cachedScripts: 1, totalScripts: 1, files: 1 });
+        expect(await exported()).toMatchObject({ cachedScripts: 1, totalScripts: 1 });
         f.cache!.readFile.mockRejectedValueOnce(new DOMException('The file is gone', 'NotFoundError'));
-        expect(await exported()).toMatchObject({ cachedScripts: 0, totalScripts: 1, files: 0 });
+        expect(await exported()).toMatchObject({ cachedScripts: 0, totalScripts: 1 });
     });
 
     it('renames the result of a renamed script and removes the result of a deleted one as garbage', async () => {
