@@ -128,8 +128,6 @@ const SCRIPT_TYPE = Symbol('SCRIPT_TYPE');
 
 /// The instantiation of the module by this copy of the package
 let moduleInstantiation: Promise<void> | null = null;
-/// Did this copy of the package instantiate the module?
-let moduleInstantiated = false;
 /// The linear memory of the module, once this copy of the package instantiated it
 let moduleMemory: WebAssembly.Memory | null = null;
 
@@ -165,9 +163,10 @@ export class DashQL {
             // Instantiations at the same time would replace the memory of the module under each other
             const instantiation = (async () => {
                 const moduleOrPath = options?.module ?? options?.wasmBinary ?? await loadWasmNextToGlue(glue.wasmUrl);
-                moduleMemory = (await glue.default({ module_or_path: moduleOrPath })).memory;
+                const { memory } = await glue.default({ module_or_path: moduleOrPath });
                 // The planner and the analysis record their spans while the perf marks are on
                 perfMarks.attachModule(glue.setPerfRecorder);
+                moduleMemory = memory;
             })();
             moduleInstantiation = instantiation;
             instantiation.catch(() => {
@@ -175,7 +174,6 @@ export class DashQL {
             });
         }
         await moduleInstantiation;
-        moduleInstantiated = true;
         // A plain copy of the module namespace, the namespace itself is frozen
         return new DashQL({ ...glue });
     }
@@ -183,7 +181,7 @@ export class DashQL {
     /// A DashQL instance of the module that this copy of the package instantiated already, null before. Like the
     /// instances of `create`, it shares the wasm memory and owns its native objects.
     public static instantiated(): DashQL | null {
-        return moduleInstantiated ? new DashQL({ ...glue }) : null;
+        return moduleMemory != null ? new DashQL({ ...glue }) : null;
     }
 
     /// The bytes of the linear memory of the module. It grows to the peak of what the module held and never shrinks.
@@ -478,6 +476,7 @@ export class DashQL {
     }
 }
 
+/// The error of a call on a destroyed object, its message tells it
 export const NULL_POINTER_EXCEPTION = new Error('tried to access a null pointer');
 
 /// An owned native object of the wasm module
@@ -508,7 +507,8 @@ export class Ptr<T extends symbol, O extends NativeObject = NativeObject> {
     /// Make sure the object was not deleted
     public assertNotNull(): O {
         if (this.object == null) {
-            throw NULL_POINTER_EXCEPTION;
+            // A new error, its stack names the call
+            throw new Error(NULL_POINTER_EXCEPTION.message);
         }
         return this.object;
     }

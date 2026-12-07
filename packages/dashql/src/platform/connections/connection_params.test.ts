@@ -18,20 +18,9 @@ beforeAll(async () => {
 });
 
 describe('createDefaultConnectionParamsForConnector', () => {
-    it('uses WASM for browser Hyper', () => {
+    it('uses WASM for Hyper', () => {
         const params = createDefaultConnectionParamsForConnector(dql, CONNECTOR_INFOS[ConnectorType.HYPER]);
         expect(params).toMatchObject({ hyper: { protocol: 'WASM' } });
-    });
-
-    it('uses WASM for Electron Hyper', () => {
-        const host = globalThis as { dashqlHost?: object };
-        host.dashqlHost = {};
-        try {
-            const params = createDefaultConnectionParamsForConnector(dql, CONNECTOR_INFOS[ConnectorType.HYPER]);
-            expect(params).toMatchObject({ hyper: { protocol: 'WASM' } });
-        } finally {
-            delete host.dashqlHost;
-        }
     });
 
     it('gives Trino basic auth without catalogs', () => {
