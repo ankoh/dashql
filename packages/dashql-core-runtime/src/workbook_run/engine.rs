@@ -1,8 +1,8 @@
 //! The task of a run, see the module documentation.
 //!
 //! The run holds the workbook behind a `RefCell` and borrows it only between its awaits. It tells the host about a
-//! change of the workbook after the borrow ended, so the host may read the workbook from `workbook_changed`. The
-//! statements of a plan settle in tasks of the host, they release the nodes that follow them and wake the run.
+//! change of the workbook after the borrow ended, so the host may read the workbook from `workbook_changed`. The run
+//! waits for the statements of its plan itself (`run_graph`): a statement that ended releases the nodes that follow it.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use dashql_buffers::execution::ExecutionGraphT;
 use futures_util::future::join_all;
+use futures_util::stream::{FuturesUnordered, StreamExt};
 
 use super::plan::{
     affected_scripts, describe_plan_errors, edges, file_of, materialization_path, nodes, planned_statements,
@@ -19,10 +20,10 @@ use super::plan::{
 use super::result_key::{result_keys, ResultKey};
 use super::{
     RetainedFile, RunFailure, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep, ScriptEvent,
-    ScriptFailure, StatementRequest, StatementResult, StatementTrace,
+    ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult, StatementTrace,
 };
 use crate::executor::{QueryId, StoredFile};
-use crate::host::signal::{oneshot, Sender};
+use crate::host::signal::Notify;
 use crate::host::{HostError, LocalFuture, LogLevel};
 use crate::perf_marks;
 use crate::planner::has_manual_tag;
@@ -32,7 +33,8 @@ use crate::workbook::{RunPlanRequest, ScriptKey, ScriptVisualization, SessionHan
 /// The statements that settle between two yields to the host
 const EXECUTION_YIELD_INTERVAL: usize = 8;
 
-/// What the run and the tasks of its statements share
+/// What the run and its handle share
+#[derive(Default)]
 struct Control {
     /// Was the run cancelled?
     cancelled: Cell<bool>,
@@ -43,31 +45,10 @@ struct Control {
     /// The queries that ended with a result to analyze: their analyses may still run, a Stop stops them. The run lets go
     /// of them once it ended.
     analyzed: RefCell<Vec<QueryId>>,
-    /// Wakes the run, it waits for a statement or a task
-    waker: RefCell<Option<Sender<()>>>,
-    /// Was the run woken while it didn't wait?
-    woken: Cell<bool>,
-    /// The tasks of the host that run for the run, the statements and the cancellations
-    pending: Cell<usize>,
-}
-
-impl Control {
-    fn wake(&self) {
-        self.woken.set(true);
-        let waker = self.waker.borrow_mut().take();
-        if let Some(waker) = waker {
-            waker.send(());
-        }
-    }
-
-    async fn wait(&self) {
-        if !self.woken.replace(false) {
-            let (sender, receiver) = oneshot();
-            *self.waker.borrow_mut() = Some(sender);
-            receiver.await;
-            self.woken.set(false);
-        }
-    }
+    /// The cancellations of queries that the host runs
+    cancelling: Cell<usize>,
+    /// A cancellation ended
+    settled: Notify,
 }
 
 /// The scheduling state of a plan that runs
@@ -78,15 +59,12 @@ struct Schedule {
     ready: Vec<usize>,
     /// The statements that run, by connection index
     running: Vec<usize>,
-    running_total: usize,
-    /// The nodes whose successors were released
-    released: Vec<bool>,
+    /// The statements that a connection runs at once, by connection index
+    max_running: Vec<usize>,
     /// The nodes that started
     launched: Vec<bool>,
     /// The nodes that don't run since they follow a statement that failed
     blocked: BTreeSet<usize>,
-    /// The failure that stops the run, e.g. a change of the workbook. A failed statement fails its script only.
-    failure: Option<RunFailure>,
     /// The queries of the last outputs of the scripts
     outputs: Vec<Option<QueryId>>,
     /// The settled statements of the scripts
@@ -96,6 +74,61 @@ struct Schedule {
     /// The scripts that started and those that ended, each reported once
     started: BTreeSet<u32>,
     ended: BTreeSet<u32>,
+}
+
+impl Schedule {
+    /// The schedule of a plan of a number of scripts, with the statements that its connections run at once
+    fn new(context: &PlanContext, scripts: usize, max_running: Vec<usize>) -> Self {
+        let count = nodes(&context.graph).len();
+        let runs = |node: usize| !context.skip.contains(&(node as u32));
+        let mut predecessors = vec![0usize; count];
+        for (_, successors) in context.successors.iter().enumerate().filter(|(from, _)| runs(*from)) {
+            for to in successors.iter().filter(|to| runs(**to)) {
+                if let Some(count) = predecessors.get_mut(*to) {
+                    *count += 1;
+                }
+            }
+        }
+        Self {
+            ready: (0..count).filter(|node| runs(*node) && predecessors.get(*node) == Some(&0)).collect(),
+            predecessors,
+            running: vec![0; max_running.len()],
+            max_running,
+            launched: vec![false; count],
+            blocked: BTreeSet::new(),
+            outputs: vec![None; scripts],
+            settled: vec![0; scripts],
+            settled_total: 0,
+            started: BTreeSet::new(),
+            ended: BTreeSet::new(),
+        }
+    }
+
+    /// Take the first ready node of the connections that have room, in node order
+    fn take_ready(&mut self, context: &PlanContext) -> Option<usize> {
+        let position = self.ready.iter().position(|node| {
+            let connection = context.connection_of(*node);
+            let running = self.running.get(connection).copied().unwrap_or(0);
+            running < self.max_running.get(connection).copied().unwrap_or(1)
+        })?;
+        Some(self.ready.remove(position))
+    }
+
+    /// The statement of a node ended, the nodes that only waited for it are ready
+    fn release(&mut self, context: &PlanContext, node: usize) {
+        if let Some(running) = self.running.get_mut(context.connection_of(node)) {
+            *running = running.saturating_sub(1);
+        }
+        for successor in context.successors.get(node).into_iter().flatten() {
+            if let Some(count) = self.predecessors.get_mut(*successor) {
+                *count = count.saturating_sub(1);
+                if *count == 0 && !context.skip.contains(&(*successor as u32)) && !self.blocked.contains(successor) {
+                    self.ready.push(*successor);
+                }
+            }
+        }
+        self.ready.sort_unstable();
+    }
 }
 
 /// What the statements of a plan read
@@ -124,6 +157,11 @@ struct PlanContext {
 }
 
 impl PlanContext {
+    /// The index of the connection of a node
+    fn connection_of(&self, node: usize) -> usize {
+        nodes(&self.graph).get(node).map_or(usize::MAX, |node| node.connection as usize)
+    }
+
     /// The key of a script that a done script reports: the reusable key of a script with a result node
     fn done_key(&self, script: u32) -> Option<String> {
         let has_result = nodes(&self.graph).iter().any(|node| node.script == script && node.script_result);
@@ -131,8 +169,8 @@ impl PlanContext {
     }
 }
 
-/// A statement that ended, what its run registers
-struct SettledStatement {
+/// A statement that runs, what its run registers once it ended
+struct RunningStatement {
     index: usize,
     script: u32,
     script_key: ScriptKey,
@@ -143,6 +181,10 @@ struct SettledStatement {
     visualization: Option<ScriptVisualization>,
     /// The stored file that holds the result of the script, see `WorkbookAction::RegisterScriptResult`
     result_file: Option<String>,
+    /// Is its result analyzed?
+    analyzes: bool,
+    /// The path of the file that its result is written to, before the nodes that scan it start
+    materialization: Option<String>,
 }
 
 /// What a run settled about the results of its scripts while it derived their keys
@@ -203,8 +245,8 @@ struct Run<H: RunHost> {
     kept: RefCell<Vec<u64>>,
     /// The transient files of the results that the run materializes, removed once it released its files
     transient: RefCell<Vec<String>>,
-    /// The schedule of the plan that runs
-    schedule: RefCell<Option<Schedule>>,
+    /// The failure that stops the run, e.g. a change of the workbook. A failed statement fails its script only.
+    stopped: RefCell<Option<RunFailure>>,
     /// The first plan of a run of a shown workbook: a run that fails or stops reads the stored results of the scripts
     /// that it didn't finish over it
     shown: RefCell<Option<ExecutionGraphT>>,
@@ -230,7 +272,6 @@ impl<H: RunHost> RunHandle<H> {
         run.emit(|state| state.phase = RunPhase::Stopping);
         run.cancel_active();
         run.stop_analyses();
-        run.control.wake();
     }
 }
 
@@ -250,20 +291,11 @@ pub fn start_run<H: RunHost>(
         ),
         Err(_) => (String::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
     };
-    let control = Rc::new(Control {
-        cancelled: Cell::new(false),
-        finished: Cell::new(false),
-        active: RefCell::new(BTreeMap::new()),
-        analyzed: RefCell::new(Vec::new()),
-        waker: RefCell::new(None),
-        woken: Cell::new(false),
-        pending: Cell::new(0),
-    });
     let run = Rc::new(Run {
         host,
         workbook,
         options,
-        control,
+        control: Rc::default(),
         workbook_id,
         files,
         keys,
@@ -274,7 +306,7 @@ pub fn start_run<H: RunHost>(
         traces: RefCell::new(BTreeMap::new()),
         kept: RefCell::new(Vec::new()),
         transient: RefCell::new(Vec::new()),
-        schedule: RefCell::new(None),
+        stopped: RefCell::new(None),
         shown: RefCell::new(None),
         finished: RefCell::new(BTreeSet::new()),
         failure: RefCell::new(None),
@@ -425,22 +457,9 @@ impl<H: RunHost> Run<H> {
         Ok(())
     }
 
-    /// Run a task of the host for the run, the run settles once its tasks are done
-    fn spawn(&self, task: impl Future<Output = ()> + 'static) {
-        let control = self.control.clone();
-        control.pending.set(control.pending.get() + 1);
-        self.host.spawn(Box::pin(async move {
-            task.await;
-            control.pending.set(control.pending.get().saturating_sub(1));
-            control.wake();
-        }));
-    }
-
-    /// Wait for the tasks of the run
+    /// Wait until the queries that were asked to stop are cancelled
     async fn settle(&self) {
-        while self.control.pending.get() > 0 {
-            self.control.wait().await;
-        }
+        self.control.settled.until(|| self.control.cancelling.get() == 0).await
     }
 
     /// Cancel the queries that run
@@ -453,7 +472,14 @@ impl<H: RunHost> Run<H> {
                 .collect()
         };
         for query_id in cancels {
-            self.spawn(self.host.cancel(query_id));
+            let control = self.control.clone();
+            control.cancelling.set(control.cancelling.get() + 1);
+            let cancelled = self.host.cancel(query_id);
+            self.host.spawn(Box::pin(async move {
+                cancelled.await;
+                control.cancelling.set(control.cancelling.get().saturating_sub(1));
+                control.settled.notify();
+            }));
         }
     }
 
@@ -1219,7 +1245,7 @@ impl<H: RunHost> Run<H> {
             }
         }
         let context = self.plan_context(graph, decoded.0, connection_ids, keys, names, materialized, skip);
-        self.run_graph(Rc::new(context)).await
+        self.run_graph(&context).await
     }
 
     /// Read the stored results of scripts that don't run and show no result yet, whatever their keys, in feed order: a
@@ -1412,7 +1438,7 @@ impl<H: RunHost> Run<H> {
     /// once. The node of a materialized script writes its result as Parquet file and mounts it before the nodes that
     /// scan it start. The last output of every script registers as the result of the script. A failed or cancelled
     /// run cancels the running nodes and settles once they are done, it writes no more files.
-    async fn run_graph(self: &Rc<Self>, context: Rc<PlanContext>) -> Result<Vec<Option<QueryId>>, RunFailure> {
+    async fn run_graph(&self, context: &PlanContext) -> Result<Vec<Option<QueryId>>, RunFailure> {
         let graph = &context.graph;
         let all = nodes(graph);
         let skip = &context.skip;
@@ -1442,7 +1468,7 @@ impl<H: RunHost> Run<H> {
             self.emit(|state| state.step = Some(RunStep::MountingAttachments));
             self.host.mount_attachments().await.map_err(|error| RunFailure::from_host(&error))?;
         }
-        self.log_plan(&context);
+        self.log_plan(context);
         // The results that the host provides, e.g. cached results, are read in place
         let provided: Vec<&str> = materializations
             .iter()
@@ -1460,79 +1486,61 @@ impl<H: RunHost> Run<H> {
             self.emit(|state| state.step = None);
         }
 
-        let mut predecessors = vec![0usize; all.len()];
-        for (from, list) in context.successors.iter().enumerate() {
-            if skip.contains(&(from as u32)) {
-                continue;
-            }
-            for to in list {
-                if !skip.contains(&(*to as u32)) {
-                    if let Some(count) = predecessors.get_mut(*to) {
-                        *count += 1;
+        let max_running = context.connection_ids.iter().map(|id| self.host.max_concurrent_queries(id).max(1)).collect();
+        let mut schedule = Schedule::new(context, self.files.len(), max_running);
+        let mut running = FuturesUnordered::new();
+        let mut yields = false;
+        while !self.control.cancelled.get() {
+            // The ready nodes of the connections that have room
+            while let Some(node) = schedule.take_ready(context) {
+                match self.launch(context, &mut schedule, node) {
+                    Ok((statement, done)) => running.push(self.finish_statement(statement, done)),
+                    Err(failure) => {
+                        *self.stopped.borrow_mut() = Some(failure);
+                        break;
                     }
                 }
+                if self.control.cancelled.get() {
+                    break;
+                }
             }
+            if self.stopped.borrow().is_some() {
+                break;
+            }
+            if std::mem::take(&mut yields) {
+                self.host.cooperate().await;
+            }
+            let Some((statement, result)) = running.next().await else { break };
+            let settled = schedule.settled_total;
+            self.settle_statement(context, &mut schedule, statement, result);
+            yields =
+                schedule.settled_total > settled && schedule.settled_total.is_multiple_of(EXECUTION_YIELD_INTERVAL);
         }
-        let ready: Vec<usize> = (0..all.len())
-            .filter(|index| !skip.contains(&(*index as u32)) && predecessors.get(*index) == Some(&0))
-            .collect();
-        let count = self.files.len();
-        *self.schedule.borrow_mut() = Some(Schedule {
-            predecessors,
-            ready,
-            running: vec![0; context.connection_ids.len()],
-            running_total: 0,
-            released: vec![false; all.len()],
-            launched: vec![false; all.len()],
-            blocked: BTreeSet::new(),
-            failure: None,
-            outputs: vec![None; count],
-            settled: vec![0; count],
-            settled_total: 0,
-            started: BTreeSet::new(),
-            ended: BTreeSet::new(),
-        });
-        let max_concurrent: Vec<usize> = context
-            .connection_ids
-            .iter()
-            .map(|connection| self.host.max_concurrent_queries(connection).max(1))
-            .collect();
-
-        if let Err(failure) = self.schedule_nodes(&context, &max_concurrent).await {
-            // E.g. the workbook changed, the statements that run already are cancelled
-            self.with_schedule(|schedule| {
-                schedule.failure.get_or_insert(failure);
-            });
-        }
-        let failure = self.with_schedule(|schedule| schedule.failure.clone()).flatten();
-        if failure.is_some() || self.control.cancelled.get() {
-            let running = self.with_schedule(|schedule| schedule.running_total).unwrap_or(0);
-            if running > 0 {
+        if self.stopping() {
+            // E.g. the workbook changed. The running statements are done before the files of the run are released, the
+            // analyses of their results don't hold the run.
+            if !running.is_empty() {
                 self.log(
                     LogLevel::Info,
                     "Cancelling the running statements of the plan",
-                    vec![detail("workbookId", self.workbook_id.clone()), detail("running", running.to_string())],
+                    vec![detail("workbookId", self.workbook_id.clone()), detail("running", running.len().to_string())],
                 );
             }
             self.cancel_active();
-        }
-        // The running statements are done before the files of the run are released, the analyses of their results
-        // don't hold the run
-        self.settle().await;
-        let failure = self.with_schedule(|schedule| schedule.failure.clone()).flatten();
-        if failure.is_some() || self.control.cancelled.get() {
-            // The scripts that started and didn't finish were stopped by the run
-            let started: Vec<u32> =
-                self.with_schedule(|schedule| schedule.started.iter().copied().collect()).unwrap_or_default();
-            for script in started {
-                self.end_script(script, ScriptEvent::Cancelled);
+            while let Some((statement, result)) = running.next().await {
+                self.settle_statement(context, &mut schedule, statement, result);
             }
-            return Err(failure.unwrap_or_else(RunFailure::cancelled));
+            self.settle().await;
+            // The scripts that started and didn't finish were stopped by the run
+            for script in schedule.started.clone() {
+                self.end_script(&mut schedule, script, ScriptEvent::Cancelled);
+            }
+            return Err(self.stopped.take().unwrap_or_else(RunFailure::cancelled));
         }
-        if self.with_schedule(|schedule| !schedule.ready.is_empty()).unwrap_or(false) {
+        if !schedule.ready.is_empty() {
             return Err(RunFailure::error("Execution plan has a cycle"));
         }
-        let outputs = self.with_schedule(|schedule| schedule.outputs.clone()).unwrap_or_default();
+        let outputs = schedule.outputs;
         // A script whose last output isn't its last statement shows the output again
         for (script, output) in outputs.iter().enumerate() {
             let Some(query_id) = output else { continue };
@@ -1553,105 +1561,29 @@ impl<H: RunHost> Run<H> {
         Ok(outputs)
     }
 
-    fn with_schedule<R>(&self, f: impl FnOnce(&mut Schedule) -> R) -> Option<R> {
-        let mut schedule = self.schedule.try_borrow_mut().ok()?;
-        schedule.as_mut().map(f)
-    }
-
-    /// Launch the ready nodes until the plan is done or stops
-    async fn schedule_nodes(
-        self: &Rc<Self>,
-        context: &Rc<PlanContext>,
-        max_concurrent: &[usize],
-    ) -> Result<(), RunFailure> {
-        let all = nodes(&context.graph);
-        loop {
-            let proceed = self
-                .with_schedule(|schedule| {
-                    (!schedule.ready.is_empty() || schedule.running_total > 0) && schedule.failure.is_none()
-                })
-                .unwrap_or(false);
-            if !proceed || self.control.cancelled.get() {
-                return Ok(());
-            }
-            // The ready nodes of the connections that have room, in node order
-            let mut i = 0;
-            loop {
-                let next = self.with_schedule(|schedule| {
-                    if schedule.failure.is_some() {
-                        return None;
-                    }
-                    while i < schedule.ready.len() {
-                        let node = schedule.ready.get(i).copied()?;
-                        let connection = all.get(node).map(|node| node.connection as usize).unwrap_or(usize::MAX);
-                        let running = schedule.running.get(connection).copied().unwrap_or(0);
-                        let max = max_concurrent.get(connection).copied().unwrap_or(1);
-                        if running >= max {
-                            i += 1;
-                            continue;
-                        }
-                        schedule.ready.remove(i);
-                        return Some(node);
-                    }
-                    None
-                });
-                let Some(node) = next.flatten() else { break };
-                if self.control.cancelled.get() {
-                    break;
-                }
-                self.launch(context, node)?;
-            }
-            if self.with_schedule(|schedule| schedule.running_total).unwrap_or(0) == 0 {
-                return Ok(());
-            }
-            self.control.wait().await;
-        }
-    }
-
-    /// The successors of a node may start, e.g. once its result arrived
-    fn release(&self, context: &PlanContext, node: usize) {
-        let connection = nodes(&context.graph).get(node).map(|node| node.connection as usize);
-        let changed = self.with_schedule(|schedule| {
-            match schedule.released.get_mut(node) {
-                Some(released) if !*released => *released = true,
-                _ => return false,
-            }
-            if let Some(running) = connection.and_then(|connection| schedule.running.get_mut(connection)) {
-                *running = running.saturating_sub(1);
-            }
-            schedule.running_total = schedule.running_total.saturating_sub(1);
-            for successor in context.successors.get(node).into_iter().flatten() {
-                if let Some(count) = schedule.predecessors.get_mut(*successor) {
-                    *count = count.saturating_sub(1);
-                    if *count == 0
-                        && !context.skip.contains(&(*successor as u32))
-                        && !schedule.blocked.contains(successor)
-                    {
-                        schedule.ready.push(*successor);
-                    }
-                }
-            }
-            schedule.ready.sort_unstable();
-            true
-        });
-        if changed == Some(true) {
-            self.control.wake();
-        }
+    /// Does the run stop, since it was cancelled or failed?
+    fn stopping(&self) -> bool {
+        self.control.cancelled.get() || self.stopped.borrow().is_some()
     }
 
     /// Report the end of a script once
-    fn end_script(&self, script: u32, event: ScriptEvent) {
-        let first = self.with_schedule(|schedule| schedule.ended.insert(script)).unwrap_or(false);
-        if first && matches!(event, ScriptEvent::Done { .. } | ScriptEvent::Failed { .. }) {
+    fn end_script(&self, schedule: &mut Schedule, script: u32, event: ScriptEvent) {
+        if !schedule.ended.insert(script) {
+            return;
+        }
+        if matches!(event, ScriptEvent::Done { .. } | ScriptEvent::Failed { .. }) {
             self.finished.borrow_mut().insert(script);
         }
-        if first {
-            self.script_event(&self.file(script), &event);
-        }
+        self.script_event(&self.file(script), &event);
     }
 
-    /// Start the statement of a node
-    fn launch(self: &Rc<Self>, context: &Rc<PlanContext>, index: usize) -> Result<(), RunFailure> {
+    /// Start the statement of a node, returns it with the future of its end. A statement that can't start stops the run.
+    fn launch(
+        &self,
+        context: &PlanContext,
+        schedule: &mut Schedule,
+        index: usize,
+    ) -> Result<(RunningStatement, LocalFuture<Result<bool, StatementFailure>>), RunFailure> {
         self.validate(&context.graph, false)?;
         let Some(node) = nodes(&context.graph).get(index) else {
             return Err(RunFailure::error(format!("The plan has no statement {index}")));
@@ -1670,35 +1602,22 @@ impl<H: RunHost> Run<H> {
             state.active_statement_index = Some(position as u32 + 1);
             state.active_statement_count = Some(statement_count);
         });
-        let first = self.with_schedule(|schedule| {
-            if let Some(launched) = schedule.launched.get_mut(index) {
-                *launched = true;
-            }
-            if let Some(running) = schedule.running.get_mut(node.connection as usize) {
-                *running += 1;
-            }
-            schedule.running_total += 1;
-            schedule.started.insert(script)
-        });
-        if first == Some(true) {
+        if let Some(launched) = schedule.launched.get_mut(index) {
+            *launched = true;
+        }
+        if let Some(running) = schedule.running.get_mut(node.connection as usize) {
+            *running += 1;
+        }
+        if schedule.started.insert(script) {
             self.script_event(&file, &ScriptEvent::Started);
         }
-        // A statement that can't start releases its node, the run fails instead of waiting for it
         let Some(planned) = context.statements.get(index).cloned() else {
-            self.release(context, index);
             return Err(RunFailure::error(format!("The plan has no statement {index}")));
         };
         let Some(script_key) = self.keys.get(script as usize).copied() else {
-            self.release(context, index);
             return Err(RunFailure::error(format!("The run has no script {}", self.file(script))));
         };
-        let trace = match self.statement_trace(script) {
-            Ok(trace) => trace,
-            Err(failure) => {
-                self.release(context, index);
-                return Err(failure);
-            }
-        };
+        let trace = self.statement_trace(script)?;
         // The stored file that will hold the result of the script, also the one that its materialized result is written
         // to. The run named the files of the scripts with keys when it derived the keys.
         let result_file = context.names.get(&script).filter(|_| node.script_result).cloned();
@@ -1723,14 +1642,7 @@ impl<H: RunHost> Run<H> {
         };
         let analyzes = request.analyze_results;
         self.launched.set(true);
-        let handle = match self.host.execute(request) {
-            Ok(handle) => handle,
-            Err(failure) => {
-                self.release(context, index);
-                return Err(RunFailure::from_statement(failure));
-            }
-        };
-        let query_id = handle.query_id;
+        let StatementHandle { query_id, done } = self.host.execute(request).map_err(RunFailure::from_statement)?;
         let mut details = vec![
             detail("workbookId", self.workbook_id.clone()),
             detail("query", query_id.to_string()),
@@ -1749,61 +1661,87 @@ impl<H: RunHost> Run<H> {
             })?;
         }
 
-        let run = self.clone();
-        let context = context.clone();
-        let done = handle.done;
-        self.spawn(async move {
-            let result: Result<bool, RunFailure> = async {
-                // The statements after it start once its result is there, a materialized result must be written first
-                let has_result = done.await.map_err(RunFailure::from_statement)?;
-                if has_result && analyzes {
-                    run.analyzes(query_id);
+        let statement = RunningStatement {
+            index,
+            script,
+            script_key,
+            query_id,
+            trace,
+            output,
+            visualization,
+            result_file,
+            analyzes,
+            materialization,
+        };
+        Ok((statement, done))
+    }
+
+    /// Wait for the end of a statement and write its materialized result. Returns whether it has a result.
+    async fn finish_statement(
+        &self,
+        statement: RunningStatement,
+        done: LocalFuture<Result<bool, StatementFailure>>,
+    ) -> (RunningStatement, Result<bool, RunFailure>) {
+        let result = match done.await {
+            Ok(has_result) => {
+                if has_result && statement.analyzes {
+                    self.analyzes(statement.query_id);
                 }
-                if let Some(path) = &materialization {
-                    // A failed or cancelled run writes no more files
-                    if let Some(failure) = run.with_schedule(|schedule| schedule.failure.clone()).flatten() {
-                        return Err(failure);
-                    }
-                    run.check_cancelled()?;
-                    if !has_result {
-                        return Err(RunFailure::error(format!(
-                            "{} has no result that other scripts could read",
-                            run.file(script)
-                        )));
-                    }
-                    run.pin(path).await?;
-                    let rows =
-                        run.host.mount_write(path, query_id).await.map_err(|error| RunFailure::from_host(&error))?;
-                    let mut details = vec![
-                        detail("workbookId", run.workbook_id.clone()),
-                        detail("query", query_id.to_string()),
-                        detail("script", run.file(script)),
-                        detail("path", path.clone()),
-                        detail("rows", rows.to_string()),
-                    ];
-                    details.extend(trace.log_fields());
-                    run.log(LogLevel::Info, "Wrote a materialized script result", details);
+                // The statements that scan the result start once it is written
+                match &statement.materialization {
+                    Some(path) => self.write_materialization(&statement, path, has_result).await.map(|()| has_result),
+                    None => Ok(has_result),
                 }
-                Ok(has_result)
             }
-            .await;
-            let settled =
-                SettledStatement { index, script, script_key, query_id, trace, output, visualization, result_file };
-            run.settle_statement(&context, settled, result).await;
-        });
+            Err(failure) => Err(RunFailure::from_statement(failure)),
+        };
+        (statement, result)
+    }
+
+    /// Write the result of a statement to the file that other scripts scan. A failed or cancelled run writes no more
+    /// files.
+    async fn write_materialization(
+        &self,
+        statement: &RunningStatement,
+        path: &str,
+        has_result: bool,
+    ) -> Result<(), RunFailure> {
+        let RunningStatement { script, query_id, trace, .. } = statement;
+        if let Some(failure) = self.stopped.borrow().clone() {
+            return Err(failure);
+        }
+        self.check_cancelled()?;
+        if !has_result {
+            return Err(RunFailure::error(format!(
+                "{} has no result that other scripts could read",
+                self.file(*script)
+            )));
+        }
+        self.pin(path).await?;
+        let rows = self.host.mount_write(path, *query_id).await.map_err(|error| RunFailure::from_host(&error))?;
+        let mut details = vec![
+            detail("workbookId", self.workbook_id.clone()),
+            detail("query", query_id.to_string()),
+            detail("script", self.file(*script)),
+            detail("path", path),
+            detail("rows", rows.to_string()),
+        ];
+        details.extend(trace.log_fields());
+        self.log(LogLevel::Info, "Wrote a materialized script result", details);
         Ok(())
     }
 
-    /// A statement ended
-    async fn settle_statement(
-        self: &Rc<Self>,
+    /// A statement ended: release the nodes that follow it and register its result, or fail its script
+    fn settle_statement(
+        &self,
         context: &PlanContext,
-        statement: SettledStatement,
+        schedule: &mut Schedule,
+        statement: RunningStatement,
         result: Result<bool, RunFailure>,
     ) {
-        let SettledStatement { index, script, script_key, query_id, trace, output, visualization, result_file } =
+        let RunningStatement { index, script, script_key, query_id, trace, output, visualization, result_file, .. } =
             statement;
-        self.release(context, index);
+        schedule.release(context, index);
         let registered = match result {
             Ok(has_result) => {
                 let mut registered = Ok(());
@@ -1817,11 +1755,9 @@ impl<H: RunHost> Run<H> {
                             file: result_file,
                         });
                     }
-                    self.with_schedule(|schedule| {
-                        if let Some(slot) = schedule.outputs.get_mut(script as usize) {
-                            *slot = Some(query_id);
-                        }
-                    });
+                    if let Some(slot) = schedule.outputs.get_mut(script as usize) {
+                        *slot = Some(query_id);
+                    }
                 }
                 registered
             }
@@ -1831,36 +1767,21 @@ impl<H: RunHost> Run<H> {
         match registered {
             Ok(()) => {
                 if self.control.cancelled.get() {
-                    self.control.wake();
                     return;
                 }
                 self.emit(|state| state.completed_statements += 1);
-                let (done, yields) = self
-                    .with_schedule(|schedule| {
-                        schedule.settled_total += 1;
-                        let settled = schedule.settled.get_mut(script as usize).map(|count| {
-                            *count += 1;
-                            *count
-                        });
-                        let all = context.nodes_of_script.get(script as usize).map(Vec::len);
-                        (settled.is_some() && settled == all, schedule.settled_total % EXECUTION_YIELD_INTERVAL == 0)
-                    })
-                    .unwrap_or((false, false));
-                if done {
+                schedule.settled_total += 1;
+                let Some(settled) = schedule.settled.get_mut(script as usize) else { return };
+                *settled += 1;
+                if Some(*settled) == context.nodes_of_script.get(script as usize).map(Vec::len) {
                     self.emit(|state| state.completed_scripts += 1);
-                    let query_id = self
-                        .with_schedule(|schedule| schedule.outputs.get(script as usize).copied().flatten())
-                        .flatten();
-                    self.end_script(script, ScriptEvent::Done { key: context.done_key(script), query_id });
-                }
-                if yields {
-                    self.host.cooperate().await;
+                    let query_id = schedule.outputs.get(script as usize).copied().flatten();
+                    self.end_script(schedule, script, ScriptEvent::Done { key: context.done_key(script), query_id });
                 }
             }
             Err(failure) => {
                 // The failures of statements that the run cancelled are no failures of their scripts
-                let running = self.with_schedule(|schedule| schedule.failure.is_none()).unwrap_or(false)
-                    && !self.control.cancelled.get();
+                let stopping = self.stopping();
                 let mut details =
                     vec![detail("workbookId", self.workbook_id.clone()), detail("query", query_id.to_string())];
                 if let Some(connection) = nodes(&context.graph)
@@ -1874,48 +1795,48 @@ impl<H: RunHost> Run<H> {
                 }
                 details.push(detail("error", failure.message.clone()));
                 details.extend(trace.log_fields());
-                if running {
+                if stopping {
+                    self.log(LogLevel::Info, "A planned statement stopped", details);
+                } else {
                     // The script fails, the statements that follow it don't run, the others run on
                     self.log(LogLevel::Warn, "A planned statement failed", details);
-                    self.block_followers(context, index, script, &failure.message);
+                    self.block_followers(context, schedule, index, script, &failure.message);
                     self.fail_script(script, failure.clone());
-                    self.end_script(script, ScriptEvent::Failed { failure });
-                } else {
-                    self.log(LogLevel::Info, "A planned statement stopped", details);
+                    self.end_script(schedule, script, ScriptEvent::Failed { failure });
                 }
             }
         }
-        self.control.wake();
     }
 
     /// A statement failed: the nodes that follow it and the other nodes of its script don't run, unless they started.
     /// The scripts of those nodes are blocked by the script of the statement.
-    fn block_followers(&self, context: &PlanContext, index: usize, script: u32, message: &str) {
+    fn block_followers(
+        &self,
+        context: &PlanContext,
+        schedule: &mut Schedule,
+        index: usize,
+        script: u32,
+        message: &str,
+    ) {
         let all = nodes(&context.graph);
         let mut pending: Vec<usize> = context.successors.get(index).cloned().unwrap_or_default();
         pending.extend(context.nodes_of_script.get(script as usize).into_iter().flatten().copied());
-        let blocked = self
-            .with_schedule(|schedule| {
-                let mut blocked: BTreeSet<u32> = BTreeSet::new();
-                while let Some(node) = pending.pop() {
-                    let started = schedule.launched.get(node).copied().unwrap_or(true);
-                    if node == index || started || !schedule.blocked.insert(node) {
-                        continue;
-                    }
-                    pending.extend(context.successors.get(node).into_iter().flatten().copied());
-                    if let Some(other) = all.get(node).map(|n| n.script).filter(|other| *other != script) {
-                        pending.extend(context.nodes_of_script.get(other as usize).into_iter().flatten().copied());
-                        blocked.insert(other);
-                    }
-                }
-                let blocked_nodes = schedule.blocked.clone();
-                schedule.ready.retain(|node| !blocked_nodes.contains(node));
-                blocked
-            })
-            .unwrap_or_default();
+        let mut blocked: BTreeSet<u32> = BTreeSet::new();
+        while let Some(node) = pending.pop() {
+            let started = schedule.launched.get(node).copied().unwrap_or(true);
+            if node == index || started || !schedule.blocked.insert(node) {
+                continue;
+            }
+            pending.extend(context.successors.get(node).into_iter().flatten().copied());
+            if let Some(other) = all.get(node).map(|n| n.script).filter(|other| *other != script) {
+                pending.extend(context.nodes_of_script.get(other as usize).into_iter().flatten().copied());
+                blocked.insert(other);
+            }
+        }
+        schedule.ready.retain(|node| !schedule.blocked.contains(node));
         let by = self.file(script);
         for other in blocked {
-            self.end_script(other, ScriptEvent::Blocked { by: by.clone(), message: message.to_string() });
+            self.end_script(schedule, other, ScriptEvent::Blocked { by: by.clone(), message: message.to_string() });
         }
     }
 
