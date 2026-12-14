@@ -2,7 +2,7 @@
 //!
 //! The host hands the service the connections of its registry (`follow`, `observe`) whenever the registry changed and
 //! requests refreshes (`enqueue`). The service decides with the scheduler (`CatalogLoader`) what to update and runs an
-//! update as a task: it drives the `CatalogUpdate` of the connection, runs its metadata queries through the query
+//! update as a task: it runs the `CatalogUpdate` of the connection, its metadata queries go through the query
 //! executor of the host (`CatalogLoaderHost::run_query`), fetches the Data Cloud metadata of a Salesforce connection
 //! over `HttpHost::fetch` and publishes what the update read into the catalog of the connection. The host
 //! applies the start and the end of an update to the connection through its registry (`update_started`,
@@ -14,11 +14,13 @@
 
 use std::cell::{Ref, RefCell};
 use std::collections::HashMap;
+use std::convert::Infallible;
 use std::future::Future;
+use std::pin::pin;
 use std::rc::{Rc, Weak};
 
 use arrow_array::RecordBatch;
-use futures_util::future::join_all;
+use futures_util::future::{join_all, select, Either, LocalBoxFuture};
 
 use super::{
     CatalogLoadError, CatalogLoader, CatalogLoaderCommand, CatalogLoaderConnection, CatalogQuery, CatalogUpdate,
@@ -27,7 +29,8 @@ use super::{
 use crate::connections::{
     CatalogUpdateTask, CatalogUpdateTaskStatus, ConnectionChannel, ConnectionState, RelationName,
 };
-use crate::host::{HostError, LocalFuture, LogLevel};
+use crate::host::signal::Notify;
+use crate::host::{timeout, HostError, LogLevel};
 use crate::http::{CancellationToken, HttpHost, HttpRequest, HttpResponse};
 use crate::query::QueryExecutionHistory;
 use crate::workbook::CatalogHandle;
@@ -90,34 +93,29 @@ struct Task {
     reason: Option<String>,
 }
 
-/// The timer of the next scheduling pass
-struct Wake {
-    at: f64,
-    generation: u64,
-    token: CancellationToken,
-}
-
 struct LoaderState {
     scheduler: CatalogLoader,
     /// The connections by id, in the order of the registry
     connections: Vec<(String, Followed)>,
     tasks: HashMap<u32, Task>,
     /// Is a scheduling pass requested?
-    scheduled: bool,
+    requested: bool,
     stopped: bool,
-    wake: Option<Wake>,
-    wake_generation: u64,
+    /// Does the task that schedules run?
+    scheduling: bool,
 }
 
 /// The catalog loader of the connections of a host
 pub struct CatalogLoaderService<H: CatalogLoaderHost> {
     host: Rc<H>,
     state: Rc<RefCell<LoaderState>>,
+    /// A scheduling pass was requested or the loader stopped
+    changed: Rc<Notify>,
 }
 
 impl<H: CatalogLoaderHost> Clone for CatalogLoaderService<H> {
     fn clone(&self) -> Self {
-        Self { host: self.host.clone(), state: self.state.clone() }
+        Self { host: self.host.clone(), state: self.state.clone(), changed: self.changed.clone() }
     }
 }
 
@@ -155,12 +153,11 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
             scheduler: CatalogLoader::new(),
             connections: Vec::new(),
             tasks: HashMap::new(),
-            scheduled: false,
+            requested: false,
             stopped: true,
-            wake: None,
-            wake_generation: 0,
+            scheduling: false,
         };
-        Self { host, state: Rc::new(RefCell::new(state)) }
+        Self { host, state: Rc::new(RefCell::new(state)), changed: Rc::default() }
     }
 
     fn log(&self, level: LogLevel, message: &str, details: &[(&str, &str)]) {
@@ -214,20 +211,22 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
 
     /// Start scheduling, e.g. again after `stop`
     pub fn start(&self) {
-        self.state.borrow_mut().stopped = false;
+        let scheduling = {
+            let mut state = self.state.borrow_mut();
+            state.stopped = false;
+            std::mem::replace(&mut state.scheduling, true)
+        };
+        if !scheduling {
+            let service = self.clone();
+            self.host.spawn(Box::pin(async move { service.run_schedules().await }));
+        }
         self.request_schedule();
     }
 
-    /// Stop scheduling, running updates finish
+    /// Stop scheduling, running updates finish. The loader holds itself and its host until it is stopped.
     pub fn stop(&self) {
-        let wake = {
-            let mut state = self.state.borrow_mut();
-            state.stopped = true;
-            state.wake.take()
-        };
-        if let Some(wake) = wake {
-            wake.token.cancel();
-        }
+        self.state.borrow_mut().stopped = true;
+        self.changed.notify();
     }
 
     /// The host aborted an update, e.g. its connection was reset. The update ends as cancelled with the reason.
@@ -241,41 +240,50 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
         token.cancel();
     }
 
-    /// Schedule at the end of the task
+    /// Schedule later, never within the call
     fn request_schedule(&self) {
-        {
-            let mut state = self.state.borrow_mut();
-            if state.scheduled || state.stopped {
-                return;
-            }
-            state.scheduled = true;
-        }
-        let service = self.clone();
-        self.host.spawn(Box::pin(async move {
-            let run = {
-                let mut state = service.state.borrow_mut();
-                state.scheduled = false;
-                !state.stopped
-            };
-            if run {
-                service.schedule();
-            }
-        }));
+        self.state.borrow_mut().requested = true;
+        self.changed.notify();
     }
 
-    /// Start and abort the updates that the requests and the relations of executed statements ask for
-    fn schedule(&self) {
+    /// Schedule whenever it is requested, or once the time passed that the last pass asked to wait, until the loader
+    /// stops
+    async fn run_schedules(&self) {
+        let mut wake_at: Option<f64> = None;
+        loop {
+            let requested = self.changed.until(|| {
+                let state = self.state.borrow();
+                state.requested || state.stopped
+            });
+            match wake_at {
+                Some(at) => {
+                    let wait = (at - self.host.now()).max(0.0);
+                    timeout(&*self.host, wait, requested).await;
+                }
+                None => requested.await,
+            }
+            {
+                let mut state = self.state.borrow_mut();
+                state.requested = false;
+                if state.stopped {
+                    state.scheduling = false;
+                    return;
+                }
+            }
+            wake_at = self.schedule();
+        }
+    }
+
+    /// Start and abort the updates that the requests and the relations of executed statements ask for. Returns when to
+    /// schedule again without a request.
+    fn schedule(&self) -> Option<f64> {
         let connections = self.live_connections();
+        let now = self.host.now();
         let schedule = {
             let (borrowed, busy) = borrow_all(&connections);
             let views = views(&borrowed);
-            let now = self.host.now();
             self.state.borrow_mut().scheduler.schedule(&views, &busy, now)
         };
-        // A busy connection is free again once the action that borrows it ended, the loader looks again shortly
-        if schedule.retry {
-            self.wake_at(self.host.now() + BUSY_RETRY_MS);
-        }
         for command in schedule.commands {
             match command {
                 CatalogLoaderCommand::Abort { task_id } => self.cancel(task_id, SUPERSEDED_MESSAGE),
@@ -291,41 +299,9 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
                 }
             }
         }
-        if let Some(at) = schedule.wake_at {
-            self.wake_at(at);
-        }
-    }
-
-    /// Schedule again at a time, the earliest time wins
-    fn wake_at(&self, at: f64) {
-        let (generation, token) = {
-            let mut state = self.state.borrow_mut();
-            if state.stopped || state.wake.as_ref().is_some_and(|wake| wake.at <= at) {
-                return;
-            }
-            if let Some(previous) = state.wake.take() {
-                previous.token.cancel();
-            }
-            state.wake_generation += 1;
-            let wake = Wake { at, generation: state.wake_generation, token: CancellationToken::new() };
-            let armed = (wake.generation, wake.token.clone());
-            state.wake = Some(wake);
-            armed
-        };
-        let service = self.clone();
-        let sleep = self.host.sleep((at - self.host.now()).max(0.0));
-        self.host.spawn(Box::pin(async move {
-            if token.run(sleep).await.is_none() {
-                return;
-            }
-            {
-                let mut state = service.state.borrow_mut();
-                if state.wake.as_ref().is_some_and(|wake| wake.generation == generation) {
-                    state.wake = None;
-                }
-            }
-            service.request_schedule();
-        }));
+        // A busy connection is free again once the action that borrows it ended, the loader looks again shortly
+        let retry_at = schedule.retry.then_some(now + BUSY_RETRY_MS);
+        [schedule.wake_at, retry_at].into_iter().flatten().reduce(f64::min)
     }
 
     /// Is an update still the one of its connection: the connection is followed with this state and runs the update?
@@ -372,34 +348,29 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
         self.state.borrow_mut().tasks.insert(task_id, Task { token: token.clone(), reason: None });
         self.host.update_started(connection_id, &update.task);
         let started_at = self.host.now();
-        let done = self.heartbeat(connection_id, task_id, started_at);
-        let running = RunningUpdate { service: self, connection_id, task_id, connection: &connection, token };
-        let outcome = update.run(&running).await;
-        done.cancel();
+        let running = RunningUpdate { service: self, connection_id, task_id, connection: &connection, token: &token };
+        let heartbeat = self.heartbeat(connection_id, task_id, started_at);
+        let outcome = match select(pin!(token.run(update.run(&running))), pin!(heartbeat)).await {
+            Either::Left((outcome, _)) => outcome,
+            Either::Right((never, _)) => match never {},
+        };
+        let outcome = outcome.unwrap_or_else(|| CatalogUpdateOutcome::cancelled(self.reason(task_id)));
         self.state.borrow_mut().tasks.remove(&task_id);
         self.finish(connection_id, task_id, &connection, &outcome, started_at);
     }
 
-    /// Log that an update still runs every few seconds, until the returned token is cancelled
-    fn heartbeat(&self, connection_id: &str, task_id: u32, started_at: f64) -> CancellationToken {
-        let done = CancellationToken::new();
-        let service = self.clone();
-        let stop = done.clone();
-        let connection_id = connection_id.to_string();
-        self.host.spawn(Box::pin(async move {
-            loop {
-                if stop.run(service.host.sleep(service.host.settings().catalog_heartbeat_ms)).await.is_none() {
-                    return;
-                }
-                let elapsed = format!("{:.0}", service.host.now() - started_at);
-                service.log(
-                    LogLevel::Info,
-                    "Catalog update in progress",
-                    &[("connectionId", &connection_id), ("updateId", &task_id.to_string()), ("elapsedMs", &elapsed)],
-                );
-            }
-        }));
-        done
+    /// Log that an update still runs every few seconds, until it is dropped
+    async fn heartbeat(&self, connection_id: &str, task_id: u32, started_at: f64) -> Infallible {
+        let interval = self.host.settings().catalog_heartbeat_ms;
+        loop {
+            self.host.sleep(interval).await;
+            let elapsed = format!("{:.0}", self.host.now() - started_at);
+            self.log(
+                LogLevel::Info,
+                "Catalog update in progress",
+                &[("connectionId", connection_id), ("updateId", &task_id.to_string()), ("elapsedMs", &elapsed)],
+            );
+        }
     }
 
     /// Finish an update: set the text of the function script, log the outcome and let the host apply it
@@ -424,9 +395,6 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
                     &[("connectionId", connection_id), ("error", &error)],
                 ),
             }
-        }
-        for warning in &outcome.warnings {
-            self.log(LogLevel::Warn, warning, &[("connectionId", connection_id)]);
         }
         let error = outcome.error.clone().unwrap_or_default();
         match outcome.status {
@@ -459,65 +427,56 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
     }
 }
 
-/// An update that the loader runs: its steps run over the host of the loader, its token stops them
+/// An update that the loader runs over its host, dropped once its token is cancelled
 struct RunningUpdate<'a, H: CatalogLoaderHost> {
     service: &'a CatalogLoaderService<H>,
     connection_id: &'a str,
     task_id: u32,
     connection: &'a FollowedConnection,
-    token: CancellationToken,
+    token: &'a CancellationToken,
 }
 
 impl<H: CatalogLoaderHost> CatalogUpdateHost for RunningUpdate<'_, H> {
-    fn stopped(&self) -> Option<CatalogLoadError> {
-        self.token.is_cancelled().then(|| CatalogLoadError::cancelled(self.service.reason(self.task_id)))
+    fn run_query(&self, query: CatalogQuery) -> LocalBoxFuture<'_, QueryAnswer> {
+        let result = self.service.host.run_query(self.connection_id, self.task_id, &query, self.token);
+        Box::pin(async move { result.await.map_err(|error| error.message().to_string()) })
     }
 
-    async fn run_queries(&self, queries: &[CatalogQuery]) -> Option<Vec<QueryAnswer>> {
-        let host = &self.service.host;
-        let runs: Vec<LocalFuture<Result<Vec<RecordBatch>, HostError>>> = queries
-            .iter()
-            .map(|query| {
-                Box::pin(host.run_query(self.connection_id, self.task_id, query, &self.token)) as LocalFuture<_>
-            })
-            .collect();
-        let results = self.token.run(join_all(runs)).await.filter(|_| !self.token.is_cancelled())?;
-        Some(results.into_iter().map(|result| result.map_err(|error| error.message().to_string())).collect())
-    }
-
-    async fn fresh_channel(&self) -> Option<Result<Option<ConnectionChannel>, String>> {
-        let Ok(channel) = self.connection.state.try_borrow().map(|state| state.details().channel.clone()) else {
-            return Some(Err("the connection is in use".to_string()));
-        };
-        if let Some(channel) = &channel {
-            let fresh =
-                self.token.run(channel.fresh(&self.service.host)).await.filter(|_| !self.token.is_cancelled())?;
-            if let Err(error) = fresh {
-                return Some(Err(error));
+    fn fresh_channel(&self) -> LocalBoxFuture<'_, Result<Option<ConnectionChannel>, String>> {
+        Box::pin(async move {
+            let channel = self.connection.state.try_borrow().map(|state| state.details().channel.clone());
+            let channel = channel.map_err(|_| "the connection is in use".to_string())?;
+            if let Some(channel) = &channel {
+                channel.fresh(&self.service.host).await?;
             }
-        }
-        Some(Ok(channel))
+            Ok(channel)
+        })
     }
 
-    async fn fetch(&self, requests: &[HttpRequest]) -> Option<Vec<Result<HttpResponse, String>>> {
-        let host = &self.service.host;
-        let started_at = host.now();
-        let fetches: Vec<LocalFuture<Result<HttpResponse, HostError>>> = requests
-            .iter()
-            .map(|request| Box::pin(host.fetch(request.clone(), &self.token)) as LocalFuture<_>)
-            .collect();
-        let responses = self.token.run(join_all(fetches)).await.filter(|_| !self.token.is_cancelled())?;
-        let duration = format!("{:.2}", host.now() - started_at);
-        let count = responses.len().to_string();
-        self.service.log(
-            LogLevel::Info,
-            "Fetched catalog metadata",
-            &[("connectionId", self.connection_id), ("requests", &count), ("durationMs", &duration)],
-        );
-        Some(responses.into_iter().map(|response| response.map_err(|error| error.message().to_string())).collect())
+    fn fetch(&self, requests: Vec<HttpRequest>) -> LocalBoxFuture<'_, Vec<Result<HttpResponse, String>>> {
+        Box::pin(async move {
+            let host = &self.service.host;
+            let started_at = host.now();
+            let responses = join_all(requests.into_iter().map(|request| host.fetch(request, self.token))).await;
+            let duration = format!("{:.2}", host.now() - started_at);
+            let count = responses.len().to_string();
+            self.service.log(
+                LogLevel::Info,
+                "Fetched catalog metadata",
+                &[("connectionId", self.connection_id), ("requests", &count), ("durationMs", &duration)],
+            );
+            responses.into_iter().map(|response| response.map_err(|error| error.message().to_string())).collect()
+        })
+    }
+
+    fn warn(&self, warning: &str) {
+        self.service.log(LogLevel::Warn, warning, &[("connectionId", self.connection_id)]);
     }
 
     fn catalog(&self) -> Result<CatalogHandle, CatalogLoadError> {
+        if self.token.is_cancelled() {
+            return Err(CatalogLoadError::cancelled(self.service.reason(self.task_id)));
+        }
         // The connection is gone, got another catalog or dropped the update, e.g. it was reset
         if !self.service.is_current(self.connection_id, self.connection, self.task_id) {
             return Err(CatalogLoadError::cancelled(STALE_MESSAGE));

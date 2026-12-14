@@ -9,7 +9,7 @@ pub mod connector;
 pub mod shared;
 pub mod types;
 
-pub use api::{SalesforceError, SalesforceMetadataLoad};
+pub use api::SalesforceError;
 pub use auth::{OAuthFlowEvent, OAuthFlowInfo, OAuthRedirectData, OAuthState};
 pub use shared::{SalesforceCredentials, SharedSalesforceChannel};
 pub use types::*;

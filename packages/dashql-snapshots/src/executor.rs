@@ -173,3 +173,16 @@ impl Host for TestHost {
         RuntimeSettings::default()
     }
 }
+
+/// Let the other futures and tasks go first, like a call of the platform does
+pub async fn yield_now() {
+    let mut yielded = false;
+    std::future::poll_fn(|cx| {
+        if std::mem::replace(&mut yielded, true) {
+            return Poll::Ready(());
+        }
+        cx.waker().wake_by_ref();
+        Poll::Pending
+    })
+    .await
+}

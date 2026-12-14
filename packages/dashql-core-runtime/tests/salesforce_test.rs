@@ -1,4 +1,4 @@
-//! The Salesforce connector, with the setup as a state machine.
+//! The Salesforce connector.
 
 use std::collections::BTreeMap;
 
@@ -47,85 +47,33 @@ fn form(body: &str) -> BTreeMap<String, String> {
 
 #[test]
 fn requests_metadata_separately_for_each_entity_type() {
-    let mut load = SalesforceMetadataLoad::new(&core_token("https://example.my.salesforce.com/"), "Marketing Space");
-    let mut urls: Vec<&str> = load.requests().iter().map(|r| r.url.as_str()).collect();
-    urls.sort();
-    let mut expected: Vec<String> = SALESFORCE_METADATA_ENTITY_TYPES
+    let requests = salesforce_metadata_requests(&core_token("https://example.my.salesforce.com/"), "Marketing Space");
+    let urls: Vec<&str> = requests.iter().map(|r| r.url.as_str()).collect();
+    let expected: Vec<String> = SALESFORCE_METADATA_ENTITY_TYPES
         .iter()
         .map(|entity_type| {
             format!("https://example.my.salesforce.com/services/data/{SALESFORCE_API_VERSION}/ssot/metadata?dataspace=Marketing+Space&entityType={entity_type}")
         })
         .collect();
-    expected.sort();
     assert_eq!(urls, expected);
-    for request in load.requests() {
-        assert_eq!(request.header("authorization"), Some("Bearer core-token"));
-    }
-    let bodies = [
-        json!({ "metadata": [{
-            "name": "Individual__dlm", "displayName": "Individual DMO", "category": "Profile",
-            "fields": [{ "name": "FirstName__c", "displayName": "First Name", "type": "Text", "businessType": "Text" }],
-            "primaryKeys": [{ "indexOrder": "0", "name": "Id__c", "displayName": "ID" }],
-        }] }),
-        json!({ "metadata": [{ "name": "Account__dll", "displayName": "Account DLO", "category": "Profile", "fields": [{ "name": "AccountId__c" }], "primaryKeys": [] }] }),
-        json!({ "metadata": [{ "name": "Revenue__cio", "category": "CalculatedInsight", "fields": [{ "name": "Amount__c", "type": "Number" }] }] }),
-    ];
-    for (i, body) in bodies.into_iter().enumerate() {
-        assert!(load.on_response(i, &ok(body)).is_none());
-    }
-    let entities = load.finish().unwrap();
-    assert_eq!(names(&entities), ["Individual__dlm", "Account__dll", "Revenue__cio"]);
+    assert!(requests.iter().all(|request| request.header("authorization") == Some("Bearer core-token")));
+}
+
+#[test]
+fn reads_the_entities_of_a_metadata_response() {
+    let body = json!({ "metadata": [{
+        "name": "Individual__dlm", "displayName": "Individual DMO", "category": "Profile",
+        "fields": [{ "name": "FirstName__c", "displayName": "First Name", "type": "Text", "businessType": "Text" }],
+        "primaryKeys": [{ "indexOrder": "0", "name": "Id__c", "displayName": "ID" }],
+    }] });
+    let entities = read_salesforce_metadata_response(&ok(body)).unwrap();
+    assert_eq!(entities.len(), 1);
+    assert_eq!(entities[0]["name"], "Individual__dlm");
     assert_eq!(entities[0]["fields"][0]["name"], "FirstName__c");
-    assert_eq!(entities[2]["fields"][0]["name"], "Amount__c");
-}
-
-/// The names of metadata entities
-fn names(entities: &[Value]) -> Vec<&str> {
-    entities.iter().map(|entity| entity["name"].as_str().unwrap()).collect()
-}
-
-#[test]
-fn returns_successful_metadata_and_logs_details_when_one_request_fails() {
-    let mut load = SalesforceMetadataLoad::new(&core_token("https://example.my.salesforce.com"), "default");
-    let mut failures = Vec::new();
-    for (i, entity_type) in SALESFORCE_METADATA_ENTITY_TYPES.iter().enumerate() {
-        let answer = if *entity_type == "DataLakeObject" {
-            response(json!({ "error": "unavailable" }), 503)
-        } else {
-            ok(json!({ "metadata": [{ "name": entity_type, "fields": [] }] }))
-        };
-        failures.extend(load.on_response(i, &answer));
-    }
-    assert_eq!(failures.len(), 1);
-    assert_eq!((failures[0].data_space.as_str(), failures[0].entity_type.as_str()), ("default", "DataLakeObject"));
-    assert!(failures[0].error.contains("503"), "{}", failures[0].error);
-    assert_eq!(names(&load.finish().unwrap()), ["DataModelObject", "CalculatedInsight"]);
-}
-
-#[test]
-fn rejects_with_only_the_summary_when_every_metadata_request_fails() {
-    let mut load = SalesforceMetadataLoad::new(&core_token("https://example.my.salesforce.com"), "default");
-    let types = SALESFORCE_METADATA_ENTITY_TYPES.len();
-    let failures: Vec<_> =
-        (0..types).filter_map(|i| load.on_response(i, &response(json!({ "error": "unavailable" }), 503))).collect();
-    assert_eq!(failures.len(), types);
-    // The message is the summary, without the errors of the requests
-    let message = load.finish().unwrap_err().message;
-    assert!(message.contains(&format!("{types} failed")), "{message}");
-    assert!(!message.contains("unavailable"), "{message}");
-}
-
-#[test]
-fn starts_all_metadata_requests_before_waiting_for_responses() {
-    let mut load = SalesforceMetadataLoad::new(&core_token("https://example.my.salesforce.com"), "default");
-    assert_eq!(load.requests().len(), SALESFORCE_METADATA_ENTITY_TYPES.len());
-    assert!(load.finish().is_err());
-    // A request that fails without a response counts as failed
-    load.on_failure(1, "network down").unwrap();
-    for i in [0, 2] {
-        assert!(load.on_response(i, &ok(json!({ "metadata": [] }))).is_none());
-    }
-    assert!(load.finish().unwrap().is_empty());
+    // A data space without entities
+    assert_eq!(read_salesforce_metadata_response(&ok(json!({}))), Ok(Vec::new()));
+    let error = read_salesforce_metadata_response(&response(json!({ "error": "unavailable" }), 503)).unwrap_err();
+    assert!(error.contains("503") && error.contains("unavailable"), "{error}");
 }
 
 // The tokens

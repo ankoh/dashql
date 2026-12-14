@@ -1,7 +1,6 @@
 //! The catalog loader.
 
 use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use arrow_array::builder::{ListBuilder, StringBuilder};
@@ -39,10 +38,11 @@ use dashql_core_runtime::catalog_loader::{
     CatalogUpdateHost, CatalogUpdateOutcome, QueryAnswer,
 };
 use dashql_core_runtime::connections::*;
-use dashql_core_runtime::http::{HttpRequest, HttpResponse};
+use dashql_core_runtime::http::{CancellationToken, HttpRequest, HttpResponse};
 use dashql_core_runtime::query::QueryType;
 use dashql_core_runtime::workbook::CatalogHandle;
-use dashql_snapshots::executor::block_on_alone;
+use dashql_snapshots::executor::{block_on_alone, yield_now};
+use futures_util::future::LocalBoxFuture;
 use serde_json::{json, Value};
 
 /// 2026-01-01T00:00:00.000Z
@@ -150,6 +150,9 @@ fn no_rows() -> Vec<RecordBatch> {
 // ---------------------------------------------------------------------------------------------------------------------
 // Driving an update
 
+/// The reason of an update that a test cancelled
+const CANCELLED: &str = "Superseded by forced catalog refresh";
+
 /// The answers of the fetches of an update
 type FetchAnswer<'a> = Box<dyn FnMut(&[HttpRequest]) -> Vec<Result<HttpResponse, String>> + 'a>;
 
@@ -161,10 +164,14 @@ struct Host<'a> {
     metadata: RefCell<Box<dyn FnMut() -> Result<Value, String> + 'a>>,
     /// Answer the requests, by default with the metadata in the first response
     fetch: RefCell<Option<FetchAnswer<'a>>>,
+    /// Does the connection have a channel of a login?
+    logged_in: bool,
     /// The error of the refresh of the channel
     channel_error: Option<String>,
-    /// Why the update was cancelled, a step of the test may set it
-    cancel: Rc<RefCell<Option<String>>>,
+    /// Cancels the update, a step of the test may do it
+    token: CancellationToken,
+    /// The warnings of the update
+    warnings: RefCell<Vec<String>>,
     /// The queries the update ran
     queries: RefCell<Vec<CatalogQuery>>,
     /// The requests the update sent
@@ -177,8 +184,10 @@ impl<'a> Host<'a> {
             query: RefCell::new(Box::new(query)),
             metadata: RefCell::new(Box::new(|| Err("no metadata".to_string()))),
             fetch: RefCell::new(None),
+            logged_in: true,
             channel_error: None,
-            cancel: Rc::default(),
+            token: CancellationToken::new(),
+            warnings: RefCell::default(),
             queries: RefCell::default(),
             requests: RefCell::default(),
         }
@@ -192,7 +201,8 @@ impl<'a> Host<'a> {
     /// Run an update to its end, publishing into a catalog
     fn drive(&self, update: CatalogUpdate, catalog: &CatalogHandle) -> CatalogUpdateOutcome {
         // The steps answer at once
-        block_on_alone(update.run(&Steps { host: self, catalog }))
+        block_on_alone(self.token.run(update.run(&Steps { host: self, catalog })))
+            .unwrap_or_else(|| CatalogUpdateOutcome::cancelled(CANCELLED.to_string()))
     }
 }
 
@@ -203,30 +213,37 @@ struct Steps<'h, 'a> {
 }
 
 impl CatalogUpdateHost for Steps<'_, '_> {
-    fn stopped(&self) -> Option<CatalogLoadError> {
-        self.host.cancel.borrow().clone().map(CatalogLoadError::cancelled)
+    fn run_query(&self, query: CatalogQuery) -> LocalBoxFuture<'_, QueryAnswer> {
+        let answer = (self.host.query.borrow_mut())(&query);
+        self.host.queries.borrow_mut().push(query);
+        Box::pin(async move {
+            // The answer arrives in a later turn, a cancellation of the meantime wins
+            yield_now().await;
+            answer
+        })
     }
 
-    async fn run_queries(&self, queries: &[CatalogQuery]) -> Option<Vec<QueryAnswer>> {
-        let answers = queries.iter().map(|query| (self.host.query.borrow_mut())(query)).collect();
-        self.host.queries.borrow_mut().extend(queries.iter().cloned());
-        Some(answers)
-    }
-
-    async fn fresh_channel(&self) -> Option<Result<Option<ConnectionChannel>, String>> {
-        Some(match &self.host.channel_error {
+    fn fresh_channel(&self) -> LocalBoxFuture<'_, Result<Option<ConnectionChannel>, String>> {
+        Box::pin(std::future::ready(match &self.host.channel_error {
             Some(error) => Err(error.clone()),
-            None => Ok(Some(ConnectionChannel::Salesforce(salesforce_channel()))),
+            None => Ok(self.host.logged_in.then(|| ConnectionChannel::Salesforce(salesforce_channel()))),
+        }))
+    }
+
+    fn fetch(&self, requests: Vec<HttpRequest>) -> LocalBoxFuture<'_, Vec<Result<HttpResponse, String>>> {
+        let responses = match self.host.fetch.borrow_mut().as_mut() {
+            Some(fetch) => fetch(&requests),
+            None => metadata_responses(requests.len(), (self.host.metadata.borrow_mut())()),
+        };
+        self.host.requests.borrow_mut().extend(requests);
+        Box::pin(async move {
+            yield_now().await;
+            responses
         })
     }
 
-    async fn fetch(&self, requests: &[HttpRequest]) -> Option<Vec<Result<HttpResponse, String>>> {
-        self.host.requests.borrow_mut().extend(requests.iter().cloned());
-        let mut fetch = self.host.fetch.borrow_mut();
-        Some(match fetch.as_mut() {
-            Some(fetch) => fetch(requests),
-            None => metadata_responses(requests.len(), (self.host.metadata.borrow_mut())()),
-        })
+    fn warn(&self, warning: &str) {
+        self.host.warnings.borrow_mut().push(warning.to_string());
     }
 
     fn catalog(&self) -> Result<CatalogHandle, CatalogLoadError> {
@@ -658,18 +675,18 @@ fn a_trino_refresh_orders_the_columns_by_bigint_ordinal_positions() {
 #[test]
 fn a_cancelled_update_publishes_nothing() {
     let mut trino = trino(json!({ "defaultCatalog": "db" }));
-    let cancel = Rc::new(RefCell::new(None));
+    let token = CancellationToken::new();
     let mut host = Host::new({
-        let cancel = cancel.clone();
+        let token = token.clone();
         move |_| {
-            *cancel.borrow_mut() = Some("Superseded by forced catalog refresh".to_string());
+            token.cancel();
             Ok(vec![information_schema_rows(&[("db", "public", "items", "id", 1, "bigint")])])
         }
     });
-    host.cancel = cancel;
+    host.token = token;
     let (outcome, _) = trino.run(None, &host);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Cancelled);
-    assert_eq!(outcome.error.as_deref(), Some("Superseded by forced catalog refresh"));
+    assert_eq!(outcome.error.as_deref(), Some(CANCELLED));
     assert!(trino.relations_text().is_empty());
 }
 
@@ -1147,19 +1164,19 @@ fn hyper_keeps_the_relations_after_a_failure_of_a_later_step() {
         assert!(previous.contains("table_v1"));
         revision.set(2);
 
-        let cancel = Rc::new(RefCell::new(None));
+        let token = CancellationToken::new();
         let mut host = Host::new({
-            let cancel = cancel.clone();
+            let token = token.clone();
             let revision = &revision;
             move |query: &CatalogQuery| {
                 // The update is aborted once its query answered
                 if failure == "aborted" {
-                    *cancel.borrow_mut() = Some("aborted".to_string());
+                    token.cancel();
                 }
                 Ok(or_functions(query, pg_rows(&format!("table_v{}", revision.get()), &["id"])))
             }
         });
-        host.cancel = cancel;
+        host.token = token;
         match failure {
             "function publication" => hyper.block_entry(hyper.function_entry()),
             "relation publication" => hyper.block_entry(hyper.connection.relation_entry_id()),
@@ -1338,8 +1355,9 @@ fn salesforce_sends_the_metadata_requests_with_the_tokens_of_the_fresh_channel_a
         .iter()
         .all(|request| request.headers.get("authorization").is_some_and(|value| value.contains("core-token"))));
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded, "{outcome:?}");
-    assert_eq!(outcome.warnings.len(), 1, "{:?}", outcome.warnings);
-    assert!(outcome.warnings[0].contains("offline"));
+    let warnings = host.warnings.borrow();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("offline"));
     assert!(salesforce.relations_text().contains("Account__dlm"));
     // Data 360 runs a Hyper of its own, the bundled functions of the embedded Hyper are not all of its functions
     assert!(!salesforce.connection.catalog().borrow().functions_complete());
@@ -1389,9 +1407,9 @@ fn salesforce_keeps_the_relations_whichever_step_fails() {
             "later publication" => salesforce.block_entry(salesforce.connection.relation_entry_id()),
             _ => {
                 // The update is aborted once its metadata arrived
-                let cancel = host.cancel.clone();
+                let token = host.token.clone();
                 host.fetch = RefCell::new(Some(Box::new(move |requests| {
-                    *cancel.borrow_mut() = Some("aborted".to_string());
+                    token.cancel();
                     metadata_responses(requests.len(), Ok(metadata("new_table")))
                 })));
             }
@@ -1430,8 +1448,10 @@ fn salesforce_preserves_the_catalog_when_the_metadata_has_no_usable_relations() 
 #[test]
 fn salesforce_needs_the_tokens_of_a_login() {
     let mut salesforce = Fixture::new(ConnectorType::SalesforceDataCloud, json!({ "instanceUrl": "" }));
-    let (outcome, _) = salesforce.run(None, &mut Host::new(|_| unreachable!()));
+    let host = Host { logged_in: false, ..Host::new(|_| unreachable!()) };
+    let (outcome, _) = salesforce.run(None, &host);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Failed);
+    assert!(host.requests.borrow().is_empty());
     assert_eq!(outcome.error.as_deref(), Some("Salesforce core access token is missing"));
 }
 
@@ -1646,7 +1666,9 @@ impl Registry {
                 Err("down".to_string())
             }
         });
-        *host.cancel.borrow_mut() = cancel;
+        if cancel.is_some() {
+            host.token.cancel();
+        }
         let outcome = host.drive(update, &catalog);
         self.apply(outcome.connection_action(task_id));
         self.loader.finished("database", self.now);

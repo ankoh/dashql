@@ -1,11 +1,10 @@
 //! The catalog loader: the SQL that describes the catalog of a connection, the descriptors and table updates that the
 //! answers become, and when to update which catalog.
 //!
-//! The connector of the connection makes the steps of an update (`Connector::catalog_update`,
-//! `ConnectorCatalogUpdate`): the queries to run, a fresh channel, the HTTP requests to send and the moment to publish
-//! into the catalog, and it takes their answers; it parses its catalog batches itself. `CatalogUpdate::run` runs the
-//! steps over a `CatalogUpdateHost` that answers them, the service of the loader over its host and the tests over a
-//! fake, and knows no connector. The scheduler (`CatalogLoader`) decides when a catalog is described, refreshed or
+//! The connector of the connection reads the catalog (`Connector::catalog_update`, `ConnectorCatalogUpdate::read`): an
+//! async function that runs queries, asks for a fresh channel and sends HTTP requests over a `CatalogUpdateHost` and
+//! returns what to publish, a `CatalogChange`. `CatalogUpdate::run` publishes it into the catalog and knows no
+//! connector. The host of an update is the service of the loader over its host, or a fake of the tests. The scheduler (`CatalogLoader`) decides when a catalog is described, refreshed or
 //! asked about the relations of executed statements and hands out the updates to start. The connection keeps the state
 //! of the updates (`connections::CatalogUpdates`), the host reports every step as a `ConnectionAction`.
 
@@ -24,12 +23,14 @@ pub mod tables;
 pub mod trino;
 
 use std::fmt;
-use std::future::Future;
 
 use arrow_array::RecordBatch;
 use arrow_schema::ArrowError;
-use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogVersion};
+use dashql_core::catalog::{CatalogEntryId, CatalogLayer, CatalogVersion};
+use futures_util::future::LocalBoxFuture;
 
+use self::batch::publish_prepared;
+use self::tables::{pack_catalog_descriptor_of_tables, pack_catalog_table_update, CatalogTable};
 use crate::connections::{
     CatalogUpdateTask, CatalogUpdateTaskStatus, CatalogUpdateVariant, ConnectionAction, ConnectionChannel,
     ConnectionState, DetailedError, RelationName, Timestamp,
@@ -127,11 +128,19 @@ pub struct CatalogUpdateOutcome {
     /// The new text of the function script of the connection, once its descriptor is published. The host sets it,
     /// also if a later step failed.
     pub function_script_text: Option<String>,
-    /// What the host logs as warnings, e.g. skipped functions or duplicate columns
-    pub warnings: Vec<String>,
 }
 
 impl CatalogUpdateOutcome {
+    /// An update that was cancelled before it published anything
+    pub fn cancelled(reason: String) -> Self {
+        Self {
+            status: CatalogUpdateTaskStatus::Cancelled,
+            error: Some(reason),
+            catalog_changed: false,
+            function_script_text: None,
+        }
+    }
+
     /// The action that finishes the update on its connection
     pub fn connection_action(&self, task_id: u32) -> ConnectionAction {
         let error = self.error.as_deref().map(DetailedError::new);
@@ -144,82 +153,57 @@ impl CatalogUpdateOutcome {
     }
 }
 
-/// What the update of a connector asks for next
-#[derive(Debug, Clone, PartialEq)]
-pub enum ConnectorStep {
-    /// Run the queries on the connection at the same time, `answer_queries` takes the answers in their order
-    Query(Vec<CatalogQuery>),
-    /// Refresh the credentials of the channel of the connection that are about to expire
-    /// (`ConnectionChannel::fresh`), `answer_channel` takes the channel
-    FreshChannel,
-    /// Send the requests at the same time, `answer_fetch` takes the responses in their order
-    Fetch(Vec<HttpRequest>),
-    /// Publish into the catalog of the connection with `publish`
-    Publish,
-    /// Finished without publishing, with the error of the databases that failed
-    Done { partial: Option<String> },
-}
-
-/// The update of the catalog of a connection by its connector, created by `Connector::catalog_update`.
-/// `CatalogUpdate::run` asks it for the next step and hands it the answer of the step, an answer that the update didn't
-/// ask for fails the update.
+/// The update of the catalog of a connection by its connector, created by `Connector::catalog_update`
 pub trait ConnectorCatalogUpdate: fmt::Debug {
-    /// The next step
-    fn step(&mut self) -> Result<ConnectorStep, CatalogLoadError>;
-
-    /// The answers of the queries of a `ConnectorStep::Query`, in their order
-    fn answer_queries(&mut self, _answers: Vec<QueryAnswer>) -> Result<(), CatalogLoadError> {
-        Err(CatalogLoadError::failed("the catalog update runs no queries"))
-    }
-
-    /// The fresh channel of a `ConnectorStep::FreshChannel`, none if the connection has none
-    fn answer_channel(&mut self, _channel: Option<&ConnectionChannel>) -> Result<(), CatalogLoadError> {
-        Err(CatalogLoadError::failed("the catalog update asks for no channel"))
-    }
-
-    /// The responses of the requests of a `ConnectorStep::Fetch`, in their order, or the error of a request that got
-    /// none
-    fn answer_fetch(&mut self, _responses: Vec<Result<HttpResponse, String>>) -> Result<(), CatalogLoadError> {
-        Err(CatalogLoadError::failed("the catalog update sends no requests"))
-    }
-
-    /// Publish into the catalog of the connection, for a `ConnectorStep::Publish`
-    fn publish(&mut self, catalog: &mut Catalog) -> Publication;
-
-    /// The warnings so far, for the log of the host
-    fn take_warnings(&mut self) -> Vec<String> {
-        Vec::new()
-    }
+    /// Read the catalog of the connection over the host, what it returns is published. Dropping the future stops the
+    /// update.
+    fn read<'a>(
+        &'a self,
+        host: &'a dyn CatalogUpdateHost,
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>>;
 }
 
-/// What a publication did
-#[derive(Debug)]
-pub struct Publication {
-    /// The text of the function script, once its descriptor is published
-    pub function_script_text: Option<String>,
-    /// The error of the databases that failed if the publication succeeded, the error that stopped it otherwise
-    pub result: Result<Option<String>, CatalogLoadError>,
+/// What an update read and publishes into the catalog of the connection
+#[derive(Debug, Clone, Default)]
+pub struct CatalogChange {
+    /// The functions, none leaves them alone
+    pub functions: Option<CatalogFunctions>,
+    /// The relations, none leaves them alone
+    pub relations: Option<CatalogRelations>,
+    /// The error of the databases that failed, they keep the relations they had
+    pub partial_error: Option<String>,
 }
 
-impl Publication {
-    /// A publication without a function script
-    pub fn of(result: Result<Option<String>, CatalogLoadError>) -> Self {
-        Self { function_script_text: None, result }
-    }
+/// The text of the function script of a connection
+#[derive(Debug, Clone)]
+pub struct CatalogFunctions {
+    pub text: String,
+    /// Must the text declare functions? See `CatalogBatchEntry`.
+    pub require_functions: bool,
+    /// Are they all functions of the engine? See `CatalogBatchEntry`.
+    pub functions_complete: bool,
 }
 
-/// What a running update asks of the loader: the answers of its steps, and whether it may go on. A step answers None
-/// once the update was cancelled.
+/// A change of the relations of a catalog
+#[derive(Debug, Clone)]
+pub enum CatalogRelations {
+    /// The tables are all relations of the connection
+    All(Vec<CatalogTable>),
+    /// The tables describe the databases in full and the relations, a relation without a table is gone
+    Some { databases: Vec<String>, relations: Vec<RelationName>, tables: Vec<CatalogTable> },
+}
+
+/// What a running update asks of the loader. The futures are dropped once the update is cancelled.
 pub trait CatalogUpdateHost {
-    /// Why the update can't go on, none while it may, e.g. it was cancelled
-    fn stopped(&self) -> Option<CatalogLoadError>;
-    /// Run the metadata queries at the same time, the answers in their order
-    fn run_queries(&self, queries: &[CatalogQuery]) -> impl Future<Output = Option<Vec<QueryAnswer>>>;
+    /// Run a metadata query on the connection. Queries may run at the same time.
+    fn run_query(&self, query: CatalogQuery) -> LocalBoxFuture<'_, QueryAnswer>;
     /// The channel of the connection with fresh credentials (`ConnectionChannel::fresh`), none if it has none, or the
     /// error of the refresh
-    fn fresh_channel(&self) -> impl Future<Output = Option<Result<Option<ConnectionChannel>, String>>>;
+    fn fresh_channel(&self) -> LocalBoxFuture<'_, Result<Option<ConnectionChannel>, String>>;
     /// Send the requests at the same time, the responses in their order or the error of a request that got none
-    fn fetch(&self, requests: &[HttpRequest]) -> impl Future<Output = Option<Vec<Result<HttpResponse, String>>>>;
+    fn fetch(&self, requests: Vec<HttpRequest>) -> LocalBoxFuture<'_, Vec<Result<HttpResponse, String>>>;
+    /// Log a warning, e.g. of skipped functions or duplicate columns
+    fn warn(&self, warning: &str);
     /// The catalog to publish into, or why the update may not publish, e.g. its connection dropped it
     fn catalog(&self) -> Result<CatalogHandle, CatalogLoadError>;
 }
@@ -231,6 +215,8 @@ pub struct CatalogUpdate {
     pub task: CatalogUpdateTask,
     /// The version of the catalog when the update began
     version_before: CatalogVersion,
+    /// The entries to publish into
+    entries: CatalogEntries,
     /// The update of the connector
     connector: Box<dyn ConnectorCatalogUpdate>,
 }
@@ -257,68 +243,77 @@ impl CatalogUpdate {
             relations: connection.relation_entry_id(),
             functions: connection.function_script().map(|script| script.catalog_entry_id()),
         };
-        let connector =
-            connection.connector_type().connector().catalog_update(connection.details(), entries, relations, now);
-        Ok(Self { task, version_before, connector })
+        let connector = connection.connector_type().connector().catalog_update(connection.details(), relations, now);
+        Ok(Self { task, version_before, entries, connector })
     }
 
-    /// Run the steps of the connector over the host to the end of the update. Before every step the host says whether
-    /// the update may go on; a cancelled step stops it. Nothing is published once the update stopped.
-    pub async fn run<H: CatalogUpdateHost>(mut self, host: &H) -> CatalogUpdateOutcome {
-        let stopped = |host: &H| host.stopped().unwrap_or_else(|| CatalogLoadError::cancelled(STALE_MESSAGE));
-        let mut function_script_text = None;
-        let mut catalog_changed = false;
-        let result = loop {
-            if let Some(error) = host.stopped() {
-                break Err(error);
-            }
-            let answered = match self.connector.step() {
-                Err(error) => Err(error),
-                Ok(ConnectorStep::Done { partial }) => break Ok(partial),
-                Ok(ConnectorStep::Query(queries)) => match host.run_queries(&queries).await {
-                    None => break Err(stopped(host)),
-                    Some(answers) => self.connector.answer_queries(answers),
-                },
-                Ok(ConnectorStep::FreshChannel) => match host.fresh_channel().await {
-                    None => break Err(stopped(host)),
-                    Some(Ok(channel)) => self.connector.answer_channel(channel.as_ref()),
-                    Some(Err(error)) => Err(CatalogLoadError::Failed(error)),
-                },
-                Ok(ConnectorStep::Fetch(requests)) => match host.fetch(&requests).await {
-                    None => break Err(stopped(host)),
-                    Some(responses) => self.connector.answer_fetch(responses),
-                },
-                Ok(ConnectorStep::Publish) => {
-                    let catalog = match host.catalog() {
-                        Ok(catalog) => catalog,
-                        Err(error) => break Err(error),
-                    };
-                    let Ok(mut catalog) = catalog.try_borrow_mut() else {
-                        break Err(CatalogLoadError::failed("the catalog is in use"));
-                    };
-                    let publication = self.connector.publish(&mut catalog);
-                    catalog_changed = catalog.version() != self.version_before;
-                    function_script_text = publication.function_script_text;
-                    break publication.result;
-                }
-            };
-            if let Err(error) = answered {
-                break Err(error);
-            }
+    /// Read the catalog over the host and publish it. Nothing is published before everything is read, an update whose
+    /// future is dropped publishes nothing.
+    pub async fn run(self, host: &dyn CatalogUpdateHost) -> CatalogUpdateOutcome {
+        let mut outcome = CatalogUpdateOutcome {
+            status: CatalogUpdateTaskStatus::Succeeded,
+            error: None,
+            catalog_changed: false,
+            function_script_text: None,
         };
-        let (status, error) = match result {
+        let published = match self.connector.read(host).await {
+            Ok(change) => self.publish(change, host, &mut outcome),
+            Err(error) => Err(error),
+        };
+        (outcome.status, outcome.error) = match published {
             Ok(None) => (CatalogUpdateTaskStatus::Succeeded, None),
             Ok(Some(partial)) => (CatalogUpdateTaskStatus::PartiallySucceeded, Some(partial)),
             Err(CatalogLoadError::Cancelled(message)) => (CatalogUpdateTaskStatus::Cancelled, Some(message)),
             Err(CatalogLoadError::Failed(message)) => (CatalogUpdateTaskStatus::Failed, Some(message)),
         };
-        CatalogUpdateOutcome {
-            status,
-            error,
-            catalog_changed,
-            function_script_text,
-            warnings: self.connector.take_warnings(),
+        outcome
+    }
+
+    /// Publish a change, returns the error of the databases that failed. The functions go first, a failure of the
+    /// relations leaves them published.
+    fn publish(
+        &self,
+        change: CatalogChange,
+        host: &dyn CatalogUpdateHost,
+        outcome: &mut CatalogUpdateOutcome,
+    ) -> Result<Option<String>, CatalogLoadError> {
+        let CatalogChange { functions, relations, partial_error } = change;
+        if functions.is_none() && relations.is_none() {
+            return Ok(partial_error);
         }
+        // The functions are parsed before the catalog is borrowed
+        let functions = match functions {
+            Some(CatalogFunctions { text, require_functions, functions_complete }) => {
+                let entry_id = self.entries.function_entry()?;
+                let entry = CatalogBatchEntry { entry_id, text: text.clone(), require_functions, functions_complete };
+                Some((text, CatalogBatch::new(vec![entry]).prepare()?))
+            }
+            None => None,
+        };
+        let catalog = host.catalog()?;
+        let mut catalog = catalog.try_borrow_mut().map_err(|_| CatalogLoadError::failed("the catalog is in use"))?;
+        let publish = || {
+            if let Some((text, prepared)) = functions {
+                publish_prepared(&mut catalog, &prepared)?;
+                outcome.function_script_text = Some(text);
+            }
+            let (entry_id, layer) = (self.entries.relations, CatalogLayer::CONNECTION);
+            match relations {
+                Some(CatalogRelations::All(tables)) => {
+                    catalog.replace_descriptor(entry_id, layer, &pack_catalog_descriptor_of_tables(&tables))?
+                }
+                Some(CatalogRelations::Some { databases, relations, tables }) => catalog.replace_tables(
+                    entry_id,
+                    layer,
+                    &pack_catalog_table_update(&databases, &relations, &tables),
+                )?,
+                None => {}
+            }
+            Ok(partial_error)
+        };
+        let published = publish();
+        outcome.catalog_changed = catalog.version() != self.version_before;
+        published
     }
 }
 

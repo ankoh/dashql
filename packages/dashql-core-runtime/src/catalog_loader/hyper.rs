@@ -9,20 +9,17 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use arrow_array::RecordBatch;
-use dashql_core::catalog::{Catalog, CatalogLayer};
+use futures_util::future::{join_all, LocalBoxFuture};
 
-use super::batch::{publish_prepared, CatalogBatch, CatalogBatchEntry, PreparedDescriptor};
 use super::columns::{batches_with_rows, row_count, Integers, Strings};
 use super::pg_attribute::{catalog_tables_from_pg_attribute, pg_attribute_query, PgAttributeScope};
 use super::pg_proc::{catalog_sql_from_pg_proc, pg_proc_query};
 use super::prefetched_hyper_functions::bundled_hyper_functions;
 use super::sql::{function_script_header, quote_identifier, relation_filter, HYPER_PG_PROC_SOURCE};
-use super::tables::{
-    catalog_tables_of_schema, pack_catalog_descriptor_of_tables, pack_catalog_table_update, CatalogTable,
-    ColumnMetadata, SchemaTables,
-};
+use super::tables::{catalog_tables_of_schema, CatalogTable, ColumnMetadata, SchemaTables};
 use super::{
-    CatalogEntries, CatalogLoadError, CatalogQuery, ConnectorCatalogUpdate, ConnectorStep, Publication, QueryAnswer,
+    CatalogChange, CatalogFunctions, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogUpdateHost,
+    ConnectorCatalogUpdate,
 };
 use crate::connections::{JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME};
 use crate::hyper::{attached_databases, AttachedDatabase, HyperProtocol};
@@ -142,24 +139,12 @@ pub fn catalog_tables_from_hyper_cloud(
 struct Target {
     /// The database that its relations are named with, the alias of an attached database
     database_name: String,
-    /// The database to read the catalog of, the default database if none
-    query_database_name: Option<String>,
     /// The path
     path: String,
     /// The relations to ask about, all if none
     relations: Option<Vec<RelationName>>,
-    /// What came of it
-    state: TargetState,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum TargetState {
-    /// The query to run
-    Query(CatalogQuery),
-    /// The tables it reported
-    Tables(Vec<CatalogTable>),
-    /// Why it failed
-    Failed(String),
+    /// The query to run, or why the database can't be read
+    query: Result<CatalogQuery, String>,
 }
 
 impl Target {
@@ -176,19 +161,33 @@ impl Target {
     fn is_cloud(&self) -> bool {
         self.path.starts_with("hyper.cloud")
     }
-}
 
-/// How far a Hyper update got
-#[derive(Debug, Clone, PartialEq)]
-enum Phase {
-    /// Reading the relations of the databases
-    Relations,
-    /// Reading the functions of `pg_proc`
-    Functions,
-    /// Publishing
-    Publish(Option<PreparedDescriptor>),
-    /// Published
-    Done,
+    /// Read the tables of the database, a full refresh that finds none fails
+    async fn read(&self, host: &dyn CatalogUpdateHost) -> Result<Vec<CatalogTable>, String> {
+        let batches = host.run_query(self.query.clone()?).await?;
+        let full = self.relations.is_none();
+        let name = &self.database_name;
+        let tables = if self.is_cloud() {
+            if full && row_count(&batches) == 0 {
+                return Err(format!("Hyper Cloud catalog for {name} returned no relations"));
+            }
+            let (tables, warning) =
+                catalog_tables_from_hyper_cloud(&batches, name).map_err(|error| error.to_string())?;
+            if let Some(warning) = warning {
+                host.warn(&warning);
+            }
+            tables
+        } else {
+            if full && row_count(&batches) == 0 {
+                return Err(format!("pg_attribute for {name} returned no relations"));
+            }
+            catalog_tables_from_pg_attribute(&batches, name).map_err(|error| error.to_string())?
+        };
+        if full && tables.is_empty() {
+            return Err(format!("Catalog for {name} returned no usable relations"));
+        }
+        Ok(tables)
+    }
 }
 
 /// An update of the catalog of a Hyper or Database.com connection
@@ -196,57 +195,39 @@ enum Phase {
 pub struct HyperCatalogUpdate {
     /// The databases that the update reads
     targets: Vec<Target>,
-    /// The relations to ask about, the whole catalog if none
-    relations: Option<Vec<RelationName>>,
+    /// Does the update refresh the whole catalog? It asks about relations otherwise.
+    full: bool,
     /// Are the functions read from `pg_proc` instead of the bundled catalog? A Hyper server and Database.com read theirs,
     /// their functions depend on the deployment, e.g. `vector_search`. The embedded Hyper has the bundled ones.
     live_functions: bool,
     /// The database whose `pg_proc` is read, the first of several attached ones
     functions_database: Option<String>,
-    /// The entries to publish into
-    entries: CatalogEntries,
     /// The time of the refresh in the header of the function script
     updated_at: Timestamp,
-    /// The text of the function script
-    function_text: Option<String>,
-    /// How far the update got
-    phase: Phase,
-    /// The warnings for the host
-    warnings: Vec<String>,
 }
 
 impl HyperCatalogUpdate {
     /// An update of a Hyper connection with its setup params
-    pub(crate) fn of_hyper(
-        setup_params: &JsonObject,
-        entries: CatalogEntries,
-        relations: Option<Vec<RelationName>>,
-        now: Timestamp,
-    ) -> Self {
+    pub(crate) fn of_hyper(setup_params: &JsonObject, relations: Option<Vec<RelationName>>, now: Timestamp) -> Self {
         let live = HyperProtocol::of_params(Some(setup_params)) != HyperProtocol::Wasm;
-        Self::new(&attached_databases(setup_params), live, entries, relations, now)
+        Self::new(&attached_databases(setup_params), live, relations, now)
     }
 
     /// An update of a Database.com connection with its setup params: the Hyper Cloud database it attaches
-    pub(crate) fn of_dbcom(
-        setup_params: &JsonObject,
-        entries: CatalogEntries,
-        relations: Option<Vec<RelationName>>,
-        now: Timestamp,
-    ) -> Self {
+    pub(crate) fn of_dbcom(setup_params: &JsonObject, relations: Option<Vec<RelationName>>, now: Timestamp) -> Self {
         let database = SalesforceConnectionParams::from_object(setup_params).hyper_cloud_database();
-        Self::new(&[database], true, entries, relations, now)
+        Self::new(&[database], true, relations, now)
     }
 
     /// An update of the attached databases, the default database without any
     pub(crate) fn new(
         attached: &[AttachedDatabase],
         live_functions: bool,
-        entries: CatalogEntries,
         relations: Option<Vec<RelationName>>,
         now: Timestamp,
     ) -> Self {
-        let mut keys: Vec<(String, Option<String>, String)> = if attached.is_empty() {
+        // The name of every database, the one to read the catalog of (the default database if none) and the path
+        let databases: Vec<(String, Option<String>, String)> = if attached.is_empty() {
             vec![(DEFAULT_DATABASE_NAME.to_string(), None, String::new())]
         } else {
             attached
@@ -259,13 +240,13 @@ impl HyperCatalogUpdate {
                 .collect()
         };
         let mut alias_counts: HashMap<String, usize> = HashMap::new();
-        for (database_name, ..) in &keys {
+        for (database_name, ..) in &databases {
             *alias_counts.entry(database_name.clone()).or_default() += 1;
         }
-        let targets = keys
-            .drain(..)
+        let targets = databases
+            .into_iter()
             .filter_map(|(database_name, query_database_name, path)| {
-                let target_relations = relations.as_ref().map(|relations| {
+                let relations = relations.as_ref().map(|relations| {
                     relations
                         .iter()
                         .filter(|relation| relation.database_name == database_name)
@@ -273,26 +254,20 @@ impl HyperCatalogUpdate {
                         .collect::<Vec<_>>()
                 });
                 // An update of relations only asks the databases they belong to
-                if target_relations.as_ref().is_some_and(Vec::is_empty) {
+                if relations.as_ref().is_some_and(Vec::is_empty) {
                     return None;
                 }
-                let mut target = Target {
-                    database_name,
-                    query_database_name,
-                    path,
-                    relations: target_relations,
-                    state: TargetState::Failed(String::new()),
-                };
-                target.state = if !attached.is_empty() && target.database_name.trim().is_empty() {
-                    TargetState::Failed("Attached databases require a non-empty alias for catalog refresh".to_string())
+                let mut target = Target { database_name, path, relations, query: Err(String::new()) };
+                target.query = if !attached.is_empty() && target.database_name.trim().is_empty() {
+                    Err("Attached databases require a non-empty alias for catalog refresh".to_string())
                 } else if alias_counts.get(&target.database_name).copied().unwrap_or(0) > 1 {
                     let quoted = serde_json::to_string(&target.database_name).unwrap_or_default();
-                    TargetState::Failed(format!("Attached database alias {quoted} is not unique"))
+                    Err(format!("Attached database alias {quoted} is not unique"))
                 } else if target.is_cloud() {
-                    TargetState::Query(hyper_cloud_catalog_query(&target.database_name, target.relations.as_deref()))
+                    Ok(hyper_cloud_catalog_query(&target.database_name, target.relations.as_deref()))
                 } else {
-                    TargetState::Query(pg_attribute_query(&PgAttributeScope {
-                        query_database_name: target.query_database_name.clone(),
+                    Ok(pg_attribute_query(&PgAttributeScope {
+                        query_database_name,
                         relations: target.relations.clone(),
                     }))
                 };
@@ -301,221 +276,83 @@ impl HyperCatalogUpdate {
             .collect();
         Self {
             targets,
-            relations,
+            full: relations.is_none(),
             live_functions,
             functions_database: if attached.len() > 1 {
                 attached.first().and_then(|database| database.alias.clone())
             } else {
                 None
             },
-            entries,
             updated_at: now,
-            function_text: None,
-            phase: Phase::Relations,
-            warnings: Vec::new(),
         }
     }
 
-    /// The queries of the databases that are still to run
-    fn target_queries(&self) -> Vec<CatalogQuery> {
-        self.targets
-            .iter()
-            .filter_map(|target| match &target.state {
-                TargetState::Query(query) => Some(query.clone()),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Settle the relations of the databases: fail if none answered, publish the relations or read the functions
-    fn resolve_targets(&mut self) -> Result<(), CatalogLoadError> {
-        let full = self.relations.is_none();
-        let successful = self.targets.iter().filter(|target| matches!(target.state, TargetState::Tables(_))).count();
-        let failures = self.failures();
-        if successful == 0 && (full || !failures.is_empty()) {
-            return Err(CatalogLoadError::failed(format!(
-                "Failed to refresh every attached database: {}",
-                failures.join("; ")
-            )));
-        }
-        if !full {
-            self.phase = Phase::Publish(None);
-            return Ok(());
-        }
-        if self.live_functions {
-            self.phase = Phase::Functions;
-            return Ok(());
-        }
-        let text = bundled_hyper_functions(self.updated_at);
-        self.batch_functions(text, true)
-    }
-
-    /// Parse the functions next. They are all functions of the engine: `pg_proc` or the bundled functions, which are
-    /// those of the `pg_proc` of the embedded Hyper (`scripts/update_hyper_functions.mjs`).
-    fn batch_functions(&mut self, text: String, require_functions: bool) -> Result<(), CatalogLoadError> {
-        let entry_id = self.entries.function_entry()?;
-        self.function_text = Some(text.clone());
-        let batch =
-            CatalogBatch::new(vec![CatalogBatchEntry { entry_id, text, require_functions, functions_complete: true }]);
-        self.phase = Phase::Publish(batch.prepare()?.into_iter().next());
-        Ok(())
-    }
-
-    /// The failures of the databases as `database: error`
-    fn failures(&self) -> Vec<String> {
-        self.targets
-            .iter()
-            .filter_map(|target| match &target.state {
-                TargetState::Failed(error) => Some(format!("{}: {error}", target.label())),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// The error of the databases that failed of an update that published the others
-    fn partial_error(&self) -> Option<String> {
-        let failures = self.failures();
-        (!failures.is_empty()).then(|| failures.join("; "))
-    }
-
-    /// The databases that answered, their relations and their tables
-    fn successful(&self) -> (Vec<String>, Vec<RelationName>, Vec<CatalogTable>) {
-        let mut databases = Vec::new();
-        let mut relations = Vec::new();
-        let mut tables = Vec::new();
-        for target in &self.targets {
-            if let TargetState::Tables(target_tables) = &target.state {
-                databases.push(target.database_name.clone());
-                relations.extend(target.relations.iter().flatten().cloned());
-                tables.extend(target_tables.iter().cloned());
+    /// Read the databases at the same time, then the functions of a full refresh
+    async fn read_catalog(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogChange, CatalogLoadError> {
+        let (mut databases, mut relations, mut tables, mut failures) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let answers = join_all(self.targets.iter().map(|target| target.read(host))).await;
+        for (target, answer) in self.targets.iter().zip(answers) {
+            match answer {
+                Ok(read) => {
+                    databases.push(target.database_name.clone());
+                    relations.extend(target.relations.iter().flatten().cloned());
+                    tables.extend(read);
+                }
+                Err(error) => failures.push(format!("{}: {error}", target.label())),
             }
         }
-        (databases, relations, tables)
+        let partial_error = (!failures.is_empty()).then(|| failures.join("; "));
+        if databases.is_empty() && (self.full || partial_error.is_some()) {
+            let failures = partial_error.unwrap_or_default();
+            return Err(CatalogLoadError::failed(format!("Failed to refresh every attached database: {failures}")));
+        }
+        if !self.full {
+            // The answer about relations updates them, the rest of the catalog stays
+            let relations =
+                (!relations.is_empty()).then_some(CatalogRelations::Some { databases: Vec::new(), relations, tables });
+            return Ok(CatalogChange { functions: None, relations, partial_error });
+        }
+        // A database that failed keeps the relations it had
+        let relations = match partial_error {
+            None => CatalogRelations::All(tables),
+            Some(_) => CatalogRelations::Some { databases, relations: Vec::new(), tables },
+        };
+        Ok(CatalogChange {
+            functions: Some(self.read_functions(host).await?),
+            relations: Some(relations),
+            partial_error,
+        })
+    }
+
+    /// The functions of the connection. They are all functions of the engine: `pg_proc` or the bundled functions, which
+    /// are those of the `pg_proc` of the embedded Hyper (`scripts/update_hyper_functions.mjs`).
+    async fn read_functions(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogFunctions, CatalogLoadError> {
+        if !self.live_functions {
+            return Ok(CatalogFunctions {
+                text: bundled_hyper_functions(self.updated_at),
+                require_functions: true,
+                functions_complete: true,
+            });
+        }
+        let query = pg_proc_query(self.functions_database.as_deref());
+        let batches = host.run_query(query).await.map_err(CatalogLoadError::Failed)?;
+        let functions = catalog_sql_from_pg_proc(&batches, Some(DEFAULT_DATABASE_NAME))?;
+        for skipped in &functions.skipped {
+            host.warn(&format!("Skipping unsupported PostgreSQL function signature: {skipped}, declared by its name"));
+        }
+        Ok(CatalogFunctions {
+            text: format!("{}{}", function_script_header(HYPER_PG_PROC_SOURCE, self.updated_at), functions.sql),
+            require_functions: false,
+            functions_complete: true,
+        })
     }
 }
 
 impl ConnectorCatalogUpdate for HyperCatalogUpdate {
-    fn step(&mut self) -> Result<ConnectorStep, CatalogLoadError> {
-        match &self.phase {
-            Phase::Relations => {
-                let queries = self.target_queries();
-                if queries.is_empty() {
-                    // Nothing to ask, e.g. every database failed its checks
-                    self.resolve_targets()?;
-                    return self.step();
-                }
-                Ok(ConnectorStep::Query(queries))
-            }
-            Phase::Functions => Ok(ConnectorStep::Query(vec![pg_proc_query(self.functions_database.as_deref())])),
-            Phase::Publish(_) => Ok(ConnectorStep::Publish),
-            Phase::Done => Ok(ConnectorStep::Done { partial: self.partial_error() }),
-        }
+    fn read<'a>(
+        &'a self,
+        host: &'a dyn CatalogUpdateHost,
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
+        Box::pin(self.read_catalog(host))
     }
-
-    fn answer_queries(&mut self, answers: Vec<QueryAnswer>) -> Result<(), CatalogLoadError> {
-        match self.phase {
-            Phase::Relations => {
-                let full = self.relations.is_none();
-                let mut answers = answers.into_iter();
-                let mut warnings = Vec::new();
-                for target in &mut self.targets {
-                    if !matches!(target.state, TargetState::Query(_)) {
-                        continue;
-                    }
-                    let answer = answers.next().unwrap_or_else(|| Err("the query was not answered".to_string()));
-                    target.state = match read_target(target, answer, full) {
-                        Ok((tables, warning)) => {
-                            warnings.extend(warning);
-                            TargetState::Tables(tables)
-                        }
-                        Err(error) => TargetState::Failed(error),
-                    };
-                }
-                self.warnings.extend(warnings);
-                self.resolve_targets()
-            }
-            Phase::Functions => {
-                let answer =
-                    answers.into_iter().next().unwrap_or_else(|| Err("the query was not answered".to_string()));
-                let batches = answer.map_err(CatalogLoadError::Failed)?;
-                let functions = catalog_sql_from_pg_proc(&batches, Some(DEFAULT_DATABASE_NAME))?;
-                for skipped in &functions.skipped {
-                    self.warnings.push(format!(
-                        "Skipping unsupported PostgreSQL function signature: {skipped}, declared by its name"
-                    ));
-                }
-                let text =
-                    format!("{}{}", function_script_header(HYPER_PG_PROC_SOURCE, self.updated_at), functions.sql);
-                self.batch_functions(text, false)
-            }
-            _ => Err(CatalogLoadError::failed("the Hyper catalog update didn't ask for queries")),
-        }
-    }
-
-    fn publish(&mut self, catalog: &mut Catalog) -> Publication {
-        let Phase::Publish(prepared) = std::mem::replace(&mut self.phase, Phase::Done) else {
-            return Publication::of(Err(CatalogLoadError::failed("the Hyper catalog update didn't ask to publish")));
-        };
-        let (databases, answered, tables) = self.successful();
-        let layer = CatalogLayer::CONNECTION;
-        // The answer about relations updates them, the rest of the catalog stays
-        if self.relations.is_some() {
-            let result = if answered.is_empty() {
-                Ok(())
-            } else {
-                catalog.replace_tables(
-                    self.entries.relations,
-                    layer,
-                    &pack_catalog_table_update(&[], &answered, &tables),
-                )
-            };
-            return Publication::of(result.map(|()| self.partial_error()).map_err(CatalogLoadError::from));
-        }
-        // The functions go first, a failure of the relations leaves them published
-        let Some(prepared) = prepared else {
-            return Publication::of(Err(CatalogLoadError::failed("the functions of the catalog were not processed")));
-        };
-        if let Err(error) = publish_prepared(catalog, std::slice::from_ref(&prepared)) {
-            return Publication::of(Err(error));
-        }
-        let function_script_text = self.function_text.take();
-        // A database that failed keeps the relations it had
-        let result = if self.failures().is_empty() {
-            catalog.replace_descriptor(self.entries.relations, layer, &pack_catalog_descriptor_of_tables(&tables))
-        } else {
-            catalog.replace_tables(self.entries.relations, layer, &pack_catalog_table_update(&databases, &[], &tables))
-        };
-        Publication {
-            function_script_text,
-            result: result.map(|()| self.partial_error()).map_err(CatalogLoadError::from),
-        }
-    }
-
-    fn take_warnings(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.warnings)
-    }
-}
-
-/// The tables of the answer of a database, an error if a full refresh found none
-fn read_target(
-    target: &Target,
-    answer: QueryAnswer,
-    full: bool,
-) -> Result<(Vec<CatalogTable>, Option<String>), String> {
-    let batches = answer?;
-    let (tables, warning) = if target.is_cloud() {
-        if full && row_count(&batches) == 0 {
-            return Err(format!("Hyper Cloud catalog for {} returned no relations", target.database_name));
-        }
-        catalog_tables_from_hyper_cloud(&batches, &target.database_name).map_err(|error| error.to_string())?
-    } else {
-        if full && row_count(&batches) == 0 {
-            return Err(format!("pg_attribute for {} returned no relations", target.database_name));
-        }
-        (catalog_tables_from_pg_attribute(&batches, &target.database_name).map_err(|error| error.to_string())?, None)
-    };
-    if full && tables.is_empty() {
-        return Err(format!("Catalog for {} returned no usable relations", target.database_name));
-    }
-    Ok((tables, warning))
 }

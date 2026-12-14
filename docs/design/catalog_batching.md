@@ -79,12 +79,12 @@ The catalog loader of the runtime publishes the batches of an update (`catalog_l
 `catalog_loader/service.rs` of `dashql_core_runtime`). Production callers request only `catalogDescriptor` outputs.
 
 - The loader runs at most one update of a connection at a time (`CatalogLoader`).
-- The connector parses the batch of an update in the module as soon as it has its SQL (`CatalogBatch::prepare`), on an
-  empty catalog of its own.
-- Before every step the update checks its cancellation, and immediately before publication the loader checks that the
-  connection still runs the update. A reset or a delete of the connection aborts its updates. Every entry was checked
-  when it was parsed: failures, error diagnostics, descriptor presence, and `require_functions` (a non-empty function
-  catalog).
+- The connector returns the SQL of the functions with the relations it read (`CatalogChange`), the update parses it in
+  the module before it publishes (`CatalogBatch::prepare`), on an empty catalog of its own.
+- An update that is cancelled is dropped while it reads (`CancellationToken::run`), and immediately before publication
+  the loader checks that the connection still runs the update. A reset or a delete of the connection aborts its updates.
+  Every entry was checked when it was parsed: failures, error diagnostics, descriptor presence, and `require_functions`
+  (a non-empty function catalog).
 - Entries are then published in order without an asynchronous gap (`publish_prepared`). A failure stops the
   publication, earlier entries stay published and later ones are not attempted, so a refresh is atomic per descriptor
   but not across descriptors. The text of the function script is replaced once its descriptor is published.

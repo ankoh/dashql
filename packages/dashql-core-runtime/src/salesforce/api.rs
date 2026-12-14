@@ -424,98 +424,30 @@ pub fn read_core_user_info_response(response: &HttpResponse) -> Result<Salesforc
 pub const SALESFORCE_METADATA_FAILED: &str =
     "Metadata: 0 done, 0 active, 3 failed | DMO failed | DLO failed | CI failed";
 
-/// A failed metadata request, for the log of the host
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SalesforceMetadataFailure {
-    pub data_space: String,
-    pub entity_type: String,
-    pub error: String,
-}
-
-/// The metadata of a data space: one request per entity type, all sent at once. The host sends the requests, hands
-/// each response or failure back as it arrives, then reads the entities that arrived. It fails only if every request
-/// failed.
-#[derive(Debug, Clone)]
-pub struct SalesforceMetadataLoad {
-    data_space: String,
-    requests: Vec<HttpRequest>,
-    results: Vec<Option<Result<Vec<Value>, String>>>,
-}
-
-impl SalesforceMetadataLoad {
-    /// The requests of the metadata
-    pub fn new(access: &SalesforceCoreAccessToken, data_space: &str) -> Self {
-        let base = access.instance_url.as_deref().unwrap_or("").trim_end_matches('/');
-        let endpoint = format!("{base}/services/data/{SALESFORCE_API_VERSION}/ssot/metadata");
-        let requests = SALESFORCE_METADATA_ENTITY_TYPES
-            .iter()
-            .map(|entity_type| HttpRequest {
-                method: HttpMethod::Get,
-                url: format!("{endpoint}?{}", form_encode([("dataspace", data_space), ("entityType", entity_type)])),
-                headers: core_headers(access),
-                body: None,
-                sensitive: false,
-            })
-            .collect();
-        Self {
-            data_space: data_space.to_string(),
-            requests,
-            results: vec![None; SALESFORCE_METADATA_ENTITY_TYPES.len()],
-        }
-    }
-
-    /// The requests, one per entity type in the order of `SALESFORCE_METADATA_ENTITY_TYPES`
-    pub fn requests(&self) -> &[HttpRequest] {
-        &self.requests
-    }
-
-    /// A request failed before it got a response: the failure to log, none for an index without a request
-    pub fn on_failure(&mut self, index: usize, error: &str) -> Option<SalesforceMetadataFailure> {
-        let entity_type = *SALESFORCE_METADATA_ENTITY_TYPES.get(index)?;
-        *self.results.get_mut(index)? = Some(Err(error.to_string()));
-        Some(SalesforceMetadataFailure {
-            data_space: self.data_space.clone(),
-            entity_type: entity_type.to_string(),
-            error: error.to_string(),
+/// The requests of the metadata of a data space, one per entity type in the order of
+/// `SALESFORCE_METADATA_ENTITY_TYPES`
+pub fn salesforce_metadata_requests(access: &SalesforceCoreAccessToken, data_space: &str) -> Vec<HttpRequest> {
+    let base = access.instance_url.as_deref().unwrap_or("").trim_end_matches('/');
+    let endpoint = format!("{base}/services/data/{SALESFORCE_API_VERSION}/ssot/metadata");
+    SALESFORCE_METADATA_ENTITY_TYPES
+        .iter()
+        .map(|entity_type| HttpRequest {
+            method: HttpMethod::Get,
+            url: format!("{endpoint}?{}", form_encode([("dataspace", data_space), ("entityType", entity_type)])),
+            headers: core_headers(access),
+            body: None,
+            sensitive: false,
         })
-    }
+        .collect()
+}
 
-    /// The response of a request: the failure to log if it failed
-    pub fn on_response(&mut self, index: usize, response: &HttpResponse) -> Option<SalesforceMetadataFailure> {
-        let entities = if response.is_success() {
-            response_json(response)
-                .map(|body| body.get("metadata").and_then(Value::as_array).cloned().unwrap_or_default())
-                .map_err(|e| e.message)
-        } else {
-            let text: String = response.text().chars().take(200).collect();
-            let detail = if text.is_empty() { String::new() } else { format!(" — {text}") };
-            Err(format!("{} {}{detail}", response.status, response.status_text))
-        };
-        match entities {
-            Ok(entities) => {
-                *self.results.get_mut(index)? = Some(Ok(entities));
-                None
-            }
-            Err(error) => self.on_failure(index, &error),
-        }
+/// The entities of the response of a metadata request, as JSON, or why it failed
+pub fn read_salesforce_metadata_response(response: &HttpResponse) -> Result<Vec<Value>, String> {
+    if !response.is_success() {
+        let text: String = response.text().chars().take(200).collect();
+        let detail = if text.is_empty() { String::new() } else { format!(" — {text}") };
+        return Err(format!("{} {}{detail}", response.status, response.status_text));
     }
-
-    /// The entities that arrived, as JSON. Every request has to be answered or failed first.
-    pub fn finish(&self) -> Result<Vec<Value>, SalesforceError> {
-        let mut entities = Vec::new();
-        let mut failed = 0;
-        for (collection, result) in SALESFORCE_METADATA_ENTITY_TYPES.iter().zip(&self.results) {
-            match result {
-                Some(Ok(items)) => entities.extend(items.iter().cloned()),
-                Some(Err(_)) => failed += 1,
-                None => {
-                    return Err(SalesforceError::new(format!("the {collection} metadata request is still running")))
-                }
-            }
-        }
-        if failed == SALESFORCE_METADATA_ENTITY_TYPES.len() {
-            return Err(SalesforceError::new(SALESFORCE_METADATA_FAILED));
-        }
-        Ok(entities)
-    }
+    let body = response_json(response).map_err(|error| error.message)?;
+    Ok(body.get("metadata").and_then(Value::as_array).cloned().unwrap_or_default())
 }

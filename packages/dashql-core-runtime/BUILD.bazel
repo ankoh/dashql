@@ -70,6 +70,7 @@ rust_test(
         "@core_crates//:arrow-schema",
         "@core_crates//:base64",
         "@core_crates//:flatbuffers",
+        "@core_crates//:futures-util",
         "@core_crates//:serde_json",
     ],
 )

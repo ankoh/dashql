@@ -3,14 +3,14 @@
 //! `ConnectorType::connector` finds the implementation. Generic code asks the connector instead of matching on the
 //! connector type.
 //!
-//! The methods need no host. What talks to a backend is sans-IO: the update of a catalog asks the catalog loader for
-//! queries, a fresh channel and HTTP requests (`catalog_update`). The setups and the queries stay in the modules of the
+//! The methods need no host. The update of a catalog (`catalog_update`) reads it over the host that the catalog loader
+//! runs it on: queries, a fresh channel and HTTP requests. The setups and the queries stay in the modules of the
 //! connectors behind their own host traits, see docs/design/dashql_core.md.
 
 use super::details::{CatalogNameDefaults, ConnectionDetails, Timestamp};
 use super::params::{ConnectorType, JsonObject};
 use super::RelationName;
-use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
+use crate::catalog_loader::ConnectorCatalogUpdate;
 
 /// A connector of the runtime
 pub trait Connector: Sync {
@@ -77,7 +77,6 @@ pub trait Connector: Sync {
     fn catalog_update(
         &self,
         details: &ConnectionDetails,
-        entries: CatalogEntries,
         relations: Option<Vec<RelationName>>,
         now: Timestamp,
     ) -> Box<dyn ConnectorCatalogUpdate>;

@@ -3,7 +3,7 @@
 use serde_json::{json, Value};
 
 use crate::catalog_loader::trino::TrinoCatalogUpdate;
-use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
+use crate::catalog_loader::ConnectorCatalogUpdate;
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
@@ -85,11 +85,10 @@ impl Connector for TrinoConnector {
     fn catalog_update(
         &self,
         details: &ConnectionDetails,
-        entries: CatalogEntries,
         relations: Option<Vec<RelationName>>,
         _now: Timestamp,
     ) -> Box<dyn ConnectorCatalogUpdate> {
         let setup_params = details.setup_params.clone().unwrap_or_default();
-        Box::new(TrinoCatalogUpdate::new(&setup_params, entries, relations))
+        Box::new(TrinoCatalogUpdate::new(&setup_params, relations))
     }
 }

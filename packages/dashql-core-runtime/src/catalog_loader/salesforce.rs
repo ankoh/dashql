@@ -6,21 +6,20 @@
 //! and reads the responses, a request that failed is a warning as long as one succeeded. The relations stay as they
 //! were whichever step fails, the functions are published first.
 
-use dashql_core::catalog::{Catalog, CatalogLayer};
+use futures_util::future::LocalBoxFuture;
 use serde_json::Value;
 
-use super::batch::{publish_prepared, CatalogBatch, CatalogBatchEntry, PreparedDescriptor};
 use super::prefetched_hyper_functions::PREFETCHED_HYPER_FUNCTIONS_SQL;
-use super::tables::{
-    catalog_tables_of_schema, pack_catalog_descriptor_of_tables, CatalogTable, ColumnMetadata, Groups,
+use super::tables::{catalog_tables_of_schema, CatalogTable, ColumnMetadata, Groups};
+use super::{
+    CatalogChange, CatalogFunctions, CatalogLoadError, CatalogRelations, CatalogUpdateHost, ConnectorCatalogUpdate,
 };
-use super::{CatalogEntries, CatalogLoadError, ConnectorCatalogUpdate, ConnectorStep, Publication};
-use crate::connections::{
-    ConnectionChannel, ConnectionDetails, SALESFORCE_CATALOG_DATABASE, SALESFORCE_CATALOG_SCHEMA,
+use crate::connections::{ConnectionChannel, SALESFORCE_CATALOG_DATABASE, SALESFORCE_CATALOG_SCHEMA};
+use crate::salesforce::api::{
+    get_salesforce_data_space, read_salesforce_metadata_response, salesforce_metadata_requests,
+    SALESFORCE_METADATA_ENTITY_TYPES, SALESFORCE_METADATA_FAILED,
 };
-use crate::http::HttpResponse;
-use crate::salesforce::api::get_salesforce_data_space;
-use crate::salesforce::{SalesforceMetadataLoad, SharedSalesforceChannel};
+use crate::salesforce::{SalesforceTokens, SharedSalesforceChannel};
 
 /// The relations of the entities of the Data Cloud metadata, `[{"name": ..., "fields": [{"name": ..., "type": ...}]}]`,
 /// in `lakehouse.public`. A later entity of a name replaces an earlier one. Fails if the metadata names no column.
@@ -55,11 +54,6 @@ pub fn catalog_tables_from_salesforce_metadata(entities: &[Value]) -> Result<Vec
     Ok(catalog_tables_of_schema(SALESFORCE_CATALOG_DATABASE, SALESFORCE_CATALOG_SCHEMA, tables))
 }
 
-/// Check that a Salesforce connection has the tokens to read the metadata with, its channel holds them
-pub fn check_salesforce_tokens(details: &ConnectionDetails) -> Result<(), CatalogLoadError> {
-    salesforce_channel(details.channel.as_ref()).map(|_| ())
-}
-
 /// The Salesforce channel with the tokens to read the metadata with
 fn salesforce_channel(channel: Option<&ConnectionChannel>) -> Result<&SharedSalesforceChannel, CatalogLoadError> {
     let missing = || CatalogLoadError::failed("Salesforce core access token is missing");
@@ -71,133 +65,59 @@ fn salesforce_channel(channel: Option<&ConnectionChannel>) -> Result<&SharedSale
     Ok(channel)
 }
 
-/// How far a Salesforce update got
-#[derive(Debug, Clone)]
-enum Phase {
-    /// Refreshing the channel
-    Channel,
-    /// Fetching the metadata
-    Metadata(Box<SalesforceMetadataLoad>),
-    /// Publishing
-    Publish(PreparedDescriptor),
-    /// Published
-    Done,
-}
-
 /// An update of the catalog of a Salesforce Data Cloud connection
 #[derive(Debug)]
-pub struct SalesforceCatalogUpdate {
-    /// Why the connection can't read its metadata
-    token_error: Option<CatalogLoadError>,
-    /// The entries to publish into
-    entries: CatalogEntries,
-    /// The tables of the metadata
-    tables: Vec<CatalogTable>,
-    /// How far the update got
-    phase: Phase,
-    /// The requests of the metadata that failed
-    warnings: Vec<String>,
-}
-
-impl SalesforceCatalogUpdate {
-    pub(crate) fn new(details: &ConnectionDetails, entries: CatalogEntries) -> Self {
-        Self {
-            token_error: check_salesforce_tokens(details).err(),
-            entries,
-            tables: Vec::new(),
-            phase: Phase::Channel,
-            warnings: Vec::new(),
-        }
-    }
-
-    /// Read the entities of the metadata, and parse the functions next
-    fn read_metadata(&mut self, entities: &[Value]) -> Result<(), CatalogLoadError> {
-        self.tables = catalog_tables_from_salesforce_metadata(entities)?;
-        let entry_id = self.entries.function_entry()?;
-        let batch = CatalogBatch::new(vec![CatalogBatchEntry {
-            entry_id,
-            text: PREFETCHED_HYPER_FUNCTIONS_SQL.to_string(),
-            require_functions: true,
-            // Data 360 runs a Hyper of its own, the functions of the embedded Hyper are not all of its functions
-            functions_complete: false,
-        }]);
-        let prepared = batch
-            .prepare()?
-            .into_iter()
-            .next()
-            .ok_or_else(|| CatalogLoadError::failed("Catalog batch did not return a descriptor"))?;
-        self.phase = Phase::Publish(prepared);
-        Ok(())
-    }
-}
+pub struct SalesforceCatalogUpdate;
 
 impl ConnectorCatalogUpdate for SalesforceCatalogUpdate {
-    fn step(&mut self) -> Result<ConnectorStep, CatalogLoadError> {
-        if let Some(error) = self.token_error.take() {
-            return Err(error);
-        }
-        match &self.phase {
-            Phase::Channel => Ok(ConnectorStep::FreshChannel),
-            Phase::Metadata(load) => Ok(ConnectorStep::Fetch(load.requests().to_vec())),
-            Phase::Publish(_) => Ok(ConnectorStep::Publish),
-            Phase::Done => Ok(ConnectorStep::Done { partial: None }),
-        }
-    }
-
-    /// The data space of the tokens of the channel, the requests of its metadata next
-    fn answer_channel(&mut self, channel: Option<&ConnectionChannel>) -> Result<(), CatalogLoadError> {
-        if !matches!(self.phase, Phase::Channel) {
-            return Err(CatalogLoadError::failed("the Salesforce catalog update didn't ask for a channel"));
-        }
-        let tokens = salesforce_channel(channel)?.tokens();
-        let data_space = get_salesforce_data_space(&tokens.data_cloud);
-        let load = SalesforceMetadataLoad::new(&tokens.core, &data_space);
-        self.phase = Phase::Metadata(Box::new(load));
-        Ok(())
-    }
-
-    /// The metadata of the entities that arrived, a request that failed is a warning
-    fn answer_fetch(&mut self, responses: Vec<Result<HttpResponse, String>>) -> Result<(), CatalogLoadError> {
-        let Phase::Metadata(load) = &mut self.phase else {
-            return Err(CatalogLoadError::failed("the Salesforce catalog update didn't ask for metadata"));
-        };
-        for (index, response) in responses.iter().enumerate() {
-            let failure = match response {
-                Ok(response) => load.on_response(index, response),
-                Err(error) => load.on_failure(index, error),
+    fn read<'a>(
+        &'a self,
+        host: &'a dyn CatalogUpdateHost,
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
+        Box::pin(async move {
+            let channel = host.fresh_channel().await.map_err(CatalogLoadError::Failed)?;
+            let tokens = salesforce_channel(channel.as_ref())?.tokens();
+            let tables = catalog_tables_from_salesforce_metadata(&read_metadata(host, &tokens).await?)?;
+            let functions = CatalogFunctions {
+                text: PREFETCHED_HYPER_FUNCTIONS_SQL.to_string(),
+                require_functions: true,
+                // Data 360 runs a Hyper of its own, the functions of the embedded Hyper are not all of its functions
+                functions_complete: false,
             };
-            if let Some(failure) = failure {
-                self.warnings.push(format!(
-                    "Salesforce metadata request failed: {} of data space {}: {}",
-                    failure.entity_type, failure.data_space, failure.error
-                ));
+            Ok(CatalogChange {
+                functions: Some(functions),
+                relations: Some(CatalogRelations::All(tables)),
+                partial_error: None,
+            })
+        })
+    }
+}
+
+/// The entities of the metadata of the data space of the tokens, one request per entity type, all sent at once. A
+/// request that failed is a warning, the update fails only if every one did.
+async fn read_metadata(
+    host: &dyn CatalogUpdateHost,
+    tokens: &SalesforceTokens,
+) -> Result<Vec<Value>, CatalogLoadError> {
+    let data_space = get_salesforce_data_space(&tokens.data_cloud);
+    let requests = salesforce_metadata_requests(&tokens.core, &data_space);
+    let responses = host.fetch(requests).await;
+    let mut answered = false;
+    let mut entities = Vec::new();
+    for (entity_type, response) in SALESFORCE_METADATA_ENTITY_TYPES.iter().zip(responses) {
+        match response.and_then(|response| read_salesforce_metadata_response(&response)) {
+            Ok(items) => {
+                answered = true;
+                entities.extend(items);
             }
+            Err(error) => host.warn(&format!(
+                "Salesforce metadata request failed: {entity_type} of data space {data_space}: {error}"
+            )),
         }
-        let entities = load.finish().map_err(|error| CatalogLoadError::Failed(error.message))?;
-        self.read_metadata(&entities)
     }
-
-    fn publish(&mut self, catalog: &mut Catalog) -> Publication {
-        let Phase::Publish(prepared) = std::mem::replace(&mut self.phase, Phase::Done) else {
-            return Publication::of(Err(CatalogLoadError::failed(
-                "the Salesforce catalog update didn't ask to publish",
-            )));
-        };
-        if let Err(error) = publish_prepared(catalog, std::slice::from_ref(&prepared)) {
-            return Publication::of(Err(error));
-        }
-        let result = catalog
-            .replace_descriptor(
-                self.entries.relations,
-                CatalogLayer::CONNECTION,
-                &pack_catalog_descriptor_of_tables(&self.tables),
-            )
-            .map(|()| None)
-            .map_err(CatalogLoadError::from);
-        Publication { function_script_text: Some(PREFETCHED_HYPER_FUNCTIONS_SQL.to_string()), result }
-    }
-
-    fn take_warnings(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.warnings)
+    if answered {
+        Ok(entities)
+    } else {
+        Err(CatalogLoadError::failed(SALESFORCE_METADATA_FAILED))
     }
 }

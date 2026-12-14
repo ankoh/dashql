@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 use crate::catalog_loader::hyper::HyperCatalogUpdate;
 use crate::catalog_loader::salesforce::SalesforceCatalogUpdate;
-use crate::catalog_loader::{CatalogEntries, ConnectorCatalogUpdate};
+use crate::catalog_loader::ConnectorCatalogUpdate;
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
@@ -99,15 +99,14 @@ impl Connector for SalesforceConnector {
     fn catalog_update(
         &self,
         details: &ConnectionDetails,
-        entries: CatalogEntries,
         relations: Option<Vec<RelationName>>,
         now: Timestamp,
     ) -> Box<dyn ConnectorCatalogUpdate> {
         if self.is_dbcom() {
             let setup_params = details.setup_params.clone().unwrap_or_default();
-            Box::new(HyperCatalogUpdate::of_dbcom(&setup_params, entries, relations, now))
+            Box::new(HyperCatalogUpdate::of_dbcom(&setup_params, relations, now))
         } else {
-            Box::new(SalesforceCatalogUpdate::new(details, entries))
+            Box::new(SalesforceCatalogUpdate)
         }
     }
 }

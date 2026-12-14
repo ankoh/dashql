@@ -1,16 +1,16 @@
 //! The catalog of a Trino connection: the columns of the `information_schema` of its catalogs. The params name the
 //! catalogs to read, without them the update reads every catalog of the server. Trino has no functions in the catalog.
 
-use dashql_core::catalog::{Catalog, CatalogLayer};
+use futures_util::future::LocalBoxFuture;
 use serde_json::Value;
 
 use super::columns::{batches_with_rows, row_count, Strings};
 use super::information_schema::{
     catalog_tables_from_information_schema, information_schema_query, relation_scopes, InformationSchemaScope,
 };
-use super::tables::{pack_catalog_descriptor_of_tables, pack_catalog_table_update, CatalogTable, Groups};
+use super::tables::Groups;
 use super::{
-    CatalogEntries, CatalogLoadError, CatalogQuery, ConnectorCatalogUpdate, ConnectorStep, Publication, QueryAnswer,
+    CatalogChange, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogUpdateHost, ConnectorCatalogUpdate,
 };
 use crate::connections::{trino_session_defaults, JsonObject, RelationName};
 use crate::query::QueryType;
@@ -116,36 +116,17 @@ pub fn trino_catalog_scopes_of_result(
     Ok(scopes)
 }
 
-/// How far a Trino update got
-#[derive(Debug, Clone, PartialEq)]
-enum Phase {
-    /// Reading the catalogs of the server
-    Catalogs,
-    /// Reading the columns of the scopes
-    Columns(Vec<InformationSchemaScope>),
-    /// Publishing the tables
-    Publish(Vec<CatalogTable>),
-    /// Published, or nothing to ask
-    Done,
-}
-
 /// An update of the catalog of a Trino connection
 #[derive(Debug)]
 pub struct TrinoCatalogUpdate {
     /// The relations to ask about, folded to lower case, the whole catalog if none
     relations: Option<Vec<RelationName>>,
-    /// The entries to publish into
-    entries: CatalogEntries,
-    /// How far the update got
-    phase: Phase,
+    /// The scopes that the params name
+    scopes: Vec<InformationSchemaScope>,
 }
 
 impl TrinoCatalogUpdate {
-    pub(crate) fn new(
-        setup_params: &JsonObject,
-        entries: CatalogEntries,
-        relations: Option<Vec<RelationName>>,
-    ) -> Self {
+    pub(crate) fn new(setup_params: &JsonObject, relations: Option<Vec<RelationName>>) -> Self {
         // Trino folds the names of relations to lower case
         let relations = relations.map(|relations| {
             relations
@@ -159,78 +140,58 @@ impl TrinoCatalogUpdate {
                 })
                 .collect::<Vec<_>>()
         });
-        let phase = match &relations {
-            Some(relations) if relations.is_empty() => Phase::Done,
-            Some(relations) => Phase::Columns(relation_scopes(relations)),
-            None => {
-                let scopes = trino_catalog_scopes(setup_params);
-                // Without configured catalogs, read all catalogs of the server
-                if scopes.is_empty() {
-                    Phase::Catalogs
-                } else {
-                    Phase::Columns(scopes)
-                }
-            }
-        };
-        Self { relations, entries, phase }
+        Self { relations, scopes: trino_catalog_scopes(setup_params) }
+    }
+
+    /// Read the whole catalog
+    async fn read_all(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogRelations, CatalogLoadError> {
+        let mut scopes = self.scopes.clone();
+        if scopes.is_empty() {
+            // Without configured catalogs, read all catalogs of the server
+            let catalogs = host.run_query(trino_catalogs_query()).await.map_err(CatalogLoadError::Failed)?;
+            scopes = trino_catalog_scopes_of_result(&catalogs)?;
+        }
+        // Every information_schema belongs to a catalog, without one there is nothing to read
+        if scopes.is_empty() {
+            return Err(CatalogLoadError::failed("no catalogs to read the information_schema of"));
+        }
+        let batches = host.run_query(information_schema_query(&scopes)).await.map_err(CatalogLoadError::Failed)?;
+        if row_count(&batches) == 0 {
+            return Err(CatalogLoadError::failed("information_schema returned no catalog relations"));
+        }
+        let tables = catalog_tables_from_information_schema(&batches)?;
+        // An empty result after the rows were filtered doesn't clobber a restored catalog
+        if tables.is_empty() {
+            return Err(CatalogLoadError::failed("information_schema returned no usable catalog relations"));
+        }
+        Ok(CatalogRelations::All(tables))
+    }
+
+    /// Ask about relations, one that is gone has no table in the answer
+    async fn read_relations(
+        &self,
+        host: &dyn CatalogUpdateHost,
+        relations: &[RelationName],
+    ) -> Result<CatalogRelations, CatalogLoadError> {
+        let query = information_schema_query(&relation_scopes(relations));
+        let batches = host.run_query(query).await.map_err(CatalogLoadError::Failed)?;
+        let tables = catalog_tables_from_information_schema(&batches)?;
+        Ok(CatalogRelations::Some { databases: Vec::new(), relations: relations.to_vec(), tables })
     }
 }
 
 impl ConnectorCatalogUpdate for TrinoCatalogUpdate {
-    fn step(&mut self) -> Result<ConnectorStep, CatalogLoadError> {
-        match &self.phase {
-            Phase::Catalogs => Ok(ConnectorStep::Query(vec![trino_catalogs_query()])),
-            Phase::Columns(scopes) => {
-                // Every information_schema belongs to a catalog, without one there is nothing to read
-                if scopes.is_empty() {
-                    return Err(CatalogLoadError::failed("no catalogs to read the information_schema of"));
-                }
-                Ok(ConnectorStep::Query(vec![information_schema_query(scopes)]))
-            }
-            Phase::Publish(_) => Ok(ConnectorStep::Publish),
-            Phase::Done => Ok(ConnectorStep::Done { partial: None }),
-        }
-    }
-
-    fn answer_queries(&mut self, answers: Vec<QueryAnswer>) -> Result<(), CatalogLoadError> {
-        let answer = answers.into_iter().next().unwrap_or_else(|| Err("the query was not answered".to_string()));
-        let batches = answer.map_err(CatalogLoadError::Failed)?;
-        match &self.phase {
-            Phase::Catalogs => {
-                self.phase = Phase::Columns(trino_catalog_scopes_of_result(&batches)?);
-                Ok(())
-            }
-            Phase::Columns(_) => {
-                if self.relations.is_none() && row_count(&batches) == 0 {
-                    return Err(CatalogLoadError::failed("information_schema returned no catalog relations"));
-                }
-                let tables = catalog_tables_from_information_schema(&batches)?;
-                // An empty result after the rows were filtered doesn't clobber a restored catalog
-                if self.relations.is_none() && tables.is_empty() {
-                    return Err(CatalogLoadError::failed("information_schema returned no usable catalog relations"));
-                }
-                self.phase = Phase::Publish(tables);
-                Ok(())
-            }
-            _ => Err(CatalogLoadError::failed("the Trino catalog update didn't ask for queries")),
-        }
-    }
-
-    fn publish(&mut self, catalog: &mut Catalog) -> Publication {
-        let Phase::Publish(tables) = std::mem::replace(&mut self.phase, Phase::Done) else {
-            return Publication::of(Err(CatalogLoadError::failed("the Trino catalog update didn't ask to publish")));
-        };
-        let layer = CatalogLayer::CONNECTION;
-        let result = match &self.relations {
-            Some(relations) => catalog.replace_tables(
-                self.entries.relations,
-                layer,
-                &pack_catalog_table_update(&[], relations, &tables),
-            ),
-            None => {
-                catalog.replace_descriptor(self.entries.relations, layer, &pack_catalog_descriptor_of_tables(&tables))
-            }
-        };
-        Publication::of(result.map(|()| None).map_err(CatalogLoadError::from))
+    fn read<'a>(
+        &'a self,
+        host: &'a dyn CatalogUpdateHost,
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
+        Box::pin(async move {
+            let relations = match self.relations.as_deref() {
+                Some([]) => None,
+                Some(relations) => Some(self.read_relations(host, relations).await?),
+                None => Some(self.read_all(host).await?),
+            };
+            Ok(CatalogChange { relations, ..CatalogChange::default() })
+        })
     }
 }

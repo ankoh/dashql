@@ -316,12 +316,13 @@ See [vegalite_crossfilter.md](vegalite_crossfilter.md).
 The loader (`catalog_loader/service.rs`, scheduled by `CatalogLoader` of `scheduler.rs`) follows the connections of the
 runtime, schedules the updates of their catalogs and runs them as tasks: metadata queries on the executor, the batches
 parsed in the module (`CatalogBatch::prepare`), published into the catalog of the connection while the connection still
-runs the update. The connector makes the steps of an update (`ConnectorCatalogUpdate`) and parses its batches,
-`CatalogUpdate::run` runs them over a `CatalogUpdateHost` and knows no connector: the loader answers it with queries,
-a refreshed channel (`ConnectionChannel::fresh`) and the HTTP requests that an update asks for, e.g. the Data Cloud
-metadata of Salesforce, the tests of the loader with a fake. A busy connection keeps its requested refreshes
-and is looked at again after 10 ms, a connection that is not online keeps them until it comes online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)` stops the
-loader. See [catalog_updates.md](catalog_updates.md) and [catalog_batching.md](catalog_batching.md).
+runs the update. The connector reads the catalog (`ConnectorCatalogUpdate::read`, an async function) over a
+`CatalogUpdateHost` and returns a `CatalogChange`, `CatalogUpdate::run` publishes it and knows no connector. The loader
+answers the host with queries, a refreshed channel (`ConnectionChannel::fresh`) and the HTTP requests that an update
+asks for, e.g. the Data Cloud metadata of Salesforce, the tests of the loader with a fake. A busy connection keeps its
+requested refreshes and is looked at again after 10 ms, a connection that is not online keeps them until it comes
+online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)` stops the loader. See
+[catalog_updates.md](catalog_updates.md) and [catalog_batching.md](catalog_batching.md).
 
 ### Runs of workbooks
 
