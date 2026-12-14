@@ -2,14 +2,14 @@
 //!
 //! The task runs a query on its connection and reports what happens as `QueryEvent`s, the host applies them to the
 //! query history of the connection (`query::QueryExecutionHistory` of the Rust connection). It serves a result from the
-//! stored result of its script or drives the connector: Trino over `TrinoQuery`, Hyper over its HTTP API with a
+//! stored result of its script or runs the connector: Trino with a `TrinoQuery`, Hyper over its HTTP API with a
 //! `HyperResultReader` (Salesforce Data Cloud too, with its bearer token), both over `HttpHost::fetch` and the timers
 //! of the host. A connection whose channel is an object of the host (the gRPC channel of Hyper in the desktop app, the embedded Hyper, a channel of a test) stays a
 //! channel of the host: the task asks the host to run the query and follows the metrics of its batches.
 //!
 //! A result never lives in the module, it passes through one page at a time where a protocol needs a conversion. The
 //! chunks of Hyper over HTTP are parts of one Arrow IPC stream already, they go to the host as they arrive, unread and
-//! mostly without entering the module (`ExecutorHost::fetch_result`). A page of Trino becomes the next part of an
+//! mostly without entering the module (`HttpHost::fetch_result`). A page of Trino becomes the next part of an
 //! Arrow IPC stream and goes to the host right away (`ExecutorHost::push_result`). The batches of a
 //! channel of the host stay with the host. Once the result is complete, the host builds its table from the parts
 //! (`ExecutorHost::finish_result`).
@@ -32,22 +32,21 @@
 
 pub mod connectors;
 pub mod ipc;
-mod wait;
 
-use std::cell::RefCell;
+use std::cell::Cell;
 use std::future::Future;
 use std::rc::Rc;
 
 use dashql_buffers::profile::ProfileLayoutConfig;
 
 use crate::connections::DetailedError;
-use crate::host::signal::{oneshot, Sender};
+use crate::host::signal::Notify;
 use crate::host::{HostError, LogLevel};
-use crate::http::{Body, CancellationToken, Headers, HttpHost, HttpRequest, HttpResponse};
+use crate::http::{Body, CancellationToken, Headers, HttpHost};
 use crate::hyper::{HyperError, HyperHttpChannel};
+pub use crate::query::QueryControls;
 use crate::query::{QueryExecutionMetrics, QueryExecutionProgress};
 use crate::trino::{NoTimeZones, SharedTrinoChannel, TimeZoneOffsets, TrinoError};
-pub use wait::QueryControls;
 
 /// The target of the log messages of the executor
 pub const LOG_TARGET: &str = "query_executor";
@@ -325,16 +324,6 @@ pub trait ExecutorHost: HttpHost {
     /// with what its analysis computed, also after a failure.
     fn analyze_result(&self, run: &Rc<Self::Run>) -> impl Future<Output = Result<(), HostError>> + 'static;
 
-    /// Send a request whose response carries a part of a result. The body of a successful response may stay with the
-    /// host (`HttpResponse::host_body`), the module passes it on unread.
-    fn fetch_result(
-        &self,
-        request: HttpRequest,
-        cancellation: &CancellationToken,
-    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
-        self.fetch(request, cancellation)
-    }
-
     /// Run a query on the channel of its connection, false if the channel returned no result. A query that is
     /// cancelled while the channel opens it is cancelled with `channel_cancel`, the open fails or returns a stream
     /// that the cancel stops.
@@ -344,7 +333,7 @@ pub trait ExecutorHost: HttpHost {
     /// Cancel the query of a channel: one that the channel still opens, or its stream at the backend
     fn channel_cancel(&self, run: &Self::Run) -> impl Future<Output = Result<(), HostError>> + 'static;
 
-    /// The auth headers of the channel of a Hyper query over HTTP as they are now, asked before every round of requests
+    /// The auth headers of the channel of a Hyper query over HTTP as they are now, asked before the requests
     /// of its result. None keeps the headers that the query started with.
     fn channel_auth(&self, _run: &Self::Run) -> impl Future<Output = Result<Option<Headers>, HostError>> + 'static {
         std::future::ready(Ok(None))
@@ -361,56 +350,38 @@ pub trait ExecutorHost: HttpHost {
     }
 }
 
+/// What the queries of an executor share
 #[derive(Default)]
 struct ExecutorState {
     /// The writes of stored results that run
-    result_writes: usize,
-    /// The callers that wait for the writes of stored results
-    result_waiters: Vec<Sender<()>>,
+    result_writes: Cell<usize>,
+    /// A write ended
+    result_written: Notify,
     /// The layout of the plans of the progress of queries, none for the default one
-    progress_layout: Option<ProfileLayoutConfig>,
+    progress_layout: Cell<Option<ProfileLayoutConfig>>,
 }
 
-/// Counts a write of a stored result while it runs. A guard that drops while the state is borrowed, e.g. a task that is
-/// dropped within a call of the executor, changes it in a task of the host once the borrow ended.
-struct ResultWriteGuard<H: ExecutorHost> {
-    host: Rc<H>,
-    state: Rc<RefCell<ExecutorState>>,
+/// Counts a write of a stored result while it runs, also when its task is dropped
+struct ResultWrite(Rc<ExecutorState>);
+
+impl ResultWrite {
+    fn start(state: &Rc<ExecutorState>) -> Self {
+        state.result_writes.set(state.result_writes.get() + 1);
+        Self(state.clone())
+    }
 }
 
-impl<H: ExecutorHost> Drop for ResultWriteGuard<H> {
+impl Drop for ResultWrite {
     fn drop(&mut self) {
-        let finish = |state: &mut ExecutorState| {
-            state.result_writes = state.result_writes.saturating_sub(1);
-            if state.result_writes == 0 {
-                std::mem::take(&mut state.result_waiters)
-            } else {
-                Vec::new()
-            }
-        };
-        let waiters = match self.state.try_borrow_mut() {
-            Ok(mut state) => finish(&mut state),
-            Err(_) => {
-                let state = self.state.clone();
-                self.host.spawn(Box::pin(async move {
-                    let waiters = finish(&mut state.borrow_mut());
-                    for waiter in waiters {
-                        waiter.send(());
-                    }
-                }));
-                return;
-            }
-        };
-        for waiter in waiters {
-            waiter.send(());
-        }
+        self.0.result_writes.set(self.0.result_writes.get().saturating_sub(1));
+        self.0.result_written.notify();
     }
 }
 
 /// Runs queries on connections. One executor serves every connection.
 pub struct QueryExecutor<H: ExecutorHost> {
     host: Rc<H>,
-    state: Rc<RefCell<ExecutorState>>,
+    state: Rc<ExecutorState>,
 }
 
 impl<H: ExecutorHost> Clone for QueryExecutor<H> {
@@ -421,7 +392,7 @@ impl<H: ExecutorHost> Clone for QueryExecutor<H> {
 
 impl<H: ExecutorHost> QueryExecutor<H> {
     pub fn new(host: Rc<H>) -> Self {
-        Self { host, state: Rc::new(RefCell::new(ExecutorState::default())) }
+        Self { host, state: Rc::default() }
     }
 
     /// The host
@@ -438,33 +409,20 @@ impl<H: ExecutorHost> QueryExecutor<H> {
 
     /// The layout of the plans of the progress of the queries that start later, none for the default one
     pub fn set_progress_layout(&self, layout: Option<ProfileLayoutConfig>) {
-        if let Ok(mut state) = self.state.try_borrow_mut() {
-            state.progress_layout = layout;
-        }
+        self.state.progress_layout.set(layout);
     }
 
     /// Wait for the writes of stored results that run, e.g. before a process ends
     pub fn flush_result_writes(&self) -> impl Future<Output = ()> + 'static {
-        let receiver = {
-            let mut state = self.state.borrow_mut();
-            (state.result_writes > 0).then(|| {
-                let (sender, receiver) = oneshot();
-                state.result_waiters.push(sender);
-                receiver
-            })
-        };
-        async move {
-            if let Some(receiver) = receiver {
-                receiver.await;
-            }
-        }
+        let state = self.state.clone();
+        async move { state.result_written.until(|| state.result_writes.get() == 0).await }
     }
 }
 
 /// The task of a query
 struct QueryTask<H: ExecutorHost> {
     host: Rc<H>,
-    state: Rc<RefCell<ExecutorState>>,
+    state: Rc<ExecutorState>,
     run: Rc<H::Run>,
     request: QueryRequest,
 }
@@ -568,15 +526,15 @@ impl<H: ExecutorHost> QueryTask<H> {
         }
         self.report(QueryEvent::Sending);
         let started_at = self.host.now();
-        let progress_layout = self.state.try_borrow().ok().and_then(|state| state.progress_layout);
-        let mut stream = connectors::StreamContext::new(
+        let progress_layout = self.state.progress_layout.get();
+        let stream = connectors::StreamContext::new(
             self.host.clone(),
             self.run.clone(),
             self.request.publish_results,
             self.request.log_details.clone(),
             progress_layout,
         );
-        let end = connectors::run(&mut stream, &self.request.target, &self.request.text).await;
+        let end = connectors::run(&stream, &self.request.target, &self.request.text).await;
         *metrics = stream.metrics_if_started();
         let end = end?;
         self.report(QueryEvent::Timing { elapsed_ms: self.host.now() - started_at });
@@ -688,8 +646,7 @@ impl<H: ExecutorHost> QueryTask<H> {
         let run = self.run.clone();
         let write = has_table.then(|| self.host.result_write(&self.run, &result));
         let clear = (!has_table).then(|| self.host.result_clear(&result.workbook_id, &result.script));
-        self.state.borrow_mut().result_writes += 1;
-        let guard = ResultWriteGuard { host: self.host.clone(), state: self.state.clone() };
+        let writing = ResultWrite::start(&self.state);
         self.host.spawn(Box::pin(async move {
             let log = |level: LogLevel, message: &str, error: &HostError| {
                 let details = vec![
@@ -711,7 +668,7 @@ impl<H: ExecutorHost> QueryTask<H> {
                     log(LogLevel::Warn, "Failed to remove the stored result of a script", &error);
                 }
             }
-            drop(guard);
+            drop(writing);
         }));
     }
 }

@@ -1,6 +1,8 @@
 //! The Hyper connector and the connection helpers, against a fake server.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -9,14 +11,16 @@ use arrow_schema::{DataType, Field, Schema};
 use dashql_core_runtime::connections::label::*;
 use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sharing;
 use dashql_core_runtime::connections::*;
-use dashql_core_runtime::http::{Body, HostBytes};
+use dashql_core_runtime::host::{Host, HostError, OnHost};
+use dashql_core_runtime::http::{Body, CancellationToken, HostBytes, HttpHost};
 use dashql_core_runtime::hyper::embedded::*;
 use dashql_core_runtime::hyper::link::*;
 use dashql_core_runtime::hyper::local_cloud::*;
 use dashql_core_runtime::hyper::*;
+use dashql_core_runtime::query::QueryExecutionMetrics;
+use dashql_snapshots::executor::TestHost;
 use serde_json::{json, Value};
 
-const NOW: i64 = 1_767_225_600_000;
 const ENDPOINT: &str = "https://mock.hyperdb.local";
 const ARROW: &str = "application/vnd.apache.arrow.stream";
 /// Not Arrow, the client passes the bytes through
@@ -422,22 +426,119 @@ fn optional_request_headers() {
     assert!(!request.headers.has("x-hyperdb-adaptive-timeout"));
 }
 
-/// Read a whole result, answering every request of a poll before the next poll
-fn read_result(reader: &mut HyperResultReader, server: &mut MockServer) -> Vec<ResultEvent> {
-    let mut events = Vec::new();
-    for _ in 0..100 {
-        let poll = reader.poll(&mock_auth()).unwrap();
-        events.extend(poll.events);
-        if poll.done {
-            return events;
-        }
-        assert!(!poll.requests.is_empty(), "a poll that is not done asks for something");
-        for request in poll.requests {
-            let response = server.fetch(&request.request);
-            reader.receive(request.id, response, NOW).unwrap();
+/// Answers a request after a delay in milliseconds
+type Answer = Box<dyn FnMut(&HttpRequest) -> (u64, Result<HttpResponse, HostError>)>;
+
+/// A host whose requests a test answers
+struct HyperHost {
+    host: TestHost,
+    answer: RefCell<Answer>,
+    /// The requests in flight
+    in_flight: Rc<Cell<usize>>,
+    max_in_flight: Cell<usize>,
+    /// The requests whose responses carry a part of the result
+    parts: RefCell<Vec<HttpRequest>>,
+    requests: RefCell<Vec<HttpRequest>>,
+}
+
+impl Default for HyperHost {
+    /// A host whose requests fail
+    fn default() -> Self {
+        Self {
+            host: TestHost::default(),
+            answer: RefCell::new(Box::new(|_| (0, Err(HostError::new("no server"))))),
+            in_flight: Rc::default(),
+            max_in_flight: Cell::default(),
+            parts: RefCell::default(),
+            requests: RefCell::default(),
         }
     }
-    panic!("the result did not end");
+}
+
+impl OnHost for HyperHost {
+    type Inner = TestHost;
+
+    fn inner_host(&self) -> &TestHost {
+        &self.host
+    }
+}
+
+impl HttpHost for HyperHost {
+    fn fetch(
+        &self,
+        request: HttpRequest,
+        _cancellation: &CancellationToken,
+    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
+        let (delay, response) = (self.answer.borrow_mut())(&request);
+        self.requests.borrow_mut().push(request);
+        self.in_flight.set(self.in_flight.get() + 1);
+        self.max_in_flight.set(self.max_in_flight.get().max(self.in_flight.get()));
+        let in_flight = self.in_flight.clone();
+        let answered = self.host.sleep(delay as f64);
+        async move {
+            answered.await;
+            in_flight.set(in_flight.get() - 1);
+            response
+        }
+    }
+
+    fn fetch_result(
+        &self,
+        request: HttpRequest,
+        cancellation: &CancellationToken,
+    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
+        self.parts.borrow_mut().push(request.clone());
+        self.fetch(request, cancellation)
+    }
+}
+
+/// A result that a task of the host reads
+struct Reading {
+    host: Rc<HyperHost>,
+    events: Rc<RefCell<Vec<ResultEvent>>>,
+    /// The metrics of the result once it is read to the end, or why it broke off
+    end: Rc<RefCell<Option<Result<QueryExecutionMetrics, ReadError>>>>,
+}
+
+impl Reading {
+    /// Read the result of a query response, the time passes when the test advances it
+    fn start(
+        channel: &HyperHttpChannel,
+        response: HttpResponse,
+        answer: impl FnMut(&HttpRequest) -> (u64, Result<HttpResponse, HostError>) + 'static,
+    ) -> Result<Self, HyperError> {
+        let host = Rc::new(HyperHost { answer: RefCell::new(Box::new(answer)), ..HyperHost::default() });
+        let mut reader = channel.open_result(&host, &CancellationToken::new(), response)?;
+        let reading = Self { host: host.clone(), events: Rc::default(), end: Rc::default() };
+        let (events, end) = (reading.events.clone(), reading.end.clone());
+        host.spawn(Box::pin(async move {
+            let ended = loop {
+                match reader.next(&mock_auth()).await {
+                    Ok(Some(event)) => events.borrow_mut().push(event),
+                    Ok(None) => break Ok(reader.metrics().clone()),
+                    Err(error) => break Err(error),
+                }
+            };
+            *end.borrow_mut() = Some(ended);
+        }));
+        Ok(reading)
+    }
+
+    fn advance(&self, ms: u64) {
+        self.host.host.advance(ms);
+    }
+
+    /// Read the result to its end
+    fn finish(self) -> (Vec<ResultEvent>, QueryExecutionMetrics) {
+        self.advance(10_000);
+        let metrics = self.end.take().expect("the result did not end").unwrap();
+        (self.events.take(), metrics)
+    }
+
+    /// The URLs of the requests after the endpoint
+    fn urls(&self) -> Vec<String> {
+        self.host.requests.borrow().iter().map(|request| request.url.replace(ENDPOINT, "")).collect()
+    }
 }
 
 /// The chunks of a result, the reader passes them on as they arrived
@@ -465,38 +566,31 @@ fn async_query_lifecycle_execute_poll_chunk() {
         HyperHttpChannel::connect(&object(json!({ "endpoint": ENDPOINT })), HyperChannelContext::default(), None)
             .unwrap();
     let response = server.fetch(&channel.execute_query("SELECT x", &mock_auth()));
-    let mut reader = channel.open_result(response, NOW).unwrap();
-    assert_eq!(reader.status().completion_status, CompletionStatus::RunningOrUnspecified);
-
-    // The query runs without chunks, the reader polls its status
-    let poll = reader.poll(&mock_auth()).unwrap();
-    assert_eq!(poll.requests.len(), 1);
-    assert!(poll.requests[0].request.url.ends_with("/api/v3/query/q-async?waitTimeMs=250"));
+    // The results are produced while the server answers the second poll of the status
+    let mut polls = 0;
+    let reading = Reading::start(&channel, response, move |request| {
+        polls += 1;
+        if polls == 2 {
+            server.register(MockQuery {
+                query_id: "q-async".to_string(),
+                completion_status: "RESULTS_PRODUCED",
+                arrow_bytes: int_table("x", &[7]),
+                chunk_count: 1,
+                row_count: 1,
+                execution_stats: (42.0, 1.0),
+            });
+        }
+        (0, Ok(server.fetch(request)))
+    })
+    .unwrap();
+    reading.advance(0);
+    // The query runs without chunks, the reader polls its status. The first chunk asks for the schema.
+    let status = "/api/v3/query/q-async?waitTimeMs=250";
+    assert_eq!(reading.urls(), [status, status, "/api/v3/query/q-async/chunks/0"]);
     // A status poll carries no part of the result, its body is read
-    assert!(!poll.requests[0].chunk);
-
-    server.register(MockQuery {
-        query_id: "q-async".to_string(),
-        completion_status: "RESULTS_PRODUCED",
-        arrow_bytes: int_table("x", &[7]),
-        chunk_count: 1,
-        row_count: 1,
-        execution_stats: (42.0, 1.0),
-    });
-    let status_request = &poll.requests[0];
-    reader.receive(status_request.id, server.fetch(&status_request.request), NOW).unwrap();
-    assert_eq!(reader.status().completion_status, CompletionStatus::ResultsProduced);
-    assert_eq!(reader.status().chunk_count, Some(1.0));
-
-    // The first chunk asks for the schema
-    let poll = reader.poll(&mock_auth()).unwrap();
-    assert_eq!(poll.requests.len(), 1);
-    let chunk_request = &poll.requests[0];
-    assert!(chunk_request.request.url.ends_with("/api/v3/query/q-async/chunks/0"));
-    reader.receive(chunk_request.id, server.fetch(&chunk_request.request), NOW).unwrap();
-    let events = read_result(&mut reader, &mut server);
+    assert_eq!(reading.host.parts.borrow().len(), 1);
+    let (events, _) = reading.finish();
     assert_eq!(chunks(&events), [int_table("x", &[7])]);
-    assert!(reader.is_done());
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -515,16 +609,21 @@ fn connect(context: HyperChannelContext) -> HyperHttpChannel {
     HyperHttpChannel::connect(&hyper_params(), context, None).unwrap()
 }
 
-/// Run a query on a channel against the fake server, the error of the query response or the reader
+/// Run a query on a channel against the fake server: the events of its result and the metrics, or the error of the
+/// query response
 fn run(
     channel: &HyperHttpChannel,
     server: &mut MockServer,
     sql: &str,
-) -> Result<(HyperResultReader, Vec<ResultEvent>), HyperError> {
+) -> Result<(Vec<ResultEvent>, QueryExecutionMetrics), HyperError> {
     let response = server.fetch(&channel.execute_query(sql, &channel.context().metadata));
-    let mut reader = channel.open_result(response, NOW)?;
-    let events = read_result(&mut reader, server);
-    Ok((reader, events))
+    // The host of the reading takes the server for the time of the query
+    let shared = Rc::new(RefCell::new(std::mem::take(server)));
+    let serving = shared.clone();
+    let read = Reading::start(channel, response, move |request| (0, Ok(serving.borrow_mut().fetch(request))))
+        .map(Reading::finish);
+    *server = shared.take();
+    read
 }
 
 #[test]
@@ -567,8 +666,9 @@ fn cancels_the_backend_query_of_a_result() {
     server.set_handler(|_, _| running("q-cancel"));
     let channel = connect(HyperChannelContext::default());
     let response = server.fetch(&channel.execute_query("select slow()", &Headers::new()));
-    let reader = channel.open_result(response, NOW).unwrap();
-    let cancel = reader.cancel_request(&Headers::new());
+    let host = Rc::new(HyperHost::default());
+    let reader = channel.open_result(&host, &CancellationToken::new(), response).unwrap();
+    let cancel = reader.into_cancel_request(&Headers::new());
     assert_eq!(cancel.method, HttpMethod::Delete);
     assert_eq!(cancel.url, "https://mock.hyperdb.local/api/v3/query/q-cancel");
 }
@@ -594,14 +694,16 @@ fn forwards_query_parameters_as_settings_and_the_attached_databases() {
     assert_eq!(*captured.borrow(), json!({ "sql": "select 1 as n" }));
 }
 
-fn failing_server(response: HttpResponse) -> impl Fn() -> Result<HyperResultReader, HyperError> {
-    move || connect(HyperChannelContext::default()).open_result(response.clone(), NOW)
+/// The error of a query response
+fn open_error(response: HttpResponse) -> HyperError {
+    let host = Rc::new(HyperHost::default());
+    let opened = connect(HyperChannelContext::default()).open_result(&host, &CancellationToken::new(), response);
+    opened.err().expect("the query response is an error")
 }
 
 #[test]
 fn reports_the_http_status_of_an_error_response_with_an_empty_body() {
-    let open = failing_server(HttpResponse::new(502, "{}").with_status_text("Bad Gateway"));
-    let error = open().unwrap_err();
+    let error = open_error(HttpResponse::new(502, "{}").with_status_text("Bad Gateway"));
     assert_eq!(error.message(), "HTTP 502");
     assert_eq!(error.target(), "hyperdb_http_client");
     let values: HashMap<String, String> = error.key_values().into_iter().collect();
@@ -614,17 +716,17 @@ fn reports_the_http_status_of_an_error_response_with_an_empty_body() {
     assert!(!values.contains_key("contentType"));
 
     // A body that isn't JSON at all
-    let error = failing_server(HttpResponse::new(502, ""))().unwrap_err();
+    let error = open_error(HttpResponse::new(502, ""));
     assert_eq!(error.key_values().into_iter().find(|(key, _)| key == "bodyType").unwrap().1, "unreadable");
 }
 
 #[test]
 fn reports_the_http_status_of_an_error_that_is_not_hyper_json() {
-    let open = failing_server(
+    let error = open_error(
         HttpResponse::new(503, json!({ "detail": "proxy unavailable" }).to_string())
             .with_header("content-type", "text/html"),
     );
-    let Err(HyperError::Http(error)) = open() else { panic!("expected an HTTP error") };
+    let HyperError::Http(error) = error else { panic!("expected an HTTP error") };
     assert_eq!(error.message(), "HTTP 503");
     assert_eq!(error.diagnostic("status"), Some("503"));
     assert_eq!(error.diagnostic("contentType"), Some("text/html"));
@@ -635,8 +737,8 @@ fn reports_the_http_status_of_an_error_that_is_not_hyper_json() {
 #[test]
 fn surfaces_salesforce_array_errors() {
     let body = json!([{ "message": "Invalid data space", "errorCode": "INVALID_ARGUMENT" }]);
-    let open = failing_server(HttpResponse::new(400, body.to_string()).with_header("content-type", "application/json"));
-    let Err(HyperError::Query(error)) = open() else { panic!("expected a query error") };
+    let error = open_error(HttpResponse::new(400, body.to_string()).with_header("content-type", "application/json"));
+    let HyperError::Query(error) = error else { panic!("expected a query error") };
     assert_eq!(error.info.primary_message, "Invalid data space");
     assert_eq!(error.target, "web_hyperdb_http_client");
     // The diagnostics of the response
@@ -661,7 +763,7 @@ fn surfaces_an_error_nested_in_the_status_header_when_the_body_is_empty() {
         },
     });
     let response = HttpResponse::new(400, "{}").with_header("x-hyperdb-status", &status.to_string());
-    let error = failing_server(response.clone())().unwrap_err();
+    let error = open_error(response.clone());
     assert_eq!(error.message(), "table \"foo\" does not exist");
     assert_eq!(
         error.key_values(),
@@ -694,7 +796,7 @@ fn unpacks_an_error_info_from_a_google_rpc_status_in_the_status_header() {
         },
     });
     let response = HttpResponse::new(400, "{}").with_header("x-hyperdb-status", &status.to_string());
-    let error = failing_server(response)().unwrap_err();
+    let error = open_error(response);
     assert_eq!(error.message(), "syntax error at or near \"selec\"");
     assert_eq!(
         error.key_values(),
@@ -709,7 +811,7 @@ fn unpacks_an_error_info_from_a_google_rpc_status_in_the_status_header() {
 #[test]
 fn keeps_an_unrecognized_status_header_verbatim_in_the_diagnostics() {
     let raw = json!({ "queryId": "q-err", "completionStatus": "FINISHED" }).to_string();
-    let error = failing_server(HttpResponse::new(400, "{}").with_header("x-hyperdb-status", &raw))().unwrap_err();
+    let error = open_error(HttpResponse::new(400, "{}").with_header("x-hyperdb-status", &raw));
     assert_eq!(error.message(), "HTTP 400");
     let values: HashMap<String, String> = error.key_values().into_iter().collect();
     assert_eq!(values["hyperdbStatus"], raw);
@@ -723,12 +825,12 @@ fn reads_a_single_chunk_result_from_the_query_response() {
     let bytes = int_table("n", &[1, 2, 3]);
     let length = bytes.len() as u64;
     server.set_handler(move |_, _| produced("q-1", bytes.clone()));
-    let (reader, events) = run(&connect(HyperChannelContext::default()), &mut server, "select n from t").unwrap();
+    let (events, metrics) = run(&connect(HyperChannelContext::default()), &mut server, "select n from t").unwrap();
     // The chunk goes on byte for byte
     let chunks = chunks(&events);
     assert_eq!(chunks, [int_table("n", &[1, 2, 3])]);
     assert_eq!(chunk_values(&chunks[0]), vec![1, 2, 3]);
-    assert_eq!(reader.metrics().total_data_bytes_received, length);
+    assert_eq!(metrics.total_data_bytes_received, length);
     // The query response is the only request
     assert_eq!(server.requests.len(), 1);
 }
@@ -737,7 +839,7 @@ fn reads_a_single_chunk_result_from_the_query_response() {
 fn reports_the_server_status_as_progress() {
     let mut server = MockServer::default();
     server.set_handler(|_, _| produced("q-progress", int_table("n", &[1])));
-    let (_, events) = run(&connect(HyperChannelContext::default()), &mut server, "select 1 as n").unwrap();
+    let (events, _) = run(&connect(HyperChannelContext::default()), &mut server, "select 1 as n").unwrap();
     let ResultEvent::Progress(progress) = &events[0] else { panic!("the first event is the progress") };
     assert_eq!(progress.progress_percent, Some(100.0));
     assert_eq!(progress.result_rows, Some(0));
@@ -749,11 +851,16 @@ fn reports_the_server_status_as_progress() {
 #[test]
 fn fails_when_the_query_response_has_no_status_header() {
     let response = HttpResponse::new(200, Vec::new()).with_header("content-type", ARROW);
-    let error = failing_server(response)().unwrap_err();
+    let error = open_error(response);
     assert!(error.message().contains("missing status header"));
 }
 
-/// Read a result of chunks, answering the chunk requests of a poll only once a number of them are in flight
+/// The index of the chunk that a request asks for
+fn chunk_of(request: &HttpRequest) -> u64 {
+    request.url.rsplit('/').next().unwrap().split('?').next().unwrap().parse().unwrap()
+}
+
+/// Read a result of chunks, the most chunk requests in flight and the values
 fn max_chunks_in_flight(parallel_chunks: usize, chunk_count: u64) -> (usize, Vec<i32>) {
     let status = json!({
         "queryId": "q-parallel",
@@ -767,26 +874,15 @@ fn max_chunks_in_flight(parallel_chunks: usize, chunk_count: u64) -> (usize, Vec
     let channel =
         HyperHttpChannel::connect(&hyper_params(), HyperChannelContext::default(), Some(parallel_chunks)).unwrap();
     let query_response = HttpResponse::new(200, Vec::new()).with_header("x-hyperdb-status", &status);
-    let mut reader = channel.open_result(query_response, NOW).unwrap();
-    let mut max_in_flight = 0;
-    let mut values = Vec::new();
-    loop {
-        let poll = reader.poll(&Headers::new()).unwrap();
-        max_in_flight = max_in_flight.max(reader.chunks_in_flight());
-        values.extend(chunks(&poll.events).iter().flat_map(|chunk| chunk_values(chunk)));
-        if poll.done {
-            break;
-        }
-        for request in poll.requests {
-            // Every chunk is a whole stream of one row: schema, batch and end of stream
-            let chunk: u64 =
-                request.request.url.rsplit('/').next().unwrap().split('?').next().unwrap().parse().unwrap();
-            let response =
-                HttpResponse::new(200, int_table("n", &[chunk as i32])).with_header("x-hyperdb-status", &status);
-            reader.receive(request.id, response, NOW).unwrap();
-        }
-    }
-    (max_in_flight, values)
+    let reading = Reading::start(&channel, query_response, move |request| {
+        // Every chunk is a whole stream of one row: schema, batch and end of stream
+        let bytes = int_table("n", &[chunk_of(request) as i32]);
+        (10, Ok(HttpResponse::new(200, bytes).with_header("x-hyperdb-status", &status)))
+    })
+    .unwrap();
+    let host = reading.host.clone();
+    let (events, _) = reading.finish();
+    (host.max_in_flight.get(), chunks(&events).iter().flat_map(|chunk| chunk_values(chunk)).collect())
 }
 
 #[test]
@@ -801,35 +897,40 @@ fn passes_the_chunks_on_in_order_when_responses_arrive_out_of_order() {
     let status = json!({ "queryId": "q", "completionStatus": "FINISHED", "chunkCount": 3 }).to_string();
     let channel = connect(HyperChannelContext::default());
     let first = int_table("n", &[0]);
-    let mut reader =
-        channel.open_result(HttpResponse::new(200, first).with_header("x-hyperdb-status", &status), NOW).unwrap();
-    let poll = reader.poll(&Headers::new()).unwrap();
-    assert_eq!(chunks(&poll.events).len(), 1);
+    let response = HttpResponse::new(200, first).with_header("x-hyperdb-status", &status);
+    // The last chunk arrives first
+    let reading = Reading::start(&channel, response, |request| {
+        let chunk = chunk_of(request);
+        (if chunk == 1 { 20 } else { 10 }, Ok(HttpResponse::new(200, int_table("n", &[chunk as i32]))))
+    })
+    .unwrap();
+    let values = || chunks(&reading.events.borrow()).iter().flat_map(|chunk| chunk_values(chunk)).collect::<Vec<_>>();
+    reading.advance(0);
+    assert_eq!(values(), [0]);
     // The chunks after the first leave out the schema
-    assert_eq!(poll.requests.len(), 2);
-    assert!(poll.requests.iter().all(|request| request.request.url.ends_with("?omitSchema=true")));
-    // The last chunk arrives first and waits for the one before it
-    let (second, third) = (&poll.requests[0], &poll.requests[1]);
-    reader.receive(third.id, HttpResponse::new(200, int_table("n", &[2])), NOW).unwrap();
-    let poll = reader.poll(&Headers::new()).unwrap();
-    assert!(chunks(&poll.events).is_empty() && !poll.done);
-    reader.receive(second.id, HttpResponse::new(200, int_table("n", &[1])), NOW).unwrap();
-    let poll = reader.poll(&Headers::new()).unwrap();
-    assert_eq!(chunks(&poll.events).iter().map(|chunk| chunk_values(chunk)[0]).collect::<Vec<_>>(), vec![1, 2]);
-    assert!(poll.done);
-    assert!(matches!(reader.receive(99, HttpResponse::new(200, Vec::new()), NOW), Err(HyperError::Protocol(_))));
+    assert_eq!(
+        reading.urls(),
+        ["/api/v3/query/q/chunks/1?omitSchema=true", "/api/v3/query/q/chunks/2?omitSchema=true"]
+    );
+    // It waits for the one before it
+    reading.advance(10);
+    assert_eq!(values(), [0]);
+    reading.advance(10);
+    assert_eq!(values(), [0, 1, 2]);
+    assert!(matches!(reading.end.borrow().as_ref(), Some(Ok(_))));
 }
 
 #[test]
 fn a_failed_chunk_is_a_query_error() {
     let status = json!({ "queryId": "q", "completionStatus": "FINISHED", "chunkCount": 1 }).to_string();
     let channel = connect(HyperChannelContext::default());
-    let mut reader =
-        channel.open_result(HttpResponse::new(200, Vec::new()).with_header("x-hyperdb-status", &status), NOW).unwrap();
-    let poll = reader.poll(&Headers::new()).unwrap();
+    let response = HttpResponse::new(200, Vec::new()).with_header("x-hyperdb-status", &status);
     let error = json!({ "error": "57014", "message": "canceling statement" }).to_string();
-    let result = reader.receive(poll.requests[0].id, HttpResponse::new(400, error), NOW);
-    let Err(HyperError::Query(error)) = result else { panic!("expected a query error") };
+    let reading = Reading::start(&channel, response, move |_| (0, Ok(HttpResponse::new(400, error.clone())))).unwrap();
+    reading.advance(0);
+    let Some(Err(ReadError::Hyper(HyperError::Query(error)))) = reading.end.take() else {
+        panic!("expected a query error")
+    };
     assert_eq!(error.info.sqlstate.as_deref(), Some("57014"));
 }
 
@@ -843,19 +944,16 @@ fn passes_on_a_chunk_that_stayed_with_the_host() {
         response.host_body = Some(HostBytes::new(Rc::new(length), length));
         response
     };
-    let first = kept(16);
-    let first_body = first.host_body.clone().unwrap();
-    let mut reader = channel.open_result(first, NOW).unwrap();
-    let poll = reader.poll(&Headers::new()).unwrap();
-    assert!(poll.events.contains(&ResultEvent::Chunk(Body::Host(first_body))));
-    assert!(poll.requests.iter().all(|request| request.chunk));
-    let second = kept(8);
-    let second_body = second.host_body.clone().unwrap();
-    reader.receive(poll.requests[0].id, second, NOW).unwrap();
-    let poll = reader.poll(&Headers::new()).unwrap();
-    assert_eq!(poll.events.last(), Some(&ResultEvent::Chunk(Body::Host(second_body))));
-    assert!(poll.done);
-    assert_eq!(reader.metrics().total_data_bytes_received, 24);
+    let (first, second) = (kept(16), kept(8));
+    let bodies = [first.host_body.clone().unwrap(), second.host_body.clone().unwrap()];
+    let reading = Reading::start(&channel, first, move |_| (0, Ok(second.clone()))).unwrap();
+    let host = reading.host.clone();
+    let (events, metrics) = reading.finish();
+    let parts: Vec<&ResultEvent> = events.iter().filter(|event| matches!(event, ResultEvent::Chunk(_))).collect();
+    let [first, second] = bodies.map(|bytes| ResultEvent::Chunk(Body::Host(bytes)));
+    assert_eq!(parts, [&first, &second]);
+    assert_eq!(host.parts.borrow().len(), 1);
+    assert_eq!(metrics.total_data_bytes_received, 24);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1138,7 +1236,7 @@ fn params_without_a_protocol_are_the_embedded_hyper() {
 #[test]
 fn a_failed_health_check_keeps_the_details_of_the_error() {
     // E.g. the status of a rejected login
-    let error = failing_server(HttpResponse::new(401, "{}"))().unwrap_err().to_detailed_error();
+    let error = open_error(HttpResponse::new(401, "{}")).to_detailed_error();
     assert_eq!(error.message, "HTTP 401");
     assert_eq!(error.data.get("status").map(String::as_str), Some("401"));
 }

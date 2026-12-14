@@ -13,30 +13,16 @@ use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
-use super::error::{TrinoError, TrinoErrorKind, TrinoResult};
-use super::protocol::{TokenRefresh, TrinoAccessToken, TrinoChannel, TrinoRequest};
+use super::error::TrinoResult;
+use super::protocol::{TrinoAccessToken, TrinoChannel, TrinoRequest};
 use crate::connections::TrinoSessionDefaults;
-use crate::host::signal::{oneshot, Receiver, Sender};
-use crate::http::{FetchOutcome, HttpRequest};
+use crate::host::shared_task::SharedTask;
+use crate::host::{timeout, LogLevel};
+use crate::http::{CancellationToken, FetchOutcome, HttpHost, HttpRequest};
 use crate::time::Millis;
 
-/// How a request may proceed with the access token of a shared channel
-pub enum TokenCheck {
-    /// The token is fresh, or the channel doesn't refresh tokens
-    Fresh,
-    /// The caller starts the refresh: it sends the request and passes the outcome to `finish_token_refresh`, all
-    /// callers wait for the receiver
-    Started { request: HttpRequest, refreshed: Receiver<TrinoResult<()>> },
-    /// A refresh runs already, wait for its outcome
-    Pending(Receiver<TrinoResult<()>>),
-}
-
-struct SharedState {
-    /// The channel of the login, its defaults are the ones of the connection that logged in
-    channel: TrinoChannel,
-    /// The callers that wait for the refresh that runs
-    waiters: Vec<Sender<TrinoResult<()>>>,
-}
+/// How long a refresh of the access token may take, a refresh that takes longer fails
+pub const TOKEN_REFRESH_TIMEOUT_MS: f64 = 30.0 * 1000.0;
 
 /// The credentials of a Trino login: the endpoint, the auth and the OAuth access token with its refresh. The channels
 /// of the connections of one authentication hold the same credentials (docs/design/connection_authentication.md), a
@@ -44,18 +30,21 @@ struct SharedState {
 /// credentials.
 #[derive(Clone)]
 pub struct TrinoCredentials {
-    state: Rc<RefCell<SharedState>>,
+    /// The channel of the login, its defaults are the ones of the connection that logged in
+    channel: Rc<RefCell<TrinoChannel>>,
+    /// The refresh of the access token
+    refresh: SharedTask<TrinoResult<()>>,
 }
 
 impl TrinoCredentials {
     /// The access token, none for basic auth
     pub fn access_token(&self) -> Option<TrinoAccessToken> {
-        self.state.borrow().channel.access_token.clone()
+        self.channel.borrow().access_token.clone()
     }
 
     /// Do two values refer to the same credentials?
     pub fn same(&self, other: &TrinoCredentials) -> bool {
-        Rc::ptr_eq(&self.state, &other.state)
+        Rc::ptr_eq(&self.channel, &other.channel)
     }
 }
 
@@ -72,8 +61,7 @@ impl SharedTrinoChannel {
     /// Share a channel, with credentials of its own
     pub fn new(channel: TrinoChannel) -> Self {
         let defaults = channel.defaults.clone();
-        let credentials =
-            TrinoCredentials { state: Rc::new(RefCell::new(SharedState { channel, waiters: Vec::new() })) };
+        let credentials = TrinoCredentials { channel: Rc::new(RefCell::new(channel)), refresh: SharedTask::default() };
         Self { credentials, defaults }
     }
 
@@ -89,7 +77,7 @@ impl SharedTrinoChannel {
 
     /// The channel as it is now, e.g. with the current access token, with the defaults of the connection
     pub fn channel(&self) -> TrinoChannel {
-        let mut channel = self.credentials.state.borrow().channel.clone();
+        let mut channel = self.credentials.channel.borrow().clone();
         channel.defaults = self.defaults.clone();
         channel
     }
@@ -104,51 +92,39 @@ impl SharedTrinoChannel {
         self.channel().http_request(request)
     }
 
-    /// Check the access token before a request at a time. A token about to expire is refreshed once, the first caller
-    /// starts the refresh and every caller waits for it.
-    pub fn check_token(&self, now: Millis) -> TokenCheck {
-        let mut state = self.credentials.state.borrow_mut();
-        match state.channel.begin_token_refresh(now) {
-            TokenRefresh::NotNeeded => TokenCheck::Fresh,
-            TokenRefresh::Started(request) => {
-                let (sender, refreshed) = oneshot();
-                state.waiters.push(sender);
-                TokenCheck::Started { request, refreshed }
-            }
-            TokenRefresh::Pending => {
-                let (sender, refreshed) = oneshot();
-                state.waiters.push(sender);
-                TokenCheck::Pending(refreshed)
-            }
+    /// Make sure that the access token is fresh before a request. A token about to expire is refreshed once, every
+    /// caller waits for the one refresh. It runs in a task of its own to its end or times out, so a caller that stops
+    /// waiting never drops a refresh that others wait for. A failed refresh keeps the old token and is logged, the
+    /// callers fail with its error. `on_end` hears how the refresh that this caller started ended.
+    pub async fn fresh<H: HttpHost>(
+        &self,
+        host: &Rc<H>,
+        on_end: impl FnOnce(&TrinoResult<()>) + 'static,
+    ) -> TrinoResult<()> {
+        let TrinoCredentials { channel, refresh } = &self.credentials;
+        if let Some(running) = refresh.running() {
+            return running.await;
         }
-    }
-
-    /// Apply the outcome of the refresh that a caller started and tell everyone who waits for it. Returns the new
-    /// token. A failed refresh keeps the old token, the waiting requests fail with the error.
-    pub fn finish_token_refresh(&self, outcome: &FetchOutcome, now: Millis) -> TrinoResult<TrinoAccessToken> {
-        let (result, waiters) = {
-            let mut state = self.credentials.state.borrow_mut();
-            let result = state.channel.finish_token_refresh(outcome, now).and_then(|()| {
-                state
-                    .channel
-                    .access_token
-                    .clone()
-                    .ok_or_else(|| TrinoError::protocol("The refresh left no access token"))
-            });
-            (result, std::mem::take(&mut state.waiters))
+        let now = host.now() as Millis;
+        let Some(request) = channel.borrow().token_refresh_request(now) else { return Ok(()) };
+        let (task_host, channel) = (host.clone(), channel.clone());
+        let task = async move {
+            let response = task_host.fetch(request, &CancellationToken::new());
+            let outcome = match timeout(&*task_host, TOKEN_REFRESH_TIMEOUT_MS, response).await {
+                Some(response) => FetchOutcome::from(response),
+                None => FetchOutcome::NetworkError("The refresh of the access token timed out".to_string()),
+            };
+            let now = task_host.now() as Millis;
+            let refreshed = channel.borrow_mut().finish_token_refresh(&outcome, now);
+            if let Err(error) = &refreshed {
+                let details = [("error", error.message.as_str()), ("target", "trino_channel")];
+                task_host.log(LogLevel::Warn, "Failed to refresh the access token", &details);
+            }
+            on_end(&refreshed);
+            refreshed
         };
-        for waiter in waiters {
-            waiter.send(result.clone().map(|_| ()));
-        }
-        result
+        refresh.start(&**host, task).await
     }
-}
-
-/// The outcome of waiting for a refresh, a refresh whose sender went away failed
-pub fn refresh_outcome(received: Option<TrinoResult<()>>) -> TrinoResult<()> {
-    received.unwrap_or_else(|| {
-        Err(TrinoError::new(TrinoErrorKind::OAuth, "The refresh of the access token ended without an outcome"))
-    })
 }
 
 /// Two values are equal if they refer to the same channel: the same credentials and the same defaults
@@ -164,7 +140,7 @@ impl Eq for SharedTrinoChannel {}
 impl fmt::Debug for SharedTrinoChannel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let endpoint =
-            self.credentials.state.try_borrow().map(|state| state.channel.endpoint.clone()).unwrap_or_default();
+            self.credentials.channel.try_borrow().map(|channel| channel.endpoint.clone()).unwrap_or_default();
         f.debug_struct("SharedTrinoChannel").field("endpoint", &endpoint).finish()
     }
 }

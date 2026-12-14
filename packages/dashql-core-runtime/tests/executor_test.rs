@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 
 use dashql_buffers::profile as fb;
 use dashql_core_runtime::connections::{DetailedError, TrinoSessionDefaults};
-use dashql_core_runtime::executor::connectors::{BACKEND_CANCEL_TIMEOUT_MS, TRINO_TOKEN_REFRESH_TIMEOUT_MS};
+use dashql_core_runtime::executor::connectors::BACKEND_CANCEL_TIMEOUT_MS;
 use dashql_core_runtime::executor::ipc::{read_stream, write_stream};
 use dashql_core_runtime::executor::{
     ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, HostTable, QueryControls, QueryEvent, QueryExecutor,
@@ -34,7 +34,7 @@ use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::trino::protocol::ACCESS_TOKEN_REFRESH_MARGIN_MS;
 use dashql_core_runtime::trino::{
     SharedTrinoChannel, TrinoAccessToken, TrinoAuthParams, TrinoAuthType, TrinoChannel, TrinoOAuthParams,
-    DEFAULT_TRINO_RETRY_POLICY, TARGET_RESULT_SIZE,
+    DEFAULT_TRINO_RETRY_POLICY, TARGET_RESULT_SIZE, TOKEN_REFRESH_TIMEOUT_MS,
 };
 
 use dashql_snapshots::executor::Executor;
@@ -273,6 +273,24 @@ impl HttpHost for FakeHost {
             result
         }) as Boxed<Result<HttpResponse, HostError>>
     }
+
+    fn fetch_result(
+        &self,
+        request: HttpRequest,
+        cancellation: &CancellationToken,
+    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
+        let keep = self.state.borrow().keep_bodies;
+        let fetch = self.fetch(request, cancellation);
+        async move {
+            let mut response = fetch.await?;
+            if keep && response.status < 400 {
+                let bytes = std::mem::take(&mut response.body);
+                let length = bytes.len();
+                response.host_body = Some(HostBytes::new(Rc::new(bytes), length));
+            }
+            Ok(response)
+        }
+    }
 }
 
 /// Records the URL of a request whose future was dropped before it completed
@@ -460,24 +478,6 @@ impl ExecutorHost for FakeHost {
             };
             analyses.borrow_mut().push(name.into());
             end
-        }
-    }
-
-    fn fetch_result(
-        &self,
-        request: HttpRequest,
-        cancellation: &CancellationToken,
-    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
-        let keep = self.state.borrow().keep_bodies;
-        let fetch = self.fetch(request, cancellation);
-        async move {
-            let mut response = fetch.await?;
-            if keep && response.status < 400 {
-                let bytes = std::mem::take(&mut response.body);
-                let length = bytes.len();
-                response.host_body = Some(HostBytes::new(Rc::new(bytes), length));
-            }
-            Ok(response)
         }
     }
 
@@ -937,7 +937,7 @@ fn trino_fails_a_refresh_that_hangs_and_refreshes_again_later() {
     host.advance(0);
     assert!(first.borrow().is_none(), "the query waits for the refresh");
     // The refresh times out: the query fails, the host hears of the failure and the channel refreshes no more
-    host.advance(TRINO_TOKEN_REFRESH_TIMEOUT_MS as u64);
+    host.advance(TOKEN_REFRESH_TIMEOUT_MS as u64);
     assert_eq!(first.borrow().as_ref().map(resolved), Some(Some(false)), "the query failed without a result");
     let refreshes = host.state.borrow().refreshes.clone();
     let [(1, Err(error))] = refreshes.as_slice() else { panic!("{refreshes:?}") };

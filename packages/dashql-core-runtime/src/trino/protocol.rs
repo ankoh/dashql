@@ -269,17 +269,6 @@ pub enum TrinoRequest {
     CancelQuery { next_uri: String },
 }
 
-/// What a channel needs before it sends a request
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TokenRefresh {
-    /// The access token is fresh, or the channel doesn't refresh tokens
-    NotNeeded,
-    /// Send this request and pass the outcome to `finish_token_refresh` before sending anything else
-    Started(HttpRequest),
-    /// A refresh is running already, wait for it
-    Pending,
-}
-
 /// A channel to a Trino server: the endpoint, the auth with the OAuth token and the catalog and schema of the names
 /// that statements leave out. The host keeps a channel under the id of the connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -292,14 +281,12 @@ pub struct TrinoChannel {
     pub access_token: Option<TrinoAccessToken>,
     /// The catalog and schema of the names that statements leave out
     pub defaults: TrinoSessionDefaults,
-    /// Is a refresh of the access token running?
-    refreshing: bool,
 }
 
 impl TrinoChannel {
     /// A channel without an access token
     pub fn new(endpoint: impl Into<String>, auth: TrinoAuthParams, defaults: TrinoSessionDefaults) -> Self {
-        Self { endpoint: endpoint.into(), auth, access_token: None, defaults, refreshing: false }
+        Self { endpoint: endpoint.into(), auth, access_token: None, defaults }
     }
 
     /// The channel of Trino params, without an access token
@@ -311,47 +298,24 @@ impl TrinoChannel {
         )
     }
 
-    /// Does the access token need a refresh at a time? Only an OAuth token with a refresh token and an expiry
-    /// refreshes, a minute before it expires.
-    pub fn needs_token_refresh(&self, now: Millis) -> bool {
-        let Some(token) = &self.access_token else {
-            return false;
-        };
-        self.auth.auth_type == TrinoAuthType::OAuth
-            && self.auth.oauth.is_some()
-            && token.refresh_token.is_some()
-            && token
-                .expires_at
-                .is_some_and(|expires_at| expires_at.saturating_sub(now) <= ACCESS_TOKEN_REFRESH_MARGIN_MS)
-    }
-
-    /// Check the access token before a request. A token about to expire is refreshed once, the requests of the
-    /// meantime wait for the refresh.
-    pub fn begin_token_refresh(&mut self, now: Millis) -> TokenRefresh {
-        if !self.needs_token_refresh(now) {
-            return TokenRefresh::NotNeeded;
+    /// The request that refreshes the access token, none if the token needs no refresh at a time. Only an OAuth token
+    /// with a refresh token and an expiry refreshes, a minute before it expires.
+    pub fn token_refresh_request(&self, now: Millis) -> Option<HttpRequest> {
+        let token = self.access_token.as_ref()?;
+        let oauth = self.auth.oauth.as_ref().filter(|_| self.auth.auth_type == TrinoAuthType::OAuth)?;
+        let refresh_token = token.refresh_token.as_ref()?;
+        if token.expires_at?.saturating_sub(now) > ACCESS_TOKEN_REFRESH_MARGIN_MS {
+            return None;
         }
-        if self.refreshing {
-            return TokenRefresh::Pending;
-        }
-        let (Some(oauth), Some(token)) = (&self.auth.oauth, &self.access_token) else {
-            return TokenRefresh::NotNeeded;
-        };
-        let Some(refresh_token) = &token.refresh_token else {
-            return TokenRefresh::NotNeeded;
-        };
-        let request = token_request(
+        Some(token_request(
             &oauth.token_url,
             &[("grant_type", "refresh_token"), ("client_id", &oauth.client_id), ("refresh_token", refresh_token)],
-        );
-        self.refreshing = true;
-        TokenRefresh::Started(request)
+        ))
     }
 
     /// Apply the outcome of a token refresh. The new token keeps the refresh token unless the server sent another. A
     /// failed refresh keeps the old token, the requests that waited for it fail with the error.
     pub fn finish_token_refresh(&mut self, outcome: &FetchOutcome, now: Millis) -> TrinoResult<()> {
-        self.refreshing = false;
         let mut refreshed = read_token_response(outcome, now)?;
         let previous = self.access_token.as_ref();
         if refreshed.refresh_token.is_none() {

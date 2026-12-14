@@ -1,8 +1,8 @@
-//! The Hyper connector: the V3 HTTP API of Hyper, sans-IO, and the logic around the channels of the host.
+//! The Hyper connector: the V3 HTTP API of Hyper and the logic around the channels of the host.
 //!
-//! The module does no I/O. The client builds HTTP requests and reads the responses that the host received
-//! (`client`), the result of a query is a state machine that asks for chunks and status polls and passes the chunks
-//! on unread, they are parts of one Arrow IPC stream (`result_reader`). The errors of the server become the rich error
+//! The client builds HTTP requests and reads the responses that the host received (`client`), the reader of a result
+//! fetches its chunks and polls the status of the query over an `HttpHost` and passes the chunks on unread, they are
+//! parts of one Arrow IPC stream (`result_reader`). The errors of the server become the rich error
 //! model of Hyper (`error`, `error_info`), which the gRPC proxy of the desktop app forwards as well. The gRPC channel of
 //! the desktop app and the embedded Hyper stay channels of the host (`channel`), the module keeps the logic around them:
 //! the session options and the query queue of the embedded Hyper (`embedded`), the local cloud (`local_cloud`), the links
@@ -31,7 +31,5 @@ pub use error::{
     QueryErrorPosition, QueryErrorResponse,
 };
 pub use error_info::{from_http_error_response, HyperErrorInfo, HyperErrorSource, HyperTextPosition};
-pub use result_reader::{
-    HyperResultReader, ReaderPoll, ReaderRequest, RequestId, ResultEvent, CHUNK_POLL_DELAY_MS, DEFAULT_PARALLEL_CHUNKS,
-};
+pub use result_reader::{HyperResultReader, ReadError, ResultEvent, CHUNK_POLL_DELAY_MS, DEFAULT_PARALLEL_CHUNKS};
 pub use status::{CompletionStatus, ExecutionStats, QueryStatus};

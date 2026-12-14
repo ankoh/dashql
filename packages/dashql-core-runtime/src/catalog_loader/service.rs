@@ -18,6 +18,7 @@ use std::future::Future;
 use std::rc::{Rc, Weak};
 
 use arrow_array::RecordBatch;
+use futures_util::future::join_all;
 
 use super::{
     CatalogLoadError, CatalogLoader, CatalogLoaderCommand, CatalogLoaderConnection, CatalogQuery, CatalogUpdate,
@@ -26,7 +27,7 @@ use super::{
 use crate::connections::{
     CatalogUpdateTask, CatalogUpdateTaskStatus, ConnectionChannel, ConnectionState, RelationName,
 };
-use crate::host::{join_all, HostError, LocalFuture, LogLevel};
+use crate::host::{HostError, LocalFuture, LogLevel};
 use crate::http::{CancellationToken, HttpHost, HttpRequest, HttpResponse};
 use crate::query::QueryExecutionHistory;
 use crate::workbook::CatalogHandle;

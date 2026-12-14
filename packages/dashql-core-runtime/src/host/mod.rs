@@ -9,13 +9,16 @@
 //! e.g. `storage::StorageHost` for the storage writer. A host call that fails returns a `HostError`, the error of the
 //! task that made it, never a panic.
 
+pub mod shared_task;
 pub mod signal;
 
 use std::any::Any;
 use std::fmt;
 use std::future::Future;
-use std::pin::Pin;
+use std::pin::{pin, Pin};
 use std::rc::Rc;
+
+use futures_util::future::{select, Either};
 
 use crate::settings::RuntimeSettings;
 
@@ -203,53 +206,8 @@ pub type LocalFuture<T> = Pin<Box<dyn Future<Output = T>>>;
 /// The output of a future, none if a duration in milliseconds passed first. The future is dropped then, e.g. a fetch
 /// is aborted.
 pub async fn timeout<H: Host + ?Sized, T>(host: &H, ms: f64, future: impl Future<Output = T>) -> Option<T> {
-    let mut future = std::pin::pin!(future);
-    let mut timer = std::pin::pin!(host.sleep(ms));
-    std::future::poll_fn(|cx| {
-        if let std::task::Poll::Ready(output) = future.as_mut().poll(cx) {
-            return std::task::Poll::Ready(Some(output));
-        }
-        if timer.as_mut().poll(cx).is_ready() {
-            return std::task::Poll::Ready(None);
-        }
-        std::task::Poll::Pending
-    })
-    .await
-}
-
-/// Futures that run at the same time, their outputs in their order once all of them completed
-pub struct JoinAll<T> {
-    futures: Vec<Option<LocalFuture<T>>>,
-    outputs: Vec<Option<T>>,
-}
-
-impl<T> Unpin for JoinAll<T> {}
-
-/// Run futures at the same time and complete with their outputs in their order
-pub fn join_all<T>(futures: Vec<LocalFuture<T>>) -> JoinAll<T> {
-    let outputs = futures.iter().map(|_| None).collect();
-    JoinAll { futures: futures.into_iter().map(Some).collect(), outputs }
-}
-
-impl<T> Future for JoinAll<T> {
-    type Output = Vec<T>;
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Vec<T>> {
-        let this = &mut *self;
-        let mut pending = false;
-        for (slot, output) in this.futures.iter_mut().zip(this.outputs.iter_mut()) {
-            let Some(future) = slot else { continue };
-            match future.as_mut().poll(cx) {
-                std::task::Poll::Ready(value) => {
-                    *output = Some(value);
-                    *slot = None;
-                }
-                std::task::Poll::Pending => pending = true,
-            }
-        }
-        if pending {
-            return std::task::Poll::Pending;
-        }
-        std::task::Poll::Ready(this.outputs.iter_mut().filter_map(Option::take).collect())
+    match select(pin!(future), pin!(host.sleep(ms))).await {
+        Either::Left((output, _)) => Some(output),
+        Either::Right(_) => None,
     }
 }

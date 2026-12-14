@@ -18,8 +18,6 @@ pub enum TrinoErrorKind {
     Protocol,
     /// The OAuth flow failed, e.g. the callback reported an error
     OAuth,
-    /// The task was aborted
-    Aborted,
 }
 
 /// An error of the Trino connector with a message and details, e.g. the status of a rejected request

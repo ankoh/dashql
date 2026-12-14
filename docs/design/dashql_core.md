@@ -267,12 +267,14 @@ that wants the composition would depend on that rather than copy it.
   `QueryRunFailure`), the events of its caller (`QueryCallerEvent`), the channel that the platform describes
   (`RuntimeChannelTarget`) and the table of a stored result (`RuntimeCachedTable`) are Rust types with generated
   declarations.
-- **The connectors are sans-IO state machines** driven by the executor over `HttpHost::fetch`: Trino (`TrinoQuery`,
-  pages of up to 32 MB as Arrow batches, retries, the profile only while it shows, named time zones through
-  `ExecutorHost::time_zones` since the crate has no time zone database), Hyper over HTTP (`HyperResultReader`, the
-  chunks passed on unread) and Salesforce Data Cloud. A fetch whose future is dropped is aborted. The cancellation of
-  a Trino query or of a Hyper query over HTTP at the backend is given up after 10 s
-  (`BACKEND_CANCEL_TIMEOUT_MS`) and logged, so a stopped run never waits for a network that is gone. The gRPC channel of Hyper and the embedded Hyper stay channels of the host.
+- **The connectors are async functions** over `HttpHost`: Trino (`TrinoQuery::run`, pages of up to 32 MB as Arrow
+  batches, retries, the profile next to the pages and only while it shows, named time zones through
+  `ExecutorHost::time_zones` since the crate has no time zone database), Hyper over HTTP (`HyperResultReader::next`,
+  up to four chunks in flight, passed on in order and unread) and Salesforce Data Cloud. They run under the token of the
+  query (`CancellationToken::run`): a cancel drops the future, and a fetch whose future is dropped is aborted. The
+  cancellation of a Trino query or of a Hyper query over HTTP at the backend is given up after 10 s
+  (`BACKEND_CANCEL_TIMEOUT_MS`) and logged, so a stopped run never waits for a network that is gone. The gRPC channel
+  of Hyper and the embedded Hyper stay channels of the host.
 - **Results never live in the module.** A result passes through it at most one page at a time, see
   [dashql_runtime.md](dashql_runtime.md#results-stay-in-javascript).
 - **Progress.** The `QueryProgressModel` of a query (`query/progress.rs`) applies the progress payloads of its engine to
@@ -430,7 +432,7 @@ follows from it with every call of the other host, only the log may differ. A se
 
 | Trait | Adds |
 |---|---|
-| `http::HttpHost` | `fetch` with a `CancellationToken` |
+| `http::HttpHost` | `fetch` with a `CancellationToken`, `fetch_result` for a response whose body may stay with the host |
 | `storage::StorageHost`, `restore::RestoreHost` (`dashql_core_storage`) | The operations of the storage backend, the reads of the restore |
 | `connection_setup::OAuthHost`, `SetupHost` | The OAuth flows, PKCE and random ids; connecting and closing channels, the token of a Hyper link, the probe of a health check |
 | `executor::ExecutorHost` | The run of a query (`ExecutorHost::Run`) that every call gets: the events of a query, the parts of its result, the stored results of the workbook, the analysis of a result, host channels, time zones |
@@ -443,7 +445,9 @@ A host call that fails returns a `HostError`, the error of the task: it keeps wh
 back unchanged. A call that was cancelled fails with `HostError::cancelled()`, the code asks `is_cancelled()` and
 never matches the text of a message. How errors reach the callers is in
 [Errors](dashql_runtime.md#errors). A `CancellationToken` keeps one waker per future that waits for it and drops it
-with the future, so a token that lives long gathers nothing. `host::signal` has a value sent once and a future that can be cancelled.
+with the future, so a token that lives long gathers nothing. `host::signal` has a value sent once (`oneshot`) and a
+condition that tasks wait for (`Notify`), `host::shared_task` a task that runs once for everyone who waits for it, e.g.
+the refresh of a token.
 
 **Shutdown.** `Runtime::shutdown` of the module stops the runs and the catalog loader, waits for the writes of the
 stored results (`flushResultWrites`) and the pending writes of the storage, drops the imports and the checks of folders that change
@@ -460,8 +464,8 @@ own. Every member is reached through `Reflect` and every call catches: a member 
 throws or is missing fails the call with a `HostError`. `JsPlatform` collects the effects on handles and the marked
 slices and calls `changed(urgent)`.
 
-The tests of the crate implement the traits over fakes: an executor of a single thread, a clock that only the test
-advances, a storage and a compute database in memory.
+The tests of the crate implement the traits over fakes: an executor of a single thread with a clock that only the test
+advances (`TestHost` of `dashql_snapshots::executor`), a storage and a compute database in memory.
 
 A new host call, e.g. `channel_cancel` of the executor:
 

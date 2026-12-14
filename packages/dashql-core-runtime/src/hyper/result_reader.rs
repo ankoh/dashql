@@ -1,44 +1,29 @@
-//! The result of a query of the HTTP API of Hyper as a state machine.
+//! The result of a query of the HTTP API of Hyper.
 //!
 //! The query response holds the status of the query and, once the results are produced, the first chunk of the result.
 //! The reader fetches the other chunks, up to a number of them in parallel, and passes them on in the order of the
 //! result without reading them: the chunks are parts of one Arrow IPC stream, and the host builds the result from them.
 //! The reader reads only the status of the query. While the query runs and no chunk is announced, it polls the status.
 //! Every status, of a chunk or a poll, is merged into the status so far and reported as progress.
-//!
-//! The host drives the reader: `poll` returns the events so far, the requests to send and whether the result is read
-//! to the end, `receive` takes the response of a request. The host sends the requests of one poll in parallel and
-//! calls `poll` again after every response.
 
 use std::collections::VecDeque;
+use std::rc::Rc;
+
+use futures_util::stream::{FuturesOrdered, StreamExt};
 
 use super::client::{
     read_query_response, read_status_response, GetQueryChunkParams, GetQueryStatusParams, HyperHttpClient,
 };
 use super::error::HyperError;
 use super::status::QueryStatus;
-use crate::http::{Body, Headers, HttpRequest, HttpResponse};
-use crate::query::{QueryExecutionMetrics, QueryExecutionProgress, Timestamp};
+use crate::host::{HostError, LocalFuture};
+use crate::http::{Body, CancellationToken, Headers, HostBytes, HttpHost, HttpRequest, HttpResponse};
+use crate::query::{QueryExecutionMetrics, QueryExecutionProgress};
 
 /// How long the server may wait for a new status when the reader polls
 pub const CHUNK_POLL_DELAY_MS: u64 = 250;
 /// The chunks that a reader fetches in parallel by default
 pub const DEFAULT_PARALLEL_CHUNKS: usize = 4;
-
-/// The id of a request of a reader
-pub type RequestId = u64;
-
-/// A request of a reader for the host
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReaderRequest {
-    /// The id that the response comes back with
-    pub id: RequestId,
-    /// The request
-    pub request: HttpRequest,
-    /// Does a successful response carry a chunk of the result? The host may keep its body, the reader passes it on
-    /// unread.
-    pub chunk: bool,
-}
 
 /// What a reader reports
 #[derive(Debug, Clone, PartialEq)]
@@ -50,28 +35,33 @@ pub enum ResultEvent {
     Chunk(Body),
 }
 
-/// The outcome of a poll
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct ReaderPoll {
-    /// The events since the last poll, in order
-    pub events: Vec<ResultEvent>,
-    /// The requests to send
-    pub requests: Vec<ReaderRequest>,
-    /// Is the result read to the end?
-    pub done: bool,
+/// Why the result of a query broke off
+#[derive(Debug)]
+pub enum ReadError {
+    /// The host failed a request, e.g. the network is gone
+    Host(HostError),
+    /// The server answered with an error, or in a way that the reader doesn't understand
+    Hyper(HyperError),
 }
 
-/// A chunk that is fetched
-#[derive(Debug)]
-struct ChunkSlot {
-    request_id: RequestId,
-    /// The body, once the response arrived
-    body: Option<Body>,
+impl From<HostError> for ReadError {
+    fn from(error: HostError) -> Self {
+        Self::Host(error)
+    }
 }
 
-/// The reader of the result of a query
-#[derive(Debug)]
-pub struct HyperResultReader {
+impl From<HyperError> for ReadError {
+    /// An error response of the server is a query error if the module recognizes the error
+    fn from(error: HyperError) -> Self {
+        Self::Hyper(error.recognized())
+    }
+}
+
+/// The reader of the result of a query. Dropping it aborts its requests.
+pub struct HyperResultReader<H: HttpHost> {
+    host: Rc<H>,
+    /// Cancels the requests
+    token: CancellationToken,
     client: HyperHttpClient,
     query_id: String,
     /// The status so far
@@ -83,63 +73,118 @@ pub struct HyperResultReader {
     /// Did a request or the query response ask for the schema already?
     schema_requested: bool,
     /// The chunks in flight, in the order of the result
-    inflight: VecDeque<ChunkSlot>,
-    /// The status poll in flight
-    status_poll: Option<RequestId>,
-    /// The id of the next request
-    next_request_id: RequestId,
+    chunks: FuturesOrdered<LocalFuture<Result<HttpResponse, HostError>>>,
     /// The metrics of the response stream
     metrics: QueryExecutionMetrics,
-    /// The events since the last poll
-    events: Vec<ResultEvent>,
-    /// Is the result read to the end?
-    done: bool,
+    /// What the last response brought and `next` didn't return yet
+    events: VecDeque<ResultEvent>,
 }
 
-impl HyperResultReader {
+impl<H: HttpHost> HyperResultReader<H> {
     /// The reader of the result of a query response. The response must name its query in its status header. The body
     /// is the first chunk of the result if it isn't empty. The first event is the progress of the status.
     pub fn new(
+        host: &Rc<H>,
+        token: &CancellationToken,
         client: HyperHttpClient,
         mut response: HttpResponse,
         parallel_chunks: usize,
-        now: Timestamp,
     ) -> Result<Self, HyperError> {
         let host_body = response.host_body.take();
-        let response = read_query_response(response).map_err(|e| match e {
-            HyperError::Http(error) => HyperError::from_http(error),
-            other => other,
-        })?;
+        let response = read_query_response(response).map_err(HyperError::recognized)?;
         let status = response
             .status
             .filter(|status| !status.query_id.is_empty())
             .ok_or_else(|| HyperError::Protocol("v3 query response missing status header".to_string()))?;
-        let initial = match host_body {
-            Some(bytes) => Body::Host(bytes),
-            None => Body::Bytes(response.body),
-        };
+        let initial = body_of(host_body, response.body);
         let mut reader = Self {
+            host: host.clone(),
+            token: token.clone(),
             client,
             query_id: status.query_id.clone(),
             status,
             parallel_chunks: parallel_chunks.max(1),
             next_chunk: if initial.is_empty() { 0 } else { 1 },
             schema_requested: !initial.is_empty(),
-            inflight: VecDeque::new(),
-            status_poll: None,
-            next_request_id: 0,
+            chunks: FuturesOrdered::new(),
             metrics: QueryExecutionMetrics::default(),
-            events: Vec::new(),
-            done: false,
+            events: VecDeque::new(),
         };
-        reader.report_progress(now);
-        reader.chunk(initial);
+        reader.report_progress();
+        reader.report_chunk(initial);
         Ok(reader)
     }
 
-    /// The id of the query
-    pub fn query_id(&self) -> &str {
-        &self.query_id
+    /// The next event of the result, none once it is read to the end. The auth headers go on the requests that the
+    /// call sends.
+    pub async fn next(&mut self, auth: &Headers) -> Result<Option<ResultEvent>, ReadError> {
+        loop {
+            // The next chunks are on their way while the caller handles the event
+            self.prefetch(auth);
+            if let Some(event) = self.events.pop_front() {
+                return Ok(Some(event));
+            }
+            if let Some(response) = self.chunks.next().await {
+                self.read_chunk(response?)?;
+            } else if self.status.completion_status.is_completed() {
+                return Ok(None);
+            } else {
+                // No chunks yet and the query still runs
+                self.poll_status(auth).await?;
+            }
+        }
+    }
+
+    /// Fetch the announced chunks, up to the chunks in parallel
+    fn prefetch(&mut self, auth: &Headers) {
+        while self.chunks.len() < self.parallel_chunks && self.next_chunk < self.status.chunks() {
+            let params = GetQueryChunkParams {
+                query_id: self.query_id.clone(),
+                chunk_id: self.next_chunk,
+                omit_schema: self.schema_requested,
+            };
+            self.next_chunk += 1;
+            self.schema_requested = true;
+            let request = self.client.get_query_chunk(&params, None, auth);
+            self.chunks.push_back(Box::pin(self.host.fetch_result(request, &self.token)));
+        }
+    }
+
+    /// Read the response of a chunk, its status and its body
+    fn read_chunk(&mut self, mut response: HttpResponse) -> Result<(), HyperError> {
+        let host_body = response.host_body.take();
+        let response = read_query_response(response)?;
+        if let Some(status) = response.status {
+            self.merge_status(&status);
+        }
+        self.report_chunk(body_of(host_body, response.body));
+        Ok(())
+    }
+
+    /// Ask for the status of the query, the server waits a moment for a new one
+    async fn poll_status(&mut self, auth: &Headers) -> Result<(), ReadError> {
+        let params = GetQueryStatusParams { query_id: self.query_id.clone(), wait_time_ms: Some(CHUNK_POLL_DELAY_MS) };
+        let response = self.host.fetch(self.client.get_query_status(&params, auth), &self.token).await?;
+        self.merge_status(&read_status_response(&response)?);
+        Ok(())
+    }
+
+    fn merge_status(&mut self, status: &QueryStatus) {
+        self.status = self.status.merge(status);
+        self.report_progress();
+    }
+
+    fn report_progress(&mut self) {
+        let progress = self.status.progress_update(&self.metrics, self.host.now() as i64);
+        self.events.push_back(ResultEvent::Progress(progress));
+    }
+
+    /// Pass a chunk on, an empty one is left out
+    fn report_chunk(&mut self, body: Body) {
+        if !body.is_empty() {
+            self.metrics.total_data_bytes_received += body.len() as u64;
+            self.events.push_back(ResultEvent::Chunk(body));
+        }
     }
 
     /// The status so far
@@ -152,116 +197,16 @@ impl HyperResultReader {
         &self.metrics
     }
 
-    /// The chunk requests in flight
-    pub fn chunks_in_flight(&self) -> usize {
-        self.inflight.len()
-    }
-
-    /// Is the result read to the end?
-    pub fn is_done(&self) -> bool {
-        self.done
-    }
-
-    /// The request that cancels the query at the server
-    pub fn cancel_request(&self, auth: &Headers) -> HttpRequest {
+    /// Give the result up: abort the requests that run and return the one that cancels the query at the server
+    pub fn into_cancel_request(self, auth: &Headers) -> HttpRequest {
         self.client.cancel_query(&self.query_id, auth)
     }
+}
 
-    fn report_progress(&mut self, now: Timestamp) {
-        self.events.push(ResultEvent::Progress(self.status.progress_update(&self.metrics, now)));
-    }
-
-    /// Pass a chunk on, an empty one is left out
-    fn chunk(&mut self, body: Body) {
-        if body.is_empty() {
-            return;
-        }
-        self.metrics.total_data_bytes_received += body.len() as u64;
-        self.events.push(ResultEvent::Chunk(body));
-    }
-
-    fn allocate_request_id(&mut self) -> RequestId {
-        let id = self.next_request_id;
-        self.next_request_id += 1;
-        id
-    }
-
-    /// Fetch the announced chunks, up to the chunks in parallel
-    fn fill_prefetch_window(&mut self, auth: &Headers, requests: &mut Vec<ReaderRequest>) {
-        let chunk_count = self.status.chunks();
-        while self.inflight.len() < self.parallel_chunks && self.next_chunk < chunk_count {
-            let chunk_id = self.next_chunk;
-            self.next_chunk += 1;
-            let omit_schema = self.schema_requested;
-            self.schema_requested = true;
-            let id = self.allocate_request_id();
-            let params = GetQueryChunkParams { query_id: self.query_id.clone(), chunk_id, omit_schema };
-            let request = self.client.get_query_chunk(&params, None, auth);
-            requests.push(ReaderRequest { id, request, chunk: true });
-            self.inflight.push_back(ChunkSlot { request_id: id, body: None });
-        }
-    }
-
-    /// Advance the reader: pass on the chunks that arrived in order, fetch the next chunks, poll the status of a query
-    /// that runs without announced chunks. The auth headers go on the new requests.
-    pub fn poll(&mut self, auth: &Headers) -> Result<ReaderPoll, HyperError> {
-        let mut requests = Vec::new();
-        if !self.done {
-            // The chunks are passed on in the order of the result
-            while let Some(body) = self.inflight.front_mut().and_then(|slot| slot.body.take()) {
-                self.inflight.pop_front();
-                self.fill_prefetch_window(auth, &mut requests);
-                self.chunk(body);
-            }
-            self.fill_prefetch_window(auth, &mut requests);
-            if self.inflight.is_empty() {
-                if self.status.completion_status.is_completed() && self.next_chunk >= self.status.chunks() {
-                    self.done = true;
-                } else if self.status_poll.is_none() {
-                    // No chunks yet and the query still runs
-                    let id = self.allocate_request_id();
-                    let params = GetQueryStatusParams {
-                        query_id: self.query_id.clone(),
-                        wait_time_ms: Some(CHUNK_POLL_DELAY_MS),
-                    };
-                    let request = self.client.get_query_status(&params, auth);
-                    requests.push(ReaderRequest { id, request, chunk: false });
-                    self.status_poll = Some(id);
-                }
-            }
-        }
-        Ok(ReaderPoll { events: std::mem::take(&mut self.events), requests, done: self.done })
-    }
-
-    /// Take the response of a request. A status updates the progress, the body of a chunk waits for the chunks
-    /// before it. An error response of the server is a query error if the module recognizes the error.
-    pub fn receive(&mut self, id: RequestId, mut response: HttpResponse, now: Timestamp) -> Result<(), HyperError> {
-        let to_query_error = |e: HyperError| match e {
-            HyperError::Http(error) => HyperError::from_http(error),
-            other => other,
-        };
-        if self.status_poll == Some(id) {
-            self.status_poll = None;
-            let status = read_status_response(&response).map_err(to_query_error)?;
-            self.status = self.status.merge(&status);
-            self.report_progress(now);
-            return Ok(());
-        }
-        let Some(index) = self.inflight.iter().position(|slot| slot.request_id == id && slot.body.is_none()) else {
-            return Err(HyperError::Protocol(format!("a response to an unknown request {id}")));
-        };
-        let host_body = response.host_body.take();
-        let response = read_query_response(response).map_err(to_query_error)?;
-        if let Some(status) = response.status {
-            self.status = self.status.merge(&status);
-            self.report_progress(now);
-        }
-        if let Some(slot) = self.inflight.get_mut(index) {
-            slot.body = Some(match host_body {
-                Some(bytes) => Body::Host(bytes),
-                None => Body::Bytes(response.body),
-            });
-        }
-        Ok(())
+/// The body of a response, the one that stayed with the host if there is one
+fn body_of(host_body: Option<HostBytes>, body: Vec<u8>) -> Body {
+    match host_body {
+        Some(bytes) => Body::Host(bytes),
+        None => Body::Bytes(body),
     }
 }

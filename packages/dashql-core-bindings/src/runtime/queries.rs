@@ -25,9 +25,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
-use std::pin::Pin;
 use std::rc::{Rc, Weak};
-use std::task::{Context, Poll};
 
 use dashql_core_runtime::compute::service::AnalysisHandles;
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as RuntimeAnalyzeOptions;
@@ -37,7 +35,7 @@ use dashql_core_runtime::executor::{
     QueryId, QueryOutcome, QueryRequest, QueryTarget, ResultRequest,
 };
 use dashql_core_runtime::handles::Handle;
-use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
+use dashql_core_runtime::host::signal::{oneshot, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalFuture, LogLevel, OnHost};
 use dashql_core_runtime::http::{Body, CancellationToken, Headers, HttpHost, HttpRequest, HttpResponse};
 use dashql_core_runtime::query::{
@@ -635,6 +633,14 @@ impl HttpHost for QueryHost {
     ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
         self.platform.send(request, cancellation, false)
     }
+
+    fn fetch_result(
+        &self,
+        request: HttpRequest,
+        cancellation: &CancellationToken,
+    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
+        self.platform.send(request, cancellation, true)
+    }
 }
 
 impl ExecutorHost for QueryHost {
@@ -719,14 +725,6 @@ impl ExecutorHost for QueryHost {
     fn analyze_result(&self, run: &Rc<QueryRun>) -> impl Future<Output = Result<(), HostError>> + 'static {
         let analysis = self.connections().map(|connections| connections.analyze(run));
         async move { analysis?.await }
-    }
-
-    fn fetch_result(
-        &self,
-        request: HttpRequest,
-        cancellation: &CancellationToken,
-    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
-        self.platform.send(request, cancellation, true)
     }
 
     fn channel_open(&self, run: &Rc<QueryRun>) -> impl Future<Output = Result<bool, HostError>> + 'static {
@@ -1031,7 +1029,7 @@ impl Connections {
         read_timeout_ms: Option<u32>,
         read: bool,
         cancellation: &CancellationToken,
-    ) -> (QueryId, InternalQuery) {
+    ) -> (QueryId, LocalFuture<InternalResult>) {
         let query_id = self.registry.borrow_mut().next_query_id();
         let description = QueryDescription {
             connection_id: connection_id.to_string(),
@@ -1045,7 +1043,7 @@ impl Connections {
         {
             let failure =
                 QueryFailure::new(FailureKind::Error, format!("Couldn't find a connection with id {connection_id}"));
-            return (query_id, InternalQuery::Ready(Some(Err(failure))));
+            return (query_id, Box::pin(std::future::ready(Err(failure))));
         }
         let run = self.adopt_run(QueryRun::new(query_id, connection_id, text, Vec::new(), false, &self.platform));
         // The query runs in a task of its own to its end, the token of a caller that stops waiting cancels the one of
@@ -1078,7 +1076,7 @@ impl Connections {
             drop(run);
             sender.send(result);
         }));
-        (query_id, InternalQuery::Waiting(receiver))
+        (query_id, Box::pin(async move { receiver.await.unwrap_or_else(|| Err(QueryFailure::cancelled())) }))
     }
 
     /// Run a statement of a run of a workbook on its connection. It is a query of the history of the connection with the
@@ -1195,24 +1193,4 @@ pub(crate) struct Statement {
 }
 
 /// The result of a query that the runtime runs itself: its result table as an Arrow IPC stream, or its failure
-pub(crate) enum InternalQuery {
-    /// The query failed before it ran
-    Ready(Option<Result<Option<Vec<u8>>, QueryFailure>>),
-    /// The query runs in a task of its own
-    Waiting(Receiver<Result<Option<Vec<u8>>, QueryFailure>>),
-}
-
-impl Future for InternalQuery {
-    type Output = Result<Option<Vec<u8>>, QueryFailure>;
-
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        match self.get_mut() {
-            InternalQuery::Ready(result) => {
-                Poll::Ready(result.take().unwrap_or_else(|| Err(QueryFailure::cancelled())))
-            }
-            InternalQuery::Waiting(receiver) => {
-                Pin::new(receiver).poll(cx).map(|result| result.unwrap_or_else(|| Err(QueryFailure::cancelled())))
-            }
-        }
-    }
-}
+pub(crate) type InternalResult = Result<Option<Vec<u8>>, QueryFailure>;

@@ -18,7 +18,7 @@ use super::api::{
 };
 use super::types::{SalesforceConnectionParams, SalesforceCoreAccessToken, SalesforceTokens};
 use crate::connections::ConnectorType;
-use crate::host::signal::{oneshot, Receiver, Sender};
+use crate::host::shared_task::SharedTask;
 use crate::host::timeout;
 use crate::http::{CancellationToken, Headers, HttpHost, HttpRequest};
 use crate::hyper::{HyperChannelContext, HyperHttpChannel};
@@ -35,23 +35,11 @@ pub const READ_AFTER_WRITE_DATA_CONSISTENCY: &str = "read_after_write_data_consi
 /// The outcome of a refresh as the waiting callers see it, the message of a failure
 pub type RefreshOutcome = Result<(), String>;
 
-/// What a caller does before it uses the tokens
-enum TokenCheck {
-    /// The tokens are fresh, or they can't be refreshed
-    Fresh,
-    /// The caller starts the refresh with the core token, everyone waits for the receiver
-    Started { core: SalesforceCoreAccessToken, refreshed: Receiver<RefreshOutcome> },
-    /// A refresh runs already
-    Pending(Receiver<RefreshOutcome>),
-}
-
 struct CredentialsState {
     /// The tokens of the login
     tokens: SalesforceTokens,
     /// The connected app that refreshes the core token
     params: SalesforceConnectionParams,
-    /// The callers that wait for the refresh that runs, none if no refresh runs
-    refresh: Option<Vec<Sender<RefreshOutcome>>>,
 }
 
 /// The credentials of a Salesforce login: the tokens and the connected app that refreshes them. The channels of the
@@ -60,13 +48,15 @@ struct CredentialsState {
 #[derive(Clone)]
 pub struct SalesforceCredentials {
     state: Rc<RefCell<CredentialsState>>,
+    /// The refresh of the tokens
+    refresh: SharedTask<RefreshOutcome>,
 }
 
 impl SalesforceCredentials {
     /// The credentials of a login with its tokens
     pub fn new(params: &SalesforceConnectionParams, tokens: SalesforceTokens) -> Self {
-        let state = CredentialsState { tokens, params: params.clone(), refresh: None };
-        Self { state: Rc::new(RefCell::new(state)) }
+        let state = CredentialsState { tokens, params: params.clone() };
+        Self { state: Rc::new(RefCell::new(state)), refresh: SharedTask::default() }
     }
 
     /// The tokens as they are now
@@ -97,51 +87,34 @@ impl SalesforceCredentials {
             .is_some_and(|expires_at| expires_at as f64 - now <= TOKEN_REFRESH_MARGIN_MS)
     }
 
-    /// Check the tokens at a time: a token about to expire with a refresh token is refreshed once for every caller
-    fn check(&self, now: f64) -> TokenCheck {
-        if !self.expires_soon(now) {
-            return TokenCheck::Fresh;
-        }
-        let mut state = self.state.borrow_mut();
-        let (sender, refreshed) = oneshot();
-        if let Some(waiters) = state.refresh.as_mut() {
-            waiters.push(sender);
-            return TokenCheck::Pending(refreshed);
-        }
-        if state.tokens.core.refresh_token.as_deref().is_none_or(str::is_empty) {
-            return TokenCheck::Fresh;
-        }
-        state.refresh = Some(vec![sender]);
-        TokenCheck::Started { core: state.tokens.core.clone(), refreshed }
-    }
-
-    /// Make sure that the tokens are fresh before a caller uses them. The refresh runs in a task of its own that runs to
-    /// its end, so a caller that stops waiting never drops a refresh that others wait for. Fails with the message of a
-    /// failed refresh, the old tokens stay.
+    /// Make sure that the tokens are fresh before a caller uses them. A token about to expire with a refresh token is
+    /// refreshed once for every caller. The refresh runs in a task of its own that runs to its end, so a caller that
+    /// stops waiting never drops a refresh that others wait for. Fails with the message of a failed refresh, the old
+    /// tokens stay.
     pub async fn fresh<H: HttpHost>(&self, host: &Rc<H>) -> RefreshOutcome {
-        let refreshed = match self.check(host.now()) {
-            TokenCheck::Fresh => return Ok(()),
-            TokenCheck::Pending(refreshed) => refreshed,
-            TokenCheck::Started { core, refreshed } => {
-                let credentials = self.clone();
-                let task_host = host.clone();
-                host.spawn(Box::pin(async move {
-                    let outcome =
-                        timeout(&*task_host, TOKEN_REFRESH_TIMEOUT_MS, credentials.refresh(&task_host, core)).await;
-                    let outcome =
-                        outcome.unwrap_or_else(|| Err("The refresh of the Salesforce tokens timed out".to_string()));
-                    credentials.finish(outcome);
-                }));
-                refreshed
-            }
+        if !self.expires_soon(host.now()) {
+            return Ok(());
+        }
+        if let Some(running) = self.refresh.running() {
+            return running.await;
+        }
+        let core = self.tokens().core;
+        if core.refresh_token.as_deref().is_none_or(str::is_empty) {
+            return Ok(());
+        }
+        let (credentials, task_host) = (self.clone(), host.clone());
+        let task = async move {
+            let tokens = timeout(&*task_host, TOKEN_REFRESH_TIMEOUT_MS, credentials.refresh_tokens(&task_host, core))
+                .await
+                .unwrap_or_else(|| Err("The refresh of the Salesforce tokens timed out".to_string()))?;
+            credentials.state.borrow_mut().tokens = tokens;
+            Ok(())
         };
-        refreshed
-            .await
-            .unwrap_or_else(|| Err("The refresh of the Salesforce tokens ended without an outcome".to_string()))
+        self.refresh.start(&**host, task).await
     }
 
     /// Refresh the core token and exchange it for a new Data Cloud token
-    async fn refresh<H: HttpHost>(
+    async fn refresh_tokens<H: HttpHost>(
         &self,
         host: &Rc<H>,
         core: SalesforceCoreAccessToken,
@@ -166,18 +139,6 @@ impl SalesforceCredentials {
         let data_cloud =
             read_data_cloud_access_token_response(&request, &response, host.now()).map_err(|error| error.message)?;
         Ok(SalesforceTokens { core: refreshed, data_cloud })
-    }
-
-    /// Keep the tokens of a refresh and tell everyone who waits for it
-    fn finish(&self, outcome: Result<SalesforceTokens, String>) {
-        let (result, waiters) = {
-            let mut state = self.state.borrow_mut();
-            let result = outcome.map(|tokens| state.tokens = tokens);
-            (result, state.refresh.take().unwrap_or_default())
-        };
-        for waiter in waiters {
-            waiter.send(result.clone());
-        }
     }
 
     /// Do two values refer to the same credentials?

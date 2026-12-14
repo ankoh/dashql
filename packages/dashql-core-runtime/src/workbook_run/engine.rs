@@ -10,6 +10,7 @@ use std::future::Future;
 use std::rc::Rc;
 
 use dashql_buffers::execution::ExecutionGraphT;
+use futures_util::future::join_all;
 
 use super::plan::{
     affected_scripts, describe_plan_errors, edges, file_of, materialization_path, nodes, planned_statements,
@@ -22,7 +23,7 @@ use super::{
 };
 use crate::executor::{QueryId, StoredFile};
 use crate::host::signal::{oneshot, Sender};
-use crate::host::{join_all, HostError, LocalFuture, LogLevel};
+use crate::host::{HostError, LocalFuture, LogLevel};
 use crate::perf_marks;
 use crate::planner::has_manual_tag;
 use crate::planner::NONE;

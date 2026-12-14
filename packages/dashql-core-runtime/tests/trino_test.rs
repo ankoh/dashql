@@ -1,10 +1,12 @@
 //! Tests of the Trino connector: the client, the channel, the Arrow conversion, the setup, the descriptor and the
 //! recorded responses of a Trino server.
 //!
-//! The TypeScript tests mock the API client and its promises. Here a harness answers the requests of a query from
-//! queues of responses and fires its timers on a fake clock.
+//! A harness runs a query as a task of a test host, answers its requests from queues of responses and advances the
+//! time of its timers.
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use arrow_array::cast::AsArray;
@@ -18,10 +20,14 @@ use serde_json::{json, Value};
 
 use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sharing;
 use dashql_core_runtime::connections::{ConnectorType, JsonObject, TrinoSessionDefaults};
+use dashql_core_runtime::host::signal::Notify;
+use dashql_core_runtime::host::Host;
 use dashql_core_runtime::http::base64::{base64_decode, base64_encode};
 use dashql_core_runtime::http::url::{form_encode, set_query_param};
+use dashql_core_runtime::http::CancellationToken;
 use dashql_core_runtime::js;
 use dashql_core_runtime::query::progress::EngineProgressPayload;
+use dashql_core_runtime::query::QueryControls;
 use dashql_core_runtime::trino::arrow::{
     parse_trino_timestamp_ms, parse_trino_type, rows_to_record_batch, TimeZoneOffsets,
 };
@@ -31,10 +37,12 @@ use dashql_core_runtime::trino::protocol::{
 };
 use dashql_core_runtime::trino::stream::{QUERY_INFO_FINAL_TIMEOUT_MS, QUERY_INFO_RETRY_MS};
 use dashql_core_runtime::trino::{
-    read_cancel_response, FetchOutcome, HttpMethod, HttpRequest, HttpResponse, RequestId, StreamOutput, TimerId,
-    TokenRefresh, TrinoAccessToken, TrinoAuthParams, TrinoAuthType, TrinoChannel, TrinoColumn, TrinoErrorKind,
-    TrinoQuery, TrinoQueryOptions, TrinoRequest, TrinoRetryPolicy, TARGET_RESULT_SIZE,
+    read_cancel_response, FetchOutcome, HttpMethod, HttpRequest, HttpResponse, TrinoAccessToken, TrinoAuthParams,
+    TrinoAuthType, TrinoChannel, TrinoColumn, TrinoError, TrinoErrorKind, TrinoEvent, TrinoQuery, TrinoQueryOptions,
+    TrinoRequest, TrinoResult, TrinoRetryPolicy, TrinoTransport, TARGET_RESULT_SIZE,
 };
+
+use dashql_snapshots::executor::TestHost;
 
 const ENDPOINT: &str = "https://trino.example.com";
 const NEXT_URI: &str = "https://trino.example.com/v1/statement/executing/q1/y1/1";
@@ -259,14 +267,11 @@ fn sends_the_oauth_token_and_refreshes_it_before_it_expires() {
 
     // Long before the expiry nothing happens, within the margin before it the token is refreshed once
     let margin = 1_000_000 - ACCESS_TOKEN_REFRESH_MARGIN_MS;
-    assert_eq!(channel.begin_token_refresh(margin - 1), TokenRefresh::NotNeeded);
-    let TokenRefresh::Started(refresh) = channel.begin_token_refresh(margin) else {
-        panic!("expected a refresh");
-    };
+    assert_eq!(channel.token_refresh_request(margin - 1), None);
+    let refresh = channel.token_refresh_request(margin).expect("a refresh");
     assert_eq!((refresh.url.as_str(), refresh.method.clone()), ("https://idp/token", HttpMethod::Post));
     assert_eq!(refresh.header("Content-Type"), Some("application/x-www-form-urlencoded"));
     assert_eq!(refresh.body.as_deref(), Some("grant_type=refresh_token&client_id=dashql&refresh_token=refresh-1"));
-    assert_eq!(channel.begin_token_refresh(margin), TokenRefresh::Pending);
 
     // The new token keeps the refresh token since the server sent none
     let refreshed = json_response(json!({ "access_token": "token-2", "expires_in": 3600 }));
@@ -280,7 +285,7 @@ fn sends_the_oauth_token_and_refreshes_it_before_it_expires() {
     assert_eq!(request.header("Authorization"), Some("Bearer token-2"));
 
     // A token without expiry is never refreshed
-    assert_eq!(oauth_channel(None).begin_token_refresh(i64::MAX), TokenRefresh::NotNeeded);
+    assert_eq!(oauth_channel(None).token_refresh_request(i64::MAX), None);
 }
 
 #[test]
@@ -664,125 +669,126 @@ fn translates_every_trino_type() {
 // ---------------------------------------------------------------------------------------------------------------------
 // The query
 
-/// A query whose requests are answered from queues, with a fake clock for its timers
-struct Harness {
-    /// The query
-    query: TrinoQuery,
-    /// The time
-    now: i64,
+/// Answers the requests of a query from queues
+#[derive(Default)]
+struct Answers {
+    host: TestHost,
     /// The answers of the statement and the pages, in order. A page request waits while there is none.
-    pages: VecDeque<FetchOutcome>,
+    pages: RefCell<VecDeque<TrinoResult<FetchOutcome>>>,
     /// The answers of QueryInfo requests, in order, the last one repeats
-    infos: VecDeque<FetchOutcome>,
-    /// The requests that wait for an answer
-    pending: VecDeque<(RequestId, TrinoRequest)>,
-    /// The running timers with the time they fire at
-    timers: Vec<(TimerId, i64)>,
+    infos: RefCell<VecDeque<FetchOutcome>>,
+    /// An answer was added
+    answered: Notify,
     /// All requests in the order they were sent
-    requests: Vec<TrinoRequest>,
-    /// Everything else the query reported
-    outputs: Vec<StreamOutput>,
+    requests: RefCell<Vec<TrinoRequest>>,
+}
+
+impl TrinoTransport for Answers {
+    async fn send(&self, request: &TrinoRequest) -> TrinoResult<FetchOutcome> {
+        self.requests.borrow_mut().push(request.clone());
+        // An answer takes a turn of the host, like one of the network
+        self.host.sleep(0.0).await;
+        if matches!(request, TrinoRequest::FetchQueryInfo { .. }) {
+            self.answered.until(|| !self.infos.borrow().is_empty()).await;
+            let mut infos = self.infos.borrow_mut();
+            let next = if infos.len() > 1 { infos.pop_front() } else { infos.front().cloned() };
+            return Ok(next.unwrap());
+        }
+        self.answered.until(|| !self.pages.borrow().is_empty()).await;
+        let page = self.pages.borrow_mut().pop_front();
+        page.unwrap()
+    }
+}
+
+/// A query that runs on a host whose time the test advances
+struct Harness {
+    answers: &'static Answers,
+    controls: &'static QueryControls,
+    query: &'static TrinoQuery<'static, TestHost, Answers>,
+    /// Cancels the query
+    token: CancellationToken,
+    /// Everything that the query reported
+    events: Rc<RefCell<Vec<TrinoEvent>>>,
+    /// The number of requests that were sent before each event
+    sent_before: Rc<RefCell<Vec<usize>>>,
+    /// How the query ended, none if it was cancelled
+    end: Rc<RefCell<Option<Option<TrinoResult<()>>>>>,
 }
 
 impl Harness {
-    /// A query of a statement
+    /// A query of a statement, it starts once the time advances
     fn new(options: TrinoQueryOptions) -> Self {
-        let (query, out) = TrinoQuery::start("select 1", options, 0);
-        let mut harness = Self {
+        // The task of the query borrows what the test looks at
+        let answers: &'static Answers = Box::leak(Box::default());
+        let controls: &'static QueryControls = Box::leak(Box::default());
+        let query: &'static _ = Box::leak(Box::new(TrinoQuery::new(&answers.host, answers, controls, options)));
+        let harness = Self {
+            answers,
+            controls,
             query,
-            now: 0,
-            pages: VecDeque::new(),
-            infos: VecDeque::new(),
-            pending: VecDeque::new(),
-            timers: Vec::new(),
-            requests: Vec::new(),
-            outputs: Vec::new(),
+            token: CancellationToken::new(),
+            events: Rc::default(),
+            sent_before: Rc::default(),
+            end: Rc::default(),
         };
-        harness.absorb(out);
+        let sent_before = harness.sent_before.clone();
+        let (token, events, end) = (harness.token.clone(), harness.events.clone(), harness.end.clone());
+        answers.host.spawn(Box::pin(async move {
+            let report = |event| {
+                events.borrow_mut().push(event);
+                sent_before.borrow_mut().push(answers.requests.borrow().len());
+                Ok::<(), TrinoError>(())
+            };
+            let ended = token.run(query.run("select 1", report)).await;
+            *end.borrow_mut() = Some(ended);
+        }));
         harness
     }
 
     /// A query whose statement and pages are answered with results
     fn with_pages(pages: Vec<Value>) -> Self {
-        let mut harness = Self::new(TrinoQueryOptions::default());
-        harness.pages.extend(pages.into_iter().map(json_response));
+        let harness = Self::new(TrinoQueryOptions::default());
+        harness.add_pages(pages.into_iter().map(json_response));
         harness
     }
 
-    /// Take what the query reported
-    fn absorb(&mut self, out: Vec<StreamOutput>) {
-        for output in out {
-            match output {
-                StreamOutput::Send { id, request } => {
-                    self.requests.push(request.clone());
-                    self.pending.push_back((id, request));
-                }
-                StreamOutput::StartTimer { id, delay_ms } => self.timers.push((id, self.now + delay_ms as i64)),
-                StreamOutput::ClearTimer { id } => self.timers.retain(|(timer, _)| *timer != id),
-                other => self.outputs.push(other),
-            }
-        }
+    /// Answer the next pages
+    fn add_pages(&self, pages: impl IntoIterator<Item = FetchOutcome>) {
+        self.answers.pages.borrow_mut().extend(pages.into_iter().map(Ok));
+        self.answers.answered.notify();
     }
 
-    /// Answer a request that can be answered, false if there is none
-    fn answer_one(&mut self) -> bool {
-        let position = self.pending.iter().position(|(_, request)| match request {
-            TrinoRequest::SubmitStatement { .. } | TrinoRequest::FetchResults { .. } => !self.pages.is_empty(),
-            _ => !self.infos.is_empty(),
-        });
-        let Some((id, request)) = position.and_then(|position| self.pending.remove(position)) else {
-            return false;
-        };
-        let outcome = match request {
-            TrinoRequest::SubmitStatement { .. } | TrinoRequest::FetchResults { .. } => self.pages.pop_front(),
-            _ if self.infos.len() > 1 => self.infos.pop_front(),
-            _ => self.infos.front().cloned(),
-        };
-        let Some(outcome) = outcome else {
-            return false;
-        };
-        let out = self.query.on_response(id, &outcome, self.now);
-        self.absorb(out);
-        true
+    /// Answer the next QueryInfo requests
+    fn add_infos(&self, infos: impl IntoIterator<Item = Value>) {
+        self.answers.infos.borrow_mut().extend(infos.into_iter().map(json_response));
+        self.answers.answered.notify();
     }
 
-    /// Answer requests until none can be answered
-    fn run(&mut self) {
-        while self.answer_one() {}
+    /// Answer requests until none can be answered, no time passes
+    fn run(&self) {
+        self.advance(0);
     }
 
-    /// Advance the clock, the due timers fire in order and the requests are answered after each
-    fn advance(&mut self, ms: i64) {
-        let until = self.now + ms;
-        self.run();
-        loop {
-            self.timers.sort_by_key(|(id, at)| (*at, *id));
-            let Some(&(id, at)) = self.timers.first().filter(|(_, at)| *at <= until) else {
-                break;
-            };
-            self.timers.remove(0);
-            self.now = at;
-            let out = self.query.on_timer(id, self.now);
-            self.absorb(out);
-            self.run();
-        }
-        self.now = until;
+    fn advance(&self, ms: u64) {
+        self.answers.host.advance(ms);
     }
 
     /// The batches that the query reported
-    fn batches(&self) -> Vec<&RecordBatch> {
-        self.outputs
+    fn batches(&self) -> Vec<RecordBatch> {
+        let events = self.events.borrow();
+        events
             .iter()
-            .filter_map(|output| if let StreamOutput::Batch(batch) = output { Some(batch) } else { None })
+            .filter_map(|e| if let TrinoEvent::Batch(batch) = e { Some(batch.clone()) } else { None })
             .collect()
     }
 
     /// The kinds of the engine progress that the query reported
     fn progress_kinds(&self) -> Vec<&'static str> {
-        self.outputs
+        self.events
+            .borrow()
             .iter()
-            .filter_map(|output| match output {
-                StreamOutput::Progress(progress) => Some(match &progress.engine_progress {
+            .filter_map(|event| match event {
+                TrinoEvent::Progress(progress) => Some(match &progress.engine_progress {
                     Some(EngineProgressPayload::TrinoStatementStats { .. }) => "trino_statement_stats",
                     Some(EngineProgressPayload::TrinoQueryInfo { .. }) => "trino_query_info",
                     Some(EngineProgressPayload::TrinoQueryInfoStats { .. }) => "trino_query_info_stats",
@@ -795,23 +801,31 @@ impl Harness {
 
     /// The QueryInfo requests
     fn query_info_requests(&self) -> usize {
-        self.requests.iter().filter(|request| matches!(request, TrinoRequest::FetchQueryInfo { .. })).count()
+        let requests = self.answers.requests.borrow();
+        requests.iter().filter(|request| matches!(request, TrinoRequest::FetchQueryInfo { .. })).count()
     }
 
     /// The next URIs that were fetched
-    fn fetched_uris(&self) -> Vec<&str> {
-        self.requests
+    fn fetched_uris(&self) -> Vec<String> {
+        self.answers
+            .requests
+            .borrow()
             .iter()
             .filter_map(|request| match request {
-                TrinoRequest::FetchResults { next_uri } => Some(next_uri.as_str()),
+                TrinoRequest::FetchResults { next_uri } => Some(next_uri.clone()),
                 _ => None,
             })
             .collect()
     }
 
-    /// How the query ended
-    fn end(&self) -> Option<&StreamOutput> {
-        self.outputs.iter().rev().find(|output| matches!(output, StreamOutput::Finished | StreamOutput::Failed(_)))
+    /// How the query ended, none while it runs or if it was cancelled
+    fn end(&self) -> Option<TrinoResult<()>> {
+        self.end.borrow().clone().flatten()
+    }
+
+    /// The error that the query failed with
+    fn failure(&self) -> TrinoError {
+        self.end().expect("the query runs").expect_err("expected a failure")
     }
 }
 
@@ -846,17 +860,18 @@ fn stages(states: &[&str]) -> Value {
 
 #[test]
 fn publishes_the_progress_of_the_statement_and_of_every_poll_with_the_raw_statistics() {
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "stats": { "state": "QUEUED", "queued": true }, "nextUri": next(1) })),
         page(json!({ "stats": state("RUNNING"), "nextUri": next(2) })),
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
     harness.run();
     let progress: Vec<(Option<String>, Option<bool>)> = harness
-        .outputs
+        .events
+        .borrow()
         .iter()
-        .filter_map(|output| match output {
-            StreamOutput::Progress(progress) => Some((progress.phase.clone(), progress.is_queued)),
+        .filter_map(|event| match event {
+            TrinoEvent::Progress(progress) => Some((progress.phase.clone(), progress.is_queued)),
             _ => None,
         })
         .collect();
@@ -865,141 +880,158 @@ fn publishes_the_progress_of_the_statement_and_of_every_poll_with_the_raw_statis
         [(Some("QUEUED".into()), Some(true)), (Some("RUNNING".into()), None), (Some("FINISHED".into()), None)]
     );
     assert_eq!(harness.progress_kinds(), ["trino_statement_stats"; 3]);
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    assert_eq!(harness.end(), Some(Ok(())));
 }
 
 #[test]
 fn requests_the_plans_of_the_stages_once_the_stages_exist() {
     let running = json!({ "state": "RUNNING", "rootStage": { "stageId": "0" } });
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "stats": state("QUEUED"), "nextUri": next(1) })),
         page(json!({ "stats": running, "nextUri": next(2) })),
         page(json!({ "stats": running, "nextUri": next(3) })),
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
-    harness.infos.push_back(json_response(
+    harness.add_infos([
         json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true, "stages": { "stages": [] } }),
-    ));
-    let out = harness.query.set_profile_detail(true, 0);
-    harness.absorb(out);
+    ]);
+    harness.controls.watch_profile(1);
     harness.run();
     // The plans once, and the final QueryInfo of the finished query before the stream ends
     let kinds = harness.progress_kinds();
     assert!(kinds.contains(&"trino_query_info"));
     assert_eq!(kinds.last(), Some(&"trino_query_info_stats"));
     assert_eq!(harness.query_info_requests(), 2);
-    assert!(harness.requests.iter().all(|request| match request {
+    assert!(harness.answers.requests.borrow().iter().all(|request| match request {
         TrinoRequest::FetchQueryInfo { query_id } => query_id == "query-id",
         _ => true,
     }));
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    assert_eq!(harness.end(), Some(Ok(())));
 }
 
 #[test]
 fn fetches_the_query_info_again_when_the_tasks_of_more_stages_are_done() {
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "stats": stages(&["RUNNING", "RUNNING", "RUNNING"]), "nextUri": next(1) })),
         page(json!({ "stats": stages(&["RUNNING", "RUNNING", "PENDING"]), "nextUri": next(2) })),
         page(json!({ "stats": stages(&["RUNNING", "RUNNING", "PENDING"]), "nextUri": next(3) })),
         page(json!({ "stats": stages(&["RUNNING", "PENDING", "PENDING"]), "nextUri": next(4) })),
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
-    harness.infos.push_back(json_response(
+    harness.add_infos([
         json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true, "stages": { "stages": [] } }),
-    ));
-    let out = harness.query.set_profile_detail(true, 0);
-    harness.absorb(out);
+    ]);
+    harness.controls.watch_profile(1);
     harness.run();
-    // The plans, one QueryInfo per stage whose tasks are done, the final one
+    // The plans, one QueryInfo per stage whose tasks are done, the final one. The last page drops the request of the
+    // QueryInfo that still runs, the one of the finished query covers it.
     let kinds = harness.progress_kinds();
     let stats = kinds.iter().filter(|kind| **kind == "trino_query_info_stats").count();
     assert_eq!(kinds.iter().filter(|kind| **kind == "trino_query_info").count(), 1);
     assert!(stats >= 2);
-    assert_eq!(harness.query_info_requests(), 1 + stats);
+    assert_eq!(harness.query_info_requests(), 1 + stats + 1);
 }
 
 #[test]
 fn fetches_the_query_info_again_while_a_stage_whose_tasks_are_done_has_no_operator_summaries() {
     let running = json!({ "state": "RUNNING", "rootStage": { "stageId": "0", "state": "PENDING" } });
-    let mut harness = Harness::new(TrinoQueryOptions::default());
-    let out = harness.query.set_profile_detail(true, 0);
-    harness.absorb(out);
-    harness.pages.push_back(json_response(page(json!({ "stats": running, "nextUri": next(1) }))));
+    let harness = Harness::new(TrinoQueryOptions::default());
+    harness.controls.watch_profile(1);
+    harness.add_pages([json_response(page(json!({ "stats": running, "nextUri": next(1) })))]);
     let stage = |summaries: Value| json!({ "stageId": "query-id.0", "state": "PENDING", "stageStats": { "operatorSummaries": summaries } });
-    harness.infos.extend([
-        json_response(json!({ "queryId": "query-id", "state": "RUNNING", "stages": { "stages": [stage(json!([]))] } })),
-        json_response(json!({ "queryId": "query-id", "state": "RUNNING", "stages": { "stages": [stage(json!([{ "operatorId": 0 }]))] } })),
-        json_response(json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true, "stages": { "stages": [] } })),
+    harness.add_infos([
+        json!({ "queryId": "query-id", "state": "RUNNING", "stages": { "stages": [stage(json!([]))] } }),
+        json!({ "queryId": "query-id", "state": "RUNNING", "stages": { "stages": [stage(json!([{ "operatorId": 0 }]))] } }),
+        json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true, "stages": { "stages": [] } }),
     ]);
     harness.run();
     assert_eq!(harness.query_info_requests(), 1);
     // The plans lack the summaries of the pending stage, one retry brings them, then no more retries
-    harness.advance(QUERY_INFO_RETRY_MS as i64);
+    harness.advance(QUERY_INFO_RETRY_MS);
     assert_eq!(harness.query_info_requests(), 2);
-    harness.advance(5 * QUERY_INFO_RETRY_MS as i64);
+    harness.advance(5 * QUERY_INFO_RETRY_MS);
     assert_eq!(harness.query_info_requests(), 2);
-    harness.pages.push_back(json_response(page(
+    harness.add_pages([json_response(page(
         json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") }),
-    )));
+    ))]);
     harness.run();
     assert_eq!(harness.query_info_requests(), 3);
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
-    assert!(harness.timers.is_empty());
+    assert_eq!(harness.end(), Some(Ok(())));
+    assert_eq!(harness.answers.host.timers(), 0);
 }
 
 #[test]
 fn fetches_the_query_info_of_a_finished_query_until_it_is_final() {
     let running = json!({ "state": "RUNNING", "rootStage": { "stageId": "0" } });
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![page(json!({ "stats": running, "nextUri": next(1) }))]);
+    harness.add_infos([
+        json!({ "queryId": "query-id", "state": "RUNNING" }),
+        json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": false }),
+        json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true }),
+    ]);
+    harness.controls.watch_profile(1);
+    harness.run();
+    assert_eq!(harness.progress_kinds(), ["trino_statement_stats", "trino_query_info"]);
+    harness.add_pages([json_response(page(
+        json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") }),
+    ))]);
+    harness.advance(QUERY_INFO_RETRY_MS);
+    // The plans, a QueryInfo that is not final yet, the final one
+    assert_eq!(harness.query_info_requests(), 3);
+    assert_eq!(harness.end(), Some(Ok(())));
+}
+
+#[test]
+fn asks_for_the_plans_again_when_the_last_page_arrives_before_them() {
+    let running = json!({ "state": "RUNNING", "rootStage": { "stageId": "0" } });
+    let harness = Harness::with_pages(vec![
         page(json!({ "stats": running, "nextUri": next(1) })),
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
-    harness.infos.extend([
-        json_response(json!({ "queryId": "query-id", "state": "RUNNING" })),
-        json_response(json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": false })),
-        json_response(json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true })),
-    ]);
-    let out = harness.query.set_profile_detail(true, 0);
-    harness.absorb(out);
-    harness.advance(QUERY_INFO_RETRY_MS as i64);
-    // The plans, a QueryInfo that is not final yet, the final one
-    assert_eq!(harness.query_info_requests(), 3);
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    harness.controls.watch_profile(1);
+    harness.run();
+    assert_eq!(harness.query_info_requests(), 2);
+    // The first QueryInfo that arrives brings the plans
+    harness.add_infos([json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true })]);
+    harness.run();
+    assert_eq!(harness.progress_kinds().last(), Some(&"trino_query_info"));
+    assert_eq!(harness.end(), Some(Ok(())));
 }
 
 #[test]
 fn stops_waiting_for_the_final_query_info_after_a_deadline() {
     let running = json!({ "state": "RUNNING", "rootStage": { "stageId": "0" } });
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "stats": running, "nextUri": next(1) })),
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
-    harness.infos.push_back(json_response(json!({ "queryId": "query-id", "state": "FINISHING" })));
-    let out = harness.query.set_profile_detail(true, 0);
-    harness.absorb(out);
+    harness.add_infos([json!({ "queryId": "query-id", "state": "FINISHING" })]);
+    harness.controls.watch_profile(1);
     // The query ends once the final fetch gave up, before the deadline at the latest
-    let half = QUERY_INFO_FINAL_TIMEOUT_MS as i64 / 2;
+    let half = QUERY_INFO_FINAL_TIMEOUT_MS / 2;
     harness.advance(half);
     assert_eq!(harness.end(), None);
-    harness.advance(QUERY_INFO_FINAL_TIMEOUT_MS as i64 - half);
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    harness.advance(QUERY_INFO_FINAL_TIMEOUT_MS - half);
+    assert_eq!(harness.end(), Some(Ok(())));
     // The QueryInfo is fetched again and again until the deadline is near
     assert!(harness.query_info_requests() > 2, "{}", harness.query_info_requests());
-    assert!(harness.timers.is_empty());
+    assert_eq!(harness.answers.host.timers(), 0);
 }
 
 #[test]
 fn fetches_no_plans_while_nobody_shows_the_profile() {
     let running = json!({ "state": "RUNNING", "rootStage": { "stageId": "0" } });
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "stats": running, "nextUri": next(1) })),
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
-    harness.infos.push_back(json_response(json!({})));
+    harness.add_infos([json!({})]);
     harness.run();
     assert_eq!(harness.query_info_requests(), 0);
     // Showing the profile after the stream ended fetches nothing either
-    assert!(harness.query.set_profile_detail(true, 0).is_empty());
+    harness.controls.watch_profile(1);
+    harness.advance(10_000);
+    assert_eq!(harness.query_info_requests(), 0);
 }
 
 #[test]
@@ -1009,18 +1041,15 @@ fn fetches_no_more_query_info_when_the_query_fails() {
         retry_policy: TrinoRetryPolicy { attempts: 1, ..Default::default() },
         ..Default::default()
     };
-    let mut harness = Harness::new(options);
-    harness.pages.extend([
+    let harness = Harness::new(options);
+    harness.add_pages([
         json_response(page(json!({ "stats": running, "nextUri": next(1) }))),
         FetchOutcome::NetworkError("connection lost".into()),
     ]);
-    harness.infos.push_back(json_response(json!({ "stages": { "stages": [{ "state": "PENDING" }] } })));
-    let out = harness.query.set_profile_detail(true, 0);
-    harness.absorb(out);
+    harness.add_infos([json!({ "stages": { "stages": [{ "state": "PENDING" }] } })]);
+    harness.controls.watch_profile(1);
     harness.advance(10_000);
-    let Some(StreamOutput::Failed(error)) = harness.end() else {
-        panic!("expected a failure");
-    };
+    let error = harness.failure();
     assert_eq!((error.kind.clone(), error.message.as_str()), (TrinoErrorKind::Network, "connection lost"));
     // The plans only, nothing after the failure
     assert_eq!(harness.query_info_requests(), 1);
@@ -1028,20 +1057,21 @@ fn fetches_no_more_query_info_when_the_query_fails() {
 
 #[test]
 fn reports_the_schema_of_an_already_finished_zero_row_response() {
-    let mut harness = Harness::with_pages(vec![page(
+    let harness = Harness::with_pages(vec![page(
         json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") }),
     )]);
     harness.run();
-    let names: Vec<&str> = harness.query.schema().unwrap().fields().iter().map(|field| field.name().as_str()).collect();
+    let schema = harness.query.schema().unwrap();
+    let names: Vec<&str> = schema.fields().iter().map(|field| field.name().as_str()).collect();
     assert_eq!(names, ["customer_id"]);
-    assert!(matches!(harness.outputs.first(), Some(StreamOutput::Schema(_))));
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    assert!(matches!(harness.events.borrow().as_slice(), [TrinoEvent::Started, TrinoEvent::Schema(_), ..]));
+    assert_eq!(harness.end(), Some(Ok(())));
 }
 
 #[test]
 fn follows_the_next_uris_until_the_query_finished_and_translates_the_data() {
     let columns: Value = serde_json::from_str(COLUMNS).unwrap();
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "nextUri": next(1), "stats": state("QUEUED") })),
         page(json!({ "nextUri": next(2), "columns": columns, "stats": state("RUNNING") })),
         page(json!({ "nextUri": next(3), "columns": columns, "data": [[1], [2]], "stats": state("RUNNING") })),
@@ -1049,7 +1079,7 @@ fn follows_the_next_uris_until_the_query_finished_and_translates_the_data() {
     ]);
     harness.run();
     assert_eq!(harness.fetched_uris(), [next(1), next(2), next(3)]);
-    let rows: Vec<Vec<Option<i64>>> = harness.batches().iter().map(|batch| primitive::<Int64Type>(batch)).collect();
+    let rows: Vec<Vec<Option<i64>>> = harness.batches().iter().map(primitive::<Int64Type>).collect();
     assert_eq!(rows, [vec![Some(1), Some(2)], vec![Some(3)]]);
     // The statement counts as a request
     let metrics = harness.query.metrics();
@@ -1067,7 +1097,7 @@ fn follows_the_next_uris_until_the_query_finished_and_translates_the_data() {
 #[test]
 fn follows_the_next_uris_through_any_query_state() {
     let columns: Value = serde_json::from_str(COLUMNS).unwrap();
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "nextUri": next(1), "stats": state("QUEUED") })),
         page(json!({ "nextUri": next(2), "stats": state("PLANNING") })),
         page(json!({ "nextUri": next(3), "columns": columns, "data": [[1]], "stats": state("FINISHED") })),
@@ -1075,46 +1105,33 @@ fn follows_the_next_uris_through_any_query_state() {
     ]);
     harness.run();
     assert_eq!(harness.fetched_uris(), [next(1), next(2), next(3)]);
-    let rows: Vec<Vec<Option<i64>>> = harness.batches().iter().map(|batch| primitive::<Int64Type>(batch)).collect();
+    let rows: Vec<Vec<Option<i64>>> = harness.batches().iter().map(primitive::<Int64Type>).collect();
     assert_eq!(rows, [vec![Some(1)], vec![Some(2)]]);
 }
 
 #[test]
 fn requests_the_next_page_before_producing_the_current_one() {
     let columns: Value = serde_json::from_str(COLUMNS).unwrap();
-    let (mut query, out) = TrinoQuery::start("select 1", TrinoQueryOptions::default(), 0);
-    let Some(StreamOutput::Send { id, .. }) = out.first() else {
-        panic!("expected the statement");
-    };
-    let out = query.on_response(*id, &json_response(page(json!({ "nextUri": next(1), "stats": state("RUNNING") }))), 0);
-    let Some(StreamOutput::Send { id, .. }) = out.iter().find(|output| matches!(output, StreamOutput::Send { .. }))
-    else {
-        panic!("expected the first page");
-    };
-    let out = query.on_response(
-        *id,
-        &json_response(page(
-            json!({ "nextUri": next(2), "columns": columns, "data": [[1]], "stats": state("RUNNING") }),
-        )),
-        0,
-    );
-    let send = out.iter().position(|output| matches!(output, StreamOutput::Send { .. }));
-    let batch = out.iter().position(|output| matches!(output, StreamOutput::Batch(_)));
-    assert!(send.is_some() && batch.is_some() && send < batch);
+    let harness = Harness::with_pages(vec![
+        page(json!({ "nextUri": next(1), "stats": state("RUNNING") })),
+        page(json!({ "nextUri": next(2), "columns": columns, "data": [[1]], "stats": state("RUNNING") })),
+    ]);
+    harness.run();
+    let batch = harness.events.borrow().iter().position(|event| matches!(event, TrinoEvent::Batch(_))).unwrap();
+    // The statement, the page of the batch and the page after it
+    assert_eq!(harness.sent_before.borrow()[batch], 3);
 }
 
 #[test]
 fn fails_on_query_errors() {
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "nextUri": next(1), "stats": state("QUEUED") })),
         page(
             json!({ "error": { "errorCode": 1, "errorName": "SYNTAX_ERROR", "errorType": "USER_ERROR", "message": "line 1" } }),
         ),
     ]);
     harness.run();
-    let Some(StreamOutput::Failed(error)) = harness.end() else {
-        panic!("expected a failure");
-    };
+    let error = harness.failure();
     assert_eq!(
         (error.message.as_str(), error.kind.clone()),
         ("Query returned an error", TrinoErrorKind::Query { code: 1 })
@@ -1127,49 +1144,45 @@ fn fails_on_query_errors() {
 
 #[test]
 fn fails_on_data_without_a_schema() {
-    let mut harness = Harness::with_pages(vec![
+    let harness = Harness::with_pages(vec![
         page(json!({ "nextUri": next(1), "stats": state("RUNNING") })),
         page(json!({ "data": [[1]], "stats": state("FINISHED") })),
     ]);
     harness.run();
-    let Some(StreamOutput::Failed(error)) = harness.end() else {
-        panic!("expected a failure");
-    };
+    let error = harness.failure();
     assert_eq!(error.message, "Result schema is missing");
 }
 
 #[test]
 fn fails_on_statements_that_trino_rejects() {
-    let mut harness = Harness::new(TrinoQueryOptions::default());
-    harness.pages.push_back(FetchOutcome::Response(status_response(403, "Forbidden")));
+    let harness = Harness::new(TrinoQueryOptions::default());
+    harness.add_pages([FetchOutcome::Response(status_response(403, "Forbidden"))]);
     harness.run();
-    let Some(StreamOutput::Failed(error)) = harness.end() else {
-        panic!("expected a failure");
-    };
+    let error = harness.failure();
     assert_eq!((error.message.as_str(), error.data.get("status").map(String::as_str)), ("Query failed", Some("403")));
     assert_eq!(harness.query.metrics().total_query_requests_failed, 1);
 }
 
 #[test]
 fn cancels_the_query_by_its_next_uri() {
-    let mut harness = Harness::with_pages(vec![page(json!({ "nextUri": next(1), "stats": state("RUNNING") }))]);
+    let harness = Harness::with_pages(vec![page(json!({ "nextUri": next(1), "stats": state("RUNNING") }))]);
     assert_eq!(harness.query.cancel_request(), None);
     harness.run();
     assert_eq!(harness.query.cancel_request(), Some(TrinoRequest::CancelQuery { next_uri: next(1) }));
     // A query without a next URI is done already
-    let mut finished = Harness::with_pages(vec![page(json!({ "stats": state("FINISHED") }))]);
+    let finished = Harness::with_pages(vec![page(json!({ "stats": state("FINISHED") }))]);
     finished.run();
     assert_eq!(finished.query.cancel_request(), None);
 }
 
 #[test]
-fn retries_failed_pages_after_a_delay_and_stops_when_aborted() {
+fn retries_failed_pages_after_a_delay_and_stops_when_cancelled() {
     let options = TrinoQueryOptions {
         retry_policy: TrinoRetryPolicy { attempts: 3, initial_delay_ms: 100, max_delay_ms: 1000 },
         ..Default::default()
     };
-    let mut harness = Harness::new(options);
-    harness.pages.extend([
+    let harness = Harness::new(options);
+    harness.add_pages([
         json_response(page(json!({ "nextUri": next(1), "stats": state("RUNNING") }))),
         FetchOutcome::Response(status_response(503, "Service Unavailable")),
         json_response(page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "data": [[1]], "stats": state("FINISHED") }))),
@@ -1177,52 +1190,44 @@ fn retries_failed_pages_after_a_delay_and_stops_when_aborted() {
     harness.run();
     // The page waits for the delay
     assert_eq!(harness.fetched_uris(), [next(1)]);
-    assert!(harness.outputs.iter().any(|output| matches!(output, StreamOutput::Warning { .. })));
+    assert!(harness.events.borrow().iter().any(|event| matches!(event, TrinoEvent::Warning { .. })));
     harness.advance(99);
     assert_eq!(harness.fetched_uris(), [next(1)]);
     harness.advance(1);
     assert_eq!(harness.fetched_uris(), [next(1), next(1)]);
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    assert_eq!(harness.end(), Some(Ok(())));
     assert_eq!(harness.query.metrics().total_query_requests_started, 2);
     assert_eq!(harness.query.metrics().total_query_requests_succeeded, 2);
 
-    // An aborted query clears its timer and ignores what comes later
-    let mut aborted = Harness::new(options_with_attempts(3));
-    aborted.pages.extend([
+    // A cancelled query clears its timer and ignores what comes later
+    let cancelled = Harness::new(TrinoQueryOptions {
+        retry_policy: TrinoRetryPolicy { attempts: 3, initial_delay_ms: 10, max_delay_ms: 10 },
+        ..Default::default()
+    });
+    cancelled.add_pages([
         json_response(page(json!({ "nextUri": next(1), "stats": state("RUNNING") }))),
         FetchOutcome::Response(status_response(503, "")),
     ]);
-    aborted.run();
-    assert_eq!(aborted.timers.len(), 1);
-    let (timer, _) = aborted.timers[0];
-    let out = aborted.query.abort();
-    aborted.absorb(out);
-    assert!(aborted.timers.is_empty());
-    let Some(StreamOutput::Failed(error)) = aborted.end() else {
-        panic!("expected an abort");
-    };
-    assert_eq!(error.kind, TrinoErrorKind::Aborted);
-    assert!(aborted.query.on_timer(timer, 1000).is_empty());
-    assert!(aborted.query.abort().is_empty());
-}
-
-/// Options with a number of attempts and no delays
-fn options_with_attempts(attempts: u32) -> TrinoQueryOptions {
-    TrinoQueryOptions {
-        retry_policy: TrinoRetryPolicy { attempts, initial_delay_ms: 10, max_delay_ms: 10 },
-        ..Default::default()
-    }
+    cancelled.run();
+    assert_eq!(cancelled.answers.host.timers(), 1);
+    cancelled.token.cancel();
+    cancelled.run();
+    assert_eq!(*cancelled.end.borrow(), Some(None));
+    assert_eq!(cancelled.answers.host.timers(), 0);
+    cancelled.advance(1000);
+    assert_eq!(cancelled.fetched_uris(), [next(1)]);
 }
 
 #[test]
 fn fails_a_page_whose_request_could_not_be_sent() {
-    let mut harness = Harness::with_pages(vec![page(json!({ "nextUri": "next-1", "stats": state("RUNNING") }))]);
-    harness.run();
-    let (id, request) = harness.pending.pop_front().unwrap();
+    let harness = Harness::with_pages(vec![page(json!({ "nextUri": "next-1", "stats": state("RUNNING") }))]);
+    let request = TrinoRequest::FetchResults { next_uri: "next-1".into() };
     let error = basic_channel(TrinoSessionDefaults::default()).http_request(&request).unwrap_err();
-    let out = harness.query.on_request_failed(id, error, 0);
-    harness.absorb(out);
-    assert!(matches!(harness.end(), Some(StreamOutput::Failed(error)) if error.kind == TrinoErrorKind::Protocol));
+    harness.answers.pages.borrow_mut().push_back(Err(error));
+    harness.run();
+    // It is not retried
+    assert_eq!(harness.failure().kind, TrinoErrorKind::Protocol);
+    assert_eq!(harness.fetched_uris(), ["next-1"]);
 }
 
 /// The bodies of the statement responses of a recording of `//tests/trino:trino_recorder`
@@ -1234,26 +1239,26 @@ fn recorded_pages(recording: &str) -> Vec<Value> {
 #[test]
 fn replays_recorded_queries() {
     let select_one = recorded_pages(include_str!("../../../tests/snapshots/profiles/trino/recordings/select_one.json"));
-    let mut harness = Harness::with_pages(select_one.clone());
+    let harness = Harness::with_pages(select_one.clone());
     harness.run();
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    assert_eq!(harness.end(), Some(Ok(())));
     assert_eq!(harness.fetched_uris().len(), select_one.len() - 1);
     let batches = harness.batches();
     assert_eq!(batches.len(), 1);
-    assert_eq!(primitive::<Int32Type>(batches[0]), [Some(1)]);
+    assert_eq!(primitive::<Int32Type>(&batches[0]), [Some(1)]);
     // The progress of every response
     assert_eq!(harness.progress_kinds().len(), select_one.len());
 
     let q3 = recorded_pages(include_str!("../../../tests/snapshots/profiles/trino/recordings/tpch_q3_sf1.json"));
-    let mut harness = Harness::with_pages(q3);
+    let harness = Harness::with_pages(q3);
     harness.run();
-    assert_eq!(harness.end(), Some(&StreamOutput::Finished));
+    assert_eq!(harness.end(), Some(Ok(())));
     let schema = harness.query.schema().unwrap().clone();
     let types: Vec<&DataType> = schema.fields().iter().map(|field| field.data_type()).collect();
     assert_eq!(types, [&DataType::Int64, &DataType::Float64, &DataType::Date32, &DataType::Int32]);
     let rows: usize = harness.batches().iter().map(|batch| batch.num_rows()).sum();
     assert_eq!(rows, 10);
-    let first = harness.batches()[0];
+    let first = harness.batches().remove(0);
     assert_eq!(first.column(0).as_primitive::<Int64Type>().value(0), 2_456_423);
     assert_eq!(first.column(1).as_primitive::<Float64Type>().value(0), 406_181.0111);
     assert_eq!(
@@ -1263,11 +1268,9 @@ fn replays_recorded_queries() {
     assert_eq!(harness.query.metrics().total_rows_received, 10);
 
     let failed = recorded_pages(include_str!("../../../tests/snapshots/profiles/trino/recordings/failed_cast.json"));
-    let mut harness = Harness::with_pages(failed);
+    let harness = Harness::with_pages(failed);
     harness.run();
-    let Some(StreamOutput::Failed(error)) = harness.end() else {
-        panic!("expected a failure");
-    };
+    let error = harness.failure();
     assert_eq!(error.data.get("errorName").map(String::as_str), Some("INVALID_CAST_ARGUMENT"));
     assert_eq!(error.data.get("errorMessage").map(String::as_str), Some("Cannot cast 'ALGERIA' to INT"));
 }

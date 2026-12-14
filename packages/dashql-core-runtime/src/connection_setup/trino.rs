@@ -127,11 +127,8 @@ pub async fn setup_trino<H: SetupHost>(
             ("code_verifier", &pkce.verifier),
         ],
     );
-    let outcome = match cancellation.run(host.fetch(request, &cancellation)).await {
-        None => return Err(abort()),
-        Some(Ok(response)) => FetchOutcome::Response(response),
-        Some(Err(error)) => FetchOutcome::NetworkError(error.message().to_string()),
-    };
+    let outcome =
+        cancellation.run(host.fetch(request, &cancellation)).await.map(FetchOutcome::from).ok_or_else(abort)?;
     let token =
         read_token_response(&outcome, host.now() as i64).map_err(|error| fail(error.message, error.data, None))?;
     dispatch(TrinoAction::ReceivedAccessToken);

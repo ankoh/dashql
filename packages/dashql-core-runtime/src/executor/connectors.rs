@@ -1,32 +1,33 @@
 //! The connectors of the executor: how a query of a target streams its result.
 //!
-//! Trino and the HTTP API of Hyper are state machines of the crate, the executor sends their requests with
-//! `HttpHost::fetch`, runs their timers with `Host::sleep` and feeds the outcomes back. A channel of the host streams
-//! the metrics of its batches. Every connector reports `Running` once the result streams, its progress and the parts of
-//! its result, and stops at the backend when the query is cancelled. No connector keeps a part of the result: a page of
-//! Trino is written as the next part of an Arrow IPC stream and handed to the host, a chunk of Hyper is handed on as it
-//! is.
+//! Every connector is an async function that reads the result to its end: `TrinoQuery` for Trino, `HyperResultReader`
+//! for the HTTP API of Hyper, the messages of a channel of the host with the metrics of its batches. It reports
+//! `Running` once the result streams, its progress and the parts of its result. The function runs under the token of the
+//! query: a cancellation drops it with its requests and timers, then the query is cancelled at the backend. No connector
+//! keeps a part of the result: a page of Trino is written as the next part of an Arrow IPC stream and handed to the host,
+//! a chunk of Hyper is handed on as it is.
 
-use std::collections::VecDeque;
+use std::cell::{Cell, RefCell};
+use std::future::Future;
+use std::pin::pin;
 use std::rc::Rc;
 
 use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
 
 use super::ipc::IpcStreamWriter;
-use super::wait::{next, TaskSet, Wake};
 use super::{
     ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, QueryEvent, QueryFailure, QueryTarget, LOG_TARGET,
 };
 use crate::connections::DetailedError;
-use crate::host::signal::Receiver;
 use crate::host::{timeout, HostError, LogLevel};
-use crate::http::{Body, CancellationToken, FetchOutcome, Headers, HttpHost, HttpResponse};
-use crate::hyper::{HyperHttpChannel, ResultEvent};
+use crate::http::{Body, CancellationToken, FetchOutcome, Headers, HttpRequest, HttpResponse};
+use crate::hyper::{HyperError, HyperHttpChannel, HyperResultReader, ReadError, ResultEvent};
 use crate::query::progress::QueryProgressModel;
 use crate::query::{QueryExecutionMetrics, QueryExecutionProgress};
 use crate::trino::{
-    refresh_outcome, SharedTrinoChannel, StreamOutput, TokenCheck, TrinoError, TrinoQuery, TrinoQueryOptions,
+    read_cancel_response, SharedTrinoChannel, TrinoEvent, TrinoQuery, TrinoQueryOptions, TrinoRequest, TrinoResult,
+    TrinoTransport,
 };
 use dashql_buffers::profile::ProfileLayoutConfig;
 
@@ -41,7 +42,8 @@ pub struct StreamEnd {
     pub metrics: QueryExecutionMetrics,
 }
 
-/// What a connector reports to while it streams a result
+/// What a connector reports to while it streams a result. Futures of the connector share it, no borrow of its state
+/// is held while the host is called.
 pub struct StreamContext<H: ExecutorHost> {
     host: Rc<H>,
     run: Rc<H::Run>,
@@ -50,16 +52,16 @@ pub struct StreamContext<H: ExecutorHost> {
     publish: bool,
     log_details: Vec<(String, String)>,
     /// Did the result start to stream?
-    started: bool,
+    started: Cell<bool>,
     /// The schema of a result that the module converts to Arrow
-    schema: Option<SchemaRef>,
+    schema: RefCell<Option<SchemaRef>>,
     /// The Arrow IPC stream of a converted result, once its first part was written
-    writer: Option<IpcStreamWriter>,
-    metrics: QueryExecutionMetrics,
+    writer: RefCell<Option<IpcStreamWriter>>,
+    metrics: RefCell<QueryExecutionMetrics>,
     /// The layout of the plan of the progress, none for the default one
     progress_layout: Option<ProfileLayoutConfig>,
     /// The progress model of the query, created with the first payload of the engine
-    progress_model: Option<QueryProgressModel>,
+    progress_model: RefCell<Option<QueryProgressModel>>,
 }
 
 impl<H: ExecutorHost> StreamContext<H> {
@@ -77,18 +79,23 @@ impl<H: ExecutorHost> StreamContext<H> {
             token,
             publish,
             log_details,
-            started: false,
-            schema: None,
-            writer: None,
-            metrics: QueryExecutionMetrics::default(),
+            started: Cell::new(false),
+            schema: RefCell::default(),
+            writer: RefCell::default(),
+            metrics: RefCell::default(),
             progress_layout,
-            progress_model: None,
+            progress_model: RefCell::default(),
         }
     }
 
     /// The metrics of the stream, none before it started
     pub(crate) fn metrics_if_started(&self) -> Option<QueryExecutionMetrics> {
-        self.started.then(|| self.metrics.clone())
+        self.started.get().then(|| self.metrics())
+    }
+
+    /// The metrics of the stream so far
+    fn metrics(&self) -> QueryExecutionMetrics {
+        self.metrics.borrow().clone()
     }
 
     fn report(&self, event: QueryEvent) {
@@ -108,24 +115,26 @@ impl<H: ExecutorHost> StreamContext<H> {
     }
 
     /// The result streams
-    fn running(&mut self) {
-        if self.started {
-            return;
+    fn running(&self) {
+        if !self.started.replace(true) {
+            self.log(LogLevel::Debug, "Received query results", Vec::new(), LOG_TARGET);
+            self.report(QueryEvent::Running);
         }
-        self.started = true;
-        self.log(LogLevel::Debug, "Received query results", Vec::new(), LOG_TARGET);
-        self.report(QueryEvent::Running);
     }
 
     /// The backend reported progress. Its engine payload goes into the progress model of the query, the update
     /// carries the structured progress instead. A malformed payload is logged, the update keeps the structured
     /// progress of the previous one then.
-    fn progress(&mut self, mut progress: QueryExecutionProgress) {
+    fn progress(&self, mut progress: QueryExecutionProgress) {
         if let Some(payload) = progress.engine_progress.take() {
-            let layout = self.progress_layout.as_ref();
-            let model = self.progress_model.get_or_insert_with(|| QueryProgressModel::new(payload.engine(), layout));
-            match model.apply(payload) {
-                Ok(profile) => progress.profile_progress = Some(profile.clone()),
+            let applied = {
+                let mut model = self.progress_model.borrow_mut();
+                let layout = self.progress_layout.as_ref();
+                let model = model.get_or_insert_with(|| QueryProgressModel::new(payload.engine(), layout));
+                model.apply(payload).cloned()
+            };
+            match applied {
+                Ok(profile) => progress.profile_progress = Some(profile),
                 Err(error) => {
                     let details = vec![("error".to_string(), error.to_string())];
                     self.log(LogLevel::Warn, "Failed to apply the progress of the engine", details, LOG_TARGET);
@@ -135,25 +144,24 @@ impl<H: ExecutorHost> StreamContext<H> {
         self.report(QueryEvent::Progress(Box::new(progress)));
     }
 
-    /// The schema of a result that the module converts to Arrow
-    fn schema(&mut self, schema: SchemaRef) {
-        if self.schema.is_none() {
-            self.schema = Some(schema);
-        }
-    }
-
-    /// The writer of the Arrow IPC stream of a converted result
-    fn writer(&mut self, schema: SchemaRef) -> Result<&mut IpcStreamWriter, QueryFailure> {
-        let schema = self.schema.get_or_insert(schema).clone();
-        if self.writer.is_none() {
-            self.writer = Some(IpcStreamWriter::new(&schema).map_err(write_failure)?);
-        }
-        self.writer.as_mut().ok_or_else(|| QueryFailure::new(FailureKind::Error, "the result has no stream"))
+    /// Write a part of the Arrow IPC stream of a converted result. The stream starts with the schema of the result.
+    fn write(
+        &self,
+        schema: SchemaRef,
+        write: impl FnOnce(&mut IpcStreamWriter) -> Result<Vec<u8>, String>,
+    ) -> Result<Vec<u8>, QueryFailure> {
+        let schema = self.schema.borrow_mut().get_or_insert(schema).clone();
+        let mut writer = self.writer.borrow_mut();
+        let writer = match &mut *writer {
+            Some(writer) => writer,
+            none => none.insert(IpcStreamWriter::new(&schema).map_err(write_failure)?),
+        };
+        write(writer).map_err(write_failure)
     }
 
     /// A page that the module converted to a batch arrived, the metrics count it already. The batch goes to the host
     /// as the next part of the stream.
-    fn batch(&mut self, batch: RecordBatch) -> Result<(), QueryFailure> {
+    fn batch(&self, batch: RecordBatch) -> Result<(), QueryFailure> {
         if !self.publish {
             return Ok(());
         }
@@ -162,43 +170,42 @@ impl<H: ExecutorHost> StreamContext<H> {
             ("batchRows".to_string(), batch.num_rows().to_string()),
         ];
         self.log(LogLevel::Debug, "Received result batch", details, LOG_TARGET);
-        let part = self.writer(batch.schema())?.write(&batch).map_err(write_failure)?;
+        let part = self.write(batch.schema(), |writer| writer.write(&batch))?;
         drop(batch);
         self.push(Body::Bytes(part))?;
-        self.report(QueryEvent::ReceivedBatch(self.metrics.clone()));
+        self.report(QueryEvent::ReceivedBatch(self.metrics()));
         Ok(())
     }
 
     /// A part of the Arrow IPC stream of the result arrived, the metrics count it already. It goes to the host as it
     /// is.
-    fn part(&mut self, body: Body) -> Result<(), QueryFailure> {
+    fn part(&self, body: Body) -> Result<(), QueryFailure> {
         if !self.publish {
             return Ok(());
         }
         let details = vec![("bytes".to_string(), body.len().to_string())];
         self.log(LogLevel::Debug, "Received result chunk", details, LOG_TARGET);
         self.push(body)?;
-        self.report(QueryEvent::ReceivedBatch(self.metrics.clone()));
+        self.report(QueryEvent::ReceivedBatch(self.metrics()));
         Ok(())
     }
 
     /// A batch arrived at the host, the metrics count it already
-    fn host_batch(&mut self) {
+    fn host_batch(&self) {
         if self.publish {
-            self.report(QueryEvent::ReceivedBatch(self.metrics.clone()));
+            self.report(QueryEvent::ReceivedBatch(self.metrics()));
         }
     }
 
     /// The end of the stream. A converted result ends its Arrow IPC stream, with the schema if no batch came.
-    fn end(&mut self) -> Result<StreamEnd, QueryFailure> {
-        if self.publish {
-            if let Some(schema) = self.schema.clone() {
-                let part = self.writer(schema)?.finish().map_err(write_failure)?;
-                self.push(Body::Bytes(part))?;
-            }
+    fn end(&self) -> Result<StreamEnd, QueryFailure> {
+        let schema = self.schema.borrow().clone();
+        if let Some(schema) = schema.filter(|_| self.publish) {
+            let part = self.write(schema, IpcStreamWriter::finish)?;
+            self.push(Body::Bytes(part))?;
         }
-        self.writer = None;
-        Ok(StreamEnd { metrics: self.metrics.clone() })
+        self.writer.take();
+        Ok(StreamEnd { metrics: self.metrics() })
     }
 
     /// Log a backend that failed to cancel a query, the query ends all the same
@@ -207,19 +214,32 @@ impl<H: ExecutorHost> StreamContext<H> {
         self.log(LogLevel::Warn, "Failed to cancel query at the backend", details, LOG_TARGET);
     }
 
-    /// The failure of a request that the host failed, a cancelled one if the query was cancelled
-    fn request_failure(&self, error: &HostError) -> QueryFailure {
-        if self.token.is_cancelled() {
-            QueryFailure::cancelled()
-        } else {
-            QueryFailure::from_host(error)
+    /// Cancel the query at the backend with a request of its connector. The request is sent with a token of its own
+    /// and given up after `BACKEND_CANCEL_TIMEOUT_MS`, a failure is logged.
+    async fn cancel_at_backend(
+        &self,
+        request: HttpRequest,
+        read_response: impl FnOnce(HttpResponse) -> Result<(), String>,
+    ) {
+        let response = self.host.fetch(request, &CancellationToken::new());
+        let cancelled = match timeout(&*self.host, BACKEND_CANCEL_TIMEOUT_MS, response).await {
+            None => Err("The cancellation at the backend timed out".to_string()),
+            Some(Err(error)) => Err(error.message().to_string()),
+            Some(Ok(response)) => read_response(response),
+        };
+        if let Err(message) = cancelled {
+            self.cancel_failed(&message);
         }
     }
 }
 
+/// How long the cancellation of a query at the backend may take. The query ends either way, a cancellation that takes
+/// longer, e.g. once the network is gone, is given up and logged, so that a stopped run never waits for it.
+pub const BACKEND_CANCEL_TIMEOUT_MS: f64 = 10.0 * 1000.0;
+
 /// Stream the result of a query on its target. None if a channel of the host returned no result.
 pub async fn run<H: ExecutorHost>(
-    context: &mut StreamContext<H>,
+    context: &StreamContext<H>,
     target: &QueryTarget,
     text: &str,
 ) -> Result<Option<StreamEnd>, QueryFailure> {
@@ -234,336 +254,159 @@ pub async fn run<H: ExecutorHost>(
 // Trino
 // ---------------------------------------------------------------------------------------------------------------------
 
-/// What a future of a Trino query is
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TrinoKey {
-    Request(u32),
-    Timer(u32),
+/// The requests of a Trino query on the channel of its connection
+struct ChannelTransport<'a, H: ExecutorHost> {
+    context: &'a StreamContext<H>,
+    channel: &'a SharedTrinoChannel,
 }
 
-/// What a future of a Trino query completed with
-enum TrinoCompletion {
-    Response(Result<HttpResponse, HostError>),
-    Timer,
-}
-
-/// The outcome of a request as the Trino protocol reads it
-fn fetch_outcome(result: Result<HttpResponse, HostError>) -> FetchOutcome {
-    match result {
-        Ok(response) => FetchOutcome::Response(response),
-        Err(error) => FetchOutcome::NetworkError(error.message().to_string()),
+impl<H: ExecutorHost> TrinoTransport for ChannelTransport<'_, H> {
+    /// Send a request once the access token of the channel is fresh. A token about to expire is refreshed once for
+    /// every query of the channel, the host hears how a refresh that this query started ended.
+    async fn send(&self, request: &TrinoRequest) -> TrinoResult<FetchOutcome> {
+        let StreamContext { host, run, token, .. } = self.context;
+        let ended = (host.clone(), run.clone());
+        let on_end = move |refreshed: &TrinoResult<()>| {
+            let outcome = refreshed.clone();
+            let outcome = outcome.map_err(|error| DetailedError { message: error.message, data: error.data });
+            ended.0.token_refresh_ended(&ended.1, outcome);
+        };
+        self.channel.fresh(host, on_end).await?;
+        Ok(host.fetch(self.channel.http_request(request)?, token).await.into())
     }
-}
-
-/// How long a refresh of the access token of a Trino channel may take, a refresh that takes longer fails
-pub const TRINO_TOKEN_REFRESH_TIMEOUT_MS: f64 = 30.0 * 1000.0;
-
-/// Start or join the refresh of the access token of a shared Trino channel, none if the token is fresh. The first
-/// caller starts the refresh in a task of its own that runs to its end or times out, so a caller that goes away never
-/// drops a refresh that others wait for. The channel keeps the new token, a failed refresh is logged, `on_end` hears
-/// how the refresh that this caller started ended.
-fn refresh_trino_token<H: HttpHost>(
-    host: &Rc<H>,
-    channel: &SharedTrinoChannel,
-    on_end: impl FnOnce(Result<(), DetailedError>) + 'static,
-) -> Option<Receiver<Result<(), TrinoError>>> {
-    match channel.check_token(host.now() as i64) {
-        TokenCheck::Fresh => None,
-        TokenCheck::Pending(refreshed) => Some(refreshed),
-        TokenCheck::Started { request, refreshed } => {
-            let channel = channel.clone();
-            let task_host = host.clone();
-            host.spawn(Box::pin(async move {
-                let fetched = timeout(
-                    &*task_host,
-                    TRINO_TOKEN_REFRESH_TIMEOUT_MS,
-                    task_host.fetch(request, &CancellationToken::new()),
-                )
-                .await;
-                let outcome = match fetched {
-                    Some(response) => fetch_outcome(response),
-                    None => FetchOutcome::NetworkError("The refresh of the access token timed out".to_string()),
-                };
-                let finished = channel.finish_token_refresh(&outcome, task_host.now() as i64).map(|_| ());
-                if let Err(error) = &finished {
-                    task_host.log(
-                        LogLevel::Warn,
-                        "Failed to refresh the access token",
-                        &[("error", error.message.as_str()), ("target", LOG_TARGET)],
-                    );
-                }
-                on_end(finished.map_err(|error| DetailedError { message: error.message, data: error.data }));
-            }));
-            Some(refreshed)
-        }
-    }
-}
-
-/// Make sure that the access token of a shared Trino channel is fresh before a request. A token about to expire is
-/// refreshed once for every query of the channel (`refresh_trino_token`), the host hears how a refresh that this query
-/// started ended. None if the query was cancelled while it waited.
-async fn fresh_trino_token<H: ExecutorHost>(
-    context: &StreamContext<H>,
-    channel: &SharedTrinoChannel,
-) -> Option<Result<(), TrinoError>> {
-    let host = context.host.clone();
-    let run = context.run.clone();
-    let ended = host.clone();
-    let Some(refreshed) = refresh_trino_token(&host, channel, move |outcome| ended.token_refresh_ended(&run, outcome))
-    else {
-        return Some(Ok(()));
-    };
-    context.token.run(refreshed).await.map(refresh_outcome)
-}
-
-/// How long the cancellation of a query at the backend may take. The query ends either way, a cancellation that takes
-/// longer, e.g. once the network is gone, is given up and logged, so that a stopped run never waits for it.
-pub const BACKEND_CANCEL_TIMEOUT_MS: f64 = 10.0 * 1000.0;
-
-/// The message of a cancellation at the backend that took too long
-const BACKEND_CANCEL_TIMED_OUT: &str = "The cancellation at the backend timed out";
-
-/// Cancel a Trino query at the backend by deleting its next URI, e.g. after the query was cancelled or failed while
-/// Trino still runs it. The cancellation is sent with a token of its own and given up after
-/// `BACKEND_CANCEL_TIMEOUT_MS`, a failure is logged.
-async fn cancel_trino<H: ExecutorHost>(context: &StreamContext<H>, channel: &SharedTrinoChannel, query: &TrinoQuery) {
-    let Some(cancel) = query.cancel_request() else { return };
-    let result = match channel.http_request(&cancel).map_err(|e| e.message) {
-        Ok(request) => match timeout(
-            &*context.host,
-            BACKEND_CANCEL_TIMEOUT_MS,
-            context.host.fetch(request, &CancellationToken::new()),
-        )
-        .await
-        {
-            None => Err(BACKEND_CANCEL_TIMED_OUT.to_string()),
-            Some(response) => response.map_err(|e| e.message().to_string()).and_then(|response| {
-                crate::trino::read_cancel_response(&FetchOutcome::Response(response)).map_err(|e| e.message)
-            }),
-        },
-        Err(message) => Err(message),
-    };
-    if let Err(message) = result {
-        context.cancel_failed(&message);
-    }
-}
-
-async fn run_trino<H: ExecutorHost>(
-    context: &mut StreamContext<H>,
-    channel: &SharedTrinoChannel,
-    text: &str,
-) -> Result<StreamEnd, QueryFailure> {
-    let host = context.host.clone();
-    let now = || host.now() as i64;
-    let options = TrinoQueryOptions { time_zones: host.time_zones(), ..Default::default() };
-    let (mut query, outputs) = TrinoQuery::start(text, options, now());
-    let streamed = stream_trino(context, channel, &mut query, outputs).await;
-    match &streamed {
-        // A cancelled query or one that failed while Trino may still run it stops at the backend
-        Err(failure) if failure.kind == FailureKind::Cancelled || context.token.is_cancelled() => {
-            cancel_trino(context, channel, &query).await;
-            query.abort();
-            return Err(QueryFailure::cancelled());
-        }
-        Err(_) => {
-            cancel_trino(context, channel, &query).await;
-            query.abort();
-        }
-        Ok(_) => {}
-    }
-    streamed
 }
 
 /// Stream the result of a Trino query to its end
-async fn stream_trino<H: ExecutorHost>(
-    context: &mut StreamContext<H>,
+async fn run_trino<H: ExecutorHost>(
+    context: &StreamContext<H>,
     channel: &SharedTrinoChannel,
-    query: &mut TrinoQuery,
-    outputs: Vec<StreamOutput>,
+    text: &str,
 ) -> Result<StreamEnd, QueryFailure> {
-    let host = context.host.clone();
-    let now = || host.now() as i64;
-    let mut queue: VecDeque<StreamOutput> = outputs.into();
-    // The profile is fetched while a view shows it, the statement asks for it once the stages exist
-    context.run.controls().clear_changed();
-    queue.extend(query.set_profile_detail(context.run.controls().profile_shown(), now()));
-    let mut pending: TaskSet<TrinoKey, TrinoCompletion> = TaskSet::new();
-    let mut statement: Option<u32> = None;
-    loop {
-        while let Some(output) = queue.pop_front() {
-            match output {
-                StreamOutput::Send { id, request } => {
-                    statement.get_or_insert(id);
-                    // An access token about to expire is refreshed before the request
-                    match fresh_trino_token(context, channel).await {
-                        None => return Err(QueryFailure::cancelled()),
-                        Some(Err(error)) => {
-                            queue.extend(query.on_request_failed(id, error, now()));
-                            continue;
-                        }
-                        Some(Ok(())) => {}
-                    }
-                    match channel.http_request(&request) {
-                        Ok(http) => {
-                            let response = host.fetch(http, &context.token);
-                            pending
-                                .push(TrinoKey::Request(id), async move { TrinoCompletion::Response(response.await) });
-                        }
-                        Err(error) => queue.extend(query.on_request_failed(id, error, now())),
-                    }
-                }
-                StreamOutput::StartTimer { id, delay_ms } => {
-                    let sleep = host.sleep(delay_ms as f64);
-                    pending.push(TrinoKey::Timer(id), async move {
-                        sleep.await;
-                        TrinoCompletion::Timer
-                    });
-                }
-                StreamOutput::ClearTimer { id } => pending.remove(TrinoKey::Timer(id)),
-                StreamOutput::Schema(schema) => context.schema(schema),
-                StreamOutput::Progress(progress) => {
-                    context.metrics = progress.metrics.clone();
-                    context.progress(progress);
-                }
-                StreamOutput::Batch(batch) => {
-                    context.metrics = query.metrics().clone();
-                    context.batch(batch)?;
-                }
-                StreamOutput::Warning { message, error } => {
-                    let mut details = vec![("error".to_string(), error.message.clone())];
-                    details.extend(error.data.clone());
-                    context.log(LogLevel::Warn, &message, details, "trino_channel");
-                }
-                StreamOutput::Finished => {
-                    context.metrics = query.metrics().clone();
-                    return context.end();
-                }
-                StreamOutput::Failed(error) => {
-                    context.metrics = query.metrics().clone();
-                    return Err(error.into());
-                }
-            }
-        }
-        match next(&mut pending, &context.token, context.run.controls()).await {
-            Wake::Cancelled => return Err(QueryFailure::cancelled()),
-            Wake::Control => queue.extend(query.set_profile_detail(context.run.controls().profile_shown(), now())),
-            Wake::Done(TrinoKey::Request(id), TrinoCompletion::Response(result)) => {
-                let outputs = query.on_response(id, &fetch_outcome(result), now());
-                // The answer to the statement opens the result stream
-                if statement == Some(id) && !outputs.iter().any(|output| matches!(output, StreamOutput::Failed(_))) {
-                    context.metrics = query.metrics().clone();
+    let options = TrinoQueryOptions { time_zones: context.host.time_zones(), ..Default::default() };
+    let transport = ChannelTransport { context, channel };
+    let query = TrinoQuery::new(&*context.host, &transport, context.run.controls(), options);
+    let streamed = context
+        .token
+        .run(query.run(text, |event| {
+            match event {
+                TrinoEvent::Started => {
+                    context.metrics.replace(query.metrics());
                     context.running();
                 }
-                queue.extend(outputs);
+                TrinoEvent::Schema(schema) => {
+                    context.schema.borrow_mut().get_or_insert(schema);
+                }
+                TrinoEvent::Progress(progress) => {
+                    context.metrics.replace(progress.metrics.clone());
+                    context.progress(progress);
+                }
+                TrinoEvent::Batch(batch) => context.batch(batch)?,
+                TrinoEvent::Warning { message, error } => {
+                    let mut details = vec![("error".to_string(), error.message)];
+                    details.extend(error.data);
+                    context.log(LogLevel::Warn, &message, details, "trino_channel");
+                }
             }
-            Wake::Done(TrinoKey::Timer(id), _) | Wake::Done(TrinoKey::Request(id), TrinoCompletion::Timer) => {
-                queue.extend(query.on_timer(id, now()));
+            Ok(())
+        }))
+        .await
+        .unwrap_or_else(|| Err(QueryFailure::cancelled()));
+    context.metrics.replace(query.metrics());
+    let Err(failure) = streamed else { return context.end() };
+    // A cancelled query or one that failed while Trino may still run it stops at the backend
+    if let Some(request) = query.cancel_request() {
+        match channel.http_request(&request) {
+            Ok(request) => {
+                let read = |response| read_cancel_response(&FetchOutcome::Response(response)).map_err(|e| e.message);
+                context.cancel_at_backend(request, read).await
             }
-            Wake::Idle => return Err(QueryFailure::new(FailureKind::Error, "The Trino query stalled")),
+            Err(error) => context.cancel_failed(&error.message),
         }
     }
+    Err(failure)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Hyper over HTTP
 // ---------------------------------------------------------------------------------------------------------------------
 
+/// A result of Hyper that broke off
+struct BrokenResult {
+    failure: QueryFailure,
+    /// May Hyper still run the query? It doesn't after an error of the query.
+    at_backend: bool,
+}
+
+impl From<QueryFailure> for BrokenResult {
+    fn from(failure: QueryFailure) -> Self {
+        Self { failure, at_backend: true }
+    }
+}
+
+impl From<ReadError> for BrokenResult {
+    fn from(error: ReadError) -> Self {
+        match error {
+            ReadError::Host(error) => QueryFailure::from_host(&error).into(),
+            ReadError::Hyper(error) => {
+                Self { at_backend: !matches!(error, HyperError::Query(_)), failure: error.into() }
+            }
+        }
+    }
+}
+
+/// Stream the result of a Hyper query to its end
 async fn run_hyper<H: ExecutorHost>(
-    context: &mut StreamContext<H>,
+    context: &StreamContext<H>,
     channel: &HyperHttpChannel,
     auth: &Headers,
     text: &str,
 ) -> Result<StreamEnd, QueryFailure> {
-    let host = context.host.clone();
-    let response = match context.token.run(host.fetch_result(channel.execute_query(text, auth), &context.token)).await {
-        None => return Err(QueryFailure::cancelled()),
-        Some(Err(error)) => return Err(context.request_failure(&error)),
-        Some(Ok(response)) => response,
-    };
-    let mut reader = channel.open_result(response, host.now() as i64)?;
+    let StreamContext { host, token, .. } = context;
+    let response = token
+        .run(host.fetch_result(channel.execute_query(text, auth), token))
+        .await
+        .ok_or_else(QueryFailure::cancelled)?
+        .map_err(|error| QueryFailure::from_host(&error))?;
+    let mut reader = channel.open_result(host, token, response)?;
     context.running();
     let mut auth = auth.clone();
-    let streamed = stream_hyper(context, &mut reader, &mut auth).await;
-    if let Err((failure, at_backend)) = &streamed {
-        // A cancelled query, or one whose result broke off while Hyper may still run it, stops at the backend
-        let cancelled = failure.kind == FailureKind::Cancelled || context.token.is_cancelled();
-        if cancelled || *at_backend {
-            let result = match timeout(
-                &*host,
-                BACKEND_CANCEL_TIMEOUT_MS,
-                host.fetch(reader.cancel_request(&auth), &CancellationToken::new()),
-            )
-            .await
-            {
-                None => Err(BACKEND_CANCEL_TIMED_OUT.to_string()),
-                Some(result) => result
-                    .map_err(|e| e.message().to_string())
-                    .and_then(|response| crate::hyper::read_cancel_response(&response).map_err(|e| e.message())),
-            };
-            if let Err(message) = result {
-                context.cancel_failed(&message);
-            }
-        }
-        if cancelled {
-            return Err(QueryFailure::cancelled());
-        }
+    let streamed = token
+        .run(stream_hyper(context, &mut reader, &mut auth))
+        .await
+        .unwrap_or_else(|| Err(QueryFailure::cancelled().into()));
+    let Err(BrokenResult { failure, at_backend }) = streamed else { return context.end() };
+    // A cancelled query, or one whose result broke off while Hyper may still run it, stops at the backend
+    if at_backend {
+        let read = |response| crate::hyper::read_cancel_response(&response).map_err(|error| error.message());
+        context.cancel_at_backend(reader.into_cancel_request(&auth), read).await;
     }
-    streamed.map_err(|(failure, _)| failure)
+    Err(failure)
 }
 
-/// Stream the result of a Hyper query to its end. A failure says whether Hyper may still run the query: the result
-/// broke off in the network or the protocol, not with an error of the query.
+/// Hand the chunks of the result of a Hyper query to the host
 async fn stream_hyper<H: ExecutorHost>(
-    context: &mut StreamContext<H>,
-    reader: &mut crate::hyper::HyperResultReader,
+    context: &StreamContext<H>,
+    reader: &mut HyperResultReader<H>,
     auth: &mut Headers,
-) -> Result<StreamEnd, (QueryFailure, bool)> {
-    let host = context.host.clone();
-    let broken = |error: crate::hyper::HyperError| {
-        let at_backend = !matches!(error, crate::hyper::HyperError::Query(_));
-        (QueryFailure::from(error), at_backend)
-    };
-    let mut pending: TaskSet<u64, Result<HttpResponse, HostError>> = TaskSet::new();
+) -> Result<(), BrokenResult> {
     loop {
-        // The auth headers of the channel may change while a result streams, e.g. a token that is refreshed. The
-        // requests of every round ask for them again.
-        match context.token.run(host.channel_auth(&context.run)).await {
-            None => return Err((QueryFailure::cancelled(), true)),
-            Some(Ok(Some(headers))) => *auth = headers,
-            Some(Ok(None)) => {}
-            Some(Err(error)) => return Err((context.request_failure(&error), true)),
+        // The auth headers of the channel may change while a result streams, e.g. a token that is refreshed
+        let headers = context.host.channel_auth(&context.run).await;
+        if let Some(headers) = headers.map_err(|error| QueryFailure::from_host(&error))? {
+            *auth = headers;
         }
-        let poll = reader.poll(auth).map_err(broken)?;
-        for event in poll.events {
-            context.metrics.total_data_bytes_received = reader.metrics().total_data_bytes_received;
-            match event {
-                ResultEvent::Progress(mut progress) => {
-                    progress.metrics = context.metrics.clone();
-                    context.progress(progress);
-                }
-                // The chunks count as the batches until the host counts the batches of the result
-                ResultEvent::Chunk(body) => {
-                    context.metrics.total_batches_received += 1;
-                    context.part(body).map_err(|failure| (failure, true))?;
-                }
+        let Some(event) = reader.next(auth).await? else { return Ok(()) };
+        context.metrics.borrow_mut().total_data_bytes_received = reader.metrics().total_data_bytes_received;
+        match event {
+            ResultEvent::Progress(mut progress) => {
+                progress.metrics = context.metrics();
+                context.progress(progress);
             }
-        }
-        for request in poll.requests {
-            if request.chunk {
-                pending.push(request.id, host.fetch_result(request.request, &context.token));
-            } else {
-                pending.push(request.id, host.fetch(request.request, &context.token));
+            // The chunks count as the batches until the host counts the batches of the result
+            ResultEvent::Chunk(body) => {
+                context.metrics.borrow_mut().total_batches_received += 1;
+                context.part(body)?;
             }
-        }
-        if poll.done {
-            return context.end().map_err(|failure| (failure, false));
-        }
-        match next(&mut pending, &context.token, context.run.controls()).await {
-            Wake::Cancelled => return Err((QueryFailure::cancelled(), true)),
-            Wake::Control => {}
-            Wake::Done(id, Ok(response)) => reader.receive(id, response, host.now() as i64).map_err(broken)?,
-            Wake::Done(_, Err(error)) => return Err((context.request_failure(&error), true)),
-            Wake::Idle => return Err((QueryFailure::new(FailureKind::Error, "The Hyper query stalled"), true)),
         }
     }
 }
@@ -572,6 +415,21 @@ async fn stream_hyper<H: ExecutorHost>(
 // Channels of the host
 // ---------------------------------------------------------------------------------------------------------------------
 
+/// Wait for a call of the channel of a query. A cancellation stops the query of the channel: one that the channel still
+/// opens, or its stream at the backend. The call ends with it, e.g. the open fails or returns a stream after all, so
+/// its output comes with whether the query was cancelled.
+async fn channel_call<H: ExecutorHost, T>(
+    context: &StreamContext<H>,
+    call: impl Future<Output = Result<T, HostError>>,
+) -> (Result<T, HostError>, bool) {
+    let mut call = pin!(call);
+    if let Some(output) = context.token.run(&mut call).await {
+        return (output, false);
+    }
+    cancel_host_channel(context).await;
+    (call.await, true)
+}
+
 /// Cancel the query of a channel: one that the channel still opens, or its stream at the backend. A failure is logged.
 async fn cancel_host_channel<H: ExecutorHost>(context: &StreamContext<H>) {
     if let Err(error) = context.host.channel_cancel(&context.run).await {
@@ -579,59 +437,37 @@ async fn cancel_host_channel<H: ExecutorHost>(context: &StreamContext<H>) {
     }
 }
 
-async fn run_host_channel<H: ExecutorHost>(context: &mut StreamContext<H>) -> Result<Option<StreamEnd>, QueryFailure> {
-    let host = context.host.clone();
-    let run = context.run.clone();
-    // A cancel while the channel opens the query, e.g. while it waits for the query before it, stops it there: the open
-    // fails, or it returns a stream that is cancelled below
-    let mut open = Box::pin(host.channel_open(&run));
-    let opened = context.token.run(&mut open).await;
-    let opened = match opened {
-        Some(opened) => opened,
-        None => {
+/// Follow the result of a query on a channel of the host to its end, none if the channel returned no result
+async fn run_host_channel<H: ExecutorHost>(context: &StreamContext<H>) -> Result<Option<StreamEnd>, QueryFailure> {
+    let StreamContext { host, run, .. } = context;
+    // A cancel while the channel opens the query, e.g. while it waits for the query before it, stops it there. The
+    // channel may return a stream all the same, the stream is cancelled then.
+    let (opened, cancelled) = channel_call(context, host.channel_open(run)).await;
+    if cancelled {
+        if opened.is_ok_and(|has_stream| has_stream) {
             cancel_host_channel(context).await;
-            open.await
         }
-    };
-    let has_stream = match opened {
-        Ok(has_stream) => has_stream,
-        Err(error) => return Err(context.request_failure(&error)),
-    };
-    if !has_stream {
-        if context.token.is_cancelled() {
-            return Err(QueryFailure::cancelled());
-        }
-        return Ok(None);
-    }
-    if context.token.is_cancelled() {
-        cancel_host_channel(context).await;
         return Err(QueryFailure::cancelled());
     }
+    if !opened.map_err(|error| QueryFailure::from_host(&error))? {
+        return Ok(None);
+    }
     context.running();
-    let mut pending: TaskSet<(), Result<ChannelMessage, HostError>> = TaskSet::new();
     loop {
-        if pending.is_empty() {
-            pending.push((), host.channel_next(&run));
+        let (message, cancelled) = channel_call(context, host.channel_next(run)).await;
+        if cancelled {
+            return Err(QueryFailure::cancelled());
         }
-        match next(&mut pending, &context.token, run.controls()).await {
-            Wake::Cancelled => {
-                cancel_host_channel(context).await;
-                // The query ends with its stream, the channel stops it on the cancellation
-                pending.settle().await;
-                return Err(QueryFailure::cancelled());
-            }
-            Wake::Control => {}
-            Wake::Done((), Ok(ChannelMessage::Progress(progress))) => context.progress(*progress),
-            Wake::Done((), Ok(ChannelMessage::Batch { metrics })) => {
-                context.metrics = metrics;
+        match message.map_err(|error| QueryFailure::from_host(&error))? {
+            ChannelMessage::Progress(progress) => context.progress(*progress),
+            ChannelMessage::Batch { metrics } => {
+                context.metrics.replace(metrics);
                 context.host_batch();
             }
-            Wake::Done((), Ok(ChannelMessage::End { metrics })) => {
-                context.metrics = metrics;
+            ChannelMessage::End { metrics } => {
+                context.metrics.replace(metrics);
                 return context.end().map(Some);
             }
-            Wake::Done((), Err(error)) => return Err(context.request_failure(&error)),
-            Wake::Idle => return Err(QueryFailure::new(FailureKind::Error, "The channel stalled")),
         }
     }
 }

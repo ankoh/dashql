@@ -7,14 +7,15 @@
 //! Both kinds take the same input, the SQL text with the attached databases, the settings and the client context of
 //! the connection, like `HyperDatabaseChannel` of the TypeScript.
 
+use std::rc::Rc;
+
 use serde_json::{Map, Value};
 
 use super::client::{AttachedDatabase, ExecuteQueryRequest, HyperHttpClient, HyperRequestHeaders};
 use super::error::HyperError;
 use super::result_reader::{HyperResultReader, DEFAULT_PARALLEL_CHUNKS};
 use crate::connections::JsonObject;
-use crate::http::{Headers, HttpRequest, HttpResponse};
-use crate::query::Timestamp;
+use crate::http::{CancellationToken, Headers, HttpHost, HttpRequest, HttpResponse};
 
 /// The protocol of a Hyper connection
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,8 +170,14 @@ impl HyperHttpChannel {
         self.client.execute_query(&self.query_request(sql), headers.as_ref(), auth)
     }
 
-    /// Read the response of a query request, the reader then reads the result
-    pub fn open_result(&self, response: HttpResponse, now: Timestamp) -> Result<HyperResultReader, HyperError> {
-        HyperResultReader::new(self.client.clone(), response, self.parallel_chunks, now)
+    /// Read the response of a query request, the reader then reads the result over the host until the token is
+    /// cancelled
+    pub fn open_result<H: HttpHost>(
+        &self,
+        host: &Rc<H>,
+        token: &CancellationToken,
+        response: HttpResponse,
+    ) -> Result<HyperResultReader<H>, HyperError> {
+        HyperResultReader::new(host, token, self.client.clone(), response, self.parallel_chunks)
     }
 }

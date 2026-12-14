@@ -5,6 +5,7 @@
 //! returns the effects that the host applies afterwards: the handles that it lets go of. The result tables are Arrow tables that stay with the host, the history
 //! knows them and what the host keeps of a query (its record) by their handles (`crate::handles`).
 
+pub mod controls;
 pub mod progress;
 
 use std::collections::HashMap;
@@ -14,6 +15,7 @@ use dashql_core::error::{Error, Result};
 use crate::handles::Handle;
 use crate::workbook::next_revision;
 
+pub use controls::QueryControls;
 use progress::{EngineProgressPayload, QueryProfileProgress};
 
 /// The id of a query, unique among the queries of the app

@@ -6,9 +6,11 @@
 
 use std::cell::RefCell;
 use std::future::Future;
-use std::pin::Pin;
+use std::pin::{pin, Pin};
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
+
+use futures_util::future::{select, Either};
 
 use super::{HttpRequest, HttpResponse};
 use crate::host::{Host, HostError};
@@ -71,8 +73,14 @@ impl CancellationToken {
 
     /// Run a future until it completes or the token is cancelled, none if the token was cancelled first. The future is
     /// dropped on a cancellation, e.g. a timer is cleared.
-    pub fn run<F: Future>(&self, future: F) -> Unless<F> {
-        Unless { future: Box::pin(future), cancelled: self.cancelled() }
+    pub fn run<F: Future>(&self, future: F) -> impl Future<Output = Option<F::Output>> {
+        let cancelled = self.cancelled();
+        async move {
+            match select(cancelled, pin!(future)).await {
+                Either::Left(_) => None,
+                Either::Right((output, _)) => Some(output),
+            }
+        }
     }
 }
 
@@ -120,23 +128,6 @@ impl Drop for Cancelled {
     }
 }
 
-/// A future that stops when its token is cancelled
-pub struct Unless<F> {
-    future: Pin<Box<F>>,
-    cancelled: Cancelled,
-}
-
-impl<F: Future> Future for Unless<F> {
-    type Output = Option<F::Output>;
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<F::Output>> {
-        if Pin::new(&mut self.cancelled).poll(cx).is_ready() {
-            return Poll::Ready(None);
-        }
-        self.future.as_mut().poll(cx).map(Some)
-    }
-}
-
 /// A host that sends HTTP requests
 pub trait HttpHost: Host {
     /// Send a request and return the response with any status. A request that fails in the network fails with the
@@ -146,6 +137,16 @@ pub trait HttpHost: Host {
         request: HttpRequest,
         cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static;
+
+    /// Send a request whose response carries a part of a result. The body of a successful response may stay with the
+    /// host (`HttpResponse::host_body`), the module passes it on unread.
+    fn fetch_result(
+        &self,
+        request: HttpRequest,
+        cancellation: &CancellationToken,
+    ) -> impl Future<Output = Result<HttpResponse, HostError>> + 'static {
+        self.fetch(request, cancellation)
+    }
 }
 
 #[cfg(test)]

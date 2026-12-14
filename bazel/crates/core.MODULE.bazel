@@ -47,6 +47,10 @@ crate_core.spec(package = "serde_json", features = ["preserve_order"], version =
 # The file names of workbooks in NFC (dashql_core_storage::workbook_format::files)
 crate_core.spec(package = "unicode-normalization", version = "=0.1.24")
 
+# Futures that wait for several others in the runtime (//packages/dashql-core-runtime): ordered and unordered sets, select,
+# join and shared futures
+crate_core.spec(package = "futures-util", default_features = False, features = ["std"], version = "=0.3.34")
+
 # Display widths and grapheme clusters for the shell (dashql_core_shell)
 crate_core.spec(package = "unicode-segmentation", version = "=1.13.3")
 crate_core.spec(package = "unicode-width", version = "=0.2.3")

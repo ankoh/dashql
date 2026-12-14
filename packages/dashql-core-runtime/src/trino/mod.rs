@@ -1,8 +1,7 @@
-//! The Trino connector without I/O: the REST protocol, the result pages as Arrow and the query as a state machine.
+//! The Trino connector: the REST protocol, the result pages as Arrow and the run of a query.
 //!
-//! The connector does no I/O. It produces HTTP requests as data and reads the responses that the host passes back,
-//! the protocols with several steps are state machines that take what the host received and return what to do next.
-//! The host sends the requests, runs the timers, opens the login in the browser and generates the PKCE challenge.
+//! The protocol builds HTTP requests as data and reads their responses, the query sends them over a `TrinoTransport`
+//! and waits on the timers of the host. The host opens the login in the browser and generates the PKCE challenge.
 //!
 //! - `protocol`: the channel (endpoint, auth, OAuth token, the default catalog and schema), its requests and the
 //!   responses with their errors, the retries of result pages.
@@ -27,9 +26,9 @@ pub use arrow::{
 };
 pub use error::{TrinoError, TrinoErrorKind, TrinoResult};
 pub use protocol::{
-    read_cancel_response, TokenRefresh, TrinoAccessToken, TrinoAuthParams, TrinoAuthType, TrinoChannel, TrinoColumn,
+    read_cancel_response, TrinoAccessToken, TrinoAuthParams, TrinoAuthType, TrinoChannel, TrinoColumn,
     TrinoOAuthParams, TrinoQueryError, TrinoQueryResult, TrinoRequest, TrinoRetryPolicy, DEFAULT_TRINO_RETRY_POLICY,
     TARGET_RESULT_SIZE,
 };
-pub use shared::{refresh_outcome, SharedTrinoChannel, TokenCheck, TrinoCredentials};
-pub use stream::{RequestId, StreamOutput, TimerId, TrinoQuery, TrinoQueryOptions};
+pub use shared::{SharedTrinoChannel, TrinoCredentials, TOKEN_REFRESH_TIMEOUT_MS};
+pub use stream::{TrinoEvent, TrinoQuery, TrinoQueryOptions, TrinoTransport};

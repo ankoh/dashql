@@ -15,6 +15,8 @@ use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
 
+use crate::host::HostError;
+
 pub use host::{CancellationToken, HttpHost};
 pub use url::{InvalidUrl, Url};
 
@@ -281,7 +283,7 @@ pub struct HttpResponse {
     pub headers: Headers,
     /// The body, empty if it stayed with the host
     pub body: Vec<u8>,
-    /// The body if it stayed with the host, see `executor::ExecutorHost::fetch_result`
+    /// The body if it stayed with the host, see `HttpHost::fetch_result`
     pub host_body: Option<HostBytes>,
 }
 
@@ -326,6 +328,15 @@ pub enum FetchOutcome {
     Response(HttpResponse),
     /// The request failed in the network, e.g. a refused connection
     NetworkError(String),
+}
+
+impl From<Result<HttpResponse, HostError>> for FetchOutcome {
+    fn from(result: Result<HttpResponse, HostError>) -> Self {
+        match result {
+            Ok(response) => Self::Response(response),
+            Err(error) => Self::NetworkError(error.message().to_string()),
+        }
+    }
 }
 
 #[cfg(test)]

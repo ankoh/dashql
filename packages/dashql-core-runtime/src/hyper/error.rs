@@ -287,14 +287,16 @@ pub enum HyperError {
 }
 
 impl HyperError {
-    /// An error response as the web channel raises it: a recognized error becomes a query error
-    pub fn from_http(error: HyperHttpError) -> Self {
-        match &error.error_response {
-            Some(response) => HyperError::Query(HyperQueryError {
-                info: from_http_error_response(response),
-                target: WEB_CHANNEL_LOG_CONTEXT.to_string(),
-            }),
-            None => HyperError::Http(error),
+    /// An error as the web channel raises it: an error response that the module recognizes becomes a query error
+    pub fn recognized(self) -> Self {
+        match self {
+            HyperError::Http(HyperHttpError { error_response: Some(response), .. }) => {
+                HyperError::Query(HyperQueryError {
+                    info: from_http_error_response(&response),
+                    target: WEB_CHANNEL_LOG_CONTEXT.to_string(),
+                })
+            }
+            other => other,
         }
     }
 

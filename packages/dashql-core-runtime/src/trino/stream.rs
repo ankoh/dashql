@@ -1,10 +1,8 @@
-//! A query on a Trino channel as a state machine: the statement, the pages of its results, the QueryInfos of its
-//! profile, the end of the query.
+//! A query on a Trino channel: the statement, the pages of its results, the QueryInfos of its profile.
 //!
-//! The query asks the host for requests and timers and reports the schema, the progress, the record batches and the
-//! end of the query. The host sends a request through the channel (`TrinoChannel::http_request`, after
-//! `begin_token_refresh`) and passes the outcome back with the id of the request, it starts a timer and passes its id
-//! back once it fires. Every call takes the time it happens at.
+//! `TrinoQuery::run` runs the query to its end and reports the schema, the progress and the record batches on the way.
+//! It sends its requests over a `TrinoTransport`, dropping the future stops the query here. At Trino it runs on until
+//! its `cancel_request` is sent.
 //!
 //! The query follows the next URIs until Trino stops sending one, the state of the query doesn't end the stream: Trino
 //! reports states like PLANNING before the rows and FINISHED while the coordinator still buffers rows. The next page
@@ -15,23 +13,30 @@
 //! the QueryInfo is fetched again whenever the statement stats show more such stages, one request at a time, and once
 //! more a second later while a stage with done tasks lacks its summaries. The requests don't hold up the query, a
 //! failed one leaves the stages without plan or rows. Once the last page arrived, the query fetches the QueryInfo
-//! until it is final, for at most three seconds, then it finishes. Progress after the end is dropped.
+//! until it is final, for at most three seconds, then it finishes.
 
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::convert::Infallible;
+use std::future::Future;
+use std::pin::pin;
 use std::rc::Rc;
 
+use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
+use futures_util::future::{select, try_join, Either};
 use serde_json::Value;
 
 use super::arrow::{rows_to_record_batch, trino_schema, NoTimeZones, TimeZoneOffsets};
-use super::error::{TrinoError, TrinoErrorKind};
+use super::error::{TrinoError, TrinoErrorKind, TrinoResult};
 use super::protocol::{
     read_query_info, read_result_page, read_statement_response, ResultPageOutcome, TrinoQueryResult, TrinoRequest,
     TrinoRetryPolicy,
 };
+use crate::host::signal::Notify;
+use crate::host::{timeout, Host};
 use crate::http::FetchOutcome;
 use crate::query::progress::EngineProgressPayload;
-use crate::query::{QueryExecutionMetrics, QueryExecutionProgress};
+use crate::query::{QueryControls, QueryExecutionMetrics, QueryExecutionProgress};
 use crate::time::Millis;
 
 /// Fetch the QueryInfo again after this long while a stage whose tasks are done has no operator summaries yet
@@ -41,33 +46,31 @@ pub const QUERY_INFO_FINAL_TIMEOUT_MS: u64 = 3000;
 /// Fetch the QueryInfo of a finished query this often until it is final
 pub const QUERY_INFO_FINAL_RETRY_MS: u64 = 200;
 
-/// The id of a request of a query
-pub type RequestId = u32;
-/// The id of a timer of a query
-pub type TimerId = u32;
+/// Sends the requests of a query through the channel of its connection
+#[allow(async_fn_in_trait)] // The futures hold values of the host and run on its thread, they are not Send
+pub trait TrinoTransport {
+    /// Send a request with a fresh access token, the outcome is the response or the failure of the network. Fails if
+    /// the request can't be sent, e.g. its URI is invalid or the refresh of the token failed.
+    async fn send(&self, request: &TrinoRequest) -> TrinoResult<FetchOutcome>;
+}
 
-/// What a query asks of the host or reports, in order
+/// What a query reports, in order
 #[derive(Debug, Clone, PartialEq)]
-pub enum StreamOutput {
-    /// Send a request through the channel and pass the outcome to `on_response` with the id
-    Send { id: RequestId, request: TrinoRequest },
-    /// Start a timer and call `on_timer` with the id once it fires
-    StartTimer { id: TimerId, delay_ms: u64 },
-    /// Clear a timer, it won't be needed
-    ClearTimer { id: TimerId },
+pub enum TrinoEvent {
+    /// Trino accepted the statement, the result streams
+    Started,
     /// The schema of the result is known, it comes once and before any batch
     Schema(SchemaRef),
     /// The progress of the query
     Progress(QueryExecutionProgress),
     /// A batch of the result
-    Batch(arrow_array::RecordBatch),
+    Batch(RecordBatch),
     /// Something failed that doesn't fail the query, for the log
     Warning { message: String, error: TrinoError },
-    /// The query finished, all batches were reported
-    Finished,
-    /// The query failed or was aborted
-    Failed(TrinoError),
 }
+
+/// Takes the events of a query, a failure stops the query
+type Report<'a, E> = &'a dyn Fn(TrinoEvent) -> Result<(), E>;
 
 /// The options of a query
 #[derive(Clone)]
@@ -84,128 +87,53 @@ impl Default for TrinoQueryOptions {
     }
 }
 
-/// How far a query got
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Phase {
-    /// The statement is posted, or the pages are fetched
-    Running,
-    /// The last page arrived, the query waits for the final QueryInfo
-    Finishing,
-    /// The query finished, failed or was aborted
-    Done,
-}
-
-/// The request of the statement or of a page of results
-#[derive(Debug, Clone)]
-struct PageFetch {
-    /// The statement or the next URI
-    request: TrinoRequest,
-    /// The attempt, from 1
-    attempt: u32,
-    /// When the first attempt was sent
-    started_at: Millis,
-}
-
-/// What a request is for
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pending {
-    /// The statement or a page
-    Page,
-    /// The QueryInfo with the plans of the stages
-    Plan,
-    /// A later QueryInfo for the operator summaries
-    Stats,
-}
-
-/// What a timer is for
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Timer {
-    /// Retry a page
-    PageRetry,
-    /// Fetch the QueryInfo again while summaries are missing
-    InfoRetry,
-    /// Fetch the QueryInfo of the finished query again
-    FinalPoll,
-    /// Stop waiting for the final QueryInfo
-    FinalBound,
-}
-
-/// The QueryInfos of the profile of a query
-#[derive(Debug, Clone, Default)]
-struct ProfileFetch {
-    /// Is the profile shown?
-    detail: bool,
-    /// Was the QueryInfo with the plans requested?
-    requested: bool,
-    /// The pending request of the plans
-    plan: Option<RequestId>,
-    /// The pending request of a QueryInfo for the operator summaries
-    stats: Option<RequestId>,
-    /// Does a request for the operator summaries wait for the plans?
-    stats_after_plan: bool,
-    /// Fetch the QueryInfo again once the pending request is done?
-    stale: bool,
-    /// The stages with done tasks that the requested QueryInfos cover
-    done_stages: usize,
-    /// The timer of the next QueryInfo while a stage with done tasks has no operator summaries
-    retry_timer: Option<TimerId>,
-}
-
-impl ProfileFetch {
-    /// Is a request for the operator summaries pending?
-    fn stats_pending(&self) -> bool {
-        self.stats.is_some() || self.stats_after_plan
-    }
-}
-
-/// The wait for the final QueryInfo of a finished query
-#[derive(Debug, Clone, Copy)]
-struct FinalFetch {
-    /// When the wait ends
-    deadline: Millis,
-    /// Does the wait start with a request that was pending when the query finished?
-    awaiting_pending: bool,
-}
-
-/// A query on a Trino channel
-pub struct TrinoQuery {
-    /// The options
-    options: TrinoQueryOptions,
-    /// How far the query got
-    phase: Phase,
+/// What a query knows of its run at Trino
+#[derive(Default)]
+struct QueryState {
     /// The id of the query at Trino, empty until the response to the statement
     query_id: String,
     /// The next URI of the latest response, none once the query is done
     next_uri: Option<String>,
     /// The statistics of the latest response
-    latest_stats: Option<Value>,
+    stats: Option<Value>,
     /// When the latest response arrived
-    latest_received_at: Millis,
-    /// The latest progress
-    latest_progress: Option<QueryExecutionProgress>,
+    received_at: Millis,
     /// The schema of the result
     schema: Option<SchemaRef>,
     /// The metrics of the requests and the result
     metrics: QueryExecutionMetrics,
-    /// The request of the statement or a page, none between the pages
-    page: Option<PageFetch>,
-    /// The QueryInfos of the profile
-    profile: ProfileFetch,
-    /// The wait for the final QueryInfo
-    final_fetch: Option<FinalFetch>,
-    /// The pending requests
-    pending: HashMap<RequestId, Pending>,
-    /// The running timers
-    timers: HashMap<TimerId, Timer>,
-    /// The next id of a request
-    next_request_id: RequestId,
-    /// The next id of a timer
-    next_timer_id: TimerId,
+    /// Did a response report the stages of the query?
+    has_stages: bool,
+    /// Was the QueryInfo with the plans of the stages answered?
+    plans_read: bool,
+}
+
+/// The response to the statement or a page of results
+struct Page {
+    result: TrinoQueryResult,
+    received_at: Millis,
+}
+
+/// A query on a Trino channel
+pub struct TrinoQuery<'a, H, T> {
+    host: &'a H,
+    transport: &'a T,
+    /// Say whether the profile is shown
+    controls: &'a QueryControls,
+    options: TrinoQueryOptions,
+    state: RefCell<QueryState>,
+    /// A response arrived, more stages may be done
+    progressed: Notify,
 }
 
 /// Are the tasks of a stage done? A stage waits for the query in PENDING and finishes with it.
 fn is_stage_done(state: Option<&str>) -> bool {
     matches!(state, Some("PENDING" | "FINISHED"))
+}
+
+/// The root of the stages of the statistics of a response, none before Trino planned the query
+fn root_stage(stats: Option<&Value>) -> Option<&Value> {
+    stats.and_then(|stats| stats.get("rootStage")).filter(|stage| !stage.is_null())
 }
 
 /// The stages of the statement stats whose tasks are done
@@ -260,452 +188,249 @@ pub fn derive_progress(
     }
 }
 
-impl TrinoQuery {
-    /// Start a query: post the statement
-    pub fn start(text: impl Into<String>, options: TrinoQueryOptions, now: Millis) -> (Self, Vec<StreamOutput>) {
-        let mut query = Self {
-            options,
-            phase: Phase::Running,
-            query_id: String::new(),
-            next_uri: None,
-            latest_stats: None,
-            latest_received_at: now,
-            latest_progress: None,
-            schema: None,
-            metrics: QueryExecutionMetrics::default(),
-            page: None,
-            profile: ProfileFetch::default(),
-            final_fetch: None,
-            pending: HashMap::new(),
-            timers: HashMap::new(),
-            next_request_id: 1,
-            next_timer_id: 1,
-        };
-        let mut out = Vec::new();
-        query.fetch_page(TrinoRequest::SubmitStatement { text: text.into() }, now, &mut out);
-        (query, out)
+impl<'a, H: Host, T: TrinoTransport> TrinoQuery<'a, H, T> {
+    pub fn new(host: &'a H, transport: &'a T, controls: &'a QueryControls, options: TrinoQueryOptions) -> Self {
+        Self { host, transport, controls, options, state: RefCell::default(), progressed: Notify::default() }
     }
 
-    /// The id of the query at Trino, empty until the response to the statement
-    pub fn query_id(&self) -> &str {
-        &self.query_id
-    }
     /// The schema of the result, once it is known
-    pub fn schema(&self) -> Option<&SchemaRef> {
-        self.schema.as_ref()
+    pub fn schema(&self) -> Option<SchemaRef> {
+        self.state.borrow().schema.clone()
     }
+
     /// The metrics of the requests and the result
-    pub fn metrics(&self) -> &QueryExecutionMetrics {
-        &self.metrics
-    }
-    /// The latest progress
-    pub fn latest_progress(&self) -> Option<&QueryExecutionProgress> {
-        self.latest_progress.as_ref()
-    }
-    /// Did the query finish, fail or was it aborted?
-    pub fn is_done(&self) -> bool {
-        self.phase == Phase::Done
+    pub fn metrics(&self) -> QueryExecutionMetrics {
+        self.state.borrow().metrics.clone()
     }
 
-    /// The request that cancels the query at Trino, none for a query without a next URI, which is done already. The
-    /// host sends it outside of the query and reads the outcome with `read_cancel_response`, the query keeps running
-    /// until the host aborts it.
+    /// The request that cancels the query at Trino, none for a query without a next URI, which is done already. Read
+    /// the outcome with `read_cancel_response`.
     pub fn cancel_request(&self) -> Option<TrinoRequest> {
-        self.next_uri.clone().map(|next_uri| TrinoRequest::CancelQuery { next_uri })
+        self.state.borrow().next_uri.clone().map(|next_uri| TrinoRequest::CancelQuery { next_uri })
     }
 
-    /// Show the profile of the query or stop showing it. The plans and the operator summaries are fetched only while
-    /// it is shown.
-    pub fn set_profile_detail(&mut self, wanted: bool, now: Millis) -> Vec<StreamOutput> {
-        let mut out = Vec::new();
-        self.profile.detail = wanted;
-        if !wanted {
-            self.clear_info_retry(&mut out);
-        }
-        self.request_profile(now, &mut out);
-        out
-    }
-
-    /// Abort the query, e.g. the user stopped it. The host drops the pending requests and timers.
-    pub fn abort(&mut self) -> Vec<StreamOutput> {
-        let mut out = Vec::new();
-        if self.phase != Phase::Done {
-            self.end(&mut out);
-            out.push(StreamOutput::Failed(TrinoError::new(TrinoErrorKind::Aborted, "The query was aborted")));
-        }
-        out
-    }
-
-    /// A request was answered or failed in the network. Outcomes of unknown requests are ignored, e.g. those of an
-    /// ended query.
-    pub fn on_response(&mut self, id: RequestId, outcome: &FetchOutcome, now: Millis) -> Vec<StreamOutput> {
-        let mut out = Vec::new();
-        match self.pending.remove(&id) {
-            Some(Pending::Page) => self.on_page(Ok(outcome), now, &mut out),
-            Some(Pending::Plan) => self.on_plan(query_info_of(Ok(outcome)), now, &mut out),
-            Some(Pending::Stats) => self.on_stats(query_info_of(Ok(outcome)), now, &mut out),
-            None => {}
-        }
-        out
-    }
-
-    /// A request couldn't be sent, e.g. its URI is invalid or the refresh of the access token failed. It is not
-    /// retried.
-    pub fn on_request_failed(&mut self, id: RequestId, error: TrinoError, now: Millis) -> Vec<StreamOutput> {
-        let mut out = Vec::new();
-        match self.pending.remove(&id) {
-            Some(Pending::Page) => self.on_page(Err(error), now, &mut out),
-            Some(Pending::Plan) => self.on_plan(Err(error), now, &mut out),
-            Some(Pending::Stats) => self.on_stats(Err(error), now, &mut out),
-            None => {}
-        }
-        out
-    }
-
-    /// A timer fired. Unknown timers are ignored, e.g. those that were cleared.
-    pub fn on_timer(&mut self, id: TimerId, now: Millis) -> Vec<StreamOutput> {
-        let mut out = Vec::new();
-        match self.timers.remove(&id) {
-            Some(Timer::PageRetry) => {
-                if let Some(request) = self.page.as_ref().map(|page| page.request.clone()) {
-                    self.send(request, Pending::Page, &mut out);
-                }
-            }
-            Some(Timer::InfoRetry) => {
-                self.profile.retry_timer = None;
-                self.fetch_stats(now, &mut out);
-            }
-            Some(Timer::FinalPoll) => self.fetch_stats(now, &mut out),
-            Some(Timer::FinalBound) => self.finish(&mut out),
-            None => {}
-        }
-        out
-    }
-
-    /// Send a request
-    fn send(&mut self, request: TrinoRequest, pending: Pending, out: &mut Vec<StreamOutput>) -> RequestId {
-        let id = self.next_request_id;
-        self.next_request_id = self.next_request_id.wrapping_add(1);
-        self.pending.insert(id, pending);
-        out.push(StreamOutput::Send { id, request });
-        id
-    }
-
-    /// Start a timer
-    fn start_timer(&mut self, timer: Timer, delay_ms: u64, out: &mut Vec<StreamOutput>) -> TimerId {
-        let id = self.next_timer_id;
-        self.next_timer_id = self.next_timer_id.wrapping_add(1);
-        self.timers.insert(id, timer);
-        out.push(StreamOutput::StartTimer { id, delay_ms });
-        id
-    }
-
-    /// Clear a timer
-    fn clear_timer(&mut self, id: TimerId, out: &mut Vec<StreamOutput>) {
-        if self.timers.remove(&id).is_some() {
-            out.push(StreamOutput::ClearTimer { id });
-        }
-    }
-
-    /// Clear the timer of the next QueryInfo
-    fn clear_info_retry(&mut self, out: &mut Vec<StreamOutput>) {
-        if let Some(id) = self.profile.retry_timer.take() {
-            self.clear_timer(id, out);
-        }
-    }
-
-    /// Fetch the statement or a page
-    fn fetch_page(&mut self, request: TrinoRequest, now: Millis, out: &mut Vec<StreamOutput>) {
-        self.metrics.total_query_requests_started += 1;
-        self.page = Some(PageFetch { request: request.clone(), attempt: 1, started_at: now });
-        self.send(request, Pending::Page, out);
-    }
-
-    /// Publish the progress of the latest statistics
-    fn publish_progress(&mut self, out: &mut Vec<StreamOutput>) {
-        let progress = derive_progress(self.latest_stats.as_ref(), &self.metrics, self.latest_received_at);
-        self.latest_progress = Some(progress.clone());
-        out.push(StreamOutput::Progress(progress));
-    }
-
-    /// The statement or a page was answered
-    fn on_page(&mut self, outcome: Result<&FetchOutcome, TrinoError>, now: Millis, out: &mut Vec<StreamOutput>) {
-        let Some(mut page) = self.page.take() else {
-            return;
-        };
-        let statement = matches!(page.request, TrinoRequest::SubmitStatement { .. });
-        let status = match &outcome {
-            Ok(FetchOutcome::Response(response)) => Some(response.status),
-            _ => None,
-        };
-        let read = match outcome {
-            Err(error) => ResultPageOutcome::Failed(error),
-            Ok(FetchOutcome::Response(response)) if statement => match read_statement_response(response) {
-                Ok(result) => ResultPageOutcome::Page(result),
-                Err(error) => ResultPageOutcome::Failed(error),
-            },
-            Ok(FetchOutcome::NetworkError(message)) if statement => {
-                ResultPageOutcome::Failed(TrinoError::new(TrinoErrorKind::Network, message.clone()))
-            }
-            Ok(outcome) => read_result_page(outcome, page.attempt, &self.options.retry_policy),
-        };
-        match read {
-            ResultPageOutcome::Retry { delay_ms } => {
-                let mut warning = TrinoError::new(TrinoErrorKind::Network, "A request of query results failed");
-                warning.data.insert("attempt".into(), page.attempt.to_string());
-                if let Some(status) = status {
-                    warning.data.insert("status".into(), status.to_string());
-                }
-                out.push(StreamOutput::Warning {
-                    message: "Retrying a request of query results".into(),
-                    error: warning,
-                });
-                page.attempt += 1;
-                self.page = Some(page);
-                self.start_timer(Timer::PageRetry, delay_ms, out);
-            }
-            ResultPageOutcome::Failed(error) => {
-                self.metrics.total_query_requests_failed += 1;
-                self.metrics.total_query_request_duration_ms += now - page.started_at;
-                self.fail(error, out);
-            }
-            ResultPageOutcome::Page(result) => self.on_page_result(result, statement, page.started_at, now, out),
-        }
-    }
-
-    /// The statement or a page arrived
-    fn on_page_result(
-        &mut self,
-        result: TrinoQueryResult,
-        statement: bool,
-        started_at: Millis,
-        now: Millis,
-        out: &mut Vec<StreamOutput>,
-    ) {
-        if !result.id.is_empty() {
-            self.query_id = result.id.clone();
-        }
-        self.latest_stats = result.stats;
-        self.latest_received_at = now;
-        self.next_uri = result.next_uri;
-
-        // Did the query fail?
-        if let Some(error) = result.error {
-            self.metrics.total_query_requests_failed += 1;
-            self.fail(error.to_error(), out);
-            return;
-        }
-        self.metrics.total_query_requests_succeeded += 1;
-        self.metrics.total_query_request_duration_ms += now - started_at;
-
-        // Do we have a schema already?
-        if self.schema.is_none() {
-            if let Some(columns) = &result.columns {
-                let schema = trino_schema(columns);
-                self.schema = Some(schema.clone());
-                out.push(StreamOutput::Schema(schema));
+    /// Run a statement to the end of its result
+    pub async fn run<E: From<TrinoError>>(
+        &self,
+        text: &str,
+        report: impl Fn(TrinoEvent) -> Result<(), E>,
+    ) -> Result<(), E> {
+        {
+            // The profile is followed next to the pages, for as long as they arrive
+            let pages = pin!(self.read_pages(text, &report));
+            let profile = pin!(self.follow_profile(&report));
+            match select(pages, profile).await {
+                Either::Left((pages, _)) => pages?,
+                Either::Right((Err(error), _)) => return Err(error),
+                Either::Right((Ok(never), _)) => match never {},
             }
         }
-
-        if statement {
-            // The response to the statement carries the first progress (QUEUED)
-            if self.latest_stats.is_some() {
-                self.publish_progress(out);
-                self.request_profile(now, out);
+        if self.controls.profile_shown() && self.state.borrow().has_stages {
+            let info = self.read_final_query_info(&report);
+            if let Some(read) = timeout(self.host, QUERY_INFO_FINAL_TIMEOUT_MS as f64, info).await {
+                read?;
             }
         }
-        // Request the next page before translating this one
-        if let Some(next_uri) = self.next_uri.clone() {
-            self.fetch_page(TrinoRequest::FetchResults { next_uri }, now, out);
-        }
-        if let Some(rows) = result.data {
-            let Some(schema) = self.schema.clone() else {
-                self.fail(TrinoError::protocol("Result schema is missing"), out);
-                return;
-            };
-            let batch = match rows_to_record_batch(&schema, &rows, self.options.time_zones.as_ref()) {
-                Ok(batch) => batch,
-                Err(error) => {
-                    self.fail(error, out);
-                    return;
+        Ok(())
+    }
+
+    // The pages
+
+    /// Post the statement and report the pages of its result
+    async fn read_pages<E: From<TrinoError>>(&self, text: &str, report: Report<'_, E>) -> Result<(), E> {
+        let mut page = self.counted(self.post_statement(text)).await?;
+        self.accept(&page)?;
+        report(TrinoEvent::Started)?;
+        loop {
+            let next_uri = page.result.next_uri.take();
+            let next = async {
+                match next_uri {
+                    Some(next_uri) => self.counted(self.fetch_page(next_uri, report)).await.map(Some),
+                    None => Ok(None),
                 }
             };
-            self.metrics.total_batches_received += 1;
-            self.metrics.total_rows_received += batch.num_rows() as u64;
-            self.publish_progress(out);
-            self.request_profile(now, out);
-            out.push(StreamOutput::Batch(batch));
-        } else if !statement {
-            self.publish_progress(out);
-            self.request_profile(now, out);
-        }
-        if self.next_uri.is_none() {
-            self.finish_query_info(now, out);
+            // The request of the next page goes out first, Trino fills the page while this one is translated
+            let (next, ()) = try_join(next, async { self.report_page(page.result, report) }).await?;
+            let Some(next) = next else { return Ok(()) };
+            self.accept(&next)?;
+            page = next;
         }
     }
 
-    /// Request the QueryInfo with the plans once the stages exist and the profile is shown, and again whenever more
-    /// stages are done
-    fn request_profile(&mut self, now: Millis, out: &mut Vec<StreamOutput>) {
-        if !self.profile.detail || self.phase == Phase::Done || self.query_id.is_empty() {
-            return;
+    /// Post the statement, it is not retried
+    async fn post_statement(&self, text: &str) -> TrinoResult<TrinoQueryResult> {
+        match self.transport.send(&TrinoRequest::SubmitStatement { text: text.to_string() }).await? {
+            FetchOutcome::Response(response) => read_statement_response(&response),
+            FetchOutcome::NetworkError(message) => Err(TrinoError::new(TrinoErrorKind::Network, message)),
         }
-        let Some(root_stage) =
-            self.latest_stats.as_ref().and_then(|stats| stats.get("rootStage")).filter(|stage| !stage.is_null())
-        else {
-            return;
+    }
+
+    /// Fetch a page of results, a failed request is retried after a delay
+    async fn fetch_page<E: From<TrinoError>>(
+        &self,
+        next_uri: String,
+        report: Report<'_, E>,
+    ) -> Result<TrinoQueryResult, E> {
+        let request = TrinoRequest::FetchResults { next_uri };
+        let mut attempt = 1;
+        loop {
+            let outcome = self.transport.send(&request).await?;
+            match read_result_page(&outcome, attempt, &self.options.retry_policy) {
+                ResultPageOutcome::Page(page) => return Ok(page),
+                ResultPageOutcome::Failed(error) => return Err(error.into()),
+                ResultPageOutcome::Retry { delay_ms } => {
+                    let mut error = TrinoError::new(TrinoErrorKind::Network, "A request of query results failed");
+                    error.data.insert("attempt".into(), attempt.to_string());
+                    if let FetchOutcome::Response(response) = &outcome {
+                        error.data.insert("status".into(), response.status.to_string());
+                    }
+                    report(TrinoEvent::Warning { message: "Retrying a request of query results".into(), error })?;
+                    self.host.sleep(delay_ms as f64).await;
+                    attempt += 1;
+                }
+            }
+        }
+    }
+
+    /// Count the request of the statement or a page with its retries. A page that reports an error counts as failed.
+    async fn counted<E>(&self, request: impl Future<Output = Result<TrinoQueryResult, E>>) -> Result<Page, E> {
+        self.state.borrow_mut().metrics.total_query_requests_started += 1;
+        let started_at = self.now();
+        let result = request.await;
+        let received_at = self.now();
+        let metrics = &mut self.state.borrow_mut().metrics;
+        metrics.total_query_request_duration_ms += received_at - started_at;
+        match &result {
+            Ok(page) if page.error.is_none() => metrics.total_query_requests_succeeded += 1,
+            _ => metrics.total_query_requests_failed += 1,
+        }
+        Ok(Page { result: result?, received_at })
+    }
+
+    /// Take over what a page says of the query, fails with the error that it reports
+    fn accept(&self, page: &Page) -> TrinoResult<()> {
+        {
+            let mut state = self.state.borrow_mut();
+            if !page.result.id.is_empty() {
+                state.query_id = page.result.id.clone();
+            }
+            state.next_uri = page.result.next_uri.clone();
+            state.stats = page.result.stats.clone();
+            state.received_at = page.received_at;
+            state.has_stages |= root_stage(state.stats.as_ref()).is_some();
+        }
+        self.progressed.notify();
+        page.result.error.as_ref().map_or(Ok(()), |error| Err(error.to_error()))
+    }
+
+    /// Translate a page and report its progress and its rows
+    fn report_page<E: From<TrinoError>>(&self, page: TrinoQueryResult, report: Report<'_, E>) -> Result<(), E> {
+        if let Some(columns) = page.columns.filter(|_| self.schema().is_none()) {
+            let schema = trino_schema(&columns);
+            self.state.borrow_mut().schema = Some(schema.clone());
+            report(TrinoEvent::Schema(schema))?;
+        }
+        let Some(rows) = page.data else {
+            return report(TrinoEvent::Progress(self.progress()));
         };
-        let done_stages = count_done_stages(root_stage);
-        if !self.profile.requested {
-            self.profile.requested = true;
-            self.profile.done_stages = done_stages;
-            let request = TrinoRequest::FetchQueryInfo { query_id: self.query_id.clone() };
-            self.profile.plan = Some(self.send(request, Pending::Plan, out));
-        } else if done_stages > self.profile.done_stages {
-            self.profile.done_stages = done_stages;
-            self.fetch_stats(now, out);
+        let schema = self.schema().ok_or_else(|| TrinoError::protocol("Result schema is missing"))?;
+        let batch = rows_to_record_batch(&schema, &rows, self.options.time_zones.as_ref())?;
+        {
+            let metrics = &mut self.state.borrow_mut().metrics;
+            metrics.total_batches_received += 1;
+            metrics.total_rows_received += batch.num_rows() as u64;
+        }
+        report(TrinoEvent::Progress(self.progress()))?;
+        report(TrinoEvent::Batch(batch))
+    }
+
+    /// The progress of the latest response
+    fn progress(&self) -> QueryExecutionProgress {
+        let state = self.state.borrow();
+        derive_progress(state.stats.as_ref(), &state.metrics, state.received_at)
+    }
+
+    fn now(&self) -> Millis {
+        self.host.now() as Millis
+    }
+
+    // The profile
+
+    /// Fetch the plans of the stages once they exist and the profile is shown, and their operator summaries whenever
+    /// more stages are done. Runs until it is dropped, only a failed report ends it.
+    async fn follow_profile<E: From<TrinoError>>(&self, report: Report<'_, E>) -> Result<Infallible, E> {
+        let mut covered = self.more_done_stages(None).await;
+        let mut incomplete = self.read_query_info(report).await?.as_ref().is_some_and(lacks_operator_summaries);
+        loop {
+            let more = self.more_done_stages(covered);
+            if incomplete {
+                // Trino may still wait for the final infos of the tasks, look again shortly
+                match timeout(self.host, QUERY_INFO_RETRY_MS as f64, more).await {
+                    Some(done) => covered = done,
+                    None if self.controls.profile_shown() => {}
+                    None => {
+                        incomplete = false;
+                        continue;
+                    }
+                }
+            } else {
+                covered = more.await;
+            }
+            incomplete = self.read_query_info(report).await?.as_ref().is_some_and(lacks_operator_summaries);
         }
     }
 
-    /// Fetch a QueryInfo for the operator summaries, after the plans. One request at a time, a request while one is
-    /// pending fetches once more after it.
-    fn fetch_stats(&mut self, _now: Millis, out: &mut Vec<StreamOutput>) {
-        if self.profile.stats_pending() {
-            self.profile.stale = true;
-            return;
-        }
-        if self.phase == Phase::Done || self.query_id.is_empty() {
-            return;
-        }
-        self.clear_info_retry(out);
-        if self.profile.plan.is_some() {
-            self.profile.stats_after_plan = true;
-        } else {
-            let request = TrinoRequest::FetchQueryInfo { query_id: self.query_id.clone() };
-            self.profile.stats = Some(self.send(request, Pending::Stats, out));
-        }
+    /// Wait until more stages are done than a number and the profile is shown, for none until there are stages
+    async fn more_done_stages(&self, than: Option<usize>) -> Option<usize> {
+        self.progressed.until(|| self.done_stages() > than).await;
+        self.controls.until_profile_shown().await;
+        self.done_stages().max(than)
     }
 
-    /// Fetch the QueryInfo again later while a stage with done tasks reports no operator summaries and the query runs
-    fn retry_query_info_if_incomplete(&mut self, info: &Value, out: &mut Vec<StreamOutput>) {
-        if self.phase != Phase::Running || !self.profile.detail || !lacks_operator_summaries(info) {
-            return;
-        }
-        if self.profile.retry_timer.is_none() {
-            self.profile.retry_timer = Some(self.start_timer(Timer::InfoRetry, QUERY_INFO_RETRY_MS, out));
-        }
+    /// The stages whose tasks are done, none before there are stages
+    fn done_stages(&self) -> Option<usize> {
+        root_stage(self.state.borrow().stats.as_ref()).map(count_done_stages)
     }
 
-    /// The QueryInfo with the plans arrived or failed
-    fn on_plan(&mut self, info: Result<Value, TrinoError>, now: Millis, out: &mut Vec<StreamOutput>) {
-        self.profile.plan = None;
+    /// Fetch the QueryInfo and report it: the first time for the plans of the stages, later for their operator
+    /// summaries. None if it failed, which doesn't fail the query.
+    async fn read_query_info<E: From<TrinoError>>(&self, report: Report<'_, E>) -> Result<Option<Value>, E> {
+        let request = TrinoRequest::FetchQueryInfo { query_id: self.state.borrow().query_id.clone() };
+        let info = match self.transport.send(&request).await {
+            Ok(FetchOutcome::Response(response)) => read_query_info(&response),
+            Ok(FetchOutcome::NetworkError(message)) => Err(TrinoError::new(TrinoErrorKind::Network, message)),
+            Err(error) => Err(error),
+        };
+        let plans = !std::mem::replace(&mut self.state.borrow_mut().plans_read, true);
         match info {
             Ok(info) => {
-                let mut progress = derive_progress(self.latest_stats.as_ref(), &self.metrics, self.latest_received_at);
-                progress.engine_progress =
-                    Some(EngineProgressPayload::TrinoQueryInfo { info: info.clone(), received_at: now });
-                out.push(StreamOutput::Progress(progress));
-                self.retry_query_info_if_incomplete(&info, out);
+                let (payload, received_at) = (info.clone(), self.now());
+                let mut progress = self.progress();
+                progress.engine_progress = Some(if plans {
+                    EngineProgressPayload::TrinoQueryInfo { info: payload, received_at }
+                } else {
+                    EngineProgressPayload::TrinoQueryInfoStats { info: payload, received_at }
+                });
+                report(TrinoEvent::Progress(progress))?;
+                Ok(Some(info))
             }
-            Err(error) => out.push(StreamOutput::Warning { message: "Failed to fetch the query plan".into(), error }),
-        }
-        // A request for the operator summaries waited for the plans
-        if self.profile.stats_after_plan {
-            self.profile.stats_after_plan = false;
-            if self.phase != Phase::Done && !self.query_id.is_empty() {
-                let request = TrinoRequest::FetchQueryInfo { query_id: self.query_id.clone() };
-                self.profile.stats = Some(self.send(request, Pending::Stats, out));
+            Err(error) => {
+                if plans {
+                    report(TrinoEvent::Warning { message: "Failed to fetch the query plan".into(), error })?;
+                }
+                Ok(None)
             }
         }
     }
 
-    /// A QueryInfo for the operator summaries arrived or failed
-    fn on_stats(&mut self, info: Result<Value, TrinoError>, now: Millis, out: &mut Vec<StreamOutput>) {
-        self.profile.stats = None;
-        let info = info.ok();
-        if let Some(info) = &info {
-            let mut progress = derive_progress(self.latest_stats.as_ref(), &self.metrics, self.latest_received_at);
-            progress.engine_progress =
-                Some(EngineProgressPayload::TrinoQueryInfoStats { info: info.clone(), received_at: now });
-            out.push(StreamOutput::Progress(progress));
-        }
-        if let Some(final_fetch) = &mut self.final_fetch {
-            // The query finished: fetch until the QueryInfo is final
-            if final_fetch.awaiting_pending {
-                // A request that predates the end of the query, the wait starts with a new one
-                final_fetch.awaiting_pending = false;
-                self.profile.stale = false;
-                self.fetch_stats(now, out);
-                return;
+    /// Fetch the QueryInfo of the finished query until it is final or a request fails
+    async fn read_final_query_info<E: From<TrinoError>>(&self, report: Report<'_, E>) -> Result<(), E> {
+        while let Some(info) = self.read_query_info(report).await? {
+            if is_final_query_info(&info) {
+                break;
             }
-            let deadline = final_fetch.deadline;
-            let done = match &info {
-                None => true,
-                Some(info) => is_final_query_info(info) || now + QUERY_INFO_FINAL_RETRY_MS as i64 >= deadline,
-            };
-            if done {
-                self.finish(out);
-            } else {
-                self.start_timer(Timer::FinalPoll, QUERY_INFO_FINAL_RETRY_MS, out);
-            }
-            return;
+            self.host.sleep(QUERY_INFO_FINAL_RETRY_MS as f64).await;
         }
-        if self.profile.stale {
-            self.profile.stale = false;
-            self.fetch_stats(now, out);
-        } else if let Some(info) = &info {
-            self.retry_query_info_if_incomplete(info, out);
-        }
-    }
-
-    /// The last page arrived: wait for the final QueryInfo if the profile is shown, then finish
-    fn finish_query_info(&mut self, now: Millis, out: &mut Vec<StreamOutput>) {
-        self.clear_info_retry(out);
-        if !(self.profile.detail && self.profile.requested) || self.query_id.is_empty() {
-            self.finish(out);
-            return;
-        }
-        self.phase = Phase::Finishing;
-        let awaiting_pending = self.profile.stats_pending();
-        self.final_fetch = Some(FinalFetch { deadline: now + QUERY_INFO_FINAL_TIMEOUT_MS as i64, awaiting_pending });
-        self.start_timer(Timer::FinalBound, QUERY_INFO_FINAL_TIMEOUT_MS, out);
-        if !awaiting_pending {
-            self.fetch_stats(now, out);
-        }
-    }
-
-    /// End the query: clear the timers and forget the pending requests
-    fn end(&mut self, out: &mut Vec<StreamOutput>) {
-        self.phase = Phase::Done;
-        self.page = None;
-        self.final_fetch = None;
-        self.pending.clear();
-        self.profile.plan = None;
-        self.profile.stats = None;
-        self.profile.stats_after_plan = false;
-        self.profile.retry_timer = None;
-        let mut timers: Vec<TimerId> = self.timers.drain().map(|(id, _)| id).collect();
-        timers.sort_unstable();
-        out.extend(timers.into_iter().map(|id| StreamOutput::ClearTimer { id }));
-    }
-
-    /// The query finished
-    fn finish(&mut self, out: &mut Vec<StreamOutput>) {
-        self.end(out);
-        out.push(StreamOutput::Finished);
-    }
-
-    /// The query failed
-    fn fail(&mut self, error: TrinoError, out: &mut Vec<StreamOutput>) {
-        self.end(out);
-        out.push(StreamOutput::Failed(error));
-    }
-}
-
-/// The QueryInfo of the outcome of its request
-fn query_info_of(outcome: Result<&FetchOutcome, TrinoError>) -> Result<Value, TrinoError> {
-    match outcome? {
-        FetchOutcome::Response(response) => read_query_info(response),
-        FetchOutcome::NetworkError(message) => Err(TrinoError::new(TrinoErrorKind::Network, message.clone())),
+        Ok(())
     }
 }
