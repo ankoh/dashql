@@ -81,7 +81,7 @@ Rules of the work:
   update back to an older commit.
 - **Phase 3, enabled for latest:** the handoff, see below, tested from the real Electron app to the real Tauri app on
   unsigned builds. `on_push_main.yml` opts into `handoff_electron`; latest releases offer the universal Tauri dmg for
-  download. Stable stays on Electron. Open: the Squirrel swap on signed builds and the stable rollout.
+  download and have no Electron app. Stable stays on Electron. Open: the Squirrel swap on signed builds and the stable rollout.
 - **Phase 5, in progress:** the same crate builds for the simulator and devices (`//bazel/platforms:aarch64_ios_sim`,
   `:aarch64_ios`; `:app_ios_sim` in a configuration of its own). `agent`, `updates` and `rfd` are macOS only in
   BUILD.bazel. The host injects `__DASHQL_TAURI_HOST__` with the members it offers (`BRIDGE_MEMBERS` of src/lib.rs),
@@ -299,8 +299,11 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
   It is one-way per channel: pack never removes `handoff-mac.yml`, so once a publish wrote it, a later publish
   without the flag leaves it at an older Tauri release that Electron N and later don't take (no downgrades) and the
   Electron apps of the channel get no update. With the handoff enabled the download metadata lists the universal
-  Tauri dmg for both architectures; otherwise it keeps the Electron dmgs. `latest-mac.yml` keeps pointing at
-  Electron, so versions before N update to N, then hand off: from N-2 that's two hops. No `latest-mac.yml` may ever
+  Tauri dmg for both architectures; otherwise it keeps the Electron dmgs. A release with the handoff has no Electron app
+  (pack refuses both): electron-updater takes only a newer version, an Electron app of the version of the handoff shows
+  "up to date" and never hands off. `latest-mac.yml` stays at N, the last Electron release of the channel, so versions
+  before N update to N, then hand off: from N-2 that's two hops. For stable that means one Electron release with the
+  handoff code first, then the handoff from the next version on. No `latest-mac.yml` may ever
   point at a
   Tauri zip, since Squirrel would swap the bundle without the copy. The Tauri dmg isn't offered for download before
   `handoff_electron` is on, for the same reason.
@@ -334,8 +337,8 @@ After N's handoff has been out for a while:
 - N, the handoff release, is built from the Electron code before it goes; its tag keeps it buildable.
 - Rewrite `docs/design/electron.md` as `docs/design/tauri.md` (the bridge, the one command, the handoff), linking
   `tauri_origin.md`, and update the AGENTS.md index.
-- Keep `handoff-mac.yml` and N published for late updaters. publish stops rewriting `latest-mac.yml`, which stays at
-  the last Electron release; `pack vacuum` keeps every version that a channel file points to, so that release stays
+- Keep `handoff-mac.yml` and N published for late updaters. `latest-mac.yml` stays at the last Electron release, as it
+  does since the handoff of the channel; `pack vacuum` keeps every version that a channel file points to, so that release stays
   downloadable however many Tauri releases follow.
 
 ## Phase 5: iOS

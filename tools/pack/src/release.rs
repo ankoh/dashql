@@ -65,7 +65,8 @@ pub struct ReleaseArgs {
     pub git_repo: GitInfo,
     /// The version, id and channel of the release
     pub release_version: ReleaseVersion,
-    /// The artifacts of the Electron app, none in a release of the Tauri host only (the channel dev)
+    /// The artifacts of the Electron app, none in a release of the Tauri host only (with the handoff, or of the channel
+    /// dev)
     pub electron: Option<ElectronArtifacts>,
     /// The artifacts of the Tauri host, published beside Electron until it replaces it (docs/wip/tauri_migration.md)
     pub tauri: Option<TauriArtifacts>,
@@ -319,9 +320,9 @@ impl Release {
                     &mut release.file_uploads,
                 )?;
             }
-            // Offer Tauri for new installs only once the channel can migrate existing Electron installs, or when the
-            // channel has no Electron app
-            if tauri.handoff || args.electron.is_none() {
+            // Offer Tauri for new installs only once the release has no Electron app: the channel hands off the existing
+            // Electron installs, or never had any
+            if args.electron.is_none() {
                 let dmg_name = file_name(&tauri.artifact(&args.release_version.version, ".dmg"))?;
                 release.release_metadata.bundles = vec![Bundle {
                     url: format!("{}/{}/{}", args.remote_base_url, remote_paths.release_directory, dmg_name),
@@ -576,6 +577,7 @@ mod tests {
     async fn the_handoff_points_electron_to_the_zip_of_the_tauri_app() {
         let dir = TempDir::new();
         let mut args = release_args(&dir, 0);
+        args.electron = None;
         args.tauri = Some(TauriArtifacts { handoff: true, ..tauri_artifacts(&dir, "1.2.3") });
         let release = Release::build(args).await.unwrap();
         assert!(release.file_uploads.contains_key(&format!("releases/1.2.3/{TAURI_ZIP}")));
@@ -606,18 +608,15 @@ mod tests {
                 BundleTarget { platform: Platform::Darwin, arch: Architecture::X86_64 },
             ]
         );
-        // Older Electron apps must first update to the Electron release that can copy their storage.
-        for (_, manifest) in &release.electron_channel_manifests {
-            let manifest = std::str::from_utf8(manifest).unwrap();
-            assert!(manifest.contains("/macos/"));
-            assert!(!manifest.contains("universal"));
-        }
+        // Older Electron apps must first update to the last Electron release, which can copy their storage
+        assert!(release.electron_channel_manifests.is_empty());
     }
 
     #[tokio::test]
     async fn the_vacuum_keeps_the_release_that_the_published_channels_point_to() {
         let dir = TempDir::new();
         let mut args = release_args(&dir, 0);
+        args.electron = None;
         args.tauri = Some(TauriArtifacts { handoff: true, ..tauri_artifacts(&dir, "1.2.3") });
         let release = Release::build(args).await.unwrap();
         let s3 = FakeS3::start().await;
@@ -641,6 +640,7 @@ mod tests {
     async fn the_handoff_moves_with_the_channel_after_its_zip() {
         let dir = TempDir::new();
         let mut args = release_args(&dir, 4);
+        args.electron = None;
         args.tauri = Some(TauriArtifacts { handoff: true, ..tauri_artifacts(&dir, "1.2.4-latest.4") });
         let release = Release::build(args).await.unwrap();
         let s3 = FakeS3::start().await;
@@ -655,8 +655,8 @@ mod tests {
             assert_eq!(requests[put].headers.get("cache-control").map(String::as_str), Some("no-cache"));
             assert_eq!(requests[put].headers.get("content-type").map(String::as_str), Some("application/yaml"));
         }
-        // Electron keeps its own feed beside it, until the apps of the channel updated
-        assert!(s3.object("channels/latest/macos/arm64/latest-mac.yml").is_some());
+        // The feed of Electron stays at the last Electron release
+        assert_eq!(s3.object("channels/latest/macos/arm64/latest-mac.yml"), None);
         assert_eq!(s3.object("channels/stable/macos/arm64/handoff-mac.yml"), None);
         let metadata: ReleaseMetadata = serde_json::from_slice(&s3.object("latest.json").unwrap()).unwrap();
         assert_eq!(metadata.bundles.len(), 1);
@@ -708,6 +708,7 @@ mod tests {
         assert!(error.to_string().contains("missing Tauri artifact"), "{error}");
 
         let mut args = release_args(&dir, 0);
+        args.electron = None;
         args.tauri = Some(TauriArtifacts { handoff: true, ..tauri_artifacts(&dir, "1.2.3") });
         std::fs::remove_file(dir.path().join(TAURI_ZIP)).unwrap();
         let error = Release::build(args).await.unwrap_err();

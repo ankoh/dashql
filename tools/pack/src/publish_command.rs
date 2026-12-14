@@ -10,8 +10,8 @@ use clap::Parser;
 use semver::Version;
 use std::path::PathBuf;
 
-/// Publish the macOS artifacts of a release to R2: Electron and the Tauri host beside it (stable, latest), or the
-/// Tauri host only (dev)
+/// Publish the macOS artifacts of a release to R2: Electron and the Tauri host beside it (stable), or the Tauri host
+/// only, with the handoff from Electron (latest) or without (dev)
 #[derive(Parser, Debug)]
 pub struct PublishArgs {
     /// Build the release without uploading anything to R2
@@ -24,7 +24,7 @@ pub struct PublishArgs {
     #[arg(long, required = true)]
     source_dir: PathBuf,
 
-    // The artifacts of Electron, all of them or none: a release of the channel dev has none
+    // The artifacts of Electron, all of them or none: a release with the handoff or of the channel dev has none
     /// The arm64 macOS DMG
     #[arg(long)]
     macos_arm64_dmg_path: Option<PathBuf>,
@@ -55,7 +55,8 @@ pub struct PublishArgs {
     #[arg(long)]
     tauri_package_dir: Option<PathBuf>,
     /// Hand off the Electron apps of the channel to the Tauri app: publish `DashQL-<version>-universal.zip` of the
-    /// package for Squirrel.Mac and `handoff-mac.yml`, the Electron apps copy their storage and update to it
+    /// package for Squirrel.Mac and `handoff-mac.yml`, the Electron apps copy their storage and update to it. The
+    /// release has no Electron app, `latest-mac.yml` stays at the last one
     #[arg(long, requires = "tauri_package_dir")]
     tauri_handoff: bool,
 }
@@ -98,8 +99,13 @@ pub async fn publish(args: PublishArgs, env: &Env) -> Result<()> {
     if args.channel == ReleaseChannel::Dev && (electron.is_some() || args.tauri_handoff) {
         return Err(anyhow!("the channel dev has the Tauri host only, without Electron and without the handoff"));
     }
-    if args.channel != ReleaseChannel::Dev && electron.is_none() {
-        return Err(anyhow!("the channel {} needs the artifacts of Electron", args.channel));
+    // An Electron app of the version of the handoff would be up to date and never hand off: electron-updater takes only
+    // a newer version. latest-mac.yml stays at the last Electron release, which every handoff is newer than
+    if electron.is_some() && args.tauri_handoff {
+        return Err(anyhow!("a release with the handoff has no Electron app, it would be up to date"));
+    }
+    if args.channel != ReleaseChannel::Dev && electron.is_none() && !args.tauri_handoff {
+        return Err(anyhow!("the channel {} needs the artifacts of Electron or the handoff", args.channel));
     }
 
     // Resolve the git version
@@ -311,12 +317,12 @@ mod tests {
         assert!(s3.object("channels/stable/macos/arm64/latest-mac.yml").is_some());
     }
 
-    /// The arguments of the publish workflow of dev: the Tauri host only
-    fn dev_args(source: &TempDir, artifacts: &TempDir, version: &str) -> PublishArgs {
+    /// The arguments of the publish workflow without Electron: the Tauri host only
+    fn tauri_only_args(source: &TempDir, artifacts: &TempDir, version: &str, channel: &str) -> PublishArgs {
         let mut argv: Vec<String> = vec![
             "publish".into(),
             "--channel".into(),
-            "dev".into(),
+            channel.into(),
             "--source-dir".into(),
             source.path().display().to_string(),
         ];
@@ -329,7 +335,7 @@ mod tests {
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 2);
         let s3 = FakeS3::start().await;
-        publish(dev_args(&source, &artifacts, "1.2.4-dev.2.gabc"), &s3.env()).await.unwrap();
+        publish(tauri_only_args(&source, &artifacts, "1.2.4-dev.2.gabc", "dev"), &s3.env()).await.unwrap();
         let feed: serde_json::Value =
             serde_json::from_slice(&s3.object("channels/dev/macos/latest.json").unwrap()).unwrap();
         assert_eq!(feed["version"], "1.2.4-dev.2.gabc");
@@ -349,10 +355,47 @@ mod tests {
         let tauri = tauri_args(&artifacts, version);
         let error = publish(args(&source, &artifacts, version, "dev", &tauri), &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("Tauri host only"), "{error}");
-        let mut handoff = dev_args(&source, &artifacts, version);
+        let mut handoff = tauri_only_args(&source, &artifacts, version, "dev");
         handoff.tauri_handoff = true;
         let error = publish(handoff, &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("Tauri host only"), "{error}");
+        assert!(s3.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_handoff_leaves_the_feed_of_electron_at_the_last_electron_release() {
+        let (source, electron, tauri) = (TempDir::new(), TempDir::new(), TempDir::new());
+        git_repository(source.path(), "v1.2.3", 3);
+        let s3 = FakeS3::start().await;
+        publish(args(&source, &electron, "1.2.4-latest.2.gabc", "latest", &[]), &s3.env()).await.unwrap();
+        let version = "1.2.4-latest.3.gabc";
+        tauri.write(&format!("DashQL-{version}-universal.zip"), b"zip");
+        let mut handoff = tauri_only_args(&source, &tauri, version, "latest");
+        handoff.tauri_handoff = true;
+        publish(handoff, &s3.env()).await.unwrap();
+        for arch in ["arm64", "x64"] {
+            let version_of = |manifest: &str| {
+                let content = s3.object(&format!("channels/latest/macos/{arch}/{manifest}")).unwrap();
+                read_manifest_version(std::str::from_utf8(&content).unwrap()).unwrap()
+            };
+            assert_eq!(version_of("latest-mac.yml").to_string(), "1.2.4-latest.2.gabc");
+            assert_eq!(version_of("handoff-mac.yml").to_string(), version);
+            assert!(version_of("handoff-mac.yml") > version_of("latest-mac.yml"));
+        }
+        let pointer: serde_json::Value = serde_json::from_slice(&s3.object("latest.json").unwrap()).unwrap();
+        assert_eq!(pointer["version"], version);
+    }
+
+    #[tokio::test]
+    async fn refuses_electron_in_a_release_with_the_handoff() {
+        let (source, artifacts) = (TempDir::new(), TempDir::new());
+        git_repository(source.path(), "v1.2.3", 2);
+        let s3 = FakeS3::start().await;
+        let version = "1.2.4-latest.2.gabc";
+        let mut extra = tauri_args(&artifacts, version);
+        extra.push("--tauri-handoff".into());
+        let error = publish(args(&source, &artifacts, version, "latest", &extra), &s3.env()).await.unwrap_err();
+        assert!(error.to_string().contains("has no Electron app"), "{error}");
         assert!(s3.requests().is_empty());
     }
 
@@ -361,8 +404,7 @@ mod tests {
         let (source, artifacts) = (TempDir::new(), TempDir::new());
         git_repository(source.path(), "v1.2.3", 0);
         let s3 = FakeS3::start().await;
-        let mut tauri_only = dev_args(&source, &artifacts, "1.2.3");
-        tauri_only.channel = ReleaseChannel::Stable;
+        let tauri_only = tauri_only_args(&source, &artifacts, "1.2.3", "stable");
         let error = publish(tauri_only, &s3.env()).await.unwrap_err();
         assert!(error.to_string().contains("needs the artifacts of Electron"), "{error}");
         let mut partial = args(&source, &artifacts, "1.2.3", "stable", &[]);
@@ -375,20 +417,8 @@ mod tests {
     #[test]
     fn the_handoff_needs_the_tauri_package() {
         let source = TempDir::new();
-        let mut argv = vec!["publish".to_string(), "--channel".into(), "stable".into(), "--source-dir".into()];
-        argv.push(source.path().display().to_string());
-        for flag in [
-            "--macos-arm64-dmg-path",
-            "--macos-arm64-zip-path",
-            "--macos-arm64-zip-blockmap-path",
-            "--macos-arm64-update-manifest-path",
-            "--macos-x64-dmg-path",
-            "--macos-x64-zip-path",
-            "--macos-x64-zip-blockmap-path",
-            "--macos-x64-update-manifest-path",
-        ] {
-            argv.extend([flag.to_string(), "x".to_string()]);
-        }
+        let source = source.path().display().to_string();
+        let argv = ["publish", "--channel", "stable", "--source-dir", &source].map(str::to_string);
         let tauri = ["--tauri-package-dir".to_string(), "dist/tauri".to_string()];
         assert!(PublishArgs::try_parse_from(argv.iter().chain(&tauri)).is_ok());
         let handoff = ["--tauri-handoff".to_string()];

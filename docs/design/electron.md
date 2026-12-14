@@ -208,9 +208,11 @@ electron-updater's SHA-512 manifest and Apple code signing.
 
 The latest channel enables the [handoff to Tauri](../wip/tauri_migration.md#phase-3-the-handoff-from-electron-with-the-users-data)
 through `handoff_electron` in `on_push_main.yml`; stable stays on Electron. Handoff-aware Electron apps read
-`handoff-mac.yml`, copy their storage before installing and never install the handoff on quit. `latest-mac.yml`
-continues to point at Electron for older apps, so they first update to a handoff-aware Electron release. The download
-metadata of a handoff release offers the universal Tauri dmg instead of the architecture-specific Electron dmgs.
+`handoff-mac.yml`, copy their storage before installing and never install the handoff on quit. A handoff release has no
+Electron app, pack refuses one: electron-updater takes only a newer version, so an Electron app of the same version would
+be up to date and never hand off. `latest-mac.yml` therefore stays at the last Electron release of the channel, which
+older apps first update to and every handoff is newer than. The download metadata of a handoff release offers the
+universal Tauri dmg. CI packages Electron for stable and for branches, not for latest and dev.
 
 The latest channel used to be called `canary`, and installed apps from that time have its feed URL compiled in. They
 update through it to a build that reads `channels/latest`. URL Rewrite rules of the `dashql.app` zone keep the old URLs

@@ -8,8 +8,9 @@ on:
                 type: string
             channel:
                 description: >-
-                    The release channel of the desktop release: stable or latest (Electron and Tauri), or dev (the Tauri
-                    host only, DashQL Dev). It is the channel of the version of the build (bazel/versioning.bzl)
+                    The release channel of the desktop release: stable (Electron and Tauri), latest (the Tauri host with
+                    the handoff from Electron), or dev (the Tauri host only, DashQL Dev). It is the channel of the
+                    version of the build (bazel/versioning.bzl)
                 required: true
                 type: string
             publish_latest_pages:
@@ -39,8 +40,10 @@ on:
             handoff_electron:
                 description: >-
                     Hand off the Electron apps of the channel to the Tauri host: they copy their storage and update to
-                    it through handoff-mac.yml (docs/wip/tauri_migration.md, phase 3). One-way per channel: once a
-                    publish wrote handoff-mac.yml, every later one of the channel needs it on, since without it
+                    it through handoff-mac.yml (docs/wip/tauri_migration.md, phase 3). The release has no Electron app,
+                    latest-mac.yml stays at the last one: an Electron app of the same version would be up to date and
+                    never hand off. The channel needs an Electron release that can hand off first. One-way per channel:
+                    once a publish wrote handoff-mac.yml, every later one of the channel needs it on, since without it
                     handoff-mac.yml keeps an older Tauri release and the Electron apps of the channel get no update.
                     Off before that, Electron updates to Electron
                 required: false
@@ -145,15 +148,15 @@ jobs:
                   ref: ${{ inputs.commit || github.sha }}
                   fetch-depth: 0
 
-            # The channel dev has no Electron app
+            # The channel dev and a release with the handoff have no Electron app
             - uses: actions/download-artifact@v8
-              if: inputs.channel != 'dev'
+              if: inputs.channel != 'dev' && !inputs.handoff_electron
               with:
                   name: dashql_macos_electron_arm64
                   path: ${{ runner.temp }}/artifacts/electron/arm64
 
             - uses: actions/download-artifact@v8
-              if: inputs.channel != 'dev'
+              if: inputs.channel != 'dev' && !inputs.handoff_electron
               with:
                   name: dashql_macos_electron_x86_64
                   path: ${{ runner.temp }}/artifacts/electron/x64
@@ -179,9 +182,10 @@ jobs:
                   CHANNEL: ${{ inputs.channel }}
                   HANDOFF_ELECTRON: ${{ inputs.handoff_electron }}
               run: |
-                  # dev is DashQL Dev, the Tauri host alone (packages/dashql-tauri/src/edition.rs)
+                  # dev is DashQL Dev, the Tauri host alone (packages/dashql-tauri/src/edition.rs). A release with the
+                  # handoff has no Electron app either, the Electron apps update to the Tauri host
                   ELECTRON_ARGS=()
-                  if [[ "${CHANNEL}" != "dev" ]]; then
+                  if [[ "${CHANNEL}" != "dev" && "${HANDOFF_ELECTRON}" != "true" ]]; then
                       ARM64="${{ runner.temp }}/artifacts/electron/arm64"
                       X64="${{ runner.temp }}/artifacts/electron/x64"
                       ARM64_MANIFESTS=("$ARM64"/*-mac.yml)
@@ -206,8 +210,9 @@ jobs:
                       )
                   fi
                   # Tauri reads channels/<channel>/macos/latest.json. With the handoff enabled, Electron also reads
-                  # handoff-mac.yml and the download links offer Tauri; latest-mac.yml stays with Electron for older
-                  # apps that cannot copy their storage yet. An unsigned Tauri build has no feed and is not published
+                  # handoff-mac.yml and the download links offer Tauri; latest-mac.yml stays at the last Electron release
+                  # for older apps that cannot copy their storage yet. An unsigned Tauri build has no feed and is not
+                  # published
                   TAURI="${{ runner.temp }}/artifacts/tauri"
                   TAURI_ARGS=()
                   if [[ -f "$TAURI/latest.json" ]]; then
