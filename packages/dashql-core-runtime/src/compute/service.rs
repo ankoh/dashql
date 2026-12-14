@@ -32,7 +32,7 @@ use arrow_schema::SchemaRef;
 use crate::handles::Handle;
 use dashql_core::error::{Error, Result};
 
-use crate::host::signal::{oneshot, Sender};
+use crate::host::signal::Notify;
 use crate::host::{HostError, LogLevel};
 use crate::http::CancellationToken;
 
@@ -126,9 +126,9 @@ struct Inner {
     runs: BTreeMap<RunId, Run>,
     /// The summaries over the selected rows that count their selection before they are scheduled, by table and column
     counting: std::collections::BTreeSet<(TableId, u32)>,
-    /// The analyses that run, by table, with the previews that wait for their system columns. An analysis is known by
-    /// the data frame of its import, so that an older analysis of the table that ends lets the newer one be.
-    analyses: BTreeMap<TableId, (DataFrameId, Vec<Sender<()>>)>,
+    /// The analyses that run, by table. An analysis is known by the data frame of its import, so that an older analysis
+    /// of the table that ends lets the newer one be.
+    analyses: BTreeMap<TableId, DataFrameId>,
 }
 
 impl Inner {
@@ -150,6 +150,8 @@ impl Inner {
 struct Shared<H: ComputeHost> {
     host: H,
     inner: RefCell<Inner>,
+    /// An analysis imported its result or ended, the reads of the rows that wait for it look again
+    analyzed: Notify,
 }
 
 /// What a run needs of its computation
@@ -181,7 +183,7 @@ impl<H: ComputeHost> ComputeService<H> {
             counting: Default::default(),
             analyses: BTreeMap::new(),
         };
-        Self { shared: Rc::new(Shared { host, inner: RefCell::new(inner) }) }
+        Self { shared: Rc::new(Shared { host, inner: RefCell::new(inner), analyzed: Notify::default() }) }
     }
 
     pub fn host(&self) -> &H {
@@ -796,7 +798,8 @@ fn start_analysis<H: ComputeHost>(
         release();
         return Err(error);
     }
-    shared.inner.borrow_mut().analyses.insert(table_id, (input, Vec::new()));
+    shared.inner.borrow_mut().analyses.insert(table_id, input);
+    shared.analyzed.notify();
     Ok(Some(StartedAnalysis { table_id, input, start, data_table }))
 }
 
@@ -820,10 +823,11 @@ impl<H: ComputeHost> Drop for AnalysisEnd<H> {
     fn drop(&mut self) {
         self.ended.cancel();
         if let Ok(mut inner) = self.shared.inner.try_borrow_mut() {
-            if inner.analyses.get(&self.table_id).is_some_and(|(input, _)| *input == self.input) {
+            if inner.analyses.get(&self.table_id) == Some(&self.input) {
                 inner.analyses.remove(&self.table_id);
             }
         }
+        self.shared.analyzed.notify();
     }
 }
 
@@ -875,10 +879,8 @@ async fn analyze<H: ComputeHost>(
         row_number_field: start.row_number_field_name.clone(),
     };
     apply(shared, created, true)?;
-    // The reads that wait for the rows read them now, dropping their senders wakes them
-    if let Some((_, reads)) = shared.inner.borrow_mut().analyses.get_mut(&table_id) {
-        reads.clear();
-    }
+    // The reads that wait for the rows read them now
+    shared.analyzed.notify();
 
     // The statistics
     check_stopped("Table aggregation")?;
@@ -1281,23 +1283,23 @@ async fn analyzed<H: ComputeHost, T>(
     table_id: TableId,
     plan: impl Fn(&TableComputation) -> Option<T>,
 ) -> Result<T> {
-    loop {
-        let waiting = {
-            let mut inner = shared.inner.borrow_mut();
-            let inner = &mut *inner;
-            let computation = inner.state.computation(table_id).ok_or_else(|| no_computation(table_id))?;
-            if let Some(planned) = plan(computation) {
-                return Ok(planned);
-            }
-            let Some((_, previews)) = inner.analyses.get_mut(&table_id) else {
-                return Err(Error::invalid_argument(format!("the result of the table {table_id} is not analyzed")));
+    shared
+        .analyzed
+        .wait_for(|| {
+            let inner = shared.inner.borrow();
+            let Some(computation) = inner.state.computation(table_id) else {
+                return Some(Err(no_computation(table_id)));
             };
-            let (sender, receiver) = oneshot();
-            previews.push(sender);
-            receiver
-        };
-        waiting.await;
-    }
+            match plan(computation) {
+                Some(planned) => Some(Ok(planned)),
+                None if inner.analyses.contains_key(&table_id) => None,
+                None => {
+                    let message = format!("the result of the table {table_id} is not analyzed");
+                    Some(Err(Error::invalid_argument(message)))
+                }
+            }
+        })
+        .await
 }
 
 /// The count that a query of a count read, the first value of its first row, 0 without rows

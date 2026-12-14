@@ -487,6 +487,15 @@ The module runs on one thread and a panic kills it. The runtime crates follow th
 - **Async without `Send`.** Futures of the module hold JavaScript values, so the host traits need no `Send`. In the
   module, `spawn_local` of `wasm-bindgen-futures` runs the tasks on the event loop, `JsFuture` awaits the promises of
   the platform and `future_to_promise` hands results to JavaScript.
+- **Async functions over state machines.** What takes several steps is an `async fn` that awaits the host, its state are
+  its locals: no phase enum, no ids of requests and timers that a caller feeds back, no `poll` of its own. What runs at
+  the same time is composed with `futures-util`: `join_all` and `try_join`, `select` of a future and one that never ends
+  (`-> Infallible`, e.g. the profile next to the pages of a Trino query), `FuturesOrdered` (the chunks of Hyper),
+  `FuturesUnordered` (the statements of a run), `Shared` (`SharedTask`). A cancellation drops the future at one place,
+  `CancellationToken::run`, instead of a check per step; what has to outlive it runs in a task of its own
+  (`Host::spawn`). A `Future` is implemented by hand only for the primitives of `host::signal` and the token. Tests run
+  the functions on a `TestHost` (`dashql_snapshots::executor`), whose time they advance. Deciding what to do stays a
+  plain function on plain state: the scheduler of the catalog loader, the planner, the tasks of the computations.
 - **No borrow across an await or a call into JavaScript.** A service keeps its state behind a `RefCell`. A task reads
   it, awaits the host without holding a borrow, then applies the result. No borrow of the state is held while a call
   into JavaScript runs: a member of the platform (`JsPlatform`, which is also every `Host` method of the services, the

@@ -26,7 +26,6 @@ pub mod oauth;
 pub mod salesforce;
 pub mod trino;
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::rc::Rc;
@@ -35,7 +34,6 @@ use serde_json::Value;
 
 use crate::connections::{ChannelId, ConnectionAction, DetailedError};
 use crate::executor::HostValue;
-use crate::host::signal::oneshot;
 use crate::host::HostError;
 use crate::http::CancellationToken;
 use crate::query::QueryMetadata;
@@ -139,48 +137,21 @@ pub trait SetupHost: OAuthHost {
 }
 
 /// Connect a channel through the host, the token stops the wait: none if it was cancelled first. The connect runs on in
-/// a task of its own, a channel that it connects after the setup stopped waiting is closed.
+/// a task of its own then, a channel that it still connects is closed.
 pub(crate) async fn connect_channel<H: SetupHost>(
     host: &Rc<H>,
     connect: impl Future<Output = Result<ChannelId, HostError>> + 'static,
     cancellation: &CancellationToken,
 ) -> Option<Result<ChannelId, HostError>> {
-    struct Slot {
-        result: Option<Result<ChannelId, HostError>>,
-        abandoned: bool,
-    }
-    let slot = Rc::new(RefCell::new(Slot { result: None, abandoned: false }));
-    let (sender, connected) = oneshot::<()>();
-    {
-        let slot = slot.clone();
-        let host = host.clone();
-        host.clone().spawn(Box::pin(async move {
-            let result = connect.await;
-            let close = {
-                let Ok(mut slot) = slot.try_borrow_mut() else { return };
-                if slot.abandoned {
-                    result.ok()
-                } else {
-                    slot.result = Some(result);
-                    None
-                }
-            };
-            match close {
-                Some(channel) => host.close_channel(channel),
-                None => sender.send(()),
+    let mut connect = Box::pin(connect);
+    let connected = cancellation.run(&mut connect).await;
+    if connected.is_none() {
+        let task_host = host.clone();
+        host.spawn(Box::pin(async move {
+            if let Ok(channel) = connect.await {
+                task_host.close_channel(channel);
             }
         }));
     }
-    let _ = cancellation.run(connected).await;
-    let mut slot = slot.borrow_mut();
-    // A channel that is connected already goes to the setup, which closes it if it was cancelled
-    if let Some(result) = slot.result.take() {
-        return Some(result);
-    }
-    slot.abandoned = true;
-    if cancellation.is_cancelled() {
-        None
-    } else {
-        Some(Err(HostError::new("The connect of the channel ended without a channel")))
-    }
+    connected
 }
