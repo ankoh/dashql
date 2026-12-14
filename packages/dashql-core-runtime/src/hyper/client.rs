@@ -114,7 +114,7 @@ pub struct GetQueryStatusParams {
     pub wait_time_ms: Option<u64>,
 }
 
-/// The parameters of `GET /api/v3/query/{queryId}/chunk/{chunkId}`
+/// The parameters of `GET /api/v3/query/{queryId}/chunks/{chunkId}`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GetQueryChunkParams {
     pub query_id: String,
@@ -226,14 +226,14 @@ impl HyperHttpClient {
         }
     }
 
-    /// `GET /api/v3/query/{queryId}/chunk/{chunkId}`
+    /// `GET /api/v3/query/{queryId}/chunks/{chunkId}`
     pub fn get_query_chunk(
         &self,
         params: &GetQueryChunkParams,
         extra: Option<&HyperRequestHeaders>,
         auth: &Headers,
     ) -> HttpRequest {
-        let path = format!("{}/chunk/{}", Self::query_path(&params.query_id), params.chunk_id);
+        let path = format!("{}/chunks/{}", Self::query_path(&params.query_id), params.chunk_id);
         let query: Vec<(&str, String)> =
             if params.omit_schema { vec![("omitSchema", "true".to_string())] } else { vec![] };
         HttpRequest {

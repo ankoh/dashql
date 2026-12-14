@@ -148,7 +148,7 @@ Cancels a running query.
 
 ---
 
-### 4. Get Query Result Chunk — `GET /api/v3/query/{queryId}/chunk/{chunkId}`
+### 4. Get Query Result Chunk — `GET /api/v3/query/{queryId}/chunks/{chunkId}`
 
 Retrieves a single result chunk by index.
 
@@ -181,7 +181,7 @@ Raw binary Arrow IPC stream.
 
 ---
 
-### 5. Stream Query Result Rows — `GET /api/v3/query/{queryId}/row`
+### 5. Stream Query Result Rows — `GET /api/v3/query/{queryId}/rows`
 
 Streams query results with offset-based pagination. Response body is flushed progressively.
 
@@ -303,11 +303,11 @@ Uncaught exceptions: `500` with `{ error: "INTERNAL_ERROR", message: "..." }`.
 
 ## Client Implementation Notes
 
-1. **`x-hyperdb-status` header** — POST `/api/v3/query` and GET `/chunk/{chunkId}` include an `x-hyperdb-status` response header containing JSON-serialized `QueryStatus`. Parse with `JSON.parse(response.headers.get("x-hyperdb-status"))`.
+1. **`x-hyperdb-status` header** — POST `/api/v3/query` and GET `/chunks/{chunkId}` include an `x-hyperdb-status` response header containing JSON-serialized `QueryStatus`. Parse with `JSON.parse(response.headers.get("x-hyperdb-status"))`.
 
-2. **Async query flow** — POST returns inline results for fast queries. If `completionStatus` is `RUNNING_OR_UNSPECIFIED`, poll `GET /api/v3/query/{queryId}` (with `waitTimeMs` for long-polling) until `FINISHED` or `RESULTS_PRODUCED`, then fetch chunks via `/chunk/{chunkId}`.
+2. **Async query flow** — POST returns inline results for fast queries. If `completionStatus` is `RUNNING_OR_UNSPECIFIED`, poll `GET /api/v3/query/{queryId}` (with `waitTimeMs` for long-polling) until `FINISHED` or `RESULTS_PRODUCED`, then fetch chunks via `/chunks/{chunkId}`.
 
-3. **Streaming rows** — `GET /row` streams the response progressively. For Arrow, read the response body as a stream. For JSON, the full object is assembled server-side but flushed in chunks.
+3. **Streaming rows** — `GET /rows` streams the response progressively. For Arrow, read the response body as a stream. For JSON, the full object is assembled server-side but flushed in chunks.
 
 4. **`data` field** — Always an array of arrays (rows), not a string. Serialized server-side via `@JsonRawValue`.
 

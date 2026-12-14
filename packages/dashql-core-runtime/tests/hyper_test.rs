@@ -124,7 +124,7 @@ impl MockServer {
                 self.queries.remove(*id);
                 HttpResponse::new(204, Vec::new()).with_status_text("No Content")
             }
-            (HttpMethod::Get, ["api", "v3", "query", id, "chunk", _]) => match self.queries.get(*id) {
+            (HttpMethod::Get, ["api", "v3", "query", id, "chunks", _]) => match self.queries.get(*id) {
                 Some(query) => Self::arrow_response(&query.arrow_bytes, Some(&Self::status_of(query))),
                 None => not_found(&format!("Query {id} not found")),
             },
@@ -391,7 +391,7 @@ fn chunks_of_a_known_and_an_unknown_query() {
     execute(&mut server, "SELECT val FROM t").unwrap();
     let params = GetQueryChunkParams { query_id: "q-chunk".to_string(), chunk_id: 0, omit_schema: true };
     let request = mock_client().get_query_chunk(&params, None, &mock_auth());
-    assert_eq!(request.url, "https://mock.hyperdb.local/api/v3/query/q-chunk/chunk/0?omitSchema=true");
+    assert_eq!(request.url, "https://mock.hyperdb.local/api/v3/query/q-chunk/chunks/0?omitSchema=true");
     let response = read_query_response(server.fetch(&request)).unwrap();
     assert_eq!(response.status.unwrap().completion_status, CompletionStatus::ResultsProduced);
     assert_eq!(response.body, MOCK_ARROW);
@@ -492,7 +492,7 @@ fn async_query_lifecycle_execute_poll_chunk() {
     let poll = reader.poll(&mock_auth()).unwrap();
     assert_eq!(poll.requests.len(), 1);
     let chunk_request = &poll.requests[0];
-    assert!(chunk_request.request.url.ends_with("/api/v3/query/q-async/chunk/0"));
+    assert!(chunk_request.request.url.ends_with("/api/v3/query/q-async/chunks/0"));
     reader.receive(chunk_request.id, server.fetch(&chunk_request.request), NOW).unwrap();
     let events = read_result(&mut reader, &mut server);
     assert_eq!(chunks(&events), [int_table("x", &[7])]);

@@ -1137,7 +1137,7 @@ fn hyper_asks_for_the_auth_headers_again_and_cancels_a_result_that_breaks_off() 
         if request.method == HttpMethod::Delete {
             return Answer::Now(Ok(HttpResponse::new(200, "")));
         }
-        if request.url.contains("/chunk/") {
+        if request.url.contains("/chunks/") {
             return Answer::Now(Err(HostError::new("connection reset")));
         }
         let status = json!({ "queryId": "h1", "completionStatus": "RESULTS_PRODUCED", "chunkCount": 2, "rowCount": 6 });
@@ -1159,7 +1159,7 @@ fn hyper_asks_for_the_auth_headers_again_and_cancels_a_result_that_breaks_off() 
     assert_eq!(resolved(&outcome), Some(false));
     let sent = host.state.borrow().sent.clone();
     assert_eq!(sent[0].header("authorization"), Some("Bearer token-1"));
-    let chunk = sent.iter().find(|r| r.url.contains("/chunk/")).expect("a chunk request");
+    let chunk = sent.iter().find(|r| r.url.contains("/chunks/")).expect("a chunk request");
     assert_eq!(chunk.header("authorization"), Some("Bearer token-2"));
     // The result broke off in the network while Hyper may still run the query, it is cancelled there
     let cancel = sent.iter().find(|r| r.method == HttpMethod::Delete).expect("a cancellation");
