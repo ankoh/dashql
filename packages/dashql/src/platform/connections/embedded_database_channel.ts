@@ -66,7 +66,8 @@ class EmbeddedQueryResultStream implements QueryExecutionResponseStream {
                 if (next.done) break;
                 const batch = next.value;
                 this.metrics.durationUntilFirstBatchMs ??= performance.now() - this.startedAt;
-                this.metrics.totalDataBytesReceived += batch.data.byteLength;
+                // A batch without rows holds no bytes, and Arrow can't count them when a list column has no child data
+                if (batch.numRows > 0) this.metrics.totalDataBytesReceived += batch.data.byteLength;
                 this.metrics.totalBatchesReceived += 1;
                 this.metrics.totalRowsReceived += batch.numRows;
                 yield { type: 'batch', batch };

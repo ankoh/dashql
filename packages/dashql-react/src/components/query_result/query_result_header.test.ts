@@ -37,6 +37,14 @@ describe('getResultTableBytes', () => {
         expect(getResultTableBytes(table)).toBe(expected);
     });
 
+    it('counts no bytes of a batch without rows, also with a list column without child data', () => {
+        // Hyper sends such a batch for an empty result with a list column, e.g. `proargnames` of pg_proc
+        const type = new arrow.List(new arrow.Field('item', new arrow.Utf8(), true));
+        // The list has no child data, as the Arrow reader leaves it for such a batch
+        const names = new arrow.Data(type, 0, 0, 0, [new Int32Array([0])], [undefined as unknown as arrow.Data<arrow.Utf8>]);
+        expect(getResultTableBytes(new arrow.Table([new arrow.RecordBatch({ names })]))).toBe(0);
+    });
+
     it('counts a dictionary that the batches share once', () => {
         const dictionary = vectorFromArray(['alpha', 'beta'], new arrow.Utf8());
         const type = new arrow.Dictionary(new arrow.Utf8(), new arrow.Int32());

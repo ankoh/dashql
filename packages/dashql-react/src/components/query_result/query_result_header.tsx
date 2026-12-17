@@ -40,6 +40,8 @@ export function getResultTableBytes(table: arrow.Table): number {
     };
     let bytes = 0;
     for (const batch of table.batches) {
+        // A batch without rows holds no bytes, and Arrow can't count them when a list column has no child data
+        if (batch.numRows === 0) continue;
         bytes += batch.data.byteLength;
         collectDictionaries(batch.data);
     }
