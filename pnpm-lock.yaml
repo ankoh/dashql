@@ -284,8 +284,8 @@ importers:
         specifier: ^17.14.0
         version: 17.14.0
       hyperdb-wasm:
-        specifier: 0.0.27820-dev.wasm.g241df10e
-        version: 0.0.27820-dev.wasm.g241df10e
+        specifier: 0.0.27822-dev.wasm.g5c995fb6
+        version: 0.0.27822-dev.wasm.g5c995fb6
       immutable:
         specifier: ^5.2.1
         version: 5.2.1
@@ -3163,8 +3163,8 @@ packages:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
 
-  hyperdb-wasm@0.0.27820-dev.wasm.g241df10e:
-    resolution: {integrity: sha512-ochbo4x5vGHy+/gSBqYaKKGfWp2ytnSF/Zo2YFKKoz49WEWMxmrJaPyID3inH2de7tzRuExiWhVNBHQmriUS+g==}
+  hyperdb-wasm@0.0.27822-dev.wasm.g5c995fb6:
+    resolution: {integrity: sha512-hKe/XoeWnpsueihirHBQebRRoQGn3WTENGP5pKp8Z3T/Zeh1nCdMdNBhWAwjsOsUnPLnzx5Bjzk7RlSexvpusA==}
     engines: {node: '>=24'}
 
   iconv-lite@0.4.24:
@@ -8506,7 +8506,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  hyperdb-wasm@0.0.27820-dev.wasm.g241df10e:
+  hyperdb-wasm@0.0.27822-dev.wasm.g5c995fb6:
     dependencies:
       apache-arrow: 21.2.0
 
