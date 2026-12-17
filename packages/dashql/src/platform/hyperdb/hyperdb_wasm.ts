@@ -1,6 +1,7 @@
 import * as arrow from 'apache-arrow';
 // Types only: the platform loads the build of hyperdb-wasm and passes its engine, Node loads it only when it runs queries
 import type {
+    ExtensionRegistry,
     HyperDB as BrowserHyperDBEngine,
     HyperDBConnection as HyperDBEngineConnection,
     MemoryDirectory,
@@ -15,11 +16,14 @@ import type {
     EmbeddedConnection,
     EmbeddedConnectionOptions,
     EmbeddedDatabaseAlias,
+    EmbeddedExtension,
+    EmbeddedExtensionOptions,
     EmbeddedResultStream,
     ExternalDirectoryMode,
     EmbeddedTableInsertOptions,
 } from '../embedded_database.js';
 import { prepareHyperArrowInsert } from './hyperdb_arrow_insert.js';
+import { extensionFunctionSignature } from './hyperdb_extensions.js';
 import { quoteIdentifier, quoteLiteral } from '../utils/sql_quote.js';
 import type { Logger } from '../logger/logger.js';
 import { LogLevel } from '../logger/log_buffer.js';
@@ -240,7 +244,7 @@ export class HyperDB implements EmbeddedComputeDatabase {
             throw new Error('database is terminated');
         }
 
-        const session = new HyperDBSession(connection, this.mountFile, () => {
+        const session = new HyperDBSession(connection, this.mountFile, this.extensionRegistry, () => {
             this.sessions.delete(session);
         }, databasePath == null ? undefined : alias, this.logger, clientContext);
         try {
@@ -267,6 +271,9 @@ export class HyperDB implements EmbeddedComputeDatabase {
         }, QUERY_LOG_TARGET);
         return session;
     }
+
+    /// The registry of the extensions that sessions install, the community registry without a URL
+    private readonly extensionRegistry = (url?: string): ExtensionRegistry => this.engine.communityExtensions(url);
 
     /// Mount a file for a statement of a session
     private readonly mountFile = async (file: File, path: string): Promise<MountedResource> =>
@@ -440,7 +447,7 @@ export class HyperDB implements EmbeddedComputeDatabase {
     }
 
     private async executeDatabaseStatement(statement: string): Promise<void> {
-        const session = new HyperDBSession(await this.engine.connect(), this.mountFile, () => {}, undefined, this.logger);
+        const session = new HyperDBSession(await this.engine.connect(), this.mountFile, this.extensionRegistry, () => {}, undefined, this.logger);
         try {
             await session.query(statement);
         } finally {
@@ -513,6 +520,20 @@ export class HyperDBConnection implements EmbeddedConnection {
         await this.session.createTableAs(name, query, abort);
     }
 
+    async installExtension(name: string, options?: EmbeddedExtensionOptions, abort?: AbortSignal): Promise<EmbeddedExtension> {
+        this.checkOpen();
+        return await this.session.installExtension(name, options, abort);
+    }
+
+    extensions(): readonly EmbeddedExtension[] {
+        return this.session.extensions();
+    }
+
+    async dropExtension(name: string, abort?: AbortSignal): Promise<void> {
+        this.checkOpen();
+        await this.session.dropExtension(name, abort);
+    }
+
     private checkOpen(): void {
         if (this.closed) {
             throw new Error('connection is closed');
@@ -578,10 +599,14 @@ class HyperDBSession {
     private closing: Promise<void> | null = null;
     /// The running query, if any
     private current: HyperDBSessionQuery | null = null;
+    /// The extensions that the session installed by name
+    private readonly installedExtensions = new Map<string, EmbeddedExtension>();
 
     constructor(
         private readonly connection: HyperDBEngineConnection,
         private readonly mountFile: (file: File, path: string) => Promise<MountedResource>,
+        /// The registry of the extensions of the session by its URL, the community registry without one
+        private readonly extensionRegistry: (url?: string) => ExtensionRegistry,
         private readonly onClose: () => void,
         private readonly databaseAlias?: string,
         /// Logs every statement of the session at debug level, null without
@@ -670,6 +695,65 @@ class HyperDBSession {
 
     async createTableAs(name: string, query: string, abort?: AbortSignal): Promise<void> {
         await this.query(`CREATE TABLE ${quoteIdentifier(name)} AS ${query}`, abort);
+    }
+
+    /// Install a community extension with the engine connection: the build of the registry, whose component the engine
+    /// downloads, its functions become temporary functions of the session. Another build of an installed extension
+    /// replaces it. A session that installed one is not pooled again, the functions stay until it closes.
+    async installExtension(name: string, options: EmbeddedExtensionOptions = {}, abort?: AbortSignal): Promise<EmbeddedExtension> {
+        this.begin();
+        try {
+            const registry = this.extensionRegistry(options.registry);
+            const build = await registry.resolve(name, { channel: options.channel, signal: abort }).catch(async (error: unknown) => {
+                // The registry has no builds of an extension that it doesn't know, say that instead of the failed download
+                const known = await registry.list({ signal: abort }).then(extensions => extensions.some(extension => extension.name === name), () => true);
+                if (!known) throw new Error(`The registry has no extension ${name}`, { cause: error });
+                throw error;
+            });
+            const installed = this.installedExtensions.get(name);
+            if (installed?.commit === build.commit) {
+                throw new Error(`${name} ${installed.version} (${installed.channel}) is installed already`);
+            }
+            const extension: EmbeddedExtension = {
+                name,
+                channel: build.channel,
+                version: build.version,
+                commit: build.commit,
+                functions: build.functions.map(fn => ({ name: fn.name, signature: extensionFunctionSignature(fn) })),
+            };
+            if (installed != null) await this.dropExtensionFunctions(installed, abort);
+            this.reusable = false;
+            await this.connection.installExtension(build.artifact, { signal: abort });
+            this.installedExtensions.set(name, extension);
+            return extension;
+        } finally {
+            this.active = false;
+        }
+    }
+
+    /// The extensions that the session installed
+    extensions(): EmbeddedExtension[] {
+        return [...this.installedExtensions.values()];
+    }
+
+    async dropExtension(name: string, abort?: AbortSignal): Promise<void> {
+        this.begin();
+        try {
+            const installed = this.installedExtensions.get(name);
+            if (installed == null) throw new Error(`${name} is not installed`);
+            await this.dropExtensionFunctions(installed, abort);
+        } finally {
+            this.active = false;
+        }
+    }
+
+    /// Drop the functions of an extension, one statement each, the ones that a statement dropped already too. A failure
+    /// leaves the extension installed, another drop drops the rest.
+    private async dropExtensionFunctions(extension: EmbeddedExtension, abort?: AbortSignal): Promise<void> {
+        for (const fn of extension.functions) {
+            await this.connection.query(`DROP FUNCTION IF EXISTS ${fn.signature}`, { signal: abort });
+        }
+        this.installedExtensions.delete(extension.name);
     }
 
     async closeForTermination(): Promise<void> {

@@ -9,6 +9,8 @@ export const HYPERDB_WASM_ENGINE_SETTINGS = Object.freeze({
     experimental_external_http_location: true,
     experimental_external_metaquery: true,
     experimental_persisted_external_tables: true,
+    // The functions of extensions: installExtension creates them with CREATE TEMPORARY FUNCTION ... LANGUAGE wasm
+    experimental_udf_creation: true,
     enable_raw_sql: true,
     raw_sql_format_table_scan: true,
     enable_row_types: true,

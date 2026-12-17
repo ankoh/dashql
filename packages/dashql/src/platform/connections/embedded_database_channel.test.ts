@@ -42,8 +42,16 @@ async function produceAll(stream: QueryExecutionResponseStream): Promise<arrow.R
 function createExclusiveConnection() {
     const running: { resolve: (table: arrow.Table) => void; reject: (error: Error) => void }[] = [];
     let active = false;
-    const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
+    const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream' | 'installExtension' | 'extensions' | 'dropExtension'> = {
         close: vi.fn().mockResolvedValue(undefined),
+        installExtension: vi.fn(async (name: string) => {
+            if (active) throw new Error('connection has an active operation');
+            return { name, channel: 'main' as const, version: '0.0.1', commit: 'c', functions: [] };
+        }),
+        extensions: vi.fn(() => []),
+        dropExtension: vi.fn(async () => {
+            if (active) throw new Error('connection has an active operation');
+        }),
         query: vi.fn(),
         queryStream: vi.fn((): Promise<EmbeddedResultStream> => {
             if (active) return Promise.reject(new Error('connection has an active operation'));
@@ -81,6 +89,26 @@ describe('EmbeddedDatabaseChannel', () => {
 
         expect(await produceAll(await second)).toHaveLength(1);
         expect(connection.queryStream).toHaveBeenNthCalledWith(2, 'select 2', undefined);
+    });
+
+    it('installs and drops an extension once the result of the query before it is read', async () => {
+        const { connection, running } = createExclusiveConnection();
+        const channel = new EmbeddedDatabaseChannel(connection);
+
+        const query = channel.executeQuery('select 1');
+        const install = channel.installExtension('dbdcx-tpch', { channel: 'main' });
+        const drop = channel.dropExtension('dbdcx-tpch');
+        await vi.waitFor(() => expect(running).toHaveLength(1));
+        running[0].resolve(ONE_ROW);
+        const stream = await query;
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(connection.installExtension).not.toHaveBeenCalled();
+
+        await produceAll(stream);
+        expect((await install).name).toBe('dbdcx-tpch');
+        await drop;
+        expect(connection.installExtension).toHaveBeenCalledExactlyOnceWith('dbdcx-tpch', { channel: 'main' }, undefined);
+        expect(connection.dropExtension).toHaveBeenCalledExactlyOnceWith('dbdcx-tpch', undefined);
     });
 
     it('runs the next query after a failed query', async () => {
@@ -155,8 +183,11 @@ describe('EmbeddedDatabaseChannel', () => {
 
     it('streams the result batches to the query response stream', async () => {
         const table = tableFromArrays({ value: [1, 2, 3] });
-        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
+        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream' | 'installExtension' | 'extensions' | 'dropExtension'> = {
             close: vi.fn().mockResolvedValue(undefined),
+            installExtension: vi.fn(),
+            extensions: vi.fn(() => []),
+            dropExtension: vi.fn(),
             query: vi.fn(),
             queryStream: vi.fn(() => readTable(table)),
         };
@@ -173,8 +204,11 @@ describe('EmbeddedDatabaseChannel', () => {
     });
 
     it('honors an already-aborted query and closes the logical connection', async () => {
-        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
+        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream' | 'installExtension' | 'extensions' | 'dropExtension'> = {
             close: vi.fn().mockResolvedValue(undefined),
+            installExtension: vi.fn(),
+            extensions: vi.fn(() => []),
+            dropExtension: vi.fn(),
             query: vi.fn(),
             queryStream: vi.fn(),
         };
@@ -190,8 +224,11 @@ describe('EmbeddedDatabaseChannel', () => {
 
     it('forwards cancellation while a query is running', async () => {
         let signal: AbortSignal | undefined;
-        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
+        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream' | 'installExtension' | 'extensions' | 'dropExtension'> = {
             close: vi.fn().mockResolvedValue(undefined),
+            installExtension: vi.fn(),
+            extensions: vi.fn(() => []),
+            dropExtension: vi.fn(),
             query: vi.fn(),
             queryStream: vi.fn((_query, abort): Promise<EmbeddedResultStream> => {
                 signal = abort;

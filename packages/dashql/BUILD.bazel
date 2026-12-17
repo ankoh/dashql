@@ -240,7 +240,10 @@ vitest_bin.vitest_test(
         "--maxWorkers=3",
     ],
     chdir = package_name(),
-    data = _VITEST_DATA,
+    data = _VITEST_DATA + ["@dbdcx_tpch_wasm//file"],
+    # The extension of src/platform/node/hyperdb_extensions.node.test.ts
+    env = {"DBDCX_TPCH_WASM": "$(rlocationpath @dbdcx_tpch_wasm//file)"},
+    no_copy_to_bin = ["@dbdcx_tpch_wasm//file"],
 )
 
 # The folders keep to their rules: the bindings reach neither the runtime nor the platform, the platform doesn't reach

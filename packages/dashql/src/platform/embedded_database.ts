@@ -29,6 +29,41 @@ export interface EmbeddedConnection {
     insertArrowTable(table: arrow.Table, options: EmbeddedTableInsertOptions): Promise<void>;
     /// Create a table with the result of a query
     createTableAs(name: string, query: string, abort?: AbortSignal): Promise<void>;
+    /// Install a community extension (dbdcx): the database downloads the newest compatible build of a channel from the
+    /// registry and creates its functions as temporary functions of the session. Another build of an installed
+    /// extension replaces it, the same build again fails.
+    installExtension(name: string, options?: EmbeddedExtensionOptions, abort?: AbortSignal): Promise<EmbeddedExtension>;
+    /// The extensions that the session installed
+    extensions(): readonly EmbeddedExtension[];
+    /// Drop the functions of an installed extension, also those of it that a statement dropped already
+    dropExtension(name: string, abort?: AbortSignal): Promise<void>;
+}
+
+/// The builds of a community extension: those of its releases, or those of the branch main of its repository
+export type EmbeddedExtensionChannel = 'release' | 'main';
+
+export interface EmbeddedExtensionOptions {
+    /// The channel of the build, `release` by default
+    channel?: EmbeddedExtensionChannel;
+    /// The URL of the registry, the community registry of dbdcx by default
+    registry?: string;
+}
+
+/// An extension that a session installed
+export interface EmbeddedExtension {
+    readonly name: string;
+    readonly channel: EmbeddedExtensionChannel;
+    readonly version: string;
+    /// The commit that built it
+    readonly commit: string;
+    readonly functions: readonly EmbeddedExtensionFunction[];
+}
+
+/// A function of an installed extension
+export interface EmbeddedExtensionFunction {
+    readonly name: string;
+    /// Its name and its parameters, as DROP FUNCTION names it
+    readonly signature: string;
 }
 
 /// A JSON object that describes the client of the queries of a connection

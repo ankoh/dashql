@@ -1,7 +1,14 @@
 import type * as arrow from 'apache-arrow';
 import type * as core from '../../core/index.js';
 
-import type { EmbeddedClientContext, EmbeddedComputeDatabase, EmbeddedConnection, EmbeddedResultStream } from '../embedded_database.js';
+import type {
+    EmbeddedClientContext,
+    EmbeddedComputeDatabase,
+    EmbeddedConnection,
+    EmbeddedExtension,
+    EmbeddedExtensionOptions,
+    EmbeddedResultStream,
+} from '../embedded_database.js';
 import { embeddedAttachedDatabasePath } from '../hyperdb/hyperdb_opfs_instance.js';
 import {
     createQueryResponseStreamMetrics,
@@ -101,7 +108,7 @@ export class EmbeddedDatabaseChannel implements HyperDatabaseChannel {
     /// One connection keeps the workbook state of the scripts, such as settings and attached databases.
     private previousQuery: Promise<void> = Promise.resolve();
 
-    constructor(private readonly connection: Pick<EmbeddedConnection, 'queryStream' | 'close'>) {}
+    constructor(private readonly connection: Pick<EmbeddedConnection, 'queryStream' | 'installExtension' | 'extensions' | 'dropExtension' | 'close'>) {}
 
     /// Wait for the turn of a query, returns what ends it. The next query waits for this one as well, this query may be
     /// cancelled while it waits.
@@ -131,6 +138,31 @@ export class EmbeddedDatabaseChannel implements HyperDatabaseChannel {
         } catch (error) {
             release();
             throw error;
+        }
+    }
+
+    /// Install an extension on the session of the channel, its functions are there for the queries after it
+    async installExtension(name: string, options?: EmbeddedExtensionOptions, abort?: AbortSignal): Promise<EmbeddedExtension> {
+        const release = await this.turn(abort);
+        try {
+            return await this.connection.installExtension(name, options, abort);
+        } finally {
+            release();
+        }
+    }
+
+    /// The extensions that the session of the channel installed
+    extensions(): readonly EmbeddedExtension[] {
+        return this.connection.extensions();
+    }
+
+    /// Drop an extension of the session of the channel
+    async dropExtension(name: string, abort?: AbortSignal): Promise<void> {
+        const release = await this.turn(abort);
+        try {
+            await this.connection.dropExtension(name, abort);
+        } finally {
+            release();
         }
     }
 
