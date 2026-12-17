@@ -3,8 +3,8 @@
 //!
 //! A full refresh only runs on user input, for the initial description of a connection that nothing describes yet,
 //! and whenever a connection whose database doesn't outlive the app comes online. Everything else asks the connection
-//! about single relations, once it has room for another query, after a running update, and with a growing wait after
-//! a failure, three attempts in all.
+//! about single relations or about its functions, once it has room for another query, after a running update, and with
+//! a growing wait after a failure, three attempts in all.
 //!
 //! The host hands the loader the connections whenever they change (`observe`), requests refreshes (`enqueue`) and
 //! reports the end of every update it started (`finished`). After each of these and when the wake-up time passed, it
@@ -15,8 +15,8 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::connections::{
-    CatalogUpdates, ConnectionDetails, ConnectionHealth, ConnectionParams, ConnectionState, RelationName, Timestamp,
-    MAX_TOUCHED_ATTEMPTS,
+    CatalogUpdateScope, CatalogUpdates, ConnectionDetails, ConnectionHealth, ConnectionParams, ConnectionState,
+    Timestamp, MAX_TOUCHED_ATTEMPTS,
 };
 
 /// The wait before asking a connection again about the relations of executed statements, per failed attempt
@@ -59,9 +59,9 @@ impl<'a> CatalogLoaderConnection<'a> {
 pub enum CatalogLoaderCommand {
     /// Abort a running update, a forced refresh supersedes it
     Abort { task_id: u32 },
-    /// Start an update with `CatalogUpdate::start`, of all of the catalog or of relations, and report its end with
-    /// `finished`
-    Start { connection_id: String, task_id: u32, relations: Option<Vec<RelationName>> },
+    /// Start an update with `CatalogUpdate::start`, of all of the catalog, of relations or of the functions, and report
+    /// its end with `finished`
+    Start { connection_id: String, task_id: u32, scope: CatalogUpdateScope },
 }
 
 /// The commands of a scheduling pass
@@ -208,15 +208,20 @@ impl CatalogLoader {
             }
             let task_id = self.allocate_task_id();
             self.in_progress.insert(id.clone());
-            schedule.commands.push(CatalogLoaderCommand::Start { connection_id: id, task_id, relations: None });
+            schedule.commands.push(CatalogLoaderCommand::Start {
+                connection_id: id,
+                task_id,
+                scope: CatalogUpdateScope::All,
+            });
         }
 
-        // Ask the connections about the relations of executed statements, when they have room for another query. A
-        // refresh that runs may have read the relations too early, the lookup follows it and corrects them.
+        // Ask the connections about the relations of executed statements and then about changed functions, when they
+        // have room for another query. A refresh that runs may have read them too early, the lookup follows it and
+        // corrects them.
         for connection in connections {
             let id = connection.connection_id;
             let updates = connection.catalog_updates;
-            if updates.touched_relations.is_empty()
+            if (updates.touched_relations.is_empty() && !updates.functions_touched)
                 || self.in_progress.contains(id)
                 || !updates.tasks_running.is_empty()
             {
@@ -244,11 +249,12 @@ impl CatalogLoader {
             }
             let task_id = self.allocate_task_id();
             self.in_progress.insert(id.to_string());
-            schedule.commands.push(CatalogLoaderCommand::Start {
-                connection_id: id.to_string(),
-                task_id,
-                relations: Some(updates.touched_relations.clone()),
-            });
+            let scope = if updates.touched_relations.is_empty() {
+                CatalogUpdateScope::Functions
+            } else {
+                CatalogUpdateScope::Relations(updates.touched_relations.clone())
+            };
+            schedule.commands.push(CatalogLoaderCommand::Start { connection_id: id.to_string(), task_id, scope });
         }
 
         // The aborted updates that still run, a busy connection may run one

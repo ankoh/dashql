@@ -10,11 +10,16 @@ use crate::connections::DEFAULT_DATABASE_NAME;
 use crate::query::QueryType;
 
 /// The query of the functions of `pg_proc`, of the catalog of an attached database if a session attaches several: Hyper
-/// resolves no unqualified name then. Their parameters come as structured columns: types, names and modes.
-pub fn pg_proc_query(database_name: Option<&str>) -> CatalogQuery {
+/// resolves no unqualified name then. Their parameters come as structured columns: types, names and modes. A schema
+/// limits them to the functions of that schema, e.g. `pg_temp`.
+pub fn pg_proc_query(database_name: Option<&str>, schema_name: Option<&str>) -> CatalogQuery {
     let pg_catalog = match database_name {
         None => String::new(),
         Some(database) => format!("{}.{}.", quote_identifier(database), quote_identifier("pg_catalog")),
+    };
+    let schema = match schema_name {
+        None => String::new(),
+        Some(schema) => format!("AND n.nspname = '{}'", schema.replace('\'', "''")),
     };
     let sql = format!(
         "
@@ -39,6 +44,7 @@ pub fn pg_proc_query(database_name: Option<&str>) -> CatalogQuery {
         FROM {pg_catalog}pg_proc p
         JOIN {pg_catalog}pg_namespace n ON n.oid = p.pronamespace
         WHERE p.prokind IN ('f', 'a', 'w', 'p')
+        {schema}
         ORDER BY n.nspname, p.proname
     "
     );

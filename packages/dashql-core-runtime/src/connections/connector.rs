@@ -9,7 +9,7 @@
 
 use super::details::{CatalogNameDefaults, ConnectionDetails, Timestamp};
 use super::params::{ConnectorType, JsonObject};
-use super::RelationName;
+use super::CatalogUpdateScope;
 use crate::catalog_loader::ConnectorCatalogUpdate;
 
 /// A connector of the runtime
@@ -73,11 +73,11 @@ pub trait Connector: Sync {
     /// setup. They match the names that the catalog loader gives the relations of the connection.
     fn catalog_name_defaults(&self, setup_params: Option<&JsonObject>) -> CatalogNameDefaults;
 
-    /// Start an update of the catalog of a connection: all of it, or the relations of executed statements
+    /// Start an update of the catalog of a connection: all of it, the relations of executed statements or the functions
     fn catalog_update(
         &self,
         details: &ConnectionDetails,
-        relations: Option<Vec<RelationName>>,
+        scope: CatalogUpdateScope,
         now: Timestamp,
     ) -> Box<dyn ConnectorCatalogUpdate>;
 }

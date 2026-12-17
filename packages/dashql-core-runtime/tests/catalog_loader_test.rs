@@ -268,17 +268,22 @@ impl Fixture {
         Self::new(ConnectorType::Hyper, params)
     }
 
-    /// Start an update and register it with the connection
-    fn start(&mut self, relations: Option<Vec<RelationName>>) -> CatalogUpdate {
+    /// Start an update of a scope and register it with the connection
+    fn start_scope(&mut self, scope: CatalogUpdateScope) -> CatalogUpdate {
         self.task_id += 1;
-        let update = CatalogUpdate::start(&self.connection, self.task_id, relations, NOW).unwrap();
+        let update = CatalogUpdate::start(&self.connection, self.task_id, scope, NOW).unwrap();
         self.connection.apply(ConnectionAction::UpdateCatalog(update.task.clone()), NOW).unwrap();
         update
     }
 
     /// Run an update and finish it on the connection, setting the text of the function script
     fn run(&mut self, relations: Option<Vec<RelationName>>, host: &Host) -> (CatalogUpdateOutcome, Option<String>) {
-        let update = self.start(relations);
+        self.run_scope(relations.map_or(CatalogUpdateScope::All, CatalogUpdateScope::Relations), host)
+    }
+
+    /// Run an update of a scope, like `run`
+    fn run_scope(&mut self, scope: CatalogUpdateScope, host: &Host) -> (CatalogUpdateOutcome, Option<String>) {
+        let update = self.start_scope(scope);
         let catalog = self.connection.catalog().clone();
         let outcome = host.drive(update, &catalog);
         self.connection.apply(outcome.connection_action(self.task_id), NOW).unwrap();
@@ -762,7 +767,7 @@ fn pg_attribute_groups_the_rows_by_table_and_keeps_the_ordinal_positions() {
 
 #[test]
 fn pg_proc_queries_structured_parameters() {
-    let pg_proc = pg_proc_query(None).sql;
+    let pg_proc = pg_proc_query(None, None).sql;
     assert!(pg_proc.contains("p.proallargtypes IS NOT NULL"));
     assert!(pg_proc.contains("unnest(p.proallargtypes) WITH ORDINALITY"));
     assert!(pg_proc.contains("unnest(p.proargtypes) WITH ORDINALITY"));
@@ -1072,19 +1077,108 @@ fn hyper_queries_standard_and_cloud_attachments_and_merges_their_catalogs() {
 #[test]
 fn hyper_wasm_reads_the_default_database_and_takes_the_bundled_functions() {
     let mut hyper = Fixture::hyper(json!({ "protocol": "WASM" }));
-    let host = Host::new(|_| Ok(vec![pg_rows("default_table", &["id"])]));
+    let host = Host::new(|query| {
+        Ok(if query.query_type == QueryType::CatalogQueryPgProc {
+            no_rows()
+        } else {
+            vec![pg_rows("default_table", &["id"])]
+        })
+    });
     let (outcome, functions) = hyper.run(None, &host);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded, "{outcome:?}");
-    // One query of the relations, the functions of the embedded Hyper are the bundled ones
-    assert_eq!(host.queries.borrow().len(), 1);
+    // One query of the relations, one of the temporary functions of the session
+    assert_eq!(host.queries.borrow().len(), 2);
     assert!(host.queries.borrow()[0].sql.contains("FROM pg_catalog.pg_class c"));
     assert!(!host.queries.borrow()[0].sql.contains("\"hyper\".\"pg_catalog\""));
+    assert_eq!(host.queries.borrow()[1].query_type, QueryType::CatalogQueryPgProc);
+    assert!(host.queries.borrow()[1].sql.contains("AND n.nspname = 'pg_temp'"));
     assert!(hyper.relations_text().contains("CREATE TABLE \"hyper\".\"public\".\"default_table\""));
     let functions = functions.unwrap();
     assert!(functions.contains("-- Catalog Source: Bundled Hyper function catalog"));
     assert!(functions.contains("CREATE FUNCTION \"hyper\".\"pg_catalog\".\"abs\"() RETURNS any;"));
+    assert!(!functions.contains("pg_temp"));
+    assert_eq!(hyper.function_count(), bundled_function_count());
     // The bundled functions are all functions of the embedded Hyper, the analyzer warns about others
     assert!(hyper.connection.catalog().borrow().functions_complete());
+}
+
+/// The rows of the temporary functions of a session in `pg_proc` of the embedded Hyper, e.g. those of an installed
+/// extension: their names, without the types of their parameters
+fn temporary_function_rows(names: &[&str]) -> RecordBatch {
+    batch(vec![
+        ("function_schema", strings(&vec!["pg_temp"; names.len()])),
+        ("function_name", strings(names)),
+        ("return_type", strings(&vec!["any"; names.len()])),
+        ("returns_set", bools(&vec![false; names.len()])),
+        ("function_kind", strings(&vec!["f"; names.len()])),
+        ("argument_types", string_lists(&vec![Some(vec![]); names.len()])),
+        ("argument_names", string_lists(&vec![None; names.len()])),
+        ("argument_modes", string_lists(&vec![None; names.len()])),
+    ])
+}
+
+#[test]
+fn hyper_wasm_adds_the_temporary_functions_of_its_session() {
+    let mut hyper = Fixture::hyper(json!({ "protocol": "WASM" }));
+    let names = ["tpch_nation", "tpch_region"];
+    let host = Host::new(|query| {
+        if query.query_type != QueryType::CatalogQueryPgProc {
+            return Ok(vec![pg_rows("default_table", &["id"])]);
+        }
+        Ok(vec![temporary_function_rows(&names)])
+    });
+    let (outcome, functions) = hyper.run(None, &host);
+    assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded, "{outcome:?}");
+    let functions = functions.unwrap();
+    assert!(functions.contains("CREATE FUNCTION \"hyper\".\"pg_catalog\".\"abs\"() RETURNS any;"));
+    for name in names {
+        assert!(
+            functions.contains(&format!("CREATE FUNCTION \"hyper\".\"pg_temp\".\"{name}\"() RETURNS any;")),
+            "{name}"
+        );
+    }
+    assert_eq!(hyper.function_count(), bundled_function_count() + names.len());
+    assert!(host.warnings.borrow().is_empty(), "{:?}", host.warnings.borrow());
+    assert!(hyper.connection.catalog().borrow().functions_complete());
+}
+
+#[test]
+fn an_update_of_the_functions_reads_only_the_functions() {
+    let mut hyper = Fixture::hyper(json!({ "protocol": "WASM" }));
+    let host = Host::new(|query| {
+        Ok(if query.query_type == QueryType::CatalogQueryPgProc {
+            no_rows()
+        } else {
+            vec![pg_rows("default_table", &["id"])]
+        })
+    });
+    hyper.run(None, &host);
+    let relations = hyper.relations_text();
+
+    // An extension installed a function, the update asks pg_proc only
+    let host = Host::new(|_| Ok(vec![temporary_function_rows(&["tpch_nation"])]));
+    let (outcome, functions) = hyper.run_scope(CatalogUpdateScope::Functions, &host);
+    assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded, "{outcome:?}");
+    assert!(outcome.catalog_changed);
+    let queries = host.queries.borrow();
+    assert_eq!(queries.len(), 1);
+    assert_eq!(queries[0].query_type, QueryType::CatalogQueryPgProc);
+    assert!(queries[0].sql.contains("AND n.nspname = 'pg_temp'"));
+    assert!(functions.unwrap().contains("CREATE FUNCTION \"hyper\".\"pg_temp\".\"tpch_nation\"() RETURNS any;"));
+    assert_eq!(hyper.function_count(), bundled_function_count() + 1);
+    assert_eq!(hyper.relations_text(), relations);
+    let updates = hyper.connection.catalog_updates();
+    assert_eq!(updates.last_finished.as_ref().unwrap().variant, CatalogUpdateVariant::FunctionRefresh);
+    // It describes nothing, only a full refresh does
+    assert!(updates.described);
+
+    // Trino has no functions to read
+    let mut trino = trino(json!({}));
+    let host = Host::new(|_| panic!("no query"));
+    let (outcome, functions) = trino.run_scope(CatalogUpdateScope::Functions, &host);
+    assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded, "{outcome:?}");
+    assert!(!outcome.catalog_changed);
+    assert!(functions.is_none());
 }
 
 #[test]
@@ -1566,8 +1660,8 @@ struct Registry {
     running: Vec<(CatalogUpdate, Option<String>)>,
     /// The aborted task ids
     aborted: Vec<u32>,
-    /// The relations of the updates that started, none for a refresh
-    started: Vec<Option<Vec<RelationName>>>,
+    /// The scopes of the updates that started
+    started: Vec<CatalogUpdateScope>,
     now: Timestamp,
 }
 
@@ -1638,10 +1732,10 @@ impl Registry {
                         *cancel = Some("Superseded by forced catalog refresh".to_string());
                     }
                 }
-                CatalogLoaderCommand::Start { task_id, relations, .. } => {
-                    let update = CatalogUpdate::start(&self.connection, task_id, relations.clone(), self.now).unwrap();
+                CatalogLoaderCommand::Start { task_id, scope, .. } => {
+                    let update = CatalogUpdate::start(&self.connection, task_id, scope.clone(), self.now).unwrap();
                     self.apply(ConnectionAction::UpdateCatalog(update.task.clone()));
-                    self.started.push(relations);
+                    self.started.push(scope);
                     self.running.push((update, None));
                 }
             }
@@ -1685,6 +1779,14 @@ fn orders() -> Option<Vec<RelationName>> {
     Some(vec![relation(ORDERS.0, ORDERS.1, ORDERS.2)])
 }
 
+/// The lookup of the relation `orders`
+fn orders_lookup() -> CatalogUpdateScope {
+    CatalogUpdateScope::Relations(vec![relation(ORDERS.0, ORDERS.1, ORDERS.2)])
+}
+
+/// A full refresh
+const FULL: CatalogUpdateScope = CatalogUpdateScope::All;
+
 #[test]
 fn a_forced_refresh_aborts_a_running_one_once_and_starts_after_it_settled() {
     let mut registry = Registry::durable();
@@ -1706,7 +1808,7 @@ fn a_forced_refresh_aborts_a_running_one_once_and_starts_after_it_settled() {
 
     let outcome = registry.settle(true);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Cancelled);
-    assert_eq!(registry.started, [None, None]);
+    assert_eq!(registry.started, [FULL, FULL]);
     registry.schedule();
     assert_eq!(registry.started.len(), 2);
     assert_eq!(registry.aborted, [first]);
@@ -1727,7 +1829,7 @@ fn the_relations_of_statements_are_asked_about_once_the_connection_has_room() {
     assert!(registry.started.is_empty());
     registry.active_queries = 0;
     registry.schedule();
-    assert_eq!(registry.started, [orders()]);
+    assert_eq!(registry.started, [orders_lookup()]);
     assert_eq!(
         registry.connection.catalog_updates().tasks_running.values().next().unwrap().variant,
         CatalogUpdateVariant::RelationRefresh
@@ -1743,7 +1845,7 @@ fn the_relations_of_statements_are_asked_about_once_the_connection_has_room() {
     embedded.touch();
     embedded.active_queries = 1;
     embedded.schedule();
-    assert_eq!(embedded.started, [None]);
+    assert_eq!(embedded.started, [FULL]);
 }
 
 #[test]
@@ -1753,14 +1855,65 @@ fn the_relations_of_statements_wait_for_a_running_refresh() {
     // A requested refresh runs once the connection is online
     registry.online();
     registry.enqueue(false);
-    assert_eq!(registry.started, [None]);
+    assert_eq!(registry.started, [FULL]);
     registry.online();
     registry.touch();
     registry.schedule();
     assert_eq!(registry.started.len(), 1);
     registry.settle(true);
-    assert_eq!(registry.started, [None, orders()]);
+    assert_eq!(registry.started, [FULL, orders_lookup()]);
     registry.settle(true);
+}
+
+#[test]
+fn changed_functions_are_read_after_the_relations_of_statements() {
+    let mut registry = Registry::durable();
+    registry.describe();
+    registry.online();
+    registry.touch();
+    registry.apply(ConnectionAction::FunctionsTouched);
+    assert!(!registry.connection.catalog_updates().is_settled());
+    registry.schedule();
+    // One update at a time, the relations first
+    assert_eq!(registry.started, [orders_lookup()]);
+    registry.settle(true);
+    assert_eq!(registry.started, [orders_lookup(), CatalogUpdateScope::Functions]);
+    // The running update took them, the catalog settles once it finished
+    assert!(!registry.connection.catalog_updates().functions_touched);
+    assert!(!registry.connection.catalog_updates().is_settled());
+    registry.settle(true);
+    let updates = registry.connection.catalog_updates();
+    assert!(updates.is_settled());
+    assert_eq!(updates.last_finished.as_ref().unwrap().variant, CatalogUpdateVariant::FunctionRefresh);
+    registry.schedule();
+    assert_eq!(registry.started.len(), 2);
+}
+
+#[test]
+fn changed_functions_stay_pending_after_a_failure_and_a_refresh_answers_them() {
+    let mut registry = Registry::durable();
+    registry.describe();
+    registry.online();
+    registry.apply(ConnectionAction::FunctionsTouched);
+    registry.schedule();
+    assert_eq!(registry.started, [CatalogUpdateScope::Functions]);
+    registry.settle(false);
+    assert!(registry.connection.catalog_updates().functions_touched);
+    assert_eq!(registry.connection.catalog_updates().touched_failures, 1);
+
+    // A full refresh reads the functions as well
+    registry.enqueue(true);
+    assert_eq!(registry.started, [CatalogUpdateScope::Functions, FULL]);
+    assert!(!registry.connection.catalog_updates().functions_touched);
+    registry.settle(true);
+    assert!(registry.connection.catalog_updates().is_settled());
+    assert_eq!(registry.connection.catalog_updates().touched_failures, 0);
+
+    // A failed refresh leaves no functions pending that weren't before it
+    registry.enqueue(true);
+    registry.settle(false);
+    assert!(!registry.connection.catalog_updates().functions_touched);
+    assert_eq!(registry.connection.catalog_updates().touched_failures, 0);
 }
 
 #[test]
@@ -1780,7 +1933,7 @@ fn the_relations_of_statements_are_asked_about_again_after_a_wait_when_the_updat
     assert_eq!(registry.started.len(), 1);
     registry.now = NOW + TOUCHED_RETRY_DELAY_MS;
     registry.schedule();
-    assert_eq!(registry.started, [orders(), orders()]);
+    assert_eq!(registry.started, [orders_lookup(), orders_lookup()]);
     registry.settle(true);
     assert_eq!(registry.connection.catalog_updates().touched_failures, 0);
 }
@@ -1833,18 +1986,18 @@ fn a_forced_refresh_runs_ahead_of_a_lookup_that_keeps_coming_back() {
     registry.online();
     registry.touch();
     registry.schedule();
-    assert_eq!(registry.started, [orders()]);
+    assert_eq!(registry.started, [orders_lookup()]);
 
     // The forced refresh cancels the lookup, which gives its relation back
     registry.enqueue(true);
     assert_eq!(registry.aborted.len(), 1);
     let outcome = registry.settle(true);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Cancelled);
-    assert_eq!(registry.started, [orders(), None]);
+    assert_eq!(registry.started, [orders_lookup(), FULL]);
 
     // The lookup follows the refresh
     registry.settle(true);
-    assert_eq!(registry.started, [orders(), None, orders()]);
+    assert_eq!(registry.started, [orders_lookup(), FULL, orders_lookup()]);
     registry.settle(true);
     assert!(registry.touched().is_empty());
 }
@@ -1873,7 +2026,7 @@ fn the_catalog_of_an_embedded_database_is_refreshed_whenever_it_comes_online() {
     let mut registry = Registry::new(json!({ "protocol": "WASM" }));
     registry.online();
     registry.schedule();
-    assert_eq!(registry.started, [None]);
+    assert_eq!(registry.started, [FULL]);
     registry.settle(true);
     registry.schedule();
     assert_eq!(registry.started.len(), 1);
@@ -1905,7 +2058,7 @@ fn a_restored_catalog_is_asked_only_about_what_it_has_not_answered_once_online()
     assert!(registry.started.is_empty());
     registry.online();
     registry.schedule();
-    assert_eq!(registry.started, [orders()]);
+    assert_eq!(registry.started, [orders_lookup()]);
     registry.settle(true);
 }
 
@@ -1916,7 +2069,7 @@ fn a_durable_connection_without_a_catalog_is_described_when_it_comes_online() {
     assert!(registry.started.is_empty());
     registry.online();
     registry.schedule();
-    assert_eq!(registry.started, [None]);
+    assert_eq!(registry.started, [FULL]);
 }
 
 #[test]
@@ -1938,6 +2091,6 @@ fn a_requested_refresh_waits_until_the_connection_is_online() {
     assert!(registry.loader.is_queued("database"));
     registry.online();
     registry.schedule();
-    assert_eq!(registry.started, [None]);
+    assert_eq!(registry.started, [FULL]);
     assert!(!registry.loader.is_queued("database"));
 }

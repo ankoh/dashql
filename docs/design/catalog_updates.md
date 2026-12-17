@@ -79,6 +79,16 @@ The standalone shell runs its statements on the session of a connection of its r
 the catalog loader about the relations they touched, the prompt returns once the loader answered
 (`runtime/embedded_session.ts`).
 
+## After functions changed
+
+The host can say that the functions of a connection changed (`ConnectionAction::FunctionsTouched`, the action
+`functionsTouched` of a connection): the shell does after `.extension install` and `.extension drop`, which create and
+drop temporary functions of its session. The functions are pending like the touched relations
+(`CatalogUpdates.functions_touched`): the loader reads them with an update of the functions alone
+(`CatalogUpdateVariant::FunctionRefresh`, `CatalogUpdateScope::Functions`) after the lookup of the relations, a full
+refresh answers them as well, a failed update leaves them pending, and `settleCatalog` waits for them. A Hyper reads
+its functions as a full refresh does, without the relations; Trino and Data 360 have nothing to read.
+
 ## Relations that are gone
 
 A relation that the connection reported as gone would come back through the declaration of a script. The snapshot
@@ -107,8 +117,10 @@ Nothing else starts one. A restored catalog is kept until the user refreshes it.
 
 A Hyper server and Database.com read their functions from `pg_proc` with a full refresh: they depend on the deployment,
 e.g. `vector_search`. A session that attaches several databases reads the `pg_proc` of the first. The embedded Hyper
-always takes the bundled function catalog (`catalog_loader/prefetched_hyper_functions.sql`), so it is described with one
-query of its relations, whose database is new at every start.
+always takes the bundled function catalog (`catalog_loader/prefetched_hyper_functions.sql`), so it is described with a
+query of its relations, whose database is new at every start, and one of the temporary functions of its session: those
+of `pg_temp` in `pg_proc`, e.g. the functions of an extension (`.extension install` of the shell). `pg_proc` has no
+types of their parameters, they are declared by their names.
 
 The bundled catalog is the `pg_proc` of hyperdb-wasm, every function by its name (`name() RETURNS any`, `CREATE
 AGGREGATE` for an aggregate), regenerated after an update of hyperdb-wasm with `bazel run
@@ -128,8 +140,8 @@ relations aren't a catalog, and a restart must not take them for one.
 
 Relations are SQL only in `dashql-catalog-relations.sql`: readable, and what workbook bundles carry. The descriptor is
 rendered when the write runs, about 100 ms after an update that changed the catalog, so a run of statements saves it once
-and a lookup that changed nothing writes nothing. Functions are only written by a full refresh, the only update that reads
-them. Temporary relations stay out of the file, they don't outlive their database session. Restoring a connection parses the file once in the module,
+and a lookup that changed nothing writes nothing. Functions are only written by a full refresh and an update of the
+functions, the updates that read them. Temporary relations stay out of the file, they don't outlive their database session. Restoring a connection parses the file once in the module,
 publishes the descriptor and drops the text. The parser normalizes the spelling of types (`int8` is `bigint` after a
 restore), the file doesn't change after that.
 

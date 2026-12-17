@@ -77,10 +77,11 @@ app_enum! {
 }
 
 app_enum! {
-    "What a catalog update does: load the whole catalog or ask about the relations that statements touched"
+    "What a catalog update does: load the whole catalog, ask about the relations that statements touched or read the functions"
     CatalogUpdateVariant: rt::CatalogUpdateVariant {
         FULL_CATALOG_REFRESH = 0 => FullCatalogRefresh,
         RELATION_REFRESH = 1 => RelationRefresh,
+        FUNCTION_REFRESH = 2 => FunctionRefresh,
     }
 }
 

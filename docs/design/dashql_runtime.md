@@ -463,7 +463,8 @@ through `applyEditorEvent`; a session outside a workbook (the composer, the shel
 The shell runs its statements with `runtime.execute` on its connection to the embedded Hyper
 (`connectEmbeddedSession` of `embedded_session.ts`): the executor analyzes the results after their queries and tells
 the catalog loader about the relations that a statement touched, `previewResult` waits for the analysis of the result
-that it shows, and `settleCatalog` waits for the catalog before the prompt returns. The session leases the connection (`openSession`, `closeSession` of the module): a later session takes
+that it shows, and `settleCatalog` waits for the catalog before the prompt returns. After `.extension install` or `drop`
+the shell dispatches `functionsTouched` to its connection and waits for the catalog the same way. The session leases the connection (`openSession`, `closeSession` of the module): a later session takes
 it over, and only the latest lease resets the connection when it closes.
 
 ## The app

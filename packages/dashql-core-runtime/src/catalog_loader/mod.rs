@@ -32,8 +32,8 @@ use futures_util::future::LocalBoxFuture;
 use self::batch::publish_prepared;
 use self::tables::{pack_catalog_descriptor_of_tables, pack_catalog_table_update, CatalogTable};
 use crate::connections::{
-    CatalogUpdateTask, CatalogUpdateTaskStatus, CatalogUpdateVariant, ConnectionAction, ConnectionChannel,
-    ConnectionState, DetailedError, RelationName, Timestamp,
+    CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus, CatalogUpdateVariant, ConnectionAction,
+    ConnectionChannel, ConnectionState, DetailedError, RelationName, Timestamp,
 };
 use crate::http::{HttpRequest, HttpResponse};
 use crate::query::QueryType;
@@ -163,6 +163,19 @@ pub trait ConnectorCatalogUpdate: fmt::Debug {
     ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>>;
 }
 
+/// The update of a connector whose catalog an update of its scope can't change, e.g. the functions of Trino
+#[derive(Debug)]
+pub struct UnchangedCatalog;
+
+impl ConnectorCatalogUpdate for UnchangedCatalog {
+    fn read<'a>(
+        &'a self,
+        _host: &'a dyn CatalogUpdateHost,
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
+        Box::pin(async { Ok(CatalogChange::default()) })
+    }
+}
+
 /// What an update read and publishes into the catalog of the connection
 #[derive(Debug, Clone, Default)]
 pub struct CatalogChange {
@@ -222,28 +235,26 @@ pub struct CatalogUpdate {
 }
 
 impl CatalogUpdate {
-    /// Begin an update of the catalog of a connection: all of it, or the relations of executed statements
+    /// Begin an update of the catalog of a connection: all of it, the relations of executed statements or the functions
     pub fn start(
         connection: &ConnectionState,
         task_id: u32,
-        relations: Option<Vec<RelationName>>,
+        scope: CatalogUpdateScope,
         now: Timestamp,
     ) -> Result<Self, CatalogLoadError> {
         let version_before =
             connection.catalog().try_borrow().map_err(|_| CatalogLoadError::failed("the catalog is in use"))?.version();
-        let variant = match relations {
-            Some(_) => CatalogUpdateVariant::RelationRefresh,
-            None => CatalogUpdateVariant::FullCatalogRefresh,
+        let (variant, relations) = match &scope {
+            CatalogUpdateScope::All => (CatalogUpdateVariant::FullCatalogRefresh, Vec::new()),
+            CatalogUpdateScope::Relations(relations) => (CatalogUpdateVariant::RelationRefresh, relations.clone()),
+            CatalogUpdateScope::Functions => (CatalogUpdateVariant::FunctionRefresh, Vec::new()),
         };
-        let task = CatalogUpdateTask {
-            touched_relations: relations.clone().unwrap_or_default(),
-            ..CatalogUpdateTask::new(task_id, variant, now)
-        };
+        let task = CatalogUpdateTask { touched_relations: relations, ..CatalogUpdateTask::new(task_id, variant, now) };
         let entries = CatalogEntries {
             relations: connection.relation_entry_id(),
             functions: connection.function_script().map(|script| script.catalog_entry_id()),
         };
-        let connector = connection.connector_type().connector().catalog_update(connection.details(), relations, now);
+        let connector = connection.connector_type().connector().catalog_update(connection.details(), scope, now);
         Ok(Self { task, version_before, entries, connector })
     }
 

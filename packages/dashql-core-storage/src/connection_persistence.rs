@@ -186,7 +186,7 @@ pub fn connection_writes(
             let read = TextSource::Read(Box::new(move || Ok(relations_file_of_entry(&catalog.borrow(), entry_id))));
             out.writes.push(file(STORAGE_CATALOG_RELATIONS, read));
         }
-        // Only a full refresh reads the functions
+        // Only a full refresh and an update of the functions read them
         if succeeded && *refreshed {
             let functions = next.function_script().map(|script| script.to_text()).unwrap_or_default();
             out.writes.push(file(STORAGE_CATALOG_FUNCTIONS, TextSource::Text(functions)));

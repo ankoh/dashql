@@ -220,6 +220,16 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                 },
             });
             fileRegistry = new ShellFileRegistry(logger, database);
+            // Change the functions of the session, then let the catalog loader read them, also after a failure that
+            // changed some
+            const refreshingFunctions = async <T,>(change: () => Promise<T>): Promise<T> => {
+                try {
+                    return await change();
+                } finally {
+                    runtime.dispatch({ connection: nextSession.connectionId }, { kind: 'functionsTouched' });
+                    await runtime.settleCatalog(nextSession.connectionId);
+                }
+            };
             const shellChannel = () => {
                 const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.connection(nextSession.connectionId));
                 if (channel == null) throw new Error('The shell is not connected to the embedded Hyper');
@@ -252,11 +262,12 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                 createShellLastCommand(reopenResultQuery),
                 filesCommand,
                 // The functions of an extension are temporary functions of the session of the statements of the shell,
-                // the channel of its connection installs them there
+                // the channel of its connection installs them there. An update of the catalog reads them from pg_proc,
+                // completion offers them once it settled.
                 createExtensionCommand({
                     installed: () => shellChannel().extensions(),
-                    install: (name, channel, signal) => shellChannel().installExtension(name, { channel }, signal),
-                    drop: (name, signal) => shellChannel().dropExtension(name, signal),
+                    install: (name, channel, signal) => refreshingFunctions(() => shellChannel().installExtension(name, { channel }, signal)),
+                    drop: (name, signal) => refreshingFunctions(() => shellChannel().dropExtension(name, signal)),
                 }),
             ];
             const nextShell = await DashQLShell.create({

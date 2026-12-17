@@ -297,6 +297,7 @@ impl CatalogLoaderHost for FakeHost {
         let variant = match task.variant {
             CatalogUpdateVariant::FullCatalogRefresh => "full",
             CatalogUpdateVariant::RelationRefresh => "relations",
+            CatalogUpdateVariant::FunctionRefresh => "functions",
         };
         self.event(format!("started {} {variant}", task.task_id));
         self.apply(connection_id, ConnectionAction::UpdateCatalog(task.clone()));
@@ -546,17 +547,20 @@ fn the_catalog_of_an_embedded_database_is_described_whenever_it_comes_online() {
     host.observe();
     assert_eq!(host.query_count(), 1);
     host.answer(0, Ok(pg_rows("orders")));
-    // The embedded database takes the bundled functions, it doesn't ask pg_proc
+    // The embedded database takes the bundled functions, pg_proc only for the temporary functions of its session
+    assert_eq!(host.last_query().0, QueryType::CatalogQueryPgProc);
+    assert!(host.last_query().1.contains("AND n.nspname = 'pg_temp'"));
+    host.answer(1, Ok(Vec::new()));
     assert!(host.events().contains(&"finished 1 Succeeded".to_string()), "{:?}", host.events());
     host.observe();
-    assert_eq!(host.query_count(), 1);
+    assert_eq!(host.query_count(), 2);
 
     // A reconnect describes the new database again
     host.apply("database", ConnectionAction::HealthCheckStarted);
     host.observe();
     host.apply("database", ConnectionAction::HealthCheckSucceeded);
     host.observe();
-    assert_eq!(host.query_count(), 2);
+    assert_eq!(host.query_count(), 3);
 }
 
 #[test]

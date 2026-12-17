@@ -8,7 +8,7 @@ use crate::catalog_loader::ConnectorCatalogUpdate;
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
-    object, CatalogNameDefaults, ConnectionDetails, JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME,
+    object, CatalogNameDefaults, CatalogUpdateScope, ConnectionDetails, JsonObject, Timestamp, DEFAULT_DATABASE_NAME,
     HYPER_DEFAULT_SCHEMA,
 };
 use crate::hyper::HyperProtocol;
@@ -105,10 +105,10 @@ impl Connector for HyperConnector {
     fn catalog_update(
         &self,
         details: &ConnectionDetails,
-        relations: Option<Vec<RelationName>>,
+        scope: CatalogUpdateScope,
         now: Timestamp,
     ) -> Box<dyn ConnectorCatalogUpdate> {
         let setup_params = details.setup_params.clone().unwrap_or_default();
-        Box::new(HyperCatalogUpdate::of_hyper(&setup_params, relations, now))
+        Box::new(HyperCatalogUpdate::of_hyper(&setup_params, scope, now))
     }
 }

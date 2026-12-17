@@ -3,11 +3,11 @@
 use serde_json::{json, Value};
 
 use crate::catalog_loader::trino::TrinoCatalogUpdate;
-use crate::catalog_loader::ConnectorCatalogUpdate;
+use crate::catalog_loader::{ConnectorCatalogUpdate, UnchangedCatalog};
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
-    object, trino_session_defaults, CatalogNameDefaults, ConnectionDetails, JsonObject, RelationName, Timestamp,
+    object, trino_session_defaults, CatalogNameDefaults, CatalogUpdateScope, ConnectionDetails, JsonObject, Timestamp,
 };
 use crate::js::is_truthy;
 
@@ -85,9 +85,15 @@ impl Connector for TrinoConnector {
     fn catalog_update(
         &self,
         details: &ConnectionDetails,
-        relations: Option<Vec<RelationName>>,
+        scope: CatalogUpdateScope,
         _now: Timestamp,
     ) -> Box<dyn ConnectorCatalogUpdate> {
+        let relations = match scope {
+            CatalogUpdateScope::All => None,
+            CatalogUpdateScope::Relations(relations) => Some(relations),
+            // Trino reports no functions
+            CatalogUpdateScope::Functions => return Box::new(UnchangedCatalog),
+        };
         let setup_params = details.setup_params.clone().unwrap_or_default();
         Box::new(TrinoCatalogUpdate::new(&setup_params, relations))
     }

@@ -27,7 +27,7 @@ use super::{
     CatalogUpdateHost, CatalogUpdateOutcome, QueryAnswer, STALE_MESSAGE,
 };
 use crate::connections::{
-    CatalogUpdateTask, CatalogUpdateTaskStatus, ConnectionChannel, ConnectionState, RelationName,
+    CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus, ConnectionChannel, ConnectionState,
 };
 use crate::host::signal::Notify;
 use crate::host::{timeout, HostError, LogLevel};
@@ -287,10 +287,10 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
         for command in schedule.commands {
             match command {
                 CatalogLoaderCommand::Abort { task_id } => self.cancel(task_id, SUPERSEDED_MESSAGE),
-                CatalogLoaderCommand::Start { connection_id, task_id, relations } => {
+                CatalogLoaderCommand::Start { connection_id, task_id, scope } => {
                     let service = self.clone();
                     self.host.spawn(Box::pin(async move {
-                        service.run_update(&connection_id, task_id, relations).await;
+                        service.run_update(&connection_id, task_id, scope).await;
                         let now = service.host.now();
                         service.state.borrow_mut().scheduler.finished(&connection_id, now);
                         // Pending requests are considered again, also if the registry doesn't change
@@ -320,17 +320,21 @@ impl<H: CatalogLoaderHost> CatalogLoaderService<H> {
     }
 
     /// Run an update of a connection to its end
-    async fn run_update(&self, connection_id: &str, task_id: u32, relations: Option<Vec<RelationName>>) {
+    async fn run_update(&self, connection_id: &str, task_id: u32, scope: CatalogUpdateScope) {
         let Some(connection) = self.connection(connection_id) else {
             self.log(LogLevel::Warn, "Failed to resolve connection", &[("connectionId", connection_id)]);
             return;
         };
-        let what = relations.as_ref().map_or_else(|| "all".to_string(), |relations| relations.len().to_string());
+        let what = match &scope {
+            CatalogUpdateScope::All => "all".to_string(),
+            CatalogUpdateScope::Relations(relations) => relations.len().to_string(),
+            CatalogUpdateScope::Functions => "functions".to_string(),
+        };
         self.log(LogLevel::Info, "Starting catalog update", &[("connectionId", connection_id), ("relations", &what)]);
         // The clock of the host is read before anything is borrowed
         let now = self.host.now();
         let update = match connection.state.try_borrow() {
-            Ok(connection_state) => CatalogUpdate::start(&connection_state, task_id, relations, now),
+            Ok(connection_state) => CatalogUpdate::start(&connection_state, task_id, scope, now),
             Err(_) => Err(CatalogLoadError::failed("the connection is in use")),
         };
         let update = match update {

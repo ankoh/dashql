@@ -1,10 +1,11 @@
 //! The catalog of a Hyper connection: the relations of its databases from `pg_attribute`, or from the `_hyper_catalog`
 //! of an attached Hyper Cloud database, and its functions from `pg_proc` or, for the embedded Hyper, from the bundled
-//! function catalog. A Database.com connection reads the Hyper Cloud database that it attaches.
+//! function catalog and the temporary functions of its session in `pg_proc`. A Database.com connection reads the Hyper
+//! Cloud database that it attaches.
 //!
 //! The update queries every database at the same time. A database that fails keeps the relations it had, the others
 //! are published. An update that asks about relations only asks the databases they belong to and doesn't touch the
-//! functions.
+//! functions, an update of the functions reads only them.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -21,10 +22,13 @@ use super::{
     CatalogChange, CatalogFunctions, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogUpdateHost,
     ConnectorCatalogUpdate,
 };
-use crate::connections::{JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME};
+use crate::connections::{CatalogUpdateScope, JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME};
 use crate::hyper::{attached_databases, AttachedDatabase, HyperProtocol};
 use crate::query::QueryType;
 use crate::salesforce::SalesforceConnectionParams;
+
+/// The schema of the temporary functions of a session of Hyper
+const TEMPORARY_SCHEMA: &str = "pg_temp";
 
 /// The query of the relations of a Hyper Cloud database, from its `_hyper_catalog`
 pub fn hyper_cloud_catalog_query_sql(database_alias: &str, relations: Option<&[RelationName]>) -> String {
@@ -197,6 +201,8 @@ pub struct HyperCatalogUpdate {
     targets: Vec<Target>,
     /// Does the update refresh the whole catalog? It asks about relations otherwise.
     full: bool,
+    /// Does the update read only the functions?
+    functions_only: bool,
     /// Are the functions read from `pg_proc` instead of the bundled catalog? A Hyper server and Database.com read theirs,
     /// their functions depend on the deployment, e.g. `vector_search`. The embedded Hyper has the bundled ones.
     live_functions: bool,
@@ -208,24 +214,30 @@ pub struct HyperCatalogUpdate {
 
 impl HyperCatalogUpdate {
     /// An update of a Hyper connection with its setup params
-    pub(crate) fn of_hyper(setup_params: &JsonObject, relations: Option<Vec<RelationName>>, now: Timestamp) -> Self {
+    pub(crate) fn of_hyper(setup_params: &JsonObject, scope: CatalogUpdateScope, now: Timestamp) -> Self {
         let live = HyperProtocol::of_params(Some(setup_params)) != HyperProtocol::Wasm;
-        Self::new(&attached_databases(setup_params), live, relations, now)
+        Self::new(&attached_databases(setup_params), live, scope, now)
     }
 
     /// An update of a Database.com connection with its setup params: the Hyper Cloud database it attaches
-    pub(crate) fn of_dbcom(setup_params: &JsonObject, relations: Option<Vec<RelationName>>, now: Timestamp) -> Self {
+    pub(crate) fn of_dbcom(setup_params: &JsonObject, scope: CatalogUpdateScope, now: Timestamp) -> Self {
         let database = SalesforceConnectionParams::from_object(setup_params).hyper_cloud_database();
-        Self::new(&[database], true, relations, now)
+        Self::new(&[database], true, scope, now)
     }
 
-    /// An update of the attached databases, the default database without any
+    /// An update of the attached databases, the default database without any. An update of the functions reads no
+    /// database.
     pub(crate) fn new(
         attached: &[AttachedDatabase],
         live_functions: bool,
-        relations: Option<Vec<RelationName>>,
+        scope: CatalogUpdateScope,
         now: Timestamp,
     ) -> Self {
+        let functions_only = scope == CatalogUpdateScope::Functions;
+        let relations = match scope {
+            CatalogUpdateScope::All | CatalogUpdateScope::Functions => None,
+            CatalogUpdateScope::Relations(relations) => Some(relations),
+        };
         // The name of every database, the one to read the catalog of (the default database if none) and the path
         let databases: Vec<(String, Option<String>, String)> = if attached.is_empty() {
             vec![(DEFAULT_DATABASE_NAME.to_string(), None, String::new())]
@@ -254,7 +266,7 @@ impl HyperCatalogUpdate {
                         .collect::<Vec<_>>()
                 });
                 // An update of relations only asks the databases they belong to
-                if relations.as_ref().is_some_and(Vec::is_empty) {
+                if functions_only || relations.as_ref().is_some_and(Vec::is_empty) {
                     return None;
                 }
                 let mut target = Target { database_name, path, relations, query: Err(String::new()) };
@@ -276,7 +288,8 @@ impl HyperCatalogUpdate {
             .collect();
         Self {
             targets,
-            full: relations.is_none(),
+            full: relations.is_none() && !functions_only,
+            functions_only,
             live_functions,
             functions_database: if attached.len() > 1 {
                 attached.first().and_then(|database| database.alias.clone())
@@ -289,6 +302,9 @@ impl HyperCatalogUpdate {
 
     /// Read the databases at the same time, then the functions of a full refresh
     async fn read_catalog(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogChange, CatalogLoadError> {
+        if self.functions_only {
+            return Ok(CatalogChange { functions: Some(self.read_functions(host).await?), ..CatalogChange::default() });
+        }
         let (mut databases, mut relations, mut tables, mut failures) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let answers = join_all(self.targets.iter().map(|target| target.read(host))).await;
         for (target, answer) in self.targets.iter().zip(answers) {
@@ -325,16 +341,23 @@ impl HyperCatalogUpdate {
     }
 
     /// The functions of the connection. They are all functions of the engine: `pg_proc` or the bundled functions, which
-    /// are those of the `pg_proc` of the embedded Hyper (`scripts/update_hyper_functions.mjs`).
+    /// are those of the `pg_proc` of the embedded Hyper (`scripts/update_hyper_functions.mjs`), with the temporary
+    /// functions of its session, e.g. those of an installed extension.
     async fn read_functions(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogFunctions, CatalogLoadError> {
         if !self.live_functions {
-            return Ok(CatalogFunctions {
-                text: bundled_hyper_functions(self.updated_at),
-                require_functions: true,
-                functions_complete: true,
-            });
+            // pg_proc has no types of the parameters of a temporary function of the embedded Hyper, they are declared
+            // by their names. That they have no signature is no news, so no warning.
+            let query = pg_proc_query(None, Some(TEMPORARY_SCHEMA));
+            let batches = host.run_query(query).await.map_err(CatalogLoadError::Failed)?;
+            let session = catalog_sql_from_pg_proc(&batches, Some(DEFAULT_DATABASE_NAME))?.sql;
+            let mut text = bundled_hyper_functions(self.updated_at);
+            if !session.is_empty() {
+                text.push_str(&session);
+                text.push('\n');
+            }
+            return Ok(CatalogFunctions { text, require_functions: true, functions_complete: true });
         }
-        let query = pg_proc_query(self.functions_database.as_deref());
+        let query = pg_proc_query(self.functions_database.as_deref(), None);
         let batches = host.run_query(query).await.map_err(CatalogLoadError::Failed)?;
         let functions = catalog_sql_from_pg_proc(&batches, Some(DEFAULT_DATABASE_NAME))?;
         for skipped in &functions.skipped {

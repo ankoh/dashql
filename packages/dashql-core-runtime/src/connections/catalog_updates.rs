@@ -1,5 +1,5 @@
-//! The updates of the catalog of a connection: full refreshes and the lookups of the relations that executed
-//! statements touched.
+//! The updates of the catalog of a connection: full refreshes, the lookups of the relations that executed statements
+//! touched and of the functions, e.g. after an extension installed some.
 //!
 //! The catalog loader runs the updates, the connection keeps their state.
 
@@ -19,6 +19,19 @@ pub enum CatalogUpdateVariant {
     FullCatalogRefresh,
     /// Ask the connection about the relations that executed statements touched
     RelationRefresh,
+    /// Ask the connection about its functions, e.g. after an extension installed some
+    FunctionRefresh,
+}
+
+/// What an update reads of the catalog of a connection
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CatalogUpdateScope {
+    /// All of it
+    All,
+    /// The relations that executed statements touched
+    Relations(Vec<RelationName>),
+    /// The functions
+    Functions,
 }
 
 /// How far a catalog update got
@@ -96,6 +109,9 @@ pub struct CatalogUpdateTask {
     pub finished_at: Option<Timestamp>,
     /// The relations of executed statements that the update answers
     pub touched_relations: Vec<RelationName>,
+    /// Does the update answer that the functions changed? A full refresh and a lookup of the functions read them and
+    /// take it when they start.
+    pub touched_functions: bool,
 }
 
 impl CatalogUpdateTask {
@@ -110,6 +126,7 @@ impl CatalogUpdateTask {
             started_at: Some(started_at),
             finished_at: None,
             touched_relations: Vec::new(),
+            touched_functions: false,
         }
     }
 }
@@ -129,6 +146,9 @@ pub struct CatalogUpdates {
     pub current_full_refresh: Option<u32>,
     /// The relations that executed statements created or dropped and that no update has answered yet
     pub touched_relations: Vec<RelationName>,
+    /// Did the functions change since an update read them, e.g. an extension installed some? Pending like the
+    /// relations of executed statements.
+    pub functions_touched: bool,
     /// The updates in a row that failed to answer them
     pub touched_failures: u32,
 }
@@ -162,8 +182,25 @@ impl CatalogUpdates {
         changed
     }
 
-    /// Start an update. It takes the relations it answers, a statement may have touched others meanwhile.
-    pub(crate) fn start(&mut self, task: CatalogUpdateTask) {
+    /// Record that the functions changed, false if they were pending already
+    pub(crate) fn touch_functions(&mut self) -> bool {
+        let changed = !self.functions_touched || self.touched_failures != 0;
+        self.functions_touched = true;
+        self.touched_failures = 0;
+        changed
+    }
+
+    /// Is there nothing that an update still has to answer: no update runs, no relation and no function is pending?
+    pub fn is_settled(&self) -> bool {
+        self.touched_relations.is_empty() && !self.functions_touched && self.tasks_running.is_empty()
+    }
+
+    /// Start an update. It takes the relations and the functions it answers, a statement may have touched others
+    /// meanwhile.
+    pub(crate) fn start(&mut self, mut task: CatalogUpdateTask) {
+        if task.variant != CatalogUpdateVariant::RelationRefresh {
+            task.touched_functions = std::mem::take(&mut self.functions_touched);
+        }
         if task.variant == CatalogUpdateVariant::FullCatalogRefresh {
             self.current_full_refresh = Some(task.task_id);
         }
@@ -202,7 +239,9 @@ impl CatalogUpdates {
             // A cancelled update was superseded or its connection stopped, that is no failure of the connection. A
             // database that failed in a partial update didn't answer about its relations.
             self.touched_relations = merge_relation_names(&self.touched_relations, &task.touched_relations);
-            if status != CatalogUpdateTaskStatus::Cancelled && !task.touched_relations.is_empty() {
+            self.functions_touched |= task.touched_functions;
+            let lookup = !task.touched_relations.is_empty() || task.variant == CatalogUpdateVariant::FunctionRefresh;
+            if status != CatalogUpdateTaskStatus::Cancelled && lookup {
                 self.touched_failures = self.touched_failures.saturating_add(1);
             }
         }

@@ -64,9 +64,9 @@ impl Runtime {
         }
     }
 
-    /// Resolve once the catalog of a connection settled: no update runs and every relation that statements touched is
-    /// answered, e.g. after a statement of the shell. Resolves after the timeout as well (10 s by default), and at once
-    /// for an unknown connection: a catalog that doesn't follow never fails a statement.
+    /// Resolve once the catalog of a connection settled: no update runs and every relation that statements touched and
+    /// changed functions are answered, e.g. after a statement of the shell. Resolves after the timeout as well (10 s by
+    /// default), and at once for an unknown connection: a catalog that doesn't follow never fails a statement.
     #[wasm_bindgen(js_name = settleCatalog, unchecked_return_type = "Promise<void>")]
     pub fn settle_catalog(&self, connection_id: String, timeout_ms: Option<f64>) -> Promise {
         let connections = self.connections.clone();
@@ -79,10 +79,9 @@ impl Runtime {
                 let settled =
                     connections.registry.try_borrow().is_ok_and(|registry| match registry.get(&connection_id) {
                         None => true,
-                        Some(connection) => connection.state.try_borrow().is_ok_and(|state| {
-                            let updates = state.catalog_updates();
-                            updates.touched_relations.is_empty() && updates.tasks_running.is_empty()
-                        }),
+                        Some(connection) => {
+                            connection.state.try_borrow().is_ok_and(|state| state.catalog_updates().is_settled())
+                        }
                     });
                 if settled || platform.is_fenced() || platform.now() - started >= timeout {
                     return Ok(JsValue::UNDEFINED);
