@@ -129,15 +129,15 @@ playwright(name = "playwright_chromium", browser = "chromium")
 playwright(name = "playwright_firefox", browser = "firefox")
 playwright(name = "playwright_webkit", browser = "webkit")
 
-# The dbdcx-tpch extension of the tests of the extensions of the embedded Hyper, the build of the registry for the
-# contract of hyperdb-wasm (0.2.0), a build of main until a release has it
+# The tpch extension of the tests of the extensions of the embedded Hyper, its release for the contract of hyperdb-wasm
+# (0.2.0)
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
 http_file(
     name = "dbdcx_tpch_wasm",
-    downloaded_file_path = "dbdcx-tpch-wasm32-wasip1.wasm",
-    sha256 = "3a8a381b4ccdf4de19a8adeb4328ae56ae0e62d7d256adf8f81b19120ae20b46",
-    urls = ["https://extensions.dbdc.studio/extensions/dbdcx-tpch/main/58cc5d9fca59da7c3c45b56f39fc694b3b9b289a72e3fd2175ddb375a5355747/dbdcx-tpch-wasm32-wasip1.wasm"],
+    downloaded_file_path = "tpch-wasm32-wasip1.wasm",
+    sha256 = "18367b5fed831a66f6453bcf6613b712d147c32925fe0f162609259744103942",
+    urls = ["https://github.com/dbdcx/dbdcx-tpch/releases/download/v0.0.3/tpch-wasm32-wasip1.wasm"],
 )
 
 core_deps = use_extension("//bazel:core_dependencies.bzl", "dashql_core_dependencies")

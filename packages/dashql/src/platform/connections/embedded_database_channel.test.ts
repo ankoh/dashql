@@ -96,8 +96,8 @@ describe('EmbeddedDatabaseChannel', () => {
         const channel = new EmbeddedDatabaseChannel(connection);
 
         const query = channel.executeQuery('select 1');
-        const install = channel.installExtension('dbdcx-tpch', { channel: 'main' });
-        const drop = channel.dropExtension('dbdcx-tpch');
+        const install = channel.installExtension('tpch', { channel: 'main' });
+        const drop = channel.dropExtension('tpch');
         await vi.waitFor(() => expect(running).toHaveLength(1));
         running[0].resolve(ONE_ROW);
         const stream = await query;
@@ -105,10 +105,10 @@ describe('EmbeddedDatabaseChannel', () => {
         expect(connection.installExtension).not.toHaveBeenCalled();
 
         await produceAll(stream);
-        expect((await install).name).toBe('dbdcx-tpch');
+        expect((await install).name).toBe('tpch');
         await drop;
-        expect(connection.installExtension).toHaveBeenCalledExactlyOnceWith('dbdcx-tpch', { channel: 'main' }, undefined);
-        expect(connection.dropExtension).toHaveBeenCalledExactlyOnceWith('dbdcx-tpch', undefined);
+        expect(connection.installExtension).toHaveBeenCalledExactlyOnceWith('tpch', { channel: 'main' }, undefined);
+        expect(connection.dropExtension).toHaveBeenCalledExactlyOnceWith('tpch', undefined);
     });
 
     it('runs the next query after a failed query', async () => {

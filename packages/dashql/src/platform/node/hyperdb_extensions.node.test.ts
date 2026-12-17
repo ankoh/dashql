@@ -10,14 +10,14 @@ import type { HyperDB } from '../hyperdb/hyperdb_wasm.js';
 import { quoteLiteral } from '../utils/sql_quote.js';
 import { openTestHyperDB } from '../testing/test_hyperdb.js';
 
-// The Wasm component of dbdcx-tpch, which Bazel downloads (MODULE.bazel): its path in the runfiles
+// The Wasm component of tpch, which Bazel downloads (MODULE.bazel): its path in the runfiles
 function tpchWasm(): string {
     const file = process.env.DBDCX_TPCH_WASM;
     if (file == null) throw new Error('DBDCX_TPCH_WASM names no file, the test runs in Bazel');
     return path.resolve(process.env.JS_BINARY__RUNFILES ?? '.', file);
 }
 
-/// The table functions of dbdcx-tpch, as its manifest declares them
+/// The table functions of tpch, as its manifest declares them
 const TPCH_FUNCTIONS = ['customer', 'lineitem', 'nation', 'orders', 'part', 'partsupp', 'region', 'supplier'].map(table => ({
     name: `tpch_${table}`,
     kind: 'table',
@@ -28,7 +28,7 @@ const TPCH_FUNCTIONS = ['customer', 'lineitem', 'nation', 'orders', 'part', 'par
         { name: 'step', kind: 'scalar', type: { name: 'integer' }, optional: true },
     ],
 }));
-/// The builds of dbdcx-tpch of the registry, one of each channel, the same component
+/// The builds of tpch of the registry, one of each channel, the same component
 const MAIN_COMMIT = 'a'.repeat(40);
 const RELEASE_COMMIT = 'b'.repeat(40);
 
@@ -44,22 +44,22 @@ async function parquet(database: HyperDB, query: string): Promise<Uint8Array> {
     });
 }
 
-/// A registry of extensions on a loopback address with dbdcx-tpch, its files as the community registry has them
+/// A registry of extensions on a loopback address with tpch, its files as the community registry has them
 async function serveRegistry(database: HyperDB): Promise<{ url: string; server: Server }> {
     const wasm = await readFile(tpchWasm());
     const sha256 = createHash('sha256').update(wasm).digest('hex');
-    const file = (channel: string, commit: string) => `extensions/dbdcx-tpch/${channel}/${commit}/dbdcx-tpch-wasm32-wasip1.wasm`;
-    const build = (channel: string, version: string, commit: string) => `SELECT 'dbdcx-tpch' AS name, ${quoteLiteral(channel)} AS channel,
+    const file = (channel: string, commit: string) => `extensions/tpch/${channel}/${commit}/tpch-wasm32-wasip1.wasm`;
+    const build = (channel: string, version: string, commit: string) => `SELECT 'tpch' AS name, ${quoteLiteral(channel)} AS channel,
         'dbdcx/dbdcx-tpch' AS repository, ${quoteLiteral(version)} AS version, ${quoteLiteral(commit)} AS commit,
         '0.2.0' AS contract, 'TPC-H' AS title, 'The tables of TPC-H' AS description,
         TIMESTAMPTZ '2026-12-01 00:00:00+00' AS published, ${quoteLiteral(JSON.stringify(TPCH_FUNCTIONS))} AS functions,
         '[]' AS settings, '[]' AS examples, ${quoteLiteral(file(channel, commit))} AS wasm32_wasip1_file,
         ${quoteLiteral(sha256)} AS wasm32_wasip1_sha256, ${wasm.byteLength}::BIGINT AS wasm32_wasip1_size`;
     const files = new Map<string, Uint8Array>([
-        ['dbdcx-extensions.parquet', await parquet(database, `SELECT 'dbdcx-tpch' AS name, 'main' AS channel,
+        ['dbdcx-extensions.parquet', await parquet(database, `SELECT 'tpch' AS name, 'main' AS channel,
             'dbdcx/dbdcx-tpch' AS repository, '0.0.1' AS version, ${quoteLiteral(MAIN_COMMIT)} AS commit, 'TPC-H' AS title,
             'The tables of TPC-H' AS description, 2::INTEGER AS versions, TIMESTAMPTZ '2026-12-01 00:00:00+00' AS published`)],
-        ['extensions/dbdcx-tpch/dbdcx-extension-versions.parquet', await parquet(database,
+        ['extensions/tpch/dbdcx-extension-versions.parquet', await parquet(database,
             `${build('main', '0.0.1', MAIN_COMMIT)} UNION ALL ${build('release', '0.0.2', RELEASE_COMMIT)}`)],
         [file('main', MAIN_COMMIT), wasm],
         [file('release', RELEASE_COMMIT), wasm],
@@ -79,14 +79,14 @@ async function count(connection: EmbeddedConnection, query: string): Promise<num
 }
 
 describe('the extensions of the embedded Hyper', () => {
-    it('installs, replaces and drops dbdcx-tpch on a session', async () => {
+    it('installs, replaces and drops tpch on a session', async () => {
         const database = await openTestHyperDB('extensions');
         const { url: registry, server } = await serveRegistry(database);
         const connection = await database.connect();
         const other = await database.connect();
         try {
-            const installed = await connection.installExtension('dbdcx-tpch', { channel: 'main', registry });
-            expect(installed).toMatchObject({ name: 'dbdcx-tpch', channel: 'main', version: '0.0.1', commit: MAIN_COMMIT });
+            const installed = await connection.installExtension('tpch', { channel: 'main', registry });
+            expect(installed).toMatchObject({ name: 'tpch', channel: 'main', version: '0.0.1', commit: MAIN_COMMIT });
             expect(installed.functions[2]).toEqual({
                 name: 'tpch_nation',
                 signature: '"tpch_nation"("sf" double precision, "children" integer, "step" integer)',
@@ -96,25 +96,25 @@ describe('the extensions of the embedded Hyper', () => {
             expect(await count(connection, 'tpch_lineitem(0.01)')).toBe(60175);
 
             // The same build again, another session doesn't have it
-            await expect(connection.installExtension('dbdcx-tpch', { channel: 'main', registry })).rejects
-                .toThrow('dbdcx-tpch 0.0.1 (main) is installed already');
+            await expect(connection.installExtension('tpch', { channel: 'main', registry })).rejects
+                .toThrow('tpch 0.0.1 (main) is installed already');
             expect(other.extensions()).toEqual([]);
             await expect(count(other, 'tpch_nation(1)')).rejects.toThrow('is not a table function');
 
             // Another build replaces it
-            await connection.installExtension('dbdcx-tpch', { registry });
+            await connection.installExtension('tpch', { registry });
             expect(connection.extensions().map(extension => `${extension.version} ${extension.channel}`)).toEqual(['0.0.2 release']);
             expect(await count(connection, 'tpch_region(1)')).toBe(5);
 
             // A drop also drops what a statement left of it
             await connection.query('DROP FUNCTION "tpch_region"("sf" double precision, "children" integer, "step" integer)');
-            await connection.dropExtension('dbdcx-tpch');
+            await connection.dropExtension('tpch');
             expect(connection.extensions()).toEqual([]);
             await expect(count(connection, 'tpch_nation(1)')).rejects.toThrow('is not a table function');
-            await expect(connection.dropExtension('dbdcx-tpch')).rejects.toThrow('dbdcx-tpch is not installed');
+            await expect(connection.dropExtension('tpch')).rejects.toThrow('tpch is not installed');
 
-            await expect(connection.installExtension('dbdcx-nope', { registry })).rejects
-                .toThrow('The registry has no extension dbdcx-nope');
+            await expect(connection.installExtension('nope', { registry })).rejects
+                .toThrow('The registry has no extension nope');
         } finally {
             await other.close();
             await connection.close();
