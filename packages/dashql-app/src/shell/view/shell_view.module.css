@@ -69,16 +69,19 @@
     font-weight: 600;
 }
 
+/* With the gap of the entries a statement is 10px below the entry before it, as far as the prompt is below the feed:
+   the line of the prompt keeps its place when it becomes a statement of the feed */
 .statement {
     display: flex;
     align-items: baseline;
     gap: 1ch;
     min-width: 0;
-    margin-top: 10px;
+    margin-top: 8px;
 }
 
+/* No gap before the first entry, e.g. after a clear */
 .statement:first-child {
-    margin-top: 0;
+    margin-top: 10px;
 }
 
 .statement_text {
