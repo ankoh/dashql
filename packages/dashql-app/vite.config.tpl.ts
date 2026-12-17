@@ -8,6 +8,8 @@ import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
 const DASHQL_VERSION = "__DASHQL_VERSION__";
 const DASHQL_COMMIT = "__DASHQL_COMMIT__";
 const HYPERDB_WASM_VERSION = "__HYPERDB_WASM_VERSION__";
+/// The folder of the script of the engine of hyperdb-wasm and of the worker of its extensions in a build
+const HYPERDB_ENGINE_FOLDER = `static/js/hyperdb-wasm-${HYPERDB_WASM_VERSION}`;
 
 // Does a chunk or a chunk it imports, statically or dynamically, reference a Wasm asset? The HyperDB module ships
 // precompressed, its asset is hyperdb-wasm.wasm.[hash].br.
@@ -207,6 +209,22 @@ export default vite.defineConfig(({ mode, command }) => {
         },
     };
 
+    // The engine of hyperdb-wasm starts the workers of the functions of extensions from `workers/udf_worker.js` next to
+    // its script. A build puts the script into a folder of the version of hyperdb-wasm and the worker into it: the files
+    // of /static/js are cached for good (_headers), a new version gets a new folder. The dev server serves both from
+    // node_modules.
+    const hyperdbUdfWorker = {
+        name: 'dashql-hyperdb-udf-worker',
+        apply: 'build' as const,
+        generateBundle(this: vite.Rollup.PluginContext): void {
+            this.emitFile({
+                type: 'asset',
+                fileName: `${HYPERDB_ENGINE_FOLDER}/workers/udf_worker.js`,
+                source: nodeFs.readFileSync(path.resolve(rootDir, '../../node_modules/hyperdb-wasm/dist/workers/udf_worker.js')),
+            });
+        },
+    };
+
     // The browser resolves the ../src and ../static of a page against its URL, /oauth.html points to /src, which the dev
     // server would look up in the root. The dev server reads files outside of the root under /@fs instead. A build
     // resolves them against the file of the page. A deployment serves static/ at /static, like /static/config.json, the
@@ -235,6 +253,7 @@ export default vite.defineConfig(({ mode, command }) => {
             inlineScripts,
             wasmCompilation,
             ...(mode === 'pages' ? [precompressWasm] : []),
+            hyperdbUdfWorker,
             reloadOnCoreWasm,
             // In the Bazel sandbox, HTML entry files are symlinks to the execroot. Rolldown
             // follows them during input resolution, causing vite:build-html to compute the
@@ -328,6 +347,7 @@ export default vite.defineConfig(({ mode, command }) => {
                         const ext = (assetInfo as { extname?: string }).extname ?? '';
                         if (/\.(css)$/.test(name) || ext === '.css') return 'static/css/[name].[hash][extname]';
                         if (/\.(wasm|wasm\.map)$/.test(name) || ext === '.wasm') return 'static/wasm/[name].[hash][extname]';
+                        if (name === 'hyperdb-wasm.js') return `${HYPERDB_ENGINE_FOLDER}/[name][extname]`;
                         if (/\.(js|mjs)$/i.test(name) || ext === '.js' || ext === '.mjs') return 'static/js/[name].[hash][extname]';
                         if (/\.(sql)$/i.test(name) || /\.sql$/i.test(ext)) return 'static/scripts/[name].[hash][extname]';
                         if (/\.(png|jpe?g|gif|ico|svg)$/i.test(name)) return 'static/img/[name].[hash][extname]';

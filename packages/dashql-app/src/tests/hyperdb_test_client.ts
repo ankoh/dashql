@@ -23,22 +23,7 @@ export async function createTestHyperDBClient(
     onSetupProgress?: (progress: SetupProgress) => void,
     settings: HyperDBSettings = {},
 ): Promise<HyperDBClient> {
-    const { revoke, ...options } = createWebHyperDBClientOptions(HYPERDB_WEB_ASSETS);
-    let client: ReturnType<typeof createBrowserClient>;
-    try {
-        client = createBrowserClient({ ...options, storagePath: OPFS_TESTS_FOLDER, onSetupProgress });
-    } catch (error) {
-        revoke();
-        throw error;
-    }
-    const terminate = client.terminate.bind(client);
-    client.terminate = async () => {
-        try {
-            await terminate();
-        } finally {
-            revoke();
-        }
-    };
+    const client = createBrowserClient({ ...createWebHyperDBClientOptions(HYPERDB_WEB_ASSETS), storagePath: OPFS_TESTS_FOLDER, onSetupProgress });
     try {
         await client.ready();
         const result = await client.initialize({ ...HYPERDB_WASM_ENGINE_SETTINGS, ...settings });

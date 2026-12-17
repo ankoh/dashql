@@ -9,8 +9,8 @@
 
 # A worker takes the Content-Security-Policy of its script response, the <meta> policy of the page does not reach it.
 # A page ignores the policy of a script that it loads, so the rule covers every script. The core batch worker compiles
-# Wasm, the HyperDB worker imports its engine from a blob: URL and reads mounted files with fetches of blob: URLs.
-# See docs/design/app_csp.md.
+# Wasm, the HyperDB worker reads mounted files with fetches of blob: URLs, the embed starts the engine in a blob:
+# worker, and the workers of the functions of extensions compile their Wasm. See docs/design/app_csp.md.
 /static/js/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: http: https: ws: wss:
 

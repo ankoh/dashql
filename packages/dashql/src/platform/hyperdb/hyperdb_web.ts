@@ -12,7 +12,8 @@ import { cleanupStaleHyperDBOPFSInstances, createHyperDBOPFSInstance } from './h
 
 /// The files of hyperdb-wasm that a page serves
 export interface HyperDBWebAssets {
-    /// The script of the engine, `hyperdb-wasm/dist/hyperdb-wasm.js`
+    /// The script of the engine, `hyperdb-wasm/dist/hyperdb-wasm.js`. The engine starts the workers of the functions of
+    /// extensions from `workers/udf_worker.js` next to it, the host serves that file there.
     engine: URL | string;
     /// The WebAssembly of the engine, `hyperdb-wasm/dist/hyperdb-wasm.wasm` or a compressed copy that the server
     /// decodes
@@ -107,25 +108,17 @@ function expectOk(result: WasmResult, operation: string): void {
     throw new Error(`${operation} returned unexpected state ${result.state}`);
 }
 
-/// The script that the worker loads first: it points the engine at its WebAssembly and loads the engine script. An
-/// object URL that must be revoked once the engine terminated.
-function createEngineScript(assets: HyperDBWebAssets): { url: string; revoke: () => void } {
-    const engine = new URL(assets.engine, globalThis.location?.href).href;
-    const wasm = new URL(assets.wasm, globalThis.location?.href).href;
-    const source = `self.HYPERDB_WASM_MODULE=self.Module??{};self.HYPERDB_WASM_MODULE.locateFile=(path,prefix)=>path==='hyperdb-wasm.wasm'?${JSON.stringify(wasm)}:prefix+path;importScripts(${JSON.stringify(engine)});`;
-    const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
-    return { url, revoke: () => URL.revokeObjectURL(url) };
-}
-
-/// The worker options of a browser engine client.
-/// The engine script is an object URL that must be revoked once the engine terminated.
-export function createWebHyperDBClientOptions(assets: HyperDBWebAssets): { workerUrl: URL; engineUrl: string; wasmUrl: URL; revoke: () => void } {
+/// The worker options of a browser engine client: the worker loads the engine and its WebAssembly from their URLs
+export function createWebHyperDBClientOptions(assets: HyperDBWebAssets): { workerUrl: URL; engineUrl: URL; wasmUrl: URL } {
     const supportError = getHyperDBWebSupportError();
     if (supportError != null) throw new Error(supportError);
-    const engineScript = createEngineScript(assets);
     const workerUrl = new URL(assets.workerBridge, globalThis.location?.href);
     workerUrl.searchParams.set('workerUrl', new URL(assets.worker, globalThis.location?.href).href);
-    return { workerUrl, engineUrl: engineScript.url, wasmUrl: new URL(assets.wasm, globalThis.location?.href), revoke: engineScript.revoke };
+    return {
+        workerUrl,
+        engineUrl: new URL(assets.engine, globalThis.location?.href),
+        wasmUrl: new URL(assets.wasm, globalThis.location?.href),
+    };
 }
 
 /// An engine in a worker, `stop` stops the worker at once, without the shutdown of `engine.terminate()`
@@ -153,7 +146,7 @@ async function createWebHyperDBEngine(
 ): Promise<StartedEngine> {
     // The raw client of hyperdb-wasm, its build for Node has no browser client
     const { createBrowserClient } = await import('hyperdb-wasm/raw');
-    const { revoke, ...options } = createWebHyperDBClientOptions(assets);
+    const options = createWebHyperDBClientOptions(assets);
     // The client once the step created it, the step runs on after a stall
     const started: { client?: HyperDBEngineClient } = {};
     let lastError: string | null = null;
@@ -179,7 +172,6 @@ async function createWebHyperDBEngine(
         }, () => lastError);
     } catch (error) {
         await started.client?.terminate().catch(() => { /* the worker is gone either way */ });
-        revoke();
         throw error;
     }
     const engine = new HyperDBEngine(client);
@@ -192,16 +184,11 @@ async function createWebHyperDBEngine(
     const terminate = engine.terminate.bind(engine);
     engine.terminate = async () => {
         globalThis.removeEventListener('pagehide', stopOnPageHide);
-        try {
-            await terminate();
-        } finally {
-            revoke();
-        }
+        await terminate();
     };
     const stop = () => {
         globalThis.removeEventListener('pagehide', stopOnPageHide);
         stopWorker();
-        revoke();
     };
     return { engine, stop };
 }
