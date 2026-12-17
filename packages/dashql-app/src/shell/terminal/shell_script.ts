@@ -33,13 +33,13 @@ function splitSql(core: dashql.DashQL, catalog: dashql.DashQLCatalog, sql: strin
 }
 
 /// Split a script into the prompts the shell offers one after another, e.g. a shared script or a snippet.
-/// Lines starting with a dot are shell commands, everything between them is SQL.
+/// Lines starting with a dot or a backslash are shell commands, everything between them is SQL.
 export function splitShellScript(core: dashql.DashQL, catalog: dashql.DashQLCatalog, script: string): string[] {
     const out: string[] = [];
     let sql: string[] = [];
     for (const line of script.split(/\r?\n/)) {
         const trimmed = line.trim();
-        if (trimmed.startsWith('.')) {
+        if (trimmed.startsWith('.') || trimmed.startsWith('\\')) {
             splitSql(core, catalog, sql.join('\n'), out);
             sql = [];
             out.push(trimmed);

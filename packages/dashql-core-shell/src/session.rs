@@ -17,9 +17,12 @@ fn record_text(data: &[u8]) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n").trim_end_matches('\n').to_string()
 }
 
-/// The dot command of a prompt from its dot on, None if the prompt is no dot command
+/// The prefixes of a dot command: a dot, or a backslash like in psql
+const COMMAND_PREFIXES: &[char] = &['.', '\\'];
+
+/// The dot command of a prompt from its prefix on, None if the prompt is no dot command
 fn command_of(text: &str) -> Option<&str> {
-    Some(text.trim_start_matches(WHITESPACE)).filter(|command| command.starts_with('.'))
+    Some(text.trim_start_matches(WHITESPACE)).filter(|command| command.starts_with(COMMAND_PREFIXES))
 }
 
 /// The completion of the name of a dot command
@@ -27,7 +30,7 @@ fn command_of(text: &str) -> Option<&str> {
 pub struct CommandCompletion {
     /// The prompt with the completed name, the prompt itself if nothing was completed
     pub text: String,
-    /// The commands whose names start with the typed name, with their dots, if more than one does
+    /// The commands whose names start with the typed name, with the typed prefix, if more than one does
     pub candidates: Vec<String>,
 }
 
@@ -151,13 +154,13 @@ impl ShellSession {
         if command.contains(WHITESPACE) {
             return unchanged;
         }
-        let typed = command.strip_prefix('.').unwrap_or(command);
+        let (prefix, typed) = command.split_at_checked(1).unwrap_or_default();
         let matches: Vec<&String> = self.commands.iter().filter(|c| c.starts_with(typed)).collect();
         let Some((first, rest)) = matches.split_first() else {
             return unchanged;
         };
         let mut completed = text.strip_suffix(command).unwrap_or_default().to_string();
-        completed.push('.');
+        completed.push_str(prefix);
         if rest.is_empty() {
             completed.push_str(first);
             completed.push(' ');
@@ -169,7 +172,10 @@ impl ShellSession {
             common = common.min(first.bytes().zip(name.bytes()).take_while(|(a, b)| a == b).count());
         }
         completed.push_str(first.get(..common).unwrap_or(""));
-        CommandCompletion { text: completed, candidates: matches.iter().map(|name| format!(".{name}")).collect() }
+        CommandCompletion {
+            text: completed,
+            candidates: matches.iter().map(|name| format!("{prefix}{name}")).collect(),
+        }
     }
 
     /// The previous entry of the history for the prompt `current`, None at the oldest entry. A prompt that differs
@@ -265,8 +271,9 @@ impl ShellSession {
         }
         self.remember_prompt(prompt);
         if let Some(command) = command_of(prompt) {
-            let command = command.trim_end_matches(WHITESPACE);
-            return self.suspend_effect(EffectType::ExecuteCommand, command.as_bytes().to_vec());
+            // The host gets the command with a dot, whatever the prefix
+            let name_and_args = command.trim_end_matches(WHITESPACE).get(1..).unwrap_or_default();
+            return self.suspend_effect(EffectType::ExecuteCommand, format!(".{name_and_args}").into_bytes());
         }
         match prompt.trim_end_matches(WHITESPACE).strip_suffix(';') {
             Some(query) => self.start_query(query),

@@ -97,6 +97,10 @@ fn dot_commands_are_complete_on_one_line() {
     assert_eq!(shell.prompt_info("  .output table "), info(true, true));
     assert_eq!(shell.prompt_info(".help\nmore"), info(true, false));
     assert_eq!(shell.prompt_info("\n.help"), info(true, true));
+    // A backslash starts a command like a dot
+    assert_eq!(shell.prompt_info("\\help"), info(true, true));
+    assert_eq!(shell.prompt_info("  \\output table "), info(true, true));
+    assert_eq!(shell.prompt_info("\\help\nmore"), info(true, false));
 }
 
 #[test]
@@ -126,6 +130,9 @@ fn command_names_complete() {
     assert_eq!(completion(&shell, ".x"), unchanged(".x"));
     assert_eq!(completion(&shell, ".help "), unchanged(".help "));
     assert_eq!(completion(&shell, ".output ta"), unchanged(".output ta"));
+    // A backslash completes with a backslash
+    assert_eq!(completion(&shell, "\\he"), unchanged("\\help "));
+    assert_eq!(completion(&shell, "\\o").candidates, ["\\output", "\\open"]);
     assert_eq!(completion(&shell, "select"), unchanged("select"));
     assert_eq!(completion(&shell, ""), unchanged(""));
 }
@@ -266,6 +273,12 @@ fn dot_commands_suspend_on_a_command_effect() {
     let operation = shell.submit(".timer on");
     let result = shell.complete_effect(effect_id(&operation), EFFECT_SUCCESS, b"\x00");
     assert_eq!(result.records, []);
+
+    // A backslash command reaches the host with a dot, the history keeps the prompt as typed
+    let operation = shell.submit(" \\tables now ");
+    assert_eq!(effect_type(&operation), EffectType::ExecuteCommand);
+    assert_eq!(payload(&operation), b".tables now");
+    assert_eq!(shell.history_previous(""), Some(" \\tables now ".to_string()));
 }
 
 #[test]

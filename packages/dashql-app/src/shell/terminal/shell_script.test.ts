@@ -41,6 +41,14 @@ describe('Shell script splitting', () => {
         ]);
     });
 
+    it('keeps backslash commands as their own prompts', () => {
+        expect(splitShellScript(core, catalog, 'select 1;\n\\timer on\nselect 2;')).toEqual([
+            'select 1;',
+            '\\timer on',
+            'select 2;',
+        ]);
+    });
+
     it('slices statements after multi-byte characters', () => {
         expect(splitShellScript(core, catalog, 'select \'🦆\'; select \'ü\';')).toEqual([
             'select \'🦆\';',

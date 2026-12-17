@@ -9,8 +9,9 @@ The host shows the shell as a feed and a prompt (`ShellView` of `packages/dashql
 and the records of their output start at the top like in a terminal, the prompt follows the last of them and is a
 CodeMirror editor. The prompt is native text, so paste, selection and the cursor gestures of touch screens work, and it
 has the SQL assistance of the editors of the app: a script session on the catalog of the shell highlights it and
-completes it with the completion list of the editor (see `docs/design/core_completion.md`). A dot command gets no SQL
-assistance. The shell is told the text of the prompt when it decides:
+completes it with the completion list of the editor (see `docs/design/core_completion.md`). A dot command starts with a
+dot or, like in psql, a backslash (`\help` is `.help`); it gets no SQL assistance, and the host receives it with a dot.
+The shell is told the text of the prompt when it decides:
 
 - `promptInfo(text)`: is the prompt a dot command, and does Enter submit it? A dot command is complete on one line, SQL
   when it is a single statement that ends with a semicolon. SQL that the local parser rejects but ends with a semicolon
