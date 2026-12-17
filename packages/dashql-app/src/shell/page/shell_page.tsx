@@ -15,6 +15,8 @@ import { createShellEnvironment } from '../terminal/shell_environment.js';
 import { createLoginCommand } from './commands/login.js';
 import { SalesforceLoginHistoryStore } from './salesforce_login_history.js';
 import { createExamplesCommand } from '../terminal/shell_examples.js';
+import { createExtensionCommand } from '../terminal/shell_extensions.js';
+import type { EmbeddedDatabaseChannel } from '@akohn/dashql/platform/connections/embedded_database_channel';
 import { useShellQueryHistory } from './shell_query_history.js';
 import { createShellLastCommand } from '../terminal/shell_result.js';
 import { ShellFileRegistry } from '../terminal/shell_files.js';
@@ -218,6 +220,11 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                 },
             });
             fileRegistry = new ShellFileRegistry(logger, database);
+            const shellChannel = () => {
+                const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.connection(nextSession.connectionId));
+                if (channel == null) throw new Error('The shell is not connected to the embedded Hyper');
+                return channel;
+            };
             fileRegistryRef.current = fileRegistry;
             const commands: DashQLShellCommand[] = [
                 createExamplesCommand({
@@ -244,6 +251,13 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                 loginCommand,
                 createShellLastCommand(reopenResultQuery),
                 filesCommand,
+                // The functions of an extension are temporary functions of the session of the statements of the shell,
+                // the channel of its connection installs them there
+                createExtensionCommand({
+                    installed: () => shellChannel().extensions(),
+                    install: (name, channel, signal) => shellChannel().installExtension(name, { channel }, signal),
+                    drop: (name, signal) => shellChannel().dropExtension(name, signal),
+                }),
             ];
             const nextShell = await DashQLShell.create({
                 core,
