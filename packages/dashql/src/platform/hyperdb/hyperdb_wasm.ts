@@ -23,7 +23,6 @@ import type {
     EmbeddedTableInsertOptions,
 } from '../embedded_database.js';
 import { prepareHyperArrowInsert } from './hyperdb_arrow_insert.js';
-import { extensionFunctionSignature } from './hyperdb_extensions.js';
 import { quoteIdentifier, quoteLiteral } from '../utils/sql_quote.js';
 import type { Logger } from '../logger/logger.js';
 import { LogLevel } from '../logger/log_buffer.js';
@@ -714,16 +713,17 @@ class HyperDBSession {
             if (installed?.commit === build.commit) {
                 throw new Error(`${name} ${installed.version} (${installed.channel}) is installed already`);
             }
+            if (installed != null) await this.dropExtensionFunctions(installed, abort);
+            this.reusable = false;
+            const functions = await this.connection.installExtension(build.artifact, { signal: abort });
             const extension: EmbeddedExtension = {
                 name,
                 channel: build.channel,
                 version: build.version,
                 commit: build.commit,
-                functions: build.functions.map(fn => ({ name: fn.name, signature: extensionFunctionSignature(fn) })),
+                // The engine declared the parameters with the defaults of the optional ones, DROP FUNCTION names none
+                functions: functions.map(fn => ({ name: fn.name, signature: `${quoteIdentifier(fn.name)}(${fn.arguments.replaceAll(' DEFAULT NULL', '')})` })),
             };
-            if (installed != null) await this.dropExtensionFunctions(installed, abort);
-            this.reusable = false;
-            await this.connection.installExtension(build.artifact, { signal: abort });
             this.installedExtensions.set(name, extension);
             return extension;
         } finally {
