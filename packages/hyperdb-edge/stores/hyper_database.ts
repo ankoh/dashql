@@ -21,10 +21,8 @@ export type Row = Record<string, unknown>;
 
 /// Runs statements, the database itself or the statements of a transaction
 export interface SqlRunner {
-    /// Run a statement that returns rows
+    /// Run a statement, one without rows gives no rows
     query(sql: string): Promise<Row[]>;
-    /// Run a statement without rows, returns the rows it changed
-    execute(sql: string): Promise<bigint | null>;
 }
 
 export interface HyperDatabaseOptions {
@@ -92,25 +90,18 @@ export class HyperDatabase implements SqlRunner {
         return this.serialize(() => queryRows(this.engine.connection, sql));
     }
 
-    execute(sql: string): Promise<bigint | null> {
-        return this.serialize(() => this.engine.connection.execute(sql));
-    }
-
     /// Run the statements of body in one transaction: all of them commit or none. Inside body, run statements only
     /// through the runner it gets, a call of the database itself waits for the transaction and never runs.
     transaction<T>(body: (tx: SqlRunner) => Promise<T>): Promise<T> {
         return this.serialize(async () => {
             const connection = this.engine.connection;
-            await connection.execute('BEGIN');
+            await connection.query('BEGIN');
             try {
-                const result = await body({
-                    query: (sql) => queryRows(connection, sql),
-                    execute: (sql) => connection.execute(sql),
-                });
-                await connection.execute('COMMIT');
+                const result = await body({ query: (sql) => queryRows(connection, sql) });
+                await connection.query('COMMIT');
                 return result;
             } catch (e) {
-                await connection.execute('ROLLBACK').catch(() => {});
+                await connection.query('ROLLBACK').catch(() => {});
                 throw e;
             }
         });
@@ -149,7 +140,7 @@ export function setupOnce(database: HyperDatabase, statements: string[]): Promis
     let setup = done.get(key);
     if (setup == null) {
         setup = (async () => {
-            for (const statement of statements) await database.execute(statement);
+            for (const statement of statements) await database.query(statement);
         })();
         done.set(key, setup);
         setup.catch(() => done.delete(key));

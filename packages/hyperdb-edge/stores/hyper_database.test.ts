@@ -13,7 +13,7 @@ describe('HyperDatabase', () => {
 
     beforeAll(async () => {
         database = await HyperDatabase.open({ file });
-        await database.execute(`CREATE TABLE ${database.table('t')} (id bigint, v text)`);
+        await database.query(`CREATE TABLE ${database.table('t')} (id bigint, v text)`);
     });
     afterAll(async () => {
         await database?.close();
@@ -45,16 +45,16 @@ describe('HyperDatabase', () => {
     it('commits a transaction or nothing of it', async () => {
         await expect(
             database.transaction(async (tx) => {
-                await tx.execute(`INSERT INTO ${database.table('t')} VALUES (1, 'rolled back')`);
+                await tx.query(`INSERT INTO ${database.table('t')} VALUES (1, 'rolled back')`);
                 throw new Error('stop');
             }),
         ).rejects.toThrow('stop');
-        await database.transaction((tx) => tx.execute(`INSERT INTO ${database.table('t')} VALUES (2, 'committed')`));
+        await database.transaction((tx) => tx.query(`INSERT INTO ${database.table('t')} VALUES (2, 'committed')`));
         expect(await database.query(`SELECT id, v FROM ${database.table('t')}`)).toEqual([{ id: 2n, v: 'committed' }]);
     });
 
     it('runs concurrent calls one at a time, in order', async () => {
-        const inserts = Array.from({ length: 20 }, (_, i) => database.execute(`INSERT INTO ${database.table('t')} VALUES (${100 + i}, 'c')`));
+        const inserts = Array.from({ length: 20 }, (_, i) => database.query(`INSERT INTO ${database.table('t')} VALUES (${100 + i}, 'c')`));
         const count = database.query(`SELECT count(*) AS n FROM ${database.table('t')} WHERE v = 'c'`);
         await Promise.all(inserts);
         expect(await count).toEqual([{ n: 20n }]);

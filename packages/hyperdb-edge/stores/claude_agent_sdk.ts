@@ -84,7 +84,7 @@ export class HyperSessionStore implements SessionStore {
             .map((entry, i) => `(${integer(i)}, ${nullableText(typeof entry.uuid === 'string' ? entry.uuid : null)}, ${text(String(entry.type))}, ${json(entry)})`)
             .join(',\n');
         await this.database.transaction(async (tx) => {
-            await tx.execute(`
+            await tx.query(`
                 INSERT INTO ${this.entries} (project_key, session_id, subpath, seq, uuid, type, entry, stored_at)
                 SELECT ${text(key.projectKey)}, ${text(key.sessionId)}, ${text(key.subpath ?? '')}, next.seq + v.i, v.uuid, v.type, v.entry, ${timestamp(mtime)}
                 FROM (VALUES ${values}) AS v(i, uuid, type, entry),
@@ -99,8 +99,8 @@ export class HyperSessionStore implements SessionStore {
                 const previous: SessionSummaryEntry | undefined =
                     rows.length > 0 ? { sessionId: key.sessionId, mtime: toNumber(rows[0].mtime), data: JSON.parse(rows[0].data as string) } : undefined;
                 const summary = foldSessionSummary(previous, key, entries, { mtime });
-                await tx.execute(`DELETE FROM ${this.summaries} WHERE ${keyCondition}`);
-                await tx.execute(`
+                await tx.query(`DELETE FROM ${this.summaries} WHERE ${keyCondition}`);
+                await tx.query(`
                     INSERT INTO ${this.summaries} (project_key, session_id, mtime, data)
                     VALUES (${text(key.projectKey)}, ${text(key.sessionId)}, ${integer(summary.mtime)}, ${json(summary.data)})`);
             }
@@ -134,10 +134,10 @@ export class HyperSessionStore implements SessionStore {
         await this.database.transaction(async (tx) => {
             if (key.subpath === undefined) {
                 const keyCondition = `project_key = ${text(key.projectKey)} AND session_id = ${text(key.sessionId)}`;
-                await tx.execute(`DELETE FROM ${this.entries} WHERE ${keyCondition}`);
-                await tx.execute(`DELETE FROM ${this.summaries} WHERE ${keyCondition}`);
+                await tx.query(`DELETE FROM ${this.entries} WHERE ${keyCondition}`);
+                await tx.query(`DELETE FROM ${this.summaries} WHERE ${keyCondition}`);
             } else {
-                await tx.execute(`DELETE FROM ${this.entries} WHERE ${this.keyCondition(key)}`);
+                await tx.query(`DELETE FROM ${this.entries} WHERE ${this.keyCondition(key)}`);
             }
         });
     }

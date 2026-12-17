@@ -131,8 +131,8 @@ export async function openEngine(options: OpenEngineOptions): Promise<OpenEngine
         mount = await database.mount(options.workDirectory, { path: WORK_MOUNT, mode: 'readwrite' });
         connection = await database.connect();
         if (file != null) {
-            await connection.execute(`CREATE DATABASE IF NOT EXISTS ${quoteIdentifier(file.fileName)}`);
-            await connection.execute(`ATTACH DATABASE ${quoteIdentifier(file.fileName)} AS ${quoteIdentifier(file.name)}`);
+            await connection.query(`CREATE DATABASE IF NOT EXISTS ${quoteIdentifier(file.fileName)}`);
+            await connection.query(`ATTACH DATABASE ${quoteIdentifier(file.fileName)} AS ${quoteIdentifier(file.name)}`);
         }
         return { database, connection, databaseName: file?.name ?? null, storagePath, close };
     } catch (e) {

@@ -258,8 +258,8 @@ export class HyperStore extends BaseStore {
             const existing = await tx.query(`SELECT i.prefix, i.key, i.created_at FROM ${this.items} i JOIN ${keys} ON k.prefix = i.prefix AND k.key = i.key`);
             const createdAt = new Map(existing.map((row) => [`${row.prefix}\0${row.key}`, toNumber(row.created_at)]));
             // The embeddings of an item are those of its last put
-            await tx.execute(`DELETE FROM ${this.vectors} AS d WHERE ${ofKeys}`);
-            await tx.execute(`DELETE FROM ${this.items} AS d WHERE ${ofKeys}`);
+            await tx.query(`DELETE FROM ${this.vectors} AS d WHERE ${ofKeys}`);
+            await tx.query(`DELETE FROM ${this.items} AS d WHERE ${ofKeys}`);
             const rows = puts
                 .filter((put) => put.value !== null)
                 .map((put) => {
@@ -268,11 +268,11 @@ export class HyperStore extends BaseStore {
                     return `(${text(prefix)}, ${text(put.key)}, ${json(put.value)}, ${timestamp(created)}, ${timestamp(now)})`;
                 });
             if (rows.length > 0) {
-                await tx.execute(`INSERT INTO ${this.items} (prefix, key, value, created_at, updated_at) VALUES ${rows.join(',\n')}`);
+                await tx.query(`INSERT INTO ${this.items} (prefix, key, value, created_at, updated_at) VALUES ${rows.join(',\n')}`);
             }
             if (texts.length > 0) {
                 const rows = texts.map((t, i) => `(${text(t.prefix)}, ${text(t.key)}, ${text(t.field)}, ${reals(vectors[i])})`);
-                await tx.execute(`INSERT INTO ${this.vectors} (prefix, key, field, embedding) VALUES ${rows.join(',\n')}`);
+                await tx.query(`INSERT INTO ${this.vectors} (prefix, key, field, embedding) VALUES ${rows.join(',\n')}`);
             }
         });
     }

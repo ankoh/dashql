@@ -274,7 +274,7 @@ export class HyperCheckpointSaver extends BaseCheckpointSaver {
         const ns = text(checkpoint_ns);
         await this.database.transaction(async (tx) => {
             if (blobs.length > 0) {
-                await tx.execute(`
+                await tx.query(`
                     INSERT INTO ${this.blobs} (thread_id, checkpoint_ns, channel, version, type, blob)
                     SELECT ${thread}, ${ns}, v.channel, v.version, v.type, v.blob
                     FROM (VALUES ${blobs.join(',\n')}) AS v(channel, version, type, blob)
@@ -283,8 +283,8 @@ export class HyperCheckpointSaver extends BaseCheckpointSaver {
                         WHERE b.thread_id = ${thread} AND b.checkpoint_ns = ${ns} AND b.channel = v.channel AND b.version = v.version
                     )`);
             }
-            await tx.execute(`DELETE FROM ${this.checkpoints} WHERE thread_id = ${thread} AND checkpoint_ns = ${ns} AND checkpoint_id = ${text(checkpoint.id)}`);
-            await tx.execute(`
+            await tx.query(`DELETE FROM ${this.checkpoints} WHERE thread_id = ${thread} AND checkpoint_ns = ${ns} AND checkpoint_id = ${text(checkpoint.id)}`);
+            await tx.query(`
                 INSERT INTO ${this.checkpoints}
                     (thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata, metadata_json, created_at)
                 VALUES (${thread}, ${ns}, ${text(checkpoint.id)}, ${nullableText(parent_checkpoint_id)},
@@ -316,9 +316,9 @@ export class HyperCheckpointSaver extends BaseCheckpointSaver {
             `${alias}thread_id = ${thread_id} AND ${alias}checkpoint_ns = ${checkpoint_ns} AND ${alias}checkpoint_id = ${checkpoint_id} AND ${alias}task_id = ${text(taskId)}`;
         await this.database.transaction(async (tx) => {
             if (allSpecial) {
-                await tx.execute(`DELETE FROM ${this.writes} WHERE ${task('')} AND idx IN (${writes.map(([channel], i) => integer(WRITES_IDX_MAP[channel] ?? i)).join(', ')})`);
+                await tx.query(`DELETE FROM ${this.writes} WHERE ${task('')} AND idx IN (${writes.map(([channel], i) => integer(WRITES_IDX_MAP[channel] ?? i)).join(', ')})`);
             }
-            await tx.execute(`
+            await tx.query(`
                 INSERT INTO ${this.writes} (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value)
                 SELECT ${thread_id}, ${checkpoint_ns}, ${checkpoint_id}, ${text(taskId)}, ${text(taskPath ?? '')}, v.idx, v.channel, v.type, v.value
                 FROM (VALUES ${rows.join(',\n')}) AS v(idx, channel, type, value)
@@ -329,9 +329,9 @@ export class HyperCheckpointSaver extends BaseCheckpointSaver {
     async deleteThread(threadId: string): Promise<void> {
         await this.setup();
         await this.database.transaction(async (tx) => {
-            await tx.execute(`DELETE FROM ${this.checkpoints} WHERE thread_id = ${text(threadId)}`);
-            await tx.execute(`DELETE FROM ${this.blobs} WHERE thread_id = ${text(threadId)}`);
-            await tx.execute(`DELETE FROM ${this.writes} WHERE thread_id = ${text(threadId)}`);
+            await tx.query(`DELETE FROM ${this.checkpoints} WHERE thread_id = ${text(threadId)}`);
+            await tx.query(`DELETE FROM ${this.blobs} WHERE thread_id = ${text(threadId)}`);
+            await tx.query(`DELETE FROM ${this.writes} WHERE thread_id = ${text(threadId)}`);
         });
     }
 }

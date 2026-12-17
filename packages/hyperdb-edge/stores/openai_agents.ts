@@ -76,7 +76,7 @@ export class HyperAgentSession implements SessionHistoryTransactionAwareSession 
     private async append(tx: SqlRunner, items: AgentInputItem[]): Promise<void> {
         if (items.length === 0) return;
         const values = items.map((item, i) => `(${integer(i)}, ${json(item)})`).join(',\n');
-        await tx.execute(`
+        await tx.query(`
             INSERT INTO ${this.items} (session_id, seq, item, added_at)
             SELECT ${text(this.sessionId)}, next.seq + v.i, v.item, ${timestamp(Date.now())}
             FROM (VALUES ${values}) AS v(i, item),
@@ -94,7 +94,7 @@ export class HyperAgentSession implements SessionHistoryTransactionAwareSession 
         return this.database.transaction(async (tx) => {
             const rows = await tx.query(`SELECT seq, item FROM ${this.items} WHERE ${this.session} ORDER BY seq DESC LIMIT 1`);
             if (rows.length === 0) return undefined;
-            await tx.execute(`DELETE FROM ${this.items} WHERE ${this.session} AND seq = ${integer(toNumber(rows[0].seq))}`);
+            await tx.query(`DELETE FROM ${this.items} WHERE ${this.session} AND seq = ${integer(toNumber(rows[0].seq))}`);
             return JSON.parse(rows[0].item as string) as AgentInputItem;
         });
     }
@@ -102,8 +102,8 @@ export class HyperAgentSession implements SessionHistoryTransactionAwareSession 
     async clearSession(): Promise<void> {
         await this.setup();
         await this.database.transaction(async (tx) => {
-            await tx.execute(`DELETE FROM ${this.items} WHERE ${this.session}`);
-            await tx.execute(`DELETE FROM ${this.operations} WHERE ${this.session}`);
+            await tx.query(`DELETE FROM ${this.items} WHERE ${this.session}`);
+            await tx.query(`DELETE FROM ${this.operations} WHERE ${this.session}`);
         });
     }
 
@@ -139,11 +139,11 @@ export class HyperAgentSession implements SessionHistoryTransactionAwareSession 
                     throw new UserError('Session history suffix no longer matches the transaction precondition.');
                 }
                 if (suffix.length > 0) {
-                    await tx.execute(`DELETE FROM ${this.items} WHERE ${this.session} AND seq >= ${integer(toNumber(suffix[0].seq))}`);
+                    await tx.query(`DELETE FROM ${this.items} WHERE ${this.session} AND seq >= ${integer(toNumber(suffix[0].seq))}`);
                 }
                 await this.append(tx, replacement);
             }
-            await tx.execute(`INSERT INTO ${this.operations} (session_id, operation_id, txn) VALUES (${text(this.sessionId)}, ${text(operationId)}, ${json(transaction)})`);
+            await tx.query(`INSERT INTO ${this.operations} (session_id, operation_id, txn) VALUES (${text(this.sessionId)}, ${text(operationId)}, ${json(transaction)})`);
         });
     }
 }
