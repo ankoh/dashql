@@ -126,13 +126,13 @@ export class TickWriter {
         try {
             while (this.pending.length > 0) {
                 const batch = this.pending.splice(0, this.maxBatchSize);
-                await this.connection.execute(insertTicksSql(batch));
+                await this.connection.query(insertTicksSql(batch));
                 this.written += batch.length;
             }
             const now = Date.now();
             if (now - this.lastRetention >= this.retentionIntervalMs) {
                 this.lastRetention = now;
-                await this.connection.execute(deleteTicksBeforeSql(this.retentionMs));
+                await this.connection.query(deleteTicksBeforeSql(this.retentionMs));
             }
         } catch (e) {
             this.options.onError?.(e);

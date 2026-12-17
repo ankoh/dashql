@@ -25,8 +25,8 @@ import type { HyperDBConnection } from '@akohn/dashql/platform/hyperdb/hyperdb_w
 
 /// Empty the schema that the cloud store keeps its tables in
 export async function clearCloudDatabase(connection: HyperDBConnection): Promise<void> {
-    await connection.execute(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."public" CASCADE`);
-    await connection.execute(`CREATE SCHEMA "${CLOUD_DATABASE}"."public"`);
+    await connection.query(`DROP SCHEMA IF EXISTS "${CLOUD_DATABASE}"."public" CASCADE`);
+    await connection.query(`CREATE SCHEMA "${CLOUD_DATABASE}"."public"`);
 }
 
 // The workbook tables of the tests of the clouds, written as the runtime exports them (`workbook_bundle_to_tables` of

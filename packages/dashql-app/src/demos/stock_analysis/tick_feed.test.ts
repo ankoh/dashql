@@ -1,3 +1,4 @@
+import * as arrow from 'apache-arrow';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HyperDBSourceConnection } from '../shared/data_source.js';
@@ -10,8 +11,7 @@ function tick(symbol: string, price: number, ts = Date.UTC(2026, 0, 2, 3, 4, 5, 
 /// A connection that records its statements
 function recordingConnection(statements: string[]): HyperDBSourceConnection {
     return {
-        query: async () => { throw new Error('unexpected query'); },
-        execute: async (sql: string) => { statements.push(sql); return null; },
+        query: async (sql: string) => { statements.push(sql); return arrow.tableFromArrays({}); },
         close: async () => { },
     };
 }
@@ -89,11 +89,10 @@ describe('TickWriter', () => {
         const errors: unknown[] = [];
         let fail = true;
         const writer = new TickWriter({
-            query: async () => { throw new Error('unexpected query'); },
-            execute: async (sql: string) => {
+            query: async (sql: string) => {
                 if (fail) { fail = false; throw new Error('disk full'); }
                 statements.push(sql);
-                return null;
+                return arrow.tableFromArrays({});
             },
             close: async () => { },
         }, { flushIntervalMs: 100, onError: e => errors.push(e) });

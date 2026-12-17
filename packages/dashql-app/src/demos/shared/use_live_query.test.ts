@@ -23,7 +23,6 @@ class FakeDatabase implements HyperDBSourceDatabase {
                 this.queries.push({ sql, abort, resolve, reject });
                 abort?.addEventListener('abort', () => reject(new Error('aborted')));
             }),
-            execute: async () => null,
             close: async () => { this.closes++; },
         };
     }

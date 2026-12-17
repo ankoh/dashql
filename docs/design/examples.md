@@ -48,7 +48,7 @@ of the app.
 ### Data sources
 
 `shared/data_source.ts` hides the HyperDB WASM of the page behind `HyperDBSourceDatabase` (`connect()` →
-`query`/`execute`/`close`), attached as `hyper`. The demo creates and fills its own tables.
+`query`/`close`), attached as `hyper`. The demo creates and fills its own tables.
 
 A HyperDB WASM connection runs one statement at a time, so a page that writes and reads uses separate
 connections. `useLiveQuery` opens one connection per query.

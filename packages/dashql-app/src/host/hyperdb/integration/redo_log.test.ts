@@ -43,12 +43,12 @@ async function rows(session: HyperDBConnection, sql: string): Promise<Record<str
 
 /// Create tables, insert, update and delete, the changes that the local cloud makes
 async function change(session: HyperDBConnection): Promise<void> {
-    await session.execute('CREATE SCHEMA d.s');
-    await session.execute('CREATE TABLE d.s.t (k integer NOT NULL, v text NOT NULL)');
-    await session.execute(`INSERT INTO d.s.t VALUES (1, 'a'), (2, 'b'), (3, 'c')`);
-    await session.execute(`UPDATE d.s.t SET v = 'B' WHERE k = 2`);
-    await session.execute('DELETE FROM d.s.t WHERE k = 3');
-    await session.execute('CREATE TABLE d.s.u AS SELECT 7 AS n');
+    await session.query('CREATE SCHEMA d.s');
+    await session.query('CREATE TABLE d.s.t (k integer NOT NULL, v text NOT NULL)');
+    await session.query(`INSERT INTO d.s.t VALUES (1, 'a'), (2, 'b'), (3, 'c')`);
+    await session.query(`UPDATE d.s.t SET v = 'B' WHERE k = 2`);
+    await session.query('DELETE FROM d.s.t WHERE k = 3');
+    await session.query('CREATE TABLE d.s.u AS SELECT 7 AS n');
 }
 
 const CHANGED = [{ k: 1, v: 'a' }, { k: 2, v: 'B' }];
@@ -81,7 +81,7 @@ describe('HyperDB Wasm redo log', () => {
                 expect(await rows(second.session, 'SELECT k, v FROM d.s.t ORDER BY k')).toEqual(CHANGED);
                 expect(await rows(second.session, 'SELECT n FROM d.s.u')).toEqual([{ n: 7 }]);
                 // The replay leaves the database writable
-                await second.session.execute(`INSERT INTO d.s.t VALUES (4, 'd')`);
+                await second.session.query(`INSERT INTO d.s.t VALUES (4, 'd')`);
                 expect(await rows(second.session, 'SELECT count(*) AS n FROM d.s.t')).toEqual([{ n: 3n }]);
             } finally {
                 await second.close();
@@ -139,10 +139,10 @@ describe('HyperDB Wasm redo log', () => {
     it('replays NULLs on a reload', async () => {
         await withDatabaseFolder(async path => {
             const first = await openWindow(path, true);
-            await first.session.execute('CREATE TABLE d.public.n (k integer NOT NULL, i integer, t text, b boolean, ts timestamptz, u uuid)');
-            await first.session.execute('INSERT INTO d.public.n VALUES (1, NULL, NULL, NULL, NULL, NULL)');
-            await first.session.execute(`INSERT INTO d.public.n VALUES (2, 5, 'x', true, '2026-01-01 00:00:00+00', '7c9e6679-7425-40de-944b-e07fc1f90ae7')`);
-            await first.session.execute('INSERT INTO d.public.n (k) VALUES (3)');
+            await first.session.query('CREATE TABLE d.public.n (k integer NOT NULL, i integer, t text, b boolean, ts timestamptz, u uuid)');
+            await first.session.query('INSERT INTO d.public.n VALUES (1, NULL, NULL, NULL, NULL, NULL)');
+            await first.session.query(`INSERT INTO d.public.n VALUES (2, 5, 'x', true, '2026-01-01 00:00:00+00', '7c9e6679-7425-40de-944b-e07fc1f90ae7')`);
+            await first.session.query('INSERT INTO d.public.n (k) VALUES (3)');
             await first.reload();
 
             const second = await openWindow(path, true);

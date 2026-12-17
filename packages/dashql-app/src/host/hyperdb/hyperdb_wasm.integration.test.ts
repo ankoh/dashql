@@ -135,12 +135,12 @@ describe('HyperDB embedded database integration', () => {
         const first = await database!.connect();
         let created = false;
         try {
-            await first.execute(`CREATE DATABASE ${quoteSqlIdentifier(path)}`);
+            await first.query(`CREATE DATABASE ${quoteSqlIdentifier(path)}`);
             created = true;
-            await first.execute(`ATTACH DATABASE ${quoteSqlIdentifier(path)} AS saved`);
-            await first.execute('CREATE TABLE saved.public.rows(id INTEGER)');
-            await first.execute('INSERT INTO saved.public.rows VALUES (42)');
-            await first.execute('DETACH DATABASE saved');
+            await first.query(`ATTACH DATABASE ${quoteSqlIdentifier(path)} AS saved`);
+            await first.query('CREATE TABLE saved.public.rows(id INTEGER)');
+            await first.query('INSERT INTO saved.public.rows VALUES (42)');
+            await first.query('DETACH DATABASE saved');
             await first.close();
             await database!.terminate();
             database = null;
@@ -152,9 +152,9 @@ describe('HyperDB embedded database integration', () => {
             });
             const second = await database.connect();
             try {
-                await second.execute(`ATTACH DATABASE ${quoteSqlIdentifier(path)} AS restored`);
+                await second.query(`ATTACH DATABASE ${quoteSqlIdentifier(path)} AS restored`);
                 expect(toPlainObjects(await second.query('SELECT id FROM restored.public.rows'))).toEqual([{ id: 42 }]);
-                await second.execute('DETACH DATABASE restored');
+                await second.query('DETACH DATABASE restored');
             } finally {
                 await second.close();
             }
@@ -162,7 +162,7 @@ describe('HyperDB embedded database integration', () => {
             if (created && database != null) {
                 const cleanup = await database.connect();
                 try {
-                    await ignoreCleanupFailure(async () => { await cleanup.execute(`DROP DATABASE ${quoteSqlIdentifier(path)}`); });
+                    await ignoreCleanupFailure(async () => { await cleanup.query(`DROP DATABASE ${quoteSqlIdentifier(path)}`); });
                 } finally {
                     await cleanup.close();
                 }
@@ -554,14 +554,20 @@ describe('HyperDB embedded database integration', () => {
         await connection.close();
     });
 
-    it('returns the affected rows of executed statements', async () => {
+    it('gives tables without columns for statements without a result', async () => {
         const connection = await database!.connect();
 
-        expect(await connection.execute('CREATE TABLE executed(a INT)')).toBeNull();
-        expect(await connection.execute('INSERT INTO executed VALUES (1), (2), (3)')).toBe(3n);
-        expect(await connection.execute('UPDATE executed SET a = a + 1 WHERE a > 1')).toBe(2n);
-        expect(await connection.execute('DELETE FROM executed WHERE a = 1')).toBe(1n);
-        expect(await connection.execute('DROP TABLE executed')).toBeNull();
+        for (const statement of [
+            'CREATE TABLE executed(a INT)',
+            'INSERT INTO executed VALUES (1), (2), (3)',
+            'UPDATE executed SET a = a + 1 WHERE a > 1',
+            'DELETE FROM executed WHERE a = 1',
+        ]) {
+            const table = await connection.query(statement);
+            expect([table.numCols, table.numRows]).toEqual([0, 0]);
+        }
+        expect(toPlainObjects(await connection.query('SELECT a FROM executed ORDER BY a'))).toEqual([{ a: 3 }, { a: 4 }]);
+        await connection.query('DROP TABLE executed');
         await connection.close();
     });
 
@@ -584,7 +590,7 @@ describe('HyperDB embedded database integration', () => {
         }), { name: inputName, create: true }));
         const input = inputName;
         const read = (tableName: string) => withConnection(conn => conn.query(`SELECT * FROM "${tableName}"`));
-        const drop = (tableName: string) => withConnection(conn => conn.execute(`DROP TABLE IF EXISTS "${tableName}"`));
+        const drop = (tableName: string) => withConnection(conn => conn.query(`DROP TABLE IF EXISTS "${tableName}"`));
 
         const [firstRead, secondRead] = await Promise.all([
             read(input),

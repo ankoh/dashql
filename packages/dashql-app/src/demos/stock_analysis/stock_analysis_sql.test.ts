@@ -26,7 +26,7 @@ describe('Stock Analysis SQL in HyperDB WASM', () => {
     beforeAll(async () => {
         database = await setupWebHyperDB('stock_analysis_sql_test', new TestLogger());
         conn = await database.connect({ defaultDatabase: 'hyper' });
-        await conn.execute(SCHEMA_SQL);
+        await conn.query(SCHEMA_SQL);
     });
     // The queries count the ticks in windows that end at now() of the engine, Date.now() in hyperdb-wasm. Every test
     // stamps the ticks right before its query, so the time of the tests before it doesn't move a tick out of a window.
@@ -40,8 +40,8 @@ describe('Stock Analysis SQL in HyperDB WASM', () => {
             // Older than the board, it only counts for the size of the table
             { symbol: 'BBB', ts: now - 25 * 3600_000, price: 100, size: 1, bid: null, ask: null },
         ];
-        await conn.execute('delete from ticks');
-        await conn.execute(insertTicksSql(ticks));
+        await conn.query('delete from ticks');
+        await conn.query(insertTicksSql(ticks));
     });
     afterAll(async () => {
         await conn?.close();
@@ -75,7 +75,7 @@ describe('Stock Analysis SQL in HyperDB WASM', () => {
 
     it('counts the table and deletes old ticks', async () => {
         expect(plainRows(await conn.query(STATS_SQL))).toEqual([{ rows: 5, symbols: 2 }]);
-        await conn.execute(deleteTicksBeforeSql(3600_000));
+        await conn.query(deleteTicksBeforeSql(3600_000));
         expect(plainRows(await conn.query(STATS_SQL))).toEqual([{ rows: 4, symbols: 2 }]);
     });
 });

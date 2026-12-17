@@ -50,8 +50,8 @@ beforeAll(async () => {
     dispose = test.dispose;
     connection = await database.connect();
     const path = await testDatabasePath(`dashql-cloud-${crypto.randomUUID()}.hyper`);
-    await connection.execute(`CREATE DATABASE "${path}"`);
-    await connection.execute(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
+    await connection.query(`CREATE DATABASE "${path}"`);
+    await connection.query(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
 }, 60_000);
 afterAll(async () => {
     await connection?.close();
@@ -137,7 +137,7 @@ interface TestVersion {
 async function insertVersion(state: string, age: string, readyAge: string | null = null): Promise<TestVersion> {
     const version = testVersion();
     const readyAt = readyAge == null ? 'NULL' : `now() - INTERVAL '${readyAge}'`;
-    await connection.execute(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${version.workbookId}', '${version.versionId}', 1, NULL, '{}', `
+    await connection.query(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${version.workbookId}', '${version.versionId}', 1, NULL, '{}', `
         + `'${state}', now() - INTERVAL '${age}', ${readyAt}, now() - INTERVAL '${age}', NULL, NULL)`);
     await insertRows(version);
     return version;
@@ -150,9 +150,9 @@ function testVersion(): TestVersion {
 /// Insert a row of a script and an attachment with its table under a version
 async function insertRows({ workbookId, versionId, tableName }: TestVersion): Promise<void> {
     const key = `'${workbookId}', '${versionId}'`;
-    await connection.execute(`INSERT INTO "dashql"."public"."workbook_scripts" VALUES (${key}, 0, 'a.sql', 'c', 'select 1')`);
-    await connection.execute(`INSERT INTO "dashql"."public"."workbook_attachments" VALUES (${key}, 0, 'a.parquet', '${tableName}')`);
-    await connection.execute(`CREATE TABLE "dashql"."public"."${tableName}" (x integer)`);
+    await connection.query(`INSERT INTO "dashql"."public"."workbook_scripts" VALUES (${key}, 0, 'a.sql', 'c', 'select 1')`);
+    await connection.query(`INSERT INTO "dashql"."public"."workbook_attachments" VALUES (${key}, 0, 'a.parquet', '${tableName}')`);
+    await connection.query(`CREATE TABLE "dashql"."public"."${tableName}" (x integer)`);
 }
 
 /// The workbooks that a listing of the top or a search finds, page by page
@@ -205,8 +205,8 @@ describe('cloud store', () => {
         await clearCloudDatabase(connection);
         await installCloudStore(query, { migrations: [older] });
         const [workbookId, versionId] = [crypto.randomUUID(), crypto.randomUUID()];
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${workbookId}', '${versionId}', 11, 'old', '{}', 'ready', now(), now(), now(), NULL, NULL, NULL)`);
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_connections" VALUES ('${workbookId}', '${versionId}', 0, 'c', '{}')`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${workbookId}', '${versionId}', 11, 'old', '{}', 'ready', now(), now(), now(), NULL, NULL, NULL)`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbook_connections" VALUES ('${workbookId}', '${versionId}', 0, 'c', '{}')`);
         statements = [];
         const { tables } = await readCloudWorkbook(dql, query, database, workbookId, { migrations: newer });
         // The column of the names is missing, the runtime reads it as null
@@ -232,7 +232,7 @@ describe('cloud store', () => {
 
     it('refuses to read a version of a newer format', async () => {
         const { version: published } = await publishCloudWorkbook(dql, query, database, await testTables());
-        await connection.execute(`UPDATE "dashql"."public"."workbook_versions" SET format_version = 1000`);
+        await connection.query(`UPDATE "dashql"."public"."workbook_versions" SET format_version = 1000`);
         expect((await listWorkbooks())[0].formatVersion).toBe(1000);
         await expect(readCloudWorkbook(dql, query, database, published.workbookId)).rejects.toThrow('published by a newer DashQL');
     });
@@ -407,7 +407,7 @@ describe('cloud store', () => {
         const { version: first } = await publishCloudWorkbook(dql, query, database, await testTables());
         const cleaning: CloudQuery = async (sql, signal) => {
             if (sql.startsWith('UPDATE') && sql.includes("'ready'")) {
-                await connection.execute(`UPDATE "dashql"."public"."workbook_versions" SET state = 'deleting' WHERE state = 'uploading'`);
+                await connection.query(`UPDATE "dashql"."public"."workbook_versions" SET state = 'deleting' WHERE state = 'uploading'`);
                 await cleanupCloud(dql, query);
             }
             return await query(sql, signal);
@@ -425,7 +425,7 @@ describe('cloud store', () => {
         // The second version shares the attachment table of the first one, as a client that shares tables would
         const [shared] = (await connection.query(`SELECT table_name FROM "dashql"."public"."workbook_attachments" `
             + `WHERE version_id = '${first.versionId}'`)).toArray().map(row => String(row.table_name));
-        await connection.execute(`UPDATE "dashql"."public"."workbook_attachments" SET table_name = '${shared}' WHERE version_id = '${second.versionId}'`);
+        await connection.query(`UPDATE "dashql"."public"."workbook_attachments" SET table_name = '${shared}' WHERE version_id = '${second.versionId}'`);
         await deleteCloudWorkbook(dql, query, first.workbookId);
         await cleanupCloud(dql, query, { purgeAfterSeconds: 0 });
         expect(await tableExists(shared)).toBe(true);
@@ -512,13 +512,13 @@ describe('cloud store', () => {
         await insertRows(sibling);
         // A row that names a table of something else never drops it
         const other = testVersion();
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${other.workbookId}', '${other.versionId}', 1, NULL, '{}', 'deleting', now(), NULL, now(), NULL, NULL)`);
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_attachments" VALUES ('${other.workbookId}', '${other.versionId}', 0, 'a.parquet', 'workbook_versions')`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${other.workbookId}', '${other.versionId}', 1, NULL, '{}', 'deleting', now(), NULL, now(), NULL, NULL)`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbook_attachments" VALUES ('${other.workbookId}', '${other.versionId}', 0, 'a.parquet', 'workbook_versions')`);
 
         // The row of a workbook whose first publish never got to its version
         const empty = crypto.randomUUID();
-        await connection.execute(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${empty}', NULL, now() - INTERVAL '2 hours', NULL, now(), NULL)`);
-        await connection.execute(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${young.workbookId}', NULL, now() - INTERVAL '2 hours', NULL, now(), NULL)`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${empty}', NULL, now() - INTERVAL '2 hours', NULL, now(), NULL)`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${young.workbookId}', NULL, now() - INTERVAL '2 hours', NULL, now(), NULL)`);
 
         const cleanup = await cleanupCloud(dql, query);
         expect(cleanup.workbooks).toEqual([empty]);

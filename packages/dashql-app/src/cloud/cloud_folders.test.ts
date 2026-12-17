@@ -37,8 +37,8 @@ beforeAll(async () => {
     dispose = test.dispose;
     connection = await database.connect();
     const path = await testDatabasePath(`dashql-cloud-folders-${crypto.randomUUID()}.hyper`);
-    await connection.execute(`CREATE DATABASE "${path}"`);
-    await connection.execute(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
+    await connection.query(`CREATE DATABASE "${path}"`);
+    await connection.query(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
 }, 60_000);
 afterAll(async () => {
     await connection?.close();
@@ -165,11 +165,11 @@ describe('cloud folders', () => {
         const sales = await publish('Sales', reports.folderId);
         const lost = await publish('Lost');
         // What a client that deleted a folder left behind when it lost its connection, or a folder that a race removed
-        await connection.execute(`UPDATE "dashql"."public"."workbook_folders" SET deleted_at = now() WHERE folder_id = '${reports.folderId}'`);
+        await connection.query(`UPDATE "dashql"."public"."workbook_folders" SET deleted_at = now() WHERE folder_id = '${reports.folderId}'`);
         const missing = crypto.randomUUID();
-        await connection.execute(`UPDATE "dashql"."public"."workbooks" SET folder_id = '${missing}' WHERE workbook_id = '${lost.workbookId}'`);
+        await connection.query(`UPDATE "dashql"."public"."workbooks" SET folder_id = '${missing}' WHERE workbook_id = '${lost.workbookId}'`);
         const orphan = crypto.randomUUID();
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
+        await connection.query(`INSERT INTO "dashql"."public"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
             + `VALUES ('${orphan}', '${missing}', 'Orphan', now(), NULL, now(), NULL)`);
 
         const top = (await listAll({ folderId: null })).entries;
@@ -224,7 +224,7 @@ describe('cloud folders', () => {
         for (const name of folderNames) folders.push(await createCloudFolder(query, name, null));
         // Two clients that created folders of the same name at the same time
         const twin = crypto.randomUUID();
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
+        await connection.query(`INSERT INTO "dashql"."public"."workbook_folders" (folder_id, parent_id, name, created_at, created_by, updated_at, deleted_at) `
             + `VALUES ('${twin}', NULL, 'ALPHA', now(), NULL, now(), NULL)`);
         const workbooks = [];
         for (const name of ['Report', 'zeta', 'report', 'Apple', 'Report', 'banana']) workbooks.push(await publish(name));
@@ -292,13 +292,13 @@ describe('cloud folders', () => {
         const archive = await createCloudFolder(query, 'Archive', null);
         const sales = await publish('Sales', reports.folderId);
         // Two clients that published the first version at the same time wrote two rows
-        await connection.execute(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${sales.workbookId}', '${archive.folderId}', now() + INTERVAL '1 second', NULL, now(), NULL)`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${sales.workbookId}', '${archive.folderId}', now() + INTERVAL '1 second', NULL, now(), NULL)`);
         expect(await namesIn(reports.folderId)).toEqual(['Sales']);
         expect(await namesIn(archive.folderId)).toEqual([]);
         expect(await namesIn(null)).toEqual(['Archive/', 'Reports/']);
         expect(names((await listAll({ folderId: null, search: { text: 'sales' } })).entries)).toEqual(['Sales']);
         expect(await readCloudStats(query)).toMatchObject({ workbooks: 1, versions: 1 });
-        await connection.execute(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${sales.workbookId}', NULL, now() - INTERVAL '1 hour', NULL, now(), NULL)`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbooks" VALUES ('${sales.workbookId}', NULL, now() - INTERVAL '1 hour', NULL, now(), NULL)`);
         expect(await namesIn(reports.folderId)).toEqual([]);
         expect(await namesIn(null)).toEqual(['Archive/', 'Reports/', 'Sales']);
         // A move moves every row
@@ -317,7 +317,7 @@ describe('cloud folders', () => {
         const deleted = await publish('Deleted');
         await deleteCloudWorkbook(dql, query, deleted.workbookId);
         // An upload that runs counts once it is ready
-        await connection.execute(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${crypto.randomUUID()}', '${crypto.randomUUID()}', 1, 'x', '{}', 'uploading', now(), NULL, now(), NULL, NULL)`);
+        await connection.query(`INSERT INTO "dashql"."public"."workbook_versions" VALUES ('${crypto.randomUUID()}', '${crypto.randomUUID()}', 1, 'x', '{}', 'uploading', now(), NULL, now(), NULL, NULL)`);
         expect(await readCloudStats(query)).toEqual({ workbooks: 1, folders: 2, versions: 2, lastPublishedAt: update.readyAt });
     });
 

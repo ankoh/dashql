@@ -33,8 +33,8 @@ beforeAll(async () => {
     dispose = test.dispose;
     connection = await database.connect();
     const path = await testDatabasePath(`dashql-cloud-installer-${crypto.randomUUID()}.hyper`);
-    await connection.execute(`CREATE DATABASE "${path}"`);
-    await connection.execute(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
+    await connection.query(`CREATE DATABASE "${path}"`);
+    await connection.query(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
 }, 60_000);
 afterAll(async () => {
     await connection?.close();

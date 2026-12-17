@@ -55,7 +55,7 @@ export class SnippetSearch {
         return this.enqueue(async () => {
             if (this.loaded !== registry) {
                 this.loaded = null;
-                await this.connection.execute(`DROP TABLE IF EXISTS ${SNIPPET_SEARCH_TABLE}`);
+                await this.connection.query(`DROP TABLE IF EXISTS ${SNIPPET_SEARCH_TABLE}`);
                 await this.connection.insertArrowTable(snippetRows(registry), { name: SNIPPET_SEARCH_TABLE, create: true });
                 this.loaded = registry;
             }

@@ -37,7 +37,6 @@ class ScriptedDatabase implements HyperDBSourceDatabase {
                     });
                 }
             },
-            execute: async () => null,
             close: async () => { this.closes++; },
         };
     }

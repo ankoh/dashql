@@ -93,7 +93,7 @@ describe('HyperDB Wasm experimental backend', () => {
     async function execute(sql: string): Promise<void> {
         const connection = await database!.connect();
         try {
-            await connection.execute(sql);
+            await connection.query(sql);
         } finally {
             await connection.close();
         }

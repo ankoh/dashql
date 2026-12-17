@@ -78,8 +78,8 @@ function useTickIngest(source: DemoDataSource | null, feedKind: FeedKind, rate: 
             const conn = await source.database.connect();
             try {
                 // Every feed starts with an empty table, the symbols of the feeds differ
-                await conn.execute(SCHEMA_SQL);
-                await conn.execute('delete from ticks');
+                await conn.query(SCHEMA_SQL);
+                await conn.query('delete from ticks');
             } catch (e) {
                 await conn.close();
                 throw e;

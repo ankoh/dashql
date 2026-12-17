@@ -33,7 +33,7 @@ describe('local cloud', () => {
             await installCloudStore(query);
             await createCloudFolder(query, 'Reports', null);
             // Unqualified names resolve against the database of the local cloud, as on a Hyper server with one database
-            await session.execute('CREATE TABLE scratch (x integer)');
+            await session.query('CREATE TABLE scratch (x integer)');
             expect(Number((await session.query(`SELECT count(*) AS n FROM "dashql"."public"."scratch"`)).get(0)!.n)).toBe(0);
             await session.close();
             await first.terminate();
@@ -47,7 +47,7 @@ describe('local cloud', () => {
 
             // A reset drops the tables of DashQL with the data tables and keeps the others, the installer starts over
             const dataTable = dql.newDataTableName('workbook_result_');
-            await again.execute(`CREATE TABLE "dashql"."public"."${dataTable}" (x integer)`);
+            await again.query(`CREATE TABLE "dashql"."public"."${dataTable}" (x integer)`);
             await dropCloudStore(dql, queryAgain);
             expect((await inspectCloudStore(queryAgain)).state).toBe('missing');
             const left = await again.query(`SELECT CAST(c.relname AS text) AS name FROM "dashql"."pg_catalog"."pg_class" c `

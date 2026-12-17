@@ -91,22 +91,6 @@ export type MountFile = (engine: HyperDBEngine, file: File, path: string) => Pro
 /// Mount the file itself, the browser build does
 const MOUNT_FILE: MountFile = async (engine, file, path) => await engine.mount(file, { path });
 
-/// The rows a statement affected.
-/// Hyper reports a row count for every statement, but it only means affected rows for these kinds.
-function readAffectedRowCount(info: QueryInfo | undefined): bigint | null {
-    switch (info?.statementKind) {
-        case 'COPY':
-        case 'DELETE':
-        case 'FETCH':
-        case 'INSERT':
-        case 'MERGE':
-        case 'UPDATE':
-            return info.rowCount;
-        default:
-            return null;
-    }
-}
-
 async function* prependChunk(first: Uint8Array, rest: AsyncGenerator<Uint8Array, unknown>): AsyncGenerator<Uint8Array> {
     yield first;
     yield* rest;
@@ -261,10 +245,10 @@ export class HyperDB implements EmbeddedComputeDatabase {
         }, databasePath == null ? undefined : alias, this.logger, clientContext);
         try {
             if (databasePath != null) {
-                await session.execute(`ATTACH DATABASE ${quoteIdentifier(databasePath)} AS ${quoteIdentifier(alias)}`);
+                await session.query(`ATTACH DATABASE ${quoteIdentifier(databasePath)} AS ${quoteIdentifier(alias)}`);
             }
             for (const database of attached) {
-                await session.execute(`ATTACH DATABASE ${quoteIdentifier(database.path)} AS ${quoteIdentifier(database.alias)}`);
+                await session.query(`ATTACH DATABASE ${quoteIdentifier(database.path)} AS ${quoteIdentifier(database.alias)}`);
             }
             if (this.termination || this.terminated) {
                 throw new Error('database is terminated');
@@ -458,7 +442,7 @@ export class HyperDB implements EmbeddedComputeDatabase {
     private async executeDatabaseStatement(statement: string): Promise<void> {
         const session = new HyperDBSession(await this.engine.connect(), this.mountFile, () => {}, undefined, this.logger);
         try {
-            await session.execute(statement);
+            await session.query(statement);
         } finally {
             await session.close();
         }
@@ -517,11 +501,6 @@ export class HyperDBConnection implements EmbeddedConnection {
     async queryStream(query: string, abort?: AbortSignal): Promise<EmbeddedResultStream> {
         this.checkOpen();
         return await this.session.queryStream(query, abort);
-    }
-
-    async execute(statement: string, abort?: AbortSignal): Promise<bigint | null> {
-        this.checkOpen();
-        return await this.session.execute(statement, abort);
     }
 
     async insertArrowTable(table: arrow.Table, options: EmbeddedTableInsertOptions): Promise<void> {
@@ -653,11 +632,6 @@ class HyperDBSession {
         }
     }
 
-    async execute(statement: string, abort?: AbortSignal): Promise<bigint | null> {
-        this.begin();
-        return await this.drain(this.startQuery(statement, abort));
-    }
-
     /// Insert an Arrow table through an external scan of its Arrow IPC stream, mounted as a file.
     async insertArrowTable(table: arrow.Table, options: EmbeddedTableInsertOptions): Promise<void> {
         if (!options.name) {
@@ -686,17 +660,16 @@ class HyperDBSession {
         }
     }
 
-    /// Read the chunks of a statement to the end and return the rows it affected.
-    private async drain(chunks: AsyncGenerator<Uint8Array, QueryInfo | undefined>): Promise<bigint | null> {
+    /// Read the chunks of a statement to the end
+    private async drain(chunks: AsyncGenerator<Uint8Array, QueryInfo | undefined>): Promise<void> {
         let next = await chunks.next();
         while (!next.done) {
             next = await chunks.next();
         }
-        return readAffectedRowCount(next.value);
     }
 
     async createTableAs(name: string, query: string, abort?: AbortSignal): Promise<void> {
-        await this.execute(`CREATE TABLE ${quoteIdentifier(name)} AS ${query}`, abort);
+        await this.query(`CREATE TABLE ${quoteIdentifier(name)} AS ${query}`, abort);
     }
 
     async closeForTermination(): Promise<void> {
@@ -797,7 +770,7 @@ class HyperDBSession {
         if (!this.closing) {
             this.closing = (async () => {
                 if (this.databaseAlias != null) {
-                    await this.execute(`DETACH DATABASE ${quoteIdentifier(this.databaseAlias)}`);
+                    await this.query(`DETACH DATABASE ${quoteIdentifier(this.databaseAlias)}`);
                 }
                 await this.connection.close();
                 this.closed = true;

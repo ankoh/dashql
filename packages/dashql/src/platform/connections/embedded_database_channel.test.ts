@@ -42,10 +42,9 @@ async function produceAll(stream: QueryExecutionResponseStream): Promise<arrow.R
 function createExclusiveConnection() {
     const running: { resolve: (table: arrow.Table) => void; reject: (error: Error) => void }[] = [];
     let active = false;
-    const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'execute' | 'queryStream'> = {
+    const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
         close: vi.fn().mockResolvedValue(undefined),
         query: vi.fn(),
-        execute: vi.fn(),
         queryStream: vi.fn((): Promise<EmbeddedResultStream> => {
             if (active) return Promise.reject(new Error('connection has an active operation'));
             active = true;
@@ -156,10 +155,9 @@ describe('EmbeddedDatabaseChannel', () => {
 
     it('streams the result batches to the query response stream', async () => {
         const table = tableFromArrays({ value: [1, 2, 3] });
-        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'execute' | 'queryStream'> = {
+        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
             close: vi.fn().mockResolvedValue(undefined),
             query: vi.fn(),
-            execute: vi.fn(),
             queryStream: vi.fn(() => readTable(table)),
         };
         const channel = new EmbeddedDatabaseChannel(connection);
@@ -175,10 +173,9 @@ describe('EmbeddedDatabaseChannel', () => {
     });
 
     it('honors an already-aborted query and closes the logical connection', async () => {
-        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'execute' | 'queryStream'> = {
+        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
             close: vi.fn().mockResolvedValue(undefined),
             query: vi.fn(),
-            execute: vi.fn(),
             queryStream: vi.fn(),
         };
         const channel = new EmbeddedDatabaseChannel(connection);
@@ -193,10 +190,9 @@ describe('EmbeddedDatabaseChannel', () => {
 
     it('forwards cancellation while a query is running', async () => {
         let signal: AbortSignal | undefined;
-        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'execute' | 'queryStream'> = {
+        const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream'> = {
             close: vi.fn().mockResolvedValue(undefined),
             query: vi.fn(),
-            execute: vi.fn(),
             queryStream: vi.fn((_query, abort): Promise<EmbeddedResultStream> => {
                 signal = abort;
                 return new Promise<EmbeddedResultStream>((_resolve, reject) => {

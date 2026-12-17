@@ -59,7 +59,7 @@ describe('Snippet execution', () => {
             WHERE c.relkind = 'r' AND n.nspname = 'public'
         `).catch(() => null);
         for (const { name } of tables ?? []) {
-            await connection!.execute(`DROP TABLE ${quoteIdentifier(String(name))}`).catch(() => {});
+            await connection!.query(`DROP TABLE ${quoteIdentifier(String(name))}`).catch(() => {});
         }
         await connection?.close();
         await database?.terminate();

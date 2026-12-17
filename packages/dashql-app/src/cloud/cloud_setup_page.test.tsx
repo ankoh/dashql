@@ -51,8 +51,8 @@ beforeAll(async () => {
     dispose = test.dispose;
     connection = await database.connect();
     const path = await testDatabasePath(`dashql-cloud-setup-${crypto.randomUUID()}.hyper`);
-    await connection.execute(`CREATE DATABASE "${path}"`);
-    await connection.execute(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
+    await connection.query(`CREATE DATABASE "${path}"`);
+    await connection.query(`ATTACH DATABASE "${path}" AS "${CLOUD_DATABASE}"`);
     const localPath = await testDatabasePath(`dashql-cloud-setup-local-${crypto.randomUUID()}.hyper`);
     localCloud = await database.connect({ defaultDatabase: null, attachedDatabases: [{ path: localPath, alias: CLOUD_DATABASE }] });
 }, 60_000);
@@ -243,7 +243,7 @@ describe('cloud setup page', () => {
         await deleteCloudFolder(query, kept.folderId);
         await deleteCloudFolder(query, old.folderId);
         // Deleted more than 30 days ago
-        await connection.execute(`UPDATE "${CLOUD_DATABASE}"."public"."workbook_folders" SET deleted_at = now() - INTERVAL '31 days' WHERE folder_id = '${old.folderId}'`);
+        await connection.query(`UPDATE "${CLOUD_DATABASE}"."public"."workbook_folders" SET deleted_at = now() - INTERVAL '31 days' WHERE folder_id = '${old.folderId}'`);
         await prepare([hyperCloud('server', ConnectionHealth.ONLINE)]);
         await root.render(tree(<Page initial="server" startup={false} onDone={() => {}} />));
         await vi.waitFor(() => expect(installerState()).toBe('current'));

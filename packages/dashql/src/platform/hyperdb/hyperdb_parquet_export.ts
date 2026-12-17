@@ -14,9 +14,9 @@ export async function copyArrowTableAsParquet(database: EmbeddedComputeDatabase,
     try {
         await connection.insertArrowTable(table, { name: tableName });
         try {
-            await connection.execute(`COPY (SELECT * FROM "${tableName}") TO '${path}' WITH (format => 'parquet')`);
+            await connection.query(`COPY (SELECT * FROM "${tableName}") TO '${path}' WITH (format => 'parquet')`);
         } finally {
-            await connection.execute(`DROP TABLE IF EXISTS "${tableName}"`);
+            await connection.query(`DROP TABLE IF EXISTS "${tableName}"`);
         }
     } finally {
         await connection.close();

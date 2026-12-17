@@ -78,7 +78,7 @@ export function createComputePlatform(database: () => Promise<EmbeddedComputeDat
             return await inRun(context.run, signal => withConnection(clientContextOf(context.clientContext), conn => conn.query(sql, signal)));
         }, () => sqlLabel(sql)),
         dropTable: async sql => {
-            await withConnection(null, conn => conn.execute(sql));
+            await withConnection(null, conn => conn.query(sql));
         },
         cancel: run => {
             for (const controller of runs.get(run) ?? []) controller.abort(new DOMException('The task was cancelled', 'AbortError'));

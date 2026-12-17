@@ -8,7 +8,7 @@ import { useLogger } from '../../host/logger_provider.js';
 const LOG_CTX = 'demos';
 
 /// A connection to the Hyper that a demo reads, e.g. an embedded connection
-export type HyperDBSourceConnection = Pick<EmbeddedConnection, 'query' | 'execute' | 'close'>;
+export type HyperDBSourceConnection = Pick<EmbeddedConnection, 'query' | 'close'>;
 
 /// The Hyper that a demo reads
 export interface HyperDBSourceDatabase {
