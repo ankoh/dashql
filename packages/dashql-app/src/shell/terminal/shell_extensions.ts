@@ -16,6 +16,11 @@ function functionNames(extension: EmbeddedExtension): string {
     return extension.functions.map(fn => fn.name).join(', ');
 }
 
+/// The functions of an extension as the engine declared them, one per line
+function functionDeclarations(extension: EmbeddedExtension): string {
+    return extension.functions.map(fn => `  ${fn.name}(${fn.arguments}) RETURNS ${fn.returns}`).join('\n');
+}
+
 /// `.extension` lists the extensions of the session of the shell, `.extension install <name>` installs a community
 /// extension for its statements, the newest compatible build of its releases or of its branch main, and replaces another
 /// build of it, `.extension drop <name>` drops one.
@@ -42,7 +47,7 @@ export function createExtensionCommand(dependencies: ExtensionCommandDependencie
             if (action === 'install' && name != null && rest.length === 0 && (channel == null || CHANNELS.includes(channel))) {
                 context.onProgress?.(`Installing ${name}`);
                 const extension = await dependencies.install(name, (channel ?? 'release') as EmbeddedExtensionChannel, context.signal);
-                return `Installed ${extension.name} ${extension.version} (${extension.channel}): ${functionNames(extension)}`;
+                return `Installed ${extension.name} ${extension.version} (${extension.channel})\n${functionDeclarations(extension)}`;
             }
             if (action === 'drop' && name != null && channel == null) {
                 await dependencies.drop(name, context.signal);

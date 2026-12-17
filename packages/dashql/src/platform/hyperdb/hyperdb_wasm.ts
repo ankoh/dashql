@@ -722,7 +722,12 @@ class HyperDBSession {
                 version: build.version,
                 commit: build.commit,
                 // The engine declared the parameters with the defaults of the optional ones, DROP FUNCTION names none
-                functions: functions.map(fn => ({ name: fn.name, signature: `${quoteIdentifier(fn.name)}(${fn.arguments.replaceAll(' DEFAULT NULL', '')})` })),
+                functions: functions.map(fn => ({
+                    name: fn.name,
+                    arguments: fn.arguments,
+                    returns: fn.returns,
+                    signature: `${quoteIdentifier(fn.name)}(${fn.arguments.replaceAll(' DEFAULT NULL', '')})`,
+                })),
             };
             this.installedExtensions.set(name, extension);
             return extension;

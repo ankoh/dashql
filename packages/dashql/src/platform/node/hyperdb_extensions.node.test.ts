@@ -89,6 +89,8 @@ describe('the extensions of the embedded Hyper', () => {
             expect(installed).toMatchObject({ name: 'tpch', channel: 'main', version: '0.0.1', commit: MAIN_COMMIT });
             expect(installed.functions[2]).toEqual({
                 name: 'tpch_nation',
+                arguments: '"sf" double precision, "children" integer DEFAULT NULL, "step" integer DEFAULT NULL',
+                returns: 'TABLE',
                 signature: '"tpch_nation"("sf" double precision, "children" integer, "step" integer)',
             });
             expect(await count(connection, 'tpch_nation(1)')).toBe(25);

@@ -62,6 +62,10 @@ export interface EmbeddedExtension {
 /// A function of an installed extension
 export interface EmbeddedExtensionFunction {
     readonly name: string;
+    /// Its parameters as the engine declared them, the optional ones with `DEFAULT NULL`
+    readonly arguments: string;
+    /// Its result as the engine declared it, `TABLE` for a table function
+    readonly returns: string;
     /// Its name and its parameters, as DROP FUNCTION names it
     readonly signature: string;
 }

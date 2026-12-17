@@ -8,8 +8,8 @@ const TPCH: EmbeddedExtension = {
     version: '0.0.1',
     commit: 'c',
     functions: [
-        { name: 'tpch_nation', signature: '"tpch_nation"("sf" double precision)' },
-        { name: 'tpch_region', signature: '"tpch_region"("sf" double precision)' },
+        { name: 'tpch_nation', arguments: '"sf" double precision, "step" integer DEFAULT NULL', returns: 'TABLE', signature: '"tpch_nation"("sf" double precision, "step" integer)' },
+        { name: 'tpch_region', arguments: '"sf" double precision', returns: 'TABLE', signature: '"tpch_region"("sf" double precision)' },
     ],
 };
 const EXCEL: EmbeddedExtension = {
@@ -17,7 +17,7 @@ const EXCEL: EmbeddedExtension = {
     channel: 'release',
     version: '0.1.0',
     commit: 'd',
-    functions: [{ name: 'read_xlsx', signature: '"read_xlsx"("path" varchar)' }],
+    functions: [{ name: 'read_xlsx', arguments: '"path" varchar', returns: 'TABLE', signature: '"read_xlsx"("path" varchar)' }],
 };
 
 function dependencies(installed: EmbeddedExtension[] = []): ExtensionCommandDependencies {
@@ -41,7 +41,9 @@ excel  release  0.1.0  read_xlsx`);
         const signal = new AbortController().signal;
 
         await expect(createExtensionCommand(deps)[2](['install', 'tpch'], { signal })).resolves
-            .toBe('Installed tpch 0.0.1 (main): tpch_nation, tpch_region');
+            .toBe(`Installed tpch 0.0.1 (main)
+  tpch_nation("sf" double precision, "step" integer DEFAULT NULL) RETURNS TABLE
+  tpch_region("sf" double precision) RETURNS TABLE`);
         expect(deps.install).toHaveBeenCalledExactlyOnceWith('tpch', 'release', signal);
     });
 
