@@ -25,7 +25,7 @@ const EXCEL: EmbeddedExtension = {
 
 /// The component of tpch
 function artifact(source: EmbeddedExtensionArtifact['source']): EmbeddedExtensionArtifact {
-    return { name: TPCH.name, version: TPCH.version, sha256: DIGEST, source, file: new Blob() };
+    return { name: TPCH.name, version: TPCH.version, sha256: DIGEST, source, functionNames: TPCH.functions.map(fn => fn.name), file: new Blob() };
 }
 
 describe('shell extension command', () => {
@@ -69,7 +69,24 @@ excel  release  0.1.0  read_xlsx`);
                 listUrl: 'https://extensions.dbdc.studio/dbdcx-extensions.parquet',
             },
         }, signal);
-        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), signal);
+        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), signal, expect.any(Function));
+    });
+
+    it('reports how many functions are installed', async () => {
+        const deps = dependencies();
+        deps.install = async (_artifact, _signal, onProgress) => {
+            onProgress?.(1);
+            onProgress?.(2);
+            return TPCH;
+        };
+        const messages: string[] = [];
+        await createExtensionCommand(deps)[2](['install', 'tpch'], { onProgress: message => messages.push(message) });
+        expect(messages).toEqual([
+            'Installing tpch',
+            'Installing tpch [0/2 functions]',
+            'Installing tpch [1/2 functions]',
+            'Installing tpch [2/2 functions]',
+        ]);
     });
 
     it('installs the builds of main and those of a directory', async () => {

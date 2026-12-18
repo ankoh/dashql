@@ -94,6 +94,8 @@ pub struct ExtensionIndexRow {
 pub struct ExtensionIdentity {
     pub name: String,
     pub version: String,
+    /// The names of its functions, at least one
+    pub function_names: Vec<String>,
 }
 
 impl From<shell::ExtensionChannel> for ExtensionChannel {
@@ -217,8 +219,8 @@ impl Extensions {
         bytes: &[u8],
     ) -> Result<Ts<ExtensionIdentity>, JsError> {
         let expected = expected.as_ref().map(from_js).transpose()?.map(Into::into);
-        let shell::ExtensionIdentity { name, version } =
+        let shell::ExtensionIdentity { name, version, function_names } =
             shell::identify_extension(expected.as_ref(), sha256, bytes).map_err(js_error)?;
-        to_js(&ExtensionIdentity { name, version })
+        to_js(&ExtensionIdentity { name, version, function_names })
     }
 }

@@ -104,6 +104,8 @@ pub struct ExtensionIndexRow {
 pub struct ExtensionIdentity {
     pub name: String,
     pub version: String,
+    /// The names of its functions, at least one
+    pub function_names: Vec<String>,
 }
 
 /// Is a text the name of an extension: `^[a-z](?:[a-z0-9_-]{0,61}[a-z0-9_])?$`?
@@ -370,11 +372,17 @@ pub fn identify_extension(
     }
     let manifest =
         manifest_section(bytes).ok_or_else(|| "expected a Wasm component with a dbdcx-manifest section".to_owned())?;
-    let name = manifest_text(manifest, 0).filter(|name| is_extension_name(name));
+    let manifest = ManifestTable::root(manifest);
+    let name = manifest.and_then(|manifest| manifest.text(0)).filter(|name| is_extension_name(name));
     let name = name.ok_or_else(|| "expected an extension name as the dbdcx manifest id".to_owned())?;
-    let version = manifest_text(manifest, 3).filter(|version| !version.is_empty());
+    let version = manifest.and_then(|manifest| manifest.text(3)).filter(|version| !version.is_empty());
     let version = version.ok_or_else(|| "missing version in dbdcx manifest".to_owned())?;
-    Ok(ExtensionIdentity { name: name.to_owned(), version: version.to_owned() })
+    let functions = manifest.and_then(|manifest| manifest.tables(6));
+    let function_names: Option<Vec<String>> =
+        functions.and_then(|functions| functions.map(|function| Some(function?.text(0)?.to_owned())).collect());
+    let function_names = function_names.filter(|names| !names.is_empty());
+    let function_names = function_names.ok_or_else(|| "missing functions in dbdcx manifest".to_owned())?;
+    Ok(ExtensionIdentity { name: name.to_owned(), version: version.to_owned(), function_names })
 }
 
 /// An unsigned LEB128 number of 32 bits and the bytes after it
@@ -410,21 +418,49 @@ fn read_u16(buffer: &[u8], offset: usize) -> Option<usize> {
     Some(u16::from_le_bytes(bytes.try_into().ok()?) as usize)
 }
 
-/// The text of a field of the root table of a FlatBuffer, every offset is checked. The manifest has two fields that the
-/// shell reads, the engine reads the others.
-fn manifest_text(buffer: &[u8], field: usize) -> Option<&str> {
-    let table = read_u32(buffer, 0)?;
-    // The offset of the vtable is signed, it may precede or follow the table
-    let vtable = read_u32(buffer, table)? as u32 as i32;
-    let vtable = usize::try_from(i64::try_from(table).ok()? - i64::from(vtable)).ok()?;
-    let entry = 4 + 2 * field;
-    if entry >= read_u16(buffer, vtable)? {
-        return None;
+/// A table of a FlatBuffer, every offset is checked. The shell reads a few fields of the manifest, the engine reads the
+/// others.
+#[derive(Clone, Copy)]
+struct ManifestTable<'a> {
+    buffer: &'a [u8],
+    position: usize,
+}
+
+impl<'a> ManifestTable<'a> {
+    fn root(buffer: &'a [u8]) -> Option<Self> {
+        Some(Self { buffer, position: read_u32(buffer, 0)? })
     }
-    let offset = read_u16(buffer, vtable.checked_add(entry)?).filter(|offset| *offset != 0)?;
-    let field = table.checked_add(offset)?;
-    let text = field.checked_add(read_u32(buffer, field)?)?;
-    let start = text.checked_add(4)?;
-    let end = start.checked_add(read_u32(buffer, text)?)?;
-    std::str::from_utf8(buffer.get(start..end)?).ok()
+
+    /// The position of the text or the vector that a field refers to
+    fn target(self, field: usize) -> Option<usize> {
+        let Self { buffer, position } = self;
+        // The offset of the vtable is signed, it may precede or follow the table
+        let vtable = read_u32(buffer, position)? as u32 as i32;
+        let vtable = usize::try_from(i64::try_from(position).ok()? - i64::from(vtable)).ok()?;
+        let entry = 4 + 2 * field;
+        if entry >= read_u16(buffer, vtable)? {
+            return None;
+        }
+        let offset = read_u16(buffer, vtable.checked_add(entry)?).filter(|offset| *offset != 0)?;
+        let field = position.checked_add(offset)?;
+        field.checked_add(read_u32(buffer, field)?)
+    }
+
+    fn text(self, field: usize) -> Option<&'a str> {
+        let text = self.target(field)?;
+        let start = text.checked_add(4)?;
+        let end = start.checked_add(read_u32(self.buffer, text)?)?;
+        std::str::from_utf8(self.buffer.get(start..end)?).ok()
+    }
+
+    /// The tables of a vector, none for an entry outside of the buffer
+    fn tables(self, field: usize) -> Option<impl Iterator<Item = Option<Self>>> {
+        let Self { buffer, .. } = self;
+        let vector = self.target(field)?;
+        let entries = (0..read_u32(buffer, vector)?).map(move |i| {
+            let entry = vector.checked_add(4 + 4 * i)?;
+            Some(Self { buffer, position: entry.checked_add(read_u32(buffer, entry)?)? })
+        });
+        Some(entries)
+    }
 }

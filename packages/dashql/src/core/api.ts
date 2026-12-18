@@ -454,8 +454,8 @@ export class DashQL {
         return this.bindings.Extensions.selectBuild(directory, rows);
     }
 
-    /// Check the component of an extension against what is known about it, null for a local file, and read its name and
-    /// version. `sha256` is the digest of the bytes in lowercase hexadecimal digits.
+    /// Check the component of an extension against what is known about it, null for a local file, and read its name, its
+    /// version and the names of its functions. `sha256` is the digest of the bytes in lowercase hexadecimal digits.
     public identifyExtension(expected: glue.ExtensionArtifact | null, sha256: string, bytes: Uint8Array): glue.ExtensionIdentity {
         return this.bindings.Extensions.identify(expected, sha256, bytes);
     }

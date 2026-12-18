@@ -262,31 +262,61 @@ fn rejects_an_invalid_build() {
     }
 }
 
-/// A component with a manifest of an id and a version, its first section
-fn component(id: Option<&str>, version: Option<&str>) -> Vec<u8> {
-    // The vtable of four fields, then the root table with the offsets of the texts
-    let mut manifest: Vec<u8> = Vec::new();
-    manifest.extend(16u32.to_le_bytes());
-    let field = |text: Option<&str>, offset: u16| if text.is_some() { offset } else { 0 }.to_le_bytes();
-    manifest.extend(12u16.to_le_bytes());
-    manifest.extend(12u16.to_le_bytes());
-    manifest.extend(field(id, 4));
-    manifest.extend([0; 4]);
-    manifest.extend(field(version, 8));
-    manifest.extend(12i32.to_le_bytes());
-    let id_text = id.unwrap_or_default();
-    manifest.extend(8u32.to_le_bytes());
-    manifest.extend((8 + id_text.len() as u32).to_le_bytes());
-    for text in [id_text, version.unwrap_or_default()] {
-        manifest.extend((text.len() as u32).to_le_bytes());
-        manifest.extend(text.as_bytes());
+/// Append a table of a FlatBuffer with the fields that refer to the values, each a position to patch
+fn push_table(buffer: &mut Vec<u8>, fields: &[bool]) -> (usize, Vec<usize>) {
+    // The vtable, then the table with an offset per field
+    let vtable = buffer.len();
+    buffer.extend((4 + 2 * fields.len() as u16).to_le_bytes());
+    buffer.extend((4 + 4 * fields.len() as u16).to_le_bytes());
+    for (i, present) in fields.iter().enumerate() {
+        buffer.extend(if *present { 4 + 4 * i as u16 } else { 0 }.to_le_bytes());
+    }
+    let table = buffer.len();
+    buffer.extend(((table - vtable) as i32).to_le_bytes());
+    buffer.resize(buffer.len() + 4 * fields.len(), 0);
+    (table, (0..fields.len()).map(|i| table + 4 + 4 * i).collect())
+}
+
+/// Let the offset at a position refer to the end of the buffer
+fn refer(buffer: &mut [u8], position: usize) {
+    let offset = (buffer.len() - position) as u32;
+    buffer[position..position + 4].copy_from_slice(&offset.to_le_bytes());
+}
+
+fn push_text(buffer: &mut Vec<u8>, position: usize, text: &str) {
+    refer(buffer, position);
+    buffer.extend((text.len() as u32).to_le_bytes());
+    buffer.extend(text.as_bytes());
+}
+
+/// A component with a manifest of an id, a version and the names of functions, its first section
+fn component(id: Option<&str>, version: Option<&str>, functions: &[&str]) -> Vec<u8> {
+    let mut manifest = vec![0; 4];
+    let fields = [id.is_some(), false, false, version.is_some(), false, false, true];
+    let (root, fields) = push_table(&mut manifest, &fields);
+    manifest[..4].copy_from_slice(&(root as u32).to_le_bytes());
+    for (position, text) in [(fields[0], id), (fields[3], version)] {
+        if let Some(text) = text {
+            push_text(&mut manifest, position, text);
+        }
+    }
+    refer(&mut manifest, fields[6]);
+    manifest.extend((functions.len() as u32).to_le_bytes());
+    let entries = manifest.len();
+    manifest.resize(entries + 4 * functions.len(), 0);
+    for (i, name) in functions.iter().enumerate() {
+        let (function, fields) = push_table(&mut manifest, &[true]);
+        let entry = entries + 4 * i;
+        manifest[entry..entry + 4].copy_from_slice(&((function - entry) as u32).to_le_bytes());
+        push_text(&mut manifest, fields[0], name);
     }
     let name = b"dbdcx-manifest";
     let mut section = vec![name.len() as u8];
     section.extend(name);
     section.extend(&manifest);
     let mut component = b"\0asm\x0d\0\x01\0\0".to_vec();
-    component.push(section.len() as u8);
+    // The size of the section as LEB128 of two bytes
+    component.extend([(section.len() & 0x7f) as u8 | 0x80, (section.len() >> 7) as u8]);
     component.extend(section);
     component.extend(b"the code");
     component
@@ -294,18 +324,24 @@ fn component(id: Option<&str>, version: Option<&str>) -> Vec<u8> {
 
 #[test]
 fn identifies_a_component_by_its_manifest() {
-    let bytes = component(Some("tpch"), Some("0.0.3"));
+    let functions = ["tpch_nation", "tpch_region"];
+    let bytes = component(Some("tpch"), Some("0.0.3"), &functions);
     assert_eq!(
         identify_extension(None, DIGEST, &bytes),
-        Ok(ExtensionIdentity { name: "tpch".to_owned(), version: "0.0.3".to_owned() })
+        Ok(ExtensionIdentity {
+            name: "tpch".to_owned(),
+            version: "0.0.3".to_owned(),
+            function_names: functions.map(str::to_owned).to_vec(),
+        })
     );
     let error = |bytes: &[u8]| identify_extension(None, DIGEST, bytes).expect_err("no extension");
     for id in [None, Some("TPC-H")] {
-        assert_eq!(error(&component(id, Some("1"))), "expected an extension name as the dbdcx manifest id");
+        assert_eq!(error(&component(id, Some("1"), &functions)), "expected an extension name as the dbdcx manifest id");
     }
     for version in [None, Some("")] {
-        assert_eq!(error(&component(Some("tpch"), version)), "missing version in dbdcx manifest");
+        assert_eq!(error(&component(Some("tpch"), version, &functions)), "missing version in dbdcx manifest");
     }
+    assert_eq!(error(&component(Some("tpch"), Some("1"), &[])), "missing functions in dbdcx manifest");
     // A module, not a component, and everything that ends early fails without a panic
     assert_eq!(error(b"\0asm\x01\0\0\0"), "expected a Wasm component with a dbdcx-manifest section");
     for end in 0..bytes.len() - b"the code".len() {
@@ -315,7 +351,7 @@ fn identifies_a_component_by_its_manifest() {
 
 #[test]
 fn checks_the_digest_and_the_size_of_a_component() {
-    let bytes = component(Some("tpch"), Some("0.0.3"));
+    let bytes = component(Some("tpch"), Some("0.0.3"), &["tpch_nation"]);
     let check = |sha256: Option<&str>, size: Option<u64>| {
         let expected = ExtensionArtifact { url: String::new(), sha256: sha256.map(str::to_owned), size };
         identify_extension(Some(&expected), DIGEST, &bytes).map(|extension| extension.name)

@@ -17,13 +17,14 @@ import type {
     EmbeddedDatabaseAlias,
     EmbeddedExtension,
     EmbeddedExtensionArtifact,
+    EmbeddedExtensionFunction,
     EmbeddedResultStream,
     ExternalDirectoryMode,
     EmbeddedTableInsertOptions,
 } from '../embedded_database.js';
 import { prepareHyperArrowInsert } from './hyperdb_arrow_insert.js';
 import { quoteIdentifier, quoteLiteral } from '../utils/sql_quote.js';
-import type { Logger } from '../logger/logger.js';
+import { type Logger, stringifyError } from '../logger/logger.js';
 import { LogLevel } from '../logger/log_buffer.js';
 import { opfsPathOf } from '../opfs_root.js';
 
@@ -70,6 +71,10 @@ export interface HyperDBOptions {
     /// Logs every statement and every opened session at debug level, with the times of Hyper
     logger?: Logger | null;
 }
+
+/// The functions of an extension that the engine connection creates at once, an install reports its progress after each
+/// batch
+const EXTENSION_BATCH_SIZE = 5;
 
 /// The SQL states of a BEGIN in a transaction, and in one that failed
 const ACTIVE_TRANSACTION = '25001';
@@ -519,9 +524,9 @@ export class HyperDBConnection implements EmbeddedConnection {
         await this.session.createTableAs(name, query, abort);
     }
 
-    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal): Promise<EmbeddedExtension> {
+    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
         this.checkOpen();
-        return await this.session.installExtension(artifact, abort);
+        return await this.session.installExtension(artifact, abort, onProgress);
     }
 
     extensions(): readonly EmbeddedExtension[] {
@@ -694,29 +699,40 @@ class HyperDBSession {
         await this.query(`CREATE TABLE ${quoteIdentifier(name)} AS ${query}`, abort);
     }
 
-    /// Install an extension with the engine connection, which undoes an install that fails. Its functions become temporary
-    /// functions of the session. A session that installed one is not pooled again, the functions stay until it closes.
-    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal): Promise<EmbeddedExtension> {
+    /// Install an extension with the engine connection. Its functions become temporary functions of the session. A session
+    /// that installed one is not pooled again, the functions stay until it closes. The engine connection reports no
+    /// progress, so it installs a batch of the functions at a time.
+    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
         this.begin();
         try {
-            const { name, version, source, sha256, file } = artifact;
+            const { name, version, source, sha256, functionNames, file } = artifact;
             if (this.installedExtensions.has(name)) throw new Error(`${name} is already installed`);
             await this.checkNoTransaction();
             this.reusable = false;
-            const functions = await this.connection.installExtension({ file, sha256 }, { signal: abort });
-            const extension: EmbeddedExtension = {
-                name,
-                version,
-                source,
-                sha256,
-                // The engine declared the parameters with the defaults of the optional ones, DROP FUNCTION names none
-                functions: functions.map(fn => ({
-                    name: fn.name,
-                    arguments: fn.arguments,
-                    returns: fn.returns,
-                    signature: `${quoteIdentifier(fn.name)}(${fn.arguments.replaceAll(' DEFAULT NULL', '')})`,
-                })),
-            };
+            const functions: EmbeddedExtensionFunction[] = [];
+            try {
+                while (functions.length < functionNames.length) {
+                    const batch = functionNames.slice(functions.length, functions.length + EXTENSION_BATCH_SIZE);
+                    const created = await this.connection.installExtension({ file, sha256 }, { functions: batch.map(name => ({ name })), signal: abort });
+                    functions.push(...created.map(fn => ({
+                        name: fn.name,
+                        arguments: fn.arguments,
+                        returns: fn.returns,
+                        // The engine declared the parameters with the defaults of the optional ones, DROP FUNCTION names none
+                        signature: `${quoteIdentifier(fn.name)}(${fn.arguments.replaceAll(' DEFAULT NULL', '')})`,
+                    })));
+                    onProgress?.(functions.length);
+                }
+            } catch (error) {
+                // The engine connection undid the batch that failed, the batches before it are still there
+                try {
+                    await this.dropFunctions(functions);
+                } catch (failure) {
+                    throw new Error(`${stringifyError(error)}; could not drop the functions that the install created`, { cause: failure });
+                }
+                throw error;
+            }
+            const extension: EmbeddedExtension = { name, version, source, sha256, functions };
             this.installedExtensions.set(name, extension);
             return extension;
         } finally {
@@ -747,19 +763,19 @@ class HyperDBSession {
         try {
             const installed = this.installedExtensions.get(name);
             if (installed == null) throw new Error(`${name} is not installed`);
-            await this.dropExtensionFunctions(installed, abort);
+            await this.dropFunctions(installed.functions, abort);
+            this.installedExtensions.delete(name);
         } finally {
             this.active = false;
         }
     }
 
-    /// Drop the functions of an extension, one statement each, the ones that a statement dropped already too. A failure
-    /// leaves the extension installed, another drop drops the rest.
-    private async dropExtensionFunctions(extension: EmbeddedExtension, abort?: AbortSignal): Promise<void> {
-        for (const fn of extension.functions) {
+    /// Drop functions of an extension, one statement each, the ones that a statement dropped already too. After a failure
+    /// another drop drops the rest.
+    private async dropFunctions(functions: readonly EmbeddedExtensionFunction[], abort?: AbortSignal): Promise<void> {
+        for (const fn of functions) {
             await this.connection.query(`DROP FUNCTION IF EXISTS ${fn.signature}`, { signal: abort });
         }
-        this.installedExtensions.delete(extension.name);
     }
 
     async closeForTermination(): Promise<void> {

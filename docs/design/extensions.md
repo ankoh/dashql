@@ -43,8 +43,10 @@ The browser only downloads from servers that allow it (CORS): the registry does,
 - `packages/dashql/src/platform/hyperdb/hyperdb_extensions.ts` (`resolveExtension`) downloads the files, runs the
   queries on the embedded Hyper and computes the digest.
 - `installExtension` of a connection (`hyperdb_wasm.ts`) creates the functions with hyperdb-wasm, which reads their
-  signatures from the manifest. It runs a transaction of its own and fails in one of the user. Temporary functions
-  survive a `ROLLBACK`, hyperdb-wasm drops those that a failed install created.
+  signatures from the manifest. It fails in a transaction of the user. hyperdb-wasm reports no progress, so the
+  connection installs a few functions at a time, by their names in the manifest, and reports their count, which the
+  shell prints as `[10/774 functions]`. Each batch is a transaction of its own. Temporary functions survive a
+  `ROLLBACK`: after a failure hyperdb-wasm drops those of the batch, the connection those of the batches before it.
 - `packages/dashql-app/src/shell/terminal/shell_extensions.ts` prints, `ShellFileRegistry` (`shell_files.ts`) reads the
   mounted files, and the files in mounted directories as they are on the disk at that time.
 
