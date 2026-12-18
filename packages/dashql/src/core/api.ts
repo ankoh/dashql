@@ -29,10 +29,13 @@ export type DashQLBindings = Pick<
     | 'Runtime'
     | 'setPerfRecorder'
     | 'Shell'
+    | 'Extensions'
 >;
 
 /// The shell of the module, the host runs its effects
 export type { Shell, ShellCommandCompletion, ShellOperation, ShellPromptInfo } from '@akohn/dashql-wasm/dashql_core.js';
+/// What the command `\extension` of the shell installs
+export type { ExtensionArtifact, ExtensionChannel, ExtensionCommand, ExtensionDirectory, ExtensionIdentity, ExtensionIndexRow, ExtensionSource } from '@akohn/dashql-wasm/dashql_core.js';
 
 /// The placement of a script on the dataflow canvas, its `@flow` tag
 export interface DataflowPlacement {
@@ -426,6 +429,35 @@ export class DashQL {
     /// app is refused. The caller holds the lock of the manifest.
     public async migrateStorage(root: glue.RuntimeStorageRoot, log: glue.RuntimePlatform['log'] | null = null): Promise<glue.StorageMigrationOutcome> {
         return await this.bindings.Runtime.migrateStorage(root, log);
+    }
+
+    /// What the arguments of the command `\extension` of the shell ask for, throws the answer to arguments that it doesn't
+    /// take. See docs/design/extensions.md.
+    public parseExtensionCommand(args: readonly string[]): glue.ExtensionCommand {
+        return this.bindings.Extensions.parseCommand([...args]);
+    }
+
+    /// The query of the builds in the index of an extension, for the index mounted at a path, its rows go to
+    /// `selectExtensionBuild`
+    public extensionIndexQuery(directory: glue.ExtensionDirectory, path: string): string {
+        return this.bindings.Extensions.indexQuery(directory, path);
+    }
+
+    /// The query of an extension in the list of its registry, for the list mounted at a path, no row if the registry
+    /// doesn't know it
+    public extensionListQuery(directory: glue.ExtensionDirectory, path: string): string {
+        return this.bindings.Extensions.listQuery(directory, path);
+    }
+
+    /// The build of an extension to install, of the rows of the query of its index, throws without a valid one
+    public selectExtensionBuild(directory: glue.ExtensionDirectory, rows: glue.ExtensionIndexRow[]): glue.ExtensionArtifact {
+        return this.bindings.Extensions.selectBuild(directory, rows);
+    }
+
+    /// Check the component of an extension against what is known about it, null for a local file, and read its name and
+    /// version. `sha256` is the digest of the bytes in lowercase hexadecimal digits.
+    public identifyExtension(expected: glue.ExtensionArtifact | null, sha256: string, bytes: Uint8Array): glue.ExtensionIdentity {
+        return this.bindings.Extensions.identify(expected, sha256, bytes);
     }
 
     /// Quote an identifier if it would not read back unquoted, e.g. the name of a script reference `:"foo-2"`

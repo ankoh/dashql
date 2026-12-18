@@ -17,9 +17,10 @@ interface FileOperationOptions {
 }
 
 export class ShellFileRegistry {
-    /// The sizes of the mounted files by their paths
-    private readonly files = new Map<string, number>();
-    private readonly directories = new Map<string, ExternalDirectoryMode>();
+    /// The mounted files by their paths
+    private readonly files = new Map<string, File>();
+    /// The mounted directories by their paths
+    private readonly directories = new Map<string, { handle: FileSystemDirectoryHandle; mode: ExternalDirectoryMode }>();
     private disposed = false;
 
     constructor(
@@ -34,13 +35,30 @@ export class ShellFileRegistry {
     /// The mounted files and directories ordered by their paths
     listFiles(): readonly ShellFileListing[] {
         const files: ShellFileListing[] = [];
-        for (const [path, size] of this.files) {
+        for (const [path, { size }] of this.files) {
             files.push({ path, size });
         }
-        for (const [path, directoryMode] of this.directories) {
-            files.push({ path, directoryMode });
+        for (const [path, { mode }] of this.directories) {
+            files.push({ path, directoryMode: mode });
         }
         return files.sort((a, b) => a.path.localeCompare(b.path));
+    }
+
+    /// Read a mounted file, or a file in a mounted directory as it is on the disk now
+    async readFile(path: string): Promise<File> {
+        const file = this.files.get(path);
+        if (file != null) return file;
+        const mount = Array.from(this.directories.keys()).find(directory => path.startsWith(`${directory}/`));
+        if (mount == null) throw new Error(`no file is mounted at ${path}, mount it with .fs`);
+        const segments = path.slice(mount.length + 1).split('/');
+        const name = segments.pop()!;
+        try {
+            let directory = this.directories.get(mount)!.handle;
+            for (const segment of segments) directory = await directory.getDirectoryHandle(segment);
+            return await (await directory.getFileHandle(name)).getFile();
+        } catch (error) {
+            throw new Error(`could not read ${path} (${stringifyError(error)})`, { cause: error });
+        }
     }
 
     async mountFile(file: File, path?: string, options: FileOperationOptions = {}): Promise<string> {
@@ -58,7 +76,7 @@ export class ShellFileRegistry {
                 await this.database.removeExternalFile(mountedPath);
                 throw options.signal?.reason ?? new DOMException('The operation was aborted', 'AbortError');
             }
-            this.files.set(mountedPath, file.size);
+            this.files.set(mountedPath, file);
             this.logger.info('Mounted shell file', logDetails(file.name, mountedPath, file.size, 'complete', startedAt), LOG_CTX);
             return mountedPath;
         } catch (error) {
@@ -86,7 +104,7 @@ export class ShellFileRegistry {
                 await this.database.removeExternalDirectory(mountedPath);
                 throw new Error('shell file registry is disposed');
             }
-            this.directories.set(mountedPath, mode);
+            this.directories.set(mountedPath, { handle, mode });
             this.logger.info('Mounted shell directory', {
                 ...logDetails(handle.name, mountedPath, undefined, 'complete', startedAt),
                 mode,

@@ -1,59 +1,76 @@
-import type { EmbeddedExtension, EmbeddedExtensionChannel } from '@akohn/dashql/platform/embedded_database';
+import type { DashQL, ExtensionSource } from '@akohn/dashql';
+import type { EmbeddedExtension, EmbeddedExtensionArtifact } from '@akohn/dashql/platform/embedded_database';
 import type { DashQLShellCommand } from './api.js';
 
 /// The extensions of the session of the statements of the shell
 export interface ExtensionCommandDependencies {
+    /// Reads the arguments of the command
+    core: Pick<DashQL, 'parseExtensionCommand'>;
     installed(): readonly EmbeddedExtension[];
-    install(name: string, channel: EmbeddedExtensionChannel, signal?: AbortSignal): Promise<EmbeddedExtension>;
+    /// Find the component that the source of an install names
+    resolve(source: ExtensionSource, signal?: AbortSignal): Promise<EmbeddedExtensionArtifact>;
+    install(artifact: EmbeddedExtensionArtifact, signal?: AbortSignal): Promise<EmbeddedExtension>;
     drop(name: string, signal?: AbortSignal): Promise<void>;
 }
-
-const USAGE = 'usage: .extension [install <name> [release|main] | drop <name>]';
-const CHANNELS: readonly string[] = ['release', 'main'];
 
 /// The names of the functions of an extension
 function functionNames(extension: EmbeddedExtension): string {
     return extension.functions.map(fn => fn.name).join(', ');
 }
 
-/// The functions of an extension as the engine declared them, one per line
-function functionDeclarations(extension: EmbeddedExtension): string {
-    return extension.functions.map(fn => `  ${fn.name}(${fn.arguments}) RETURNS ${fn.returns}`).join('\n');
+/// What an install prints: the extension, the digest of a component that no index pins, and the functions as the engine
+/// declared them, one per line
+function installed(extension: EmbeddedExtension): string {
+    return [
+        `Installed ${extension.name} ${extension.version} (${extension.source})`,
+        ...extension.source === 'url' || extension.source === 'file' ? [`SHA-256 ${extension.sha256}`] : [],
+        ...extension.functions.map(fn => `  ${fn.name}(${fn.arguments}) RETURNS ${fn.returns}`),
+    ].join('\n');
 }
 
-/// `.extension` lists the extensions of the session of the shell, `.extension install <name>` installs a community
-/// extension for its statements, the newest compatible build of its releases or of its branch main, and replaces another
-/// build of it, `.extension drop <name>` drops one.
+/// `\extension` lists the extensions of the session of the shell, `\extension install` installs one for its statements,
+/// by its name in the community registry, from a directory of builds, by the URL of a component or from a mounted file,
+/// `\extension drop <name>` drops one. The core reads the arguments, see docs/design/extensions.md.
 export function createExtensionCommand(dependencies: ExtensionCommandDependencies): DashQLShellCommand {
+    const checkNotInstalled = (name: string) => {
+        if (dependencies.installed().some(extension => extension.name === name)) {
+            throw new Error(`${name} is already installed; drop it first with \\extension drop ${name}`);
+        }
+    };
     return [
         'extension',
         'List the extensions of the session, install or drop one',
-        async ([action, name, channel, ...rest], context) => {
-            if (action == null) {
-                const extensions = dependencies.installed();
-                if (extensions.length === 0) return 'No extensions installed';
-                const width = (column: (extension: EmbeddedExtension) => string) =>
-                    Math.max(...extensions.map(extension => column(extension).length)) + 2;
-                const names = width(extension => extension.name);
-                const channels = width(extension => extension.channel);
-                const versions = width(extension => extension.version);
-                return extensions
-                    .map(extension => extension.name.padEnd(names)
-                        + extension.channel.padEnd(channels)
-                        + extension.version.padEnd(versions)
-                        + functionNames(extension))
-                    .join('\n');
+        async (args, context) => {
+            const command = dependencies.core.parseExtensionCommand(args);
+            switch (command.kind) {
+                case 'list': {
+                    const extensions = dependencies.installed();
+                    if (extensions.length === 0) return 'No extensions installed';
+                    const width = (column: (extension: EmbeddedExtension) => string) =>
+                        Math.max(...extensions.map(extension => column(extension).length)) + 2;
+                    const names = width(extension => extension.name);
+                    const sources = width(extension => extension.source);
+                    const versions = width(extension => extension.version);
+                    return extensions
+                        .map(extension => extension.name.padEnd(names)
+                            + extension.source.padEnd(sources)
+                            + extension.version.padEnd(versions)
+                            + functionNames(extension))
+                        .join('\n');
+                }
+                case 'install': {
+                    const { source } = command;
+                    // A build of an index has a name before its download, the others have one in their manifest
+                    if (source.kind === 'directory') checkNotInstalled(source.directory.name);
+                    context.onProgress?.(`Installing ${args[1]}`);
+                    const artifact = await dependencies.resolve(source, context.signal);
+                    checkNotInstalled(artifact.name);
+                    return installed(await dependencies.install(artifact, context.signal));
+                }
+                case 'drop':
+                    await dependencies.drop(command.name, context.signal);
+                    return `Dropped ${command.name}`;
             }
-            if (action === 'install' && name != null && rest.length === 0 && (channel == null || CHANNELS.includes(channel))) {
-                context.onProgress?.(`Installing ${name}`);
-                const extension = await dependencies.install(name, (channel ?? 'release') as EmbeddedExtensionChannel, context.signal);
-                return `Installed ${extension.name} ${extension.version} (${extension.channel})\n${functionDeclarations(extension)}`;
-            }
-            if (action === 'drop' && name != null && channel == null) {
-                await dependencies.drop(name, context.signal);
-                return `Dropped ${name}`;
-            }
-            throw new Error(USAGE);
         },
     ];
 }

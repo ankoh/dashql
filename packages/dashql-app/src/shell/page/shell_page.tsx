@@ -4,6 +4,7 @@ import * as connectionTypes from '@akohn/dashql-jsonschema/connection.js';
 
 import { useEmbeddedDatabaseSetup } from '../../host/embedded_database_provider.js';
 import { LoggableException, stringifyError } from '@akohn/dashql/platform/logger/logger';
+import { useHttpClient } from '../../host/http/http_client_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
 import { useDashQLCoreSetup, useDashQLCoreSetupProgress } from '../../host/core_provider.js';
 import { DashQLShell, type DashQLShellCommand } from '../terminal/api.js';
@@ -16,6 +17,7 @@ import { createLoginCommand } from './commands/login.js';
 import { SalesforceLoginHistoryStore } from './salesforce_login_history.js';
 import { createExamplesCommand } from '../terminal/shell_examples.js';
 import { createExtensionCommand } from '../terminal/shell_extensions.js';
+import { resolveExtension } from '@akohn/dashql/platform/hyperdb/hyperdb_extensions';
 import type { EmbeddedDatabaseChannel } from '@akohn/dashql/platform/connections/embedded_database_channel';
 import { useShellQueryHistory } from './shell_query_history.js';
 import { createShellLastCommand } from '../terminal/shell_result.js';
@@ -61,6 +63,7 @@ const SHELL_GREETER = [
 
 export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
     const logger = useLogger();
+    const httpClient = useHttpClient();
     const setupCore = useDashQLCoreSetup();
     const coreProgress = useDashQLCoreSetupProgress();
     const setupEmbeddedDatabase = useEmbeddedDatabaseSetup();
@@ -219,7 +222,8 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                     return 'retry';
                 },
             });
-            fileRegistry = new ShellFileRegistry(logger, database);
+            const files = new ShellFileRegistry(logger, database);
+            fileRegistry = files;
             // Change the functions of the session, then let the catalog loader read them, also after a failure that
             // changed some
             const refreshingFunctions = async <T,>(change: () => Promise<T>): Promise<T> => {
@@ -235,7 +239,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                 if (channel == null) throw new Error('The shell is not connected to the embedded Hyper');
                 return channel;
             };
-            fileRegistryRef.current = fileRegistry;
+            fileRegistryRef.current = files;
             const commands: DashQLShellCommand[] = [
                 createExamplesCommand({
                     requestSnippet: snippetsDialog.request,
@@ -265,8 +269,10 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                 // the channel of its connection installs them there. An update of the catalog reads them from pg_proc,
                 // completion offers them once it settled.
                 createExtensionCommand({
+                    core,
                     installed: () => shellChannel().extensions(),
-                    install: (name, channel, signal) => refreshingFunctions(() => shellChannel().installExtension(name, { channel }, signal)),
+                    resolve: (source, signal) => resolveExtension(source, { core, database, httpClient, readFile: path => files.readFile(path) }, signal),
+                    install: (artifact, signal) => refreshingFunctions(() => shellChannel().installExtension(artifact, signal)),
                     drop: (name, signal) => refreshingFunctions(() => shellChannel().dropExtension(name, signal)),
                 }),
             ];
@@ -329,7 +335,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
             // The connection stops after the shell, its channel closes the session
             void (fileRegistry?.dispose() ?? Promise.resolve()).finally(() => session?.close());
         };
-    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, hyperDBSupportError, logger, loginDialog, loginHistory, planDialog, desktop, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
+    }, [appEvents, runtime, filesCommand, setupCore, formatDialog, httpClient, hyperDBSupportError, logger, loginDialog, loginHistory, planDialog, desktop, onEngineVersion, shellHistory, releaseResult, reopenResultQuery, setupEmbeddedDatabase, shareDialog, snippetsDialog]);
 
     if (hyperDBSupportError != null) {
         return (

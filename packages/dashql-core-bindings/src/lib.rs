@@ -31,6 +31,7 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
+mod extensions;
 mod shell;
 
 #[wasm_bindgen]

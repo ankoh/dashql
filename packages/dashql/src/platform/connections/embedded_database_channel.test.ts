@@ -1,7 +1,7 @@
 import * as arrow from 'apache-arrow';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { EmbeddedConnection, EmbeddedResultStream } from '../embedded_database.js';
+import type { EmbeddedConnection, EmbeddedExtensionArtifact, EmbeddedResultStream } from '../embedded_database.js';
 import { readStreamTable, type QueryExecutionResponseStream } from '../query/query_execution_state.js';
 import { EmbeddedDatabaseChannel } from './embedded_database_channel.js';
 import { tableFromArrays } from '../testing/arrow_fixtures.js';
@@ -44,9 +44,9 @@ function createExclusiveConnection() {
     let active = false;
     const connection: Pick<EmbeddedConnection, 'close' | 'query' | 'queryStream' | 'installExtension' | 'extensions' | 'dropExtension'> = {
         close: vi.fn().mockResolvedValue(undefined),
-        installExtension: vi.fn(async (name: string) => {
+        installExtension: vi.fn(async (artifact: EmbeddedExtensionArtifact) => {
             if (active) throw new Error('connection has an active operation');
-            return { name, channel: 'main' as const, version: '0.0.1', commit: 'c', functions: [] };
+            return { ...artifact, functions: [] };
         }),
         extensions: vi.fn(() => []),
         dropExtension: vi.fn(async () => {
@@ -96,7 +96,8 @@ describe('EmbeddedDatabaseChannel', () => {
         const channel = new EmbeddedDatabaseChannel(connection);
 
         const query = channel.executeQuery('select 1');
-        const install = channel.installExtension('tpch', { channel: 'main' });
+        const artifact: EmbeddedExtensionArtifact = { name: 'tpch', version: '0.0.1', source: 'main', sha256: 'c', file: new Blob() };
+        const install = channel.installExtension(artifact);
         const drop = channel.dropExtension('tpch');
         await vi.waitFor(() => expect(running).toHaveLength(1));
         running[0].resolve(ONE_ROW);
@@ -107,7 +108,7 @@ describe('EmbeddedDatabaseChannel', () => {
         await produceAll(stream);
         expect((await install).name).toBe('tpch');
         await drop;
-        expect(connection.installExtension).toHaveBeenCalledExactlyOnceWith('tpch', { channel: 'main' }, undefined);
+        expect(connection.installExtension).toHaveBeenCalledExactlyOnceWith(artifact, undefined);
         expect(connection.dropExtension).toHaveBeenCalledExactlyOnceWith('tpch', undefined);
     });
 

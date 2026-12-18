@@ -6,7 +6,7 @@ import type {
     EmbeddedComputeDatabase,
     EmbeddedConnection,
     EmbeddedExtension,
-    EmbeddedExtensionOptions,
+    EmbeddedExtensionArtifact,
     EmbeddedResultStream,
 } from '../embedded_database.js';
 import { embeddedAttachedDatabasePath } from '../hyperdb/hyperdb_opfs_instance.js';
@@ -143,10 +143,10 @@ export class EmbeddedDatabaseChannel implements HyperDatabaseChannel {
     }
 
     /// Install an extension on the session of the channel, its functions are there for the queries after it
-    async installExtension(name: string, options?: EmbeddedExtensionOptions, abort?: AbortSignal): Promise<EmbeddedExtension> {
+    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal): Promise<EmbeddedExtension> {
         const release = await this.turn(abort);
         try {
-            return await this.connection.installExtension(name, options, abort);
+            return await this.connection.installExtension(artifact, abort);
         } finally {
             release();
         }

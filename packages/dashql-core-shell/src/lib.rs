@@ -6,8 +6,11 @@
 //! completes or cancels the effect by id, which yields the records of the output.
 //!
 //! The session does not own its catalog, it parses its prompts with a script on the catalog (see [`ShellSession`]).
+//!
+//! The commands themselves run in the host. The rules of `\extension` are here as well (see [`extensions`]).
 
 pub mod arrow_renderer;
+pub mod extensions;
 mod session;
 pub mod unicode;
 

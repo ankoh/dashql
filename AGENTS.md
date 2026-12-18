@@ -33,6 +33,7 @@ start with `packages/`.
 - Core and runtime: `design/dashql_core.md` (the Rust crates, the core module, the host, the rules),
   `design/dashql_runtime.md` (`@akohn/dashql`, views, dispatch, where tests go, perf marks),
   `packages/dashql/test/browser/README.md` (the browser tests of the bindings)
+- Shell: `design/extensions.md` (`\extension`, the extensions of the embedded Hyper)
 - Workbooks: `design/workbook_inputs.md` (`@param`), `design/vis_comments.md` (`@vis`, `@board`, `@flow`),
   `design/workbook_tables.md` (`.dashql` files, links), `design/workbook_publishing.md` (static hosts),
   `design/cloud.md` (published workbooks in a connection), `design/storage_layout.md` (OPFS, Node, migrations),

@@ -82,7 +82,7 @@ the catalog loader about the relations they touched, the prompt returns once the
 ## After functions changed
 
 The host can say that the functions of a connection changed (`ConnectionAction::FunctionsTouched`, the action
-`functionsTouched` of a connection): the shell does after `.extension install` and `.extension drop`, which create and
+`functionsTouched` of a connection): the shell does after `\extension install` and `\extension drop`, which create and
 drop temporary functions of its session. The functions are pending like the touched relations
 (`CatalogUpdates.functions_touched`): the loader reads them with an update of the functions alone
 (`CatalogUpdateVariant::FunctionRefresh`, `CatalogUpdateScope::Functions`) after the lookup of the relations, a full
@@ -119,7 +119,7 @@ A Hyper server and Database.com read their functions from `pg_proc` with a full 
 e.g. `vector_search`. A session that attaches several databases reads the `pg_proc` of the first. The embedded Hyper
 always takes the bundled function catalog (`catalog_loader/prefetched_hyper_functions.sql`), so it is described with a
 query of its relations, whose database is new at every start, and one of the temporary functions of its session: those
-of `pg_temp` in `pg_proc`, e.g. the functions of an extension (`.extension install` of the shell). `pg_proc` has no
+of `pg_temp` in `pg_proc`, e.g. the functions of an extension (`\extension install` of the shell). `pg_proc` has no
 types of their parameters, they are declared by their names.
 
 The bundled catalog is the `pg_proc` of hyperdb-wasm, every function by its name (`name() RETURNS any`, `CREATE

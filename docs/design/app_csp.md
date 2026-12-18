@@ -43,7 +43,7 @@ talks to, read them in the files.
 |--------|--------|-------|
 | core batch worker | `batch_worker.ts` of `packages/dashql/src/core`, a module worker | `'wasm-unsafe-eval'` |
 | HyperDB worker | `hyperdb_worker_bridge.js`, imports the `hyperdb-wasm` worker script into its own scope | `'wasm-unsafe-eval'`, `blob:` fetches (mounted files) |
-| extension workers | `workers/udf_worker.js` next to the engine script, in `static/js/hyperdb-wasm-<version>/` of a build: the HyperDB worker starts them for the functions of extensions (`.extension install` of the shell) | `'wasm-unsafe-eval'` |
+| extension workers | `workers/udf_worker.js` next to the engine script, in `static/js/hyperdb-wasm-<version>/` of a build: the HyperDB worker starts them for the functions of extensions (`\extension install` of the shell) | `'wasm-unsafe-eval'` |
 
 The `_headers` policy of `/static/js/*` and the Electron header grant both:
 `script-src 'self' 'wasm-unsafe-eval' blob:`, `worker-src 'self' blob:`, and a `connect-src` that

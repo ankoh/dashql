@@ -167,6 +167,11 @@
       "types": "./dist/platform/hyperdb/hyperdb_parquet_export.d.ts",
       "import": "./dist/platform/hyperdb/hyperdb_parquet_export.js"
     },
+    "./platform/hyperdb/hyperdb_extensions": {
+      "@akohn/source": "./src/platform/hyperdb/hyperdb_extensions.ts",
+      "types": "./dist/platform/hyperdb/hyperdb_extensions.d.ts",
+      "import": "./dist/platform/hyperdb/hyperdb_extensions.js"
+    },
     "./platform/hyperdb/hyperdb_parquet_read": {
       "@akohn/source": "./src/platform/hyperdb/hyperdb_parquet_read.ts",
       "types": "./dist/platform/hyperdb/hyperdb_parquet_read.d.ts",

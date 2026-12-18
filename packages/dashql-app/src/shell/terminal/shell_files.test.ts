@@ -112,6 +112,25 @@ describe('shell file registry directories', () => {
         expect(await registry.drop('/mnt/external/missing')).toBe(false);
     });
 
+    it('reads mounted files and the files in mounted directories', async () => {
+        const registry = new ShellFileRegistry(new TestLogger(), new MockExternalFiles());
+        const inner = sourceFile('b.wasm');
+        const missing = async () => { throw new DOMException('not there', 'NotFoundError'); };
+        const build = {
+            name: 'build',
+            getFileHandle: async (name: string) => name === 'b.wasm' ? { getFile: async () => inner } : await missing(),
+        };
+        const data = { name: 'data', getDirectoryHandle: async (name: string) => name === 'build' ? build : await missing() };
+        const file = sourceFile('a.wasm');
+        await registry.mountFile(file);
+        await registry.mountDirectory(data as unknown as FileSystemDirectoryHandle, undefined, 'read');
+
+        expect(await registry.readFile('/mnt/external/a.wasm')).toBe(file);
+        expect(await registry.readFile('/mnt/external/data/build/b.wasm')).toBe(inner);
+        await expect(registry.readFile('/mnt/external/data/build/c.wasm')).rejects.toThrow('could not read /mnt/external/data/build/c.wasm (not there)');
+        await expect(registry.readFile('/mnt/external/database')).rejects.toThrow('no file is mounted at /mnt/external/database');
+    });
+
     it('unmounts files and directories on dispose and rejects later mounts', async () => {
         const external = new MockExternalFiles();
         const registry = new ShellFileRegistry(new TestLogger(), external);

@@ -29,33 +29,34 @@ export interface EmbeddedConnection {
     insertArrowTable(table: arrow.Table, options: EmbeddedTableInsertOptions): Promise<void>;
     /// Create a table with the result of a query
     createTableAs(name: string, query: string, abort?: AbortSignal): Promise<void>;
-    /// Install a community extension (dbdcx): the database downloads the newest compatible build of a channel from the
-    /// registry and creates its functions as temporary functions of the session. Another build of an installed
-    /// extension replaces it, the same build again fails.
-    installExtension(name: string, options?: EmbeddedExtensionOptions, abort?: AbortSignal): Promise<EmbeddedExtension>;
+    /// Install an extension (dbdcx), e.g. one that `resolveExtension` found: creates its functions as temporary functions
+    /// of the session. Fails in a transaction and if an extension of the same name is installed.
+    installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal): Promise<EmbeddedExtension>;
     /// The extensions that the session installed
     extensions(): readonly EmbeddedExtension[];
     /// Drop the functions of an installed extension, also those of it that a statement dropped already
     dropExtension(name: string, abort?: AbortSignal): Promise<void>;
 }
 
-/// The builds of a community extension: those of its releases, or those of the branch main of its repository
-export type EmbeddedExtensionChannel = 'release' | 'main';
+/// Who an extension is and where it comes from
+interface EmbeddedExtensionInfo {
+    /// The name and the version of the manifest of the component
+    readonly name: string;
+    readonly version: string;
+    /// Where the component comes from: the channel of an index of builds, a URL or a local file
+    readonly source: 'release' | 'main' | 'url' | 'file';
+    /// The SHA-256 of the component in lowercase hexadecimal digits
+    readonly sha256: string;
+}
 
-export interface EmbeddedExtensionOptions {
-    /// The channel of the build, `release` by default
-    channel?: EmbeddedExtensionChannel;
-    /// The URL of the registry, the community registry of dbdcx by default
-    registry?: string;
+/// An extension to install
+export interface EmbeddedExtensionArtifact extends EmbeddedExtensionInfo {
+    /// The Wasm component
+    readonly file: Blob;
 }
 
 /// An extension that a session installed
-export interface EmbeddedExtension {
-    readonly name: string;
-    readonly channel: EmbeddedExtensionChannel;
-    readonly version: string;
-    /// The commit that built it
-    readonly commit: string;
+export interface EmbeddedExtension extends EmbeddedExtensionInfo {
     readonly functions: readonly EmbeddedExtensionFunction[];
 }
 

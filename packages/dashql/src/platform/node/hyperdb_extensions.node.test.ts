@@ -4,11 +4,16 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
+import { DashQL, type ExtensionDirectory, type ExtensionSource } from '../../core/index.js';
 import type { EmbeddedConnection } from '../embedded_database.js';
+import { resolveExtension, type ExtensionResolver } from '../hyperdb/hyperdb_extensions.js';
 import { exportParquet } from '../hyperdb/hyperdb_parquet_export.js';
 import type { HyperDB } from '../hyperdb/hyperdb_wasm.js';
 import { quoteLiteral } from '../utils/sql_quote.js';
 import { openTestHyperDB } from '../testing/test_hyperdb.js';
+import { WebHttpClient } from '../web_http_client.js';
+
+declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
 // The Wasm component of tpch, which Bazel downloads (MODULE.bazel): its path in the runfiles
 function tpchWasm(): string {
@@ -79,34 +84,72 @@ async function count(connection: EmbeddedConnection, query: string): Promise<num
 }
 
 describe('the extensions of the embedded Hyper', () => {
-    it('installs, replaces and drops tpch on a session', async () => {
-        const database = await openTestHyperDB('extensions');
-        const { url: registry, server } = await serveRegistry(database);
+    let core: DashQL;
+    let database: HyperDB;
+    let registry: string;
+    let server: Server;
+    let resolver: ExtensionResolver;
+    let wasm: Uint8Array<ArrayBuffer>;
+    let sha256: string;
+
+    beforeAll(async () => {
+        core = await DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED });
+        database = await openTestHyperDB('extensions');
+        ({ url: registry, server } = await serveRegistry(database));
+        wasm = new Uint8Array(await readFile(tpchWasm()));
+        sha256 = createHash('sha256').update(wasm).digest('hex');
+        resolver = {
+            core,
+            database,
+            httpClient: new WebHttpClient(),
+            readFile: async path => {
+                if (path !== '/mnt/external/tpch.wasm') throw new Error(`no file at ${path}`);
+                return new Blob([wasm]);
+            },
+        };
+    });
+    afterAll(async () => {
+        await database?.terminate();
+        server?.close();
+    });
+
+    /// What the command `\extension install` installs for its arguments
+    const source = (...args: string[]): ExtensionSource => {
+        const command = core.parseExtensionCommand(['install', ...args]);
+        if (command.kind !== 'install') throw new Error(`no install: ${command.kind}`);
+        return command.source;
+    };
+    const resolve = (source: ExtensionSource) => resolveExtension(source, resolver);
+    /// An extension of the registry of the test by its name, like one of the community registry
+    const named = (name: string): ExtensionSource => {
+        const directory = (source(name) as { directory: ExtensionDirectory }).directory;
+        const local = (url: string) => url.replace('https://extensions.dbdc.studio/', registry);
+        return { kind: 'directory', directory: { ...directory, url: local(directory.url), indexUrl: local(directory.indexUrl), listUrl: local(directory.listUrl!) } };
+    };
+
+    it('installs and drops tpch on a session', async () => {
         const connection = await database.connect();
         const other = await database.connect();
         try {
-            const installed = await connection.installExtension('tpch', { channel: 'main', registry });
-            expect(installed).toMatchObject({ name: 'tpch', channel: 'main', version: '0.0.1', commit: MAIN_COMMIT });
+            const artifact = await resolve(named('tpch'));
+            expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'release', sha256 });
+            const installed = await connection.installExtension(artifact);
+            expect(installed).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'release', sha256 });
             expect(installed.functions[2]).toEqual({
                 name: 'tpch_nation',
                 arguments: '"sf" double precision, "children" integer DEFAULT NULL, "step" integer DEFAULT NULL',
                 returns: 'TABLE',
                 signature: '"tpch_nation"("sf" double precision, "children" integer, "step" integer)',
             });
+            expect(connection.extensions()).toEqual([installed]);
             expect(await count(connection, 'tpch_nation(1)')).toBe(25);
             // The line items of a scale factor come from as many workers as the engine runs
             expect(await count(connection, 'tpch_lineitem(0.01)')).toBe(60175);
 
-            // The same build again, another session doesn't have it
-            await expect(connection.installExtension('tpch', { channel: 'main', registry })).rejects
-                .toThrow('tpch 0.0.1 (main) is installed already');
+            // Another session doesn't have it
+            await expect(connection.installExtension(artifact)).rejects.toThrow('tpch is already installed');
             expect(other.extensions()).toEqual([]);
             await expect(count(other, 'tpch_nation(1)')).rejects.toThrow('is not a table function');
-
-            // Another build replaces it
-            await connection.installExtension('tpch', { registry });
-            expect(connection.extensions().map(extension => `${extension.version} ${extension.channel}`)).toEqual(['0.0.2 release']);
-            expect(await count(connection, 'tpch_region(1)')).toBe(5);
 
             // A drop also drops what a statement left of it
             await connection.query('DROP FUNCTION "tpch_region"("sf" double precision, "children" integer, "step" integer)');
@@ -114,14 +157,55 @@ describe('the extensions of the embedded Hyper', () => {
             expect(connection.extensions()).toEqual([]);
             await expect(count(connection, 'tpch_nation(1)')).rejects.toThrow('is not a table function');
             await expect(connection.dropExtension('tpch')).rejects.toThrow('tpch is not installed');
-
-            await expect(connection.installExtension('nope', { registry })).rejects
-                .toThrow('The registry has no extension nope');
         } finally {
             await other.close();
             await connection.close();
-            await database.terminate();
-            server.close();
         }
+    });
+
+    it('installs nothing in a transaction and leaves nothing of an install that fails', async () => {
+        const connection = await database.connect();
+        try {
+            const artifact = await resolve(source('file:./tpch.wasm'));
+            const transaction = 'finish the current transaction before installing an extension';
+            await connection.query('BEGIN');
+            await expect(connection.installExtension(artifact)).rejects.toThrow(transaction);
+            await expect(connection.query('SELECT missing')).rejects.toThrow();
+            await expect(connection.installExtension(artifact)).rejects.toThrow(transaction);
+            await connection.query('ROLLBACK');
+
+            // The functions that it created before one that exists already go again
+            const { functions } = await connection.installExtension(artifact);
+            for (const fn of functions.slice(0, -1)) await connection.query(`DROP FUNCTION ${fn.signature}`);
+            await expect(connection.installExtension({ ...artifact, name: 'other' })).rejects.toThrow('already exists');
+            expect(connection.extensions().map(extension => extension.name)).toEqual(['tpch']);
+            await expect(connection.query(`DROP FUNCTION ${functions[0].signature}`)).rejects.toThrow();
+        } finally {
+            await connection.close();
+        }
+    });
+
+    it('finds the builds of a directory', async () => {
+        const directory = `${registry}extensions/tpch`;
+        for (const [args, channel] of [[[directory], 'release'], [[`${directory}/`, 'main'], 'main']] as const) {
+            expect(await resolve(source(...args))).toMatchObject({ name: 'tpch', source: channel, sha256 });
+        }
+        await expect(resolve(source(`${registry}extensions/nope`))).rejects.toThrow(
+            `could not read ${registry}extensions/nope/dbdcx-extension-versions.parquet (HTTP 404); to install a single build, link its .wasm file`);
+        await expect(resolve(named('nope'))).rejects.toThrow('The registry has no extension nope');
+    });
+
+    it('finds a component by its URL and in a file', async () => {
+        const url = `${registry}extensions/tpch/main/${MAIN_COMMIT}/tpch-wasm32-wasip1.wasm`;
+        for (const arg of [url, `${url}#sha256=${sha256}`]) {
+            const artifact = await resolve(source(arg));
+            expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'url', sha256 });
+            expect(artifact.file.size).toBe(wasm.byteLength);
+        }
+        await expect(resolve(source(`${url}#sha256=${'0'.repeat(64)}`))).rejects.toThrow(`extension SHA-256 ${sha256} does not match #sha256=`);
+        await expect(resolve(source(`${registry}nope.wasm`))).rejects.toThrow(`could not download ${registry}nope.wasm (HTTP 404)`);
+
+        expect(await resolve(source('file:./tpch.wasm'))).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'file', sha256 });
+        await expect(resolve(source('file:nope.wasm'))).rejects.toThrow('no file at /mnt/external/nope.wasm');
     });
 });
