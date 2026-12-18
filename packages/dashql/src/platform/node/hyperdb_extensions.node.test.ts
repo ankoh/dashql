@@ -135,7 +135,7 @@ describe('the extensions of the embedded Hyper', () => {
             expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'release', sha256 });
             expect([...artifact.functionNames].sort()).toEqual(TPCH_FUNCTIONS.map(fn => fn.name));
             const progress: number[] = [];
-            const installed = await connection.installExtension(artifact, undefined, functions => progress.push(functions));
+            const installed = await connection.installExtension(artifact, [], undefined, functions => progress.push(functions));
             expect(progress).toEqual([5, 8]);
             expect(installed.functions.map(fn => fn.name)).toEqual(artifact.functionNames);
             expect(installed).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'release', sha256 });
@@ -151,7 +151,7 @@ describe('the extensions of the embedded Hyper', () => {
             expect(await count(connection, 'tpch_lineitem(0.01)')).toBe(60175);
 
             // Another session doesn't have it
-            await expect(connection.installExtension(artifact)).rejects.toThrow('tpch is already installed');
+            await expect(connection.installExtension(artifact, [])).rejects.toThrow('tpch is already installed');
             expect(other.extensions()).toEqual([]);
             await expect(count(other, 'tpch_nation(1)')).rejects.toThrow('is not a table function');
 
@@ -173,17 +173,37 @@ describe('the extensions of the embedded Hyper', () => {
             const artifact = await resolve(source('file:./tpch.wasm'));
             const transaction = 'finish the current transaction before installing an extension';
             await connection.query('BEGIN');
-            await expect(connection.installExtension(artifact)).rejects.toThrow(transaction);
+            await expect(connection.installExtension(artifact, [])).rejects.toThrow(transaction);
             await expect(connection.query('SELECT missing')).rejects.toThrow();
-            await expect(connection.installExtension(artifact)).rejects.toThrow(transaction);
+            await expect(connection.installExtension(artifact, [])).rejects.toThrow(transaction);
             await connection.query('ROLLBACK');
 
             // The functions that it created before one that exists already go again, those of an earlier batch too
-            const { functions } = await connection.installExtension(artifact);
+            const { functions } = await connection.installExtension(artifact, []);
             for (const fn of functions.slice(0, -1)) await connection.query(`DROP FUNCTION ${fn.signature}`);
-            await expect(connection.installExtension({ ...artifact, name: 'other' })).rejects.toThrow('already exists');
+            await expect(connection.installExtension({ ...artifact, name: 'other' }, [])).rejects.toThrow('already exists');
             expect(connection.extensions().map(extension => extension.name)).toEqual(['tpch']);
             await expect(connection.query(`DROP FUNCTION ${functions[0].signature}`)).rejects.toThrow();
+        } finally {
+            await connection.close();
+        }
+    });
+
+    it('declares the functions with the origins of the install', async () => {
+        const connection = await database.connect();
+        try {
+            const artifact = await resolve(source('file:./tpch.wasm'));
+            // Hyper checks the origins of a declaration, so one with a path shows that they reach it
+            await expect(connection.installExtension(artifact, ['https://x.org/path'])).rejects.toThrow('invalid WebAssembly function definition');
+            expect(connection.extensions()).toEqual([]);
+
+            // It takes every form of an origin that the command accepts
+            const origins = ['https://my-org_a.x.org', 'https://x.org:8443', 'http://localhost:8080', 'https://[::1]:8443'];
+            const command = core.parseExtensionCommand(['install', 'tpch', ...origins.flatMap(origin => ['--allow-origin', origin])]);
+            if (command.kind !== 'install') throw new Error(`no install: ${command.kind}`);
+            expect(command.allowedOrigins).toEqual(origins);
+            await connection.installExtension(artifact, command.allowedOrigins);
+            expect(await count(connection, 'tpch_nation(1)')).toBe(25);
         } finally {
             await connection.close();
         }

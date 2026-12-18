@@ -15,6 +15,9 @@ they go when the session closes. The native shell of Hyper has the same command 
 | `\extension install file:<path>` | Install a file that the shell mounted, a relative path starts in `/mnt/external` |
 | `\extension drop <name>` | Drop the functions of an extension |
 
+`--allow-origin <origin>` after the source of an install lets the extension send HTTP requests to an origin, see
+[HTTP requests](#http-requests).
+
 `http:`, `https:` and `file:` start a location, an argument without a scheme is a name. Nothing is probed and no form
 falls back to another one: `x.wasm` fails and names `file:x.wasm`. The path of a URL decides between a component, which
 ends in `.wasm`, and a directory.
@@ -36,10 +39,30 @@ The name and the version of an installed extension are those of the manifest in 
 
 The browser only downloads from servers that allow it (CORS): the registry does, the release assets of GitHub don't.
 
+## HTTP requests
+
+An extension sends HTTP requests only to the origins that its install allows, none by default:
+
+```
+\extension install snowflake --allow-origin https://myorg-myaccount.snowflakecomputing.com
+```
+
+- An origin is `http[s]://<host>[:<port>]`. Hyper compares it as a whole, so there are no wildcards: Hyper would take
+  `https://*.x.org` and never match it. The command refuses everything else with a message.
+- The option repeats, once per origin. All functions of the extension get the same origins, the install prints them.
+- To change the origins, drop the extension and install it again.
+- Hyper also has a list for the whole engine, `http_location_allowlist`. It allows every host
+  (`HYPERDB_WASM_ENGINE_SETTINGS`), the origins of the install decide.
+- The requests are those of the browser (`fetch` without credentials), the server has to allow the origin of the shell
+  (CORS). A redirect fails.
+- Hyper doesn't name the origin of a request that it refused, the function fails with an error of its own, e.g.
+  `WebAssembly result schema inference failed`.
+
 ## Who does what
 
-- `dashql_core_shell::extensions` (Rust) reads the arguments, has the queries of the indexes, picks and checks the
-  build, checks the component and reads its manifest. Its errors are the answers of the command.
+- `dashql_core_shell::extensions` (Rust) reads the arguments, checks and normalizes the allowed origins, has the
+  queries of the indexes, picks and checks the build, checks the component and reads its manifest. Its errors are the
+  answers of the command.
 - `packages/dashql/src/platform/hyperdb/hyperdb_extensions.ts` (`resolveExtension`) downloads the files, runs the
   queries on the embedded Hyper and computes the digest.
 - `installExtension` of a connection (`hyperdb_wasm.ts`) creates the functions with hyperdb-wasm, which reads their

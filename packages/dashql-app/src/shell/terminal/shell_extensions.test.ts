@@ -69,12 +69,12 @@ excel  release  0.1.0  read_xlsx`);
                 listUrl: 'https://extensions.dbdc.studio/dbdcx-extensions.parquet',
             },
         }, signal);
-        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), signal, expect.any(Function));
+        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), [], signal, expect.any(Function));
     });
 
     it('reports how many functions are installed', async () => {
         const deps = dependencies();
-        deps.install = async (_artifact, _signal, onProgress) => {
+        deps.install = async (_artifact, _allowedOrigins, _signal, onProgress) => {
             onProgress?.(1);
             onProgress?.(2);
             return TPCH;
@@ -106,6 +106,16 @@ excel  release  0.1.0  read_xlsx`);
         expect(deps.resolve).toHaveBeenLastCalledWith({ kind: 'file', path: '/mnt/external/x.wasm' }, undefined);
     });
 
+    it('lets an extension send requests to the origins of the install', async () => {
+        const deps = dependencies();
+        const run = createExtensionCommand(deps)[2];
+
+        await expect(run(['install', 'tpch', '--allow-origin', 'https://a.example.org', '--allow-origin', 'https://b.example.org:8443'], {})).resolves
+            .toContain('Installed tpch 0.0.1 (release)\nAllowed origins: https://a.example.org, https://b.example.org:8443\n  tpch_nation');
+        expect(deps.install).toHaveBeenCalledExactlyOnceWith(
+            artifact('release'), ['https://a.example.org', 'https://b.example.org:8443'], undefined, expect.any(Function));
+    });
+
     it('does not replace an installed extension', async () => {
         const deps = dependencies([TPCH]);
         const run = createExtensionCommand(deps)[2];
@@ -130,7 +140,7 @@ excel  release  0.1.0  read_xlsx`);
         const run = createExtensionCommand(deps)[2];
 
         await expect(run(['available'], {})).rejects
-            .toThrow('usage: \\extension [install <name> [release|main] | install <url> | install file:<path> | drop <name>]');
+            .toThrow('usage: \\extension [install <name> [release|main] | install <url> | install file:<path> | drop <name>]; --allow-origin');
         await expect(run(['install', 'x.wasm'], {})).rejects
             .toThrow('x.wasm is not an extension name; to install a local file, write file:x.wasm');
         expect(deps.resolve).not.toHaveBeenCalled();

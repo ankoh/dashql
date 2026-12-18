@@ -15,7 +15,7 @@ fn parse(text: &str) -> Result<ExtensionCommand, String> {
 
 fn install(text: &str) -> ExtensionSource {
     match parse(&format!("install {text}")) {
-        Ok(ExtensionCommand::Install(source)) => source,
+        Ok(ExtensionCommand::Install { source, allowed_origins }) if allowed_origins.is_empty() => source,
         other => panic!("{text}: {other:?}"),
     }
 }
@@ -44,7 +44,8 @@ fn lists_and_drops() {
 fn prints_the_usage_for_everything_else() {
     assert_eq!(
         USAGE,
-        r"usage: \extension [install <name> [release|main] | install <url> | install file:<path> | drop <name>]"
+        "usage: \\extension [install <name> [release|main] | install <url> | install file:<path> | drop <name>]; \
+         --allow-origin https://<host>[:<port>] after an install lets the extension send HTTP requests there"
     );
     for text in [
         "available",
@@ -58,6 +59,12 @@ fn prints_the_usage_for_everything_else() {
         "install file:./x.wasm main",
         "install x.wasm main",
         "install TPCH main",
+        "install --allow-origin https://x.org",
+        "install --allow-origin https://x.org tpch",
+        "install tpch --allow-origin",
+        "install tpch --allow-origin=https://x.org",
+        "install tpch --force",
+        "drop tpch --allow-origin https://x.org",
     ] {
         assert_eq!(parse(text), Err(USAGE.to_owned()), "{text}");
     }
@@ -157,6 +164,76 @@ fn installs_a_mounted_file() {
     assert_eq!(install_error("file:"), "expected a path after file:");
     assert_eq!(install_error("file://"), "expected a path after file:");
     assert_eq!(install_error(&format!("file:x.wasm#sha256={DIGEST}")), "#sha256= is only supported for URLs");
+}
+
+fn allowed_origins(text: &str) -> Vec<String> {
+    match parse(&format!("install {text}")) {
+        Ok(ExtensionCommand::Install { allowed_origins, .. }) => allowed_origins,
+        other => panic!("{text}: {other:?}"),
+    }
+}
+
+#[test]
+fn allows_the_origins_of_an_install() {
+    assert_eq!(
+        parse("install tpch main --allow-origin https://a.x.org --allow-origin http://localhost:8080"),
+        Ok(ExtensionCommand::Install {
+            source: install("tpch main"),
+            allowed_origins: vec!["https://a.x.org".to_owned(), "http://localhost:8080".to_owned()],
+        })
+    );
+    // The options may stand anywhere after the source, with every source
+    for text in ["tpch --allow-origin https://x.org main", "file:x.wasm --allow-origin https://x.org"] {
+        assert_eq!(allowed_origins(text), ["https://x.org"], "{text}");
+    }
+    for (origin, normalized) in [
+        ("HTTPS://My-Org_a.X.org", "https://my-org_a.x.org"),
+        ("https://x.org:443", "https://x.org"),
+        ("https://x.org:80", "https://x.org:80"),
+        ("http://x.org:80", "http://x.org"),
+        ("http://127.0.0.1:9000", "http://127.0.0.1:9000"),
+        ("https://[::1]:8443", "https://[::1]:8443"),
+    ] {
+        assert_eq!(allowed_origins(&format!("tpch --allow-origin {origin}")), [normalized]);
+    }
+    // Hyper refuses an origin that is there twice
+    assert_eq!(
+        allowed_origins("tpch --allow-origin https://x.org --allow-origin https://X.org:443"),
+        ["https://x.org"]
+    );
+}
+
+#[test]
+fn rejects_invalid_origins() {
+    for origin in [
+        "x.org",
+        "*",
+        "ftp://x.org",
+        "https://",
+        "https://*.x.org",
+        "https://x.org/",
+        "https://x.org/path",
+        "https://x.org?a",
+        "https://x.org#a",
+        "https://u:p@x.org",
+        "https://u@x.org",
+        "https://x.org.",
+        "https://x..org",
+        "https://x.org:0",
+        "https://x.org:+1",
+        "https://x.org:65536",
+        "https://[::1",
+        "https://[x]",
+        "https://[::1]x",
+        "https://b\u{fc}cher.org",
+        "https://x.org,https://y.org",
+        "https://$$.org",
+    ] {
+        assert_eq!(
+            install_error(&format!("tpch --allow-origin {origin}")),
+            format!("invalid origin {origin}; expected https://<host>[:<port>] without a path or wildcards")
+        );
+    }
 }
 
 #[test]

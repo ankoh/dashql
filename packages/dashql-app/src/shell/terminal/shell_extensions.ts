@@ -9,8 +9,9 @@ export interface ExtensionCommandDependencies {
     installed(): readonly EmbeddedExtension[];
     /// Find the component that the source of an install names
     resolve(source: ExtensionSource, signal?: AbortSignal): Promise<EmbeddedExtensionArtifact>;
-    /// Create the functions of a component, `onProgress` gets the count of those that are there so far
-    install(artifact: EmbeddedExtensionArtifact, signal?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension>;
+    /// Create the functions of a component, which may send HTTP requests to the allowed origins. `onProgress` gets the
+    /// count of those that are there so far.
+    install(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], signal?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension>;
     drop(name: string, signal?: AbortSignal): Promise<void>;
 }
 
@@ -19,12 +20,13 @@ function functionNames(extension: EmbeddedExtension): string {
     return extension.functions.map(fn => fn.name).join(', ');
 }
 
-/// What an install prints: the extension, the digest of a component that no index pins, and the functions as the engine
-/// declared them, one per line
-function installed(extension: EmbeddedExtension): string {
+/// What an install prints: the extension, the digest of a component that no index pins, the origins that it may send
+/// requests to, and the functions as the engine declared them, one per line
+function installed(extension: EmbeddedExtension, allowedOrigins: readonly string[]): string {
     return [
         `Installed ${extension.name} ${extension.version} (${extension.source})`,
         ...extension.source === 'url' || extension.source === 'file' ? [`SHA-256 ${extension.sha256}`] : [],
+        ...allowedOrigins.length > 0 ? [`Allowed origins: ${allowedOrigins.join(', ')}`] : [],
         ...extension.functions.map(fn => `  ${fn.name}(${fn.arguments}) RETURNS ${fn.returns}`),
     ].join('\n');
 }
@@ -60,7 +62,7 @@ export function createExtensionCommand(dependencies: ExtensionCommandDependencie
                         .join('\n');
                 }
                 case 'install': {
-                    const { source } = command;
+                    const { source, allowedOrigins } = command;
                     // A build of an index has a name before its download, the others have one in their manifest
                     if (source.kind === 'directory') checkNotInstalled(source.directory.name);
                     context.onProgress?.(`Installing ${args[1]}`);
@@ -69,7 +71,7 @@ export function createExtensionCommand(dependencies: ExtensionCommandDependencie
                     const onProgress = (functions: number) =>
                         context.onProgress?.(`Installing ${args[1]} [${functions}/${artifact.functionNames.length} functions]`);
                     onProgress(0);
-                    return installed(await dependencies.install(artifact, context.signal, onProgress));
+                    return installed(await dependencies.install(artifact, allowedOrigins, context.signal, onProgress), allowedOrigins);
                 }
                 case 'drop':
                     await dependencies.drop(command.name, context.signal);

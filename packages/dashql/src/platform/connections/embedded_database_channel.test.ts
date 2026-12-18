@@ -98,7 +98,7 @@ describe('EmbeddedDatabaseChannel', () => {
         const query = channel.executeQuery('select 1');
         const artifact: EmbeddedExtensionArtifact = { name: 'tpch', version: '0.0.1', source: 'main', sha256: 'c', functionNames: ['tpch_nation'], file: new Blob() };
         const onProgress = vi.fn();
-        const install = channel.installExtension(artifact, undefined, onProgress);
+        const install = channel.installExtension(artifact, ['https://x.org'], undefined, onProgress);
         const drop = channel.dropExtension('tpch');
         await vi.waitFor(() => expect(running).toHaveLength(1));
         running[0].resolve(ONE_ROW);
@@ -109,7 +109,7 @@ describe('EmbeddedDatabaseChannel', () => {
         await produceAll(stream);
         expect((await install).name).toBe('tpch');
         await drop;
-        expect(connection.installExtension).toHaveBeenCalledExactlyOnceWith(artifact, undefined, onProgress);
+        expect(connection.installExtension).toHaveBeenCalledExactlyOnceWith(artifact, ['https://x.org'], undefined, onProgress);
         expect(connection.dropExtension).toHaveBeenCalledExactlyOnceWith('tpch', undefined);
     });
 

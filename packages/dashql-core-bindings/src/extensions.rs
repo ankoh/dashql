@@ -72,8 +72,14 @@ pub enum ExtensionSource {
 #[tsify(missing_as_null)]
 pub enum ExtensionCommand {
     List,
-    Install { source: ExtensionSource },
-    Drop { name: String },
+    Install {
+        source: ExtensionSource,
+        /// The origins that the functions of the extension may send HTTP requests to, none by default
+        allowed_origins: Vec<String>,
+    },
+    Drop {
+        name: String,
+    },
 }
 
 /// A row of the index of an extension
@@ -149,7 +155,8 @@ impl From<shell::ExtensionCommand> for ExtensionCommand {
         match command {
             shell::ExtensionCommand::List => Self::List,
             shell::ExtensionCommand::Drop(name) => Self::Drop { name },
-            shell::ExtensionCommand::Install(source) => Self::Install {
+            shell::ExtensionCommand::Install { source, allowed_origins } => Self::Install {
+                allowed_origins,
                 source: match source {
                     shell::ExtensionSource::Directory(directory) => {
                         ExtensionSource::Directory { directory: directory.into() }

@@ -143,10 +143,10 @@ export class EmbeddedDatabaseChannel implements HyperDatabaseChannel {
     }
 
     /// Install an extension on the session of the channel, its functions are there for the queries after it
-    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
+    async installExtension(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
         const release = await this.turn(abort);
         try {
-            return await this.connection.installExtension(artifact, abort, onProgress);
+            return await this.connection.installExtension(artifact, allowedOrigins, abort, onProgress);
         } finally {
             release();
         }

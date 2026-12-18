@@ -272,7 +272,8 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                     core,
                     installed: () => shellChannel().extensions(),
                     resolve: (source, signal) => resolveExtension(source, { core, database, httpClient, readFile: path => files.readFile(path) }, signal),
-                    install: (artifact, signal, onProgress) => refreshingFunctions(() => shellChannel().installExtension(artifact, signal, onProgress)),
+                    install: (artifact, allowedOrigins, signal, onProgress) =>
+                        refreshingFunctions(() => shellChannel().installExtension(artifact, allowedOrigins, signal, onProgress)),
                     drop: (name, signal) => refreshingFunctions(() => shellChannel().dropExtension(name, signal)),
                 }),
             ];

@@ -4,10 +4,14 @@
 //! The host downloads the files, reads the Parquet indexes with the queries of this module and installs the component.
 
 use std::cmp::Ordering;
+use std::net::Ipv6Addr;
 
 /// The usage of the command, the answer to everything that doesn't match it
-pub const USAGE: &str =
-    r"usage: \extension [install <name> [release|main] | install <url> | install file:<path> | drop <name>]";
+pub const USAGE: &str = "usage: \\extension [install <name> [release|main] | install <url> | install file:<path> | \
+                         drop <name>]; --allow-origin https://<host>[:<port>] after an install lets the extension send \
+                         HTTP requests there";
+/// The option of an install that names an origin, once per origin
+const ALLOW_ORIGIN: &str = "--allow-origin";
 
 /// The registry of the extensions that are installed by their name
 const REGISTRY_URL: &str = "https://extensions.dbdc.studio/";
@@ -85,7 +89,11 @@ pub enum ExtensionSource {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExtensionCommand {
     List,
-    Install(ExtensionSource),
+    Install {
+        source: ExtensionSource,
+        /// The origins that the functions of the extension may send HTTP requests to, none by default
+        allowed_origins: Vec<String>,
+    },
     Drop(String),
 }
 
@@ -135,10 +143,76 @@ pub fn parse_extension_command(args: &[String]) -> Result<ExtensionCommand, Stri
     match args.as_slice() {
         [] => Ok(ExtensionCommand::List),
         ["drop", name] => Ok(ExtensionCommand::Drop((*name).to_owned())),
-        ["install", source] => parse_source(source, None).map(ExtensionCommand::Install),
-        ["install", source, channel] => parse_source(source, Some(channel)).map(ExtensionCommand::Install),
+        ["install", source, args @ ..] => parse_install(source, args),
         _ => Err(USAGE.to_owned()),
     }
+}
+
+/// The arguments of an install after its source: the channel and the options, in any order
+fn parse_install(source: &str, args: &[&str]) -> Result<ExtensionCommand, String> {
+    let mut channel = None;
+    let mut allowed_origins = Vec::new();
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        if *arg == ALLOW_ORIGIN {
+            let origin = parse_origin(args.next().ok_or_else(|| USAGE.to_owned())?)?;
+            // Hyper refuses an origin that is there twice
+            if !allowed_origins.contains(&origin) {
+                allowed_origins.push(origin);
+            }
+        } else if channel.replace(*arg).is_some() {
+            return Err(USAGE.to_owned());
+        }
+    }
+    if source.starts_with("--") {
+        return Err(USAGE.to_owned());
+    }
+    Ok(ExtensionCommand::Install { source: parse_source(source, channel)?, allowed_origins })
+}
+
+/// An origin `http[s]://<host>[:<port>]` in lowercase letters and without the default port. Hyper compares origins as a
+/// whole: it takes `https://*.x.org` and never matches it, so a wildcard is an error here.
+fn parse_origin(text: &str) -> Result<String, String> {
+    let invalid = || format!("invalid origin {text}; expected https://<host>[:<port>] without a path or wildcards");
+    let origin = text.to_ascii_lowercase();
+    let (scheme, authority) = origin.split_once("://").ok_or_else(invalid)?;
+    let default_port = match scheme {
+        "https" => 443,
+        "http" => 80,
+        _ => return Err(invalid()),
+    };
+    let (host, port) = split_authority(authority).ok_or_else(invalid)?;
+    let valid_host = match host.strip_prefix('[') {
+        Some(address) => address.strip_suffix(']').is_some_and(|address| address.parse::<Ipv6Addr>().is_ok()),
+        None => host.split('.').all(|label| {
+            !label.is_empty() && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        }),
+    };
+    if !valid_host || port == Some(0) {
+        return Err(invalid());
+    }
+    Ok(match port.filter(|port| *port != default_port) {
+        Some(port) => format!("{scheme}://{host}:{port}"),
+        None => format!("{scheme}://{host}"),
+    })
+}
+
+/// The host of the authority of a URL, an IPv6 address with its brackets, and the port if it names one
+fn split_authority(authority: &str) -> Option<(&str, Option<u16>)> {
+    let end = if authority.starts_with('[') {
+        authority.find(']')? + 1
+    } else {
+        authority.find(':').unwrap_or(authority.len())
+    };
+    let (host, rest) = authority.split_at_checked(end)?;
+    let port = match rest {
+        "" | ":" => None,
+        _ => {
+            let port = rest.strip_prefix(':').filter(|port| port.bytes().all(|b| b.is_ascii_digit()))?;
+            Some(port.parse().ok()?)
+        }
+    };
+    (!host.is_empty()).then_some((host, port))
 }
 
 /// The channel that follows a name or a directory, `release` without one
@@ -224,17 +298,7 @@ fn check_location(what: &str, url: &str) -> Result<(), String> {
     if url.contains(['?', '#', '\\']) || authority.contains('@') {
         return Err(invalid());
     }
-    let port = if authority.starts_with('[') {
-        authority.find(']').map(|end| end + 1)
-    } else {
-        Some(authority.find(':').unwrap_or(authority.len()))
-    };
-    let (host, port) = port.and_then(|start| authority.split_at_checked(start)).ok_or_else(invalid)?;
-    let valid_port =
-        port.is_empty() || port.strip_prefix(':').is_some_and(|port| port.is_empty() || port.parse::<u16>().is_ok());
-    if host.is_empty() || !valid_port {
-        return Err(invalid());
-    }
+    let (host, _) = split_authority(authority).ok_or_else(invalid)?;
     let loopback = ["localhost", "127.0.0.1", "[::1]"].iter().any(|name| host.eq_ignore_ascii_case(name));
     if !scheme.eq_ignore_ascii_case("https") && !loopback {
         return Err("extension registries require HTTPS or a loopback address".to_owned());

@@ -524,9 +524,9 @@ export class HyperDBConnection implements EmbeddedConnection {
         await this.session.createTableAs(name, query, abort);
     }
 
-    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
+    async installExtension(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
         this.checkOpen();
-        return await this.session.installExtension(artifact, abort, onProgress);
+        return await this.session.installExtension(artifact, allowedOrigins, abort, onProgress);
     }
 
     extensions(): readonly EmbeddedExtension[] {
@@ -702,7 +702,7 @@ class HyperDBSession {
     /// Install an extension with the engine connection. Its functions become temporary functions of the session. A session
     /// that installed one is not pooled again, the functions stay until it closes. The engine connection reports no
     /// progress, so it installs a batch of the functions at a time.
-    async installExtension(artifact: EmbeddedExtensionArtifact, abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
+    async installExtension(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], abort?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension> {
         this.begin();
         try {
             const { name, version, source, sha256, functionNames, file } = artifact;
@@ -713,7 +713,10 @@ class HyperDBSession {
             try {
                 while (functions.length < functionNames.length) {
                     const batch = functionNames.slice(functions.length, functions.length + EXTENSION_BATCH_SIZE);
-                    const created = await this.connection.installExtension({ file, sha256 }, { functions: batch.map(name => ({ name })), signal: abort });
+                    const created = await this.connection.installExtension({ file, sha256 }, {
+                        functions: batch.map(name => ({ name, httpAllowedOrigins: allowedOrigins })),
+                        signal: abort,
+                    });
                     functions.push(...created.map(fn => ({
                         name: fn.name,
                         arguments: fn.arguments,
