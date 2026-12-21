@@ -1,8 +1,8 @@
 """Repository rule for the browsers of Playwright that the browser tests run: Chromium headless shell, Firefox and WebKit."""
 
-_CHROMIUM_VERSION = "158.0.8127.18"
-_FIREFOX_REVISION = "1572"
-_WEBKIT_REVISION = "2388"
+_CHROMIUM_VERSION = "161.0.8219.4"
+_FIREFOX_REVISION = "1589"
+_WEBKIT_REVISION = "2413"
 
 # Mirrors of Firefox and WebKit in the order Playwright's own installer tries them. The first one
 # redirects to playwright.download.prss.microsoft.com, which does not always
@@ -27,22 +27,22 @@ WEBKIT_EXECUTABLE = "webkit/pw_run.sh"
 _CHROMIUM_PLATFORMS = {
     ("darwin", "aarch64"): (
         "mac-arm64/chrome-headless-shell-mac-arm64.zip",
-        "f34261d2aad94fb71b336597acabf20166ee5a2f14926c731f33d04c5da6cd3f",
+        "e83e1a940a6cda44cdc72a07c85da0452997723018761cf560de28cb7d3535c7",
         "chrome-headless-shell-mac-arm64/chrome-headless-shell",
     ),
     ("darwin", "x86_64"): (
         "mac-x64/chrome-headless-shell-mac-x64.zip",
-        "81d6496c4e9b7c6a9f8d9cb18beef47d7da8eb235d1d5089f7385d19c1e378be",
+        "92462e2436870bcefffb92ddcfc02d3f6132cd121761d48aa97819ba984b321a",
         "chrome-headless-shell-mac-x64/chrome-headless-shell",
     ),
     ("linux", "aarch64"): (
         "linux-arm64/chrome-headless-shell-linux-arm64.zip",
-        "b136462898353d94c7fab50f9cdaa6d8f0d4c190153916936aa0a03353a26bf2",
+        "92677b97e77ff53aea4b4711b03521179adb880d199b90ba0b838e17273ec5e9",
         "chrome-headless-shell-linux-arm64/chrome-headless-shell",
     ),
     ("linux", "x86_64"): (
         "linux64/chrome-headless-shell-linux64.zip",
-        "18352d22cb0cdf520cbff2ad8c41391f0e02a72886cb53b0fde4bdfc4bd075d6",
+        "5a72bbd73f9031eaca95a604d8e0c2a88286bf35109f2036928ca28c0152a430",
         "chrome-headless-shell-linux64/chrome-headless-shell",
     ),
 }
@@ -51,19 +51,19 @@ _CHROMIUM_PLATFORMS = {
 _FIREFOX_PLATFORMS = {
     ("darwin", "aarch64"): (
         "firefox-mac-arm64.zip",
-        "9691b4a07405d8faf8a44f6378d66db480d36159d9e9c4ed1d6066687697e1f2",
+        "1d48210153238e1bee32531866cb920199d3acadc88abe8e17f3a8bdea9392e1",
     ),
     ("darwin", "x86_64"): (
         "firefox-mac.zip",
-        "f31ac41e6450c5c9040fc7290f3da8a6a5f5672b0075f18b37cbd28fbf95ad36",
+        "07b3298c2a51fdc8a7cb3816345f19005166f577b389df193c2f806468ec036c",
     ),
     ("linux", "aarch64"): (
         "firefox-ubuntu-24.04-arm64.zip",
-        "0c60e94f3095eb5503dda490ab0ae5d338783a94511ed6fb410c2d7fdcbe29f9",
+        "a6cffa1eeff27aaffd44e5c46cb3fca571e5b16686967ddbaaaccfe69c458251",
     ),
     ("linux", "x86_64"): (
         "firefox-ubuntu-24.04.zip",
-        "189ce3e09c61776010ab8a7cbffaa016b8b1914d3c9b50cb5ab6d0c5db4c368f",
+        "9f77ed29d3605342ea3af5d9a39b900ca6d187ab56bd7dd2f0fcbbadc7d06324",
     ),
 }
 
@@ -72,27 +72,27 @@ _FIREFOX_PLATFORMS = {
 _WEBKIT_PLATFORMS = {
     ("darwin15", "aarch64"): (
         "webkit-mac-15-arm64.zip",
-        "50b4238e145b8018e48aacefc15e9b3a43fafd18eee42ed4cb29a2e5c5a2e385",
+        "2f8f07eee3a47d32d04631d8c1ee6eb45897634541bb374aedc33aff67bd770b",
     ),
     ("darwin15", "x86_64"): (
         "webkit-mac-15.zip",
-        "c1220c739a2dbb6450059bfd678d5f5057e807d1d004464ef890ee1e6a9db727",
+        "2fc8ce6c7db5b61c428028486ff1976c68174913d6ab1df33e59fc7a995148b7",
     ),
     ("darwin26", "aarch64"): (
         "webkit-mac-26-arm64.zip",
-        "d3cc730027105a014d0cbf53925bd7eababbdf8dbccbb4a3a1713c5f631dbcaf",
+        "33342756fbc4a5252ba0d0ca3a8d98fd6ede82f4abad7bdef6b3196b3832cecf",
     ),
     ("darwin26", "x86_64"): (
         "webkit-mac-26.zip",
-        "43603b6130fc1341e02b87dde0d635f02b6d2defb90bc4f4e4b4a2d101900872",
+        "ab42a5d279a4c283edee710c8d0211b6315ed24739e98ce62d14fc4387fc50b5",
     ),
     ("linux", "aarch64"): (
         "webkit-ubuntu-26.04-arm64.zip",
-        "bbc73143b364fd40773c633cab3a233afe694f88b377ff2d925c6ae6abcedac8",
+        "88a199d4d020b105b2fea3304d438970bbd15de3109a225cd31be856dcf2dc0d",
     ),
     ("linux", "x86_64"): (
         "webkit-ubuntu-26.04.zip",
-        "cb319df755931b7206411206e297105bf234939c3d7b9772c1156d993b8d0b1f",
+        "bc42f3981a751908be69651e9e650471298db79e4c739222f591ed04fc3fcd08",
     ),
 }
 
