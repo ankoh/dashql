@@ -56,7 +56,7 @@ async function serveRegistry(database: HyperDB): Promise<{ url: string; server: 
     const file = (channel: string, commit: string) => `extensions/tpch/${channel}/${commit}/tpch-wasm32-wasip1.wasm`;
     const build = (channel: string, version: string, commit: string) => `SELECT 'tpch' AS name, ${quoteLiteral(channel)} AS channel,
         'dbdcx/dbdcx-tpch' AS repository, ${quoteLiteral(version)} AS version, ${quoteLiteral(commit)} AS commit,
-        '0.2.0' AS contract, 'TPC-H' AS title, 'The tables of TPC-H' AS description,
+        '0.3.0' AS contract, 'TPC-H' AS title, 'The tables of TPC-H' AS description,
         TIMESTAMPTZ '2026-12-01 00:00:00+00' AS published, ${quoteLiteral(JSON.stringify(TPCH_FUNCTIONS))} AS functions,
         '[]' AS settings, '[]' AS examples, ${quoteLiteral(file(channel, commit))} AS wasm32_wasip1_file,
         ${quoteLiteral(sha256)} AS wasm32_wasip1_sha256, ${wasm.byteLength}::BIGINT AS wasm32_wasip1_size`;
@@ -132,13 +132,13 @@ describe('the extensions of the embedded Hyper', () => {
         const other = await database.connect();
         try {
             const artifact = await resolve(named('tpch'));
-            expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'release', sha256 });
+            expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'release', sha256 });
             expect([...artifact.functionNames].sort()).toEqual(TPCH_FUNCTIONS.map(fn => fn.name));
             const progress: number[] = [];
             const installed = await connection.installExtension(artifact, [], undefined, functions => progress.push(functions));
             expect(progress).toEqual([5, 8]);
             expect(installed.functions.map(fn => fn.name)).toEqual(artifact.functionNames);
-            expect(installed).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'release', sha256 });
+            expect(installed).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'release', sha256 });
             expect(installed.functions[2]).toEqual({
                 name: 'tpch_nation',
                 arguments: '"sf" double precision, "children" integer DEFAULT NULL, "step" integer DEFAULT NULL',
@@ -223,13 +223,13 @@ describe('the extensions of the embedded Hyper', () => {
         const url = `${registry}extensions/tpch/main/${MAIN_COMMIT}/tpch-wasm32-wasip1.wasm`;
         for (const arg of [url, `${url}#sha256=${sha256}`]) {
             const artifact = await resolve(source(arg));
-            expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'url', sha256 });
+            expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'url', sha256 });
             expect(artifact.file.size).toBe(wasm.byteLength);
         }
         await expect(resolve(source(`${url}#sha256=${'0'.repeat(64)}`))).rejects.toThrow(`extension SHA-256 ${sha256} does not match #sha256=`);
         await expect(resolve(source(`${registry}nope.wasm`))).rejects.toThrow(`could not download ${registry}nope.wasm (HTTP 404)`);
 
-        expect(await resolve(source('file:./tpch.wasm'))).toMatchObject({ name: 'tpch', version: '0.0.3', source: 'file', sha256 });
+        expect(await resolve(source('file:./tpch.wasm'))).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'file', sha256 });
         await expect(resolve(source('file:nope.wasm'))).rejects.toThrow('no file at /mnt/external/nope.wasm');
     });
 });

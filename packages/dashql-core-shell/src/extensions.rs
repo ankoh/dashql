@@ -20,7 +20,7 @@ const LIST_FILE: &str = "dbdcx-extensions.parquet";
 /// The index of the builds of an extension in its directory
 const INDEX_FILE: &str = "dbdcx-extension-versions.parquet";
 /// The contract of dbdcx that the embedded Hyper implements
-const CONTRACT: &str = "0.2.0";
+const CONTRACT: &str = "0.3.0";
 /// The folder of the mounted files, relative paths of files start there
 const MOUNT_DIRECTORY: &str = "/mnt/external";
 /// The custom section of a component with its manifest, the first section

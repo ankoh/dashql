@@ -271,7 +271,7 @@ fn reads_the_index_with_hyper() {
         directory("tpch main").index_query("/mnt/external/o'x"),
         r#"SELECT "version", "commit", "wasm32_wasip1_file" AS "file", "wasm32_wasip1_sha256" AS "sha256", "wasm32_wasip1_size"::double precision AS "size"
 FROM external('/mnt/external/o''x', format => 'parquet')
-WHERE "name" = 'tpch' AND "channel" = 'main' AND "contract" = '0.2.0' AND "wasm32_wasip1_file" IS NOT NULL
+WHERE "name" = 'tpch' AND "channel" = 'main' AND "contract" = '0.3.0' AND "wasm32_wasip1_file" IS NOT NULL
 ORDER BY "published" DESC"#
     );
     assert_eq!(
@@ -299,7 +299,7 @@ fn selects_the_highest_release() {
             size: Some(3),
         })
     );
-    let none = "no compatible wasm32-wasip1 build of tpch on release for dbdcx 0.2.0";
+    let none = "no compatible wasm32-wasip1 build of tpch on release for dbdcx 0.3.0";
     assert_eq!(releases.select_build(&[]), Err(none.to_owned()));
     assert_eq!(releases.select_build(&[row("0.11.0-rc1")]), Err(none.to_owned()));
 }
