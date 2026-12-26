@@ -69,24 +69,7 @@ excel  release  0.1.0  read_xlsx`);
                 listUrl: 'https://extensions.dbdc.studio/dbdcx-extensions.parquet',
             },
         }, signal);
-        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), [], signal, expect.any(Function));
-    });
-
-    it('reports how many functions are installed', async () => {
-        const deps = dependencies();
-        deps.install = async (_artifact, _allowedOrigins, _signal, onProgress) => {
-            onProgress?.(1);
-            onProgress?.(2);
-            return TPCH;
-        };
-        const messages: string[] = [];
-        await createExtensionCommand(deps)[2](['install', 'tpch'], { onProgress: message => messages.push(message) });
-        expect(messages).toEqual([
-            'Installing tpch',
-            'Installing tpch [0/2 functions]',
-            'Installing tpch [1/2 functions]',
-            'Installing tpch [2/2 functions]',
-        ]);
+        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), [], signal);
     });
 
     it('installs the builds of main and those of a directory', async () => {
@@ -113,7 +96,7 @@ excel  release  0.1.0  read_xlsx`);
         await expect(run(['install', 'tpch', '--allow-origin', 'https://a.example.org', '--allow-origin', 'https://b.example.org:8443'], {})).resolves
             .toContain('Installed tpch 0.0.1 (release)\nAllowed origins: https://a.example.org, https://b.example.org:8443\n  tpch_nation');
         expect(deps.install).toHaveBeenCalledExactlyOnceWith(
-            artifact('release'), ['https://a.example.org', 'https://b.example.org:8443'], undefined, expect.any(Function));
+            artifact('release'), ['https://a.example.org', 'https://b.example.org:8443'], undefined);
     });
 
     it('does not replace an installed extension', async () => {

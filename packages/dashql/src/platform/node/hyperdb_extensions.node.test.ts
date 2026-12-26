@@ -134,9 +134,7 @@ describe('the extensions of the embedded Hyper', () => {
             const artifact = await resolve(named('tpch'));
             expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'release', sha256 });
             expect([...artifact.functionNames].sort()).toEqual(TPCH_FUNCTIONS.map(fn => fn.name));
-            const progress: number[] = [];
-            const installed = await connection.installExtension(artifact, [], undefined, functions => progress.push(functions));
-            expect(progress).toEqual([5, 8]);
+            const installed = await connection.installExtension(artifact, []);
             expect(installed.functions.map(fn => fn.name)).toEqual(artifact.functionNames);
             expect(installed).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'release', sha256 });
             expect(installed.functions[2]).toEqual({
@@ -178,7 +176,7 @@ describe('the extensions of the embedded Hyper', () => {
             await expect(connection.installExtension(artifact, [])).rejects.toThrow(transaction);
             await connection.query('ROLLBACK');
 
-            // The functions that it created before one that exists already go again, those of an earlier batch too
+            // The functions that it created before one that exists already go again
             const { functions } = await connection.installExtension(artifact, []);
             for (const fn of functions.slice(0, -1)) await connection.query(`DROP FUNCTION ${fn.signature}`);
             await expect(connection.installExtension({ ...artifact, name: 'other' }, [])).rejects.toThrow('already exists');

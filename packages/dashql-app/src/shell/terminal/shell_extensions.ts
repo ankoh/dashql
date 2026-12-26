@@ -9,9 +9,8 @@ export interface ExtensionCommandDependencies {
     installed(): readonly EmbeddedExtension[];
     /// Find the component that the source of an install names
     resolve(source: ExtensionSource, signal?: AbortSignal): Promise<EmbeddedExtensionArtifact>;
-    /// Create the functions of a component, which may send HTTP requests to the allowed origins. `onProgress` gets the
-    /// count of those that are there so far.
-    install(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], signal?: AbortSignal, onProgress?: (functions: number) => void): Promise<EmbeddedExtension>;
+    /// Create the functions of a component, which may send HTTP requests to the allowed origins.
+    install(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], signal?: AbortSignal): Promise<EmbeddedExtension>;
     drop(name: string, signal?: AbortSignal): Promise<void>;
 }
 
@@ -68,10 +67,7 @@ export function createExtensionCommand(dependencies: ExtensionCommandDependencie
                     context.onProgress?.(`Installing ${args[1]}`);
                     const artifact = await dependencies.resolve(source, context.signal);
                     checkNotInstalled(artifact.name);
-                    const onProgress = (functions: number) =>
-                        context.onProgress?.(`Installing ${args[1]} [${functions}/${artifact.functionNames.length} functions]`);
-                    onProgress(0);
-                    return installed(await dependencies.install(artifact, allowedOrigins, context.signal, onProgress), allowedOrigins);
+                    return installed(await dependencies.install(artifact, allowedOrigins, context.signal), allowedOrigins);
                 }
                 case 'drop':
                     await dependencies.drop(command.name, context.signal);
