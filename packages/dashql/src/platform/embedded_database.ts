@@ -1,5 +1,7 @@
 import type * as arrow from 'apache-arrow';
 
+import type { ExtensionFunction } from '../core/index.js';
+
 export interface EmbeddedTableInsertOptions {
     schema?: string;
     name: string;
@@ -52,8 +54,8 @@ interface EmbeddedExtensionInfo {
 
 /// An extension to install
 export interface EmbeddedExtensionArtifact extends EmbeddedExtensionInfo {
-    /// The names of the functions in the manifest of the component
-    readonly functionNames: readonly string[];
+    /// The functions as the manifest of the component declares them
+    readonly functions: readonly ExtensionFunction[];
     /// The Wasm component
     readonly file: Blob;
 }
@@ -61,6 +63,8 @@ export interface EmbeddedExtensionArtifact extends EmbeddedExtensionInfo {
 /// An extension that a session installed
 export interface EmbeddedExtension extends EmbeddedExtensionInfo {
     readonly functions: readonly EmbeddedExtensionFunction[];
+    /// The functions as the manifest of the component declares them, with their descriptions
+    readonly declarations: readonly ExtensionFunction[];
 }
 
 /// A function of an installed extension

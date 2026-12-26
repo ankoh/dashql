@@ -701,12 +701,12 @@ class HyperDBSession {
     async installExtension(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], abort?: AbortSignal): Promise<EmbeddedExtension> {
         this.begin();
         try {
-            const { name, version, source, sha256, functionNames, file } = artifact;
+            const { name, version, source, sha256, functions: declarations, file } = artifact;
             if (this.installedExtensions.has(name)) throw new Error(`${name} is already installed`);
             await this.checkNoTransaction();
             this.reusable = false;
             const created = await this.connection.installExtension({ file, sha256 }, {
-                functions: functionNames.map(name => ({ name, httpAllowedOrigins: allowedOrigins })),
+                functions: declarations.map(({ name }) => ({ name, httpAllowedOrigins: allowedOrigins })),
                 signal: abort,
             });
             const functions = created.map((fn): EmbeddedExtensionFunction => ({
@@ -716,7 +716,7 @@ class HyperDBSession {
                 // The engine declared the parameters with the defaults of the optional ones, DROP FUNCTION names none
                 signature: `${quoteIdentifier(fn.name)}(${fn.arguments.replaceAll(' DEFAULT NULL', '')})`,
             }));
-            const extension: EmbeddedExtension = { name, version, source, sha256, functions };
+            const extension: EmbeddedExtension = { name, version, source, sha256, functions, declarations };
             this.installedExtensions.set(name, extension);
             return extension;
         } finally {

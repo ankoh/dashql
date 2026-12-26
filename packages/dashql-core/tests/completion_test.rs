@@ -3,7 +3,8 @@
 // Bison names some symbol kinds in mixed case (S_Op)
 #![allow(non_upper_case_globals)]
 
-use dashql_buffers::analyzer::NameTag;
+use dashql_buffers::analyzer::{FunctionDeclarationT, FunctionParamT, NameTag, QualifiedFunctionNameT};
+use dashql_buffers::catalog::CatalogDescriptorT;
 use dashql_buffers::completion::CandidateTag;
 use dashql_core::catalog::Catalog;
 use dashql_core::catalog::CatalogLayer;
@@ -586,6 +587,50 @@ fn a_table_shows_its_columns_as_written_with_their_types() {
                 ("plain", Some("timestamp with time zone")),
             ]
         );
+    });
+}
+
+#[test]
+fn a_described_function_shows_its_parameters() {
+    let mut catalog = Catalog::new();
+    let mut declaration = FunctionDeclarationT::default();
+    let mut name = QualifiedFunctionNameT::default();
+    name.function_name = Some("read_xlsx".to_string());
+    declaration.function_name = Some(Box::new(name));
+    declaration.return_type = Some("table".to_string());
+    declaration.description = Some("Reads a sheet.".to_string());
+    let param = |name: &str, param_type: &str, is_optional, description: Option<&str>| {
+        let mut param = FunctionParamT::default();
+        param.param_name = Some(name.to_string());
+        param.param_type = Some(param_type.to_string());
+        param.is_optional = is_optional;
+        param.description = description.map(str::to_string);
+        param
+    };
+    declaration.params = Some(vec![
+        param("source", "external source", false, None),
+        param("sheet", "varchar", true, Some("The name of the sheet.")),
+    ]);
+    let mut descriptor = CatalogDescriptorT::default();
+    descriptor.function_declarations = Some(vec![declaration]);
+    let mut builder = flatbuffers::FlatBufferBuilder::new();
+    let root = descriptor.pack(&mut builder);
+    builder.finish(root, None);
+    let entry = catalog.allocate_entry_id();
+    catalog.replace_descriptor(entry, CatalogLayer::CONNECTION, builder.finished_data()).unwrap();
+
+    let text = "select * from read_xl";
+    complete_at(&catalog, text, text.len(), DEFAULT_LIMIT, |completion| {
+        let candidate = completion.top_candidates.iter().find(|c| &*c.completion_text == "read_xlsx").unwrap();
+        let info = &completion.candidate_objects[candidate.catalog_objects[0]].info;
+        assert_eq!(info.detail.as_deref(), Some("(source external source, [sheet varchar]) → table"));
+        assert_eq!(info.description.as_deref(), Some("Reads a sheet."));
+        assert_eq!(
+            field_details(&info.parameters),
+            vec![("source", Some("external source")), ("sheet", Some("varchar · optional"))]
+        );
+        assert_eq!(info.parameters[0].description, None);
+        assert_eq!(info.parameters[1].description.as_deref(), Some("The name of the sheet."));
     });
 }
 

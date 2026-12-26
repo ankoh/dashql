@@ -6,6 +6,9 @@
 use std::cmp::Ordering;
 use std::net::Ipv6Addr;
 
+use arrow_ipc::reader::StreamReader;
+use arrow_schema::{DataType, Field};
+
 /// The usage of the command, the answer to everything that doesn't match it
 pub const USAGE: &str = "usage: \\extension [install <name> [release|main] | install <url> | install file:<path> | \
                          drop <name>]; --allow-origin https://<host>[:<port>] after an install limits the \
@@ -27,6 +30,8 @@ const CONTRACT: &str = "0.3.0";
 const MOUNT_DIRECTORY: &str = "/mnt/external";
 /// The custom section of a component with its manifest, the first section
 const MANIFEST_SECTION: &[u8] = b"dbdcx-manifest";
+/// The type of a parameter or a result that the shell doesn't know
+const UNKNOWN_TYPE: &str = "any";
 /// The header of a Wasm component: the magic bytes, the version and the layer
 const COMPONENT_HEADER: &[u8] = b"\0asm\x0d\0\x01\0";
 
@@ -114,8 +119,32 @@ pub struct ExtensionIndexRow {
 pub struct ExtensionIdentity {
     pub name: String,
     pub version: String,
-    /// The names of its functions, at least one
-    pub function_names: Vec<String>,
+    /// Its functions, at least one
+    pub functions: Vec<ExtensionFunction>,
+}
+
+/// A function as the manifest of an extension declares it
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExtensionFunction {
+    pub name: String,
+    /// What the function does, empty without a description
+    pub description: String,
+    /// The parameters in SQL order
+    pub parameters: Vec<ExtensionParameter>,
+    /// The SQL type of the result, `table` for a table function
+    pub returns: String,
+}
+
+/// A parameter of a function of an extension
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExtensionParameter {
+    pub name: String,
+    /// The SQL type, or what a parameter takes that is no value, e.g. `external source`
+    pub data_type: String,
+    /// May a call leave it out?
+    pub optional: bool,
+    /// What the parameter means, empty without a description
+    pub description: String,
 }
 
 /// Is a text the name of an extension: `^[a-z](?:[a-z0-9_-]{0,61}[a-z0-9_])?$`?
@@ -447,11 +476,83 @@ pub fn identify_extension(
     let version = manifest.and_then(|manifest| manifest.text(3)).filter(|version| !version.is_empty());
     let version = version.ok_or_else(|| "missing version in dbdcx manifest".to_owned())?;
     let functions = manifest.and_then(|manifest| manifest.tables(6));
-    let function_names: Option<Vec<String>> =
-        functions.and_then(|functions| functions.map(|function| Some(function?.text(0)?.to_owned())).collect());
-    let function_names = function_names.filter(|names| !names.is_empty());
-    let function_names = function_names.ok_or_else(|| "missing functions in dbdcx manifest".to_owned())?;
-    Ok(ExtensionIdentity { name: name.to_owned(), version: version.to_owned(), function_names })
+    let functions: Option<Vec<ExtensionFunction>> =
+        functions.and_then(|functions| functions.map(|function| read_function(function?)).collect());
+    let functions = functions.filter(|functions| !functions.is_empty());
+    let functions = functions.ok_or_else(|| "missing functions in dbdcx manifest".to_owned())?;
+    Ok(ExtensionIdentity { name: name.to_owned(), version: version.to_owned(), functions })
+}
+
+/// The `FunctionDeclaration` of a manifest, none without a name. The rest only describes the function for the user, so
+/// what can't be read is left out.
+fn read_function(function: ManifestTable) -> Option<ExtensionFunction> {
+    let text = |table: ManifestTable, field| table.text(field).unwrap_or_default().to_owned();
+    let parameters = function.tables(3).into_iter().flatten().flatten();
+    Some(ExtensionFunction {
+        name: function.text(0)?.to_owned(),
+        description: text(function, 2),
+        parameters: parameters
+            .map(|parameter| ExtensionParameter {
+                name: text(parameter, 0),
+                data_type: match parameter.byte(1) {
+                    0 => sql_type_of_stream(parameter.bytes(2)),
+                    1 => "table".to_owned(),
+                    2 => "schema".to_owned(),
+                    3 => "table reference".to_owned(),
+                    4 => "external source".to_owned(),
+                    _ => UNKNOWN_TYPE.to_owned(),
+                },
+                optional: parameter.byte(3) != 0,
+                description: text(parameter, 4),
+            })
+            .collect(),
+        returns: match function.byte(1) {
+            1 => "table".to_owned(),
+            _ => sql_type_of_stream(function.bytes(4)),
+        },
+    })
+}
+
+/// The SQL type of a parameter or a result, the one field of a schema-only Arrow IPC stream
+fn sql_type_of_stream(stream: Option<&[u8]>) -> String {
+    let schema = stream.and_then(|stream| StreamReader::try_new(stream, None).ok()).map(|reader| reader.schema());
+    schema
+        .as_deref()
+        .and_then(|schema| schema.fields().first())
+        .map_or(UNKNOWN_TYPE.to_owned(), |field| sql_type(field))
+}
+
+/// The SQL type of a field of the contract of dbdcx (functions contract, Types And Values)
+fn sql_type(field: &Field) -> String {
+    let metadata = |key: &str| field.metadata().get(key).map(String::as_str);
+    let length = metadata("dbdcx:max_string_length").map(|length| format!("({length})")).unwrap_or_default();
+    let name = match (field.data_type(), metadata("dbdcx:type")) {
+        (DataType::Utf8, Some("JSON")) => "json",
+        (DataType::Utf8, Some("Char1")) => "\"char\"",
+        (DataType::Utf8, Some("Char")) => return format!("char{length}"),
+        (DataType::Utf8, _) => return format!("varchar{length}"),
+        (DataType::Binary, Some("Geography")) => "geography",
+        (DataType::Binary, _) => "bytea",
+        (DataType::Decimal128(precision, scale), Some("BigNumeric")) => {
+            return format!("bignumeric({precision}, {scale})")
+        }
+        (DataType::Decimal128(precision, scale), _) => return format!("numeric({precision}, {scale})"),
+        (DataType::Boolean, _) => "boolean",
+        (DataType::Int16, _) => "smallint",
+        (DataType::Int32, _) => "integer",
+        (DataType::Int64, _) => "bigint",
+        (DataType::UInt32, _) => "oid",
+        (DataType::Float32, _) => "real",
+        (DataType::Float64, _) => "double precision",
+        (DataType::Date64, _) => "date",
+        (DataType::Time64(_), _) => "time",
+        (DataType::Timestamp(_, None), _) => "timestamp",
+        (DataType::Timestamp(_, Some(_)), _) => "timestamptz",
+        (DataType::Interval(_), _) => "interval",
+        (DataType::List(element), _) => return format!("{}[]", sql_type(element)),
+        _ => UNKNOWN_TYPE,
+    };
+    name.to_owned()
 }
 
 /// An unsigned LEB128 number of 32 bits and the bytes after it
@@ -500,8 +601,8 @@ impl<'a> ManifestTable<'a> {
         Some(Self { buffer, position: read_u32(buffer, 0)? })
     }
 
-    /// The position of the text or the vector that a field refers to
-    fn target(self, field: usize) -> Option<usize> {
+    /// The position of a field, none if the table doesn't have it
+    fn field(self, field: usize) -> Option<usize> {
         let Self { buffer, position } = self;
         // The offset of the vtable is signed, it may precede or follow the table
         let vtable = read_u32(buffer, position)? as u32 as i32;
@@ -511,15 +612,29 @@ impl<'a> ManifestTable<'a> {
             return None;
         }
         let offset = read_u16(buffer, vtable.checked_add(entry)?).filter(|offset| *offset != 0)?;
-        let field = position.checked_add(offset)?;
-        field.checked_add(read_u32(buffer, field)?)
+        position.checked_add(offset)
+    }
+
+    /// The position of the text or the vector that a field refers to
+    fn target(self, field: usize) -> Option<usize> {
+        let field = self.field(field)?;
+        field.checked_add(read_u32(self.buffer, field)?)
+    }
+
+    /// A field of one byte, an enum or a bool: 0 is the default, which a table doesn't write
+    fn byte(self, field: usize) -> u8 {
+        self.field(field).and_then(|field| self.buffer.get(field)).copied().unwrap_or(0)
+    }
+
+    fn bytes(self, field: usize) -> Option<&'a [u8]> {
+        let vector = self.target(field)?;
+        let start = vector.checked_add(4)?;
+        let end = start.checked_add(read_u32(self.buffer, vector)?)?;
+        self.buffer.get(start..end)
     }
 
     fn text(self, field: usize) -> Option<&'a str> {
-        let text = self.target(field)?;
-        let start = text.checked_add(4)?;
-        let end = start.checked_add(read_u32(self.buffer, text)?)?;
-        std::str::from_utf8(self.buffer.get(start..end)?).ok()
+        std::str::from_utf8(self.bytes(field)?).ok()
     }
 
     /// The tables of a vector, none for an entry outside of the buffer

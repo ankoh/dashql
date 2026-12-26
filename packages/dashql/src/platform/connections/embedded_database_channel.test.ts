@@ -46,7 +46,7 @@ function createExclusiveConnection() {
         close: vi.fn().mockResolvedValue(undefined),
         installExtension: vi.fn(async (artifact: EmbeddedExtensionArtifact) => {
             if (active) throw new Error('connection has an active operation');
-            return { ...artifact, functions: [] };
+            return { ...artifact, functions: [], declarations: artifact.functions };
         }),
         extensions: vi.fn(() => []),
         dropExtension: vi.fn(async () => {
@@ -96,7 +96,7 @@ describe('EmbeddedDatabaseChannel', () => {
         const channel = new EmbeddedDatabaseChannel(connection);
 
         const query = channel.executeQuery('select 1');
-        const artifact: EmbeddedExtensionArtifact = { name: 'tpch', version: '0.0.1', source: 'main', sha256: 'c', functionNames: ['tpch_nation'], file: new Blob() };
+        const artifact: EmbeddedExtensionArtifact = { name: 'tpch', version: '0.0.1', source: 'main', sha256: 'c', functions: [{ name: 'tpch_nation', description: '', parameters: [], returns: 'table' }], file: new Blob() };
         const install = channel.installExtension(artifact, ['https://x.org']);
         const drop = channel.dropExtension('tpch');
         await vi.waitFor(() => expect(running).toHaveLength(1));

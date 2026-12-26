@@ -35,7 +35,8 @@ use dashql_core::script::Script;
 
 pub use catalog_updates::{
     merge_relation_names, read_relation_name, CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus,
-    CatalogUpdateVariant, CatalogUpdates, RelationName, MAX_TOUCHED_ATTEMPTS,
+    CatalogUpdateVariant, CatalogUpdates, FunctionDescription, ParameterDescription, RelationName,
+    MAX_TOUCHED_ATTEMPTS,
 };
 pub use details::{
     CatalogNameDefaults, ChannelId, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError,
@@ -166,8 +167,9 @@ pub enum ConnectionAction {
 
     /// Executed statements touched relations, the catalog loader asks the connection about them
     RelationsTouched(Vec<QualifiedTableNameT>),
-    /// The functions of the connection changed, e.g. an extension installed some, the catalog loader reads them
-    FunctionsTouched,
+    /// The functions of the connection changed, e.g. an extension installed some, the catalog loader reads them. The
+    /// host describes all functions that it created and that are still there.
+    FunctionsTouched(Vec<FunctionDescription>),
     /// A catalog update started
     UpdateCatalog(CatalogUpdateTask),
     /// A catalog update started a query
@@ -517,8 +519,8 @@ impl ConnectionState {
                     .collect();
                 outcome.changed = self.catalog_updates.touch(&relations);
             }
-            ConnectionAction::FunctionsTouched => {
-                outcome.changed = self.catalog_updates.touch_functions();
+            ConnectionAction::FunctionsTouched(described) => {
+                outcome.changed = self.catalog_updates.touch_functions(described);
             }
             ConnectionAction::UpdateCatalog(task) => {
                 self.catalog_updates.start(task);

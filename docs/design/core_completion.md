@@ -304,12 +304,13 @@ has the cases.
 
 - `detail` is one line: a signature, a type or a table.
 - `columns` is a table of the columns of a table, with a name and a type for each entry.
+- `description` says what a function does, and `parameters` is a table of its parameters, with a name, a type and a description for each entry. Only functions that the host described have them, e.g. those of an extension ([catalog_updates.md](catalog_updates.md#after-functions-changed)).
 
 The core formats all of it, so that snapshots cover the text and the app has no rules of its own. Only the catalog objects of the top candidates get an info, and scoring doesn't read it. Each object has its own info, so that it follows the object that the arrows select.
 
 | Candidate | `detail` |
 |---|---|
-| Function | `(a INT, b TEXT) → INT`, with `· aggregate` for an aggregate |
+| Function | `(a INT, b TEXT) → INT`, with `· aggregate` for an aggregate. An optional parameter is in brackets, `(sf double precision, [step integer]) → table` |
 | Function declared as `name()` returning `any` | None, or `aggregate` |
 | Table | `12 columns`, or `view · 12 columns` |
 | Column | Its type and table, such as `bigint · orders` |

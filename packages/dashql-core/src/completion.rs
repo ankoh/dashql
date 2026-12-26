@@ -250,6 +250,8 @@ pub struct CandidateField {
     pub name: String,
     /// The type
     pub detail: Option<String>,
+    /// What it means
+    pub description: Option<String>,
 }
 
 /// What the pane of a list shows about a candidate or a catalog object
@@ -259,6 +261,10 @@ pub struct CandidateInfo {
     pub detail: Option<String>,
     /// The columns of a table
     pub columns: Vec<CandidateField>,
+    /// What a function does
+    pub description: Option<String>,
+    /// The parameters of a function, only if the function or one of them has a description
+    pub parameters: Vec<CandidateField>,
 }
 
 /// What a list shows about a function. Everything known about a function goes through here.
@@ -268,8 +274,12 @@ fn describe_function(function: &FunctionDeclaration) -> CandidateInfo {
     let signature = if function.params.is_empty() && returns_any {
         None
     } else {
-        let params: Vec<String> =
-            function.params.iter().map(|p| format!("{} {}", p.param_name.text, p.param_type)).collect();
+        // The brackets of an optional parameter are those of a usage, `(sf double, [step integer])`
+        let param = |p: &FunctionParam| match p.is_optional {
+            true => format!("[{} {}]", p.param_name.text, p.param_type),
+            false => format!("{} {}", p.param_name.text, p.param_type),
+        };
+        let params: Vec<String> = function.params.iter().map(param).collect();
         let params = params.join(", ");
         Some(if returns_any { format!("({params})") } else { format!("({params}) → {}", function.return_type) })
     };
@@ -278,7 +288,21 @@ fn describe_function(function: &FunctionDeclaration) -> CandidateInfo {
         (None, true) => Some("aggregate".to_string()),
         (signature, false) => signature,
     };
-    CandidateInfo { detail, ..Default::default() }
+    let text = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    let description = text(&function.description);
+    // Without descriptions the signature says everything about the parameters
+    let described = description.is_some() || function.params.iter().any(|param| !param.description.is_empty());
+    let parameters = function
+        .params
+        .iter()
+        .filter(|_| described)
+        .map(|param| CandidateField {
+            name: param.param_name.text.to_string(),
+            detail: Some(format!("{}{}", param.param_type, if param.is_optional { " · optional" } else { "" })),
+            description: text(&param.description),
+        })
+        .collect();
+    CandidateInfo { detail, description, parameters, ..Default::default() }
 }
 
 /// The columns that a list shows of a table. Top candidates pay for it on every keystroke, and a table can be wide.
@@ -304,9 +328,10 @@ fn describe_table(table: &TableDeclaration) -> CandidateInfo {
         .map(|column| CandidateField {
             name: column.column_name.text.to_string(),
             detail: column.column_type.as_deref().map(str::to_string),
+            description: None,
         })
         .collect();
-    CandidateInfo { detail, columns }
+    CandidateInfo { detail, columns, ..Default::default() }
 }
 
 /// What a list shows about a column: its type and its table

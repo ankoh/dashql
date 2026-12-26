@@ -131,6 +131,30 @@ impl CatalogUpdateTask {
     }
 }
 
+/// What the host knows of a function that it created on a connection, e.g. from the manifest of an extension: `pg_proc`
+/// of the embedded Hyper only has the name of a temporary function
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FunctionDescription {
+    pub name: String,
+    /// What the function does, empty without a description
+    pub description: String,
+    pub parameters: Vec<ParameterDescription>,
+    /// The type of the result as the user reads it, `table` for a table function
+    pub returns: String,
+}
+
+/// A parameter of a described function
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ParameterDescription {
+    pub name: String,
+    /// The type as the user reads it
+    pub data_type: String,
+    /// May a call leave it out?
+    pub optional: bool,
+    /// What the parameter means, empty without a description
+    pub description: String,
+}
+
 /// The catalog updates of a connection
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CatalogUpdates {
@@ -149,6 +173,9 @@ pub struct CatalogUpdates {
     /// Did the functions change since an update read them, e.g. an extension installed some? Pending like the
     /// relations of executed statements.
     pub functions_touched: bool,
+    /// The functions that the host described when it last changed them, an update of the functions adds what they say to
+    /// those that the connection has
+    pub described_functions: Vec<FunctionDescription>,
     /// The updates in a row that failed to answer them
     pub touched_failures: u32,
 }
@@ -182,9 +209,10 @@ impl CatalogUpdates {
         changed
     }
 
-    /// Record that the functions changed, false if they were pending already
-    pub(crate) fn touch_functions(&mut self) -> bool {
-        let changed = !self.functions_touched || self.touched_failures != 0;
+    /// Record that the functions changed and all that the host describes now, false if nothing changed
+    pub(crate) fn touch_functions(&mut self, described: Vec<FunctionDescription>) -> bool {
+        let changed = !self.functions_touched || self.touched_failures != 0 || self.described_functions != described;
+        self.described_functions = described;
         self.functions_touched = true;
         self.touched_failures = 0;
         changed

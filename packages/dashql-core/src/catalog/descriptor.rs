@@ -314,6 +314,8 @@ impl DescriptorEntry {
                             ast_node_id: None,
                             param_name,
                             param_type: Arc::from(param.param_type().unwrap_or("")),
+                            description: Arc::from(param.description().unwrap_or("")),
+                            is_optional: param.is_optional(),
                         });
                     }
                 }
@@ -331,6 +333,7 @@ impl DescriptorEntry {
                     },
                     params,
                     return_type: Arc::from(source.return_type().unwrap_or("")),
+                    description: Arc::from(source.description().unwrap_or("")),
                     location: source.location().map(|l| TextSpan::new(l.offset(), l.length())),
                 };
                 out.name_objects.push((

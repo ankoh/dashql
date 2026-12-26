@@ -7,6 +7,7 @@ use tsify::Tsify;
 
 use super::computation::{ComputationOrderBy, ComputationSearchKind};
 use super::workbooks::view::WorkbookDataFile;
+use crate::extensions::ExtensionFunction;
 use crate::runtime::connections::view::{ConnectionTableName, ConnectorType, JsonParams};
 use crate::views::JsonValue;
 
@@ -227,6 +228,7 @@ pub enum ConnectionAction {
     /// Statements that the host ran on the connection itself touched relations, e.g. those of the shell. The names have
     /// nulls for the parts that a statement left out.
     RelationsTouched { names: Vec<ConnectionTableName> },
-    /// The host changed the functions of the connection itself, e.g. the shell installed an extension
-    FunctionsTouched,
+    /// The host changed the functions of the connection itself, e.g. the shell installed an extension. It describes all
+    /// functions that it created and that are still there, e.g. those of the manifests of the installed extensions.
+    FunctionsTouched { functions: Vec<ExtensionFunction> },
 }

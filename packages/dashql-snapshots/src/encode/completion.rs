@@ -31,17 +31,23 @@ fn insert_info(out: &mut Map, info: &CandidateInfo) {
     if let Some(detail) = &info.detail {
         out.quoted("detail", detail);
     }
-    if info.columns.is_empty() {
-        return;
+    if let Some(description) = &info.description {
+        out.quoted("description", description);
     }
-    let columns = info
-        .columns
-        .iter()
-        .map(|field| {
-            Node::dquo(field.detail.as_ref().map_or(field.name.clone(), |detail| format!("{} {detail}", field.name)))
-        })
-        .collect();
-    out.insert("columns", Node::flow_seq(columns));
+    for (key, fields) in [("columns", &info.columns), ("parameters", &info.parameters)] {
+        if fields.is_empty() {
+            continue;
+        }
+        let fields = fields
+            .iter()
+            .map(|field| {
+                let detail = field.detail.iter().map(|detail| format!(" {detail}"));
+                let description = field.description.iter().map(|description| format!(": {description}"));
+                Node::dquo(detail.chain(description).fold(field.name.clone(), |text, part| text + &part))
+            })
+            .collect();
+        out.insert(key, Node::flow_seq(fields));
+    }
 }
 
 /// Encode a completion, without the limit and text keys

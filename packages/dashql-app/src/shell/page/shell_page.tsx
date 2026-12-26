@@ -230,7 +230,10 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                 try {
                     return await change();
                 } finally {
-                    runtime.dispatch({ connection: nextSession.connectionId }, { kind: 'functionsTouched' });
+                    // pg_proc has only the names of the functions, their manifests describe them
+                    const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.connection(nextSession.connectionId));
+                    const functions = channel?.extensions().flatMap(extension => extension.declarations) ?? [];
+                    runtime.dispatch({ connection: nextSession.connectionId }, { kind: 'functionsTouched', value: { functions } });
                     await runtime.settleCatalog(nextSession.connectionId);
                 }
             };

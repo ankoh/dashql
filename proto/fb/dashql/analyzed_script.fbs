@@ -172,6 +172,10 @@ table FunctionParam {
     param_name: string;
     // The parameter type name
     param_type: string;
+    // What the parameter means, only functions that the host described have it
+    description: string;
+    // May a call leave the parameter out?
+    is_optional: bool = false;
 }
 
 table FunctionDeclaration {
@@ -189,6 +193,8 @@ table FunctionDeclaration {
     return_type: string;
     // The UTF-8 byte span of the function name in the declaring script
     location: dashql.buffers.parser.TextSpan;
+    // What the function does, only functions that the host described have it
+    description: string;
 }
 
 /// What a parameter stands for

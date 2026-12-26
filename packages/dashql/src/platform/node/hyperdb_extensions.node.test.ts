@@ -133,9 +133,19 @@ describe('the extensions of the embedded Hyper', () => {
         try {
             const artifact = await resolve(named('tpch'));
             expect(artifact).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'release', sha256 });
-            expect([...artifact.functionNames].sort()).toEqual(TPCH_FUNCTIONS.map(fn => fn.name));
+            expect(artifact.functions.map(fn => fn.name).sort()).toEqual(TPCH_FUNCTIONS.map(fn => fn.name));
             const installed = await connection.installExtension(artifact, []);
-            expect(installed.functions.map(fn => fn.name)).toEqual(artifact.functionNames);
+            expect(artifact.functions.find(fn => fn.name === 'tpch_nation')).toMatchObject({
+                description: expect.stringContaining('nation'),
+                parameters: [
+                    { name: 'sf', dataType: 'double precision', optional: false },
+                    { name: 'children', dataType: 'integer', optional: true },
+                    { name: 'step', dataType: 'integer', optional: true },
+                ],
+                returns: 'table',
+            });
+            expect(installed.functions.map(fn => fn.name)).toEqual(artifact.functions.map(fn => fn.name));
+            expect(installed.declarations).toEqual(artifact.functions);
             expect(installed).toMatchObject({ name: 'tpch', version: '0.0.5', source: 'release', sha256 });
             expect(installed.functions[2]).toEqual({
                 name: 'tpch_nation',

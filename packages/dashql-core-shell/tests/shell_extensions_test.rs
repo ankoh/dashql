@@ -2,7 +2,7 @@
 
 use dashql_core_shell::extensions::{
     identify_extension, parse_extension_command, ExtensionArtifact, ExtensionChannel, ExtensionCommand,
-    ExtensionDirectory, ExtensionIdentity, ExtensionIndexRow, ExtensionSource, USAGE,
+    ExtensionDirectory, ExtensionFunction, ExtensionIdentity, ExtensionIndexRow, ExtensionSource, USAGE,
 };
 
 const DIGEST: &str = "18367b5fed831a66f6453bcf6613b712d147c32925fe0f162609259744103942";
@@ -408,7 +408,13 @@ fn identifies_a_component_by_its_manifest() {
         Ok(ExtensionIdentity {
             name: "tpch".to_owned(),
             version: "0.0.3".to_owned(),
-            function_names: functions.map(str::to_owned).to_vec(),
+            functions: functions
+                .map(|name| ExtensionFunction {
+                    name: name.to_owned(),
+                    returns: "any".to_owned(),
+                    ..ExtensionFunction::default()
+                })
+                .to_vec(),
         })
     );
     let error = |bytes: &[u8]| identify_extension(None, DIGEST, bytes).expect_err("no extension");

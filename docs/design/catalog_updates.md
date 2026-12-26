@@ -89,6 +89,12 @@ drop temporary functions of its session. The functions are pending like the touc
 refresh answers them as well, a failed update leaves them pending, and `settleCatalog` waits for them. A Hyper reads
 its functions as a full refresh does, without the relations; Trino and Data 360 have nothing to read.
 
+`pg_proc` has no signatures of these functions, so the action also describes them (`FunctionDescription`): their
+parameters, types and descriptions, from the manifests of all extensions that are installed. The connection keeps them
+in `CatalogUpdates.described_functions`, and every update that reads the functions declares the functions of `pg_temp`
+with them in the descriptor (`describe_functions` of `catalog_loader/batch.rs`). A described function that `pg_proc`
+doesn't have stays out. The SQL text of the functions keeps only the names.
+
 ## Relations that are gone
 
 A relation that the connection reported as gone would come back through the declaration of a script. The snapshot
@@ -120,7 +126,8 @@ e.g. `vector_search`. A session that attaches several databases reads the `pg_pr
 always takes the bundled function catalog (`catalog_loader/prefetched_hyper_functions.sql`), so it is described with a
 query of its relations, whose database is new at every start, and one of the temporary functions of its session: those
 of `pg_temp` in `pg_proc`, e.g. the functions of an extension (`\extension install` of the shell). `pg_proc` has no
-types of their parameters, they are declared by their names.
+types of their parameters, they are declared by their names and what the host described
+([After functions changed](#after-functions-changed)).
 
 The bundled catalog is the `pg_proc` of hyperdb-wasm, every function by its name (`name() RETURNS any`, `CREATE
 AGGREGATE` for an aggregate), regenerated after an update of hyperdb-wasm with `bazel run

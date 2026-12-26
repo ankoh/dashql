@@ -555,7 +555,9 @@ impl Runtime {
             A::RelationsTouched { names } => {
                 ConnectionAction::RelationsTouched(names.into_iter().map(Into::into).collect())
             }
-            A::FunctionsTouched => ConnectionAction::FunctionsTouched,
+            A::FunctionsTouched { functions } => {
+                ConnectionAction::FunctionsTouched(functions.into_iter().map(Into::into).collect())
+            }
         };
         // A disconnect closes the login of the authentication, so every connection of it
         let reset = action == ConnectionAction::Reset;

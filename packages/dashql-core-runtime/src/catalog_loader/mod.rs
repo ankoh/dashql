@@ -33,7 +33,7 @@ use self::batch::publish_prepared;
 use self::tables::{pack_catalog_descriptor_of_tables, pack_catalog_table_update, CatalogTable};
 use crate::connections::{
     CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus, CatalogUpdateVariant, ConnectionAction,
-    ConnectionChannel, ConnectionState, DetailedError, RelationName, Timestamp,
+    ConnectionChannel, ConnectionState, DetailedError, FunctionDescription, RelationName, Timestamp,
 };
 use crate::http::{HttpRequest, HttpResponse};
 use crate::query::QueryType;
@@ -230,6 +230,8 @@ pub struct CatalogUpdate {
     version_before: CatalogVersion,
     /// The entries to publish into
     entries: CatalogEntries,
+    /// The functions that the host described
+    described_functions: Vec<FunctionDescription>,
     /// The update of the connector
     connector: Box<dyn ConnectorCatalogUpdate>,
 }
@@ -255,7 +257,8 @@ impl CatalogUpdate {
             functions: connection.function_script().map(|script| script.catalog_entry_id()),
         };
         let connector = connection.connector_type().connector().catalog_update(connection.details(), scope, now);
-        Ok(Self { task, version_before, entries, connector })
+        let described_functions = connection.catalog_updates().described_functions.clone();
+        Ok(Self { task, version_before, entries, described_functions, connector })
     }
 
     /// Read the catalog over the host and publish it. Nothing is published before everything is read, an update whose
@@ -296,7 +299,13 @@ impl CatalogUpdate {
         let functions = match functions {
             Some(CatalogFunctions { text, require_functions, functions_complete }) => {
                 let entry_id = self.entries.function_entry()?;
-                let entry = CatalogBatchEntry { entry_id, text: text.clone(), require_functions, functions_complete };
+                let entry = CatalogBatchEntry {
+                    entry_id,
+                    text: text.clone(),
+                    require_functions,
+                    functions_complete,
+                    described_functions: self.described_functions.clone(),
+                };
                 Some((text, CatalogBatch::new(vec![entry]).prepare()?))
             }
             None => None,

@@ -81,6 +81,7 @@ pub fn apply_catalog_files(state: &mut ConnectionState, files: &CatalogFiles) ->
             text: relations.to_string(),
             require_functions: false,
             functions_complete: false,
+            described_functions: Vec::new(),
         });
     }
     let function_entry = state.function_script().map(|script| script.catalog_entry_id());
@@ -91,6 +92,7 @@ pub fn apply_catalog_files(state: &mut ConnectionState, files: &CatalogFiles) ->
             text: functions.to_string(),
             require_functions: false,
             functions_complete: false,
+            described_functions: Vec::new(),
         });
     }
     if !entries.is_empty() {

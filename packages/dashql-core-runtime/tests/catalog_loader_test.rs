@@ -917,6 +917,7 @@ fn publish_functions(catalog: &mut Catalog, entry_id: CatalogEntryId, sql: &str)
         text: sql.to_string(),
         require_functions: true,
         functions_complete: false,
+        described_functions: Vec::new(),
     }]);
     publish_catalog_batch_sync(catalog, &batch)?;
     let descriptor = read_catalog_descriptor(catalog.descriptor_bytes(entry_id).unwrap_or_default())?;
@@ -983,6 +984,7 @@ fn a_batch_publishes_a_descriptor_per_entry_and_refuses_invalid_sql() {
         text: text.to_string(),
         require_functions: false,
         functions_complete: false,
+        described_functions: Vec::new(),
     };
     let both = CatalogBatch::new(vec![entry(a, "create table a(x int);"), entry(b, "create table b(y int);")]);
     let broken = CatalogBatch::new(vec![entry(a, "create table a(x int);"), entry(b, "create tabel b(y int);")]);
@@ -1140,6 +1142,61 @@ fn hyper_wasm_adds_the_temporary_functions_of_its_session() {
     assert_eq!(hyper.function_count(), bundled_function_count() + names.len());
     assert!(host.warnings.borrow().is_empty(), "{:?}", host.warnings.borrow());
     assert!(hyper.connection.catalog().borrow().functions_complete());
+}
+
+#[test]
+fn temporary_functions_have_the_signatures_that_the_host_described() {
+    let mut hyper = Fixture::hyper(json!({ "protocol": "WASM" }));
+    let parameter = |name: &str, data_type: &str, optional, description: &str| ParameterDescription {
+        name: name.to_string(),
+        data_type: data_type.to_string(),
+        optional,
+        description: description.to_string(),
+    };
+    let function = |name: &str, returns: &str, parameters| FunctionDescription {
+        name: name.to_string(),
+        description: format!("What {name} does."),
+        parameters,
+        returns: returns.to_string(),
+    };
+    let sheet = || parameter("sheet", "varchar", true, "The name of the sheet.");
+    // A scalar and a table function of one name, one that was dropped, and one with the name of a function of the engine
+    let described = vec![
+        function("cells", "table", vec![parameter("source", "external source", false, ""), sheet()]),
+        function("cells", "integer", Vec::new()),
+        function("twice", "table", vec![sheet(), sheet()]),
+        function("dropped", "table", Vec::new()),
+        function("abs", "table", Vec::new()),
+    ];
+    hyper.connection.apply(ConnectionAction::FunctionsTouched(described), 0.0).unwrap();
+    let host = Host::new(|_| Ok(vec![temporary_function_rows(&["cells", "twice", "other"])]));
+    let (outcome, _) = hyper.run_scope(CatalogUpdateScope::Functions, &host);
+    assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded, "{outcome:?}");
+
+    let entry_id = hyper.connection.function_script().unwrap().catalog_entry_id();
+    let catalog = hyper.connection.catalog().borrow();
+    let descriptor = read_catalog_descriptor(catalog.descriptor_bytes(entry_id).unwrap()).unwrap();
+    let functions = descriptor.function_declarations.unwrap();
+    let of_name = |name: &str| -> Vec<_> {
+        let named = |f: &&dashql_buffers::analyzer::FunctionDeclarationT| {
+            f.function_name.as_ref().unwrap().function_name.as_deref() == Some(name)
+        };
+        functions.iter().filter(named).collect()
+    };
+    let [table, scalar] = of_name("cells")[..] else { panic!("two functions cells") };
+    assert_eq!(table.description.as_deref(), Some("What cells does."));
+    assert_eq!((table.return_type.as_deref(), scalar.return_type.as_deref()), (Some("table"), Some("integer")));
+    let params = table.params.as_ref().unwrap();
+    assert_eq!((params[0].param_type.as_deref(), params[0].is_optional), (Some("external source"), false));
+    assert_eq!(params[0].description, None);
+    assert_eq!((params[1].param_name.as_deref(), params[1].is_optional), (Some("sheet"), true));
+    assert_eq!(params[1].description.as_deref(), Some("The name of the sheet."));
+    // Parameters of the same name are no signature, the others keep what the connection says
+    assert_eq!(of_name("twice")[0].return_type.as_deref(), Some("any"));
+    assert_eq!(of_name("other")[0].description, None);
+    assert!(of_name("dropped").is_empty());
+    assert!(of_name("abs").iter().all(|f| f.description.is_none()));
+    assert!(catalog.functions_complete());
 }
 
 #[test]
@@ -1871,7 +1928,7 @@ fn changed_functions_are_read_after_the_relations_of_statements() {
     registry.describe();
     registry.online();
     registry.touch();
-    registry.apply(ConnectionAction::FunctionsTouched);
+    registry.apply(ConnectionAction::FunctionsTouched(Vec::new()));
     assert!(!registry.connection.catalog_updates().is_settled());
     registry.schedule();
     // One update at a time, the relations first
@@ -1894,7 +1951,7 @@ fn changed_functions_stay_pending_after_a_failure_and_a_refresh_answers_them() {
     let mut registry = Registry::durable();
     registry.describe();
     registry.online();
-    registry.apply(ConnectionAction::FunctionsTouched);
+    registry.apply(ConnectionAction::FunctionsTouched(Vec::new()));
     registry.schedule();
     assert_eq!(registry.started, [CatalogUpdateScope::Functions]);
     registry.settle(false);

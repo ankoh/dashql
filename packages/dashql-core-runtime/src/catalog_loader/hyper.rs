@@ -28,7 +28,7 @@ use crate::query::QueryType;
 use crate::salesforce::SalesforceConnectionParams;
 
 /// The schema of the temporary functions of a session of Hyper
-const TEMPORARY_SCHEMA: &str = "pg_temp";
+pub(super) const TEMPORARY_SCHEMA: &str = "pg_temp";
 
 /// The query of the relations of a Hyper Cloud database, from its `_hyper_catalog`
 pub fn hyper_cloud_catalog_query_sql(database_alias: &str, relations: Option<&[RelationName]>) -> String {

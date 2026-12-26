@@ -1,6 +1,7 @@
 //! The wasm-bindgen API of the command `\extension` of the shell (`dashql_core_shell::extensions`). What crosses are
 //! plain JS objects: the source of an install goes to the host, which hands the part of it that a call needs back.
 
+use dashql_core_runtime::connections::{FunctionDescription, ParameterDescription};
 use dashql_core_shell::extensions as shell;
 use serde::{Deserialize, Serialize};
 use tsify::{Ts, Tsify};
@@ -100,8 +101,66 @@ pub struct ExtensionIndexRow {
 pub struct ExtensionIdentity {
     pub name: String,
     pub version: String,
-    /// The names of its functions, at least one
-    pub function_names: Vec<String>,
+    /// Its functions, at least one
+    pub functions: Vec<ExtensionFunction>,
+}
+
+/// A function as the manifest of an extension declares it
+#[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionFunction {
+    pub name: String,
+    /// What the function does, empty without a description
+    pub description: String,
+    /// The parameters in SQL order
+    pub parameters: Vec<ExtensionParameter>,
+    /// The SQL type of the result, `table` for a table function
+    pub returns: String,
+}
+
+/// A parameter of a function of an extension
+#[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionParameter {
+    pub name: String,
+    /// The SQL type, or what a parameter takes that is no value, e.g. `external source`
+    pub data_type: String,
+    /// May a call leave it out?
+    pub optional: bool,
+    /// What the parameter means, empty without a description
+    pub description: String,
+}
+
+impl From<shell::ExtensionFunction> for ExtensionFunction {
+    fn from(function: shell::ExtensionFunction) -> Self {
+        let shell::ExtensionFunction { name, description, parameters, returns } = function;
+        let parameters = parameters
+            .into_iter()
+            .map(|shell::ExtensionParameter { name, data_type, optional, description }| ExtensionParameter {
+                name,
+                data_type,
+                optional,
+                description,
+            })
+            .collect();
+        Self { name, description, parameters, returns }
+    }
+}
+
+impl From<ExtensionFunction> for FunctionDescription {
+    fn from(function: ExtensionFunction) -> Self {
+        let ExtensionFunction { name, description, parameters, returns } = function;
+        let parameters = parameters
+            .into_iter()
+            .map(|ExtensionParameter { name, data_type, optional, description }| ParameterDescription {
+                name,
+                data_type,
+                optional,
+                description,
+            })
+            .collect();
+        Self { name, description, parameters, returns }
+    }
 }
 
 impl From<shell::ExtensionChannel> for ExtensionChannel {
@@ -226,8 +285,8 @@ impl Extensions {
         bytes: &[u8],
     ) -> Result<Ts<ExtensionIdentity>, JsError> {
         let expected = expected.as_ref().map(from_js).transpose()?.map(Into::into);
-        let shell::ExtensionIdentity { name, version, function_names } =
+        let shell::ExtensionIdentity { name, version, functions } =
             shell::identify_extension(expected.as_ref(), sha256, bytes).map_err(js_error)?;
-        to_js(&ExtensionIdentity { name, version, function_names })
+        to_js(&ExtensionIdentity { name, version, functions: functions.into_iter().map(Into::into).collect() })
     }
 }

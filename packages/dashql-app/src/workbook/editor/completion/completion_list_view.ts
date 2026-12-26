@@ -23,12 +23,14 @@ export interface Position {
     left: number;
 }
 
-/// A column in the side pane
+/// A column or a parameter in the side pane
 interface CandidateDetailsField {
-    /// The name of the column
+    /// The name of the column or the parameter
     name: string;
     /// The type
     detail: string | null;
+    /// What it means
+    description: string | null;
 }
 
 /// What the side pane shows about a candidate
@@ -37,6 +39,10 @@ interface CandidateDetails {
     detail: string | null;
     /// The columns of a table
     columns: CandidateDetailsField[];
+    /// What a function does
+    description: string | null;
+    /// The parameters of a function
+    parameters: CandidateDetailsField[];
 }
 
 export interface VirtualCandidate {
@@ -85,12 +91,14 @@ function getCandidateType(
 /// Read the details of a candidate
 function readCandidateDetails(info: dashql.buffers.completion.CompletionCandidateInfo): CandidateDetails {
     const tmpField = new dashql.buffers.completion.CompletionCandidateField();
-    const columns: CandidateDetailsField[] = [];
-    for (let i = 0; i < info.columnsLength(); ++i) {
-        const field = info.columns(i, tmpField)!;
-        columns.push({ name: field.name()!, detail: field.detail() });
-    }
-    return { detail: info.detail(), columns };
+    const read = (field: dashql.buffers.completion.CompletionCandidateField): CandidateDetailsField =>
+        ({ name: field.name()!, detail: field.detail(), description: field.description() });
+    return {
+        detail: info.detail(),
+        columns: Array.from({ length: info.columnsLength() }, (_, i) => read(info.columns(i, tmpField)!)),
+        description: info.description(),
+        parameters: Array.from({ length: info.parametersLength() }, (_, i) => read(info.parameters(i, tmpField)!)),
+    };
 }
 
 /// Create an element with a class
@@ -101,12 +109,15 @@ function createDetailsElement(tag: string, className: string, text: string | nul
     return element;
 }
 
-/// Render the columns of the side pane
+/// Render the columns or the parameters of the side pane
 function renderDetailsFields(fields: CandidateDetailsField[]): HTMLElement {
     const table = createDetailsElement('div', styles.details_fields);
     for (const field of fields) {
         table.appendChild(createDetailsElement('div', styles.details_field_name, field.name));
         table.appendChild(createDetailsElement('div', styles.details_field_detail, field.detail));
+        if (field.description != null) {
+            table.appendChild(createDetailsElement('div', styles.details_field_description, field.description));
+        }
     }
     return table;
 }
@@ -160,18 +171,20 @@ class CandidateDetailsRenderer {
         }
         this.show();
     }
-    /// Render the pane: a header that says what the candidate is, and its columns
+    /// Render the pane: a header that says what the candidate is, and its columns or parameters
     protected renderContent(details: CandidateDetails): HTMLElement[] {
         const out: HTMLElement[] = [];
-        if (details.detail != null) {
+        if (details.detail != null || details.description != null) {
             const header = createDetailsElement('div', styles.details_header);
-            header.appendChild(createDetailsElement('div', styles.details_detail, details.detail));
+            if (details.detail != null) header.appendChild(createDetailsElement('div', styles.details_detail, details.detail));
+            if (details.description != null) header.appendChild(createDetailsElement('div', styles.details_description, details.description));
             out.push(header);
         }
-        if (details.columns.length > 0) {
+        for (const [title, fields] of [['Parameters', details.parameters], ['Columns', details.columns]] as const) {
+            if (fields.length === 0) continue;
             const section = createDetailsElement('div', styles.details_section);
-            section.appendChild(createDetailsElement('div', styles.details_title, 'Columns'));
-            section.appendChild(renderDetailsFields(details.columns));
+            section.appendChild(createDetailsElement('div', styles.details_title, title));
+            section.appendChild(renderDetailsFields(fields));
             out.push(section);
         }
         return out;

@@ -21,12 +21,14 @@ enum CompletionTableParameter: uint8 {
     ATTACHMENT = 2
 }
 
-/// A column in the details of a candidate
+/// A column or a parameter in the details of a candidate
 table CompletionCandidateField {
-    /// The name of the column
+    /// The name of the column or the parameter
     name: string;
     /// The type
     detail: string;
+    /// What it means
+    description: string;
 }
 
 /// What the pane of a list shows about a candidate or a catalog object
@@ -35,6 +37,10 @@ table CompletionCandidateInfo {
     detail: string;
     /// The columns of a table
     columns: [CompletionCandidateField];
+    /// What a function does
+    description: string;
+    /// The parameters of a function, only if the function or one of them has a description
+    parameters: [CompletionCandidateField];
 }
 
 table CompletionCandidateObject {

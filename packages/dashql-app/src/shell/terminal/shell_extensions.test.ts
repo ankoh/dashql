@@ -14,6 +14,7 @@ const TPCH: EmbeddedExtension = {
         { name: 'tpch_nation', arguments: '"sf" double precision, "step" integer DEFAULT NULL', returns: 'TABLE', signature: '"tpch_nation"("sf" double precision, "step" integer)' },
         { name: 'tpch_region', arguments: '"sf" double precision', returns: 'TABLE', signature: '"tpch_region"("sf" double precision)' },
     ],
+    declarations: ['tpch_nation', 'tpch_region'].map(name => ({ name, description: '', parameters: [], returns: 'table' })),
 };
 const EXCEL: EmbeddedExtension = {
     name: 'excel',
@@ -21,11 +22,12 @@ const EXCEL: EmbeddedExtension = {
     version: '0.1.0',
     sha256: DIGEST,
     functions: [{ name: 'read_xlsx', arguments: '"path" varchar', returns: 'TABLE', signature: '"read_xlsx"("path" varchar)' }],
+    declarations: [{ name: 'read_xlsx', description: '', parameters: [], returns: 'table' }],
 };
 
 /// The component of tpch
 function artifact(source: EmbeddedExtensionArtifact['source']): EmbeddedExtensionArtifact {
-    return { name: TPCH.name, version: TPCH.version, sha256: DIGEST, source, functionNames: TPCH.functions.map(fn => fn.name), file: new Blob() };
+    return { name: TPCH.name, version: TPCH.version, sha256: DIGEST, source, functions: TPCH.declarations, file: new Blob() };
 }
 
 describe('shell extension command', () => {

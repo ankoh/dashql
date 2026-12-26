@@ -2767,6 +2767,7 @@ impl NameResolutionPass {
                     function_name: function_name.clone(),
                     params: Vec::new(),
                     return_type,
+                    description: Arc::from(""),
                     location: name_node.map(|n| state.text_span(*n.symbol_span())),
                 };
                 if let Some(params) = params.filter(|n| n.node_type() == NodeType::ARRAY) {
@@ -2782,6 +2783,8 @@ impl NameResolutionPass {
                             ast_node_id: Some(state.node_id(param)),
                             param_name: state.node_name(param_name),
                             param_type: Arc::from(param_type),
+                            description: Arc::from(""),
+                            is_optional: false,
                         });
                     }
                 }

@@ -1,4 +1,5 @@
 import * as dashql from '@akohn/dashql';
+import * as flatbuffers from 'flatbuffers';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -160,6 +161,29 @@ describe('DashQLCompletionListPlugin', () => {
         const cell = (name: string) => [...pane().querySelectorAll(`.${name}`)].map(e => e.textContent);
         expect(cell(styles.details_field_name)).toEqual(['id', 'total']);
         expect(cell(styles.details_field_detail)).toEqual(['integer', 'integer']);
+    });
+
+    it('shows what a described function does and its parameters', async () => {
+        const { analyzer, catalog: buffers } = dashql.buffers;
+        const nullId = 0xFFFFFFFF;
+        const name = new analyzer.QualifiedFunctionNameT(nullId, null, null, 'read_xlsx');
+        const source = new analyzer.FunctionParamT(nullId, 'source', 'external source');
+        const sheet = new analyzer.FunctionParamT(nullId, 'sheet', 'varchar', 'The name of the sheet.', true);
+        const declaration = new analyzer.FunctionDeclarationT(nullId, nullId, false, name, [source, sheet], 'table', null, 'Reads a sheet.');
+        const builder = new flatbuffers.Builder();
+        builder.finish(new buffers.CatalogDescriptorT([], [declaration]).pack(builder));
+        const catalog = dql.createCatalog();
+        catalog.replaceDescriptor(catalog.allocateEntryId(), buffers.CatalogLayer.CONNECTION, builder.asUint8Array());
+
+        editorAt('select * from read_xl', catalog, 'read_xlsx');
+        await waitForSelected();
+        expect(paneDetail()).toBe('(source external source, [sheet varchar]) → table');
+        const cell = (name: string) => [...pane().querySelectorAll(`.${name}`)].map(e => e.textContent);
+        expect(cell(styles.details_description)).toEqual(['Reads a sheet.']);
+        expect(titles()).toEqual(['Parameters']);
+        expect(cell(styles.details_field_name)).toEqual(['source', 'sheet']);
+        expect(cell(styles.details_field_detail)).toEqual(['external source', 'varchar · optional']);
+        expect(cell(styles.details_field_description)).toEqual(['The name of the sheet.']);
     });
 
     it('hides the pane if nothing is known about a candidate', async () => {

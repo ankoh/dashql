@@ -201,6 +201,10 @@ pub struct FunctionParam {
     pub param_name: Name,
     /// The parameter type as written, empty when not specified
     pub param_type: Arc<str>,
+    /// What the parameter means, only from descriptors, empty without a description
+    pub description: Arc<str>,
+    /// May a call leave the parameter out? Only from descriptors.
+    pub is_optional: bool,
 }
 
 /// A function declaration
@@ -222,6 +226,8 @@ pub struct FunctionDeclaration {
     pub params: Vec<FunctionParam>,
     /// The return type as written, empty when not specified
     pub return_type: Arc<str>,
+    /// What the function does, only from descriptors, empty without a description
+    pub description: Arc<str>,
     /// The text of the function name in the declaring script
     pub location: Option<TextSpan>,
 }
@@ -382,7 +388,10 @@ impl CatalogEntryData {
                 && a.table_columns.iter().zip(&b.table_columns).all(|(a, b)| same_column(a, b))
         }
         fn same_param(a: &FunctionParam, b: &FunctionParam) -> bool {
-            a.param_name.text == b.param_name.text && a.param_type == b.param_type
+            a.param_name.text == b.param_name.text
+                && a.param_type == b.param_type
+                && a.description == b.description
+                && a.is_optional == b.is_optional
         }
         fn same_function(a: &FunctionDeclaration, b: &FunctionDeclaration) -> bool {
             a.object_id == b.object_id
@@ -390,6 +399,7 @@ impl CatalogEntryData {
                 && a.is_aggregate == b.is_aggregate
                 && a.function_name.key() == b.function_name.key()
                 && a.return_type == b.return_type
+                && a.description == b.description
                 && a.params.len() == b.params.len()
                 && a.params.iter().zip(&b.params).all(|(a, b)| same_param(a, b))
         }

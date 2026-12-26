@@ -394,10 +394,13 @@ pub fn pack_function_declaration(f: &FunctionDeclaration) -> FunctionDeclaration
                     ast_node_id: p.ast_node_id.unwrap_or(PROTO_NULL_U32),
                     param_name: Some(p.param_name.text.to_string()),
                     param_type: Some(p.param_type.to_string()),
+                    description: non_empty_str(&p.description),
+                    is_optional: p.is_optional,
                 }))
                 .collect(),
         ),
         return_type: non_empty_str(&f.return_type),
+        description: non_empty_str(&f.description),
         location: f.location.map(text_span),
     })
 }
@@ -892,6 +895,7 @@ fn pack_candidate_fields(
         let mut out = dashql_buffers::completion::CompletionCandidateFieldT::default();
         out.name = Some(field.name.clone());
         out.detail = field.detail.clone();
+        out.description = field.description.clone();
         out
     };
     Some(fields.iter().map(pack).collect())
@@ -906,6 +910,8 @@ fn pack_candidate_info(
     let mut out = dashql_buffers::completion::CompletionCandidateInfoT::default();
     out.detail = info.detail.clone();
     out.columns = pack_candidate_fields(&info.columns);
+    out.description = info.description.clone();
+    out.parameters = pack_candidate_fields(&info.parameters);
     Some(Box::new(out))
 }
 

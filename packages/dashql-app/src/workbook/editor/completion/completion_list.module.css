@@ -137,6 +137,12 @@
     font-size: 0.7rem;
 }
 
+.details_description {
+    color: var(--color_fg_muted);
+    /* The line breaks of the author */
+    white-space: pre-line;
+}
+
 .details_section {
     display: flex;
     flex-direction: column;
@@ -172,6 +178,13 @@
     color: var(--color_fg_muted);
     font-family: var(--font_family_mono);
     font-size: 0.7rem;
+}
+/* Below the name and the type */
+.details_field_description {
+    grid-column: 1 / -1;
+    padding: 0 0 4px 10px;
+    color: var(--color_fg_muted);
+    white-space: pre-line;
 }
 
 .info_container {
