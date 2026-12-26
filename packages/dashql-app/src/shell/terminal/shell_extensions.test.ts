@@ -57,6 +57,7 @@ excel  release  0.1.0  read_xlsx`);
 
         await expect(createExtensionCommand(deps)[2](['install', 'tpch'], { signal })).resolves
             .toBe(`Installed tpch 0.0.1 (release)
+Allowed origins: *
   tpch_nation("sf" double precision, "step" integer DEFAULT NULL) RETURNS TABLE
   tpch_region("sf" double precision) RETURNS TABLE`);
         expect(deps.resolve).toHaveBeenCalledExactlyOnceWith({
@@ -69,23 +70,23 @@ excel  release  0.1.0  read_xlsx`);
                 listUrl: 'https://extensions.dbdc.studio/dbdcx-extensions.parquet',
             },
         }, signal);
-        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), [], signal);
+        expect(deps.install).toHaveBeenCalledExactlyOnceWith(artifact('release'), ['*'], signal);
     });
 
     it('installs the builds of main and those of a directory', async () => {
         const run = createExtensionCommand(dependencies())[2];
 
-        await expect(run(['install', 'tpch', 'main'], {})).resolves.toContain('Installed tpch 0.0.1 (main)\n  tpch_nation');
-        await expect(run(['install', 'https://example.org/tpch', 'main'], {})).resolves.toContain('Installed tpch 0.0.1 (main)\n  tpch_nation');
+        await expect(run(['install', 'tpch', 'main'], {})).resolves.toContain('Installed tpch 0.0.1 (main)\nAllowed origins: *\n  tpch_nation');
+        await expect(run(['install', 'https://example.org/tpch', 'main'], {})).resolves.toContain('Installed tpch 0.0.1 (main)\nAllowed origins: *\n  tpch_nation');
     });
 
     it('prints the digest of a component by its URL and of a file', async () => {
         const deps = dependencies();
         const run = createExtensionCommand(deps)[2];
 
-        await expect(run(['install', 'https://example.org/x.wasm'], {})).resolves.toContain(`Installed tpch 0.0.1 (url)\nSHA-256 ${DIGEST}\n  tpch_nation`);
+        await expect(run(['install', 'https://example.org/x.wasm'], {})).resolves.toContain(`Installed tpch 0.0.1 (url)\nSHA-256 ${DIGEST}\nAllowed origins: *\n  tpch_nation`);
         expect(deps.resolve).toHaveBeenLastCalledWith({ kind: 'url', artifact: { url: 'https://example.org/x.wasm', sha256: null, size: null } }, undefined);
-        await expect(run(['install', 'file:./x.wasm'], {})).resolves.toContain(`Installed tpch 0.0.1 (file)\nSHA-256 ${DIGEST}\n  tpch_nation`);
+        await expect(run(['install', 'file:./x.wasm'], {})).resolves.toContain(`Installed tpch 0.0.1 (file)\nSHA-256 ${DIGEST}\nAllowed origins: *\n  tpch_nation`);
         expect(deps.resolve).toHaveBeenLastCalledWith({ kind: 'file', path: '/mnt/external/x.wasm' }, undefined);
     });
 

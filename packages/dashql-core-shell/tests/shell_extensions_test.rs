@@ -15,7 +15,7 @@ fn parse(text: &str) -> Result<ExtensionCommand, String> {
 
 fn install(text: &str) -> ExtensionSource {
     match parse(&format!("install {text}")) {
-        Ok(ExtensionCommand::Install { source, allowed_origins }) if allowed_origins.is_empty() => source,
+        Ok(ExtensionCommand::Install { source, allowed_origins }) if allowed_origins == ["*"] => source,
         other => panic!("{text}: {other:?}"),
     }
 }
@@ -45,7 +45,7 @@ fn prints_the_usage_for_everything_else() {
     assert_eq!(
         USAGE,
         "usage: \\extension [install <name> [release|main] | install <url> | install file:<path> | drop <name>]; \
-         --allow-origin https://<host>[:<port>] after an install lets the extension send HTTP requests there"
+         --allow-origin https://<host>[:<port>] after an install limits the HTTP requests of the extension to that origin"
     );
     for text in [
         "available",

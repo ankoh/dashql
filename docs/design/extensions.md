@@ -15,7 +15,7 @@ they go when the session closes. The native shell of Hyper has the same command 
 | `\extension install file:<path>` | Install a file that the shell mounted, a relative path starts in `/mnt/external` |
 | `\extension drop <name>` | Drop the functions of an extension |
 
-`--allow-origin <origin>` after the source of an install lets the extension send HTTP requests to an origin, see
+`--allow-origin <origin>` after the source of an install limits the HTTP requests of the extension to an origin, see
 [HTTP requests](#http-requests).
 
 `http:`, `https:` and `file:` start a location, an argument without a scheme is a name. Nothing is probed and no form
@@ -41,14 +41,14 @@ The browser only downloads from servers that allow it (CORS): the registry does,
 
 ## HTTP requests
 
-An extension sends HTTP requests only to the origins that its install allows, none by default:
+An extension may send HTTP requests to every origin by default. `--allow-origin` limits it to the origins that it names:
 
 ```
 \extension install snowflake --allow-origin https://myorg-myaccount.snowflakecomputing.com
 ```
 
-- An origin is `http[s]://<host>[:<port>]`. Hyper compares it as a whole, so there are no wildcards: Hyper would take
-  `https://*.x.org` and never match it. The command refuses everything else with a message.
+- An origin is `http[s]://<host>[:<port>]`. Hyper compares it as a whole, so there are no wildcards within one: Hyper
+  would take `https://*.x.org` and never match it. The command refuses everything else with a message.
 - The option repeats, once per origin. All functions of the extension get the same origins, the install prints them.
 - To change the origins, drop the extension and install it again.
 - Hyper also has a list for the whole engine, `http_location_allowlist`. It allows every host
@@ -57,8 +57,8 @@ An extension sends HTTP requests only to the origins that its install allows, no
   (CORS). A redirect fails.
 - A refused request fails the function, the detail of the error names the origin, e.g. `the extension has no HTTP grant
   for https://earthquake.usgs.gov:443`.
-- hyperdb-wasm allows a function every origin if its declaration names none, so an install always passes the list, also
-  an empty one.
+- Without the option the core answers `*`, which Hyper takes for every origin. `installExtension` always gets a list, an
+  empty one allows no origin.
 
 ## Who does what
 

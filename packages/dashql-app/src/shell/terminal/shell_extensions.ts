@@ -25,7 +25,7 @@ function installed(extension: EmbeddedExtension, allowedOrigins: readonly string
     return [
         `Installed ${extension.name} ${extension.version} (${extension.source})`,
         ...extension.source === 'url' || extension.source === 'file' ? [`SHA-256 ${extension.sha256}`] : [],
-        ...allowedOrigins.length > 0 ? [`Allowed origins: ${allowedOrigins.join(', ')}`] : [],
+        `Allowed origins: ${allowedOrigins.join(', ')}`,
         ...extension.functions.map(fn => `  ${fn.name}(${fn.arguments}) RETURNS ${fn.returns}`),
     ].join('\n');
 }

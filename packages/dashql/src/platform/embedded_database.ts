@@ -31,7 +31,7 @@ export interface EmbeddedConnection {
     createTableAs(name: string, query: string, abort?: AbortSignal): Promise<void>;
     /// Install an extension (dbdcx), e.g. one that `resolveExtension` found: creates its functions as temporary functions
     /// of the session. Fails in a transaction and if an extension of the same name is installed. Its functions may send
-    /// HTTP requests to `allowedOrigins` and nowhere else, each `https://<host>[:<port>]`.
+    /// HTTP requests to `allowedOrigins` and nowhere else, each `https://<host>[:<port>]`, or `*` for all.
     installExtension(artifact: EmbeddedExtensionArtifact, allowedOrigins: readonly string[], abort?: AbortSignal): Promise<EmbeddedExtension>;
     /// The extensions that the session installed
     extensions(): readonly EmbeddedExtension[];

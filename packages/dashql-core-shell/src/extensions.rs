@@ -8,10 +8,12 @@ use std::net::Ipv6Addr;
 
 /// The usage of the command, the answer to everything that doesn't match it
 pub const USAGE: &str = "usage: \\extension [install <name> [release|main] | install <url> | install file:<path> | \
-                         drop <name>]; --allow-origin https://<host>[:<port>] after an install lets the extension send \
-                         HTTP requests there";
+                         drop <name>]; --allow-origin https://<host>[:<port>] after an install limits the \
+                         HTTP requests of the extension to that origin";
 /// The option of an install that names an origin, once per origin
 const ALLOW_ORIGIN: &str = "--allow-origin";
+/// Every origin, what an install without the option allows. Hyper knows it only as a whole, not within an origin.
+const ANY_ORIGIN: &str = "*";
 
 /// The registry of the extensions that are installed by their name
 const REGISTRY_URL: &str = "https://extensions.dbdc.studio/";
@@ -91,7 +93,7 @@ pub enum ExtensionCommand {
     List,
     Install {
         source: ExtensionSource,
-        /// The origins that the functions of the extension may send HTTP requests to, none by default
+        /// The origins that the functions of the extension may send HTTP requests to, `*` by default
         allowed_origins: Vec<String>,
     },
     Drop(String),
@@ -166,6 +168,9 @@ fn parse_install(source: &str, args: &[&str]) -> Result<ExtensionCommand, String
     }
     if source.starts_with("--") {
         return Err(USAGE.to_owned());
+    }
+    if allowed_origins.is_empty() {
+        allowed_origins.push(ANY_ORIGIN.to_owned());
     }
     Ok(ExtensionCommand::Install { source: parse_source(source, channel)?, allowed_origins })
 }

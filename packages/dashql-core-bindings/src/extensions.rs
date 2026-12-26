@@ -74,7 +74,7 @@ pub enum ExtensionCommand {
     List,
     Install {
         source: ExtensionSource,
-        /// The origins that the functions of the extension may send HTTP requests to, none by default
+        /// The origins that the functions of the extension may send HTTP requests to, `*` by default
         allowed_origins: Vec<String>,
     },
     Drop {

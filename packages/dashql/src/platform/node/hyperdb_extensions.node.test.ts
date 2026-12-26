@@ -195,6 +195,13 @@ describe('the extensions of the embedded Hyper', () => {
             await expect(connection.installExtension(artifact, ['https://x.org/path'])).rejects.toThrow('invalid WebAssembly function definition');
             expect(connection.extensions()).toEqual([]);
 
+            // An install without origins allows every origin
+            const unrestricted = core.parseExtensionCommand(['install', 'tpch']);
+            if (unrestricted.kind !== 'install') throw new Error(`no install: ${unrestricted.kind}`);
+            expect(unrestricted.allowedOrigins).toEqual(['*']);
+            await connection.installExtension(artifact, unrestricted.allowedOrigins);
+            await connection.dropExtension('tpch');
+
             // It takes every form of an origin that the command accepts
             const origins = ['https://my-org_a.x.org', 'https://x.org:8443', 'http://localhost:8080', 'https://[::1]:8443'];
             const command = core.parseExtensionCommand(['install', 'tpch', ...origins.flatMap(origin => ['--allow-origin', origin])]);
