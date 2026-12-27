@@ -7,6 +7,7 @@
 
 use dashql_core_runtime::attachments::{DataFile, WorkbookAttachment};
 use dashql_core_runtime::workbook::{ExternalChanges, TextChange, WorkbookScript};
+use dashql_core_storage::workbook_format::data::DriveLink;
 use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
@@ -88,6 +89,33 @@ pub struct WorkbookView {
     pub connection_ids: Vec<String>,
     /// The connection that an appended script runs on, the one that `createScript` without a connection takes
     pub next_script_connection_id: Option<String>,
+}
+
+/// The file in a drive that a workbook is saved to, at a revision of its content
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkbookDriveLink {
+    /// The drive, a name of the host
+    pub provider: String,
+    pub file_id: String,
+    pub revision: String,
+}
+
+impl From<WorkbookDriveLink> for DriveLink {
+    fn from(link: WorkbookDriveLink) -> Self {
+        DriveLink { provider: link.provider, file_id: link.file_id, revision: link.revision }
+    }
+}
+
+/// What the runtime knows of a file in a drive
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+#[tsify(missing_as_null)]
+pub struct DriveFileState {
+    /// The workbook that is saved to the file, null without one
+    pub workbook_id: Option<String>,
+    /// Does the drive hold another revision than the workbook? Somebody else saved the file.
+    pub changed: bool,
 }
 
 /// A workbook of the list of the workbooks

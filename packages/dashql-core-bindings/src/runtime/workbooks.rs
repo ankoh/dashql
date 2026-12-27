@@ -23,7 +23,8 @@ use dashql_core_runtime::workbook::{
     next_revision, EditorUpdateId, ScriptConnection, ScriptKey, StoredScript, Workbook, WorkbookEffect,
     WorkbookOutcome, WorkbookScript as Script,
 };
-use dashql_core_storage::storage::WriteResult;
+use dashql_core_storage::storage::{WriteResult, WriteTask};
+use dashql_core_storage::workbook_format::data::DriveLink;
 use serde_json::{json, Map, Value};
 
 use super::changes::{Read, Slice};
@@ -33,7 +34,7 @@ use super::results;
 use crate::host::JsPlatform;
 use crate::runtime::storage::restore_view::RestoredInvalidWorkbook;
 use crate::views::JsonValue;
-use view::{WorkbookAttachmentView, WorkbookListEntry, WorkbookListView, WorkbookView};
+use view::{DriveFileState, WorkbookAttachmentView, WorkbookListEntry, WorkbookListView, WorkbookView};
 
 /// The target of the log messages of the workbooks
 const LOG_TARGET: &str = "workbook_scripts";
@@ -635,6 +636,42 @@ impl Workbooks {
         self.sync_references();
         self.platform.changed(Slice::Workbook(&workbook_id), true);
         Ok(workbook_id)
+    }
+
+    /// Link a workbook to the file in a drive that it was saved to, none forgets the file
+    pub fn set_drive_link(&self, workbook_id: &str, link: Option<DriveLink>) -> Result<Applied> {
+        {
+            let mut entries = self.entries.borrow_mut();
+            let entry = entries
+                .iter_mut()
+                .find(|entry| entry.id == workbook_id)
+                .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
+            if !entry.metadata.is_object() {
+                entry.metadata = Value::Object(Map::new());
+            }
+            if let Some(metadata) = entry.metadata.as_object_mut() {
+                match &link {
+                    Some(link) => metadata.insert("drive".into(), link.to_json()),
+                    None => metadata.remove("drive"),
+                };
+            }
+        }
+        self.persistence.write(WriteTask::WriteWorkbookDriveLink { workbook_id: workbook_id.to_string(), link }, 0.0);
+        self.platform.changed(Slice::Workbook(workbook_id), true);
+        Ok(Applied { changed: true, created: None })
+    }
+
+    /// The workbook that is saved to a file in a drive, and whether the file changed since
+    pub fn drive_file(&self, file: &DriveLink) -> DriveFileState {
+        let entries = self.entries.borrow();
+        let linked = entries.iter().find_map(|entry| {
+            let link = DriveLink::from_json(entry.metadata.get("drive")?)?;
+            link.same_file(file).then(|| (entry.id.clone(), link))
+        });
+        match linked {
+            Some((id, link)) => DriveFileState { workbook_id: Some(id), changed: link.revision != file.revision },
+            None => DriveFileState::default(),
+        }
     }
 
     /// Take a workbook that the restore created. A workbook with the same id is replaced.

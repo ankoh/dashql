@@ -276,7 +276,7 @@ export interface RuntimePickedFile {
 
 /** The source of an import: a `.dashql` archive (a Blob of the handle table), a workbook folder, or the files of a workbook folder that the user picked, of which the runtime decides what each is by its path */
 export type ImportSource =
-    | { archive: number }
+    | { archive: number; /** The file in a drive that the archive is */ drive?: WorkbookDriveLink }
     | { folder: RuntimeImportFolder }
     | { pickedFolder: RuntimePickedFile[] };
 

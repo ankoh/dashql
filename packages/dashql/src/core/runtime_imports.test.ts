@@ -84,6 +84,34 @@ describe('The imports and exports of the runtime', () => {
         runtime.free();
     });
 
+    it('import a file in a drive, link it and replace the workbook that is saved to it', async () => {
+        const { runtime, storage } = createRuntime();
+        const file = (revision: string) => ({ provider: 'google', fileId: 'f', revision });
+        const linkOf = (id: string) => (storage.workbooks.get(id) as { metadata: { drive?: unknown } }).metadata.drive;
+        expect(runtime.driveFile(file('1'))).toEqual({ workbookId: null, changed: false });
+
+        const preview = await runtime.readImport({ archive: (await runtime.exportWorkbook(WB, {})).archive, drive: file('1') });
+        const { workbookId } = await runtime.commitImport(preview.importId, {}, null);
+        expect(linkOf(workbookId)).toEqual(file('1'));
+        expect(runtime.driveFile(file('1'))).toEqual({ workbookId, changed: false });
+        expect(runtime.driveFile(file('2'))).toEqual({ workbookId, changed: true });
+
+        // An archive with another id that comes from the same file replaces the workbook of the file
+        const newer = await runtime.readImport({ archive: (await runtime.exportWorkbook(WB, {})).archive, drive: file('2') });
+        expect(newer.conflict?.workbookId).toBe(workbookId);
+        runtime.dropImport(newer.importId);
+
+        // A save moves the link, neither an export nor a duplicate carries it
+        runtime.dispatch({ workbook: workbookId }, { kind: 'setDriveLink', value: { link: file('3') } });
+        await runtime.storage({ kind: 'flush' });
+        expect(linkOf(workbookId)).toEqual(file('3'));
+        const exported = await runtime.exportWorkbook(workbookId, { preserveUuids: true });
+        const again = await runtime.readImport({ archive: exported.archive });
+        expect((again.workbook as { metadata: object }).metadata).not.toHaveProperty('drive');
+        expect(linkOf(await runtime.duplicateWorkbook(workbookId))).toBeUndefined();
+        runtime.free();
+    });
+
     it('link a connection as an archive in the parameter zip', async () => {
         const { runtime } = createRuntime();
         const preview = await runtime.readImport({ archive: (await runtime.exportWorkbook(WB, {})).archive });

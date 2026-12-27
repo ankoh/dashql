@@ -125,7 +125,7 @@ pub fn exported_bundle<B>(mut bundle: WorkbookBundle<B>, results: Vec<WorkbookBu
 
 /// The workbook file and catalogs of a shared export: the live params of the connections, sanitized, with the names
 /// the user gave them. Unless the ids are preserved, the workbook and its connections get fresh ids and the catalogs
-/// follow their connections.
+/// follow their connections. The link to a file in a drive stays on the device.
 pub fn shared_export_head(
     workbook: &WorkbookData,
     catalogs: &[WorkbookBundleCatalog],
@@ -147,7 +147,8 @@ pub fn shared_export_head(
             next
         })
         .collect();
-    let sanitized = WorkbookData { connections, ..workbook.clone() };
+    let mut sanitized = WorkbookData { connections, ..workbook.clone() };
+    sanitized.metadata.drive = None;
     if options.preserve_uuids {
         return (sanitized, catalogs.to_vec());
     }

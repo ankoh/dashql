@@ -67,6 +67,8 @@ export type {
     AttachedFile,
     AttachedFileName,
     AttachFilesOutcome,
+    WorkbookDriveLink,
+    DriveFileState,
     ImportSource,
     ImportStep,
     ImportPreview,

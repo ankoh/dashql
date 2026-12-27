@@ -42,14 +42,15 @@ use super::keys::{
     attachment_deletion_key, attachment_file, attachment_key, attachment_rename_key, belongs_to_workbook, chain_key,
     connection_entry_key, connection_file_key, connection_file_prefix, script_deletion_key, script_file, script_key,
     script_rename_key, workbook_attachment_list_key, workbook_connection_copy_key, workbook_creation_key,
-    workbook_file_key, workbook_script_list_key,
+    workbook_drive_link_key, workbook_file_key, workbook_script_list_key,
 };
 use super::stamps::{Expect, FolderStamps};
 use super::workbook_file::{
-    attachments_patch, created_workbook_file, properties_patch, same_file, upsert_connection_entry, CreatedWorkbook,
+    attachments_patch, created_workbook_file, drive_link_patch, properties_patch, same_file, upsert_connection_entry,
+    CreatedWorkbook,
 };
 use super::StorageHost;
-use crate::workbook_format::data::{WorkbookConnection, WorkbookData, WorkbookScript};
+use crate::workbook_format::data::{DriveLink, WorkbookConnection, WorkbookData, WorkbookScript};
 use crate::workbook_format::files::{file_name_key, patch_workbook_connection, with_workbook_scripts};
 use crate::workbook_format::layout::gitignore_with_entries;
 use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
@@ -91,6 +92,11 @@ pub enum WriteTask {
         name: Option<String>,
         default_view: Option<String>,
         ephemeral: bool,
+    },
+    /// Patch the link to the file in a drive into the workbook file, none removes it
+    WriteWorkbookDriveLink {
+        workbook_id: String,
+        link: Option<DriveLink>,
     },
     /// Insert or replace a connection entry of the app manifest
     WriteConnectionEntry {
@@ -162,6 +168,7 @@ impl WriteTask {
         match self {
             WriteTask::CreateWorkbook { workbook_id, .. } => workbook_creation_key(workbook_id),
             WriteTask::WriteWorkbookProperties { workbook_id, .. } => workbook_file_key(workbook_id),
+            WriteTask::WriteWorkbookDriveLink { workbook_id, .. } => workbook_drive_link_key(workbook_id),
             WriteTask::WriteConnectionEntry { entry } => {
                 connection_entry_key(entry.get("id").and_then(Value::as_str).unwrap_or_default())
             }
@@ -189,6 +196,7 @@ impl WriteTask {
         match self {
             WriteTask::CreateWorkbook { workbook_id, .. }
             | WriteTask::WriteWorkbookProperties { workbook_id, .. }
+            | WriteTask::WriteWorkbookDriveLink { workbook_id, .. }
             | WriteTask::PatchWorkbookConnection { workbook_id, .. }
             | WriteTask::WriteWorkbookScripts { workbook_id, .. }
             | WriteTask::RefreshWorkbookAttachments { workbook_id } => vec![workbook_file_key(workbook_id)],
@@ -1183,6 +1191,9 @@ async fn execute<H: StorageHost>(shared: &Rc<Shared<H>>, key: &str, task: &Write
                 properties_patch(existing, name.as_deref(), default_view.as_deref(), *ephemeral)
             })
             .await?;
+        }
+        WriteTask::WriteWorkbookDriveLink { workbook_id, link } => {
+            patch_workbook_file(shared, key, workbook_id, |existing| drive_link_patch(existing, link.as_ref())).await?;
         }
         WriteTask::WriteWorkbookScripts { workbook_id, scripts, connections } => {
             patch_workbook_file(shared, key, workbook_id, |existing| {

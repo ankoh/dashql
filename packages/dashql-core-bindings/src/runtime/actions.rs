@@ -6,7 +6,7 @@ use serde::Deserialize;
 use tsify::Tsify;
 
 use super::computation::{ComputationOrderBy, ComputationSearchKind};
-use super::workbooks::view::WorkbookDataFile;
+use super::workbooks::view::{WorkbookDataFile, WorkbookDriveLink};
 use crate::extensions::ExtensionFunction;
 use crate::runtime::connections::view::{ConnectionTableName, ConnectorType, JsonParams};
 
@@ -171,6 +171,10 @@ pub enum WorkbookAction {
     SetDefaultView {
         #[serde(default)]
         view: Option<String>,
+    },
+    /// The file in a drive that the workbook was saved to, null forgets it
+    SetDriveLink {
+        link: Option<WorkbookDriveLink>,
     },
     /// Move a script to another connection
     SetScriptConnection {

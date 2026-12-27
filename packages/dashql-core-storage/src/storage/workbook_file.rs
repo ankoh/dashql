@@ -7,7 +7,9 @@
 
 use serde_json::Value;
 
-use crate::workbook_format::data::{WorkbookAttachment, WorkbookConnection, WorkbookData, WORKBOOK_FORMAT_VERSION};
+use crate::workbook_format::data::{
+    DriveLink, WorkbookAttachment, WorkbookConnection, WorkbookData, WORKBOOK_FORMAT_VERSION,
+};
 use crate::workbook_format::files::with_workbook_scripts;
 
 /// Do two workbook files hold the same fields? The order of their keys doesn't count.
@@ -29,6 +31,13 @@ pub fn properties_patch(
     if !ephemeral {
         file.metadata.ephemeral = None;
     }
+    file
+}
+
+/// The workbook file with the link to its file in a drive, none removes the link
+pub fn drive_link_patch(existing: &WorkbookData, link: Option<&DriveLink>) -> WorkbookData {
+    let mut file = existing.clone();
+    file.metadata.drive = link.cloned();
     file
 }
 

@@ -1432,6 +1432,9 @@ fn exports_only_the_connections_that_the_scripts_use_with_fresh_ids() {
     let mut bundle = tables_bundle();
     bundle.workbook.scripts.pop();
     bundle.scripts.pop();
+    bundle.workbook.metadata.drive =
+        DriveLink::from_json(&json!({ "provider": "google", "fileId": "f", "revision": "1" }));
+    assert!(bundle.workbook.metadata.drive.is_some());
     let bundle = exported_bundle(bundle, vec![]);
     assert_eq!(
         bundle.workbook.connections.iter().map(|c| c.connection_id.as_str()).collect::<Vec<_>>(),
@@ -1448,6 +1451,8 @@ fn exports_only_the_connections_that_the_scripts_use_with_fresh_ids() {
         ..Default::default()
     };
     let (workbook, catalogs) = shared_export_head(&bundle.workbook, &bundle.catalogs, &live, &options, &mut uuids());
+    // The link to the file in a drive stays on the device
+    assert_eq!(workbook.metadata.drive, None);
     // The workbook and its connection get fresh ids
     assert_ne!(workbook.workbook_id, bundle.workbook.workbook_id);
     assert_ne!(workbook.connections[0].connection_id, TEST_CONNECTION_ID);

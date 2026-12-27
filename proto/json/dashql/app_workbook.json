@@ -131,6 +131,26 @@
       "enum": ["FILE", "LOCAL", "HTTP"],
       "description": "The origin type of the workbook"
     },
+    "WorkbookDriveLink": {
+      "type": "object",
+      "description": "A file in a drive at a revision of its content",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "description": "The drive, e.g. google"
+        },
+        "fileId": {
+          "type": "string",
+          "description": "The id of the file in the drive"
+        },
+        "revision": {
+          "type": "string",
+          "description": "The revision that the workbook was opened from or saved as"
+        }
+      },
+      "required": ["provider", "fileId", "revision"],
+      "additionalProperties": false
+    },
     "WorkbookMetadata": {
       "type": "object",
       "description": "Workbook metadata",
@@ -155,6 +175,10 @@
         "ephemeral": {
           "type": "boolean",
           "description": "Is this the workbook of the greeter? It has no scripts and is promoted to a full workbook by its first script"
+        },
+        "drive": {
+          "$ref": "#/definitions/WorkbookDriveLink",
+          "description": "The file in a drive, e.g. Google Drive, that the workbook is saved to. It stays on the device, no export carries it"
         }
       },
       "additionalProperties": false

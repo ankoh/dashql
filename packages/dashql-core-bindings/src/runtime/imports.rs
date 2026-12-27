@@ -36,7 +36,7 @@ use dashql_core_storage::workbook_format::connection_import::{
     ConnectionImportDecision, ConnectionImportPlanItem,
 };
 use dashql_core_storage::workbook_format::data::{
-    ConnectionEntry, WorkbookData, WorkbookMetadata, WORKBOOK_FORMAT_VERSION,
+    ConnectionEntry, DriveLink, WorkbookData, WorkbookMetadata, WORKBOOK_FORMAT_VERSION,
 };
 use dashql_core_storage::workbook_format::files::file_name_key;
 use dashql_core_storage::workbook_format::files::nfc;
@@ -64,6 +64,7 @@ use super::results;
 use super::storage::restore_view::RestoreScriptFile;
 use super::storage::{entry_path, find_workbook, load_workbook, RuntimeWriter};
 use super::workbooks::view::WorkbookDataFile;
+use super::workbooks::Workbooks;
 use super::Restorer;
 use crate::host::{call_method, field, string_field, text, JsPlatform};
 use crate::views::JsonValue;
@@ -337,7 +338,12 @@ impl Imports {
     }
 
     /// Read a source into a pending import
-    pub async fn read(self: Rc<Self>, source: JsValue) -> Result<ImportPreview, HostError> {
+    pub async fn read(self: Rc<Self>, source: JsValue, workbooks: Rc<Workbooks>) -> Result<ImportPreview, HostError> {
+        let drive = field(&source, "drive").map(|drive| {
+            DriveLink::from_json(&JsonValue::of(&drive).0)
+                .ok_or_else(|| HostError::new("the file in a drive of an import names no provider, file and revision"))
+        });
+        let drive = drive.transpose()?;
         let source = source_of(&source)?;
         let files = HostFiles::new(self.platform.clone());
         let (bundle, files_valid, native_path) = match &source {
@@ -352,7 +358,13 @@ impl Imports {
         // Malformed catalog files never reach the storage. They aren't analyzed, they may reference what only their
         // connection knows.
         let (catalogs, invalid_catalogs) = filter_invalid_workbook_catalogs(&bundle.catalogs);
-        let bundle = WorkbookBundle { catalogs, ..bundle };
+        let mut bundle = WorkbookBundle { catalogs, ..bundle };
+        // The link of another device never counts. The workbook that is saved to the file is the one to replace, also
+        // when it was imported as a copy under another id.
+        if let Some(workbook_id) = drive.as_ref().and_then(|drive| workbooks.drive_file(drive).workbook_id) {
+            bundle.workbook.workbook_id = workbook_id;
+        }
+        bundle.workbook.metadata.drive = drive;
         if !invalid_catalogs.is_empty() {
             let joined = invalid_catalogs.join(", ");
             self.log(
@@ -713,7 +725,10 @@ impl Imports {
         let files = HostFiles::new(self.platform.clone());
         let bundle = read_stored_bundle(&self.platform, writer.storage.stamps(), &files, &workbook_id, false).await?;
         let copy_id = self.new_uuid()?;
-        writer.write_fresh(&with_fresh_identity(&bundle, &copy_id), &copy_id).await?;
+        let mut copy = with_fresh_identity(&bundle, &copy_id);
+        // The file in a drive stays the one of the original
+        copy.workbook.metadata.drive = None;
+        writer.write_fresh(&copy, &copy_id).await?;
         restorer.restore_workbook(copy_id.clone()).await?;
         self.log(LogLevel::Info, "Duplicated a workbook", &[("workbookId", &workbook_id), ("copyId", &copy_id)]);
         Ok(copy_id)

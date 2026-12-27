@@ -100,6 +100,35 @@ pub struct WorkbookAttachment {
     pub name: String,
 }
 
+/// The file in a drive, e.g. Google Drive, that a workbook is saved to. The link stays on the device, no export carries it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriveLink {
+    /// The drive, a name of the host
+    pub provider: String,
+    /// The id of the file in the drive
+    pub file_id: String,
+    /// The revision of the content that the workbook was opened from or saved as
+    pub revision: String,
+}
+
+impl DriveLink {
+    /// Read a link, none if a field is missing
+    pub fn from_json(value: &Value) -> Option<Self> {
+        let string = |key: &str| value.get(key).and_then(Value::as_str).filter(|v| !v.is_empty()).map(str::to_string);
+        Some(DriveLink { provider: string("provider")?, file_id: string("fileId")?, revision: string("revision")? })
+    }
+
+    /// The link as JSON
+    pub fn to_json(&self) -> Value {
+        json!({ "provider": self.provider, "fileId": self.file_id, "revision": self.revision })
+    }
+
+    /// Do two links name the same file?
+    pub fn same_file(&self, other: &DriveLink) -> bool {
+        self.provider == other.provider && self.file_id == other.file_id
+    }
+}
+
 /// The metadata of a workbook
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct WorkbookMetadata {
@@ -113,6 +142,8 @@ pub struct WorkbookMetadata {
     pub created_at: Option<String>,
     /// Is this the workbook of the greeter?
     pub ephemeral: Option<bool>,
+    /// The file in a drive that the workbook is saved to
+    pub drive: Option<DriveLink>,
     /// Fields the schema doesn't know
     pub extra: JsonObject,
 }
@@ -131,6 +162,7 @@ impl WorkbookMetadata {
                 "originalHttpUrl" => metadata.original_http_url = value.as_str().map(str::to_string),
                 "createdAt" => metadata.created_at = value.as_str().map(str::to_string),
                 "ephemeral" => metadata.ephemeral = value.as_bool(),
+                "drive" => metadata.drive = DriveLink::from_json(value),
                 // The link to a published workbook of a cloud, of an earlier version
                 "cloud" => {}
                 _ => {
@@ -155,6 +187,9 @@ impl WorkbookMetadata {
         string("createdAt", &self.created_at);
         if let Some(ephemeral) = self.ephemeral {
             object.insert("ephemeral".into(), json!(ephemeral));
+        }
+        if let Some(drive) = &self.drive {
+            object.insert("drive".into(), drive.to_json());
         }
         append_extra(&mut object, &self.extra);
         Value::Object(object)

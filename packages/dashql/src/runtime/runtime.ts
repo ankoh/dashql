@@ -103,7 +103,7 @@ export type Settled = core.DispatchOutcome & { settled: Promise<void> };
 /// The source of an import: a `.dashql` archive, a workbook folder, or the files of a workbook folder that the user
 /// picked
 export type ImportSource =
-    | { archive: Blob }
+    | { archive: Blob; /** The file in a drive that the archive is */ drive?: core.WorkbookDriveLink }
     | { folder: core.RuntimeImportFolder }
     | { pickedFolder: core.RuntimePickedFile[] };
 
@@ -758,6 +758,11 @@ export class Runtime {
         return { archive, results: outcome.results };
     }
 
+    /// The workbook that is saved to a file in a drive, and whether the drive holds another revision of the file
+    driveFile(file: core.WorkbookDriveLink): core.DriveFileState {
+        return this.live().driveFile(file);
+    }
+
     /// Read a workbook to import: nothing is written until `commitImport`, `dropImport` lets go of it.
     /// Resolves with the workbook, the registered workbook with the same id and the questions about its connections.
     async readImport(source: ImportSource): Promise<core.ImportPreview> {
@@ -765,7 +770,7 @@ export class Runtime {
         if (!('archive' in source)) return await module.readImport(source);
         const archive = this.handles.register(source.archive);
         try {
-            return await module.readImport({ archive });
+            return await module.readImport({ archive, drive: source.drive });
         } finally {
             this.handles.release(archive);
         }

@@ -76,6 +76,11 @@ pub fn workbook_attachment_list_key(workbook_id: &str) -> String {
     format!("{}:attachments", workbook_file_key(workbook_id))
 }
 
+/// The key of the link of a workbook file to its file in a drive
+pub fn workbook_drive_link_key(workbook_id: &str) -> String {
+    format!("{}:drive", workbook_file_key(workbook_id))
+}
+
 /// The key of an attachment of a workbook, `<workbookId>/attachments/<file>`
 pub fn attachment_key(workbook_id: &str, file_name: &str) -> String {
     format!("{workbook_id}/{STORAGE_ATTACHMENTS_FOLDER}/{file_name}")

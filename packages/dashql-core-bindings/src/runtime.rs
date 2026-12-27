@@ -83,7 +83,8 @@ use storage::restore_view::{RestoreOutcome, RestoreProgress as RestoreProgressVi
 use storage::view::{StorageHoldReason, StorageKeyStatistics, StorageWriteStatistics};
 use storage::{error_value, JsStorage, StorageCommand, StorageState, StorageView};
 use workbooks::view::{
-    EditorEventOutcome, WorkbookDerivedView, WorkbookListView, WorkbookScriptKeys, WorkbookScriptView, WorkbookView,
+    DriveFileState, EditorEventOutcome, WorkbookDerivedView, WorkbookDriveLink, WorkbookListView, WorkbookScriptKeys,
+    WorkbookScriptView, WorkbookView,
 };
 use workbooks::{Applied, NewWorkbook, Workbooks};
 
@@ -675,6 +676,7 @@ impl Runtime {
             W::SetDefaultView { view } => {
                 workbooks.change(workbook_id, |workbook| workbook.set_default_view(view.as_deref()))
             }
+            W::SetDriveLink { link } => workbooks.set_drive_link(workbook_id, link.map(Into::into)),
             W::SetScriptConnection { file_name, connection_id } => {
                 let connection = workbooks.script_connection(&connection_id)?;
                 workbooks.change(workbook_id, |workbook| workbook.set_script_connection(&file_name, connection))
@@ -2092,11 +2094,18 @@ impl Runtime {
         })
     }
 
+    /// The workbook that is saved to a file in a drive, and whether the drive holds another revision of the file
+    #[wasm_bindgen(js_name = driveFile)]
+    pub fn drive_file(&self, file: Ts<WorkbookDriveLink>) -> Result<Ts<DriveFileState>, JsError> {
+        to_js(&self.workbooks.drive_file(&from_js(&file)?.into()))
+    }
+
     /// Read a workbook to import: a `.dashql` archive or a workbook folder. Nothing is written, the import waits
-    /// for `commitImport` or `dropImport`. Resolves with what an import would write, the registered workbook with the same id and the questions about the connections.
+    /// for `commitImport` or `dropImport`. The import of a file in a drive links the workbook to it, and takes the id of
+    /// the workbook that is saved to the file already, so that it replaces that one. Resolves with what an import would write, the registered workbook with the same id and the questions about the connections.
     #[wasm_bindgen(js_name = readImport, unchecked_return_type = "Promise<ImportPreview>")]
     pub fn read_import(&self, #[wasm_bindgen(unchecked_param_type = "ImportSource")] source: JsValue) -> Promise {
-        let read = self.imports.clone().read(source);
+        let read = self.imports.clone().read(source, self.workbooks.clone());
         future_to_promise(async move {
             let preview = read.await.map_err(|error| error_value(&error))?;
             Ok(to_js(&preview).map_err(JsValue::from)?.into())
