@@ -3,7 +3,7 @@ import * as React from 'react';
 import { randomScriptName } from './script_name.js';
 import type { ScriptData, WorkbookAction } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 
 /// What a new script starts with
 export interface NewScript {
@@ -30,9 +30,8 @@ export function createScriptAction(script: NewScript): WorkbookAction {
 
 /// Read a script as the runtime holds it now, e.g. the file name of a renamed script: the store takes the changes first
 export function useLiveScriptReader(): (scriptKey: number) => ScriptData | null {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback((scriptKey: number) => {
-        if (runtime == null) return null;
         runtime.flush();
         return runtime.store.get('script', scriptKey);
     }, [runtime]);

@@ -11,6 +11,8 @@ import {
     useSalesforceLoginDialog,
 } from './salesforce_login_dialog.js';
 import type { SalesforceLoginHistoryEntry } from './salesforce_login_history.js';
+import type { Runtime } from '@akohn/dashql/runtime';
+import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 function setInputValue(input: HTMLInputElement, value: string) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
@@ -70,6 +72,7 @@ function historyEntry(index: number): HTMLButtonElement {
 }
 
 describe('useSalesforceLoginDialog', () => {
+    const runtime = fakeRuntime({ core: { hyperCloudDefaultDatabaseName: () => '' } as unknown as Runtime['core'] });
     let container: HTMLDivElement;
     let root: Root;
     let mounted: boolean;
@@ -100,11 +103,11 @@ describe('useSalesforceLoginDialog', () => {
         loadHistory = vi.fn().mockResolvedValue([]);
         deleteHistoryEntry = vi.fn().mockResolvedValue([]);
         act(() => root.render(
-            <Harness
+            <FakeRuntime runtime={runtime}><Harness
                 openOAuthPopup={openOAuthPopup}
                 loadHistory={loadHistory}
                 deleteHistoryEntry={deleteHistoryEntry}
-            />,
+            /></FakeRuntime>,
         ));
     });
 
@@ -400,7 +403,7 @@ describe('useSalesforceLoginDialog', () => {
     });
 
     it('submits without opening a popup for native OAuth', async () => {
-        act(() => root.render(<Harness nativeOAuth openOAuthPopup={openOAuthPopup} />));
+        act(() => root.render(<FakeRuntime runtime={runtime}><Harness nativeOAuth openOAuthPopup={openOAuthPopup} /></FakeRuntime>));
         const result = open();
         fillValidForm();
 

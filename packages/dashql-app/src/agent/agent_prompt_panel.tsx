@@ -5,7 +5,7 @@ import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-rea
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { ChevronDownIcon, ChevronRightIcon, SquareFillIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { MarkdownText } from '@akohn/dashql-react/components/visualization/markdown_view';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import { formatAgentDuration, type AgentSession, type AgentTurn } from './agent_session.js';
 import type { AgentSessionStep } from './agent_session_state.js';
 
@@ -23,11 +23,11 @@ function useNow(ticking: boolean): number {
     return now;
 }
 
-/// A text of the agent as Markdown, compiled by the core: no raw HTML, no unsafe links, no images. Without the core the
-/// text shows as it is.
+/// A text of the agent as Markdown, compiled by the core: no raw HTML, no unsafe links, no images. A text that
+/// doesn't compile shows as it is.
 const AgentMarkdown: React.FC<{ text: string; className: string; testId?: string }> = ({ text, className, testId }) => {
-    const core = useOptionalRuntime()?.core ?? null;
-    const document = React.useMemo(() => core?.compileMarkdown(text) ?? null, [core, text]);
+    const core = useRuntime().core;
+    const document = React.useMemo(() => core.compileMarkdown(text), [core, text]);
     if (document == null) return <div className={className} data-plain="" data-testid={testId}>{text}</div>;
     return <MarkdownText className={className} document={document} data-testid={testId} />;
 };

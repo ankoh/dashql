@@ -27,7 +27,7 @@ import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { deleteScript, useScriptSelection } from '../scripts/script_selection.js';
 import { getScriptRefs, type ModifyWorkbookScripts, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { createScriptAction } from '../scripts/script_creation.js';
-import { useOptionalRuntime, useRuntime, useViewReader } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { RenameDraftReferences } from '../attachment_rename.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
@@ -112,8 +112,6 @@ export interface WorkbookFeedDependencies {
     useAttachmentCommands: () => Pick<Runtime, 'attachFiles'>;
     usePickScriptConnection: typeof usePickScriptConnection;
     useKeyEvents: typeof useKeyEvents;
-    /// Reads the scripts in the handlers, the feed doesn't render with their keystrokes
-    useViewReader: typeof useViewReader;
     ScriptFeedRow: typeof ScriptFeedRow;
 }
 
@@ -122,7 +120,6 @@ const DEFAULT_DEPENDENCIES: WorkbookFeedDependencies = {
     useAttachmentCommands: () => useRuntime(),
     usePickScriptConnection,
     useKeyEvents,
-    useViewReader,
     ScriptFeedRow,
 };
 
@@ -170,17 +167,18 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const scriptOrder = props.workbookScripts.scriptOrder;
     // The scripts of the workbook as the handlers read them. The feed doesn't subscribe to them, every keystroke changes
     // one of them: the rows read their scripts.
-    const readView = dependencies.useViewReader();
+    const runtime = useRuntime();
+    const store = runtime.store;
     // The estimated heights only matter until a row is measured.
     // Don't re-estimate (and copy the text of every script) whenever any script changes.
     const canonicalEntries = React.useMemo(
         () => getScriptRefs({ scriptRefs, scriptOrder }).map(entry => ({
             ...entry,
             estimatedHeight: estimateFeedEntryHeight(
-                readView('script', entry.scriptId)?.scriptSession.getText() ?? '',
+                store.get('script', entry.scriptId)?.scriptSession.getText() ?? '',
             ),
         })),
-        [scriptRefs, scriptOrder, readView],
+        [scriptRefs, scriptOrder, store],
     );
     const [displayEntries, setDisplayEntries] = React.useState(() => ({
         source: canonicalEntries,
@@ -319,21 +317,20 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     // A mention of a script goes to the cursor of the script editor that had the focus last, other than the editor of
     // the script itself, or into the question of the prompt
     const lastFocusedEditor = useLastFocusedEditor();
-    const runtime = useOptionalRuntime();
     const promptRef = props.promptRef;
     // The mention of a table parameter, a script that is not `fileName` reads it
     const handleMention = React.useCallback((name: string, fileName: string | null) => {
         const view = lastFocusedEditor();
         if (view != null && view !== promptRef?.current?.view) {
             const scriptKey = view.state.field(DashQLProcessorPlugin, false)?.scriptKey;
-            const target = scriptKey != null ? readView('script', scriptKey) : null;
-            if (target != null && target.fileName !== fileName && runtime != null) {
+            const target = scriptKey != null ? store.get('script', scriptKey) : null;
+            if (target != null && target.fileName !== fileName) {
                 insertTableParameter(view, runtime.core, name);
                 return;
             }
         }
         promptRef?.current?.mention(name);
-    }, [lastFocusedEditor, promptRef, runtime, readView]);
+    }, [lastFocusedEditor, promptRef, runtime, store]);
     const handleTargetScript = React.useCallback((fileName: string) => handleMention(scriptDisplayName(fileName), fileName), [handleMention]);
     const handleMentionAttachment = React.useCallback((name: string) => handleMention(name, null), [handleMention]);
 
@@ -360,7 +357,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
                     return;
                 }
                 const focused = selection.selectedRef(latest.current.workbookScripts);
-                const focusedScript = focused != null ? readView('script', focused.scriptId) : null;
+                const focusedScript = focused != null ? store.get('script', focused.scriptId) : null;
                 if (focusedScript?.pendingDiff != null) {
                     event.preventDefault();
                     apply(focusedScript.scriptKey);
@@ -368,7 +365,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
             },
         });
         return [diffKey('Enter', handleAcceptDiff), diffKey('Escape', handleRejectDiff)];
-    }, [feedActive, handleAcceptDiff, handleRejectDiff, selection, readView]);
+    }, [feedActive, handleAcceptDiff, handleRejectDiff, selection, store]);
     dependencies.useKeyEvents(keyHandlers);
 
     // The docked prompt floats over the bottom of the feed, the last script scrolls clear of it. An empty feed shows
@@ -491,13 +488,13 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
             return;
         }
         // Every use of a name references the same script
-        const mark = readView('workbookDerived', workbookId)?.references.get(scriptKey)?.marks.find(m => m.parameter === click.name);
+        const mark = store.get('workbookDerived', workbookId)?.references.get(scriptKey)?.marks.find(m => m.parameter === click.name);
         const fileName = mark?.target ?? null;
         const target = fileName == null ? null : latest.current.workbookScripts.scriptRefs[fileName]?.scriptId;
         if (fileName == null || target == null || target === scriptKey) return;
         handleFocus(fileName);
         keepInView(target);
-    }, [handleFocus, keepInView, readView, workbookId]);
+    }, [handleFocus, keepInView, store, workbookId]);
 
     const handleCreate = React.useCallback((index: number) => {
         const prev = latest.current.workbookScripts;
@@ -515,11 +512,11 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     // The agent of a session in the terminal answers questions in the scripts of the workbook, the prompt follows the
     // session and the feed shows the scripts of the agent
     const handleShowAgentScript = React.useCallback((scriptKey: number) => {
-        const scriptData = readView('script', scriptKey);
+        const scriptData = store.get('script', scriptKey);
         if (scriptData == null) return;
         handleFocus(scriptData.fileName);
         revealScript(scriptKey, 'script');
-    }, [handleFocus, revealScript, readView]);
+    }, [handleFocus, revealScript, store]);
     React.useImperativeHandle(props.handleRef, () => ({
         follow: followAgentScript,
         show: handleShowAgentScript,

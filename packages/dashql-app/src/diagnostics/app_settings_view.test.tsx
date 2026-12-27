@@ -16,6 +16,7 @@ import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_tes
 import { applyFlavorToDocument } from '../config/flavor_resolution.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { AppSetupConfirmationProvider } from '../app/loading/app_setup_confirmation.js';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 describe('AppSettings', () => {
     let root: ReturnType<typeof createTestRoot>;
@@ -36,7 +37,7 @@ describe('AppSettings', () => {
 
     async function render(requested: AppFlavor | null = null) {
         await root.render(
-            <LoggerProvider>
+            <FakeRuntime><LoggerProvider>
                 <FlavorProvider requested={requested}>
                     <AppConfigProvider>
                         <MemoryRouter initialEntries={['/']}>
@@ -51,7 +52,7 @@ describe('AppSettings', () => {
                         </MemoryRouter>
                     </AppConfigProvider>
                 </FlavorProvider>
-            </LoggerProvider>,
+            </LoggerProvider></FakeRuntime>,
         );
         // The config is downloaded from config.json
         await vi.waitFor(() => expect(config).not.toBeNull());

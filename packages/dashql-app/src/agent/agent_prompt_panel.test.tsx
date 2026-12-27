@@ -148,12 +148,6 @@ describe('Agent prompt panel', () => {
         expect(container.querySelectorAll('[data-testid="composer-agent-step"]')).toHaveLength(4);
     });
 
-    it('shows an answer as text without the core', () => {
-        act(() => root.render(<AgentPromptPanel session={agentSession({ turns: [answered(1, 'q', 'There are **42** orders')] })} />));
-        expect(answerOf(container)?.textContent).toBe('There are **42** orders');
-        expect(answerOf(container)?.hasAttribute('data-plain')).toBe(true);
-    });
-
     it('starts a new conversation and hides the conversation', () => {
         const onHide = vi.fn();
         const agent = agentSession({ turns: [answered(1, 'q', 'a')] });

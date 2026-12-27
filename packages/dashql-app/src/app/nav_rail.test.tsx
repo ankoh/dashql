@@ -9,6 +9,7 @@ import { isWorkspacePath, NavRailPages } from './nav_rail.js';
 import { FlavorProvider } from '../config/flavor_provider.js';
 import { type AppFlavor, DASHQL_FLAVOR, DBCOM_FLAVOR } from '../config/flavors.js';
 import { WorkbookViewModeProvider } from '../workbook/workbook_view_mode.js';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 describe('Nav rail', () => {
     it('marks the workbook pages as the workspace', () => {
@@ -40,13 +41,13 @@ describe('Nav rail pages', () => {
 
     // A workbook is open, so the rail shows the shell
     const render = (flavor: AppFlavor) => act(() => root.render(
-        <MemoryRouter initialEntries={['/workbooks/abc']}>
+        <FakeRuntime><MemoryRouter initialEntries={['/workbooks/abc']}>
             <FlavorProvider requested={flavor}>
                 <WorkbookViewModeProvider>
                     <NavRailPages wide={true} />
                 </WorkbookViewModeProvider>
             </FlavorProvider>
-        </MemoryRouter>,
+        </MemoryRouter></FakeRuntime>,
     ));
     const items = () => [...container.querySelectorAll('button, [role="separator"]')]
         .map(e => e.getAttribute('aria-label') ?? '|');

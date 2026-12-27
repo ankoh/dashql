@@ -3,7 +3,7 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { writeResultOf, type StorageWriteResult } from '@akohn/dashql/runtime/runtime_storage';
-import { useConnection, useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useConnection, useRuntime } from '@akohn/dashql-react/hooks';
 
 // Saving a connection is a command of the runtime (docs/design/dashql_runtime.md), the view of the connection shows the
 // save while it runs. This module turns the outcomes into what the settings show.
@@ -59,7 +59,7 @@ const SAVE_STATES = new WeakMap<core.ConnectionSaveView, ConnectionSaveState>();
 
 /// Save a connection and observe the save state
 export function useConnectionSave(connectionId: string | null) {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const view = useConnection(connectionId)?.save ?? null;
     let state = IDLE_SAVE_STATE;
     if (view != null) {
@@ -67,11 +67,11 @@ export function useConnectionSave(connectionId: string | null) {
         SAVE_STATES.set(view, state);
     }
     const save = React.useCallback(async (): Promise<ConnectionSaveResult | null> => {
-        if (connectionId == null || runtime == null) return null;
+        if (connectionId == null) return null;
         return saveResultOf(await runtime.saveConnection(connectionId));
     }, [connectionId, runtime]);
     const retry = React.useCallback(async (workbookIds: string[]): Promise<ConnectionSaveResult | null> => {
-        if (connectionId == null || runtime == null) return null;
+        if (connectionId == null) return null;
         const retried = await runtime.retrySave(connectionId, workbookIds);
         return retried == null ? null : saveResultOf(retried);
     }, [connectionId, runtime]);
@@ -79,19 +79,19 @@ export function useConnectionSave(connectionId: string | null) {
 }
 
 /// Save the params of any connection, e.g. of a connection that is not shown
-export function useConnectionSaver(): (connectionId: string, params: ConnectionParams) => Promise<ConnectionSaveResult | null> {
-    const runtime = useOptionalRuntime();
+export function useConnectionSaver(): (connectionId: string, params: ConnectionParams) => Promise<ConnectionSaveResult> {
+    const runtime = useRuntime();
     return React.useCallback(async (connectionId: string, params: ConnectionParams) => {
-        return runtime == null ? null : saveResultOf(await runtime.saveConnection(connectionId, params));
+        return saveResultOf(await runtime.saveConnection(connectionId, params));
     }, [runtime]);
 }
 
 /// Save the draft of a connection before connecting with it.
 /// Resolves false if the connection must not be set up because the draft could not be saved.
 export function useSaveBeforeConnect(connectionId: string | null): () => Promise<boolean> {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback(async () => {
-        if (connectionId == null || runtime == null) return true;
+        if (connectionId == null) return true;
         const connection = runtime.connection(connectionId);
         if (connection?.paramsDraft == null) return true;
         const result = await runtime.saveConnection(connectionId);

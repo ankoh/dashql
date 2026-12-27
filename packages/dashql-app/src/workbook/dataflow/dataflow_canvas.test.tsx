@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type * as core from '@akohn/dashql';
+import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +78,7 @@ describe('DataflowCanvas', () => {
     });
 
     const render = (onInspect?: (scriptKey: number) => void) => act(() => root.render(
-        <DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} onInspect={onInspect} dependencies={dependencies} />,
+        <RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} onInspect={onInspect} dependencies={dependencies} /></RuntimeContextProvider>,
     ));
     const key = (fileName: string) => workbook.scriptRefs[fileName].scriptId;
     const box = (fileName: string) => container.querySelector<SVGGElement>(`[data-dataflow-box="${key(fileName)}"]`)!;
@@ -85,11 +86,11 @@ describe('DataflowCanvas', () => {
 
     it('waits for the layout module and tells when it failed to load', () => {
         const loading = { ...dependencies, useDataflowModule: () => ({ layout: null, error: null }) };
-        act(() => root.render(<DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={loading} />));
+        act(() => root.render(<RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={loading} /></RuntimeContextProvider>));
         expect(container.querySelector('[data-testid="dataflow-loading"]')).not.toBeNull();
         expect(container.querySelector('[data-dataflow-box]')).toBeNull();
         const failed = { ...dependencies, useDataflowModule: () => ({ layout: null, error: new Error('offline') }) };
-        act(() => root.render(<DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={failed} />));
+        act(() => root.render(<RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={failed} /></RuntimeContextProvider>));
         expect(container.querySelector('[data-testid="dataflow-loading"]')?.textContent).toContain('offline');
     });
 
@@ -380,7 +381,7 @@ describe('DataflowCanvas', () => {
         const request = { scriptKey: key('far.sql') };
         const bottomInset = () => 150;
         act(() => root.render(
-            <DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} revealRequest={request} bottomInset={bottomInset} dependencies={dependencies} />,
+            <RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} revealRequest={request} bottomInset={bottomInset} dependencies={dependencies} /></RuntimeContextProvider>,
         ));
         const frame = () => container.querySelector<SVGRectElement>(`rect[data-dataflow-card="${key('far.sql')}"]`)!;
         expect(frame().getAttribute('data-selected')).toBe('false');
@@ -487,9 +488,9 @@ describe('DataflowCanvas', () => {
 
     it('moves the boxes of a read-only workbook while the canvas is open, without a resize and without saving them', () => {
         act(() => root.render(
-            <WorkbookReadOnlyContext.Provider value={true}>
+            <RuntimeContextProvider value={test.runtime}><WorkbookReadOnlyContext.Provider value={true}>
                 <DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={dependencies} />
-            </WorkbookReadOnlyContext.Provider>,
+            </WorkbookReadOnlyContext.Provider></RuntimeContextProvider>,
         ));
         expect(container.querySelector('[data-dataflow-resize]')).toBeNull();
         expect(container.querySelector('[data-dataflow-action="add"]')).toBeNull();

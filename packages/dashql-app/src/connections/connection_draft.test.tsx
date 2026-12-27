@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as core from '@akohn/dashql';
 import { testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 import type { Runtime } from '@akohn/dashql/runtime';
-import { useConnection, useDispatch, useRuntime } from '@akohn/dashql-react/hooks';
+import { useConnection, useRuntime } from '@akohn/dashql-react/hooks';
 import { ConnectionHealth, ConnectionStatus, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { useConnectionDraftForm } from './connection_draft.js';
 import { ConnectorType, CONNECTOR_INFOS } from '@akohn/dashql/platform/connections/connector_info';
@@ -67,7 +67,7 @@ describe('durable connection drafts', () => {
         function Harness() {
             appRuntime = useRuntime();
             current = useConnection(TEST_CONNECTION_ID) as ConnectionState;
-            dispatch = useDispatch({ connection: TEST_CONNECTION_ID });
+            dispatch = action => appRuntime.dispatch({ connection: TEST_CONNECTION_ID }, action);
             [value, edit] = useConnectionDraftForm(TEST_CONNECTION_ID,
                 params => params && 'trino' in params ? params.trino.endpoint : '',
                 endpoint => edited(current.params, endpoint));
@@ -116,7 +116,7 @@ describe('durable connection drafts', () => {
         function Harness() {
             appRuntime = useRuntime();
             draft = (useConnection(TEST_CONNECTION_ID) as ConnectionState | null)?.paramsDraft ?? undefined;
-            dispatch = useDispatch({ connection: TEST_CONNECTION_ID });
+            dispatch = action => appRuntime.dispatch({ connection: TEST_CONNECTION_ID }, action);
             [form, edit] = useConnectionDraftForm(TEST_CONNECTION_ID,
                 params => buildHyperConnectionPageState(params && 'hyper' in params ? params.hyper as Parameters<typeof buildHyperConnectionPageState>[0] : undefined),
                 value => ({ hyper: { ...buildHyperConnectionSetupParams(value), draftRows: { metadata: value.gRPCMetadata, queryParameters: value.queryParameters } } }));

@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { inputConsumerScripts, workbookInputLiteral, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
-import { useOptionalRuntime, useView, useWorkbookExecution, useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbookExecution, useWorkbookInputs, useWorkbookRun } from '@akohn/dashql-react/hooks';
 
 const NO_INPUTS: ReadonlySet<string> = new Set();
 
@@ -18,14 +18,12 @@ export function useApplyWorkbookInput(workbookId: string, modifyWorkbookScripts:
     const executionRef = React.useRef(execution);
     executionRef.current = execution;
 
-    const busy = useView('run', workbookId)?.busyInputs;
+    const busy = useWorkbookRun(workbookId)?.busyInputs;
     const busyInputs = React.useMemo(() => busy == null || busy.length === 0 ? NO_INPUTS : new Set(busy), [busy]);
 
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const literalOf = React.useCallback((input: WorkbookInput, value: string) => {
-        const instance = runtime?.core;
-        if (instance == null) return { error: 'The runtime has no core' };
-        return workbookInputLiteral(instance, input.type, value);
+        return workbookInputLiteral(runtime.core, input.type, value);
     }, [runtime]);
     const apply = React.useCallback((name: string, literal: string) => {
         const input = inputsRef.current?.find(i => i.name === name);
@@ -34,7 +32,7 @@ export function useApplyWorkbookInput(workbookId: string, modifyWorkbookScripts:
         // E.g. a script can't hold the value, the runtime logs why
         if (!outcome.ok) return;
         // The run reads the scripts with their new tags
-        runtime?.flush();
+        runtime.flush();
         executionRef.current.start({ inputs: [name] });
     }, [modifyWorkbookScripts, runtime]);
     return { apply, literalOf, busyInputs };

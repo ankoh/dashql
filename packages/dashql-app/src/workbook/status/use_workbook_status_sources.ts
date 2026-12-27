@@ -12,7 +12,7 @@ import { runStepText } from '../feed/workbook_run_step.js';
 import { useCloudPublishStatus, type CloudPublishStatus } from '../../cloud/cloud_publish_status.js';
 import { WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from './workbook_status.js';
 import { useLiveWorkbookStatuses, useWorkbookOutcomeTransitions } from './workbook_status_store.js';
-import { useOptionalRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 
 /// What the bar of Wobble tells of a publish: whether it runs and how it ended
@@ -89,9 +89,8 @@ export function workbookConnectionStatuses(connections: ReadonlyMap<string, Conn
 /// a new query or another name and when one of these queries changes, e.g. with a step of a running query, which the
 /// views of the connections leave out. A keystroke changes the view of its script, the queries stay the same.
 function useScriptQueries(scriptKeys: readonly number[]): ScriptQuery[] {
-    const store = useOptionalRuntime()?.store ?? null;
+    const { store } = useRuntime();
     const subscribe = React.useCallback((listener: () => void) => {
-        if (store == null) return () => {};
         const unsubscribeScripts = store.subscribeKind('script', listener);
         const unsubscribeQueries = store.subscribeKind('query', listener);
         return () => {
@@ -102,8 +101,8 @@ function useScriptQueries(scriptKeys: readonly number[]): ScriptQuery[] {
     // The parts of the views that the queries are made of, the queries keep their identity while the parts do
     const held = React.useRef<{ parts: unknown[]; queries: ScriptQuery[] } | null>(null);
     const snapshot = React.useCallback(() => {
-        const latest = scriptsWithQueries(scriptKeys.map(key => store?.get('script', key) ?? null));
-        const views = latest.map(({ queryId }) => (store?.get('query', queryId) ?? null) as QueryExecutionState | null);
+        const latest = scriptsWithQueries(scriptKeys.map(key => store.get('script', key)));
+        const views = latest.map(({ queryId }) => store.get('query', queryId) as QueryExecutionState | null);
         const parts = [...latest.flatMap(({ scriptKey, name, queryId }) => [scriptKey, name, queryId]), ...views];
         const last = held.current;
         if (last != null && last.parts.length === parts.length && last.parts.every((part, i) => part === parts[i])) return last.queries;

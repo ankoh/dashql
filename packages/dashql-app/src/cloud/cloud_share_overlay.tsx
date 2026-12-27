@@ -6,7 +6,7 @@ import type * as core from '@akohn/dashql';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import type { WorkbookCloudLink } from '@akohn/dashql/platform/storage/storage_backend';
 import { workbookCloudLink, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { shareLinkBase } from '../app/share_link_base.js';
@@ -119,10 +119,10 @@ export function CloudShareOverlay(props: Props): React.ReactElement {
     const buttonRef = React.useRef<HTMLButtonElement>(null);
     const link = workbookCloudLink(props.workbookScripts);
     const cloud = useCloudState(link?.connectionId);
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const [target, setTarget] = React.useState<CloudLinkTarget>('latest');
     const shared = React.useMemo<CloudPreviewLink>(
-        () => runtime == null ? { url: null, error: null, local: false } : cloudPreviewLink(runtime.core, cloud, link, target, shareLinkBase()),
+        () => cloudPreviewLink(runtime.core, cloud, link, target, shareLinkBase()),
         [runtime, cloud, link, target],
     );
     return (

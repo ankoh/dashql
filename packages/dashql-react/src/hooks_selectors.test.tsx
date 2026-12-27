@@ -6,13 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as dashql from '@akohn/dashql';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import type { ScriptReferenceReport } from '@akohn/dashql/platform/workbook/script_reference_check';
-import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { analyzeWorkbook, createTestRuntime, type TestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 
-import {
-    RuntimeContextProvider, useScriptReferences, useViewReader, useViewSelector, useWorkbookInputs,
-    type ViewReader,
-} from './hooks.js';
+import { RuntimeContextProvider, useScriptReferences, useWorkbookInputs, useWorkbookScriptKeys } from './hooks.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -36,8 +32,6 @@ function Probed<T>(props: { use: () => T; probe: Probe<T> }) {
     });
     return null;
 }
-
-const selectScriptKeys = (workbook: WorkbookScripts | null) => workbook?.scriptKeys ?? null;
 
 // The hooks that read a part of the views, a component renders again only when its part changes
 describe('the selector hooks', () => {
@@ -71,7 +65,7 @@ describe('the selector hooks', () => {
     it('renders a selector of a slice again only when the selected value changes', () => {
         const workbook = rt.addWorkbook(CONNECTION, [['alpha.sql', 'select 1'], ['beta.sql', 'select 2']]);
         const keys = probe<readonly number[] | null>();
-        render(<Probed probe={keys} use={() => useViewSelector('workbook', workbook.workbookId, selectScriptKeys)} />);
+        render(<Probed probe={keys} use={() => useWorkbookScriptKeys(workbook.workbookId)} />);
         expect(keys.value).toEqual(workbook.scriptKeys);
         expect(keys.renders).toBe(1);
 
@@ -111,19 +105,5 @@ describe('the selector hooks', () => {
         // The inputs stay
         expect(inputs.value).toEqual([]);
         expect(inputs.renders).toBe(1);
-    });
-
-    it('reads the views when it is called, without rendering again', () => {
-        const workbook = rt.addWorkbook(CONNECTION, [['alpha.sql', 'select 1']]);
-        const key = workbook.scriptKeys[0];
-        const reader = probe<ViewReader>();
-        render(<Probed probe={reader} use={useViewReader} />);
-        const read = reader.value!;
-        expect(read('script', key)?.fileName).toBe('alpha.sql');
-
-        apply(workbook.workbookId, { kind: 'renameScript', value: { fileName: 'alpha.sql', newName: 'beta' } });
-        expect(reader.renders).toBe(1);
-        expect(read('script', key)?.fileName).toBe('beta.sql');
-        expect(read('workbook', 'unknown')).toBeNull();
     });
 });

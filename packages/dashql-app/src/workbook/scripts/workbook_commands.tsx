@@ -7,7 +7,7 @@ import { useScriptSelection } from './script_selection.js';
 import type { ScriptRef } from '@akohn/dashql/platform/workbook/script_types';
 import { useLogger } from '../../host/logger_provider.js';
 import { useRouteContext } from '../../app/router.js';
-import { useConnectionViews, useOptionalRuntime, useScriptRun, useWorkbook, useWorkbookExecution } from '@akohn/dashql-react/hooks';
+import { useConnectionViews, useRuntime, useScriptRun, useWorkbook, useWorkbookExecution } from '@akohn/dashql-react/hooks';
 import { connectionHealthKey, WorkbookConnectionAttentionContext, useWorkbookConnectionAttention } from '../connections/workbook_connection_attention.js';
 import { WorkbookViewMode, useWorkbookViewMode } from '../workbook_view_mode.js';
 
@@ -46,20 +46,20 @@ export interface WorkbookCommandsDependencies {
 
 /// Read a script of the last flush without subscribing to it
 function useScriptReader(): (scriptKey: number) => ScriptData | null {
-    const runtime = useOptionalRuntime();
-    return React.useCallback((scriptKey: number) => runtime?.store.get('script', scriptKey) ?? null, [runtime]);
+    const runtime = useRuntime();
+    return React.useCallback((scriptKey: number) => runtime.store.get('script', scriptKey), [runtime]);
 }
 
 /// Read a connection of the last flush without subscribing to it
 function useConnectionReader(): (connectionId: string) => ConnectionState | null {
-    const runtime = useOptionalRuntime();
-    return React.useCallback((connectionId: string) => (runtime?.store.get('connection', connectionId) ?? null) as ConnectionState | null, [runtime]);
+    const runtime = useRuntime();
+    return React.useCallback((connectionId: string) => runtime.store.get('connection', connectionId) as ConnectionState | null, [runtime]);
 }
 
-/// Refresh the catalog of a connection, `force` refreshes the whole catalog. Without a runtime nothing is refreshed.
+/// Refresh the catalog of a connection, `force` refreshes the whole catalog.
 function useRefreshCatalog(): (connectionId: string, force: boolean) => void {
-    const runtime = useOptionalRuntime();
-    return React.useCallback((connectionId: string, force: boolean) => runtime?.refreshCatalog(connectionId, force), [runtime]);
+    const runtime = useRuntime();
+    return React.useCallback((connectionId: string, force: boolean) => runtime.refreshCatalog(connectionId, force), [runtime]);
 }
 
 /// The connections that a workbook uses, from the view of the workbook: the connections of its scripts, then its
@@ -137,8 +137,6 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
                 workbookId,
                 scriptKey: selected.scriptId.toString(),
             }, LOG_CTX);
-        } else if (runScript == null) {
-            logger.warn("Ignoring Ctrl+E without the runtime", { workbookId }, LOG_CTX);
         } else {
             await runScript(workbookScripts.workbookId, scriptData.scriptKey);
         }

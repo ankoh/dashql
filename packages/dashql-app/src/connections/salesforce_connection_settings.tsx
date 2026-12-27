@@ -5,7 +5,7 @@ import * as connection from '@akohn/dashql-jsonschema/connection.js';
 import { KeyIcon, PersonIcon } from '@akohn/dashql-react/components/symbol_icon';
 
 import { useConnectionDraftForm } from './connection_draft.js';
-import { useConnection, useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useConnection, useRuntime } from '@akohn/dashql-react/hooks';
 import { useConnectionSave } from './connection_persistence.js';
 import { useConnectionSetup } from './connection_setup.js';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
@@ -256,7 +256,7 @@ export const SalesforceConnectorSettings: React.FC<Props> = (props: Props) => {
     const connectionSetup = useConnectionSetup(props.connectionId);
     const { saving } = useConnectionSave(props.connectionId);
     const salesforceConnection = getSalesforceConnectionDetails(connectionState);
-    const defaultDatabaseName = useOptionalRuntime()?.core.hyperCloudDefaultDatabaseName() ?? '';
+    const defaultDatabaseName = useRuntime().core.hyperCloudDefaultDatabaseName();
     const paramsKey = CONNECTOR_INFOS[props.connector].paramsKey as 'salesforce' | 'dbcom';
     const isDbcomConnector = props.connector === ConnectorType.DBCOM;
     const editableParams = connectionState?.paramsDraft ?? connectionState?.params;
@@ -321,13 +321,13 @@ export const SalesforceConnectorSettings: React.FC<Props> = (props: Props) => {
 
     // The view summarizes the tokens, the page asks the runtime for them while it shows them. The tokens are opaque
     // JSON of the runtime.
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const oauthState = salesforceConnection?.connector.kind === 'salesforce' ? salesforceConnection.connector.oauthState : null;
     const coreSummary = oauthState?.coreAccessToken ?? null;
     const dcSummary = oauthState?.dataCloudAccessToken ?? null;
     // The summaries change with the tokens
     const secrets = React.useMemo(() => {
-        return props.connectionId != null && (coreSummary != null || dcSummary != null) ? runtime?.revealConnectionSecrets(props.connectionId) ?? null : null;
+        return props.connectionId != null && (coreSummary != null || dcSummary != null) ? runtime.revealConnectionSecrets(props.connectionId) : null;
     }, [runtime, props.connectionId, coreSummary, dcSummary]);
     const coreAccessToken = secrets?.coreAccessToken == null ? null : JSON.parse(secrets.coreAccessToken);
     const dcAccessToken = secrets?.dataCloudAccessToken == null ? null : JSON.parse(secrets.dataCloudAccessToken);

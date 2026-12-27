@@ -93,7 +93,7 @@ describe('QueryResultActionMenu', () => {
     }
 
     function Menu(props: { result: (scriptKey: number) => QueryExecutionState }) {
-        return <div data-testid="menu-host"><WithResultTables><QueryResultActionMenu query={props.result(scriptKey)} /></WithResultTables></div>;
+        return <div data-testid="menu-host"><WithResultTables runtime={runtime!}><QueryResultActionMenu query={props.result(scriptKey)} /></WithResultTables></div>;
     }
 
     it('renders nothing for a result without a script, outside of any provider', async () => {

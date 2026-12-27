@@ -7,8 +7,11 @@ import { LoggerProvider } from '../host/logger_provider.js';
 import { CONNECTOR_INFOS, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { ConnectionHealth, ConnectionStatus, connectorInfoOf, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectionInlineHeader } from './connection_inline_header.js';
+import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 describe('ConnectionInlineHeader', () => {
+    // No other connection shares the authentication
+    const runtime = fakeRuntime({ connectionsOfAuthentication: () => [] });
     let container: HTMLDivElement;
     let root: Root;
 
@@ -33,7 +36,7 @@ describe('ConnectionInlineHeader', () => {
         const setupConnection = vi.fn();
 
         act(() => root.render(
-            <LoggerProvider>
+            <FakeRuntime runtime={runtime}><LoggerProvider>
                 <ConnectionInlineHeader
                     connector={connectorInfoOf(connection)}
                     connection={connection}
@@ -41,7 +44,7 @@ describe('ConnectionInlineHeader', () => {
                     setupConnection={setupConnection}
                     embedded
                 />
-            </LoggerProvider>,
+            </LoggerProvider></FakeRuntime>,
         ));
 
         expect(container.querySelector('[data-testid="embedded-engine-label"]')).not.toBeNull();
@@ -59,14 +62,14 @@ describe('ConnectionInlineHeader', () => {
         } as unknown as ConnectionState;
 
         act(() => root.render(
-            <LoggerProvider>
+            <FakeRuntime runtime={runtime}><LoggerProvider>
                 <ConnectionInlineHeader
                     connector={connectorInfoOf(connection)}
                     connection={connection}
                     wrongPlatform={false}
                     setupConnection={() => {}}
                 />
-            </LoggerProvider>,
+            </LoggerProvider></FakeRuntime>,
         ));
 
         expect(container.querySelector('[data-testid="connection-setup"]')).not.toBeNull();
@@ -77,7 +80,7 @@ describe('ConnectionInlineHeader', () => {
     it('renders an optional action immediately after the connector name', () => {
         const connector = CONNECTOR_INFOS[ConnectorType.SALESFORCE_DATA_CLOUD];
         act(() => root.render(
-            <LoggerProvider>
+            <FakeRuntime runtime={runtime}><LoggerProvider>
                 <ConnectionInlineHeader
                     connector={connector}
                     connection={null}
@@ -85,7 +88,7 @@ describe('ConnectionInlineHeader', () => {
                     setupConnection={() => {}}
                     connectorNameAction={<button type="button" data-testid="history">History</button>}
                 />
-            </LoggerProvider>,
+            </LoggerProvider></FakeRuntime>,
         ));
 
         const name = container.querySelector('[data-testid="connector-name"]')!;
@@ -109,7 +112,7 @@ describe('ConnectionInlineHeader', () => {
         const changes: string[] = [];
 
         act(() => root.render(
-            <LoggerProvider>
+            <FakeRuntime runtime={runtime}><LoggerProvider>
                 <ConnectionInlineHeader
                     connector={connectorInfoOf(connection)}
                     connection={connection}
@@ -118,7 +121,7 @@ describe('ConnectionInlineHeader', () => {
                     protocols={["WASM", "V3_HTTP"]}
                     onProtocolChange={p => changes.push(p)}
                 />
-            </LoggerProvider>,
+            </LoggerProvider></FakeRuntime>,
         ));
 
         const http = container.querySelector<HTMLButtonElement>('[data-testid="protocol-option"][data-protocol="V3_HTTP"]')!;

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
+import { fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import type { Runtime } from '@akohn/dashql/runtime';
 import {
     OPEN_IMPORTED_WORKBOOK,
@@ -48,7 +49,7 @@ describe('useRouterNavigate', () => {
 
     /// Navigate from the route of workbook s0 and return the path and the context of the next location.
     /// The router navigates in a transition, so we wait for the next route context.
-    async function navigateFrom(context: RouteContext, target: RouteTarget, search = '', runtime: Runtime | null = null) {
+    async function navigateFrom(context: RouteContext, target: RouteTarget, search = '', runtime: Runtime = fakeRuntime()) {
         const current = { navigate: null as ReturnType<typeof useRouterNavigate> | null, pathname: '', search: '', context: null as RouteContext | null };
         function Probe() {
             current.navigate = useRouterNavigate();

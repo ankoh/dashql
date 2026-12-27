@@ -9,7 +9,7 @@ import {
     WorkbookScripts,
 } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useCreateWorkbook } from './workbook_lifecycle.js';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import { WorkbookViewMode, useWorkbookViewMode } from './workbook_view_mode.js';
 
 /// Create a workbook whose first script runs on a connection, a workbook without a name gets a free one
@@ -17,10 +17,10 @@ export type WorkbookCreation = (database: ConnectionState, name?: string) => Wor
 
 export function useWorkbookCreation(): WorkbookCreation {
     const allocate = useCreateWorkbook();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback((database: ConnectionState, name?: string) => {
         // The runtime names a free name, the ephemeral workbook gives up its name
-        return allocate(database.connectionId, name ?? runtime?.store.get('workbookList', 'root')?.nextWorkbookName ?? 'Untitled', false);
+        return allocate(database.connectionId, name ?? runtime.store.get('workbookList', 'root')?.nextWorkbookName ?? 'Untitled', false);
     }, [allocate, runtime]);
 }
 
@@ -31,14 +31,14 @@ export function useWorkbookCreation(): WorkbookCreation {
 /// workbook on the connection of a link that is gone moves back.
 export function useEphemeralWorkbook(): (database: ConnectionState) => WorkbookScripts {
     const allocate = useCreateWorkbook();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback((database: ConnectionState) => {
-        const existing = [...runtime?.store.all('workbook').values() ?? []].find(workbook => workbook.ephemeral);
+        const existing = [...runtime.store.all('workbook').values()].find(workbook => workbook.ephemeral);
         if (existing == null) return allocate(database.connectionId, EPHEMERAL_WORKBOOK_NAME, true);
         const current = existing.nextScriptConnectionId ?? null;
-        const currentLinked = current == null ? false : runtime?.connection(current)?.hyperLink ?? false;
+        const currentLinked = current == null ? false : runtime.connection(current)?.hyperLink ?? false;
         if (current !== database.connectionId && (getHyperLinkTabState().current === database.connectionId || currentLinked)) {
-            runtime?.dispatch({ workbook: existing.workbookId }, { kind: 'setPendingConnection', value: { connectionId: database.connectionId } });
+            runtime.dispatch({ workbook: existing.workbookId }, { kind: 'setPendingConnection', value: { connectionId: database.connectionId } });
         }
         return existing;
     }, [allocate, runtime]);
@@ -46,10 +46,9 @@ export function useEphemeralWorkbook(): (database: ConnectionState) => WorkbookS
 
 /// The ephemeral workbook on the connection that new workbooks start on, null before the app set up its connections
 export function useEnsureEphemeralWorkbook(): () => WorkbookScripts | null {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const ephemeralWorkbook = useEphemeralWorkbook();
     return React.useCallback(() => {
-        if (runtime == null) return null;
         const connections = runtime.store.all('connection') as ReadonlyMap<string, ConnectionState>;
         const embedded = findEmbeddedConnection(connections.values());
         if (embedded == null) return null;
@@ -76,13 +75,13 @@ export function useOpenGreeter(): () => void {
 /// the start of the app, an import and a cloud link navigate to their workbook themselves, and a workbook that is deleted
 /// while it is shown is left by the command that deletes it.
 export function useGreeterOfGoneWorkbook(opened: boolean): void {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const location = useLocation();
     const navigationType = useNavigationType();
     const { workbookId } = useRouteContext();
     const openGreeter = useOpenGreeter();
     const arrive = React.useEffectEvent(() => {
-        if (!opened || navigationType !== NavigationType.Pop || runtime == null) return;
+        if (!opened || navigationType !== NavigationType.Pop) return;
         if (workbookId == null || runtime.store.get('workbook', workbookId) == null) openGreeter();
     });
     React.useEffect(() => arrive(), [location]);

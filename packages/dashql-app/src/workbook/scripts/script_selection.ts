@@ -5,7 +5,7 @@ import { Store } from '../../utils/store.js';
 import type { ScriptRef } from '@akohn/dashql/platform/workbook/script_types';
 import type { ModifyWorkbookScripts, ScriptKey, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
-import { useOptionalRuntime, useViewSelector } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbookScriptKeys } from '@akohn/dashql-react/hooks';
 
 /// The selected script of every workbook (workbookId -> script key). A state of the app, the workbook scripts of the
 /// runtime don't know it: the feed, the commands of a workbook and the editors follow it. Keyed by the script key, a
@@ -72,12 +72,9 @@ export function deleteScript(selection: ScriptSelection, workbook: WorkbookScrip
 
 /// The selections of the runtimes, one per runtime
 const SELECTIONS = new WeakMap<Runtime, ScriptSelection>();
-/// The selection of components without a runtime, e.g. in tests that render a single component
-const DETACHED_SELECTION = new ScriptSelection();
 
 /// The script selection of a runtime
-export function scriptSelectionOf(runtime: Runtime | null): ScriptSelection {
-    if (runtime == null) return DETACHED_SELECTION;
+export function scriptSelectionOf(runtime: Runtime): ScriptSelection {
     let selection = SELECTIONS.get(runtime);
     if (selection == null) {
         selection = new ScriptSelection();
@@ -88,17 +85,14 @@ export function scriptSelectionOf(runtime: Runtime | null): ScriptSelection {
 
 /// The script selection of the app, without subscribing to it
 export function useScriptSelection(): ScriptSelection {
-    return scriptSelectionOf(useOptionalRuntime());
+    return scriptSelectionOf(useRuntime());
 }
-
-/// The script keys of a workbook, they keep their identity while the scripts of the workbook stay
-const selectScriptKeys = (workbook: WorkbookScripts | null): readonly ScriptKey[] | null => workbook?.scriptKeys ?? null;
 
 /// The selected script of a workbook, the first script without a selection, null without scripts. The component renders
 /// again when another script is selected, e.g. the tabs of the console.
 export function useSelectedScriptKey(workbookId: string): ScriptKey | null {
     const selection = useScriptSelection();
-    const scriptKeys = useViewSelector('workbook', workbookId, selectScriptKeys);
+    const scriptKeys = useWorkbookScriptKeys(workbookId);
     const selected = React.useCallback(() => {
         if (scriptKeys == null) return null;
         return selectedScriptKey(scriptKeys, selection.store.current.get(workbookId)) ?? null;
@@ -111,7 +105,7 @@ export function useSelectedScriptKey(workbookId: string): ScriptKey | null {
 /// enters.
 export function useIsScriptSelected(workbookId: string, scriptKey: ScriptKey | null | undefined): boolean {
     const selection = useScriptSelection();
-    const scriptKeys = useViewSelector('workbook', workbookId, selectScriptKeys);
+    const scriptKeys = useWorkbookScriptKeys(workbookId);
     const isSelected = React.useCallback(() => {
         if (scriptKeys == null || scriptKey == null) return false;
         return selectedScriptKey(scriptKeys, selection.store.current.get(workbookId)) === scriptKey;

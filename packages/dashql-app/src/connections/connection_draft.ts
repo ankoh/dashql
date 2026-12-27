@@ -2,19 +2,19 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 
 import { connectionParamsKey, type ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
-import { useConnection, useDispatch } from '@akohn/dashql-react/hooks';
+import { useConnection, useRuntime } from '@akohn/dashql-react/hooks';
 
 /// The params and the draft of a connection with the actions that edit the draft. Editing dispatches immediately, the
 /// runtime debounces only the durable write of the app manifest.
 export function useConnectionDraft(connectionId: string | null) {
     const connection = useConnection(connectionId);
-    const dispatch = useDispatch(connectionId == null ? null : { connection: connectionId });
+    const runtime = useRuntime();
     const setDraft = React.useCallback((params: ConnectionParams) => {
-        dispatch({ kind: 'setDraft', value: { params: params as unknown as core.JsonParams } });
-    }, [dispatch]);
+        if (connectionId != null) runtime.dispatch({ connection: connectionId }, { kind: 'setDraft', value: { params: params as unknown as core.JsonParams } });
+    }, [runtime, connectionId]);
     const discard = React.useCallback(() => {
-        dispatch({ kind: 'discardDraft' });
-    }, [dispatch]);
+        if (connectionId != null) runtime.dispatch({ connection: connectionId }, { kind: 'discardDraft' });
+    }, [runtime, connectionId]);
     return { params: connection?.params ?? null, paramsDraft: connection?.paramsDraft ?? undefined, setDraft, discard };
 }
 

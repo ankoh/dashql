@@ -3,7 +3,6 @@ import { act } from './testing/react_act.js';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 
-import type * as dashql from '@akohn/dashql';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { createTestConnection } from '@akohn/dashql/runtime/testing/connection_fixtures';
@@ -11,7 +10,7 @@ import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_tes
 
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { createTestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
-import { RuntimeContextProvider, useDispatch, useRuntime, useScript, useWorkbook } from './hooks.js';
+import { RuntimeContextProvider, useRuntime, useScript, useWorkbook } from './hooks.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -40,20 +39,17 @@ function Seed(props: { onRuntime: (runtime: Runtime, keys: number[]) => void; ch
     return ready ? props.children : null;
 }
 
-/// A workbook and the dispatch of its actions
-type ScriptsHook = [WorkbookScripts | null, (action: dashql.WorkbookAction) => dashql.DispatchOutcome];
-
-function Consumer(props: { workbookId: string; scriptKey: number; capture: (scripts: ScriptsHook, fileName: string | null) => void }) {
-    const scripts: ScriptsHook = [useWorkbook(props.workbookId), useDispatch({ workbook: props.workbookId })];
+function Consumer(props: { workbookId: string; scriptKey: number; capture: (workbook: WorkbookScripts | null, fileName: string | null) => void }) {
+    const workbook = useWorkbook(props.workbookId);
     const script = useScript(props.scriptKey);
-    React.useLayoutEffect(() => props.capture(scripts, script?.fileName ?? null));
+    React.useLayoutEffect(() => props.capture(workbook, script?.fileName ?? null));
     return null;
 }
 
 // The actions of the workbooks are tested in the runtime (`runtime_workbooks.test.ts` of `packages/dashql/src/core`), these are the
 // hooks on it
-describe('the dispatch of a workbook', () => {
-    it('keeps retained and current modifiers bound to their workbooks when a reused route dispatches', async () => {
+describe('the views of a workbook', () => {
+    it('follow a reused route to another workbook and show the actions on it', async () => {
         const backend = new WorkbookTestBackend();
         const container = document.createElement('div');
         document.body.appendChild(container);
@@ -61,10 +57,10 @@ describe('the dispatch of a workbook', () => {
         const testRuntime = await createTestRuntime({ storage: backend });
         let runtime!: Runtime;
         let keys: number[] = [];
-        let current!: ScriptsHook;
+        let current: WorkbookScripts | null = null;
         let fileName: string | null = null;
-        const capture = (scripts: ScriptsHook, name: string | null) => {
-            current = scripts;
+        const capture = (workbook: WorkbookScripts | null, name: string | null) => {
+            current = workbook;
             fileName = name;
         };
         const render = async (workbookId: string, scriptKey: number) => {
@@ -76,28 +72,25 @@ describe('the dispatch of a workbook', () => {
                     </Seed>
                 </RuntimeContextProvider>);
             });
-            await vi.waitFor(() => expect(current?.[0]?.workbookId).toBe(workbookId));
+            await vi.waitFor(() => expect(current?.workbookId).toBe(workbookId));
         };
 
         try {
             await render(A, 0);
             await render(A, keys[0]);
-            const modifyA = current[1];
             await render(B, keys[1]);
-            const modifyB = current[1];
-            expect(modifyB).not.toBe(modifyA);
 
             // Both actions apply at once to their workbooks, the views follow with the next flush
             act(() => {
-                expect(modifyA({ kind: 'renameScript', value: { fileName: runtime.store.get('script', keys[0])!.fileName, newName: 'from_a' } }).ok).toBe(true);
-                expect(modifyB({ kind: 'renameScript', value: { fileName: runtime.store.get('script', keys[1])!.fileName, newName: 'from_b' } }).ok).toBe(true);
+                expect(runtime.dispatch({ workbook: A }, { kind: 'renameScript', value: { fileName: runtime.store.get('script', keys[0])!.fileName, newName: 'from_a' } }).ok).toBe(true);
+                expect(runtime.dispatch({ workbook: B }, { kind: 'renameScript', value: { fileName: runtime.store.get('script', keys[1])!.fileName, newName: 'from_b' } }).ok).toBe(true);
             });
             await vi.waitFor(() => expect(fileName).toContain('from_b'));
             expect(runtime.store.get('script', keys[0])?.fileName).toContain('from_a');
 
             // A rename is written into the workbook file of its workbook
             act(() => {
-                modifyA({ kind: 'renameWorkbook', value: { name: 'Offline workbook' } });
+                runtime.dispatch({ workbook: A }, { kind: 'renameWorkbook', value: { name: 'Offline workbook' } });
             });
             await runtime.storage.flush();
             expect((await backend.loadWorkbook(A)).name).toBe('Offline workbook');

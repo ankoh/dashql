@@ -5,7 +5,7 @@ import { useRouteContext, useSelectOpeningWorkbook } from '../router.js';
 import { AppLoadingPage } from '../app_loading_page.js';
 import { canShowWorkbook } from './app_loading_logic.js';
 import { useAppConfig, useAppConfigError } from '../../config/app_config.js';
-import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import { useHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
 import { isAppStateRestored, useAppSetup } from './app_setup.js';
 import { AppSetupConfirmationProvider } from './app_setup_confirmation.js';
@@ -19,7 +19,7 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     const config = useAppConfig();
     const configError = useAppConfigError();
     const routeContext = useRouteContext();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     // The runtime sets up the connections of the opened workbook that need nothing of the user: the embedded Hyper, and
     // the Hyper of a link once the tab holds its token. It considers every connection once (`open_setup` of the runtime
     // crate), once the config is loaded.
@@ -29,7 +29,7 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     const openedConnections = openedWorkbook?.connectionIds.join(' ') ?? null;
     const hyperLinks = useHyperLinkTabState();
     React.useEffect(() => {
-        if (runtime == null || !configLoaded || openedWorkbookId == null) return;
+        if (!configLoaded || openedWorkbookId == null) return;
         runtime.setUpOpenedWorkbook(openedWorkbookId);
     }, [runtime, configLoaded, openedWorkbookId, openedConnections, hyperLinks]);
 
@@ -47,7 +47,7 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     useHyperLinks(opened);
     // The telemetry events of the setup, once it opened a workbook
     React.useEffect(() => {
-        if (opened && runtime != null) recordAppSetup(runtime);
+        if (opened) recordAppSetup(runtime);
     }, [opened, runtime]);
     // Did the user confirm the finished setup? An app that pauses after its setup waits for it.
     const [confirmed, setConfirmed] = React.useState(false);

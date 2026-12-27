@@ -20,7 +20,7 @@ import {
     sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 
-import { useDispatch, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
@@ -289,13 +289,13 @@ interface WorkbookRowProps {
 
 const WorkbookRow: React.FC<WorkbookRowProps> = ({ item, depth, selected, onOpen, onDuplicate, onDelete, dropPosition, expanded, onToggle, onOpenScript }) => {
     const title = item.scripts.name?.trim() || null;
-    const modifyWorkbookScripts = useDispatch({ workbook: item.workbookId });
+    const runtime = useRuntime();
     // The rename action swaps the name for an input until the edit is committed or abandoned
     const [renaming, setRenaming] = React.useState(false);
     const commitRename = React.useCallback((name: string) => {
         setRenaming(false);
-        if ((name.trim() || null) !== title) modifyWorkbookScripts({ kind: 'renameWorkbook', value: { name } });
-    }, [modifyWorkbookScripts, title]);
+        if ((name.trim() || null) !== title) runtime.dispatch({ workbook: item.workbookId }, { kind: 'renameWorkbook', value: { name } });
+    }, [runtime, item.workbookId, title]);
     const cancelRename = React.useCallback(() => setRenaming(false), []);
     const sortable = useSortableRow(item.workbookId);
     const contextMenu = useRowContextMenu();
@@ -378,7 +378,7 @@ const WorkbookRow: React.FC<WorkbookRowProps> = ({ item, depth, selected, onOpen
                 fileName={fileName}
                 depth={depth}
                 onOpen={() => openScript(fileName)}
-                onRename={name => { modifyWorkbookScripts({ kind: 'renameScript', value: { fileName, newName: name } }); }}
+                onRename={name => { runtime.dispatch({ workbook: item.workbookId }, { kind: 'renameScript', value: { fileName, newName: name } }); }}
             />
         ))}
         </>

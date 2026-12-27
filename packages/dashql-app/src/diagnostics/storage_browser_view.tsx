@@ -22,7 +22,7 @@ import { formatRelativeTime } from '@akohn/dashql-react/format/time_format';
 import { useLogger } from '../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useStorageReader } from '../storage/storage_provider.js';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import {
     type OPFSCleanupCandidate,
     type OPFSCleanupResult,
@@ -259,9 +259,7 @@ function describeCleanupResult(result: OPFSCleanupResult): string {
 /// the native workbook folders. Directories are listed when expanded, together with the stats of their files.
 export function StorageBrowserView(props: { onClose: () => void }) {
     const storageReader = useStorageReader();
-    const runtime = useOptionalRuntime();
-    const storageWriter = runtime?.storage ?? null;
-    const instance = runtime?.core ?? null;
+    const { core: instance, storage: storageWriter } = useRuntime();
     const logger = useLogger();
 
     const [roots, setRoots] = React.useState<StorageTreeRoot[]>(() => listStorageTreeRoots(storageReader));
@@ -322,8 +320,7 @@ export function StorageBrowserView(props: { onClose: () => void }) {
         setCleanup({ status: 'scanning' });
         try {
             // Pending writes may register new workbooks and connections
-            await storageWriter?.flush();
-            if (instance == null) throw new Error('the cleanup needs the runtime of the app');
+            await storageWriter.flush();
             const candidates = await findOPFSCleanupCandidates(instance, await getOPFSRoot());
             setCleanup(candidates.length === 0
                 ? { status: 'done', message: 'Nothing to clean up.', error: false }
@@ -336,7 +333,6 @@ export function StorageBrowserView(props: { onClose: () => void }) {
     const confirmCleanup = React.useCallback(async (candidates: OPFSCleanupCandidate[]) => {
         setCleanup({ status: 'deleting', candidates });
         try {
-            if (instance == null) throw new Error('the cleanup needs the runtime of the app');
             const result = await removeOPFSCleanupCandidates(instance, await getOPFSRoot(), candidates);
             logger.info('Cleaned up the OPFS', {
                 removed: result.removed.toString(),

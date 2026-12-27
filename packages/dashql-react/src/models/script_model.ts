@@ -3,16 +3,8 @@ import * as React from 'react';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
-import {
-    listedConnectionName,
-    outdatedCauses,
-    useDispatch,
-    useOptionalRuntime,
-    useScript,
-    useScriptRun,
-    useViewSelector,
-    useWorkbookInputs,
-} from '../hooks.js';
+import { listedConnectionName, outdatedCauses, useRuntime, useScript, useScriptRun, useWorkbookInputs } from '../hooks.js';
+import { useView } from '../use_view.js';
 import { useQueryModel, type QueryModel } from './query_model.js';
 
 // The model of a script of a workbook (docs/agents/writing_components.md). A component that shows a script reads the
@@ -85,26 +77,25 @@ type ScriptOperations = Pick<ScriptModel, 'run' | 'cancel' | 'setText' | 'accept
 /// operations keep their identity while the script keeps its key, so a part of a component that takes only some of
 /// them doesn't render again with every keystroke.
 export function useScriptModel(workbookId: string, scriptKey: number | null | undefined): ScriptModel | null {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const runScript = useScriptRun();
     const script = useScript(scriptKey);
     const query = useQueryModel(script?.latestQueryId ?? null);
     // Only whether a run holds the workbook, not the steps of the run
-    const runActive = useViewSelector('run', workbookId, run => run?.state?.busy === true || run?.held != null);
+    const runActive = useView('run', workbookId, run => run?.state?.busy === true || run?.held != null);
     const fileName = script?.fileName ?? null;
-    const waiting = useViewSelector('run', workbookId, run => run?.state?.busy === true && fileName != null
+    const waiting = useView('run', workbookId, run => run?.state?.busy === true && fileName != null
         && run.state.waitingFiles.includes(fileName));
     const key = script?.scriptKey ?? null;
     const outdated = useOutdatedResult(workbookId, script, waiting);
-    const dispatch = useDispatch({ workbook: workbookId });
     const operations = React.useMemo((): ScriptOperations | null => key == null ? null : {
-        run: async options => await runScript?.(workbookId, key, options),
-        cancel: async () => await runtime?.cancelScript(workbookId, key),
-        setText: text => dispatch({ kind: 'setScriptText', value: { scriptKey: key, text, withDiff: true } }).settled,
-        acceptDiff: () => dispatch({ kind: 'acceptPendingDiff', value: { scriptKey: key } }).settled,
-        rejectDiff: () => dispatch({ kind: 'rejectPendingDiff', value: { scriptKey: key } }).settled,
-        setVisSpec: spec => dispatch({ kind: 'setScriptVisSpec', value: { scriptKey: key, spec } }).settled,
-    }, [runtime, runScript, workbookId, key, dispatch]);
+        run: async options => await runScript(workbookId, key, options),
+        cancel: async () => await runtime.cancelScript(workbookId, key),
+        setText: text => runtime.dispatch({ workbook: workbookId }, { kind: 'setScriptText', value: { scriptKey: key, text, withDiff: true } }).settled,
+        acceptDiff: () => runtime.dispatch({ workbook: workbookId }, { kind: 'acceptPendingDiff', value: { scriptKey: key } }).settled,
+        rejectDiff: () => runtime.dispatch({ workbook: workbookId }, { kind: 'rejectPendingDiff', value: { scriptKey: key } }).settled,
+        setVisSpec: spec => runtime.dispatch({ workbook: workbookId }, { kind: 'setScriptVisSpec', value: { scriptKey: key, spec } }).settled,
+    }, [runtime, runScript, workbookId, key]);
     return React.useMemo(
         () => script == null || operations == null ? null : { workbookId, script, query, runActive, waiting, outdated, ...operations },
         [workbookId, script, query, runActive, waiting, outdated, operations],
@@ -123,13 +114,13 @@ export function useOutdatedResult(workbookId: string, script: ScriptData | null,
     const outdatedBy = shows ? script?.storedResult?.outdatedBy : null;
     const causes = React.useMemo(() => !shows || key == null ? NO_CAUSES : outdatedCauses(key, outdatedBy), [shows, key, outdatedBy]);
     const upstreamKey = shows && causes[0] !== key ? causes[0] : null;
-    const upstream = useViewSelector('script', upstreamKey, view => view?.fileName ?? null);
-    const upstreamConnectionId = useViewSelector('script', upstreamKey, view => view?.connectionId ?? null);
+    const upstream = useView('script', upstreamKey, view => view?.fileName ?? null);
+    const upstreamConnectionId = useView('script', upstreamKey, view => view?.connectionId ?? null);
     const connectionId = !shows ? null : upstreamKey != null ? upstreamConnectionId : script?.connectionId ?? null;
-    const listedName = useViewSelector('connectionList', connectionId == null ? null : 'root', list => listedConnectionName(list, connectionId));
-    const viewName = useViewSelector('connection', connectionId, connection => connection?.label.name ?? null);
+    const listedName = useView('connectionList', connectionId == null ? null : 'root', list => listedConnectionName(list, connectionId));
+    const viewName = useView('connection', connectionId, connection => connection?.label.name ?? null);
     const connectionName = listedName ?? viewName;
-    const offline = useViewSelector('connection', connectionId, connection => connection?.connectionHealth !== ConnectionHealth.ONLINE);
+    const offline = useView('connection', connectionId, connection => connection?.connectionHealth !== ConnectionHealth.ONLINE);
     const inputs = useWorkbookInputs(shows ? workbookId : null);
     return React.useMemo((): OutdatedResult | null => {
         if (!shows || key == null) return null;

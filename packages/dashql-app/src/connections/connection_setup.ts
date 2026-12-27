@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { useSaveBeforeConnect } from './connection_persistence.js';
 import { useAppConfig } from '../config/app_config.js';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 
 /// The setup of a connection from its settings. The runtime sets the connection up (`setupConnection`), also against
 /// the mock of Salesforce that the config chose, its view shows how far the setup got, how it ended and whether one
@@ -18,13 +18,13 @@ export interface ConnectionSetup {
 
 export function useConnectionSetup(connectionId: string | null): ConnectionSetup {
     const saveBeforeConnect = useSaveBeforeConnect(connectionId);
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const config = useAppConfig();
     const forceRelogin = config?.settings?.forceReLogin ?? false;
     const oauthRedirect = config?.connectors?.salesforce?.auth?.oauthRedirect;
 
     const run = React.useCallback(async () => {
-        if (runtime == null || connectionId == null) return;
+        if (connectionId == null) return;
         // Connections are set up with saved settings, unsaved edits are saved first
         if (!await saveBeforeConnect()) return;
         await runtime.setupConnection(connectionId, {
@@ -34,11 +34,11 @@ export function useConnectionSetup(connectionId: string | null): ConnectionSetup
     }, [connectionId, forceRelogin, oauthRedirect, runtime, saveBeforeConnect]);
 
     const cancel = React.useCallback(() => {
-        if (connectionId != null) runtime?.cancelSetup(connectionId);
+        if (connectionId != null) runtime.cancelSetup(connectionId);
     }, [connectionId, runtime]);
 
     const reset = React.useCallback(() => {
-        if (connectionId != null) runtime?.dispatch({ connection: connectionId }, { kind: 'resetConnection' });
+        if (connectionId != null) runtime.dispatch({ connection: connectionId }, { kind: 'resetConnection' });
     }, [connectionId, runtime]);
 
     return React.useMemo(() => ({ run, cancel, reset }), [run, cancel, reset]);

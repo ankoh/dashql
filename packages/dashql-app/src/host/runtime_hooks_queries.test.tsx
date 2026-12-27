@@ -309,9 +309,4 @@ describe('useQueryProfileDetail', () => {
         expect(stop).toHaveBeenCalledOnce();
         expect(watchProfile).toHaveBeenCalledWith(2);
     });
-
-    it('does nothing without a runtime', async () => {
-        await act(async () => { root.render(<Viewer queryId={1} />); });
-        expect(container.textContent).toBe('');
-    });
 });

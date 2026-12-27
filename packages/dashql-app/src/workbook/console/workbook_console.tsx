@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './workbook_console.module.css';
 import type { EditorView } from '@codemirror/view';
 
-import { useOptionalRuntime, useScriptReferences } from '@akohn/dashql-react/hooks';
+import { useRuntime, useScriptReferences } from '@akohn/dashql-react/hooks';
 import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
@@ -71,9 +71,9 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
     }, [editorView, scriptKey]);
     // A mention of an attachment writes its table parameter into the editor of the active script
     const attachmentsVisible = useAppConfig()?.settings?.experimental_file_attachments === true;
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const mentionAttachment = React.useCallback((name: string) => {
-        if (editorView != null && runtime != null) insertTableParameter(editorView, runtime.core, name);
+        if (editorView != null) insertTableParameter(editorView, runtime.core, name);
     }, [editorView, runtime]);
 
     return (

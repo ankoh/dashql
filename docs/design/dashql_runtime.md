@@ -308,7 +308,7 @@ A new view kind:
    `resync_slices`. Every change of the state marks the slice.
 4. Optionally a `ViewProjection` (`store/runtime_store.ts`: `project`, `known`, `release`) passed to `store.attach`
    in `runtime.ts`, with its type in `ProjectedViews`. Without one the store shares the view with the previous one.
-5. A hook in `packages/dashql-react/src/hooks.ts`, a one-line alias of `useView(kind, id)`.
+5. A hook in `packages/dashql-react/src/hooks.ts`, a line over `useView(kind, id)` of `use_view.ts`, which stays inside the package.
 6. The tests: the marks in the unit tests of the wasm crate, the views in `runtime_changes.test.ts`.
 
 ### Dispatch
@@ -485,23 +485,22 @@ it over, and only the latest lease resets the connection when it closes.
 - **Hooks** (`@akohn/dashql-react/hooks`, `packages/dashql-react/src/hooks.ts`, a source package shared with other hosts
   of the runtime: it imports React, apache-arrow, `@akohn/dashql` and the libraries of its components only,
   `//packages/dashql-react:boundary_test`):
-  `RuntimeContextProvider`, `useOwnedRuntime`, `useRuntime`, `useOptionalRuntime`,
-  `useView(kind, id)`, `useDispatch(target)` (typed by the target, see [Dispatch](#dispatch)), `useTable(handle)`, `useCatalog(connectionId)`, `useComputeReady()` and `useComputeDatabase()` (the compute database once it is ready, e.g. for
-  the Parquet export of a result);
-  one-line aliases `useWorkbook`, `useScript`,
-  `useWorkbookDerived`, `useWorkbookList`, `useConnection`, `useConnectionList`, `useQuery`, `useComputation`,
-  `useComputationDispatch`; hooks that read all slices of a kind for the views that show all of them (`useWorkbooks`,
-  `useWorkbookScriptMap`, `useConnections`, `useConnectionViews`, `useAllQueries`); and hooks over a slice and a
-  command (`useQueryResultTable`, `useQueryProfileDetail`, `useWorkbookExecution`,
-  `useScriptRun`). `useView` is `useSyncExternalStore` over one slice; a component renders again only when its slice
-  changes. `useDispatch` dispatches through the facade, see [Dispatch](#dispatch).
-- **Selectors** read a part of the views, a component renders again only when its part changes:
-  `useViewSelector(kind, id, select)` selects from the view of one slice (`useSyncExternalStore` with a selector),
-  `useScriptReferences(workbookId, scriptKey)` is the report of one script in the derived view and
-  `useWorkbookInputs(workbookId)` its inputs. A component renders again when the selected value changes by identity,
-  so a selector returns a primitive or a part of the view that keeps its identity (`share` of the projections, the
-  reports of `readScriptReferenceReports`), never a new object or array; a new `select` with every render is fine. `useViewReader()` reads the views when it
-  is called, e.g. in a handler, without subscribing. A list passes its rows no view that each of them reads a part
+  `RuntimeContextProvider`, `useOwnedRuntime` and `useRuntime()`, the runtime with its actions (`runtime.dispatch`) and
+  commands. Every hook needs a runtime above and throws without one.
+  - One slice: `useWorkbook`, `useScript`, `useWorkbookDerived`, `useWorkbookList`, `useWorkbookRun`, `useConnection`,
+    `useConnectionList`, `useQuery`, `useComputation`, `useStorage`. A component renders again only when its slice changes.
+  - A part of a slice: `useWorkbookScriptKeys`, `useCollidingAttachments`, `useScriptReferences` (the report of one
+    script) and `useWorkbookInputs`. A component renders again only when that part changes.
+  - All slices of a kind, for the views that show all of them: `useWorkbooks`, `useWorkbookScriptMap`, `useConnections`,
+    `useConnectionViews`, `useAllQueries`.
+  - A slice and a command: `useQueryProfileDetail`, `useWorkbookExecution`, `useScriptRun`.
+  - Tables and databases: `useTable(handle)`, `useQueryResultTable`, `useCatalog(connectionId)`, `useComputeReady()` and
+    `useComputeDatabase()` (the compute database once it is ready, e.g. for the Parquet export of a result).
+- **`useView(kind, id, select?)`** (`src/use_view.ts`) is the `useSyncExternalStore` below the hooks of one slice and the
+  models, a host doesn't see it. `select` takes a part of the view, a component renders again when the part changes by
+  identity: it returns a primitive or a part of the view that keeps its identity (`share` of the projections, the
+  reports of `readScriptReferenceReports`), never a new object or array; a new `select` with every render is fine. A
+  handler that needs a view when it is called reads `runtime.store.get(kind, id)`, without subscribing. A list passes its rows no view that each of them reads a part
   of, each row selects its part: the rows and the editors of the feed read their script, whether it is selected (`useIsScriptSelected` of
   `workbook/scripts/script_selection.ts`) and its references, and the feed reads its scripts in its handlers only.
 - **Models** (`@akohn/dashql-react/models/...`): a model is what a component shows of the runtime with its operations,

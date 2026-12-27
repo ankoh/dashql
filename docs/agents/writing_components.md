@@ -100,6 +100,8 @@ whether a cancel stops the run of the workbook or the query of a script, is a co
    thin container: hand the component a fake model instead, and keep `dependencies` for heavy leaf parts that a test
    can't run, e.g. the embedding of Vega or the layout of a plan. Test a new operation of a model on a runtime, e.g. `models/script_model.test.tsx` of
    `@akohn/dashql-react` with `createTestRuntime` of `@akohn/dashql/runtime/testing/test_runtime`.
+   A component whose children read the runtime renders below `FakeRuntime` of `@akohn/dashql-react/testing/fake_runtime`:
+   its views are empty, and a command that the test doesn't pass throws. The hooks have no mode without a runtime.
    Render with `act` of `@akohn/dashql-react/testing/react_act`: sync or async, it renders only the sync lane, the
    updates of its callback and of the discrete events it dispatches (click, input, keydown), and the effects of that
    commit. Everything else renders later, in a task of React: an update after an await (also inside an async `act`),

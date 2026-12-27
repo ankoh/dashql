@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import type * as core from '@akohn/dashql';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { cloudPreviewOfPath } from '../../cloud/cloud_preview_route.js';
 import { CloudSetupPage, type CloudLinkRequest, type CloudSetupPageDependencies } from '../../cloud/cloud_setup_page.js';
@@ -55,7 +55,7 @@ function useOpenCloudWorkbook(): CloudWorkbooks['open'] {
 /// already. Returns the page, null when it doesn't show.
 export function useCloudSetupGate(ready: boolean, location: CloudLinkLocation, dependencies?: CloudSetupGateDependencies): React.ReactElement | null {
     const { setupRequest, clouds } = useClouds();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const logger = useLogger();
     const openCloudWorkbook = (dependencies?.useOpenCloudWorkbook ?? useOpenCloudWorkbook)();
     const [reason, setReason] = React.useState<CloudSetupReason | null>(null);
@@ -69,7 +69,7 @@ export function useCloudSetupGate(ready: boolean, location: CloudLinkLocation, d
     // asks for the setup sets up the single cloud, otherwise it lets the user choose.
     const startupConsidered = React.useRef(false);
     React.useEffect(() => {
-        if (!ready || startupConsidered.current || runtime == null) return;
+        if (!ready || startupConsidered.current) return;
         startupConsidered.current = true;
         let link: core.CloudLink | null = null;
         let error: string | null = null;

@@ -14,6 +14,8 @@ import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptDependencie
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 import type { AgentSession, AgentSessionArgs, AgentTurn } from '../../agent/agent_session.js';
 import { ComposerMode, type AgentControls } from '../../agent/agent_provider.js';
+import type { Runtime } from '@akohn/dashql/runtime';
+import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -21,6 +23,8 @@ vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect()
 type Attention = NonNullable<React.ContextType<typeof WorkbookConnectionAttentionContext>>;
 
 describe('Workbook prompt', () => {
+    // The connection of the composer has no catalog, nothing asks the core
+    const runtime = fakeRuntime({ core: {} as Runtime['core'] });
     const promptState = {
         keyHandlers: [] as Parameters<WorkbookPromptDependencies['useKeyEvents']>[0],
         composerProps: null as WorkbookComposerProps | null,
@@ -136,13 +140,13 @@ describe('Workbook prompt', () => {
         conn: ConnectionState | null = onlineConn, placement = WorkbookPromptPlacement.Feed,
         size = placement === WorkbookPromptPlacement.Feed ? WorkbookPromptSize.Expanded : WorkbookPromptSize.Bar,
         onSizeChange?: (size: WorkbookPromptSize) => void) {
-        act(() => root.render(<LoggerProvider>
+        act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
             <WorkbookConnectionAttentionContext.Provider value={attention}>
                 <WorkbookPrompt workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts} conn={conn}
                     scriptConnections={new Map(conn == null ? [] : [[conn.connectionId, conn]])} placement={placement} size={size} onSizeChange={onSizeChange} feed={feed} handleRef={handle}
                     dependencies={promptDependencies} />
             </WorkbookConnectionAttentionContext.Provider>
-        </LoggerProvider>));
+        </LoggerProvider></FakeRuntime>));
     }
     const greeting = () => container.querySelector('[data-testid="feed-landing-question"]');
     const layer = () => container.querySelector<HTMLElement>('[data-testid="workbook-prompt"]')!;

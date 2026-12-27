@@ -3,7 +3,9 @@ import * as styles from './workbook_page.module.css';
 
 import { useLocation } from 'react-router-dom';
 
-import { useConnection, useConnectionViews, useDispatch, useWorkbook } from '@akohn/dashql-react/hooks';
+import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+
+import { useConnection, useConnectionViews, useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import { useLogger } from '../host/logger_provider.js';
 import { PROMOTE_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/router.js';
 
@@ -32,7 +34,12 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
     const route = useRouteContext();
     const logger = useLogger();
     const workbookScripts = useWorkbook(route.workbookId ?? null);
-    const modifyWorkbookScripts = useDispatch(route.workbookId == null ? null : { workbook: route.workbookId });
+    const runtime = useRuntime();
+    const modifyWorkbookScripts = React.useCallback<ModifyWorkbookScripts>(
+        // The page below shows only with a workbook
+        action => runtime.dispatch({ workbook: route.workbookId! }, action),
+        [runtime, route.workbookId],
+    );
     // The connections that the scripts of the workbook run on, and the one the next script runs on. The map keeps its
     // identity while these connections are unchanged, a change of another connection doesn't render the views page.
     const workbookConnections = useConnectionViews(workbookScripts?.connectionIds);

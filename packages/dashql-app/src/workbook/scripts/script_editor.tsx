@@ -13,7 +13,7 @@ import { useAgentHasControl } from '../../agent/agent_provider.js';
 import { AppConfig, useAppConfig } from '../../config/app_config.js';
 import { useLogger } from '../../host/logger_provider.js';
 import { useWorkbookReadOnly } from '../workbook_read_only.js';
-import { useDispatch, useOptionalRuntime, useScript, useScriptReferences } from '@akohn/dashql-react/hooks';
+import { useRuntime, useScript, useScriptReferences } from '@akohn/dashql-react/hooks';
 import { Logger } from '@akohn/dashql/platform/logger/logger';
 import { getKeywordCase } from './script_format.js';
 import { applyScriptTextChanges } from '@akohn/dashql/platform/workbook/script_reference_check';
@@ -63,8 +63,11 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const logger = dependencies.useLogger();
     const config = dependencies.useAppConfig();
-    const modifyScripts = useDispatch({ workbook: props.workbookId });
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
+    const modifyScripts = React.useCallback<ModifyWorkbookScripts>(
+        action => runtime.dispatch({ workbook: props.workbookId }, action),
+        [runtime, props.workbookId],
+    );
     const agentHasControl = useAgentHasControl(props.workbookId);
     const readOnly = useWorkbookReadOnly() || agentHasControl;
     const extraExtensions = React.useMemo(() => [
@@ -79,11 +82,10 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     // The runtime analyzes the outdated scripts that the editors show: the selected one right away, the others once
     // the changes pause (`visible_scripts` of the runtime crate)
     React.useEffect(() => {
-        if (runtime == null) return;
         const scriptKey = props.scriptKey;
         modifyScripts({ kind: 'showScript', value: { scriptKey, selected } });
         return () => { modifyScripts({ kind: 'hideScript', value: { scriptKey, selected } }); };
-    }, [runtime, modifyScripts, props.scriptKey, selected]);
+    }, [modifyScripts, props.scriptKey, selected]);
 
     // Track the current CodeMirror view. The session of the script only reads, the events of the editor go to the
     // runtime, so several editors may show the same script.
@@ -150,7 +152,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
 
 /// Bring the editor up to date with a script. `resync` compares the document with the text of the session also when the
 /// update of the script didn't move, e.g. after an event of the editor was stale.
-function updateEditor(view: EditorView, runtime: Runtime | null, scriptData: ScriptData, selected: boolean, modifyScripts: ModifyWorkbookScripts, logger: Logger, config: AppConfig, createExtensions: typeof createCodeMirrorExtensions, onParameterClick?: (click: DashQLParameterClick, view: EditorView) => void, resync = false) {
+function updateEditor(view: EditorView, runtime: Runtime, scriptData: ScriptData, selected: boolean, modifyScripts: ModifyWorkbookScripts, logger: Logger, config: AppConfig, createExtensions: typeof createCodeMirrorExtensions, onParameterClick?: (click: DashQLParameterClick, view: EditorView) => void, resync = false) {
     const state = view.state.field(DashQLProcessorPlugin);
     const changes: ChangeSpec[] = [];
     const effects: StateEffect<unknown>[] = [];
@@ -240,7 +242,7 @@ function updateEditor(view: EditorView, runtime: Runtime | null, scriptData: Scr
     // An event that was stale: the session changed without the editor, the document shows its text again
     const resyncScript = () => queueMicrotask(() => {
         if (view.state.field(DashQLProcessorPlugin).scriptSession !== scriptData.scriptSession) return;
-        const latest = runtime?.store.get('script', scriptData.scriptKey) ?? scriptData;
+        const latest = runtime.store.get('script', scriptData.scriptKey) ?? scriptData;
         if (latest.scriptSession !== scriptData.scriptSession) return;
         updateEditor(view, runtime, latest, selected, modifyScripts, logger, config, createExtensions, onParameterClick, true);
     });
@@ -256,8 +258,8 @@ function updateEditor(view: EditorView, runtime: Runtime | null, scriptData: Scr
             scriptCompletion: null,
             scriptPendingDiff: scriptData.pendingDiff,
             textVersion,
-            applyEvent: runtime == null ? undefined : (event, known) => runtime.applyEditorEvent(scriptData, event, known),
-            onStaleText: runtime == null ? undefined : resyncScript,
+            applyEvent: (event, known) => runtime.applyEditorEvent(scriptData, event, known),
+            onStaleText: resyncScript,
 
             selected,
             keywordCase: getKeywordCase(config.settings),

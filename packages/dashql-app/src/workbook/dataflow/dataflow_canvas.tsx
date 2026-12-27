@@ -44,7 +44,7 @@ import {
 } from './dataflow_scene.js';
 import { createFlowScript, persistFlowPlacement, removeFlowPositions } from './dataflow_source.js';
 import { useScriptSelection } from '../scripts/script_selection.js';
-import { useOptionalRuntime, useWorkbookDerived, useWorkbookScriptMap } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbookDerived, useWorkbookScriptMap } from '@akohn/dashql-react/hooks';
 import { useQueryModel } from '@akohn/dashql-react/models/query_model';
 import { useOutdatedResult, useScriptModel } from '@akohn/dashql-react/models/script_model';
 import { OutdatedResultFrame } from '../persistence/outdated_result.js';
@@ -57,7 +57,6 @@ import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 import { NARROW_CONTAINER_WIDTH } from '@akohn/dashql-react/dom/media_query';
 import { DataflowTile, dataflowScriptSummary, type DataflowTileStatus } from './dataflow_tile.js';
 import * as styles from './dataflow.module.css';
-import { quoteIdentifier as quoteSqlIdentifier } from '@akohn/dashql/platform/utils/sql_quote';
 
 const FitIcon = SymbolIcon('graph_align');
 
@@ -532,9 +531,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const scriptSelection = useScriptSelection();
     // The headers of the boxes show the diagnostics of the script references like the feed
     const scriptReferences = derived?.references ?? NO_REFERENCES;
-    // The core of the runtime, or the one that the package instantiated, e.g. of a canvas without a runtime
-    const coreInstance = useOptionalRuntime()?.core ?? core.DashQL.instantiated();
-    const quoteIdentifier = React.useCallback((name: string) => coreInstance?.quoteIdentifier(name) ?? quoteSqlIdentifier(name), [coreInstance]);
+    const coreInstance = useRuntime().core;
+    const quoteIdentifier = React.useCallback((name: string) => coreInstance.quoteIdentifier(name), [coreInstance]);
     const createAt = React.useCallback((position: Position | null, producer: ScriptData | null) => {
         const outcome = createFlowScript(position, producer, quoteIdentifier, modifyWorkbookScripts);
         // The created script is selected, the outcome names it by its key

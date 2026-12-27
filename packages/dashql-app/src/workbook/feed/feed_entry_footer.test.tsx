@@ -20,6 +20,7 @@ import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import { fakeComputationModel, fakeQueryModel } from '@akohn/dashql-react/testing/fake_models';
 import { mockTableComputation, valueColumn } from '@akohn/dashql-react/testing/computation_mocks';
 import { ORDINAL_COLUMN, ROWNUMBER_COLUMN } from '@akohn/dashql/platform/compute/computation_types';
+import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -80,11 +81,11 @@ describe('FeedEntryFooter', () => {
 
     function renderFooter(resultTable: arrow.Table, visualizeQuery: ResolvedVisualizeQuery | null = null) {
         act(() => root.render(
-            <StandaloneRuntime>
+            <FakeRuntime><StandaloneRuntime>
                 <HostProvider value={{ setupCore: null, downloadFile: download }}>
                     <FooterWithTabs model={succeeded(resultTable)} visualizeQuery={visualizeQuery} />
                 </HostProvider>
-            </StandaloneRuntime>,
+            </StandaloneRuntime></FakeRuntime>,
         ));
     }
 
@@ -105,7 +106,7 @@ describe('FeedEntryFooter', () => {
         const onShowMoreRows = vi.fn();
         const onShowFewerRows = vi.fn();
         const renderTable = (moreRows: boolean) => act(() => root.render(
-            <StandaloneRuntime>
+            <FakeRuntime><StandaloneRuntime>
                 <HostProvider value={{ setupCore: null, downloadFile: download }}>
                     <FeedEntryFooter
                         model={model}
@@ -117,7 +118,7 @@ describe('FeedEntryFooter', () => {
                         onShowFewerRows={onShowFewerRows}
                     />
                 </HostProvider>
-            </StandaloneRuntime>,
+            </StandaloneRuntime></FakeRuntime>,
         ));
         const testId = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
@@ -178,7 +179,7 @@ describe('FeedEntryFooter', () => {
     });
 
     it('selects the progress of a running query and places it right of the log', () => {
-        // A query with a profile, without a runtime that reads it the plan is not known yet
+        // A query with a profile, its plan is not known yet
         const queryState = {
             queryId: 43,
             traceId: 10,
@@ -196,7 +197,7 @@ describe('FeedEntryFooter', () => {
                 </>
             );
         };
-        act(() => root.render(<Footer />));
+        act(() => root.render(<FakeRuntime runtime={fakeRuntime({ watchProfile: () => () => { } })}><Footer /></FakeRuntime>));
         const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
         expect(tabs.map(tab => tab.getAttribute('aria-label'))).toEqual(['Execution log', 'Query progress']);
         expect(tabs[1].getAttribute('aria-selected')).toBe('true');

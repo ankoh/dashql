@@ -10,6 +10,7 @@ import { CONNECTOR_TYPES, ConnectorType } from '@akohn/dashql/platform/connectio
 import { ConnectionRowMenu } from './connection_tree.js';
 import { testConnectionTreeActions } from './connection_tree_test_actions.js';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -130,12 +131,12 @@ describe('connection replace ui', () => {
             replaceCandidates: () => candidates,
         });
         act(() => root.render(
-            <ConnectionRowMenu
+            <FakeRuntime><ConnectionRowMenu
                 database={source}
                 label="Trino source"
                 actions={actions}
                 onRename={vi.fn()}
-            />,
+            /></FakeRuntime>,
         ));
         act(() => (container.querySelector('[data-testid="connection-row-menu"]') as HTMLButtonElement).click());
         return document.querySelector<HTMLButtonElement>('[data-testid="connection-menu-item"][data-action="replace"]')!;

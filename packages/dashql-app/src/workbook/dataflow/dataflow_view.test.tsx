@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { DataflowView, type DataflowViewProps } from './dataflow_view.js';
+import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import { scriptSelectionOf } from '../scripts/script_selection.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -25,13 +26,14 @@ function workbook(workbookId: string, fileNames: string[] = ['alpha.sql', 'beta.
 
 describe('DataflowView', () => {
     let root: ReturnType<typeof createTestRoot>;
+    const runtime = fakeRuntime();
     /// The props of the last render of the stand-ins of the slots
     let canvas: SlotProps<'canvas'> | null;
     let dialog: SlotProps<'editorDialog'> | null;
     const show = (workbookScripts: WorkbookScripts) => root.render(
-        <DataflowView workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} scriptConnections={new Map()}
+        <FakeRuntime runtime={runtime}><DataflowView workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} scriptConnections={new Map()}
             canvas={props => { canvas = props; return <div data-testid="dataflow" />; }}
-            editorDialog={props => { dialog = props; return <div data-testid="script-editor-dialog" />; }} />,
+            editorDialog={props => { dialog = props; return <div data-testid="script-editor-dialog" />; }} /></FakeRuntime>,
     );
     const dialogShown = () => root.container.querySelector('[data-testid="script-editor-dialog"]') != null;
 
@@ -50,7 +52,7 @@ describe('DataflowView', () => {
         expect(dialogShown()).toBe(true);
         expect(dialog?.scriptKey).toBe(2);
         // The commands of the workbook run the selected script
-        expect(scriptSelectionOf(null).store.current.get('w')).toBe(2);
+        expect(scriptSelectionOf(runtime).store.current.get('w')).toBe(2);
         act(() => dialog!.onClose());
         expect(dialogShown()).toBe(false);
     });

@@ -8,6 +8,8 @@ import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info
 
 import { ConnectionRefreshButton, ConnectionRowMenu, type ConnectionTreeActions } from './connection_tree.js';
 import { testConnectionTreeActions } from './connection_tree_test_actions.js';
+import type { Runtime } from '@akohn/dashql/runtime';
+import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
@@ -32,6 +34,11 @@ function database(connectorType: ConnectorType = ConnectorType.HYPER): Connectio
 }
 
 describe('ConnectionRowMenu', () => {
+    // The share overlay asks for the link of the connection
+    const runtime = fakeRuntime({
+        core: { connectionParamsLoginHint: () => null } as unknown as Runtime['core'],
+        exportConnection: async () => 'https://dashql.app/link',
+    });
     let container: HTMLDivElement;
     let root: Root;
     let actions: ConnectionTreeActions;
@@ -50,12 +57,12 @@ describe('ConnectionRowMenu', () => {
 
     function renderMenu(onRename = vi.fn(), connection = database()) {
         act(() => root.render(
-            <ConnectionRowMenu
+            <FakeRuntime runtime={runtime}><ConnectionRowMenu
                 database={connection}
                 label="Hyper / WASM"
                 actions={actions}
                 onRename={onRename}
-            />,
+            /></FakeRuntime>,
         ));
         act(() => {
             (container.querySelector('[data-testid="connection-row-menu"]') as HTMLButtonElement).click();
@@ -112,7 +119,7 @@ describe('ConnectionRowMenu', () => {
     it('also exposes the inline catalog refresh action', () => {
         const onRefresh = vi.fn();
         act(() => root.render(
-            <ConnectionRefreshButton database={database()} label="Hyper / WASM" onRefresh={onRefresh} />,
+            <FakeRuntime runtime={runtime}><ConnectionRefreshButton database={database()} label="Hyper / WASM" onRefresh={onRefresh} /></FakeRuntime>,
         ));
         act(() => {
             (container.querySelector('[data-testid="connection-refresh"]') as HTMLButtonElement).click();

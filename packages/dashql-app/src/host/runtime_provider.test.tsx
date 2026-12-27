@@ -10,7 +10,7 @@ import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_tes
 
 import { LoggerProvider, useLogger } from './logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { useDispatch, useRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import { TestRuntime } from '../tests/test_runtime.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -24,7 +24,7 @@ beforeAll(async () => { dql = await core.DashQL.create({ wasmBinary: await DASHQ
 function Probe(props: { capture: (runtime: Runtime, logger: Logger, dispatch: (action: core.WorkbookAction) => core.DispatchOutcome) => void }) {
     const runtime = useRuntime();
     const logger = useLogger();
-    const dispatch = useDispatch({ workbook: 'unknown' });
+    const dispatch = (action: core.WorkbookAction) => runtime.dispatch({ workbook: 'unknown' }, action);
     React.useLayoutEffect(() => props.capture(runtime, logger, dispatch));
     return null;
 }

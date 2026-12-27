@@ -1,7 +1,7 @@
 import * as React from 'react';
 import symbols from '@akohn/dashql-svg-symbols';
 
-import { useConnectionList, useConnections, useConnectionViews, useDispatch, useRuntime, useWorkbook, useWorkbooks } from '@akohn/dashql-react/hooks';
+import { useConnectionList, useConnections, useConnectionViews, useRuntime, useWorkbook, useWorkbooks } from '@akohn/dashql-react/hooks';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
@@ -51,7 +51,6 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
     const replaceConnections = useReplaceConnections();
     const detachConnectionFromWorkbooks = useDetachConnection();
     const shutDownAndDeleteConnection = useDeleteConnection();
-    const modifyCurrentWorkbook = useDispatch({ workbook: workbookScripts.workbookId });
     const attached = useConnectionViews(workbookScripts.connectionIds);
     const connectionAttention = React.useContext(WorkbookConnectionAttentionContext);
     const workbookConnectionRows = React.useMemo(() => attached ?? [], [attached]);
@@ -89,9 +88,9 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
         setCreateConnectionOpen(false);
         const params = createAttachedConnectionParamsForConnector(runtime.core, CONNECTOR_INFOS[connector]);
         const database = runtime.createConnection(newConnectionFromParams(params, { active: true }));
-        modifyCurrentWorkbook({ kind: 'setPendingConnection', value: { connectionId: database.connectionId } });
+        runtime.dispatch({ workbook: workbookScripts.workbookId }, { kind: 'setPendingConnection', value: { connectionId: database.connectionId } });
         openSettings(database.connectionId, createConnectionButtonRef.current);
-    }, [runtime, modifyCurrentWorkbook, openSettings]);
+    }, [runtime, workbookScripts.workbookId, openSettings]);
 
     const actions = React.useMemo<ConnectionTreeActions>(() => ({
         describeUsage,

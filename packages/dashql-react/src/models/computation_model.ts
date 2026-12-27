@@ -6,7 +6,7 @@ import type { ComputationView } from '@akohn/dashql';
 import type { ResultRowWindow } from '@akohn/dashql/runtime';
 import type { SummaryTables } from '@akohn/dashql/platform/compute/computation_types';
 
-import { useComputationDispatch, useOptionalRuntime } from '../hooks.js';
+import { useRuntime } from '../hooks.js';
 
 // The model of the computation of a result table (docs/agents/writing_components.md): what the data table shows of it
 // and what it can do with it. The views, the handles of the Arrow tables and the actions of the runtime stay in this
@@ -32,28 +32,18 @@ export interface ComputationModel {
 
 export type { ResultRowWindow };
 
-/// The tables of no runtime
-const NO_TABLES: SummaryTables = { table: () => undefined };
-
-/// The rows of no runtime
-const noRows = async (): Promise<never> => {
-    throw new Error('there is no runtime to read the rows from');
-};
-
 /// The model of a computation, null without one. It renders again when the computation changes and no other.
 export function useComputationModel(computation: ComputationView | null | undefined): ComputationModel | null {
-    const runtime = useOptionalRuntime();
-    const dispatch = useComputationDispatch(computation?.tableId);
+    const runtime = useRuntime();
     return React.useMemo(() => {
         if (computation == null) return null;
         const tableId = computation.tableId;
-        const readRows = runtime == null
-            ? noRows
-            : (offset: number, limit: number) => runtime.readResultRows(tableId, offset, limit);
-        const previewRows = runtime == null
-            ? noRows
-            : async (offset: number, limit: number, rowNumbers: boolean) =>
-                arrow.tableFromIPC(await runtime.previewResult(tableId, offset, limit, rowNumbers));
-        return { computation, tables: runtime ?? NO_TABLES, dispatch, readRows, previewRows };
-    }, [runtime, computation, dispatch]);
+        return {
+            computation,
+            tables: runtime,
+            dispatch: action => runtime.dispatch({ computation: tableId }, action),
+            readRows: (offset, limit) => runtime.readResultRows(tableId, offset, limit),
+            previewRows: async (offset, limit, rowNumbers) => arrow.tableFromIPC(await runtime.previewResult(tableId, offset, limit, rowNumbers)),
+        };
+    }, [runtime, computation]);
 }

@@ -12,7 +12,7 @@ import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info
 import type { ModifyWorkbookScripts, ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
-import { useCatalog, useOptionalRuntime, useScriptRun } from '@akohn/dashql-react/hooks';
+import { useCatalog, useRuntime, useScriptRun } from '@akohn/dashql-react/hooks';
 import { type KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
 import { useSettledHeight } from '@akohn/dashql-react/components/size_observer';
 import { useWorkbookReadOnly } from '../workbook_read_only.js';
@@ -131,11 +131,11 @@ export interface ComposerCore {
 
 /// The core of the composer of a workbook on the connection of its next script
 export function useComposerCore(workbookId: string, connectionId: string | null): ComposerCore | null {
-    const runtime = useOptionalRuntime();
-    const instance = runtime?.core ?? null;
+    const runtime = useRuntime();
+    const instance = runtime.core;
     const catalog = useCatalog(connectionId);
     return React.useMemo(() => {
-        if (runtime == null || instance == null || connectionId == null) return null;
+        if (connectionId == null) return null;
         if (catalog == null) return null;
         return {
             instance,
@@ -222,7 +222,6 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
             connectionAttention?.request();
             return;
         }
-        if (runScript == null) return;
         void runScript(appendedWorkbookId, scriptData.scriptKey);
     }, [connectionAttention, runScript]);
     const handleSend = React.useCallback((text: string) => {

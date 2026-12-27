@@ -7,6 +7,7 @@ import { WorkbookCommands, type WorkbookCommandsDependencies } from './workbook_
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 import { WorkbookViewMode } from '../workbook_view_mode.js';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 describe('global workbook execution feedback', () => {
     let container: HTMLDivElement;
@@ -42,9 +43,9 @@ describe('global workbook execution feedback', () => {
         attention = React.useContext(WorkbookConnectionAttentionContext);
         return <span data-active={attention?.active} />;
     }
-    const render = () => act(() => root.render(<MemoryRouter initialEntries={['/workbooks/workbook']}>
+    const render = () => act(() => root.render(<FakeRuntime><MemoryRouter initialEntries={['/workbooks/workbook']}>
         <WorkbookCommands dependencies={dependencies}><Probe /></WorkbookCommands>
-    </MemoryRouter>));
+    </MemoryRouter></FakeRuntime>));
     const shortcut = () => act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', ctrlKey: true, bubbles: true })));
     beforeEach(() => {
         connection = null;

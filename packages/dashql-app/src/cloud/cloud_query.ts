@@ -5,7 +5,7 @@ import type { QueryExecutor } from '@akohn/dashql/platform/connections/query_exe
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { QueryType } from '@akohn/dashql/platform/query/query_execution_state';
 import { CLOUD_DATABASE, type CloudQuery } from './cloud_store_schema.js';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 
 /// The database of DashQL in a cloud connection, by the alias that its sessions attach it as: Database.com attaches the
 /// Hyper Cloud database of its settings as "lakehouse", a Hyper server and the local cloud attach it as "dashql"
@@ -36,9 +36,8 @@ export function cloudQueryOf(executor: QueryExecutor, connectionId: string): Clo
 
 /// The query executor of the runtime, resolved when a query runs
 function useExecutor(): QueryExecutor {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback<QueryExecutor>((connectionId, args) => {
-        if (runtime == null) throw new Error('the query executor needs a RuntimeProvider');
         return runtime.execute(connectionId, args);
     }, [runtime]);
 }

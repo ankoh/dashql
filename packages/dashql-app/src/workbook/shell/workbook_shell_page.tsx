@@ -21,7 +21,7 @@ import { splitShellScript } from '../../shell/terminal/shell_script.js';
 import { useSnippetsDialog } from '../snippets/snippets_dialog.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 import type * as core from '@akohn/dashql';
-import { useCatalog, useComputeDatabase, useConnection, useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useCatalog, useComputeDatabase, useConnection, useRuntime } from '@akohn/dashql-react/hooks';
 import { useShellQueryResult } from '../../shell/page/use_shell_query_result.js';
 import { useOwnedValue } from '@akohn/dashql-react/utils/owned';
 
@@ -54,7 +54,7 @@ export const WorkbookShellPage: React.FC<Props> = ({ workbookId, workbookName, c
     activeRef.current = active;
     const connection = useConnection(connectionId);
     // The shell runs on the catalog of its connection, the runtime shares it
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const catalog = useCatalog(connection?.connectionId);
     const keywordCase = getKeywordCase(useAppConfig()?.settings);
     const logger = useLogger();
@@ -67,7 +67,7 @@ export const WorkbookShellPage: React.FC<Props> = ({ workbookId, workbookName, c
     const shellRef = React.useRef<DashQLShell | null>(null);
     const [status, setStatus] = React.useState('Instantiating Shell');
     const releaseResult = React.useCallback((queryId: number) => {
-        runtime?.dispatch({ computation: queryId }, { kind: 'deleteComputation' });
+        runtime.dispatch({ computation: queryId }, { kind: 'deleteComputation' });
     }, [runtime]);
     const { resultQuery, showResultQuery, closeResultQuery, reopenResultQuery, dropResultQuery } = useShellQueryResult(releaseResult);
     const showResultError = (error: unknown, info: React.ErrorInfo) => {

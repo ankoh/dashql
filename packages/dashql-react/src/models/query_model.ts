@@ -3,7 +3,7 @@ import type * as arrow from 'apache-arrow';
 
 import type { QueryExecutionProgress, QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 
-import { useComputation, useOptionalRuntime, useQuery, useTable } from '../hooks.js';
+import { useComputation, useRuntime, useQuery, useTable } from '../hooks.js';
 import { useComputationModel, type ComputationModel } from './computation_model.js';
 
 // The model of a query (docs/agents/writing_components.md): what a component shows of a query of a connection and what
@@ -28,7 +28,7 @@ export interface QueryModel {
 
 /// The model of a query, null while the query is unknown. It renders again when the query changes and no other.
 export function useQueryModel(queryId: number | null | undefined): QueryModel | null {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const query = useQuery(queryId);
     const result = useTable(query?.resultTable?.id ?? null);
     const computation = useComputationModel(useComputation(queryId));
@@ -40,7 +40,7 @@ export function useQueryModel(queryId: number | null | undefined): QueryModel | 
             progress: query.progress ?? null,
             result,
             computation,
-            cancel: async () => await runtime?.cancel(queryId),
+            cancel: async () => await runtime.cancel(queryId),
         };
     }, [runtime, queryId, query, result, computation]);
 }

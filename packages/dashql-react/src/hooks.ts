@@ -2,7 +2,7 @@ import * as React from 'react';
 import type * as arrow from 'apache-arrow';
 import type * as core from '@akohn/dashql';
 
-import type { Runtime, Settled } from '@akohn/dashql/runtime';
+import type { Runtime } from '@akohn/dashql/runtime';
 import type { StoreView } from '@akohn/dashql/runtime/store/runtime_store';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { EmbeddedClientContext, EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_database';
@@ -11,33 +11,17 @@ import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import type { ScriptReferenceReport } from '@akohn/dashql/platform/workbook/script_reference_check';
 import type { WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
 import type { ScriptData, ScriptDataMap, WorkbookDerived, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { NO_SUBSCRIPTION, useRuntime, useView } from './use_view.js';
 import { useOwnedEffect } from './utils/owned.js';
 
-// The hooks of the runtime (docs/design/dashql_runtime.md), shared by the app and other hosts of the runtime. A component reads the view of a slice, which renders it
-// again when that slice changes and no other, dispatches an action to a slice and resolves the tables of a view by
-// their handles. The views come from the store of the runtime, never from the module. The commands are methods of the
-// runtime (`useRuntime()`), the hooks below that call them resolve the runtime when their function is called: a test
-// may render a component without a runtime as long as it doesn't call them.
+export { RuntimeContextProvider, useRuntime } from './use_view.js';
+
+// The hooks of the runtime (docs/design/dashql_runtime.md), shared by the app and other hosts of the runtime. A component
+// reads the view of a slice with the hook of its kind, which renders it again when that slice changes and no other, and
+// resolves the tables of a view by their handles. The views come from the store of the runtime, never from the module.
+// The actions and the commands are methods of the runtime (`useRuntime()`). Every hook needs a runtime above.
 
 const LOG_CTX = 'runtime';
-
-const RUNTIME_CTX = React.createContext<Runtime | null>(null);
-
-/// Provide a runtime to the components below, the RuntimeProvider provides the one of the app
-export const RuntimeContextProvider = RUNTIME_CTX.Provider;
-
-/// The runtime of the provider above: its commands, its store and its platform. Throws without one.
-export function useRuntime(): Runtime {
-    const runtime = React.useContext(RUNTIME_CTX);
-    if (runtime == null) throw new Error('the runtime needs a provider, e.g. RuntimeContextProvider');
-    return runtime;
-}
-
-/// The runtime of the provider above, null without one. Hooks that call the runtime only when their function is
-/// called use it, a test may render a component without a runtime as long as it doesn't call them.
-export function useOptionalRuntime(): Runtime | null {
-    return React.useContext(RUNTIME_CTX);
-}
 
 /// A runtime that a component creates and owns. The first render creates it, the component keeps it in a ref, and
 /// `useOwnedEffect` destroys it after the component unmounted: StrictMode and Fast Refresh keep the same runtime
@@ -58,72 +42,19 @@ export function useOwnedRuntime(create: () => Runtime): Runtime {
     return owned.current;
 }
 
-const NO_SUBSCRIPTION = () => () => { };
-
-/// A part of the view of a slice, e.g. the report of one script in the derived view of its workbook: `useSyncExternalStore`
-/// with a selector. `select` gets the view, null without one. The component renders again only when the selected value
-/// changes, not with every change of the slice: select a part that keeps its identity while it is unchanged, the
-/// projections of the store keep them (`share`), or a primitive.
-export function useViewSelector<K extends core.ViewKind, T>(
-    kind: K,
-    id: core.ViewId<K> | null | undefined,
-    select: (view: StoreView<K> | null) => T,
-): T {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const store = runtime?.store ?? null;
-    const subscribe = React.useMemo(
-        () => store == null || id == null ? NO_SUBSCRIPTION : (listener: () => void) => store.subscribe(kind, id, listener),
-        [store, kind, id],
-    );
-    const getSelection = () => select(store == null || id == null ? null : store.get(kind, id));
-    return React.useSyncExternalStore(subscribe, getSelection, getSelection);
-}
-
-/// The view of a slice, null without one: the view as the runtime returns it, or the projection of the store for the
-/// workbooks, the scripts and the derived views. The component renders again when the slice changes.
-export function useView<K extends core.ViewKind>(kind: K, id: core.ViewId<K> | null | undefined): StoreView<K> | null {
-    return useViewSelector(kind, id, selectView);
-}
-const selectView = <V,>(view: V): V => view;
-
-/// Read the views of the store when a function is called, e.g. in a handler, without subscribing to them: the
-/// component doesn't render again when they change. A read sees the last flush, null without a runtime.
-export type ViewReader = <K extends core.ViewKind>(kind: K, id: core.ViewId<K>) => StoreView<K> | null;
-
-/// The reader of the views of the runtime, it keeps its identity with the runtime
-export function useViewReader(): ViewReader {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const store = runtime?.store ?? null;
-    return React.useCallback<ViewReader>((kind, id) => store?.get(kind, id) ?? null, [store]);
-}
-
 /// The views of every slice of a kind by id, in the order the runtime registered them. The component renders again
 /// when any slice of the kind changes: only views that show all of them use it.
 function useAll<K extends core.ViewKind>(kind: K): ReadonlyMap<core.ViewId<K>, StoreView<K>> {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const store = runtime?.store ?? null;
-    const subscribe = React.useMemo(() => store == null ? NO_SUBSCRIPTION : (listener: () => void) => store.subscribeKind(kind, listener), [store, kind]);
-    const getSnapshot = React.useCallback(() => store?.all(kind) ?? NO_SLICES, [store, kind]);
+    const { store } = useRuntime();
+    const subscribe = React.useMemo(() => (listener: () => void) => store.subscribeKind(kind, listener), [store, kind]);
+    const getSnapshot = React.useCallback(() => store.all(kind), [store, kind]);
     return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot) as ReadonlyMap<core.ViewId<K>, StoreView<K>>;
-}
-const NO_SLICES: ReadonlyMap<never, never> = new Map<never, never>();
-
-/// Dispatch actions to a slice, the actions of its target. The runtime is resolved when the function is called, it logs
-/// an action that it refuses. `settled` of the outcome resolves once the store shows the change.
-export function useDispatch<T extends core.Target>(target: T | null): (action: core.ActionOf<T>) => Settled {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const key = target == null ? null : JSON.stringify(target);
-    return React.useCallback((action: core.ActionOf<T>) => {
-        if (runtime == null) throw new Error('the runtime needs a provider, e.g. RuntimeContextProvider');
-        if (key == null) return { ok: false, changed: false, error: 'no target', id: null, settled: Promise.resolve() };
-        return runtime.dispatch(JSON.parse(key) as T, action);
-    }, [runtime, key]);
 }
 
 /// An Arrow table of the runtime by its handle, null without one. A handle names one table for as long as it lives.
 export function useTable(handle: number | null | undefined): arrow.Table | null {
-    const runtime = React.useContext(RUNTIME_CTX);
-    return runtime?.table(handle) ?? null;
+    const runtime = useRuntime();
+    return runtime.table(handle) ?? null;
 }
 
 // The workbooks
@@ -132,11 +63,11 @@ export function useTable(handle: number | null | undefined): arrow.Table | null 
 export const useWorkbook = (workbookId: string | null | undefined): WorkbookScripts | null => useView('workbook', workbookId);
 
 /// Show a workbook: the first time it is shown, it runs on the embedded Hyper, and the scripts of the other connections
-/// show their stored results (docs/design/workbook_results.md). Without a runtime nothing runs.
+/// show their stored results (docs/design/workbook_results.md).
 export function useWorkbookShown(workbookId: string | null | undefined) {
-    const runtime = React.useContext(RUNTIME_CTX);
+    const runtime = useRuntime();
     React.useEffect(() => {
-        if (workbookId != null) runtime?.showWorkbook(workbookId);
+        if (workbookId != null) runtime.showWorkbook(workbookId);
     }, [runtime, workbookId]);
 }
 /// A script of a workbook by its key
@@ -147,12 +78,19 @@ export const useWorkbookDerived = (workbookId: string | null | undefined) => use
 /// again when the report of the script changes, not with the reports of the other scripts: a report that didn't change
 /// keeps its identity.
 export function useScriptReferences(workbookId: string | null | undefined, scriptKey: number | null | undefined): ScriptReferenceReport | null {
-    return useViewSelector('workbookDerived', workbookId, derived => scriptKey == null ? null : derived?.references.get(scriptKey) ?? null);
+    return useView('workbookDerived', workbookId, derived => scriptKey == null ? null : derived?.references.get(scriptKey) ?? null);
 }
 const selectInputs = (derived: WorkbookDerived | null) => derived?.inputs ?? null;
 /// The inputs of a workbook, from its derived view, null without them. The component renders again when the inputs
 /// change, not with the references or the dataflow of the scripts.
-export const useWorkbookInputs = (workbookId: string | null | undefined): WorkbookInput[] | null => useViewSelector('workbookDerived', workbookId, selectInputs);
+export const useWorkbookInputs = (workbookId: string | null | undefined): WorkbookInput[] | null => useView('workbookDerived', workbookId, selectInputs);
+/// The keys of the scripts of a workbook in feed order. The component renders again when a script is created, deleted or
+/// moved, not with the other changes of the workbook.
+export const useWorkbookScriptKeys = (workbookId: string | null | undefined): readonly number[] | null => useView('workbook', workbookId, selectScriptKeys);
+const selectScriptKeys = (workbook: WorkbookScripts | null) => workbook?.scriptKeys ?? null;
+/// The attachments of a workbook whose names collide, from its derived view, null without them
+export const useCollidingAttachments = (workbookId: string | null | undefined) => useView('workbookDerived', workbookId, selectCollidingAttachments);
+const selectCollidingAttachments = (derived: WorkbookDerived | null) => derived?.collidingAttachments ?? null;
 /// The list of the workbooks: their ids in the order they were registered with their names, and the workbooks that were
 /// refused a load
 export const useWorkbookList = (): core.WorkbookListView | null => useView('workbookList', 'root');
@@ -162,13 +100,12 @@ export const useWorkbooks = (): ReadonlyMap<string, WorkbookScripts> => useAll('
 
 /// The scripts of a workbook by key. The component renders again when a script of the workbook changes, e.g. with
 /// every keystroke: only the views that show all scripts at once use it, the others read a script (`useScript`),
-/// select what they show (`useViewSelector`) or read the scripts in a handler (`useViewReader`).
+/// or read the scripts in a handler (`runtime.store.get`).
 export function useWorkbookScriptMap(workbookId: string | null | undefined): ScriptDataMap {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const store = runtime?.store ?? null;
+    const { store } = useRuntime();
     const cache = React.useRef<{ keys: readonly number[] | null; scripts: (ScriptData | null)[]; map: ScriptDataMap }>({ keys: null, scripts: [], map: {} });
     const subscribe = React.useMemo(() => {
-        if (store == null || workbookId == null) return NO_SUBSCRIPTION;
+        if (workbookId == null) return NO_SUBSCRIPTION;
         return (listener: () => void) => {
             const unsubscribeWorkbook = store.subscribe('workbook', workbookId, listener);
             const unsubscribeScripts = store.subscribeKind('script', listener);
@@ -179,8 +116,8 @@ export function useWorkbookScriptMap(workbookId: string | null | undefined): Scr
         };
     }, [store, workbookId]);
     const getSnapshot = React.useCallback((): ScriptDataMap => {
-        const keys = workbookId == null ? null : store?.get('workbook', workbookId)?.scriptKeys ?? null;
-        const scripts = (keys ?? []).map(key => store?.get('script', key) ?? null);
+        const keys = workbookId == null ? null : store.get('workbook', workbookId)?.scriptKeys ?? null;
+        const scripts = (keys ?? []).map(key => store.get('script', key) ?? null);
         const held = cache.current;
         if (held.keys === keys && held.scripts.length === scripts.length && scripts.every((script, i) => script === held.scripts[i])) {
             return held.map;
@@ -224,11 +161,10 @@ const NO_OUTDATED_SCRIPTS: readonly OutdatedScript[] = [];
 /// their connections or the names and health of these change, not with the keystrokes in the scripts or the queries of
 /// the connections.
 export function useOutdatedScripts(workbookId: string | null | undefined): readonly OutdatedScript[] {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const store = runtime?.store ?? null;
+    const { store } = useRuntime();
     const cache = React.useRef<{ key: string; scripts: readonly OutdatedScript[] }>({ key: '', scripts: NO_OUTDATED_SCRIPTS });
     const subscribe = React.useMemo(() => {
-        if (store == null || workbookId == null) return NO_SUBSCRIPTION;
+        if (workbookId == null) return NO_SUBSCRIPTION;
         return (listener: () => void) => {
             const unsubscribes = [
                 store.subscribe('workbook', workbookId, listener),
@@ -240,15 +176,15 @@ export function useOutdatedScripts(workbookId: string | null | undefined): reado
         };
     }, [store, workbookId]);
     const getSnapshot = React.useCallback((): readonly OutdatedScript[] => {
-        const keys = workbookId == null ? null : store?.get('workbook', workbookId)?.scriptKeys ?? null;
-        const list = store?.get('connectionList', 'root') ?? null;
+        const keys = workbookId == null ? null : store.get('workbook', workbookId)?.scriptKeys ?? null;
+        const list = store.get('connectionList', 'root') ?? null;
         const scripts: OutdatedScript[] = [];
         for (const key of keys ?? []) {
-            const script = store?.get('script', key);
+            const script = store.get('script', key);
             if (script?.resultOutdated !== true) continue;
             const causes = outdatedCauses(key, script.storedResult?.outdatedBy);
-            const connectionId = store?.get('script', causes[0])?.connectionId ?? script.connectionId;
-            const connection = store?.get('connection', connectionId) ?? null;
+            const connectionId = store.get('script', causes[0])?.connectionId ?? script.connectionId;
+            const connection = store.get('connection', connectionId) ?? null;
             scripts.push({
                 scriptKey: key,
                 causes,
@@ -273,10 +209,10 @@ export const useConnection = (connectionId: string | null | undefined): Connecti
 /// connection changes and gets a new catalog when the connection got a new one (`catalogId`). A held catalog stays
 /// readable after its connection went.
 export function useCatalog(connectionId: string | null | undefined): core.DashQLCatalog | null {
-    const runtime = React.useContext(RUNTIME_CTX);
+    const runtime = useRuntime();
     const catalogId = useConnection(connectionId)?.catalogId ?? null;
     return React.useMemo(
-        () => runtime == null || connectionId == null || catalogId == null ? null : runtime.catalog(connectionId),
+        () => connectionId == null || catalogId == null ? null : runtime.catalog(connectionId),
         [runtime, connectionId, catalogId],
     );
 }
@@ -316,11 +252,11 @@ export function useQueryResultTable(query: QueryExecutionState | null | undefine
 }
 
 /// Show the profile of a query while the component is mounted: the connector then fetches the plan and its
-/// statistics (Trino). Without a runtime nothing is fetched.
+/// statistics (Trino).
 export function useQueryProfileDetail(queryId: number | null, enabled = true) {
-    const runtime = React.useContext(RUNTIME_CTX);
+    const runtime = useRuntime();
     React.useEffect(() => {
-        if (!enabled || queryId == null || runtime == null) return;
+        if (!enabled || queryId == null) return;
         return runtime.watchProfile(queryId);
     }, [runtime, queryId, enabled]);
 }
@@ -329,9 +265,6 @@ export function useQueryProfileDetail(queryId: number | null, enabled = true) {
 
 /// The view of the computation of a result
 export const useComputation = (tableId: number | null | undefined) => useView('computation', tableId);
-/// Dispatch actions to the computation of a result
-export const useComputationDispatch = (tableId: number | null | undefined) => useDispatch(tableId == null ? null : { computation: tableId });
-
 /// A table that a host loads and the runtime analyzes as a computation, see useTableComputation()
 export type TableComputationState =
     /// Nothing loaded yet
@@ -401,23 +334,26 @@ export interface WorkbookExecutionOptions {
     targets?: readonly number[];
 }
 
+/// The run of a workbook with what holds it, the component renders again with every step
+export const useWorkbookRun = (workbookId: string | null | undefined) => useView('run', workbookId);
+
 /// Is the compute database of the runtime ready? The runs and the computations wait for it.
 export function useComputeReady(): boolean {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const database = runtime?.computeDatabase ?? null;
-    const subscribe = React.useMemo(() => database == null ? NO_SUBSCRIPTION : (listener: () => void) => database.subscribe(listener), [database]);
-    const getSnapshot = React.useCallback(() => database?.ready ?? false, [database]);
+    const runtime = useRuntime();
+    const database = runtime.computeDatabase;
+    const subscribe = React.useMemo(() => (listener: () => void) => database.subscribe(listener), [database]);
+    const getSnapshot = React.useCallback(() => database.ready, [database]);
     return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-/// The compute database of the runtime once it is ready, null before and without a runtime, e.g. for the Parquet
+/// The compute database of the runtime once it is ready, null before, e.g. for the Parquet
 /// export of a result or the files of a shell
 export function useComputeDatabase(): EmbeddedComputeDatabase | null {
-    const runtime = React.useContext(RUNTIME_CTX);
+    const runtime = useRuntime();
     const ready = useComputeReady();
     const [database, setDatabase] = React.useState<EmbeddedComputeDatabase | null>(null);
     React.useEffect(() => {
-        if (runtime == null || !ready) return;
+        if (!ready) return;
         let current = true;
         runtime.computeDatabase.get().then(resolved => { if (current) setDatabase(resolved); }, () => { });
         return () => { current = false; };
@@ -430,8 +366,8 @@ export function useComputeDatabase(): EmbeddedComputeDatabase | null {
 /// stored results and the results of the queries with the compute database, a run is `ready` once the compute database
 /// of the runtime is (`useComputeReady`). Without a workbook nothing runs.
 export function useWorkbookExecution(workbookId: string | null) {
-    const runtime = React.useContext(RUNTIME_CTX);
-    const run = useView('run', workbookId);
+    const runtime = useRuntime();
+    const run = useWorkbookRun(workbookId);
     const ready = useComputeReady();
     const state = run?.state ?? null;
     const held = run?.held != null;
@@ -443,7 +379,7 @@ export function useWorkbookExecution(workbookId: string | null) {
             ready,
             runActive: busy || held,
             start: (options?: WorkbookExecutionOptions) => {
-                if (runtime == null || workbookId == null) return;
+                if (workbookId == null) return;
                 // A failed statement and a failed plan show on their scripts, a run that fails otherwise shows as an error
                 const failed = (error: unknown) => runtime.logger.error('The run of the workbook failed', { workbookId, error: stringifyError(error) }, 'workbook_execution');
                 runtime.runWorkbook(workbookId, {
@@ -454,7 +390,7 @@ export function useWorkbookExecution(workbookId: string | null) {
                     if (failure != null && failure.kind === 'error' && failure.queryId == null) failed(result.error);
                 }, failed);
             },
-            stop: () => { if (workbookId != null) runtime?.stopRun(workbookId); },
+            stop: () => { if (workbookId != null) runtime.stopRun(workbookId); },
         };
     }, [state, held, runtime, workbookId, ready]);
 }
@@ -463,10 +399,10 @@ export function useWorkbookExecution(workbookId: string | null) {
 /// ended, a failure shows on the script.
 export type ScriptRun = (workbookId: string, scriptKey: number, options?: { refresh?: boolean }) => Promise<void>;
 
-/// The runs of single scripts of the runtime, null without a runtime
-export function useScriptRun(): ScriptRun | null {
-    const runtime = React.useContext(RUNTIME_CTX);
-    return React.useMemo(() => runtime == null ? null : async (workbookId, scriptKey, options = {}) => {
+/// The runs of single scripts of the runtime
+export function useScriptRun(): ScriptRun {
+    const runtime = useRuntime();
+    return React.useMemo(() => async (workbookId, scriptKey, options = {}) => {
         try {
             await runtime.runScript(workbookId, scriptKey, { refresh: options.refresh });
         } catch (error) {
@@ -474,3 +410,8 @@ export function useScriptRun(): ScriptRun | null {
         }
     }, [runtime]);
 }
+
+// The storage
+
+/// The state of the storage writer of the runtime
+export const useStorage = (): core.StorageView | null => useView('storage', 'root');

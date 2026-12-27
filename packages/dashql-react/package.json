@@ -415,6 +415,9 @@
     "./testing/fake_models": {
       "@akohn/source": "./src/testing/fake_models.ts"
     },
+    "./testing/fake_runtime": {
+      "@akohn/source": "./src/testing/fake_runtime.ts"
+    },
     "./testing/react_act": {
       "@akohn/source": "./src/testing/react_act.ts"
     },

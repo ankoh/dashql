@@ -11,7 +11,7 @@ import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay
 import { OverlaySize } from '@akohn/dashql-react/components/overlay';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { JsonView } from '@akohn/dashql-react/components/json/json_view';
-import { useRuntime, useView } from '@akohn/dashql-react/hooks';
+import { useRuntime, useStorage } from '@akohn/dashql-react/hooks';
 import type { StorageKeyStatistics } from '@akohn/dashql';
 import { formatBytes, formatMilliseconds } from '@akohn/dashql-react/format/format';
 import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
@@ -109,7 +109,7 @@ export function StorageWriterView(props: { workbookId: string | null; onClose: (
     }, [read]);
 
     // The writes of the workbook that failed and what holds them, the writer retries the failed ones
-    const storage = useView('storage', 'root');
+    const storage = useStorage();
     const failed = (storage?.failedWrites ?? []).filter(write => write.workbookId === workbookId);
     // The writes whose target is gone, e.g. a moved workbook folder: the writer stopped retrying them, the user drops them
     const stopped = failed.filter(write => write.permanent);

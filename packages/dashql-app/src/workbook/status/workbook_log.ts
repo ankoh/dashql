@@ -4,7 +4,7 @@ import type { LogRecord } from '@akohn/dashql/platform/logger/log_buffer';
 import { useLogVersion, useLogger } from '../../host/logger_provider.js';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { findWorkbookQueries } from '@akohn/dashql/platform/connections/connection_state';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 
 /// The log key of the workbook that a record is about
 export const WORKBOOK_LOG_KEY = 'workbookId';
@@ -17,10 +17,8 @@ export function isWorkbookLogRecord(record: LogRecord, workbookId: string, trace
 }
 
 /// The traces of the queries of a workbook, active and finished
-function workbookTraceIds(runtime: Runtime | null, workbookId: string): Set<number> {
+function workbookTraceIds(runtime: Runtime, workbookId: string): Set<number> {
     const traceIds = new Set<number>();
-    // Outside the runtime, e.g. in a test, there are no connections
-    if (runtime == null) return traceIds;
     const readQuery = (queryId: number) => runtime.store.get('query', queryId);
     for (const connection of runtime.store.all('connection').values()) {
         for (const queryId of findWorkbookQueries(connection, workbookId, readQuery)) {
@@ -35,7 +33,7 @@ function workbookTraceIds(runtime: Runtime | null, workbookId: string): Set<numb
 /// e.g. while the log of Wobble is open. The records are the ones the log window shows, scoped to the workbook.
 export function useWorkbookLog(workbookId: string, enabled: boolean): readonly LogRecord[] {
     const logger = useLogger();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const version = useLogVersion(200, enabled);
     // The records read so far, a new trace of the workbook reads the log again from the start
     const scan = React.useRef<{ workbookId: string; traceIds: Set<number>; scanned: number; records: LogRecord[] } | null>(null);

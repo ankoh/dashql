@@ -3,19 +3,15 @@ import type * as arrow from 'apache-arrow';
 
 import type { Runtime } from '@akohn/dashql/runtime';
 import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
-import { RuntimeContextProvider, useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import { fakeQueryModel, fakeResultModel } from '@akohn/dashql-react/testing/fake_models';
+import { fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 /// The Arrow tables of the results of the tests, by their handle
 const TABLES = new Map<number, arrow.Table>();
 /// Far from the handles of a runtime above
 let NEXT_HANDLE = 1_000_000;
-
-/// A runtime that holds only the tables of the results, for views that read the result of a query
-const RESULT_TABLE_RUNTIME = {
-    table: (handle: number | null | undefined) => (handle == null ? undefined : TABLES.get(handle)),
-} as unknown as Runtime;
 
 /// The result of a query as its view holds it, a handle of the table. `WithResultTables` lets the views read it.
 export function resultTableOf(table: arrow.Table): { id: number; rows: number };
@@ -36,13 +32,13 @@ export function succeededQuery(table: arrow.Table, queryId: number = 1): QueryEx
     } as unknown as QueryExecutionState;
 }
 
-/// The views below read the results of the queries of `succeededQuery` and `resultTableOf`. Below a runtime, they
-/// read everything else from that runtime.
-export function WithResultTables(props: { children: React.ReactNode }) {
-    const above = useOptionalRuntime();
+/// The views below read the results of the queries of `succeededQuery` and `resultTableOf`. They read everything else
+/// from the runtime of the test, from a fake one without it.
+export function WithResultTables(props: { runtime?: Runtime; children: React.ReactNode }) {
+    const above = props.runtime;
     const runtime = React.useMemo(() => {
-        if (above == null) return RESULT_TABLE_RUNTIME;
-        const table = (handle: number | null | undefined) => (handle == null ? undefined : TABLES.get(handle)) ?? above.table(handle);
+        const table = (handle: number | null | undefined) => (handle == null ? undefined : TABLES.get(handle)) ?? above?.table(handle);
+        if (above == null) return fakeRuntime({ table });
         return new Proxy(above, {
             get: (target, key) => {
                 if (key === 'table') return table;

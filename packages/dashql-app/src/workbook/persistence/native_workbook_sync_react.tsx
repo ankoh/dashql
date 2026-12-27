@@ -1,7 +1,7 @@
 import * as React from 'react';
 import type * as core from '@akohn/dashql';
 
-import { useRuntime, useView, useWorkbooks } from '@akohn/dashql-react/hooks';
+import { useRuntime, useStorage, useWorkbooks } from '@akohn/dashql-react/hooks';
 import { useAppFlavor } from '../../config/flavor_provider.js';
 
 /// Ask the user whether to reload a workbook that changed on disk
@@ -20,7 +20,7 @@ export const NativeWorkbookSync: React.FC = () => {
     const appName = useAppFlavor().displayName;
     const runtime = useRuntime();
     const workbooks = useWorkbooks();
-    const storage = useView('storage', 'root');
+    const storage = useStorage();
     // The workbooks whose writes a change outside the app holds, as a stable key of their ids
     const heldKey = (storage?.holds ?? [])
         .filter(hold => hold.reason === 'externalChange' && hold.workbookId != null)

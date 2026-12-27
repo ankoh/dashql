@@ -8,6 +8,7 @@ import { WorkbookStatusContext, WorkbookStatusStore } from './workbook_status_st
 import { WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from './workbook_status.js';
 import type { AgentSession, AgentTurn } from '../../agent/agent_session.js';
 import { getGlobalLogger, LoggerProvider } from '../../host/logger_provider.js';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -52,11 +53,11 @@ describe('Workbook status bar', () => {
 
     function render(props: Partial<React.ComponentProps<typeof WorkbookStatusBar>> = {}) {
         act(() => root.render(
-            <LoggerProvider>
+            <FakeRuntime><LoggerProvider>
                 <WorkbookStatusContext.Provider value={store}>
                     <WorkbookStatusBar workbookId="w1" variant={WorkbookStatusBarVariant.Prompt} paused {...props} />
                 </WorkbookStatusContext.Provider>
-            </LoggerProvider>,
+            </LoggerProvider></FakeRuntime>,
         ));
     }
 

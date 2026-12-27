@@ -9,7 +9,7 @@ import { ShareURLField } from '../workbook/persistence/share_url_field.js';
 import { shareLinkBase } from '../app/share_link_base.js';
 import { connectionParamsHaveLoginHint, getConnectionSetupParams } from '@akohn/dashql/platform/connections/connection_params';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 
 interface Props {
     /// The connection to share
@@ -30,11 +30,10 @@ export const ConnectionURLShareOverlay: React.FC<Props> = ({ database, isOpen, s
     });
     // The link follows the params and the name of the connection
     const { connectionId, params, name } = database;
-    // The row menus render the overlay closed, also in tests without a runtime
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
 
     React.useEffect(() => {
-        if (!isOpen || runtime == null) return;
+        if (!isOpen) return;
         let cancelled = false;
         setURL(null);
         runtime.exportConnection(connectionId, { linkBase: shareLinkBase(), withLoginHint: settings.withLoginHint })
@@ -46,7 +45,7 @@ export const ConnectionURLShareOverlay: React.FC<Props> = ({ database, isOpen, s
     }, [runtime, connectionId, params, name, settings.withLoginHint, isOpen]);
 
     const hasLoginHint = React.useMemo(
-        () => isOpen && runtime != null && connectionParamsHaveLoginHint(runtime.core, getConnectionSetupParams(database)),
+        () => isOpen && connectionParamsHaveLoginHint(runtime.core, getConnectionSetupParams(database)),
         [database, isOpen, runtime],
     );
 

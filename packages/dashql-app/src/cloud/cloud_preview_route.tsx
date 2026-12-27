@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import type * as core from '@akohn/dashql';
-import { useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useRouteContext, workbookPath } from '../app/router.js';
 import { findLinkedWorkbook } from './cloud_workbooks.js';
@@ -32,8 +32,8 @@ export const CloudPreviewRoute: React.FC = () => {
     const navigate = useNavigate();
     const route = useRouteContext();
     const workbook = useWorkbook(route.workbookId);
-    const runtime = useOptionalRuntime();
-    const previewPath = runtime == null || workbook == null ? null : cloudPreviewPath(runtime.core, workbook);
+    const runtime = useRuntime();
+    const previewPath = workbook == null ? null : cloudPreviewPath(runtime.core, workbook);
     const workbookId = workbook?.workbookId ?? null;
     React.useEffect(() => {
         if (workbookId == null) return;

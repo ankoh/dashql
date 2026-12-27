@@ -4,7 +4,7 @@ import type { Runtime } from '@akohn/dashql/runtime';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { HyperDatabaseChannel } from '@akohn/dashql/platform/connections/hyper/hyperdb_grpc_client';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import type { EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_database';
 import { useEmbeddedDatabaseSetup } from '../host/embedded_database_provider.js';
 import { embeddedAttachedDatabasePath } from '@akohn/dashql/platform/hyperdb/hyperdb_opfs_instance';
@@ -15,8 +15,8 @@ import { stringifyError, type Logger } from '@akohn/dashql/platform/logger/logge
 export type DeleteConnection = (connectionId: string) => Promise<void>;
 
 /// The connections of the last flush of a runtime by id
-function connectionsOf(runtime: Runtime | null): ReadonlyMap<string, ConnectionState> {
-    return (runtime?.store.all('connection') ?? new Map()) as ReadonlyMap<string, ConnectionState>;
+function connectionsOf(runtime: Runtime): ReadonlyMap<string, ConnectionState> {
+    return runtime.store.all('connection') as ReadonlyMap<string, ConnectionState>;
 }
 
 /// Delete a connection with its folder.
@@ -28,10 +28,9 @@ function connectionsOf(runtime: Runtime | null): ReadonlyMap<string, ConnectionS
 export function useDeleteConnection(): DeleteConnection {
     const setupEmbeddedDatabase = useEmbeddedDatabaseSetup();
     const logger = useLogger();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
 
     return React.useCallback(async (connectionId: string) => {
-        if (runtime == null) throw new Error('the connections need a RuntimeProvider');
         const database = connectionsOf(runtime).get(connectionId);
         if (database == null) return;
         await Promise.all(database.queriesActiveOrdered.map(queryId => runtime.cancel(queryId)));
@@ -67,14 +66,13 @@ async function dropCloudDatabases(embedded: EmbeddedComputeDatabase, paths: read
 export function useDropAllCloudDatabases(): () => Promise<void> {
     const setupEmbeddedDatabase = useEmbeddedDatabaseSetup();
     const logger = useLogger();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback(async () => {
         const paths = new Set<string>();
-        // Outside the runtime, e.g. in a test of the settings, there are none
         for (const connection of connectionsOf(runtime).values()) {
             const attached = connection.cloudDatabases;
             if (attached.length === 0) continue;
-            const channel = connection.connectorType === ConnectorType.HYPER ? runtime?.channel<HyperDatabaseChannel>(connection) ?? null : null;
+            const channel = connection.connectorType === ConnectorType.HYPER ? runtime.channel<HyperDatabaseChannel>(connection) : null;
             await channel?.close().catch(() => {});
             for (const { path } of attached) paths.add(path);
         }

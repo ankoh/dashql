@@ -6,7 +6,7 @@ import { DownloadIcon, FileIcon } from '@akohn/dashql-react/components/symbol_ic
 import { AnchorAlignment } from '@akohn/dashql-react/dom/anchored_position';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { WorkbookExportSettings, WorkbookExportSettingsView, useWorkbookDefaultViewSetting } from './workbook_export_settings_view.js';
-import { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import type { WorkbookAction, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { connectionParamsHaveLoginHint, getConnectionSetupParams } from '@akohn/dashql/platform/connections/connection_params';
 import { formatBytes } from '@akohn/dashql-react/format/format';
@@ -14,7 +14,7 @@ import { useHost } from '@akohn/dashql-react/host';
 import { IconButton } from '@akohn/dashql-react/components/button';
 import { DASHQL_ARCHIVE_FILENAME_EXT } from '../../globals.js';
 import { useWorkbookResults } from '../../storage/workbook_results_provider.js';
-import { useDispatch, useOptionalRuntime, useConnectionViews } from '@akohn/dashql-react/hooks';
+import { useRuntime, useConnectionViews } from '@akohn/dashql-react/hooks';
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { ExportedResults } from '@akohn/dashql';
 import { stringifyError, type LoggerLike } from '@akohn/dashql/platform/logger/logger';
@@ -90,17 +90,22 @@ export const WorkbookFileSaveOverlay: React.FC<Props> = (props: Props) => {
     });
     const results = useWorkbookResults();
     // The file opens the workbook in its default view, the overlay changes it on the workbook
-    const modifyWorkbook = useDispatch(props.workbookScripts == null ? null : { workbook: props.workbookScripts.workbookId });
+    const runtime = useRuntime();
+    const workbookId = props.workbookScripts?.workbookId;
+    const modifyWorkbook = React.useCallback(
+        // The setting shows only with a workbook
+        (action: WorkbookAction) => runtime.dispatch({ workbook: workbookId! }, action),
+        [runtime, workbookId],
+    );
     const defaultView = useWorkbookDefaultViewSetting(props.workbookScripts, modifyWorkbook);
     const logger = useLogger() as LoggerLike | null;
-    const runtime = useOptionalRuntime();
 
     // The scripts with stored results, counted when the overlay opens
     const [resultCounts, setResultCounts] = React.useState<ExportedResults | null>(null);
     React.useEffect(() => {
         const workbookScripts = props.workbookScripts;
         setResultCounts(null);
-        if (!props.isOpen || workbookScripts == null || results == null || runtime == null) return;
+        if (!props.isOpen || workbookScripts == null || results == null) return;
         let cancelled = false;
         runtime.exportedResults(workbookScripts.workbookId)
             .then(counts => { if (!cancelled) setResultCounts(counts); })
@@ -120,7 +125,7 @@ export const WorkbookFileSaveOverlay: React.FC<Props> = (props: Props) => {
             return;
         }
         const workbookScripts = props.workbookScripts;
-        if (workbookScripts == null || runtime == null) {
+        if (workbookScripts == null) {
             return;
         }
         let cancelled = false;
@@ -148,7 +153,7 @@ export const WorkbookFileSaveOverlay: React.FC<Props> = (props: Props) => {
         : null;
 
     const hasLoginHint = React.useMemo(
-        () => runtime != null && (connections ?? []).some(connection => connectionParamsHaveLoginHint(runtime.core, getConnectionSetupParams(connection))),
+        () => (connections ?? []).some(connection => connectionParamsHaveLoginHint(runtime.core, getConnectionSetupParams(connection))),
         [connections, runtime],
     );
 
@@ -164,7 +169,7 @@ export const WorkbookFileSaveOverlay: React.FC<Props> = (props: Props) => {
     }, []);
     const downloadFile = React.useCallback(async () => {
         const workbookScripts = props.workbookScripts;
-        if (file == null || workbookScripts == null || runtime == null || saveRun.current != null) return;
+        if (file == null || workbookScripts == null || saveRun.current != null) return;
         if (!withQueryResults || results == null) {
             await host.downloadFile(file, fileName);
             return;

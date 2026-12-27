@@ -8,7 +8,7 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { ConnectorInfo } from '@akohn/dashql/platform/connections/connector_info';
-import { useConnectionList, useConnections, useOptionalRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
+import { useConnectionList, useConnections, useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { ConnectionHealthIcon } from '../../connections/connection_status.js';
 import { connectionLabelOf, connectionLabels, type ConnectionLabelParts } from '../../connections/connection_label.js';
@@ -49,18 +49,18 @@ export function scriptConnectionView(connection: ConnectionState, labelParts: Co
 /// The workbook uses the connections of its scripts, the workbook file and the connections of the runtime follow the
 /// script.
 export function usePickScriptConnection(modifyWorkbookScripts: ModifyWorkbookScripts): (fileName: string, connectionId: string) => void {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback((fileName: string, connectionId: string) => {
-        if (runtime?.store.get('connection', connectionId) == null) return;
+        if (runtime.store.get('connection', connectionId) == null) return;
         modifyWorkbookScripts({ kind: 'setScriptConnection', value: { fileName, connectionId } });
     }, [modifyWorkbookScripts, runtime]);
 }
 
 /// Create the next script of a workbook on a connection
 export function usePickPendingConnection(modifyWorkbookScripts: ModifyWorkbookScripts): (connectionId: string) => void {
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback((connectionId: string) => {
-        if (runtime?.store.get('connection', connectionId) == null) return;
+        if (runtime.store.get('connection', connectionId) == null) return;
         modifyWorkbookScripts({ kind: 'setPendingConnection', value: { connectionId } });
     }, [modifyWorkbookScripts, runtime]);
 }

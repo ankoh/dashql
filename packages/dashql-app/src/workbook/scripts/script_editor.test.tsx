@@ -9,6 +9,7 @@ import { ScriptEditor, type ScriptEditorDependencies } from './script_editor.js'
 import type { CodeMirrorProps } from '../editor/codemirror.js';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import type { Runtime } from '@akohn/dashql/runtime';
+import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -33,6 +34,7 @@ const dependencies = {
 } as unknown as ScriptEditorDependencies;
 
 describe('ScriptEditor', () => {
+    const runtime = fakeRuntime({ dispatch: () => ({ ok: true, changed: false, error: null, id: null, settled: Promise.resolve() }) });
     let container: HTMLDivElement;
     let root: Root;
 
@@ -49,7 +51,7 @@ describe('ScriptEditor', () => {
     });
 
     it('seeds CodeMirror with the loaded script before its first layout', () => {
-        act(() => root.render(<ScriptEditor workbookId="workbook" scriptKey={7} autoHeight dependencies={dependencies} />));
+        act(() => root.render(<FakeRuntime runtime={runtime}><ScriptEditor workbookId="workbook" scriptKey={7} autoHeight dependencies={dependencies} /></FakeRuntime>));
 
         expect(state.codeMirrorProps?.initialDoc).toBe('SELECT\n    1;');
         expect(state.codeMirrorProps?.style?.height).toBe('auto');
@@ -100,7 +102,7 @@ describe('ScriptEditor', () => {
 
         async function renderBoundEditor(props: { lineWrapping?: boolean }): Promise<EditorView> {
             let view: EditorView | null = null;
-            act(() => root.render(<ScriptEditor workbookId="workbook" scriptKey={7} autoHeight setView={v => { view = v; }} dependencies={realViewDependencies} {...props} />));
+            act(() => root.render(<FakeRuntime runtime={runtime}><ScriptEditor workbookId="workbook" scriptKey={7} autoHeight setView={v => { view = v; }} dependencies={realViewDependencies} {...props} /></FakeRuntime>));
             // Binding the script replaced the state the view was mounted with
             await waitForRender(() => expect(view!.state.field(DashQLProcessorPlugin).scriptSession).toBe(scriptSession));
             return view!;

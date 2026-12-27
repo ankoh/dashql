@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useConnectionSaver } from '../connections/connection_persistence.js';
 import { OPEN_EPHEMERAL_WORKBOOK, OPEN_LINK_WORKBOOK, useRouteContext, useRouterNavigate } from './router.js';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 import { useEphemeralWorkbook } from '../workbook/workbook_creation.js';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { usePlatformEventListener } from '../host/events/event_listener_provider.js';
@@ -42,13 +42,12 @@ export function useHyperLinks(opened: boolean): void {
     const appEvents = usePlatformEventListener();
     const logger = useLogger();
     const saveConnection = useConnectionSaver();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const ephemeralWorkbook = useEphemeralWorkbook();
     const navigate = useRouterNavigate();
     const route = useRouteContext();
 
     const follow = React.useEffectEvent(async (event: HyperLinkEvent) => {
-        if (runtime == null) throw new Error('the Hyper links need a RuntimeProvider');
         const link = runtime.bindHyperLink(event.endpoint, event.token, getHyperLinkTabState().current);
         if (link == null) {
             logger.warn('Ignoring an invalid Hyper link', {}, LOG_CTX);

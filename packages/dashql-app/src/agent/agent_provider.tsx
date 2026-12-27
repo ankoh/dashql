@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useRuntime } from '@akohn/dashql-react/hooks';
 
 import { Store } from '../utils/store.js';
 import { useLogger } from '../host/logger_provider.js';
@@ -126,7 +126,7 @@ function agentBridge(): DashQLAgentBridge | null {
 /// the page answers on the live workbook (docs/design/agent_integration.md). The web app has no agents.
 export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAgentBridge | null }>> = (props) => {
     const logger = useLogger();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     const results = useWorkbookResults();
     const bridge = props.bridge !== undefined ? props.bridge : agentBridge();
     const [conversations] = React.useState(() => new Store<Conversations>(new Map()));
@@ -216,7 +216,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     // The connections that the agent may use on a workbook, what the user ticked or the defaults of the workbook
     const [choices, setChoices] = React.useState<AgentConnectionChoices>(readTabChoices);
     const allowedBy = React.useCallback((choices: AgentConnectionChoices, workbook: WorkbookScripts, connectionId: string) =>
-        isAgentConnectionAllowed(connectionId, choices, workbook.connectionIds, runtime?.connection(connectionId)?.embedded === true), [runtime]);
+        isAgentConnectionAllowed(connectionId, choices, workbook.connectionIds, runtime.connection(connectionId)?.embedded === true), [runtime]);
     const isConnectionAllowed = React.useCallback(
         (workbook: WorkbookScripts, connectionId: string) => allowedBy(choices, workbook, connectionId),
         [allowedBy, choices],
@@ -233,7 +233,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
 
     // The events of the turns and the calls of the `dashql` commands of the agents
     React.useEffect(() => {
-        if (bridge == null || runtime == null) return;
+        if (bridge == null) return;
         const host: AgentCommandHost = {
             runtime,
             results,
@@ -328,7 +328,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     // A workbook that the user deleted takes its conversations along: one that was in the list and left it. A
     // conversation of a workbook that the list never had stays, its turn as well
     React.useEffect(() => {
-        if (bridge == null || runtime == null) return;
+        if (bridge == null) return;
         let listed = new Set(runtime.store.get('workbookList', 'root')?.workbooks.map(workbook => workbook.workbookId));
         return runtime.store.subscribe('workbookList', 'root', () => {
             const list = runtime.store.get('workbookList', 'root');

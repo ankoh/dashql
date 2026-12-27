@@ -9,6 +9,7 @@ import { FlavorProvider } from '../../config/flavor_provider.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { type RouteContext, useRouteContext, workbookPath } from '../../app/router.js';
 import { useWorkbenchHidden } from './workbench_hidden.js';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 describe('useWorkbenchHidden', () => {
     let root: ReturnType<typeof createTestRoot> | null = null;
@@ -35,7 +36,7 @@ describe('useWorkbenchHidden', () => {
         const state: RouteContext = { workbookId: 's0', openingWorkbook: false, importedWorkbookId };
         root = createTestRoot();
         await root.render(
-            <LoggerProvider>
+            <FakeRuntime><LoggerProvider>
                 <FlavorProvider requested={null}>
                     <AppConfigProvider>
                         <MemoryRouter initialEntries={[{ pathname: workbookPath('s0'), search: '?view=dashboard', state }]}>
@@ -43,7 +44,7 @@ describe('useWorkbenchHidden', () => {
                         </MemoryRouter>
                     </AppConfigProvider>
                 </FlavorProvider>
-            </LoggerProvider>,
+            </LoggerProvider></FakeRuntime>,
         );
         // The config is downloaded from config.json
         await vi.waitFor(() => expect(current.config).not.toBeNull());

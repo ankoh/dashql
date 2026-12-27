@@ -11,6 +11,7 @@ import { CONNECTOR_INFOS, CONNECTOR_TYPES, ConnectorType } from '@akohn/dashql/p
 import { ConnectionRowMenu } from './connection_tree.js';
 import { testConnectionTreeActions } from './connection_tree_test_actions.js';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dql: core.DashQL;
@@ -110,12 +111,12 @@ describe('connection merge ui', () => {
         const merge = vi.fn();
         const render = (mergeCandidateCount: number) => {
             act(() => root.render(
-                <ConnectionRowMenu
+                <FakeRuntime><ConnectionRowMenu
                     database={database('target', grpc('http://hyper'))}
                     label="Hyper gRPC"
                     actions={testConnectionTreeActions({ merge, mergeCandidateCount: () => mergeCandidateCount })}
                     onRename={vi.fn()}
-                />,
+                /></FakeRuntime>,
             ));
             act(() => (container.querySelector('[data-testid="connection-row-menu"]') as HTMLButtonElement).click());
             return document.querySelector<HTMLElement>('[data-testid="connection-menu-item"][data-action="merge"]');

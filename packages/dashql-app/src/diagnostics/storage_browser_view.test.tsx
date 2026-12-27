@@ -17,8 +17,8 @@ import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
 describe('StorageBrowserView', () => {
-    /// The runtime as the view uses it: the cleanup reads the workbook tree with its core
-    const runtime = { storage: null, core: null } as unknown as { storage: null; core: core.DashQL };
+    /// The runtime as the view uses it: the cleanup flushes the pending writes and reads the workbook tree with its core
+    const runtime = { storage: { flush: async () => { } }, core: null } as unknown as { core: core.DashQL };
     beforeAll(async () => { runtime.core = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
     let root: ReturnType<typeof createTestRoot>;
     let files: Map<string, string | ArrayBuffer>;

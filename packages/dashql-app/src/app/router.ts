@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useLocation, useNavigate } from "react-router-dom";
 import { VariantKind } from "@akohn/dashql/platform/utils/variant";
-import { useOptionalRuntime, useWorkbook } from "@akohn/dashql-react/hooks";
+import { useRuntime, useWorkbook } from "@akohn/dashql-react/hooks";
 import { cloudPreviewPath, isCloudPath } from "../cloud/cloud_preview_path.js";
 
 /// The workbook of a route. The setup of the app is not part of it, the app loader holds it.
@@ -82,13 +82,13 @@ export function useRouterNavigate() {
     const navigate = useNavigate();
     const location = useLocation();
     const context = useRouteContext();
-    const runtime = useOptionalRuntime();
+    const runtime = useRuntime();
     return React.useCallback((route: RouteTarget) => {
         // A preview shows at the path of its version from the start, `CloudPreviewRoute` only keeps it. The path of the
         // local workbook would show until the route replaced it after the paint.
         const workbookPathOf = (workbookId: string): string => {
-            const workbook = runtime?.store.get('workbook', workbookId);
-            return (runtime == null || workbook == null ? null : cloudPreviewPath(runtime.core, workbook)) ?? workbookPath(workbookId);
+            const workbook = runtime.store.get('workbook', workbookId);
+            return (workbook == null ? null : cloudPreviewPath(runtime.core, workbook)) ?? workbookPath(workbookId);
         };
         switch (route.type) {
             case WORKBOOK_PATH:
@@ -172,7 +172,7 @@ export function useRouterNavigate() {
                 // The workbook is not opening, the loader would open the path of the workbook.
                 navigate("/", {
                     replace: location.pathname === "/" || isCloudPath(location.pathname)
-                        || (runtime != null && context.workbookId != null && runtime.store.get('workbook', context.workbookId) == null),
+                        || (context.workbookId != null && runtime.store.get('workbook', context.workbookId) == null),
                     state: {
                         workbookId: route.value,
                         openingWorkbook: false,
