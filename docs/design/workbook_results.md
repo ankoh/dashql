@@ -333,17 +333,12 @@ Archives of earlier versions name only the key of a result (`workbook_results` w
 and adds each result whose key is the key of a script as the file of that script; the other results are left out
 and counted. Their keys are keys of earlier versions, which include the connection, so they match no script any more.
 
-A published workbook carries its results the same way, `workbook_results` of the cloud holds the script name too
-(`cloud.md`). A preview of a published version imports them into the results of the preview workbook, and they go
-with it.
-
 - The results hold query data, the toggle says so. The credentials of the connections stay out of the file, the data
   doesn't.
 - An imported result is shown and stands in for its script while the connection can't run: an archive from someone
   else can put results in front of a connection of the app until a run on the connection replaces them. Import files
   only from people you trust.
-- A `?zip=` link never carries results, an import of one drops them. A cloud link opens the published workbook with its
-  results.
+- A `?zip=` link never carries results, an import of one drops them.
 
 ## Upgrading
 

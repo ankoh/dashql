@@ -49,7 +49,7 @@ Framing `index.html` boots the whole app in a storage partition of the host: it 
 empty workbook list, and offers logins whose popups the host's sandbox blocks. None of the user's workbooks or
 connections are there. An embed entry instead
 
-- boots only the core, the embedded Hyper and the views it shows, no OAuth, workbook storage, feed or cloud setup,
+- boots only the core, the embedded Hyper and the views it shows, no OAuth, workbook storage or feed,
 - takes all of its input from its URL and keeps nothing it needs across reloads,
 - carries its own `frame-ancestors`, so the embed is framable by the hosts we choose while `index.html` can be
   limited to `frame-ancestors 'self'` (today no other page restricts framing),
@@ -175,7 +175,6 @@ The side panel is narrow, its width isn't documented. The views are one column:
 2. The Hyper mode with `script=` and `file=`.
 3. The workbook mode with stored results, which runs in every client.
 4. Running self-contained workbooks in the embed.
-5. Published workbooks of a cloud as Work Objects, with Slack's list of conversations as the discussion of a version.
 
 ## Open
 

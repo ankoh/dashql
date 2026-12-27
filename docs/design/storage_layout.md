@@ -26,7 +26,6 @@ startup (see Versions and migrations).
 │   ├── dashql-catalog-functions.sql
 │   ├── dashql-catalog-state.json              open questions and relations that are gone, see catalog_updates.md
 │   └── monitoring.hyper                       a file of earlier versions, deleted with the connection
-├── clouds/local.hyper                          the database of the local cloud, see cloud.md
 ├── shell/                                     files of the standalone shell
 │   └── salesforce-login-history.json
 ├── telemetry/                                     anonymous telemetry events, see wip/telemetry.md
@@ -36,7 +35,6 @@ startup (see Versions and migrations).
 │   ├── compute.hyper                          data frames
 │   ├── user.hyper                             database of the embedded Hyper connector
 │   ├── snippets.hyper                         the snippets of the snippet search
-│   ├── <database>.hyper.dblog                 redo log of a database, see cloud.md
 │   └── logs/hyperd_<timestamp>.log            log files of its Hyper process
 └── exports/<export-id>/                       transient Parquet exports
 ```
@@ -49,12 +47,11 @@ startup (see Versions and migrations).
 | `connections/<id>/` | `OPFSStorageBackend` | until the connection is deleted | catalog files only |
 | `shell/` | `SalesforceLoginHistoryStore` | persistent | no |
 | `telemetry/` | the runtime of each instance, through `createRuntimeTelemetry` | 90 days after an instance started, the oldest segments first while the folder is above 16 MiB | no |
-| `clouds/` | the embedded Hyper, when a local cloud attaches its database | until the connection of the local cloud is deleted | no |
 | `instances/<id>/` | `createHyperDBOPFSInstance` | one app window | no |
 | `exports/<id>/` | `exportArrowTableAsParquet` | one export | no |
 
-"Clear all data" drops the databases of the local clouds through the embedded Hyper, removes `workbooktree/`, resets the
-manifest, removes `workbooks/` with the results of the scripts, `connections/`, `shell/` and `clouds/`. It keeps
+"Clear all data" removes `workbooktree/`, resets the manifest, and removes `workbooks/` with the results of the scripts,
+`connections/`, `shell/` and `clouds/`, where earlier versions kept the databases of local clouds. It keeps
 `instances/`, because the running window owns its instance, and `telemetry/`, which cleans itself up.
 
 ### The manifest
@@ -65,9 +62,10 @@ manifest, removes `workbooks/` with the results of the scripts, `connections/`, 
 - `connections`, the global connections: `id`, `name`, `params`, `paramsDraft` and `createdAt`. The
   `cacheQueryResults` of earlier versions, whether runs reused the [stored results](workbook_results.md) of their
   scripts, is read and dropped: every connection reuses them.
-- `clouds`, the clouds with entries of the same form, absent until the first cloud is added. No workbook uses a cloud
-  and a cloud keeps no files in `connections/`, see [cloud.md](cloud.md).
 - `appSettings`.
+
+The `clouds` of earlier versions are not read, neither is the link to a published workbook in the metadata of a workbook
+(`cloud`), which the next write of the workbook drops.
 
 Writers hold the Web Lock of the manifest, which all tabs of the app share.
 

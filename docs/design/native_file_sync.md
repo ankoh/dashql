@@ -150,8 +150,7 @@ The reconciliation is Rust: `Workbook::matches_stored_scripts` and `Workbook::re
 - `replace_from_storage` applies the stored scripts and writes nothing back. The first script of a name wins.
 - A script that stays at its file name on its connection keeps its session and its queries. A script that moved to
   another connection gets a new session in the catalog of that connection and keeps its key.
-- Every new session is created before anything changes, a failure leaves the workbook as it is. A cloud preview
-  refuses the replace.
+- Every new session is created before anything changes, a failure leaves the workbook as it is.
 - A changed text drops the staged diff. Any change outdates the analyses of all scripts, they analyze again when an
   editor, a run or the diagnostics need them.
 - The selection is a state of the app (`workbook/scripts/script_selection.ts`): it stays with its script key, and

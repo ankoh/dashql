@@ -1,18 +1,16 @@
 # Telemetry
 
-Status: local recording built, the upload to the clouds not yet. DashQL records anonymous telemetry events in the OPFS of
-the app and will upload them to the clouds that it connects to. A client learns from the cloud which of its events the
-cloud lacks and sends only those. The upload runs in the background, and a tab of the internals shows how far it got.
-This doc collects the decisions and what is still open. [monitoring.md](monitoring.md) weighs heartbeats to Cloudflare
-for the web app. Telemetry needs no server of ours: the events go to the clouds of the user
-([cloud.md](../design/cloud.md)), next to the published workbooks.
+Status: local recording built, the upload open. DashQL records anonymous telemetry events in the OPFS of the app, and a
+tab of the internals shows them. Nothing leaves the device: where the events go is not decided (Upload below). This doc
+collects the decisions and what is still open. [monitoring.md](monitoring.md) weighs heartbeats to Cloudflare for the
+web app.
 
 ## What we want to know
 
 - **Setup.** How long an app instance takes to start, step by step: the core, the migrations, the restore, the
   embedded Hyper. Per platform, browser and width class.
-- **Workbooks.** How often workbooks are opened, imported, created, published and opened from a cloud, and how large
-  they are (counts of scripts, attachments, results).
+- **Workbooks.** How often workbooks are opened, imported and created, and how large they are (counts of
+  scripts, attachments, results).
 - **Runs.** Single scripts and Execute All: how long they take, how many scripts run, fail, are cancelled or are served
   from stored results, and how large the results are (rows and bytes). Per kind of connector.
 - **Connections.** Logins and catalog refreshes per connector, their duration and outcome.
@@ -29,7 +27,7 @@ An event holds ids, kinds, counts, sizes and durations. It never holds:
 - the text of an error. An error becomes a code that the core gives it (the kind of the error, the connector, the
   phase), a message may carry SQL or names;
 - the ids of scripts or connections. Workbooks are the exception: their ids are random UUIDs that say nothing about the
-  workbook, an event names its workbook by its local id (`workbook_id`) and a published one by the ids of its cloud.
+  workbook, an event names its workbook by its local id (`workbook_id`).
 
 The kinds and attributes of the events are a fixed list in the core (below). A new attribute is a change of the code,
 reviewed against this list, not a free-form field that a caller fills.
@@ -44,8 +42,8 @@ reviewed against this list, not a free-form field that a caller fills.
   order of the instances. The instance folder of the embedded Hyper (`instances/<uuid>/`, a v4 from
   `crypto.randomUUID()` in `hyperdb_opfs_instance.ts`) has an id of its own for now; one id for both is open.
 - **The index.** Every event of an instance carries `event_index`, counting from 0 without gaps in the order the rows
-  are written. `(instance_id, event_index)` is the key of an event, here and in the cloud. The sync relies on the order:
-  what the cloud holds up to its `max(event_index)` is complete, because no row with a smaller `event_index` is written
+  are written. `(instance_id, event_index)` is the key of an event. An upload can rely on the order:
+  what a receiver holds up to its `max(event_index)` is complete, because no row with a smaller `event_index` is written
   later.
 - **Traces and spans.** Every event is a span of a trace, with the ids of the W3C trace context (see Spans).
 
@@ -77,8 +75,8 @@ attributes from the fixed list of its kind.
 | `error_code` | `Utf8`, nullable | why it failed, e.g. `connection.auth`, `query.syntax`, `query.timeout`; null unless `failed` |
 | `attributes` | `Utf8`, extension `arrow.json`, nullable | a JSON object of the other attributes of the kind, by name: `{"rows": 48211, "result_bytes": 3145728}` |
 
-A row of a file is a row of the cloud table without `uploaded_at`: the file needs neither its name nor its first event
-to be read, and the upload copies the rows. The ids and the context repeat in every row, some 90 bytes per event.
+A row reads on its own: the file needs neither its name nor its first event to be read. The ids and
+the context repeat in every row, some 90 bytes per event.
 
 - **The context.** `app_version`, `build_mode` and `platform` are the same for every event of an instance and nearly
   every query slices by them, so they are columns of every row rather than attributes of `instance_started` that a
@@ -87,7 +85,7 @@ to be read, and the upload copies the rows. The ids and the context repeat in ev
 - **Spans.** The events of an action form a tree, as the spans of a trace in OpenTelemetry: the `script_run`s of a
   `run`, the `setup_step`s of `setup_done`. A span gets its id when it begins and its row when it ends, so a parent is
   written after its children, which name it already. That is why the tree doesn't use `event_index`: an `event_index`
-  given at the beginning would be written out of order and break the sync. An event without a duration is a span of
+  given at the beginning would be written out of order and break an upload. An event without a duration is a span of
   length zero, its parent the span that is open, if any. A span at the top starts a trace, its children share its
   `trace_id`, so "everything of this Execute All" is `WHERE trace_id = ...` without a walk of the tree.
 - **Across processes.** The ids are those of `traceparent` (W3C Trace Context): the harness of an agent in the desktop
@@ -98,8 +96,8 @@ to be read, and the upload copies the rows. The ids and the context repeat in ev
   Hyper and `apache-arrow` read it without a conversion. An event with a duration is stamped when it began, `elapsed`
   says how long it took in seconds, so its end is `event_timestamp + elapsed * interval '1 second'`. The recorder takes
   the time from `Date.now()` (`now()` of the platform), the clock of the system.
-- **The ids.** The client and the instance as the canonical UUID type of Arrow, 16 bytes. The upload writes them as
-  text, as the store does with every id. The ids of traces and spans are bytes.
+- **The ids.** The client and the instance as the canonical UUID type of Arrow, 16 bytes. The ids of traces
+  and spans are bytes.
 
 A first list of kinds:
 
@@ -109,17 +107,15 @@ A first list of kinds:
 | `setup_step` | the step | `step` (the steps of the app setup page: core, migrations, restore, hyper, …) |
 | `setup_done` | from the start of the navigation | `workbooks` restored |
 | `visible` | visible since the last one | sent with the next flush, so the time of an instance is the sum |
-| `workbook_opened` | until it is shown | `origin` (`local`, `native`, `import`, `cloud_preview`), `scripts`, `attachments`, `results`, `cloud_workbook_id` and `cloud_version_id` of a preview |
+| `workbook_opened` | until it is shown | `origin` (`local`, `native`, `import`), `scripts`, `attachments`, `results` |
 | `workbook_created`, `workbook_deleted` | | |
-| `workbook_imported`, `workbook_exported` | the import or export | `format`, `file_bytes`, `scripts`, `attachments`, `results`, `cloud_workbook_id` and `cloud_version_id` of an import from a cloud |
-| `workbook_published` | the publish | `data_bytes`, `results_included`, `cloud_workbook_id`, `cloud_version_id` |
+| `workbook_imported`, `workbook_exported` | the import or export | `format`, `file_bytes`, `scripts`, `attachments`, `results` |
 | `run` | the run | `trigger` (`script`, `execute_all`, `input`, `agent`, `open`: the run on the embedded Hyper when a workbook is shown), `scripts`, `ok`, `failed`, `cancelled`, `cached`, `not_run` |
 | `script_run` | the script | `connector`, `statements`, `rows`, `result_bytes`, `cached` (served from the stored result) |
 | `connection_login` | the login | `connector` |
 | `catalog_refresh` | the refresh | `connector`, `tables`, `columns` |
-| `view_shown` | | `view` (`feed`, `dashboard`, `dataflow`, `cloud_overview`, `internals`, …) |
+| `view_shown` | | `view` (`feed`, `dashboard`, `dataflow`, `internals`, …) |
 | `agent_question` | until the answer | `tool_calls` (a count, never the question) |
-| `telemetry_synced` (planned, with the sync; not a kind of the core yet) | the sync | `events`, `statements`, the cloud as an ordinal |
 
 `outcome` is set for every event that can fail, `error_code` for every one that failed. A count or a size is named for
 what it counts, also when two kinds count the same thing: `scripts` of a `run` and of `workbook_opened`, never a generic
@@ -127,34 +123,8 @@ what it counts, also when two kinds count the same thing: `scripts` of a `run` a
 
 The `script_run` events of a run name the span of its `run` event as their `parent_span_id`.
 
-### Workbooks and clouds
-
 `workbook_id` is the id of the local workbook, the one that the storage of the app keeps. It stays the same for the life
-of the workbook, whichever clouds it goes to. In the tables of a cloud `workbook_id` means a published workbook, which
-has an id of its own; the two never match, so a join of the telemetry with `public.workbooks` by `workbook_id` finds
-nothing rather than something wrong.
-
-A workbook may be published to several clouds, each with its own id, and every cloud receives all events. So no row
-names a published workbook in a column: the events that link a local workbook to a cloud carry the ids of the cloud in
-their attributes, `cloud_workbook_id` and `cloud_version_id`: a publish, the import of a published workbook and the
-opening of a preview (a preview is a fresh local workbook every time it opens). A cloud finds its own links by the ids
-that are in its tables, the ids of other clouds are in none of them:
-
-```sql
-WITH links AS (
-    SELECT DISTINCT u.client_id, u.workbook_id,
-           u.attributes->>'cloud_workbook_id' AS cloud_workbook_id
-    FROM public.telemetry_events u
-    WHERE u.attributes->>'cloud_workbook_id' IS NOT NULL
-      AND u.attributes->>'cloud_workbook_id' IN (SELECT workbook_id FROM public.workbooks)
-)
-SELECT l.cloud_workbook_id, count(*) AS runs
-FROM public.telemetry_events u JOIN links l USING (client_id, workbook_id)
-WHERE u.kind = 'run'
-GROUP BY 1
-```
-
-A view `telemetry_workbook_links` may keep the links for the queries of the telemetry.
+of the workbook.
 
 A kind keeps its meaning: what its duration spans and what its attributes say. A change of the meaning is a
 new kind (`script_run_2`), never a silent change of the old one, so a query over many app versions doesn't mix them.
@@ -185,8 +155,7 @@ Where they come from:
 <OPFS root>
 └── telemetry/
     ├── client.json                  { "clientId": "<uuid>" }
-    ├── <instance>.<segment>.arrows  the events of an instance, segments of 1 MiB, each an Arrow IPC stream
-    └── sync.json                    what the clouds hold, see Sync (not yet)
+    └── <instance>.<segment>.arrows  the events of an instance, segments of 1 MiB, each an Arrow IPC stream
 ```
 
 - **Segments of an instance, one writer per segment.** Only the instance writes its segments, so tabs never share a
@@ -220,8 +189,7 @@ Where they come from:
   running instance appends to stays: an instance holds the Web Lock `dashql-telemetry-<instance>` while its page lives
   (`holdTelemetryLock`), and the latest segment of an instance whose lock is held is never removed. The cleanup runs when
   an instance starts and whenever it starts a new segment, so a window that stays open for weeks keeps the folder
-  small too. With the sync it will also remove the segments that every cloud known to `sync.json` holds completely. An
-  event is some 150 bytes, a segment some 7000 events.
+  small too. An event is some 150 bytes, a segment some 7000 events.
 
 ### Writing Arrow
 
@@ -241,83 +209,16 @@ Reading: `arrow_ipc::reader::StreamReader` returns the batches one by one and en
 marker; a torn message is an error after the batches before it. `apache-arrow`'s `RecordBatchReader` does the same in
 the internals tab, which shows the events of a file.
 
-## The cloud table
+## Upload
 
-The second migration of the cloud store (`CLOUD_MIGRATIONS` of `cloud/cloud_store_schema.ts`) adds one table:
+Open: where the events go. What the recording gives an upload:
 
-```
-dashql.public.telemetry_events
-```
-
-| Column | Type | |
-|--------|------|-|
-| `client_id` | `text` | |
-| `instance_id` | `text` | |
-| `event_index` | `integer` | |
-| `trace_id` | `bytea`, or `text` of 32 hex | |
-| `span_id` | `bytea`, or `text` of 16 hex | |
-| `parent_span_id` | `bytea`, or `text` of 16 hex | |
-| `event_timestamp` | `timestamptz` | when the event began |
-| `app_version` | `text` | |
-| `build_mode` | `text` | |
-| `platform` | `text` | |
-| `kind` | `text` | |
-| `workbook_id` | `text` | the local workbook, not a published one |
-| `elapsed` | `double precision` | seconds |
-| `outcome` | `text` | |
-| `error_code` | `text` | |
-| `attributes` | `json` | read with `attributes->>'connector'` |
-| `uploaded_at` | `timestamptz` | when the cloud received it |
-
-- **A flexible schema.** The envelope, the duration, the outcome and the workbook are what nearly every event has, the
-  rest is JSON under names that say what it is: `(attributes->>'rows')::bigint`. A new kind or a new attribute needs no
-  migration. A migration adds a column only for an attribute that many queries need as a column, and clients fill it and
-  `attributes` both from then on. The migrations of the store only add tables and nullable columns
-  ([cloud.md](../design/cloud.md#evolving-the-tables)), which this follows.
-- **JSON in Hyper.** Hyper has a `json` type with `->`, `->>` and `json_array_length`
-  (`host/hyperdb/integration/iceberg.test.ts`). The upload inserts the text of the object cast to `json`, so a cloud
-  refuses an object that isn't JSON. Whether Database.com and a Hyper server do the same is to check (Open).
-- **The instances.** The context of an instance is in every row, the rest of its attributes (browser, OS, width class)
-  in its `instance_started` event. No second table to keep.
-- **Ids as text.** Like in the other tables of the store, the ids are UUIDs kept as `text`
-  ([cloud.md](../design/cloud.md#published-workbooks)).
-- **Duplicates.** An `INSERT` whose answer got lost may have landed, the next sync sends its events again. Queries count
-  `DISTINCT (instance_id, event_index)`, or a cleanup of the cloud setup removes duplicates. No unique key: Hyper has
-  none to enforce it.
-- **Readers.** A cloud is the place to read telemetry: a workbook of queries over `telemetry_events` is the dashboard, published
-  to the cloud like any workbook.
-
-## Sync
-
-Whenever a cloud comes online and its tables are current (`CloudStateProvider`), and every 10 minutes while it stays
-online, the sync of that cloud runs in the background:
-
-1. **Ask the cloud.** `SELECT instance_id, max(event_index) FROM public.telemetry_events WHERE client_id = $client
-   GROUP BY instance_id`: what the cloud holds of this client, one row per instance. A cloud without the table (the
-   tables are older than the second migration) is skipped, the installer offers the update as for any migration.
-2. **Compare.** For every file of the telemetry folder, the events after the `max(event_index)` of its instance are missing,
-   all of them for an instance that the cloud doesn't list. The events of the running instance count up to its last
-   flush.
-3. **Upload.** The missing events, in the order of their instance and index, as `INSERT INTO ... SELECT CAST(...) FROM
-   (VALUES ...)` statements of at most 512 KiB, the way the store inserts rows (`cloud_sql.ts`). Statements run one at a
-   time, each lands whole or not at all, and the `max(event_index)` of the next sync starts after the last one that
-   landed.
-4. **Remember.** `sync.json` keeps per cloud connection the `max(event_index)` per instance that the cloud answered or
-   that the upload reached, and when the sync ran. It only saves work: step 1 is the truth, a lost `sync.json` costs a
-   full comparison, not a duplicate.
-
-- **One tab syncs.** The sync of a cloud holds the Web Lock `dashql-telemetry-sync-<connection-id>`, a tab that doesn't get
-  it skips the round.
-- **All clouds.** Every cloud with the table gets the events of the client, each compared on its own.
-- **The cost.** Step 1 is a scan of the client's rows: a client of years has some 10⁵–10⁶ events, `max` over them is
-  cheap for Hyper. The upload of an instance is a few statements.
-- **Which code.** The comparison and the statements are rules of the runtime, the core reads the files (bytes the page
-  hands it) and the answer of step 1 and returns the statements. The page runs them through the query executor like
-  every statement of the store, so they show in the queries viewer. Today the store is TypeScript of the app
-  (`cloud/`); the sync starts next to it and moves into the core with it.
-- **Turning it off.** `telemetry` of the app settings, on by default (not built yet): off stops recording and
-  syncing, the folder stays until it ages out. A cloud can refuse telemetry by not having the table: the installer offers
-  the second migration as optional (Open).
+- `(instance_id, event_index)` is the key of an event and the index has no gaps, so a receiver that answers its
+  `max(event_index)` per instance learns exactly the events that it lacks. An event that arrives twice has the same key.
+- The envelope is the same for every kind and the rest is JSON under names that say what it is, so a new kind or a new
+  attribute changes no table.
+- `telemetry` of the app settings will turn it off (not built yet): off stops recording and uploading, the folder stays
+  until it ages out.
 
 ## The internals tab
 
@@ -327,8 +228,6 @@ A tab Telemetry in the internals overlay (`diagnostics/telemetry_view.tsx`), nex
   halfway: time, kind, elapsed, outcome and attributes; a click shows an event as JSON. It shows this instance and
   follows its appends (`runtime.telemetry.status()`, read every second while shown), the arrows of the header step to the
   newer and older instances of the folder: what is recorded is visible to the user.
-- Later, per cloud: whether it has the table, when it last synced, the state of the running sync (asking, uploading
-  `k / n` statements), the last error, and per instance how many events it holds of how many. A button syncs now.
 
 ## Prior art
 
@@ -361,24 +260,14 @@ on a detail.
 3. Partly done: the runs and scripts of the core, the instance, the setup and visibility of the page. Open: workbooks,
    imports, exports, catalogs, logins, views, agent questions, and the rows and bytes of a `script_run`.
 4. Done: the internals tab with the local files (`telemetry_view.test.tsx`).
-5. The second cloud migration, the sync, its state in the internals tab. Tests against the embedded Hyper like
-   `cloud_store.test.ts`.
-6. A workbook of telemetry queries, published to the local cloud in the examples.
+5. The upload, once its destination is decided.
 
 ## Open
 
 - **Clear all data.** Whether it removes `telemetry/` and the client id with the rest, or keeps the client so its history
-  in the clouds goes on. Leaning: remove both, a user who clears the data starts fresh.
+  goes on after an upload. Leaning: remove both, a user who clears the data starts fresh.
 - **Consent.** A line in the privacy notice. Whether recording is on by default in the web app and the desktop app, and
-  whether the first cloud that has the table asks before the first upload.
-- **Whose cloud.** A cloud of a company receives the telemetry of personal workbooks of the same browser profile. The
-  events hold no names, but the counts and times are still the user's. Opt-in per cloud may be the cleaner rule.
-- **Optional migration.** The store's migrations run in order and all of them; a cloud that wants no telemetry table needs
-  either an optional migration, the first of its kind, or the table outside `CLOUD_MIGRATIONS`, created on request.
-- **Span ids in Hyper.** Whether `bytea` reads back as Arrow from Hyper, or the ids are better kept as lowercase hex
-  `text` like the UUIDs.
-- **JSON across hosts.** A `json` column on Database.com and a Hyper server, and how Hyper returns `json` as Arrow:
-  as `Utf8`, with the extension `arrow.json` or without. Readers of the cloud parse the text either way.
+  whether the app asks before the first upload.
 - **Error codes.** The core has no stable codes of errors yet, `error_code` needs a short list per connector and phase.
 - **Timing of setup.** The steps before the core loads (fetching and compiling the Wasm) are measured by the page with
   `performance.now()` against navigation start; the Tauri app may need its own start time.

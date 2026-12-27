@@ -39,8 +39,7 @@ A connection is a small card of one line, the cards wrap in a row like the filte
 connector and the label of the connection, its health at the right like in the rows of the connection tree (a dot, a
 spinner while it connects), in words in its tooltip. A click on the card opens the settings of the connection
 (`ConnectionSettingsOverlay`), where it connects, nothing connects by itself; the arrow at its end opens the overview
-with the catalog and the queries in place of the view. A preview of a published workbook shows its connections locked
-until the import, they open nothing. A hovered run button that a connection blocks pulses the rows that are not
+with the catalog and the queries in place of the view. A hovered run button that a connection blocks pulses the rows that are not
 connected. The cards are the one place that shows the health of a connection of the workbook. A connection that is gone
 has no row yet, the import maps it.
 
@@ -60,7 +59,7 @@ references and the relation edges (`workbook_run/plan.rs`).
 
 ## The connections of the app
 
-The left sidebar holds the workbooks with the clouds as a folder, no connections. The button Connections in the stripe
+The left sidebar holds the workbooks, no connections. The button Connections in the stripe
 at the top right, before the client, the version and the color scheme (`NavBarActions`, also in the dark chrome of a
 compact window), opens an overlay of every connection of the app
 (`workbook/connections/workbook_connections_overlay.tsx`): those of the workbook of the page, those of other workbooks

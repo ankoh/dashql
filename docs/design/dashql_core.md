@@ -146,7 +146,7 @@ that wants the composition would depend on that rather than copy it.
   (`sales.parquet` is `:sales`). `attachFiles` names a new one and writes it through the storage writer; the view of the
   workbook is the one list of its attachments. `renameAttachment` names a renamed one like a script, rewrites the
   references of the scripts and renames the file through the storage writer (`WriteTask::RenameDataFile`); a refused
-  rename, e.g. of a cloud preview, changes nothing. `detachFile` drops one from the workbook and deletes its file
+  rename changes nothing. `detachFile` drops one from the workbook and deletes its file
   through the storage writer (`WriteTask::DeleteDataFile`), the scripts keep their text. The derived view of the workbook
   names the attachments that have the name of a script (`collidingAttachments`, `Workbook::attachments_named_like_scripts`).
   The runs read their columns once per file and stamp.
@@ -183,11 +183,9 @@ that wants the composition would depend on that rather than copy it.
   its catalog can be refreshed (`canRefresh`). The labels of connections (`connections/label.rs`) are in the view: the
   connection carries its `label` and the list of the connections the label with the ordinal that tells the listed
   connections of a connector apart; an import names the params of its connections (`paramsLabel`). So are whether a
-  connection is the embedded Hyper of the app (`embedded`) or a local cloud (`localCloud`, `hyper/local_cloud.rs`), the
-  database of DashQL if it can be a cloud (`cloudDatabase`), whether it speaks to the Hyper of a link (`hyperLink`, its
-  token stays in the storage of the tab), whether it has an overview (`supportsOverview`) and the databases of the
-  clouds folder that it attaches (`cloudDatabases`). Sharing params (`sanitizeConnectionParams`,
-  `connectionParamsShareEqual`) is `connections/sharing.rs`.
+  connection is the embedded Hyper of the app (`embedded`), whether it speaks to the Hyper of a link (`hyperLink`, its
+  token stays in the storage of the tab) and whether it has an overview (`supportsOverview`). Sharing params
+  (`sanitizeConnectionParams`, `connectionParamsShareEqual`) is `connections/sharing.rs`.
 - **Tokens stay in the runtime and have one owner, the channel of their connection.** The Trino channel holds the
   OAuth token, the Salesforce channel (`salesforce::SharedSalesforceChannel`) the core and the Data Cloud token. The
   setups keep the PKCE verifier and the codes, the connection learns only that they arrived; the steps of a setup carry
@@ -348,8 +346,7 @@ online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)
   of a change of inputs, still needs all of its plan.
 - One run holds a workbook. A run of the whole workbook takes the connections of its scripts and starts only while they
   are idle; otherwise it resolves `refused` with the reason. A change of inputs while the workbook is busy stops the run
-  and waits in the `run` slice, it is dropped after 5 s. A read-only workbook, a preview of a published one, refuses
-  every run.
+  and waits in the `run` slice, it is dropped after 5 s.
 - The run borrows the workbook only between its awaits; a script, an order or a session that changed during a statement
   fails the run at the next one.
 - A workbook that is deleted or replaced (a restore or an import under the same id) takes its `run` slice with it: the
@@ -571,5 +568,5 @@ and the planner. The targets and how to run them are in [build_bazel_targets.md]
   [workbook_results.md](workbook_results.md), [trino_plan.md](trino_plan.md),
   [oauth_salesforce.md](oauth_salesforce.md), [hyper_links.md](hyper_links.md).
 - Storage: [storage_layout.md](storage_layout.md), [workbook_tables.md](workbook_tables.md),
-  [native_file_sync.md](native_file_sync.md), [cloud.md](cloud.md), [workbook_publishing.md](workbook_publishing.md).
+  [native_file_sync.md](native_file_sync.md), [workbook_publishing.md](workbook_publishing.md).
 - Tooling: [rust_analyzer.md](../agents/rust_analyzer.md), [build_rust_coverage.md](../agents/build_rust_coverage.md).

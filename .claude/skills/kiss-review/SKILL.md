@@ -65,7 +65,7 @@ code without tests and snapshots (`git ls-files <paths> | xargs wc -l`). The are
 - app: workbook editing and persistence (`dashql-app/src/workbook/{editor,persistence,scripts,navigation,snippets,
   inputs,connections}`); the dataflow and the chart builder go with the views when they have grown;
 - app: navigation, connections, shell, settings, tools, config, storage, results;
-- app: cloud, diagnostics, demos, oauth, agent, host, embed, `examples/`;
+- app: diagnostics, demos, oauth, agent, host, embed, `examples/`;
 - `dashql-react` (data table, visualization, building blocks);
 - website and docs (`docs/`, AGENTS.md, READMEs, NOTICE, `packages/dashql-org`);
 - CI, Bazel rules, test infrastructure, `tests/agents`, scripts, `tools/`.

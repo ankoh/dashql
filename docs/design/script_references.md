@@ -246,7 +246,7 @@ the table parameters that find the script among the names before the rename
 An attachment renames the same way (`renameAttachment` of the runtime, `RenameAttachment` of the workbook): the tag of
 its card turns into the input of the name, the runtime names the attachment, the scripts whose table parameters read it
 read the new name, the storage writer renames the file (`RenameDataFile`), and then the draft reads the new name. A
-refused rename, e.g. of a cloud preview or one whose rewrite fails, changes neither the scripts nor the file. The new
+refused rename, e.g. one whose rewrite fails, changes neither the scripts nor the file. The new
 name takes no name of a script or another attachment, `sales` becomes `sales-2` then, and the file keeps its
 extension. The rewrite of the references is the one of a script rename, matched on the attachment instead of the
 script.

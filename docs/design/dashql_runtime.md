@@ -219,10 +219,10 @@ view belongs to a slice, a kind and an id (`RuntimeViews` in `runtime.rs`):
 |---|---|---|
 | `computation` | table id | The computation of a result: column groups, tasks, filters, orderings, searches, its tables as handles |
 | `connectionList` | `'root'` | The connections in order, whether listed, their ordinals and their labels with the ordinals, the ids by connector |
-| `connection` | connection id | Connector, params, draft, details with the channel as a handle, health, status, the setup, catalog updates and version, `catalogId`, the queries, the workbooks that use it, the save, token summaries, its label, whether it is the embedded Hyper, a local cloud or can be a cloud, the databases of the clouds folder it attaches |
+| `connection` | connection id | Connector, params, draft, details with the channel as a handle, health, status, the setup, catalog updates and version, `catalogId`, the queries, the workbooks that use it, the save, token summaries, its label, whether it is the embedded Hyper |
 | `query` | query id | Status, metadata, metrics, error, the latest progress with the structured progress as FlatBuffers by key, the result table as a handle |
 | `workbookList` | `'root'` | The workbooks with their names, the invalid workbooks with their reasons |
-| `workbook` | workbook id | Name, metadata, script keys and file names in feed order, attachments, cloud link, connections |
+| `workbook` | workbook id | Name, metadata, script keys and file names in feed order, attachments, connections |
 | `script` | script key | The fields of a script, its editor update, staged diff, visualization and statistics as FlatBuffers by key, `storedResult` |
 | `workbookDerived` | workbook id | The checked references, the dataflow and the inputs as FlatBuffers, with the hash of each |
 | `storage` | `'root'` | Holds, held workbooks, failed writes, questions about external changes |
@@ -373,7 +373,7 @@ is a typed method with its contract rather than a generated table, the app reads
 | `restore`, `restoreWorkbook`, `deleteInvalidWorkbook` | The restore |
 | `attachFiles`, `renameAttachment`, `detachFile`, `refreshAttachments` | Attachments |
 | `runWorkbook`, `runScript`, `stopRun`, `cancelScript`, `setUpOpenedWorkbook` | Runs; `cancelScript` stops the run that holds the workbook, also one of a single script, else cancels the latest query of the script; the setups of the connections of an opened workbook |
-| `exportArchive`, `exportTables`, `readImport`, `commitImport` | Imports and exports |
+| `exportArchive`, `readImport`, `commitImport` | Imports and exports |
 | `duplicateWorkbook`, `relocateWorkbook` | Copies of a stored workbook, written and verified like an import: the copy of the sidebar under a new id with " (copy)" after its name, restored; the move of a workbook of the origin private file system into a native folder (`folderStorage` of the platform), whose files there are verified before the workbook tree routes it there and its files in OPFS go. The app writes the pending writes of the workbook and pauses the writer before a move, and reloads after it |
 | `allocateId`, `catalogRelationsFile`, `bindHyperLink`, `revealConnectionSecrets`, `exportConnection`, `exportedResults`, `withStoredResult`, `dropImport`, `checkWorkbookFolders`, `answerExternalChange` | Commands of the module that the app needs, passed on and refused once the runtime is destroyed |
 | `storage` | `StorageCommands`, the commands of the storage writer: flush (`closing` while the window closes), flush of a workbook, holds, handover, discarding failed writes, statistics |

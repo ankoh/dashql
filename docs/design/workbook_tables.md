@@ -1,22 +1,19 @@
 # Workbook Tables
 
 A workbook that leaves the app travels as a version: the rows of a fixed set of tables. A `.dashql` file is a ZIP that
-holds each table as a Parquet file, `<table>.parquet`. A cloud keeps published workbooks in tables of the same names and
-columns, the rows of all versions of all workbooks side by side (`cloud.md`): a `.dashql` file is a cloud that holds
-one version. Every row starts with the key of its version, `(workbook_id, version_id)`. File and cloud share one
-converter, the workbook format of the core runtime (`workbook_format/tables.rs`); only the sink differs. The runtime of
-the module exports and imports them (`runtime/exports.rs` and `runtime/imports.rs` of `dashql-core-bindings`), the
-platform keeps the ZIP container and the Parquet files (`workbook_archives.ts` of `packages/dashql/src/runtime`), and a
-cloud writes and reads the rows itself (`storage/workbook_tables.ts` has their types).
+holds each table as a Parquet file, `<table>.parquet`. Every row starts with the key of its version,
+`(workbook_id, version_id)`. The workbook format of the core turns a workbook into the rows and back
+(`workbook_format/tables.rs`), the runtime of the module exports and imports them (`runtime/exports.rs` and
+`runtime/imports.rs` of `dashql-core-bindings`), and the platform keeps the ZIP container and the Parquet files
+(`workbook_archives.ts` of `packages/dashql/src/runtime`).
 
 ## Sharing a Workbook
 
 | Way | What travels | Where |
 |-----|--------------|-------|
 | `.dashql` file | the workbook tables as Parquet entries of a ZIP, the query results on request | this document |
-| Link, `?zip=` | the same ZIP inline, without query results and catalogs; the app writes one only to share a connection, a workbook is shared as a file or as a cloud link | Links below |
+| Link, `?zip=` | the same ZIP inline, without query results and catalogs; the app writes one only to share a connection, a workbook is shared as a file | Links below |
 | Hosted folder, `?workbook=` | a workbook folder on a static host, read over HTTP | `workbook_publishing.md` |
-| Cloud | the rows of the workbook tables in the tables of a cloud connection | `cloud.md` |
 | Picked folder | the files of a workbook folder that the user picked in the browser, by their paths | below |
 
 Every way imports through the import of the runtime (`readImport` and `commitImport`, the app asks its questions in
@@ -48,11 +45,10 @@ the export. The app opens the default view whenever it shows another workbook, u
 the shell is open. The console (`?view=console`, the scripts as tabs with an editor over their results) is no view that
 a workbook opens in: it has no name in the file, and its bookmark is disabled (`isDefaultViewMode`).
 
-A workbook that was just imported from outside the app, a dropped file, a shared link or a version that opens from its
-cloud, shows its default view without the workbench, whatever the setting of the app says. There is no field in
+A workbook that was just imported from outside the app, a dropped file or a shared link, shows its default view without the workbench, whatever the setting of the app says. There is no field in
 the file for it: how a workbook is seen depends on where it comes from, the workbook only names the view. The route
-carries it (`importedWorkbookId` of the route context, set by `OPEN_IMPORTED_WORKBOOK`, or `SELECT_IMPORTED_WORKBOOK`
-for a cloud) and keeps it while the route shows that workbook. Showing the workbench settles the import
+carries it (`importedWorkbookId` of the route context, set by `OPEN_IMPORTED_WORKBOOK`)
+and keeps it while the route shows that workbook. Showing the workbench settles the import
 (`SETTLE_IMPORTED_WORKBOOK`) without saving the setting, and another workbook ends it. A workbook of a reload, of a
 Hyper link or of the sidebar opens with the setting.
 
@@ -72,14 +68,11 @@ Hyper link or of the sidebar opens with the setting.
 | `workbook_attachment_<32 hex>` | the data of one attachment, no key |
 | `workbook_result_<32 hex>` | the stored result of one script, no key |
 
-- **Names.** A table is named after what its rows belong to: the workbook or a connection of it. The cloud keeps the
-  tables of all published workbooks side by side under the same names and columns (`cloud.md`), only its versions
-  table has more: the columns of the store after these.
+- **Names.** A table is named after what its rows belong to: the workbook or a connection of it.
 - **The key.** `workbook_id` and `version_id` are the first columns of every table but the data tables, a version row
   has a key of its own, every other row the key of its version. An export writes one version under a fresh `version_id`,
   every export of a workbook is a version of its own. A reader takes the tables of exactly one version and doesn't read
-  the key of their rows. A cloud gives a published version a key of its own (`cloud.md`), so the key of a file doesn't
-  carry over into it. The key is `text`, in a file and in a cloud.
+  the key of their rows. The key is `text`.
 - **Data tables.** Every attachment and every stored result of a script is a table of its own. `workbook_attachments`
   and `workbook_results` name them, the name is unique across versions. A row of `workbook_results` names the file name
   of its script and the key in the name of its file (`workbook_results.md`); archives of earlier versions name only the

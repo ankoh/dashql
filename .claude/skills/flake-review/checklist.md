@@ -106,7 +106,7 @@ or environment that fails it; "uses setTimeout" alone is not a finding.
   `BTreeMap` or sorted lists.)
 - **Millisecond clocks.** hyperdb-wasm's `now()` is `Date.now()`. Two rows stamped in the same millisecond tie, and a
   random UUID tie-breaker then decides. Fix: explicit timestamps, or wait for `Date.now()` to pass the current
-  millisecond before the row that must sort later (`nextMillisecond()` in the cloud store tests).
+  millisecond before the row that must sort later.
 - JS-clock rows against the engine's `now()` window (`ts >= now() - interval '60 seconds'`): the gap between
   `beforeAll` and the test eats the margin. Stamp the rows in `beforeEach`, right before the query.
 - Functions that read the clock take an optional `now` (`formatRelativeTime(date, now)`); tests pass a fixed one.
