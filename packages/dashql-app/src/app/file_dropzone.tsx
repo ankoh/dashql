@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './file_dropzone.module.css';
 
 import { FileLoader, type FileLoaderDependencies } from './file_loader.js';
-import { FlavorLogo } from '../config/flavor_provider.js';
+import { DashQLLogo } from './dashql_logo.js';
 import { FileDropHandlers, OpenWorkbookFile, type FileDropHandler } from './file_drop_handler.js';
 
 /// A drag stops when no drag over event follows within this time
@@ -13,7 +13,7 @@ function FileDropzoneArea() {
         <div className={styles.area_centered} data-testid="file-dropzone-area">
             <div className={styles.area_container}>
                 <div className={styles.area_logo}>
-                    <FlavorLogo width={180} />
+                    <DashQLLogo size={180} />
                 </div>
             </div>
         </div>

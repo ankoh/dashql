@@ -10,7 +10,6 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { ATTACHMENT_EXTENSION } from '@akohn/dashql/platform/storage/storage_backend';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { useAppFlavor } from '../../config/flavor_provider.js';
 import { useDrives } from '../../drive/drive_provider.js';
 import { WorkbookFileSaveOverlay } from '../persistence/workbook_file_save_overlay.js';
 
@@ -43,79 +42,66 @@ export function WorkbookActions(props: Props): React.ReactElement {
     const [menuOpen, setMenuOpen] = React.useState(false);
     const [exportOpen, setExportOpen] = React.useState<'button' | 'menu' | null>(null);
     const setExportOverlayOpen = React.useCallback((open: boolean) => setExportOpen(current => open ? current ?? 'button' : null), []);
-    const flavor = useAppFlavor();
-    const archiveExport = flavor.features.workbookArchiveExport;
-    // The DashQL flavor also shows Save .dashql file next to the menu
-    const exportButton = archiveExport && flavor.id === 'dashql';
     const drives = useDrives();
-    const menuShown = archiveExport || drives.backends.length > 0 || attach != null;
     return (
         <div className={classNames(styles.bar_group, styles.actions_group)} role="group" aria-label="Actions" data-testid="workbook-actions-group">
-            {exportButton && (
-                <Button ref={exportTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={FileZipIcon} aria-label="Save .dashql file" data-testid="export-workbook" aria-expanded={exportOpen === 'button'} onClick={() => setExportOpen(value => value === 'button' ? null : 'button')}>
-                    <span className={styles.action_label}>Save .dashql file</span>
-                </Button>
-            )}
-            {menuShown && (
-                <AnchoredOverlay
-                    open={menuOpen}
-                    onOpen={() => setMenuOpen(true)}
-                    onClose={() => setMenuOpen(false)}
-                    side={AnchorSide.OutsideBottom}
-                    align={AnchorAlignment.End}
-                    anchorOffset={4}
-                    anchorRef={menuTriggerRef}
-                    returnFocusRef={menuTriggerRef}
-                    renderAnchor={anchorProps => (
-                        <IconButton {...anchorProps} ref={menuTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible}
-                            aria-label="More workbook actions" data-testid="workbook-actions">
-                            <MoreIcon size={16} />
-                        </IconButton>
-                    )}
-                >
-                    <div className={actionMenuStyles.menu_wide} role="dialog" aria-label="Workbook actions">
-                        <ActionList.List aria-label="Workbook actions">
-                            {/* The list takes elements only, the fragments wrap the optional items */}
-                            <>{archiveExport && (
-                                <ActionList.ListItem data-testid="workbook-action" data-action="export" onClick={() => {
-                                    setMenuOpen(false);
-                                    setExportOpen('menu');
-                                }}>
-                                    <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
-                                    <ActionList.ItemText>Save .dashql file</ActionList.ItemText>
-                                </ActionList.ListItem>
-                            )}</>
-                            <>{drives.backends.map(backend => (
-                                <ActionList.ListItem key={backend.id} data-testid="workbook-action" data-action={`save-${backend.id}`} onClick={() => {
-                                    setMenuOpen(false);
-                                    drives.save(backend, workbookScripts);
-                                }}>
-                                    <ActionList.Leading><DriveIcon size={16} /></ActionList.Leading>
-                                    <ActionList.ItemText>Save to {backend.displayName}</ActionList.ItemText>
-                                </ActionList.ListItem>
-                            ))}</>
-                            <>{attach != null && (
-                                <ActionList.ListItem data-testid="workbook-action" data-action="attach" disabled={!attach.enabled} onClick={() => {
-                                    setMenuOpen(false);
-                                    attachInputRef.current?.click();
-                                }}>
-                                    <ActionList.Leading><PaperclipIcon size={16} /></ActionList.Leading>
-                                    <ActionList.ItemText>Attach Data</ActionList.ItemText>
-                                </ActionList.ListItem>
-                            )}</>
-                        </ActionList.List>
-                    </div>
-                </AnchoredOverlay>
-            )}
-            {archiveExport && (
-                <WorkbookFileSaveOverlay
-                    isOpen={exportOpen != null}
-                    setIsOpen={setExportOverlayOpen}
-                    anchorRef={exportOpen === 'button' ? exportTriggerRef : menuTriggerRef}
-                    workbookScripts={workbookScripts}
-                    fileName={workbookScripts.name ?? workbookScripts.workbookMetadata.originalFileName ?? 'workbook'}
-                />
-            )}
+            <Button ref={exportTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={FileZipIcon} aria-label="Save .dashql file" data-testid="export-workbook" aria-expanded={exportOpen === 'button'} onClick={() => setExportOpen(value => value === 'button' ? null : 'button')}>
+                <span className={styles.action_label}>Save .dashql file</span>
+            </Button>
+            <AnchoredOverlay
+                open={menuOpen}
+                onOpen={() => setMenuOpen(true)}
+                onClose={() => setMenuOpen(false)}
+                side={AnchorSide.OutsideBottom}
+                align={AnchorAlignment.End}
+                anchorOffset={4}
+                anchorRef={menuTriggerRef}
+                returnFocusRef={menuTriggerRef}
+                renderAnchor={anchorProps => (
+                    <IconButton {...anchorProps} ref={menuTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible}
+                        aria-label="More workbook actions" data-testid="workbook-actions">
+                        <MoreIcon size={16} />
+                    </IconButton>
+                )}
+            >
+                <div className={actionMenuStyles.menu_wide} role="dialog" aria-label="Workbook actions">
+                    <ActionList.List aria-label="Workbook actions">
+                        {/* The list takes elements only, the fragments wrap the optional items */}
+                        <ActionList.ListItem data-testid="workbook-action" data-action="export" onClick={() => {
+                            setMenuOpen(false);
+                            setExportOpen('menu');
+                        }}>
+                            <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
+                            <ActionList.ItemText>Save .dashql file</ActionList.ItemText>
+                        </ActionList.ListItem>
+                        <>{drives.backends.map(backend => (
+                            <ActionList.ListItem key={backend.id} data-testid="workbook-action" data-action={`save-${backend.id}`} onClick={() => {
+                                setMenuOpen(false);
+                                drives.save(backend, workbookScripts);
+                            }}>
+                                <ActionList.Leading><DriveIcon size={16} /></ActionList.Leading>
+                                <ActionList.ItemText>Save to {backend.displayName}</ActionList.ItemText>
+                            </ActionList.ListItem>
+                        ))}</>
+                        <>{attach != null && (
+                            <ActionList.ListItem data-testid="workbook-action" data-action="attach" disabled={!attach.enabled} onClick={() => {
+                                setMenuOpen(false);
+                                attachInputRef.current?.click();
+                            }}>
+                                <ActionList.Leading><PaperclipIcon size={16} /></ActionList.Leading>
+                                <ActionList.ItemText>Attach Data</ActionList.ItemText>
+                            </ActionList.ListItem>
+                        )}</>
+                    </ActionList.List>
+                </div>
+            </AnchoredOverlay>
+            <WorkbookFileSaveOverlay
+                isOpen={exportOpen != null}
+                setIsOpen={setExportOverlayOpen}
+                anchorRef={exportOpen === 'button' ? exportTriggerRef : menuTriggerRef}
+                workbookScripts={workbookScripts}
+                fileName={workbookScripts.name ?? workbookScripts.workbookMetadata.originalFileName ?? 'workbook'}
+            />
             {attach != null && (
                 <input ref={attachInputRef} className={styles.attach_input} type="file" multiple accept={ATTACHMENT_EXTENSION}
                     aria-label="Attach files to the workbook" disabled={!attach.enabled} onChange={event => {

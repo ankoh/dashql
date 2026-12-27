@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { DASHQL_BRAND, DBCOM_BRAND, OMEN_BRAND, OUTLINE_POINTS, alignmentCost, morphPoints, outlineBounds, parseClosedPath, signedArea, stepSpring } from './wobble_morph.js';
+import { DASHQL_BRAND, OMEN_BRAND, OUTLINE_POINTS, alignmentCost, morphPoints, outlineBounds, parseClosedPath, signedArea, stepSpring } from './wobble_morph.js';
 
 /// The frame of a morph without wobble and ripple
 const frame = (progress: number) => ({ progress, time: 0, wobble: 0, lag: 0.35, ripple: 0 });
 
 /// The pieces of all brands
-const PIECES = [...DASHQL_BRAND.pieces, ...DBCOM_BRAND.pieces, ...OMEN_BRAND.pieces];
+const PIECES = [...DASHQL_BRAND.pieces, ...OMEN_BRAND.pieces];
 
 /// Morph a piece to a progress
 function morph(index: number, progress: number): Float64Array {
@@ -16,16 +16,6 @@ function morph(index: number, progress: number): Float64Array {
 }
 
 describe('Wobble morph', () => {
-    it('splits the face into a band per shape of the Hyper logo', () => {
-        expect(DASHQL_BRAND.cutouts).toHaveLength(0);
-        // The top of the cylinder and the three rings below it
-        expect(DBCOM_BRAND.pieces).toHaveLength(4);
-        expect(DBCOM_BRAND.cutouts).toHaveLength(0);
-        // The bands of the face run from top to bottom like the shapes of the logo
-        const top = DBCOM_BRAND.pieces.map(piece => outlineBounds(piece.faceRest)[1]);
-        expect([...top].sort((a, b) => a - b)).toEqual(top);
-    });
-
     it('turns the face into a skull on a staff with a serpent climbing it', () => {
         const [cranium, jaw, staffTop, staffMiddle, staffBottom, serpentUpper, serpentLower] = OMEN_BRAND.pieces;
         // The cranium comes from the top of the face and the tail of the serpent from its bottom
@@ -70,7 +60,6 @@ describe('Wobble morph', () => {
         // The upper piece sits right of and above the lower one
         expect(upper[0]).toBeGreaterThan(lower[0]);
         expect(upper[1]).toBeLessThan(lower[1]);
-        expectCenteredInViewBox(DBCOM_BRAND.pieces.map(piece => outlineBounds(piece.logo)));
     });
 
     it('resamples every outline to the same points with the same winding', () => {

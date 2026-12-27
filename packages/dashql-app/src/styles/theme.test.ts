@@ -1,4 +1,4 @@
-// The stylesheets of the app. The theme and its flavors live in @akohn/dashql-react, the app defines no colors.
+// The stylesheets of the app. The theme lives in @akohn/dashql-react, the app defines no colors.
 // A Bazel build replaces the pattern with the declared stylesheets, bazel-bin keeps stale copies of moved sources.
 const APP_STYLESHEETS = import.meta.glob<string>([
     '../**/*.css',

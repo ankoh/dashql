@@ -2,8 +2,7 @@ import * as React from 'react';
 
 import * as baseStyles from '@akohn/dashql-react/components/banner_page.module.css';
 
-import { useFlavorWobbleBrand } from '../../agent/wobble.js';
-import { DASHQL_BRAND, DBCOM_BRAND, OMEN_BRAND } from '@akohn/dashql-react/brand/wobble_morph';
+import { DASHQL_BRAND, OMEN_BRAND } from '@akohn/dashql-react/brand/wobble_morph';
 import { CLOUD_DENSITIES, DEFAULT_LANDING_BACKDROP as DEFAULTS, type BackdropStats } from '@akohn/dashql-react/brand/landing_backdrop';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
@@ -12,14 +11,12 @@ import * as styles from './landing_backdrop_page.module.css';
 
 const BRANDS = [
     { label: 'DashQL', brand: DASHQL_BRAND },
-    { label: 'Database.com', brand: DBCOM_BRAND },
     { label: 'Omen', brand: OMEN_BRAND },
 ];
 
 /// The sphere of dots that turns into the brand mark, with knobs to tune it
 function LandingBackdropPage(): React.ReactElement {
-    const flavorBrand = useFlavorWobbleBrand();
-    const [brand, setBrand] = React.useState(() => Math.max(0, BRANDS.findIndex(entry => entry.brand === flavorBrand)));
+    const [brand, setBrand] = React.useState(0);
     const [period, setPeriod] = React.useState(DEFAULTS.period);
     const [contrast, setContrast] = React.useState(DEFAULTS.contrast);
     const [density, setDensity] = React.useState(0);

@@ -1,4 +1,4 @@
-/* A card without a result: the logo of the flavor, faint, with the status below it */
+/* A card without a result: the logo of the brand, faint, with the status below it */
 .root {
     display: flex;
     flex-direction: column;
@@ -20,7 +20,7 @@
     max-height: 88px;
     min-height: 0;
     color: var(--color_fg_muted);
-    /* A logo in brand colors is drawn in the one color, the ink of the dbcom wordmark is made for dark backdrops */
+    /* A logo in brand colors is drawn in the one color, its ink may be made for dark backdrops */
     --brand_logo_ink: currentColor;
     --brand_logo_accent: currentColor;
     opacity: 0.07;
@@ -29,7 +29,7 @@
 
 /* A wordmark is wide and low, it gets a bit more weight to read as much as a square mark */
 .logo_wordmark {
-    /* The box is as high as the wordmark, the aspect ratio is set by the flavor */
+    /* The box is as high as the wordmark, the aspect ratio is set by the brand */
     width: 60%;
     height: auto;
     max-width: 160px;

@@ -3,7 +3,6 @@ import * as React from 'react';
 import { useAppConfig, useAppReconfigure } from './app_config.js';
 import { useStorageReader } from '../storage/storage_provider.js';
 import { useLogger } from '../host/logger_provider.js';
-import { useAppFlavorSelect } from './flavor_provider.js';
 import { applyColorSchemeToDocument } from './color_scheme.js';
 import type { Device } from './app_settings.js';
 
@@ -19,13 +18,11 @@ export const useAppSettingsReady = (): boolean => React.useContext(APP_SETTINGS_
 
 /// Hydrates AppConfig.settings from the persisted manifest once StorageProvider
 /// is ready, and persists subsequent changes back to the manifest.
-/// Selects the flavor of the settings, a flavor requested by the url still wins.
 export const AppSettingsSync: React.FC<Props> = (props: Props) => {
     const config = useAppConfig();
     const reconfigure = useAppReconfigure();
     const storageReader = useStorageReader();
     const logger = useLogger();
-    const selectFlavor = useAppFlavorSelect();
 
     const [hydrated, setHydrated] = React.useState(false);
     const hydrating = React.useRef(false);
@@ -42,7 +39,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                 // The settings of the agent bridge went with it, the desktop app runs the agents.
                 // The tables always show their column plots.
                 // The former window layouts and the former switch of the macOS layout become the devices they showed.
-                // The clouds are gone.
+                // The clouds and the flavors are gone.
                 const {
                     lastOpenedWorkbookId: _lastOpenedWorkbookId,
                     aiProvider: _aiProvider,
@@ -57,6 +54,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     enableTableColumnPlots: _enableTableColumnPlots,
                     cloudConnectionIds: _cloudConnectionIds,
                     cloudEnabled: _cloudEnabled,
+                    flavor: _flavor,
                     windowLayout,
                     macWindowLayout,
                     ...settings
@@ -74,6 +72,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     enableTableColumnPlots?: boolean;
                     cloudConnectionIds?: string[];
                     cloudEnabled?: boolean;
+                    flavor?: string;
                     device?: Device;
                     windowLayout?: 'mac' | 'iphone';
                     macWindowLayout?: boolean;
@@ -86,21 +85,13 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
                     ...c,
                     settings: { ...(c.settings ?? {}), ...settings },
                 });
-                // Select the flavor in the same render as the hydration, the app setup loads the fonts of the flavor
-                selectFlavor(settings.flavor ?? config.settings?.flavor);
             }
         }).catch(e => {
             logger.warn("Failed to load app settings from manifest", { error: String(e) }, LOG_CTX);
         }).finally(() => {
             setHydrated(true);
         });
-    }, [config, storageReader, reconfigure, selectFlavor, logger]);
-
-    // Select the flavor when the settings change it
-    const flavorId = config?.settings?.flavor;
-    React.useLayoutEffect(() => {
-        selectFlavor(flavorId);
-    }, [flavorId, selectFlavor]);
+    }, [config, storageReader, reconfigure, logger]);
 
     // Apply the color scheme of the settings, the document follows the OS until they are hydrated
     const colorScheme = config?.settings?.colorScheme ?? null;

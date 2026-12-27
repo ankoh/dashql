@@ -8,8 +8,6 @@ import { useRouteContext } from './router.js';
 import { WorkbookViewMode, showsWorkbookView, useWorkbookViewMode } from '../workbook/workbook_view_mode.js';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { useAppConfig, useAppReconfigure } from '../config/app_config.js';
-import { useAppFlavor } from '../config/flavor_provider.js';
-import type { AppFlavorRailPage } from '../config/flavors.js';
 
 /// Is the pathname a page of the workspace, the workbooks and their connections?
 export function isWorkspacePath(pathname: string): boolean {
@@ -62,10 +60,8 @@ const NavRailIcon = (props: { icon: string }) => (
     </svg>
 );
 
-/// The pages of the rail in the groups of the flavor, with a separator between the groups.
-/// The pages that are not there yet are buttons that do nothing.
+/// The pages of the rail: the workspace and, while a workbook is open, its shell and its agent
 export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
-    const flavor = useAppFlavor();
     const location = useLocation();
     const { workbookId } = useRouteContext();
     const { mode, setMode } = useWorkbookViewMode();
@@ -73,43 +69,21 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
     const shellActive = onWorkbookPath && mode === WorkbookViewMode.Shell;
     const agentActive = onWorkbookPath && mode === WorkbookViewMode.Agent;
     const workspaceActive = onWorkbookPath && showsWorkbookView(mode);
-    const renderPage = (page: AppFlavorRailPage) => {
-        switch (page.type) {
-            case 'workspace':
-                return (
-                    <NavRailButton key="workspace" label="Workspace" wide={props.wide} active={workspaceActive} aria-current={workspaceActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Feed)}>
-                        <NavRailIcon icon="compose_24" />
-                    </NavRailButton>
-                );
-            case 'shell':
-                return workbookId == null ? null : (
-                    <NavRailButton key="shell" label="Shell" wide={props.wide} active={shellActive} aria-current={shellActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Shell)}>
-                        <NavRailIcon icon="command_palette_24" />
-                    </NavRailButton>
-                );
-            case 'agent':
-                return workbookId == null ? null : (
-                    <NavRailButton key="agent" label="Agent" wide={props.wide} active={agentActive} aria-current={agentActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Agent)}>
-                        <NavRailIcon icon="sparkle_24" />
-                    </NavRailButton>
-                );
-            case 'upcoming':
-                return (
-                    // Not disabled but aria-disabled, so that the tooltip still names the page
-                    <NavRailButton key={page.label} label={page.label} wide={props.wide} className={styles.button_upcoming} aria-disabled="true">
-                        <NavRailIcon icon={page.icon} />
-                    </NavRailButton>
-                );
-        }
-    };
     return (
         <>
-            {flavor.railPages.map((group, i) => (
-                <React.Fragment key={i}>
-                    {i > 0 && <div className={styles.separator} role="separator" />}
-                    {group.map(renderPage)}
-                </React.Fragment>
-            ))}
+            <NavRailButton label="Workspace" wide={props.wide} active={workspaceActive} aria-current={workspaceActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Feed)}>
+                <NavRailIcon icon="compose_24" />
+            </NavRailButton>
+            {workbookId != null && (
+                <>
+                    <NavRailButton label="Shell" wide={props.wide} active={shellActive} aria-current={shellActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Shell)}>
+                        <NavRailIcon icon="command_palette_24" />
+                    </NavRailButton>
+                    <NavRailButton label="Agent" wide={props.wide} active={agentActive} aria-current={agentActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Agent)}>
+                        <NavRailIcon icon="sparkle_24" />
+                    </NavRailButton>
+                </>
+            )}
         </>
     );
 };

@@ -7,9 +7,6 @@ import { EmbeddedDatabaseProvider } from '../host/embedded_database_provider.js'
 import { HttpClientProvider } from '../host/http/http_client_provider.js';
 import { GitHubTheme } from '../styles/github_theme.js';
 import { LoggerToast } from '../diagnostics/logger_toast.js';
-import { FlavorProvider } from '../config/flavor_provider.js';
-import { FLAVOR_QUERY_PARAMETER, getRequestedFlavor, resolveFlavor } from '../config/flavor_resolution.js';
-import { DASHQL_FLAVOR, type AppFlavor } from '../config/flavors.js';
 import { DEMOS, type DemoEntry } from './demo_registry.js';
 import * as styles from './demos.module.css';
 
@@ -17,7 +14,6 @@ import '@akohn/dashql-react/fonts/fonts.css';
 import '@akohn/dashql-react/styles/colors.css';
 import '@akohn/dashql-react/styles/tokens.css';
 import '../styles/globals.css';
-import '@akohn/dashql-react/styles/flavors/dbcom.css';
 
 /// The pages of the demos, loaded when they are opened
 const PAGES = new Map(DEMOS.map(demo => [demo.id, React.lazy(demo.load)]));
@@ -53,7 +49,6 @@ const DemoPage: React.FC = () => {
 
 /// Demos of DashQL on Hyper, every demo is a page of its own.
 /// The routes are hashes, `demos.html#/<id>`, so that every host serves the page without rewrites.
-/// A flavor is requested in front of the hash, `demos.html?flavor=dbcom#/<id>`, or in the query of the route.
 export const Demos: React.FC = () => (
     <HashRouter>
         <LoggerProvider>
@@ -76,26 +71,7 @@ export const Demos: React.FC = () => (
     </HashRouter>
 );
 
-/// The flavor requested by the query of the route, `#/<id>?flavor=dbcom`, or else by the query in front of the hash
-function getRequestedDemoFlavor(): AppFlavor | null {
-    const hash = globalThis.location?.hash ?? '';
-    const query = hash.indexOf('?');
-    const requested = query < 0 ? null : new URLSearchParams(hash.slice(query + 1)).get(FLAVOR_QUERY_PARAMETER);
-    if (requested == null) return getRequestedFlavor();
-    const resolution = resolveFlavor(requested);
-    if (resolution.unknownId !== undefined) console.warn(`unknown app flavor: ${resolution.unknownId}`);
-    return resolution.flavor;
-}
-
-// The demos are branded as DashQL, only a flavor other than the default one rebrands them, e.g. their chart colors
-const requested = getRequestedDemoFlavor();
-const flavor = requested?.id === DASHQL_FLAVOR.id ? null : requested;
-
 const element = document.getElementById('root');
 createRoot(element!).render(<React.StrictMode>
-    {flavor == null ? <Demos /> : (
-        <FlavorProvider requested={flavor}>
-            <Demos />
-        </FlavorProvider>
-    )}
+    <Demos />
 </React.StrictMode>);

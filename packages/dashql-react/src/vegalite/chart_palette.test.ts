@@ -4,7 +4,6 @@ import { CHART_SCHEMES, LIGHT_CHART_COLORS, SCHEME_EXTENTS } from '@akohn/dashql
 
 import COLORS_CSS from '../../styles/colors.css?raw';
 import TOKENS_CSS from '../../styles/tokens.css?raw';
-import DBCOM_CSS from '../../styles/flavors/dbcom.css?raw';
 
 // The categorical colors of charts must stay apart where they touch: in stacks, bars and lines a series only meets the
 // next one. The distance is the Euclidean distance in OKLab ×100 (ΔE), for color-blind readers of two colors as a
@@ -112,9 +111,9 @@ function deltaE(a: Rgb, b: Rgb, matrix: Rgb[] | null = null): number {
     return 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
-// The resolved properties of the theme, with the overrides of a flavor
-function themeProperties(flavor: string | null): Map<string, string> {
-    return new Map([...declarations(COLORS_CSS), ...declarations(TOKENS_CSS), ...declarations(flavor ?? '')]);
+// The resolved properties of the theme
+function themeProperties(): Map<string, string> {
+    return new Map([...declarations(COLORS_CSS), ...declarations(TOKENS_CSS)]);
 }
 
 function chartColors(properties: Map<string, string>, scheme: Scheme, tokens: readonly string[] = CHART_TOKENS): Rgb[] {
@@ -162,81 +161,77 @@ function rampProblems(name: string, colors: Rgb[], scheme: Scheme, maxHueSpread:
 
 describe('chart palette', () => {
     it('takes the light colors of the theme for charts outside of the app styles', () => {
-        const light = chartColors(themeProperties(null), 'light').map(toHex);
+        const light = chartColors(themeProperties(), 'light').map(toHex);
         expect(LIGHT_CHART_COLORS.categorical).toEqual(light);
         expect(LIGHT_CHART_COLORS.primary).toEqual(light[0]);
-        expect(LIGHT_CHART_COLORS.surface).toEqual(toHex(parseColor(resolve('var(--color_bg_card)', themeProperties(null), 'light'))));
+        expect(LIGHT_CHART_COLORS.surface).toEqual(toHex(parseColor(resolve('var(--color_bg_card)', themeProperties(), 'light'))));
         // The gray of the series that a chart doesn't emphasize
-        expect(LIGHT_CHART_COLORS.muted).toEqual(toHex(parseColor(resolve('var(--chart_muted)', themeProperties(null), 'light'))));
+        expect(LIGHT_CHART_COLORS.muted).toEqual(toHex(parseColor(resolve('var(--chart_muted)', themeProperties(), 'light'))));
     });
 
-    for (const [flavor, css] of [['base', null], ['dbcom', DBCOM_CSS]] as const) {
-        for (const scheme of ['light', 'dark'] as const) {
-            it(`keeps adjacent colors apart in the ${scheme} scheme of the ${flavor} theme`, () => {
-                const properties = themeProperties(css);
-                const colors = chartColors(properties, scheme);
-                const surface = parseColor(resolve('var(--color_bg_card)', properties, scheme));
-                const failures: string[] = [];
-                for (let i = 0; i < colors.length; ++i) {
-                    const name = `${CHART_TOKENS[i]} ${toHex(colors[i])}`;
-                    // The marks stand out from the card they are drawn on
-                    const onSurface = deltaE(colors[i], surface);
-                    if (onSurface < MIN_NORMAL_DELTA_E) failures.push(`${name} on the card ${toHex(surface)}: ΔE ${onSurface.toFixed(1)}`);
-                    if (i + 1 === colors.length) continue;
-                    const next = `${CHART_TOKENS[i + 1]} ${toHex(colors[i + 1])}`;
-                    const normal = deltaE(colors[i], colors[i + 1]);
-                    if (normal < MIN_NORMAL_DELTA_E) failures.push(`${name} and ${next}: ΔE ${normal.toFixed(1)}`);
-                    for (const [vision, matrix] of Object.entries(CVD_SIMULATIONS)) {
-                        const cvd = deltaE(colors[i], colors[i + 1], matrix);
-                        if (cvd < MIN_CVD_DELTA_E) failures.push(`${name} and ${next} in ${vision}: ΔE ${cvd.toFixed(1)}`);
-                    }
+    for (const scheme of ['light', 'dark'] as const) {
+        it(`keeps adjacent colors apart in the ${scheme} scheme`, () => {
+            const properties = themeProperties();
+            const colors = chartColors(properties, scheme);
+            const surface = parseColor(resolve('var(--color_bg_card)', properties, scheme));
+            const failures: string[] = [];
+            for (let i = 0; i < colors.length; ++i) {
+                const name = `${CHART_TOKENS[i]} ${toHex(colors[i])}`;
+                // The marks stand out from the card they are drawn on
+                const onSurface = deltaE(colors[i], surface);
+                if (onSurface < MIN_NORMAL_DELTA_E) failures.push(`${name} on the card ${toHex(surface)}: ΔE ${onSurface.toFixed(1)}`);
+                if (i + 1 === colors.length) continue;
+                const next = `${CHART_TOKENS[i + 1]} ${toHex(colors[i + 1])}`;
+                const normal = deltaE(colors[i], colors[i + 1]);
+                if (normal < MIN_NORMAL_DELTA_E) failures.push(`${name} and ${next}: ΔE ${normal.toFixed(1)}`);
+                for (const [vision, matrix] of Object.entries(CVD_SIMULATIONS)) {
+                    const cvd = deltaE(colors[i], colors[i + 1], matrix);
+                    if (cvd < MIN_CVD_DELTA_E) failures.push(`${name} and ${next} in ${vision}: ΔE ${cvd.toFixed(1)}`);
                 }
-                expect(failures).toEqual([]);
-            });
-        }
+            }
+            expect(failures).toEqual([]);
+        });
     }
 
-    for (const [flavor, css] of [['base', null], ['dbcom', DBCOM_CSS]] as const) {
-        for (const scheme of ['light', 'dark'] as const) {
-            it(`gives every job of a color legible colors in the ${scheme} scheme of the ${flavor} theme`, () => {
-                const properties = themeProperties(css);
-                const color = (token: string) => parseColor(resolve(`var(--${token})`, properties, scheme));
-                const surface = color('color_bg_card');
-                const problems: string[] = [];
-                // An amount: one hue, more stands out from the card; ordered steps stand out from the card each
-                for (const name of CHART_SCHEMES.sequential) {
-                    problems.push(...rampProblems(name, schemeColors(name, SCHEME_EXTENTS.ramp[scheme]), scheme));
-                    for (const step of schemeColors(name, SCHEME_EXTENTS.ordinal[scheme])) {
-                        if (deltaE(step, surface) < MIN_NORMAL_DELTA_E) problems.push(`the ordered step ${toHex(step)} of ${name} on the card: ΔE ${deltaE(step, surface).toFixed(1)}`);
-                    }
+    for (const scheme of ['light', 'dark'] as const) {
+        it(`gives every job of a color legible colors in the ${scheme} scheme`, () => {
+            const properties = themeProperties();
+            const color = (token: string) => parseColor(resolve(`var(--${token})`, properties, scheme));
+            const surface = color('color_bg_card');
+            const problems: string[] = [];
+            // An amount: one hue, more stands out from the card; ordered steps stand out from the card each
+            for (const name of CHART_SCHEMES.sequential) {
+                problems.push(...rampProblems(name, schemeColors(name, SCHEME_EXTENTS.ramp[scheme]), scheme));
+                for (const step of schemeColors(name, SCHEME_EXTENTS.ordinal[scheme])) {
+                    if (deltaE(step, surface) < MIN_NORMAL_DELTA_E) problems.push(`the ordered step ${toHex(step)} of ${name} on the card: ΔE ${deltaE(step, surface).toFixed(1)}`);
                 }
-                // The sides of a midpoint: a gray middle, two arms of a hue each that get darker towards their ends,
-                // ends that stand out from the card and stay apart also for color-blind readers
-                for (const name of CHART_SCHEMES.diverging) {
-                    const steps = schemeColors(name, SCHEME_EXTENTS.diverging[scheme]);
-                    const middle = steps.length >> 1;
-                    if (toOklch(steps[middle])[1] > MAX_GRAY_CHROMA) problems.push(`the middle of ${name} ${toHex(steps[middle])} is no gray`);
-                    problems.push(...rampProblems(`the low arm of ${name}`, steps.slice(0, middle + 1).reverse(), 'light', MAX_ARM_HUE_SPREAD));
-                    problems.push(...rampProblems(`the high arm of ${name}`, steps.slice(middle), 'light', MAX_ARM_HUE_SPREAD));
-                    const [low, high] = [steps[0], steps[steps.length - 1]];
-                    for (const end of [low, high]) {
-                        if (deltaE(end, surface) < MIN_NORMAL_DELTA_E) problems.push(`the end ${toHex(end)} of ${name} on the card: ΔE ${deltaE(end, surface).toFixed(1)}`);
-                    }
-                    for (const [vision, matrix] of Object.entries(CVD_SIMULATIONS)) {
-                        const cvd = deltaE(low, high, matrix);
-                        if (cvd < MIN_NORMAL_DELTA_E) problems.push(`the ends of ${name} in ${vision}: ΔE ${cvd.toFixed(1)}`);
-                    }
+            }
+            // The sides of a midpoint: a gray middle, two arms of a hue each that get darker towards their ends,
+            // ends that stand out from the card and stay apart also for color-blind readers
+            for (const name of CHART_SCHEMES.diverging) {
+                const steps = schemeColors(name, SCHEME_EXTENTS.diverging[scheme]);
+                const middle = steps.length >> 1;
+                if (toOklch(steps[middle])[1] > MAX_GRAY_CHROMA) problems.push(`the middle of ${name} ${toHex(steps[middle])} is no gray`);
+                problems.push(...rampProblems(`the low arm of ${name}`, steps.slice(0, middle + 1).reverse(), 'light', MAX_ARM_HUE_SPREAD));
+                problems.push(...rampProblems(`the high arm of ${name}`, steps.slice(middle), 'light', MAX_ARM_HUE_SPREAD));
+                const [low, high] = [steps[0], steps[steps.length - 1]];
+                for (const end of [low, high]) {
+                    if (deltaE(end, surface) < MIN_NORMAL_DELTA_E) problems.push(`the end ${toHex(end)} of ${name} on the card: ΔE ${deltaE(end, surface).toFixed(1)}`);
                 }
-                // The rest: a gray that stands out from the card and from the accent
-                const muted = color('chart_muted');
-                if (toOklch(muted)[1] > MAX_GRAY_CHROMA) problems.push(`the muted color ${toHex(muted)} is no gray`);
-                if (deltaE(muted, surface) < MIN_NORMAL_DELTA_E) problems.push(`the muted color ${toHex(muted)} on the card: ΔE ${deltaE(muted, surface).toFixed(1)}`);
-                const accent = color('chart_accent');
-                if (deltaE(muted, accent) < MIN_NORMAL_DELTA_E) problems.push(`the muted color ${toHex(muted)} and the accent ${toHex(accent)}: ΔE ${deltaE(muted, accent).toFixed(1)}`);
-                // One problem per line, the report of a browser test shows the text
-                expect(problems.join('\n')).toBe('');
-            });
-        }
+                for (const [vision, matrix] of Object.entries(CVD_SIMULATIONS)) {
+                    const cvd = deltaE(low, high, matrix);
+                    if (cvd < MIN_NORMAL_DELTA_E) problems.push(`the ends of ${name} in ${vision}: ΔE ${cvd.toFixed(1)}`);
+                }
+            }
+            // The rest: a gray that stands out from the card and from the accent
+            const muted = color('chart_muted');
+            if (toOklch(muted)[1] > MAX_GRAY_CHROMA) problems.push(`the muted color ${toHex(muted)} is no gray`);
+            if (deltaE(muted, surface) < MIN_NORMAL_DELTA_E) problems.push(`the muted color ${toHex(muted)} on the card: ΔE ${deltaE(muted, surface).toFixed(1)}`);
+            const accent = color('chart_accent');
+            if (deltaE(muted, accent) < MIN_NORMAL_DELTA_E) problems.push(`the muted color ${toHex(muted)} and the accent ${toHex(accent)}: ΔE ${deltaE(muted, accent).toFixed(1)}`);
+            // One problem per line, the report of a browser test shows the text
+            expect(problems.join('\n')).toBe('');
+        });
     }
 
     it('measures distances in OKLab, with the simulations of color-blind vision', () => {

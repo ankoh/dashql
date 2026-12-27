@@ -94,26 +94,6 @@ afterEach(() => {
 // The login runs in the Rust runtime and sends its requests with the HTTP client of the platform. The URL and the
 // check of the callback state are tested with the setup of the crate as well (`tests/salesforce_test.rs`).
 describe('authenticateSalesforce', () => {
-    it('carries the flavor of the document in the OAuth state', async () => {
-        document.documentElement.dataset.flavor = 'dbcom';
-        try {
-            const popup = { closed: false, close: vi.fn(), focus: vi.fn() } as unknown as Window;
-            const open = vi.spyOn(window, 'open').mockReturnValue(popup);
-            await authenticateSalesforce({
-                logger: new TestLogger(),
-                params,
-                authConfig,
-                oauthFlow: new AppOAuthFlow(redirectWith(open), false),
-                http: fakeSalesforceHttp(),
-                forceReLogin: false,
-                abortSignal: new AbortController().signal,
-            });
-            expect(decodeState(new URL(open.mock.calls[0][0]!.toString())).flavor).toBe('dbcom');
-        } finally {
-            delete document.documentElement.dataset.flavor;
-        }
-    });
-
     it('encodes the parameters of the authorization URL with the PKCE S256 parameter', async () => {
         const popup = { closed: false, close: vi.fn(), focus: vi.fn() } as unknown as Window;
         const open = vi.spyOn(window, 'open').mockReturnValue(popup);

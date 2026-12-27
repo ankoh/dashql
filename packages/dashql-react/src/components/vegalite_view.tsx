@@ -136,9 +136,9 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
     const crossFilterUpdaterRef = React.useRef<VegaCrossFilterUpdater | null>(null);
     const [error, setError] = React.useState<string | null>(null);
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
-    // The canvas does not follow the color scheme or the flavor, the chart is embedded again with their new colors
+    // The canvas does not follow the color scheme or the brand, the chart is embedded again with their new colors
     const colorScheme = useColorScheme();
-    const flavorId = useBrand().id;
+    const brandId = useBrand().id;
 
     // Analysis emits a fresh spec object for editor transactions, including cursor-only updates.
     // Keep one spec object while the authored spec is structurally unchanged so Vega's
@@ -263,7 +263,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
             finalizeView?.();
             if (el) el.replaceChildren();
         };
-    }, [rows, crossFilterBinding, width, height, highlight, props.config, dependencies, colorScheme, flavorId]);
+    }, [rows, crossFilterBinding, width, height, highlight, props.config, dependencies, colorScheme, brandId]);
 
     if (!spec) {
         return <CardPlaceholder message="No visualization available" />;

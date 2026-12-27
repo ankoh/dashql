@@ -7,7 +7,7 @@ import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button
 import { useOverlay } from '@akohn/dashql-react/components/overlay';
 import { useFocusTrap } from '@akohn/dashql-react/dom/focus';
 import * as styles from './workbook_navigation_drawer.module.css';
-import { FlavorLogo, useAppFlavor } from '../../config/flavor_provider.js';
+import { DashQLLogo } from '../../app/dashql_logo.js';
 
 interface Props {
     /// Dark in both schemes, like the shell below it
@@ -19,7 +19,6 @@ interface Props {
 
 export const WorkbookNavigationDrawer: React.FC<Props> = (props) => {
     const closeButtonRef = React.useRef<HTMLButtonElement>(null);
-    const flavor = useAppFlavor();
     const overlayRef = useOverlay({
         onEscape: props.onClose,
         onClickOutside: props.onClose,
@@ -39,12 +38,8 @@ export const WorkbookNavigationDrawer: React.FC<Props> = (props) => {
                     <header className={styles.header}>
                         {/* The brand like in the stripe at the top, dark on the white header */}
                         <div className={styles.brand}>
-                            {flavor.logo.wordmark
-                                ? <FlavorLogo height={14} ariaHidden />
-                                : <>
-                                    <FlavorLogo height={22} ariaHidden />
-                                    <span>{flavor.displayName}</span>
-                                </>}
+                            <DashQLLogo size={22} />
+                            <span>DashQL</span>
                         </div>
                         <IconButton ref={closeButtonRef} variant={ButtonVariant.Invisible} aria-label="Close workbook workbench" onClick={props.onClose}>
                             <XIcon />

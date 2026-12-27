@@ -14,8 +14,6 @@ import { DriveProvider } from '../drive/drive_provider.js';
 import { DashQLCoreProvider } from '../host/core_provider.js';
 import { RuntimeProvider } from '../host/runtime_provider.js';
 import { FileDropzone } from './file_dropzone.js';
-import { FlavorProvider, FlavorUrlKeeper } from '../config/flavor_provider.js';
-import { getRequestedFlavor } from '../config/flavor_resolution.js';
 import { GitHubTheme } from '../styles/github_theme.js';
 import { HttpClientProvider } from '../host/http/http_client_provider.js';
 import { LoggerToast } from '../diagnostics/logger_toast.js';
@@ -45,7 +43,6 @@ import '@akohn/dashql-react/fonts/fonts.css';
 import '@akohn/dashql-react/styles/colors.css';
 import '@akohn/dashql-react/styles/tokens.css';
 import '../styles/globals.css';
-import '@akohn/dashql-react/styles/flavors/dbcom.css';
 
 const LOG_CTX = 'app';
 
@@ -153,23 +150,20 @@ const root = createRoot(element!, {
 });
 root.render(
     <React.StrictMode>
-        <FlavorProvider requested={getRequestedFlavor()}>
-            <Router>
-                <RouterReset />
-                <FlavorUrlKeeper />
-                <AppProviders>
-                    <FileDropzone>
-                        <NavBarContainer>
-                            <Routes>
-                                <Route index Component={WorkbookPage} />
-                                <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
-                                {WORKBOOK_AREAS.map(area => <Route key={area} path={`/workbooks/:workbookId/${area}`} Component={WorkbookPage} />)}
-                                <Route path="*" element={<NavigateWithState to="/" />} />
-                            </Routes>
-                        </NavBarContainer>
-                    </FileDropzone>
-                </AppProviders>
-            </Router>
-        </FlavorProvider>
+        <Router>
+            <RouterReset />
+            <AppProviders>
+                <FileDropzone>
+                    <NavBarContainer>
+                        <Routes>
+                            <Route index Component={WorkbookPage} />
+                            <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
+                            {WORKBOOK_AREAS.map(area => <Route key={area} path={`/workbooks/:workbookId/${area}`} Component={WorkbookPage} />)}
+                            <Route path="*" element={<NavigateWithState to="/" />} />
+                        </Routes>
+                    </NavBarContainer>
+                </FileDropzone>
+            </AppProviders>
+        </Router>
     </React.StrictMode>
 );

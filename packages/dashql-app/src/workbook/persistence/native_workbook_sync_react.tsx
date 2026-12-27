@@ -2,13 +2,12 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 
 import { useRuntime, useStorage, useWorkbooks } from '@akohn/dashql-react/hooks';
-import { useAppFlavor } from '../../config/flavor_provider.js';
 
 /// Ask the user whether to reload a workbook that changed on disk
-function confirmExternalReload(appName: string, hasPendingWrites: boolean): boolean {
+function confirmExternalReload(hasPendingWrites: boolean): boolean {
     const message = hasPendingWrites
-        ? `This workbook changed on disk while ${appName} still has local changes waiting to be saved. Reload from disk and discard those pending local changes?`
-        : `This workbook changed outside ${appName}. Reload it from disk?`;
+        ? 'This workbook changed on disk while DashQL still has local changes waiting to be saved. Reload from disk and discard those pending local changes?'
+        : 'This workbook changed outside DashQL. Reload it from disk?';
     return window.confirm(message);
 }
 
@@ -17,7 +16,6 @@ function confirmExternalReload(appName: string, hasPendingWrites: boolean): bool
 /// holds a write because a script changed outside the app, and once for every workbook that enters the list. When the
 /// scripts on disk differ from the app, the `storage` view asks the question: the component shows it and answers it.
 export const NativeWorkbookSync: React.FC = () => {
-    const appName = useAppFlavor().displayName;
     const runtime = useRuntime();
     const workbooks = useWorkbooks();
     const storage = useStorage();
@@ -38,7 +36,7 @@ export const NativeWorkbookSync: React.FC = () => {
     const checkAll = React.useEffectEvent(() => check([...workbooks.keys()]));
 
     const ask = React.useEffectEvent((change: core.ExternalChangeView) => {
-        runtime.answerExternalChange(change.workbookId, change.prompt, confirmExternalReload(appName, change.pendingWrites));
+        runtime.answerExternalChange(change.workbookId, change.prompt, confirmExternalReload(change.pendingWrites));
     });
 
     // Effect events must not be dependencies, they change with every render

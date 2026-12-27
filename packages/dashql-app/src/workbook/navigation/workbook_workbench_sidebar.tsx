@@ -73,7 +73,6 @@ import {
 } from '@akohn/dashql/platform/storage/workbook_tree';
 import { NameInput } from '@akohn/dashql-react/components/name_input';
 import { type RowContextMenu, useRowContextMenu } from '@akohn/dashql-react/dom/row_context_menu';
-import { useAppFlavor } from '../../config/flavor_provider.js';
 import { useOpenWorkbookFile } from '../../app/file_drop_handler.js';
 import { DASHQL_ARCHIVE_FILENAME_EXT } from '../../globals.js';
 import { useDrives } from '../../drive/drive_provider.js';
@@ -171,7 +170,6 @@ interface WorkbookRowMenuProps {
 
 const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDuplicate, onDelete, contextMenu }) => {
     const [exportOpen, setExportOpen] = React.useState(false);
-    const archiveExport = useAppFlavor().features.workbookArchiveExport;
     const [storageOpen, setStorageOpen] = React.useState(false);
 
     return (
@@ -211,24 +209,21 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
                         <ActionList.Leading><CopyIcon size={16} /></ActionList.Leading>
                         <ActionList.ItemText>Duplicate</ActionList.ItemText>
                     </ActionList.ListItem>
-                    {/* The list takes elements only, the fragment wraps the optional item */}
-                    <>{archiveExport && (
-                        <ActionList.ListItem data-testid="workbook-menu-item" data-action="export" onClick={(event) => {
-                            event.stopPropagation();
-                            setExportOpen(value => !value);
-                        }}>
-                            <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
-                            <ActionList.ItemText>
-                                Save .dashql file
-                                <WorkbookFileSaveOverlay
-                                    isOpen={exportOpen}
-                                    setIsOpen={setExportOpen}
-                                    workbookScripts={item.scripts}
-                                    fileName={item.scripts.name ?? item.scripts.workbookMetadata.originalFileName ?? 'workbook'}
-                                />
-                            </ActionList.ItemText>
-                        </ActionList.ListItem>
-                    )}</>
+                    <ActionList.ListItem data-testid="workbook-menu-item" data-action="export" onClick={(event) => {
+                        event.stopPropagation();
+                        setExportOpen(value => !value);
+                    }}>
+                        <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
+                        <ActionList.ItemText>
+                            Save .dashql file
+                            <WorkbookFileSaveOverlay
+                                isOpen={exportOpen}
+                                setIsOpen={setExportOpen}
+                                workbookScripts={item.scripts}
+                                fileName={item.scripts.name ?? item.scripts.workbookMetadata.originalFileName ?? 'workbook'}
+                            />
+                        </ActionList.ItemText>
+                    </ActionList.ListItem>
                     <ActionList.ListItem data-testid="workbook-menu-item" data-action="delete" className={actionMenuStyles.delete_action} onClick={() => { close(); onDelete(); }}>
                         <ActionList.Leading>{item.isNative ? <UnlinkIcon size={16} /> : <TrashIcon size={16} />}</ActionList.Leading>
                         <ActionList.ItemText>{item.isNative ? 'Unlink' : 'Delete'}</ActionList.ItemText>

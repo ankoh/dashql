@@ -6,7 +6,6 @@ import { useRuntime } from '@akohn/dashql-react/hooks';
 
 import { Store } from '../utils/store.js';
 import { useLogger } from '../host/logger_provider.js';
-import { useAppFlavor } from '../config/flavor_provider.js';
 import { useWorkbookResults } from '../storage/workbook_results_provider.js';
 import { AGENT_HARNESSES, agentSessionOf, isAgentWorking, type AgentSession, type AgentSessionArgs } from './agent_session.js';
 import { createAgentSessionState, parseAgentSessionFile, reduceAgentSessionEvent, type AgentSessionEvent, type AgentSessionState } from './agent_session_state.js';
@@ -367,13 +366,12 @@ function useConversations(): Conversations {
 /// Marks the title of the window while an agent works
 const AgentDocumentTitle: React.FC = () => {
     const conversations = useConversations();
-    const title = useAppFlavor().displayName;
-    const marked = [...conversations.values()].some(isAgentWorking) ? `● ${title}` : title;
+    const working = [...conversations.values()].some(isAgentWorking);
     React.useEffect(() => {
-        if (marked === title) return;
-        document.title = marked;
-        return () => { document.title = title; };
-    }, [title, marked]);
+        if (!working) return;
+        document.title = '● DashQL';
+        return () => { document.title = 'DashQL'; };
+    }, [working]);
     return null;
 };
 

@@ -1,16 +1,7 @@
 import * as React from 'react';
 
-import { DASHQL_BRAND, OUTLINE_POINTS, DBCOM_BRAND, type WobbleBrand, VIEWBOX_SIZE, morphPoints, outlinePath, springAtRest, stepSpring, type Spring } from '@akohn/dashql-react/brand/wobble_morph';
-import { useAppFlavor } from '../config/flavor_provider.js';
+import { DASHQL_BRAND, OUTLINE_POINTS, type WobbleBrand, VIEWBOX_SIZE, morphPoints, outlinePath, springAtRest, stepSpring, type Spring } from '@akohn/dashql-react/brand/wobble_morph';
 import * as styles from './wobble.module.css';
-
-/// The brand marks by the id of their app flavor
-const BRANDS_BY_FLAVOR: ReadonlyMap<string, WobbleBrand> = new Map([DASHQL_BRAND, DBCOM_BRAND].map(brand => [brand.id, brand]));
-
-/// The brand mark of the app flavor, the DashQL brand mark for a flavor without one
-export function useFlavorWobbleBrand(): WobbleBrand {
-    return BRANDS_BY_FLAVOR.get(useAppFlavor().id) ?? DASHQL_BRAND;
-}
 
 /// The knobs of the animation of Wobble
 export interface WobbleTuning {
@@ -95,7 +86,7 @@ const CUTOUT_REVEAL_FROM = 0.8;
 const EYES_CLOSE_MS = 180;
 
 interface WobbleProps extends Omit<React.SVGProps<SVGSVGElement>, 'ref' | 'mode'> {
-    /// The brand mark Wobble morphs into, the brand mark of the app flavor by default
+    /// The brand mark Wobble morphs into, the DashQL brand mark by default
     brand?: WobbleBrand;
     tuning?: Partial<WobbleTuning>;
     mode?: WobbleMode;
@@ -151,8 +142,7 @@ enum Phase {
 /// It keeps moving with prefers-reduced-motion. It renders again only when a prop changes, the props of a parent that
 /// renders often are stable.
 export const Wobble = React.memo(function Wobble(props: WobbleProps): React.ReactElement {
-    const flavorBrand = useFlavorWobbleBrand();
-    const { brand = flavorBrand, tuning, mode = WobbleMode.Cycle, paused = false, label, onMorph, gaze, lastInput, className, ...svgProps } = props;
+    const { brand = DASHQL_BRAND, tuning, mode = WobbleMode.Cycle, paused = false, label, onMorph, gaze, lastInput, className, ...svgProps } = props;
     const tuningRef = React.useRef<WobbleTuning>(DEFAULT_WOBBLE_TUNING);
     tuningRef.current = { ...DEFAULT_WOBBLE_TUNING, ...tuning };
     const modeRef = React.useRef(mode);

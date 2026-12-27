@@ -20,8 +20,8 @@ import './vegalite_tooltip.css';
 export type { ChartColors };
 
 /// The categorical colors of series in the order they are assigned, as chart color tokens of the app.
-/// The tokens default to the base colors in @akohn/dashql-react/styles/tokens.css, flavors override them.
-/// Adjacent colors stay apart, also for color-blind readers, `chart_palette.test.ts` checks the theme and the flavors.
+/// The tokens default to the base colors in @akohn/dashql-react/styles/tokens.css, hosts can override them.
+/// Adjacent colors stay apart, also for color-blind readers, `chart_palette.test.ts` checks the theme.
 export const CATEGORICAL_COLOR_TOKENS = [
     '--chart_color_1',
     '--chart_color_2',
@@ -92,7 +92,7 @@ export function resolveChartColors(scheme?: ColorScheme): ChartColors {
     };
 }
 
-/// The font of the app, a theme token that the app flavor may override
+/// The font of the app, a theme token that the host may override
 function resolveFont(): string {
     const family = getComputedStyle(document.documentElement).getPropertyValue('--font_family').trim();
     return family === '' ? CHART_FALLBACK_FONT : `${family}, ${CHART_FALLBACK_FONT}`;

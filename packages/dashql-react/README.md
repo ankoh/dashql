@@ -28,8 +28,9 @@ import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 ```
 
 - **`style.css`**: the stylesheets of all components, imported once. Their classes are `dashql_<class>_<hash>`.
-- **`styles/tokens.css`, `styles/colors.css`, `styles/flavors/*.css`**: the design tokens that the components read as
-  CSS variables, and the flavors that override them.
+- **`styles/tokens.css`, `styles/colors.css`**: the design tokens that the components read as CSS variables. A host with
+  a theme of its own overrides them in a stylesheet of its own, and names its logo in the `BrandContext` of
+  `brand/brand`.
 - **`fonts/fonts.css`**: Instrument Sans and JetBrains Mono with their font files (SIL Open Font License).
 - **`symbols.svg`**: the icons and logos, one `<symbol>` each. `SymbolIcon` refers to them by the URL of the atlas
   next to the modules (`new URL('./symbols.svg', import.meta.url)`), which the bundler of the host emits as an asset.

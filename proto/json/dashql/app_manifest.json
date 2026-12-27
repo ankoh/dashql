@@ -121,10 +121,6 @@
         },
         "minLogLevel": {
           "type": "number"
-        },
-        "flavor": {
-          "type": "string",
-          "description": "The id of the app flavor, the flavor query parameter of the url wins"
         }
       },
       "additionalProperties": false

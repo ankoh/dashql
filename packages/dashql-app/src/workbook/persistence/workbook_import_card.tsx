@@ -9,7 +9,6 @@ import { AlertIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { formatBytes } from '@akohn/dashql-react/format/format';
 import { CompactNavBar } from '../../app/navbar.js';
 import { SetupSteps } from '../../app/setup_steps.js';
-import { useAppFlavor } from '../../config/flavor_provider.js';
 import type { HttpWorkbookLoadProgress, HttpWorkbookLoadResult } from './http_workbook_bundle.js';
 import { importedWorkbook, importedWorkbookName } from './workbook_import_provider.js';
 import * as styles from './workbook_import_card.module.css';
@@ -250,14 +249,13 @@ function FileImportedCard({ state, dependencies }: { state: FileImportedState; d
 }
 
 function FileErrorCard({ state, dependencies }: { state: FileErrorState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
-    const flavor = useAppFlavor();
     const summary = state.failedStage === 'reading'
-        ? `${flavor.displayName} could not read this file.`
+        ? 'DashQL could not read this file.'
         : state.failedStage === 'validating'
-            ? `This file is not a valid ${flavor.displayName} workbook archive.`
+            ? 'This file is not a valid DashQL workbook archive.'
             : state.failedStage === 'resolving'
-                ? `${flavor.displayName} could not resolve the connections of this workbook.`
-                : `${flavor.displayName} could not import this workbook.`;
+                ? 'DashQL could not resolve the connections of this workbook.'
+                : 'DashQL could not import this workbook.';
     return (
         <CardShell
             title="Workbook Import Failed"

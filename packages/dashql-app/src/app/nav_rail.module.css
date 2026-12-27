@@ -60,18 +60,6 @@
     font-weight: 300;
 }
 
-/* A light line between groups of buttons, as wide as a button */
-.separator {
-    align-self: stretch;
-    height: 1px;
-    margin: 6px 8px;
-    background-color: var(--color_bg_selected);
-}
-
-.rail_wide .separator {
-    margin: 6px 4px;
-}
-
 .icon_flipped {
     transform: scaleX(-1);
 }
@@ -86,20 +74,8 @@
     border-color: var(--color_bg_hover);
 }
 
-/* A page that is not there yet, dimmed and without the tint of the hover */
-.button.button_upcoming {
-    opacity: 0.4;
-    cursor: default;
-}
-
-.button.button_upcoming:hover {
-    background-color: transparent;
-    border-color: transparent;
-}
-
-
 /* A compact window has no room for a column of its own: the pages sit in the middle of the dark stripe at the top, as a
-   row. The toggle of the wide rail and the pages that are not there yet stay out. */
+   row. The toggle of the wide rail stays out. */
 @media only screen and (max-width: 839px) {
     .rail,
     .rail_wide {
@@ -118,8 +94,6 @@
         column-gap: 4px;
     }
     .group + .group,
-    .separator,
-    .button.button_upcoming,
     .button_label {
         display: none;
     }

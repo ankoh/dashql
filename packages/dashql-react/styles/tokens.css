@@ -2,10 +2,10 @@
    Every color of the app comes from the closed set of semantic tokens below. They pick from the palette in
    colors.css with light-dark(<light>, <dark>), resolved against the color-scheme of the element that uses them.
    The app sets the color-scheme on the root, the always dark chrome forces a dark one. Without a color-scheme
-   the tokens resolve light, like on the website. Flavors of the app override the tokens, never the palette. */
+   the tokens resolve light, like on the website. Hosts with a theme of their own override the tokens, never the palette. */
 
 :root {
-    /* The greys of the app carry a slight tint of this hue. Flavors can shift the hue or drop the tint with 0. */
+    /* The greys of the app carry a slight tint of this hue. A host can shift the hue or drop the tint with 0. */
     --neutral_hue: 210;
     --neutral_tint: 1;
 
@@ -153,7 +153,7 @@
     --stage_background: var(--stage_vignette), var(--stage_dot_grid), var(--stage_light), var(--stage_color);
 
     /* The agent: the three stops of the gradient of its frame, the accent of its icons and the accent of its text.
-       Flavors derive them from their accent. */
+       A host derives them from its accent. */
     --agent_gradient_1: var(--base_color_blue_3);
     --agent_gradient_2: #3cc4d9;
     --agent_gradient_3: var(--base_color_blue_4);
@@ -166,8 +166,8 @@
        single series. Every color has a hue of its own; the teal of the 7th is in no ramp of the palette, nor is the
        light blue of the 1st, a step between blue_4 and blue_5. Adjacent colors stay apart in light and in dark, also
        for color-blind readers: an OKLab ΔE×100 of at least 8 under a simulated protanopia, deuteranopia and
-       tritanopia, and of at least 15 for normal vision. Flavors override them, src/vegalite/chart_palette.test.ts
-       checks every flavor. */
+       tritanopia, and of at least 15 for normal vision. src/vegalite/chart_palette.test.ts checks
+       them. */
     --chart_color_1: light-dark(#1f7aea, var(--base_color_blue_4));
     --chart_color_2: light-dark(var(--base_color_orange_4), var(--base_color_orange_3));
     --chart_color_3: light-dark(var(--base_color_purple_5), var(--base_color_purple_4));

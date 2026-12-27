@@ -1,7 +1,7 @@
 // Every symbol that the app and @akohn/dashql-react name is in the SVG symbol atlas, see docs/design/ui_icons.md. A
 // reference to a missing symbol draws nothing and fails nowhere else.
 // Reads the names in the fragments of the atlas URL (`${icons}#table_24`), the arguments of SymbolIcon, and every string
-// that ends like the name of an icon, e.g. the icons of createIcon and of the flavors. Doesn't see names that are
+// that ends like the name of an icon, e.g. the icons of createIcon. Doesn't see names that are
 // assembled or that are plain words outside of those two places.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';

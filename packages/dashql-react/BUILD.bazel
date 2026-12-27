@@ -83,7 +83,6 @@ _ASSET_FILES = glob([
     "fonts/*.ttf",
     "fonts/*.txt",
     "styles/*.css",
-    "styles/flavors/*.css",
 ])
 
 _PACKAGE_FILES = ["package.json"] + _SOURCES + _ASSET_FILES

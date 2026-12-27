@@ -19,8 +19,6 @@ import { workbookPath } from '../../app/router.js';
 import { WorkbookViewsPage } from './workbook_views_page.js';
 import { WorkbookViewMode, WorkbookViewModeProvider, useWorkbookViewMode, type WorkbookViewModeContextValue } from '../workbook_view_mode.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../../config/app_config.js';
-import { FlavorProvider } from '../../config/flavor_provider.js';
-import { DBCOM_FLAVOR } from '../../config/flavors.js';
 import { EmbeddedDatabaseProvider } from '../../host/embedded_database_provider.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
@@ -323,7 +321,7 @@ describe('WorkbookViewsPage', () => {
         const header = container.querySelector('header')!;
         expect(container.querySelectorAll('header')).toHaveLength(1);
         expect(header.querySelector('[data-testid="workbook-view-switch"]')).not.toBeNull();
-        // The DashQL flavor shows Save .dashql file next to the menu of the workbook actions
+        // Save .dashql file sits next to the menu of the workbook actions
         const menuButton = header.querySelector<HTMLButtonElement>('[data-testid="workbook-actions"]')!;
         const exportButton = header.querySelector<HTMLButtonElement>('[data-testid="export-workbook"]')!;
         expect(menuButton).not.toBeNull();
@@ -461,19 +459,6 @@ describe('WorkbookViewsPage', () => {
         await settle();
         expect(mode()).toBe(view);
         expect(container.querySelector('[data-testid="workbook-view-switch"]')).not.toBeNull();
-    });
-
-    it('hides the archive export when the flavor does not support it', async () => {
-        await show(
-            <FlavorProvider requested={DBCOM_FLAVOR}>
-                <Page workbookScripts={scripts()} connection={connection('main')} />
-            </FlavorProvider>,
-        );
-
-        const header = container.querySelector('header')!;
-        expect(header.querySelector('[data-testid="export-workbook"]')).toBeNull();
-        // Without the export or attachments, the menu has nothing to hold
-        expect(header.querySelector('[data-testid="workbook-actions"]')).toBeNull();
     });
 
     it('switches between Workbook and Dashboard from the content view bar', async () => {

@@ -8,29 +8,23 @@ scheme without reloading, and no component knows which one is shown.
 
 ```text
 packages/dashql-react/styles/colors.css     palette: neutral_0..9 and neutral_dark_0..3, blue/green/yellow/orange/red/purple/pink/coral _0.._9
-        │ only the theme and the flavors pick from it
+        │ only the theme picks from it
         ▼
 packages/dashql-react/styles/tokens.css     theme: --color_*, --chrome_*, --shadow_*, --stage_*, --chart_color_*, --code_*,
         │                                       --agent_*, each light-dark(<light>, <dark>)
-        │ flavors override theme tokens, never the palette
-        ▼
-packages/dashql-react/styles/flavors/<id>.css
-                                         :root[data-flavor="<id>"] { --color_...: light-dark(...) }
-        │
         ▼
 *.module.css, editor themes, charts      use theme tokens only
 ```
 
-Every color value of the app lives in `packages/dashql-react/styles`: the palette, the theme and the flavors. The app only
-uses tokens. A flavor's identity (name, logos, features) stays in the app (`src/config/flavors.ts`), which sets
-`data-flavor` on the root and imports the stylesheets of the flavors.
+Every color value of the app lives in `packages/dashql-react/styles`: the palette and the theme. The app only uses
+tokens.
 
-A flavor overrides theme tokens on `:root[data-flavor="<id>"]`, which wins over `:root` whatever the order of the
-stylesheets. It writes its values with `light-dark()` too, so one file covers both schemes. Tokens derive from other
-tokens and the greys of the palette from `--neutral_hue`, so a few overrides reach far: a flavor that sets the hue tints
-every grey, and one that sets `--color_bg` moves the stage with it.
+A host of `@akohn/dashql-react` with a theme of its own, like DBDC Studio, overrides theme tokens in a stylesheet of its
+own, never the palette. It writes its values with `light-dark()` too. Tokens derive from other tokens and the greys of the
+palette from `--neutral_hue`, so a few overrides reach far: the hue tints every grey, `--color_bg` moves the stage with it.
+Its logo and the id of its theme go into the `BrandContext` of `@akohn/dashql-react/brand/brand`.
 
-The palette and the theme are shared with the website (dashql.org). It loads no flavor and sets no color scheme on its
+The palette and the theme are shared with the website (dashql.org). It sets no color scheme on its
 root, so the tokens resolve to the default light theme there.
 
 ## Tokens
@@ -93,13 +87,11 @@ them. Stacks, bars and lines only put a series next to the one after it, so the 
 measured as the distance in OKLab ×100 (ΔE): at least 8 under the simulations of protanopia, deuteranopia and tritanopia
 of Machado, Oliveira and Fernandes (2009) at severity 1.0, at least 15 for normal vision, and every color at least 15
 from the card it is drawn on. The light colors are measured on the light card, the dark ones on the dark card.
-`src/vegalite/chart_palette.test.ts` of `@akohn/dashql-react` checks the theme and every flavor in both schemes (a new
-flavor adds itself to the test), and that `LIGHT_CHART_COLORS` of `chart_config.ts` in `@akohn/dashql`, the colors of
-charts outside of the app styles and of chart images, are the light colors of the theme. A flavor that overrides a color
-keeps the order valid: the Database.com flavor leads with its Verdigris, so its 7th color is the blue instead of a
-second teal.
+`src/vegalite/chart_palette.test.ts` of `@akohn/dashql-react` checks the theme in both schemes, and that
+`LIGHT_CHART_COLORS` of `chart_config.ts` in `@akohn/dashql`, the colors of charts outside of the app styles and of chart
+images, are the light colors of the theme.
 
-The same test checks the other jobs in both color schemes of every flavor, on the parts of the schemes that the jobs
+The same test checks the other jobs in both color schemes, on the parts of the schemes that the jobs
 read: a sequential scheme steps in lightness by at least 0.03 in OKLab towards more and keeps one hue (a spread of at
 most 25°), its ordered steps stand 15 from the card; a diverging scheme has a gray middle (a chroma of at most 0.03),
 arms that get darker towards their ends, ends that stand 15 from the card and 15 apart under every simulation; the
@@ -161,8 +153,8 @@ Cards, tables, editors, dialogs and menus are opaque and sit slightly lighter th
 - The editors use one CodeMirror theme whose colors are `var(--code_*)` and theme tokens
   (`src/workbook/editor/themes/xcode.ts`). They switch with the scheme without being reconfigured.
 - Vega draws on a canvas, which cannot resolve tokens. `resolveChartColors()` resolves them with a probe element, and
-  the charts embed again when `useColorScheme()` or the brand of the flavor changes (`BrandContext` of
-  `@akohn/dashql-react/brand/brand`, which the `FlavorProvider` of the app fills). Chart images resolve the light scheme on a white
+  the charts embed again when `useColorScheme()` or the brand of the host changes (`BrandContext` of
+  `@akohn/dashql-react/brand/brand`, DashQL unless the host fills it). Chart images resolve the light scheme on a white
   background in both schemes.
 - Colors that encode data, like the badges of the query profile, stay data colors.
 - The icons of connectors are their colored logos in the light scheme and their monochrome logos in the dark one,

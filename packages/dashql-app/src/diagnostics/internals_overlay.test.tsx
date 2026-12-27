@@ -5,7 +5,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { InternalsViewer, InternalsViewerOverlay } from './internals_overlay.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
-import { FlavorProvider } from '../config/flavor_provider.js';
 import { QueryType } from '@akohn/dashql/platform/query/query_execution_state';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { LoggerProvider } from '../host/logger_provider.js';
@@ -77,20 +76,18 @@ describe('InternalsViewer', () => {
     function tree(content: React.ReactElement | null) {
         return (
             <LoggerProvider>
-                <FlavorProvider requested={null}>
-                    <AppConfigProvider>
-                        <MemoryRouter>
-                            <StorageProvider backend={new WorkbookTestBackend()}>
-                                <TestRuntime>
-                                    <>
-                                        <Capture />
-                                        {content}
-                                    </>
-                                </TestRuntime>
-                            </StorageProvider>
-                        </MemoryRouter>
-                    </AppConfigProvider>
-                </FlavorProvider>
+                <AppConfigProvider>
+                    <MemoryRouter>
+                        <StorageProvider backend={new WorkbookTestBackend()}>
+                            <TestRuntime>
+                                <>
+                                    <Capture />
+                                    {content}
+                                </>
+                            </TestRuntime>
+                        </StorageProvider>
+                    </MemoryRouter>
+                </AppConfigProvider>
             </LoggerProvider>
         );
     }

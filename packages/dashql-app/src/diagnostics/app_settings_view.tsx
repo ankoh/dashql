@@ -11,8 +11,6 @@ import { useAppSetupConfirmation } from '../app/loading/app_setup_confirmation.j
 import { useLogger } from '../host/logger_provider.js';
 import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
 import { useStorageReader } from '../storage/storage_provider.js';
-import { AppFlavor, FLAVORS } from '../config/flavors.js';
-import { useAppFlavor, useRequestedAppFlavor } from '../config/flavor_provider.js';
 import { useAppRestart } from '../host/app_hand_over.js';
 import { reloadPage } from '../host/reload_page.js';
 import { useColorSchemeSetting } from '../config/color_scheme.js';
@@ -123,15 +121,6 @@ export function AppSettings(props: { onClose: () => void; }) {
             settings: { ...config.settings, device: next ?? undefined },
         });
     };
-    const flavor = useAppFlavor();
-    const flavorRequested = useRequestedAppFlavor() != null;
-    const flavors = [...FLAVORS.values()];
-    const setFlavor = (next: AppFlavor) => {
-        reconfigure(config => config == null ? null : {
-            ...config,
-            settings: { ...config.settings, flavor: next.id },
-        });
-    };
     const setMinLogLevel = React.useCallback((level: LogLevel) => {
         reconfigure((value: AppConfig | null) => (value == null ? null : {
             ...value,
@@ -215,29 +204,6 @@ export function AppSettings(props: { onClose: () => void; }) {
             </div>
             <div className={styles.internals_container}>
                 <SettingsSection title="General" hideTitle>
-                    <div
-                        id="app-setting-flavor"
-                        className={styles.setting_name}
-                        title={flavorRequested ? 'The flavor is set by the url' : undefined}
-                    >
-                        Flavor
-                    </div>
-                    <div className={styles.setting_switch}>
-                        <SegmentedControl
-                            aria-labelledby="app-setting-flavor"
-                            onChange={index => setFlavor(flavors[index])}
-                        >
-                            {flavors.map(f => (
-                                <SegmentedControl.Button
-                                    key={f.id}
-                                    selected={flavor.id === f.id}
-                                    disabled={config == null || flavorRequested}
-                                >
-                                    {f.displayName}
-                                </SegmentedControl.Button>
-                            ))}
-                        </SegmentedControl>
-                    </div>
                     <div id="app-setting-color-scheme" className={styles.setting_name}>
                         Color Scheme
                     </div>

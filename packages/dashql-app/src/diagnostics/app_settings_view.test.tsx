@@ -5,15 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from './app_settings_view.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../config/app_config.js';
-import { FlavorProvider, useAppFlavor } from '../config/flavor_provider.js';
-import { DASHQL_FLAVOR, FLAVORS, type AppFlavor } from '../config/flavors.js';
 import { LoggerProvider, useLogger } from '../host/logger_provider.js';
 import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { APP_RESTART_CTX } from '../host/app_hand_over.js';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
-import { applyFlavorToDocument } from '../config/flavor_resolution.js';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { AppSetupConfirmationProvider } from '../app/loading/app_setup_confirmation.js';
 import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
@@ -24,34 +21,30 @@ describe('AppSettings', () => {
     let restart: ReturnType<typeof vi.fn<() => Promise<void>>>;
     let onClose: ReturnType<typeof vi.fn<() => void>>;
     let config: AppConfig | null;
-    let flavor: AppFlavor;
     let logger: Logger;
     let confirmFinishedSetup: ReturnType<typeof vi.fn<(confirmed: boolean) => void>>;
 
     function Capture() {
         config = useAppConfig();
-        flavor = useAppFlavor();
         logger = useLogger();
         return null;
     }
 
-    async function render(requested: AppFlavor | null = null) {
+    async function render() {
         await root.render(
             <FakeRuntime><LoggerProvider>
-                <FlavorProvider requested={requested}>
-                    <AppConfigProvider>
-                        <MemoryRouter initialEntries={['/']}>
-                            <StorageProvider backend={backend}>
-                                <APP_RESTART_CTX.Provider value={restart}>
-                                    <AppSetupConfirmationProvider value={confirmFinishedSetup}>
-                                        <Capture />
-                                        <AppSettings onClose={onClose} />
-                                    </AppSetupConfirmationProvider>
-                                </APP_RESTART_CTX.Provider>
-                            </StorageProvider>
-                        </MemoryRouter>
-                    </AppConfigProvider>
-                </FlavorProvider>
+                <AppConfigProvider>
+                    <MemoryRouter initialEntries={['/']}>
+                        <StorageProvider backend={backend}>
+                            <APP_RESTART_CTX.Provider value={restart}>
+                                <AppSetupConfirmationProvider value={confirmFinishedSetup}>
+                                    <Capture />
+                                    <AppSettings onClose={onClose} />
+                                </AppSetupConfirmationProvider>
+                            </APP_RESTART_CTX.Provider>
+                        </StorageProvider>
+                    </MemoryRouter>
+                </AppConfigProvider>
             </LoggerProvider></FakeRuntime>,
         );
         // The config is downloaded from config.json
@@ -81,8 +74,6 @@ describe('AppSettings', () => {
     afterEach(() => {
         logger?.buffer.setMinLogLevel(LogLevel.Info);
         root.unmount();
-        // The flavors brand the document, the other tests expect the default flavor
-        applyFlavorToDocument(DASHQL_FLAVOR);
         vi.restoreAllMocks();
     });
 
@@ -139,26 +130,6 @@ describe('AppSettings', () => {
         expect(logger.buffer.getMinLogLevel()).toBe(LogLevel.Trace);
         act(() => segment('app-setting-min-log-level', 'Error').click());
         expect(logger.buffer.getMinLogLevel()).toBe(LogLevel.Error);
-    });
-
-    it('switches the flavor', async () => {
-        await render();
-        const flavors = [...FLAVORS.values()];
-        expect(segments('app-setting-flavor').map(b => b.textContent)).toEqual(flavors.map(f => f.displayName));
-        expect(selectedSegment('app-setting-flavor')).toBe(DASHQL_FLAVOR.displayName);
-
-        const other = flavors.findIndex(f => f.id !== DASHQL_FLAVOR.id);
-        act(() => segments('app-setting-flavor')[other].click());
-        expect(config!.settings?.flavor).toBe(flavors[other].id);
-    });
-
-    it('disables the flavor when the url requests one', async () => {
-        const requested = [...FLAVORS.values()].find(f => f.id !== DASHQL_FLAVOR.id)!;
-        await render(requested);
-        expect(flavor.id).toBe(requested.id);
-        expect(segments('app-setting-flavor').every(b => b.disabled)).toBe(true);
-        expect(root.container.querySelector('#app-setting-flavor')!.getAttribute('title')).toBe('The flavor is set by the url');
-        expect(selectedSegment('app-setting-flavor')).toBe(requested.displayName);
     });
 
     it('restarts the app to switch the wasm backend once confirmed', async () => {

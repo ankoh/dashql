@@ -23,8 +23,6 @@ export interface AppSettings {
     /// existing browser session. Adds `prompt=login` to the authorization request.
     forceReLogin?: boolean;
     minLogLevel?: number;
-    /// The id of the app flavor, the flavor query parameter of the url wins
-    flavor?: string;
     /// The color scheme of the app, the one of the OS if unset
     colorScheme?: 'light' | 'dark';
 }

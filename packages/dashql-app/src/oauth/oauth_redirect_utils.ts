@@ -1,5 +1,4 @@
 import type { OAuthState } from '@akohn/dashql/platform/oauth_types';
-import { AppFlavor, findFlavor } from '../config/flavors.js';
 import { BASE64URL_CODEC } from '@akohn/dashql/platform/utils/base64';
 
 const PUBLIC_OAUTH_ORIGINS = new Set(['https://dashql.app', 'https://stable.dashql.app', 'https://dev.dashql.app', 'https://hyperdb.sh']);
@@ -51,18 +50,4 @@ export function validateOAuthRedirectState(state: OAuthState, now = Date.now()):
 export function decodeOAuthState(encoded: string): OAuthState {
     const buffer = BASE64URL_CODEC.decode(encoded);
     return JSON.parse(new TextDecoder().decode(buffer)) as OAuthState;
-}
-
-/// Get the flavor carried in the encoded OAuth state, null if it carries none or an unknown one.
-/// The state is not integrity-protected, the flavor only brands the redirect page.
-export function getOAuthStateFlavor(encoded: string | null): AppFlavor | null {
-    if (!encoded) {
-        return null;
-    }
-    try {
-        const flavor = decodeOAuthState(encoded)?.flavor;
-        return typeof flavor === 'string' ? findFlavor(flavor) ?? null : null;
-    } catch {
-        return null;
-    }
 }

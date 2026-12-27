@@ -34,7 +34,7 @@ card of the full table, the detail of a cell (the views of CodeMirror) and the p
 for the profile while it shows).
 
 A view that appears with many heavy parts at once, e.g. the charts and tables of the cards of the dashboard, renders
-each of them in `Deferred` (`components/deferred`) with a `Skeleton` (`components/skeleton`, the faint logo of the flavor)
+each of them in `Deferred` (`components/deferred`) with a `Skeleton` (`components/skeleton`, the faint logo of the brand)
 as its fallback: the parts render one per idle period of the browser (`CalmFrameSchedule` of `dom/calm_frames`), and a
 switch of the view holds them until its transitions end (`hold` of `useRenderSchedule()` with `transitionsEnd`, see
 `workbook_views_page.tsx`), not for a fixed time. A drag of the sidebar and a change of the width of the window

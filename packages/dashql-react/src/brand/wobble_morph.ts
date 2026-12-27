@@ -376,45 +376,6 @@ export const DASHQL_BRAND: WobbleBrand = {
     cutouts: [],
 };
 
-/// The Hyper logo, the brand mark of Database.com in the one color of the face, `static/favicons/hyper/favicon.svg`.
-/// The shapes run from top to bottom: the top of the cylinder and the three rings below it.
-const HYPER_SHAPES = [
-    'M68.788,44.394C105.304,44.394 134.879,34.691 134.879,22.7C134.879,10.723 105.304,1 68.788,1C32.314,1.014 2.725,10.723 2.725,22.7C2.725,34.691 32.314,44.394 68.788,44.394Z',
-    'M134.77,30.012C133.436,41.618 104.459,50.888 68.788,50.888C33.138,50.888 4.181,41.618 2.848,30.026C1.688,32.122 1,34.321 1,36.595L1,57.066C1,72.919 31.366,85.748 68.788,85.748C106.252,85.748 136.611,72.919 136.611,57.066L136.611,36.595C136.611,34.321 135.93,32.122 134.769,30.012Z',
-    'M68.788,92.798C36.966,92.798 10.311,83.514 3.04,70.994C1.756,73.2 1,75.481 1,77.859L1,98.357C1,114.189 31.366,127.032 68.788,127.032C106.252,127.032 136.611,114.189 136.611,98.357L136.611,77.859C136.611,75.481 135.855,73.2 134.577,70.994C127.286,83.514 100.645,92.798 68.788,92.798Z',
-    'M68.788,134.172C36.966,134.172 10.311,124.888 3.04,112.389C1.756,114.567 1,116.856 1,119.226L1,139.738C1,155.57 31.366,168.399 68.788,168.399C106.252,168.399 136.611,155.57 136.611,139.738L136.611,119.226C136.611,116.856 135.855,114.567 134.577,112.389C127.286,124.888 100.645,134.172 68.788,134.172Z',
-];
-const HYPER_BOUNDS = { minX: 1, maxX: 136.611, minY: 1, maxY: 168.399 };
-/// The logo is higher than the disk of the face, it shrinks to about the height of the disk
-const HYPER_SCALE = 0.84;
-const hyperPoint = (x: number, y: number): [number, number] => [
-    VIEWBOX_SIZE / 2 + (x - (HYPER_BOUNDS.minX + HYPER_BOUNDS.maxX) / 2) * HYPER_SCALE,
-    VIEWBOX_SIZE / 2 + (y - (HYPER_BOUNDS.minY + HYPER_BOUNDS.maxY) / 2) * HYPER_SCALE,
-];
-
-/// The face splits into horizontal bands from top to bottom, one per shape of the logo. The bands end halfway between
-/// the centers of two neighboring shapes, mapped from the height of the logo onto the height of the face.
-function dbcomBrand(): WobbleBrand {
-    const centers = HYPER_SHAPES.map(d => {
-        const ys = parseClosedPath(d).flatMap(c => [c[1], c[7]]);
-        return (Math.min(...ys) + Math.max(...ys)) / 2;
-    });
-    const toFace = (y: number) => -1 + (2 * (y - HYPER_BOUNDS.minY)) / (HYPER_BOUNDS.maxY - HYPER_BOUNDS.minY);
-    const bounds = [-1, ...centers.slice(1).map((c, i) => toFace((centers[i] + c) / 2)), 1];
-    // The bands overlap a little, so the joined bands show no seam
-    const overlap = 0.04;
-    return {
-        id: 'dbcom',
-        pieces: HYPER_SHAPES.map((d, i) => buildPiece(
-            faceBand(bounds[i] - (i > 0 ? overlap : 0), bounds[i + 1] + (i < HYPER_SHAPES.length - 1 ? overlap : 0)),
-            { d, map: hyperPoint },
-            OUTLINE_POINTS,
-        )),
-        cutouts: [],
-    };
-}
-export const DBCOM_BRAND: WobbleBrand = dbcomBrand();
-
 /// An ominous mark without a logo file: a skull on a staff, with a serpent climbing the staff towards the skull.
 /// The eye sockets are arches in the lower edge of the cranium, the nose is a notch in the upper edge of the jaw.
 const OMEN_CRANIUM = 'M60,94C42,70 44,18 100,18C156,18 158,70 140,94L130,94C134,62 104,62 106,94L94,94C96,62 66,62 70,94Z';

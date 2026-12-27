@@ -1,7 +1,6 @@
 import * as React from 'react';
 
-import { Wobble, WobbleMode, DEFAULT_WOBBLE_TUNING, useFlavorWobbleBrand, type WobbleTuning } from '../../agent/wobble.js';
-import { DASHQL_BRAND, DBCOM_BRAND } from '@akohn/dashql-react/brand/wobble_morph';
+import { Wobble, WobbleMode, DEFAULT_WOBBLE_TUNING, type WobbleTuning } from '../../agent/wobble.js';
 import { AgentGreeting } from '../../agent/agent_greeting.js';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
@@ -52,10 +51,6 @@ const KNOB_GROUPS: { title: string; knobs: Knob[] }[] = [
     },
 ];
 
-const BRANDS = [
-    { label: 'DashQL', brand: DASHQL_BRAND },
-    { label: 'Database.com', brand: DBCOM_BRAND },
-];
 /// The demo cycles faster than the app, to watch the morph without waiting
 const DEMO_TUNING: WobbleTuning = { ...DEFAULT_WOBBLE_TUNING, faceHoldMs: 4000, logoHoldMs: 2000 };
 
@@ -75,9 +70,6 @@ const SIZES = [24, 48, 96];
 /// A playground of Wobble, which morphs into the DashQL brand mark, to tune its motion
 function WobblePage(): React.ReactElement {
     const [tuning, setTuning] = React.useState<WobbleTuning>(DEMO_TUNING);
-    // The demo starts with the brand mark of the flavor, `demos.html?flavor=dbcom#/wobble`
-    const flavorBrand = useFlavorWobbleBrand();
-    const [brand, setBrand] = React.useState(() => Math.max(0, BRANDS.findIndex(entry => entry.brand === flavorBrand)));
     const [mode, setMode] = React.useState(0);
     const [followPointer, setFollowPointer] = React.useState(1);
     // Wobble gets excited about every key typed into the try field
@@ -94,7 +86,7 @@ function WobblePage(): React.ReactElement {
         setTimeout(() => setCopied(false), 1200);
     };
 
-    const wobbleProps = { brand: BRANDS[brand].brand, tuning, lastInput: readLastInput, gaze: followPointer === 1 ? FOLLOW_POINTER : undefined, mode: MODES[mode], style: { color: INKS[ink].color } };
+    const wobbleProps = { tuning, lastInput: readLastInput, gaze: followPointer === 1 ? FOLLOW_POINTER : undefined, mode: MODES[mode], style: { color: INKS[ink].color } };
     return (
         <div className={styles.root}>
             <div className={styles.header}>
@@ -122,14 +114,6 @@ function WobblePage(): React.ReactElement {
                     </div>
                 </div>
                 <div className={styles.controls}>
-                    <div className={styles.control_row}>
-                        <span className={styles.control_label}>Brand</span>
-                        <SegmentedControl aria-label="Brand" size={SegmentedControlSize.Small} onChange={setBrand}>
-                            {BRANDS.map((entry, i) => (
-                                <SegmentedControl.Button key={entry.label} selected={brand === i}>{entry.label}</SegmentedControl.Button>
-                            ))}
-                        </SegmentedControl>
-                    </div>
                     <div className={styles.control_row}>
                         <span className={styles.control_label}>Gaze</span>
                         <SegmentedControl aria-label="What the eyes look at" size={SegmentedControlSize.Small} onChange={setFollowPointer}>

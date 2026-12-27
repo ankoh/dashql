@@ -32,10 +32,10 @@ export interface ChartColors {
 }
 
 /// The light colors of the theme, the base colors of @akohn/dashql-react/styles/tokens.css. The app resolves the tokens
-/// of its flavor and falls back to these, images of charts take them in both color schemes.
+/// of its theme and falls back to these, images of charts take them in both color schemes.
 /// Every categorical color has a hue of its own, and the order keeps adjacent colors apart: an OKLab ΔE×100 of at least
 /// 8 under a simulated protanopia, deuteranopia and tritanopia and of at least 15 for normal vision, checked by
-/// `chart_palette.test.ts` of @akohn/dashql-react for the light and the dark colors of the theme and of every flavor.
+/// `chart_palette.test.ts` of @akohn/dashql-react for the light and the dark colors of the theme.
 export const LIGHT_CHART_COLORS: ChartColors = {
     categorical: ['#1f7aea', '#e16f24', '#8250df', '#1a7f37', '#e85aad', '#bf8700', '#04a3aa', '#953800'],
     primary: '#1f7aea',

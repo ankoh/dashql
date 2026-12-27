@@ -12,7 +12,6 @@ import { BASE64URL_CODEC } from '@akohn/dashql/platform/utils/base64';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { CopyToClipboardButton } from '@akohn/dashql-react/components/clipboard';
 import { DASHQL_VERSION } from '../globals.js';
-import { FlavorLogo, useAppFlavor } from '../config/flavor_provider.js';
 import { LogsOverlay } from '../diagnostics/logs/logs_overlay.js';
 import { Logger, stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useLogger } from '../host/logger_provider.js';
@@ -68,28 +67,20 @@ function triggerFlow(state: OAuthState, eventBase64: string, deepLink: string, l
     }
 }
 
-/// The banner with the logo and the app version.
-/// A wordmark replaces both the logo and the name.
-const OAuthBanner: React.FC = () => {
-    const flavor = useAppFlavor();
-    return (
-        <div className={baseStyles.banner_container}>
-            {!flavor.logo.wordmark && (
-                <div className={baseStyles.banner_logo}>
-                    <svg width="100%" height="100%">
-                        <use xlinkHref={`${symbols}#${flavor.logo.symbol}`} />
-                    </svg>
-                </div>
-            )}
-            <div className={baseStyles.banner_text_container}>
-                <div className={baseStyles.banner_title}>
-                    {flavor.logo.wordmark ? <FlavorLogo height={20} /> : flavor.displayName}
-                </div>
-                <div className={baseStyles.app_version}>version {DASHQL_VERSION}</div>
-            </div>
+/// The banner with the logo and the app version
+const OAuthBanner: React.FC = () => (
+    <div className={baseStyles.banner_container}>
+        <div className={baseStyles.banner_logo}>
+            <svg width="100%" height="100%">
+                <use xlinkHref={`${symbols}#dashql`} />
+            </svg>
         </div>
-    );
-};
+        <div className={baseStyles.banner_text_container}>
+            <div className={baseStyles.banner_title}>DashQL</div>
+            <div className={baseStyles.app_version}>version {DASHQL_VERSION}</div>
+        </div>
+    </div>
+);
 
 const OAuthSucceeded: React.FC<OAuthSucceededProps> = (props: OAuthSucceededProps) => {
     const logger = useLogger();

@@ -4,8 +4,6 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { DASHQL_VERSION, HYPERDB_WASM_VERSION } from '../../globals.js';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
-import { FlavorLogo, useRequestedAppFlavor } from '../../config/flavor_provider.js';
-import { Tag, TagVariant } from '@akohn/dashql-react/components/tag';
 import { ShellInternals } from './internals.js';
 
 import { XIcon } from '@akohn/dashql-react/components/symbol_icon';
@@ -92,35 +90,6 @@ const VersionButton: React.FC<VersionButtonProps> = (props: VersionButtonProps) 
     );
 };
 
-/// The height of a wordmark in the navbar
-const WORDMARK_HEIGHT = 14;
-
-/// The brand of the shell.
-/// The shell is branded for Hyper, a flavor requested by the url replaces the Hyper banner with its logo and tagline.
-const ShellBrand: React.FC = () => {
-    const flavor = useRequestedAppFlavor();
-    if (flavor == null) {
-        return (
-            <svg className={styles.brand_logo} width="100%" height="100%" aria-hidden="true" data-brand="hyper">
-                <use xlinkHref={`${symbols}#hyper_banner`} />
-            </svg>
-        );
-    }
-    return (
-        <span className={styles.brand_mark} data-testid="shell-flavor-brand" data-brand={flavor.id}>
-            {flavor.logo.wordmark
-                ? <FlavorLogo height={WORDMARK_HEIGHT} ariaHidden />
-                : <>
-                    <FlavorLogo height={24} ariaHidden />
-                    <span>{flavor.displayName}</span>
-                </>}
-            {flavor.tagline != null && (
-                <Tag variant={TagVariant.Outline} className={styles.brand_tagline}>{flavor.tagline}</Tag>
-            )}
-        </span>
-    );
-};
-
 interface ShellNavBarProps {
     engineVersion: string | null;
     onReset: () => void;
@@ -138,7 +107,9 @@ export const ShellNavBar: React.FC<ShellNavBarProps> = (props: ShellNavBarProps)
                 data-testid="shell-reset"
                 onClick={props.onReset}
             >
-                <ShellBrand />
+                <svg className={styles.brand_logo} width="100%" height="100%" aria-hidden="true">
+                    <use xlinkHref={`${symbols}#hyper_banner`} />
+                </svg>
             </button>
             <nav className={styles.actions} aria-label="Shell utilities">
                 <Internals />

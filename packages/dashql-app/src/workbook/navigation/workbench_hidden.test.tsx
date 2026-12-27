@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../../config/app_config.js';
-import { FlavorProvider } from '../../config/flavor_provider.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { type RouteContext, useRouteContext, workbookPath } from '../../app/router.js';
 import { useWorkbenchHidden } from './workbench_hidden.js';
@@ -37,13 +36,11 @@ describe('useWorkbenchHidden', () => {
         root = createTestRoot();
         await root.render(
             <FakeRuntime><LoggerProvider>
-                <FlavorProvider requested={null}>
-                    <AppConfigProvider>
-                        <MemoryRouter initialEntries={[{ pathname: workbookPath('s0'), search: '?view=dashboard', state }]}>
-                            <Probe />
-                        </MemoryRouter>
-                    </AppConfigProvider>
-                </FlavorProvider>
+                <AppConfigProvider>
+                    <MemoryRouter initialEntries={[{ pathname: workbookPath('s0'), search: '?view=dashboard', state }]}>
+                        <Probe />
+                    </MemoryRouter>
+                </AppConfigProvider>
             </LoggerProvider></FakeRuntime>,
         );
         // The config is downloaded from config.json

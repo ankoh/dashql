@@ -27,11 +27,8 @@ export class AppOAuthFlow implements OAuthFlow {
     get debugMode(): boolean {
         return isDebugBuild();
     }
-    get flavor(): string | null {
-        // The redirect page cannot see the flavor of the app, the url of the redirect is fixed by the connected app.
-        // The flavor provider brands the document with the resolved flavor, pass that one through the state.
-        return globalThis.document?.documentElement.dataset.flavor ?? null;
-    }
+    /// The redirect page is always branded as DashQL
+    readonly flavor = null;
 
     async authorizeWithRedirectPage(
         authorizationUrl: URL,

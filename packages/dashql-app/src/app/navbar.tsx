@@ -12,7 +12,7 @@ import { useLogger } from '../host/logger_provider.js';
 import { useRouteContext } from './router.js';
 import { useVersionCheck } from '../host/version/version_check.js';
 import { useLocation } from 'react-router-dom';
-import { FlavorLogo, useAppFlavor } from '../config/flavor_provider.js';
+import { DashQLLogo } from './dashql_logo.js';
 import { NavRail, useNavRailWide } from './nav_rail.js';
 import { useDeviceSymbol, useMacWindow } from './window_layout.js';
 import { useColorSchemeToggle } from '../config/color_scheme.js';
@@ -139,47 +139,29 @@ const ColorSchemeButton = () => {
     );
 };
 
-/// The height of a wordmark in the navbar, a bit smaller than square logos to match the cap height of text
-const WORDMARK_HEIGHT = 14;
+const BrandIdentity = () => (
+    <div className={styles.brand_identity} data-electron-drag-region>
+        <DashQLLogo size={24} />
+        <span>DashQL</span>
+    </div>
+);
 
-const BrandIdentity = () => {
-    const flavor = useAppFlavor();
-    return (
-        <div className={styles.brand_identity} data-electron-drag-region>
-            {flavor.logo.wordmark
-                ? <FlavorLogo height={WORDMARK_HEIGHT} ariaHidden />
-                : <>
-                    <FlavorLogo height={24} ariaHidden />
-                    <span>{flavor.displayName}</span>
-                </>}
-        </div>
-    );
-};
-
-/// The height of a wordmark in the stripe at the top, a bit smaller than in the compact navbar
-const TOP_BAR_WORDMARK_HEIGHT = 12;
-
-/// The brand in the stripe at the top, the logo and, next to the wide rail, the name without the tagline.
-/// A square logo is a bit larger without the traffic lights of macOS next to it.
+/// The brand in the stripe at the top, the logo and, next to the wide rail, the name.
+/// The logo is a bit larger without the traffic lights of macOS next to it.
 /// A click opens the greeter.
 const TopBarBrand = (props: { mac: boolean, showName: boolean }) => {
     const openGreeter = useOpenGreeter();
-    const flavor = useAppFlavor();
     return (
         <button
             type="button"
             className={`${styles.brand_identity} ${styles.brand_button}`}
-            aria-label={`${flavor.displayName}, new workbook`}
+            aria-label="DashQL, new workbook"
             data-testid="brand-home"
             data-electron-drag-region="false"
             onClick={openGreeter}
         >
-            {flavor.logo.wordmark
-                ? <FlavorLogo height={TOP_BAR_WORDMARK_HEIGHT} ariaHidden />
-                : <>
-                    <FlavorLogo height={props.mac ? 22 : 24} ariaHidden />
-                    {props.showName && <span>{flavor.displayName}</span>}
-                </>}
+            <DashQLLogo size={props.mac ? 22 : 24} />
+            {props.showName && <span>DashQL</span>}
         </button>
     );
 };

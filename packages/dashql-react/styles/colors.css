@@ -1,4 +1,4 @@
-/* The palette of DashQL. Only the theme (tokens.css) and the flavors of the app pick from it. */
+/* The palette of DashQL. Only the theme (tokens.css) picks from it. */
 :root {
     --base_color_neutral_0: hsl(var(--neutral_hue), calc(28.6% * var(--neutral_tint)), 97.3%);
     --base_color_neutral_1: hsl(var(--neutral_hue), calc(23.5% * var(--neutral_tint)), 93.3%);

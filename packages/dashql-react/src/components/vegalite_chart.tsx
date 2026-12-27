@@ -95,9 +95,9 @@ export function VegaLiteChart(props: Props): React.ReactElement {
     latest.current = { datasets: props.datasets, signals };
     const onView = React.useRef(props.onView);
     onView.current = props.onView;
-    // The canvas does not follow the color scheme or the flavor, the chart is embedded again with their new colors
+    // The canvas does not follow the color scheme or the brand, the chart is embedded again with their new colors
     const colorScheme = useColorScheme();
-    const flavorId = useBrand().id;
+    const brandId = useBrand().id;
     // The sizes of the datasets as data-dataset-<name> attributes
     const datasetSizes = Object.fromEntries(
         Object.entries(props.datasets).map(([name, items]) => [`data-dataset-${name}`, items.length]),
@@ -148,7 +148,7 @@ export function VegaLiteChart(props: Props): React.ReactElement {
             }
             element.replaceChildren();
         };
-    }, [spec, colorScheme, flavorId]);
+    }, [spec, colorScheme, brandId]);
 
     // Update the datasets and signals in place
     React.useEffect(() => {
