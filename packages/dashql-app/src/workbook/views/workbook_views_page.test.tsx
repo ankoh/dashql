@@ -78,14 +78,20 @@ interface Captured {
     setTransitions: (next: number) => void;
 }
 
+/// Records in an effect, not in the render: React renders a transition before it commits it, and runs the effects of the
+/// commit in a later task. The test sees a view mode once the page listens to the keys with it.
 function Capture(props: { into: Captured }) {
-    props.into.runtime = useRuntime();
-    props.into.viewMode = useWorkbookViewMode();
-    props.into.config = useAppConfig();
-    props.into.pathname = useLocation().pathname;
-    props.into.navigate = useNavigate();
-    [, props.into.setOverview] = useWorkbookOverview();
-    [props.into.transitions, props.into.setTransitions] = React.useState(0);
+    const runtime = useRuntime();
+    const viewMode = useWorkbookViewMode();
+    const config = useAppConfig();
+    const { pathname } = useLocation();
+    const navigate = useNavigate();
+    const [, setOverview] = useWorkbookOverview();
+    const [transitions, setTransitions] = React.useState(0);
+    const { into } = props;
+    React.useEffect(() => {
+        Object.assign(into, { runtime, viewMode, config, pathname, navigate, setOverview, transitions, setTransitions } satisfies Captured);
+    }, [into, runtime, viewMode, config, pathname, navigate, setOverview, transitions]);
     return null;
 }
 
