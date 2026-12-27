@@ -50,7 +50,7 @@
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
-    "hyperdb-wasm": "0.0.27843-dev.wasm.gfa349154",
+    "hyperdb-wasm": "0.0.27844-dev.wasm.g14053f1c",
     "immutable": "^5.2.1",
     "json-schema-to-typescript": "^16.0.0",
     "jszip": "^3.10.2",
