@@ -97,6 +97,8 @@ describe('connectionReplaceBlocker', () => {
         expect(blocker([other], notHeld)).toBe('Unknown connection');
         expect(blocker([database('source', trino('http://source'), used)], notHeld)).toBe('No other connection');
         expect(blocker([database('source', wasm(), used), other], notHeld)).toBe('Workbooks fall back to it');
+        // Another connection to the embedded Hyper takes the fallback
+        expect(blocker([database('source', wasm(), used), database('embedded', wasm())], notHeld)).toBeNull();
         expect(blocker([database('source', trino('http://source'), { queries: 2, ...used }), other], notHeld))
             .toBe('2 queries running');
         expect(blocker([database('source', trino('http://source'), used), other], id => id === 's2'))

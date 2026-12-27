@@ -164,8 +164,8 @@ that wants the composition would depend on that rather than copy it.
 - **The registry** (`connections/registry.rs`) holds the connections in the order they were registered with the
   histories of their queries, and hands out all query ids from one sequence. A history keeps every query of the user and
   the latest 100 finished internal queries (`INTERNAL_QUERY_HISTORY_LIMIT`); the shell runs on its connection, its
-  queries are in the history of that connection. A connection that workbooks use is never deleted, the embedded Hyper is
-  never deleted.
+  queries are in the history of that connection. A connection that workbooks use is never deleted, nor is the last
+  connection to the embedded Hyper, which workbooks fall back to.
 - **A connection owns its catalog**; `Runtime.catalog` hands out a read-only handle of it. The script with the
   functions of the connection stays in Rust.
 - **The connectors** (`ConnectorType` of `connections/params.rs`) are Hyper (the embedded Hyper, Hyper servers over

@@ -161,10 +161,12 @@ pub struct ConnectionUsage {
     /// The workbooks that use the connection, without the ephemeral ones and the previews of published workbooks
     pub workbooks: usize,
     /// The workbooks that keep the connection from being deleted: those that run scripts on it, every one for the
-    /// embedded Hyper, which the workbooks fall back to. A workbook whose pending connection it is lets go of it.
+    /// fallback. A workbook whose pending connection it is lets go of it.
     pub blocking_workbooks: usize,
-    /// May the user delete the connection? A registered connection other than the embedded Hyper that no workbook
-    /// keeps. The host detaches the workbooks whose pending connection it is before it deletes the connection.
+    /// Do the workbooks fall back to the connection? It is the only one to the embedded Hyper and never deleted.
+    pub fallback: bool,
+    /// May the user delete the connection? A registered connection other than the fallback that no workbook keeps.
+    /// The host detaches the workbooks whose pending connection it is before it deletes the connection.
     pub deletable: bool,
 }
 
@@ -279,8 +281,8 @@ impl ConnectionRegistry {
             ConnectionAction::Delete if workbooks > 0 => {
                 return Err(Error::invalid_argument("refusing to delete a connection that workbooks reference"));
             }
-            ConnectionAction::Delete if is_hyper_wasm_connection(&connection.state.borrow()) => {
-                return Err(Error::invalid_argument("refusing to delete the connection to the embedded Hyper"));
+            ConnectionAction::Delete if self.is_fallback(connection_id) => {
+                return Err(Error::invalid_argument("refusing to delete the only connection to the embedded Hyper"));
             }
             ConnectionAction::SwitchConnectorType(_) if workbooks > 1 => {
                 return Err(Error::invalid_argument("refusing to switch the type of a shared connection"));
@@ -375,25 +377,31 @@ impl ConnectionRegistry {
         Ok(ConnectionReplacement { target: target.to_string(), sources: replaced })
     }
 
+    /// Do the workbooks fall back to a connection? It is the only one to the embedded Hyper, another one can go.
+    fn is_fallback(&self, connection_id: &str) -> bool {
+        // A state that is in use may be the embedded Hyper, that never frees a connection to be deleted
+        let embedded = |connection: &FollowedConnection, busy: bool| {
+            connection.state.try_borrow().map_or(busy, |state| is_hyper_wasm_connection(&state))
+        };
+        self.get(connection_id).is_some_and(|connection| embedded(connection, true))
+            && !self.connections.iter().any(|(id, connection)| id != connection_id && embedded(connection, false))
+    }
+
     /// How the workbooks use a connection and whether the user may delete it. `use_of` tells what a workbook that uses
     /// the connection is to it, none for a workbook that the host doesn't hold: it counts, but runs no script on it.
     pub fn usage(&self, connection_id: &str, use_of: impl Fn(&str) -> Option<WorkbookUse>) -> ConnectionUsage {
-        let mut usage = ConnectionUsage::default();
-        let embedded = self
-            .get(connection_id)
-            .map(|connection| connection.state.try_borrow().map_or(true, |state| is_hyper_wasm_connection(&state)));
+        let mut usage = ConnectionUsage { fallback: self.is_fallback(connection_id), ..Default::default() };
         for workbook_id in self.workbooks_of(connection_id) {
             let workbook = use_of(workbook_id).unwrap_or_default();
             if workbook.ephemeral {
                 continue;
             }
             usage.workbooks += 1;
-            // The workbooks fall back to the embedded Hyper, every workbook that uses it keeps it
-            if embedded == Some(true) || workbook.scripts > 0 {
+            if usage.fallback || workbook.scripts > 0 {
                 usage.blocking_workbooks += 1;
             }
         }
-        usage.deletable = embedded == Some(false) && usage.blocking_workbooks == 0;
+        usage.deletable = self.get(connection_id).is_some() && !usage.fallback && usage.blocking_workbooks == 0;
         usage
     }
 
@@ -477,20 +485,36 @@ mod tests {
         };
         // A workbook that runs scripts on a connection keeps it, one whose pending connection it is doesn't
         let usage = registry.usage("t", use_of);
-        assert_eq!(usage, ConnectionUsage { workbooks: 3, blocking_workbooks: 1, deletable: false });
+        assert_eq!(usage, ConnectionUsage { workbooks: 3, blocking_workbooks: 1, fallback: false, deletable: false });
         // Every workbook keeps the embedded Hyper, which is never deleted
         let usage = registry.usage("h", use_of);
-        assert_eq!(usage, ConnectionUsage { workbooks: 1, blocking_workbooks: 1, deletable: false });
+        assert_eq!(usage, ConnectionUsage { workbooks: 1, blocking_workbooks: 1, fallback: true, deletable: false });
         // Workbooks that only fall back to a connection let go of it
         registry.set_references(vec![("t".to_string(), ids(&["pending", "ephemeral", "unknown"]))]);
         let usage = registry.usage("t", use_of);
-        assert_eq!(usage, ConnectionUsage { workbooks: 2, blocking_workbooks: 0, deletable: true });
+        assert_eq!(usage, ConnectionUsage { workbooks: 2, blocking_workbooks: 0, fallback: false, deletable: true });
         assert_eq!(
             registry.usage("h", use_of),
-            ConnectionUsage { workbooks: 0, blocking_workbooks: 0, deletable: false },
+            ConnectionUsage { workbooks: 0, blocking_workbooks: 0, fallback: true, deletable: false },
             "the embedded Hyper stays"
         );
         assert!(!registry.usage("missing", use_of).deletable);
+    }
+
+    #[test]
+    fn deletes_all_but_the_last_connection_to_the_embedded_hyper() {
+        let mut registry = ConnectionRegistry::default();
+        registry.insert(connection("a", ConnectorType::Hyper, true)).unwrap();
+        registry.insert(connection("b", ConnectorType::Hyper, true)).unwrap();
+        registry.set_references(vec![("b".to_string(), vec!["w".to_string()])]);
+        // The scripts of a workbook keep it like any other connection
+        let runs_scripts = |_: &str| Some(WorkbookUse { ephemeral: false, scripts: 1 });
+        assert!(registry.usage("a", runs_scripts).deletable);
+        assert!(!registry.usage("b", runs_scripts).deletable);
+        assert!(registry.apply("a", ConnectionAction::Delete, 0.0).unwrap().deleted);
+        registry.set_references(Vec::new());
+        assert!(registry.usage("b", runs_scripts).fallback);
+        assert!(registry.apply("b", ConnectionAction::Delete, 0.0).is_err());
     }
 
     #[test]

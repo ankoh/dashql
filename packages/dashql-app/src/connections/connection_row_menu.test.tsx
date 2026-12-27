@@ -55,13 +55,14 @@ describe('ConnectionRowMenu', () => {
         container.remove();
     });
 
-    function renderMenu(onRename = vi.fn(), connection = database()) {
+    function renderMenu(onRename = vi.fn(), connection = database(), fallback = false) {
         act(() => root.render(
             <FakeRuntime runtime={runtime}><ConnectionRowMenu
                 database={connection}
                 label="Hyper / WASM"
                 actions={actions}
                 onRename={onRename}
+                fallback={fallback}
             /></FakeRuntime>,
         ));
         act(() => {
@@ -110,8 +111,15 @@ describe('ConnectionRowMenu', () => {
         expect(actions.refreshCatalog).toHaveBeenCalledWith('database-1');
     });
 
-    it('offers no delete of the embedded Hyper', () => {
+    it('deletes another connection to the embedded Hyper', () => {
         renderMenu();
+        clickAction('delete');
+
+        expect(actions.delete).toHaveBeenCalledWith('database-1');
+    });
+
+    it('offers no delete of the connection that workbooks fall back to', () => {
+        renderMenu(vi.fn(), database(), true);
 
         expect(document.querySelector('[data-testid="connection-menu-item"][data-action="delete"]')).toBeNull();
     });

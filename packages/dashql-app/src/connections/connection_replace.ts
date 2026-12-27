@@ -37,7 +37,7 @@ export function connectionReplaceCandidates(
 ///
 /// A replacement moves the scripts of every workbook to the other connection and removes the
 /// connection afterwards. Everything that would leave it half done blocks it up front:
-///  - The embedded Hyper is the connection that workbooks fall back to, it is never removed.
+///  - Workbooks fall back to the only connection to the embedded Hyper, it is never removed.
 ///  - Running queries would lose the connection they run on.
 ///  - A workbook whose script changed outside the app holds its writes, its file can't follow.
 export function connectionReplaceBlocker(
@@ -48,7 +48,8 @@ export function connectionReplaceBlocker(
 ): string | null {
     const source = connections.get(sourceId);
     if (source == null) return 'Unknown connection';
-    if (source.embedded) return 'Workbooks fall back to it';
+    const others = [...connections.values()].filter(other => other.connectionId !== sourceId);
+    if (source.embedded && !others.some(other => other.embedded)) return 'Workbooks fall back to it';
     const running = source.queriesActiveOrdered.length;
     if (running > 0) return `${running} ${running === 1 ? 'query' : 'queries'} running`;
     const held = source.workbooks.filter(isWorkbookHeld).length;

@@ -187,6 +187,8 @@ pub struct ConnectionUsageView {
     pub workbook_count: u32,
     /// The workbooks that keep the connection from being deleted
     pub blocking_workbook_count: u32,
+    /// Do the workbooks fall back to the connection? It is the only one to the embedded Hyper and never deleted.
+    pub fallback: bool,
     /// May the user delete the connection? The workbooks whose pending connection it is are detached from it first.
     pub deletable: bool,
 }
@@ -1236,6 +1238,7 @@ impl Runtime {
         to_js(&ConnectionUsageView {
             workbook_count: usage.workbooks as u32,
             blocking_workbook_count: usage.blocking_workbooks as u32,
+            fallback: usage.fallback,
             deletable: usage.deletable,
         })
     }

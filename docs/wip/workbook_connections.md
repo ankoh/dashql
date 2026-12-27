@@ -67,4 +67,5 @@ and the unused ones, with the creation, the merge, the replacement, the deletion
 new connection is the pending connection of the workbook. A page without a workbook has no button. A connection of the
 overlay opens its overview in place of the views of the workbook and closes the overlay: the open overview is held
 above the page and the stripe (`WorkbookOverviewProvider` in `NavBarContainer`). The button shows no health: the
-section of the workbook shows the health of what the workbook needs.
+section of the workbook shows the health of what the workbook needs. The settings of a connection delete it as well
+(`ConnectionDeleteBar`), a connection that scripts run on names the number of its workbooks instead.

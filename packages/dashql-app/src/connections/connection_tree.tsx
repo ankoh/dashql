@@ -385,6 +385,8 @@ export interface ConnectionUsage {
     /// The number of workbooks that keep the connection from being deleted.
     /// A workbook whose new scripts merely default to the connection lets go of it.
     blockingWorkbookCount: number;
+    /// Do the workbooks fall back to the connection? It is never deleted.
+    fallback: boolean;
 }
 
 export function connectionTreeRowHeight(index: number, props: Pick<ConnectionTreeRowProps, 'rows'>): number {
@@ -482,6 +484,7 @@ const ConnectionTreeRow = (props: RowComponentProps<ConnectionTreeRowProps>) => 
                         onRename={startRename}
                         labelOf={props.labelOf}
                         workbookCount={usage.blockingWorkbookCount}
+                        fallback={usage.fallback}
                     />
                 </ConnectionTreeEntry>
             </div>
@@ -741,11 +744,13 @@ interface ConnectionRowMenuProps {
     labelOf?: (database: ConnectionState) => ConnectionLabelParts;
     /// The number of workbooks that keep the connection from being deleted
     workbookCount?: number;
+    /// Do the workbooks fall back to the connection? It is never deleted.
+    fallback?: boolean;
     /// The right click of the row that opens the menu
     contextMenu?: RowContextMenu;
 }
 
-export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, label, actions, onRename, labelOf = defaultConnectionLabelOf, workbookCount = 0, contextMenu }) => {
+export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, label, actions, onRename, labelOf = defaultConnectionLabelOf, workbookCount = 0, fallback = false, contextMenu }) => {
     const [open, setOpen] = React.useState(false);
     useRowContextMenuOpener(contextMenu, () => setOpen(true));
     // The menu turns into the picker of the connection that replaces this one
@@ -761,8 +766,6 @@ export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, 
     const [shareOpen, setShareOpen] = React.useState(false);
     // The embedded Hyper is local to the app, a link to it would open an empty workbook on the embedded Hyper of the recipient
     const canShare = !database.embedded;
-    // Workbooks fall back to the embedded Hyper, it is never deleted
-    const canDelete = !database.embedded;
     const triggerRef = React.useRef<HTMLButtonElement>(null);
     const isRefreshing = database.catalogUpdates.refreshRunning;
     const canRefresh = database.canRefresh;
@@ -887,7 +890,7 @@ export const ConnectionRowMenu: React.FC<ConnectionRowMenuProps> = ({ database, 
                                 : <></>}
                         </ActionList.ItemText>
                     </ActionList.ListItem>
-                    <>{canDelete && (
+                    <>{!fallback && (
                         <ActionList.ListItem
                             className={actionMenuStyles.delete_action}
                             data-testid="connection-menu-item"

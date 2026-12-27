@@ -5,7 +5,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import type { ConnectionSaveResult } from './connection_persistence.js';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
-import { useCloseOnConnect, type CloseOnConnectProps } from './connection_settings_overlay.js';
+import { ConnectionDeleteBar, useCloseOnConnect, type CloseOnConnectProps } from './connection_settings_overlay.js';
 
 const WORKBOOKS_FAILED: ConnectionSaveResult = {
     params: { trino: {} } as ConnectionSaveResult['params'],
@@ -88,5 +88,33 @@ describe('useCloseOnConnect', () => {
         render({ health: ConnectionHealth.CONNECTING });
         render({ connectionId: 'c2', health: ConnectionHealth.ONLINE });
         expect(onClose).not.toHaveBeenCalled();
+    });
+});
+
+describe('ConnectionDeleteBar', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    it.each([
+        ['deletes an unused connection', 0, false, 1],
+        ['keeps a connection that workbooks use', 2, false, 0],
+        ['waits for a save', 0, true, 0],
+    ] as const)('%s', (_name, blockingWorkbookCount, disabled, deletions) => {
+        const onDelete = vi.fn();
+        act(() => root.render(<ConnectionDeleteBar blockingWorkbookCount={blockingWorkbookCount} disabled={disabled} onDelete={onDelete} />));
+        act(() => container.querySelector<HTMLButtonElement>('[data-testid="connection-delete"]')!.click());
+        expect(onDelete).toHaveBeenCalledTimes(deletions);
+        expect(container.textContent!.includes('Used by 2 workbooks')).toBe(blockingWorkbookCount > 0);
     });
 });

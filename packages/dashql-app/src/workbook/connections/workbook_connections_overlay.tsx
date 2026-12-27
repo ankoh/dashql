@@ -12,7 +12,7 @@ import { newConnectionFromParams, createAttachedConnectionParamsForConnector } f
 import { CONNECTOR_INFOS, type ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { ATTACHABLE_CONNECTORS } from '../../connections/attached_connection.js';
-import { useDeleteConnection } from '../../connections/connection_deletion.js';
+import { useConfirmedConnectionDeletion } from '../../connections/connection_deletion.js';
 import { connectionMergeCandidates } from '../../connections/connection_merge.js';
 import { connectionReplaceBlocker, connectionReplaceCandidates } from '../../connections/connection_replace.js';
 import { ConnectionSettingsOverlay } from '../../connections/connection_settings_overlay.js';
@@ -21,7 +21,6 @@ import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connec
 import { useLogger } from '../../host/logger_provider.js';
 import { useConnectionLabeler } from './connection_labels.js';
 import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
-import { useDetachConnection } from './workbook_connection_detach.js';
 import { useReplaceConnections } from './workbook_connection_replace.js';
 import { renderWorkbookName } from '../workbook_name.js';
 import { useOpenConnectionOverview, useWorkbookOverview } from '../views/workbook_overview.js';
@@ -50,8 +49,7 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
     const connectorIcon = useConnectorIcon();
     const labelOf = useConnectionLabeler();
     const replaceConnections = useReplaceConnections();
-    const detachConnectionFromWorkbooks = useDetachConnection();
-    const shutDownAndDeleteConnection = useDeleteConnection();
+    const deleteConnection = useConfirmedConnectionDeletion();
     const attached = useConnectionViews(workbookScripts.connectionIds);
     const connectionAttention = React.useContext(WorkbookConnectionAttentionContext);
     const workbookConnectionRows = React.useMemo(() => attached ?? [], [attached]);
@@ -74,7 +72,7 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
     // enter the callback, a change of them changes what the runtime answers: the tree asks again.
     const describeUsage = React.useCallback((connectionId: string): ConnectionUsage => {
         const usage = runtime.connectionUsage(connectionId);
-        return { workbookCount: usage.workbookCount, blockingWorkbookCount: usage.blockingWorkbookCount };
+        return { workbookCount: usage.workbookCount, blockingWorkbookCount: usage.blockingWorkbookCount, fallback: usage.fallback };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [runtime, connections, workbookConnectionRows, scriptsRegistry]);
 
@@ -100,18 +98,7 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
         // A blank name restores the default label
         rename: (connectionId, name) => runtime.dispatch({ connection: connectionId }, { kind: 'rename', value: { name } }),
         refreshCatalog: connectionId => runtime.refreshCatalog(connectionId, true),
-        // Delete a connection that the runtime lets the user delete. The workbooks whose new scripts default to the
-        // connection are detached from it first.
-        delete: connectionId => {
-            const database = connections.get(connectionId);
-            if (database == null || !runtime.connectionUsage(connectionId).deletable) return;
-            if (!window.confirm(`Delete the connection "${labelOf(database).text}"?`)) return;
-            detachConnectionFromWorkbooks(connectionId)
-                .then(() => shutDownAndDeleteConnection(connectionId))
-                .catch(error => {
-                    logger.warn('failed to delete the connection', { connectionId, error: String(error) }, LOG_CTX);
-                });
-        },
+        delete: deleteConnection,
         mergeCandidateCount: connectionId => connectionMergeCandidates(runtime.core, connections, connectionList, connectionId).length,
         // Merge the duplicates of a connection into it, their workbooks move to the connection
         merge: connectionId => {
@@ -137,7 +124,7 @@ export const WorkbookConnectionsPanel: React.FC<Props> = ({ workbookScripts, ope
                     logger.warn('failed to replace the connection', { connectionId, target: targetId, error: String(error) }, LOG_CTX);
                 });
         },
-    }), [connectionList, connections, describeUsage, detachConnectionFromWorkbooks, labelOf, logger, onOpenOverview, openSettings, replaceConnections, runtime, shutDownAndDeleteConnection, storageWriter]);
+    }), [connectionList, connections, deleteConnection, describeUsage, labelOf, logger, onOpenOverview, openSettings, replaceConnections, runtime, storageWriter]);
 
     return (
         <section className={styles.panel} aria-labelledby="workbook-connections-heading" data-testid="workbook-connections-panel">

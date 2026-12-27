@@ -6,10 +6,11 @@ import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_po
 import { OverlaySize } from '@akohn/dashql-react/components/overlay';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
-import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { SymbolIcon, TrashIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { useConnectionDraft } from './connection_draft.js';
-import { useConnection } from '@akohn/dashql-react/hooks';
+import { useConfirmedConnectionDeletion } from './connection_deletion.js';
+import { useConnection, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
 import { connectionSaveSucceeded, failedWorkbookCopies, useConnectionSave, type ConnectionSaveResult } from './connection_persistence.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
@@ -57,6 +58,12 @@ export const ConnectionSettingsOverlay: React.FC<Props> = (props: Props) => {
     // The workbooks that use the connection get its saved params as well
     const workbookCount = conn?.workbooks.length ?? 0;
 
+    // The runtime decides which workbooks keep a connection, asked again when the workbooks change
+    const runtime = useRuntime();
+    useWorkbooks();
+    const usage = props.isOpen && conn != null ? runtime.connectionUsage(conn.connectionId) : null;
+    const deleteConnection = useConfirmedConnectionDeletion();
+
     // A compact window has no room next to the anchor, the settings fill the window below the top bar like the
     // other dialogs
     const compact = useMediaQuery(COMPACT_WIDTH_QUERY);
@@ -82,6 +89,13 @@ export const ConnectionSettingsOverlay: React.FC<Props> = (props: Props) => {
                     {currentConnectorType === ConnectorType.SALESFORCE_DATA_CLOUD && <SalesforceConnectorSettings connectionId={props.connectionId} connector={ConnectorType.SALESFORCE_DATA_CLOUD} onClose={saving ? undefined : props.onClose} />}
                     {currentConnectorType === ConnectorType.DBCOM && <SalesforceConnectorSettings connectionId={props.connectionId} connector={ConnectorType.DBCOM} onClose={saving ? undefined : props.onClose} />}
                 </div>
+                {conn != null && usage != null && !usage.fallback && (
+                    <ConnectionDeleteBar
+                        blockingWorkbookCount={usage.blockingWorkbookCount}
+                        disabled={saving}
+                        onDelete={() => { if (deleteConnection(conn.connectionId)) onClose(); }}
+                    />
+                )}
                 <ConnectionSaveBar
                     dirty={paramsDraft != null}
                     saving={saving}
@@ -138,6 +152,37 @@ const SAVED_NOTICE_DURATION = 2500;
 /// Phrase a number of workbooks
 function workbooks(count: number): string {
     return count === 1 ? 'one workbook' : `${count} workbooks`;
+}
+
+export interface ConnectionDeleteBarProps {
+    /// The number of workbooks that keep the connection from being deleted
+    blockingWorkbookCount: number;
+    /// Is the connection busy, e.g. being saved?
+    disabled: boolean;
+    /// Delete the connection
+    onDelete: () => void;
+}
+
+/// The button that deletes a connection, with the reason if workbooks keep it
+export function ConnectionDeleteBar(props: ConnectionDeleteBarProps): React.ReactElement {
+    const blocked = props.blockingWorkbookCount > 0;
+    return (
+        <div className={styles.footer} data-testid="connection-delete-bar">
+            <div className={styles.footer_notice}>
+                {blocked && `Used by ${workbooks(props.blockingWorkbookCount)}, it can't be deleted`}
+            </div>
+            <div className={styles.footer_actions}>
+                <Button
+                    variant={ButtonVariant.Danger}
+                    size={ButtonSize.Small}
+                    leadingVisual={TrashIcon}
+                    data-testid="connection-delete"
+                    disabled={blocked || props.disabled}
+                    onClick={props.onDelete}
+                >Delete connection</Button>
+            </div>
+        </div>
+    );
 }
 
 export interface ConnectionSaveBarProps {

@@ -474,8 +474,8 @@ export class Runtime {
 
     /// How the workbooks use a connection and whether the user may delete it: ephemeral workbooks don't
     /// count, a workbook keeps the connection if it runs scripts on it, every workbook keeps
-    /// the embedded Hyper, which is never deleted. The caller detaches the workbooks whose pending connection it is
-    /// before it deletes the connection.
+    /// the last connection to the embedded Hyper, which is never deleted. The caller detaches the workbooks
+    /// whose pending connection it is before it deletes the connection.
     connectionUsage(connectionId: string): core.ConnectionUsageView {
         return this.live().connectionUsage(connectionId);
     }
