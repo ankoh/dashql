@@ -8,5 +8,10 @@
                 "oauthRedirect": "https://dashql.app/oauth.html"
             }
         }
+    },
+    "drives": {
+        "google": {
+            "clientId": "423207303790-7p06qtog9an5o1e6ucssf80lu64mehf2.apps.googleusercontent.com"
+        }
     }
 }

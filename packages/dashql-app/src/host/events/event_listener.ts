@@ -3,7 +3,8 @@ import * as app_event from '@akohn/dashql-jsonschema/app_event.js';
 import { BASE64URL_CODEC } from '@akohn/dashql/platform/utils/base64';
 import { LEGACY_WORKBOOK_QUERY_PARAMETERS, migrateAppEventData } from './legacy_links.js';
 import { Logger } from '@akohn/dashql/platform/logger/logger';
-import { OAUTH_BROADCAST_CHANNEL, SETUP_WORKBOOK, SETUP_WORKBOOK_URL, SetupEventVariant, isAppEventPostMessage } from './event.js';
+import { OAUTH_BROADCAST_CHANNEL, SETUP_DRIVE_FILE, SETUP_WORKBOOK, SETUP_WORKBOOK_URL, SetupEventVariant, isAppEventPostMessage } from './event.js';
+import { DRIVE_QUERY_PARAMETER, parseDriveParameter } from '../../drive/drive_backend.js';
 import { ZIP_QUERY_PARAMETER } from '../../workbook/persistence/workbook_link.js';
 
 const LOG_CTX = "event_listener";
@@ -28,9 +29,9 @@ export function readWorkbookUrlParameter(params: URLSearchParams): string | null
     return null;
 }
 
-/// A link that sets the app up: an app event, a workbook ZIP or the URL of a hosted workbook, as the deep links of the
-/// desktop app carry it
-export type SetupLink = { type: "event" | "workbook" | "zip"; value: string };
+/// A link that sets the app up: an app event, a workbook ZIP, the URL of a hosted workbook or a file in a drive. The deep
+/// links of the desktop app carry the first three.
+export type SetupLink = { type: "event" | "workbook" | "zip" | "drive"; value: string };
 
 /// The setup of the query parameters of a link, the app event first
 export function readSetupLink(params: URLSearchParams): SetupLink | null {
@@ -38,6 +39,8 @@ export function readSetupLink(params: URLSearchParams): SetupLink | null {
     if (eventData) return { type: "event", value: eventData };
     const zip = params.get(ZIP_QUERY_PARAMETER);
     if (zip) return { type: "zip", value: zip };
+    const drive = params.get(DRIVE_QUERY_PARAMETER);
+    if (drive) return { type: "drive", value: drive };
     const workbookUrl = readWorkbookUrlParameter(params);
     return workbookUrl ? { type: "workbook", value: workbookUrl } : null;
 }
@@ -167,6 +170,14 @@ export class PlatformEventListener {
             return true;
         } else if (link.type === "zip") {
             return this.dispatchWorkbookZip(link.value);
+        } else if (link.type === "drive") {
+            const file = parseDriveParameter(link.value);
+            if (file == null) {
+                this.logger.warn("Ignoring a link that names no file in a drive", {}, LOG_CTX);
+                return false;
+            }
+            this.dispatchSetup({ type: SETUP_DRIVE_FILE, value: file });
+            return true;
         }
         const event = this.readAppEvent(link.value, source);
         if (event === null) return false;

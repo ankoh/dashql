@@ -5,6 +5,7 @@ import { useLogger } from '../host/logger_provider.js';
 import { Logger, stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { createTrace } from '@akohn/dashql/platform/logger/trace_context';
 import type { AppSettings } from './app_settings.js';
+import type { GoogleDriveConfig } from '../drive/google/google_drive_backend.js';
 
 /// The config of the deployment, static/config.json next to the app: Pages serves it at /static/config.json, the native
 /// bundle next to its index.html (the relative base of its build, its routes live in the hash). Not
@@ -17,6 +18,8 @@ export type { AppSettings } from './app_settings.js';
 export interface AppConfig {
     settings?: AppSettings;
     connectors?: ConnectorConfigs;
+    /// The drives that the app opens and saves workbooks in, one without a config is hidden
+    drives?: { google?: GoogleDriveConfig };
 }
 
 export interface AppConfigResult {

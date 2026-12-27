@@ -1,0 +1,9 @@
+<svg version="1.1"
+     xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink">
+    <symbol id="drive_16" viewBox="0 0 16 16">
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M1.75 9.5 3.9 3.6a1.25 1.25 0 0 1 1.17-.85h5.86a1.25 1.25 0 0 1 1.17.85l2.15 5.9v2.5a1.25 1.25 0 0 1-1.25 1.25H3A1.25 1.25 0 0 1 1.75 12Zm0 0h12.5" />
+        <circle fill="currentColor" cx="11.25" cy="11.4" r=".9" />
+    </symbol>
+    <use xlink:href="#drive_16" />
+</svg>

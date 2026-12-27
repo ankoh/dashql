@@ -17,3 +17,8 @@ export function useFileDropHandler(handler: FileDropHandler | null): void {
         return () => { handlers.delete(handlerRef); };
     }, [handlers]);
 }
+
+export const OpenWorkbookFile = React.createContext<(file: File) => void>(() => {});
+
+/// Open a `.dashql` file that the user picked, like one that was dropped on the window
+export const useOpenWorkbookFile = (): ((file: File) => void) => React.useContext(OpenWorkbookFile);

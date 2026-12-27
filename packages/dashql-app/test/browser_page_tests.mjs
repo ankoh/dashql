@@ -298,6 +298,12 @@ async function testAppSharedWorkbook(page, navigate) {
     await page.locator('[data-testid="workbench-toggle"][aria-expanded="false"]').waitFor();
     await toggle.click();
     await page.getByTestId('workbook-row-menu').nth(1).waitFor();
+
+    // The same file from the disk, picked in the Open menu
+    await page.getByTestId('open-workbook').click();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-action="open-disk"]').click()]);
+    await chooser.setFiles(await download.path().then(async path => ({ name: 'picked.dashql', mimeType: 'application/zip', buffer: await fs.readFile(path) })));
+    await page.getByTestId('workbook-import-card').waitFor();
 }
 
 /// The script of a feed row in the scroll test, the chart makes its card much taller once it has a result.
@@ -666,6 +672,105 @@ async function testAnalyzerTool(page, navigate) {
     await editorScript.getByRole('region', { name: 'Analyzer' }).getByText(/(\d+) table refs \(\1 resolved\)/).waitFor();
 }
 
+/// Save a workbook to Google Drive, meet the version of somebody else, and open the file by its link in a profile that
+/// has to pick it first. Google is a fake: its login redirects back at once, its picker picks the file.
+async function testAppGoogleDrive(page, navigate) {
+    const context = page.context();
+    const files = new Map();
+    const visible = new Set();
+    let uploads = 0;
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*, Authorization', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': '*' };
+    const resource = id => ({ id, name: files.get(id).name, md5Checksum: files.get(id).revision, webViewLink: `https://drive.google.com/file/d/${id}`, capabilities: { canEdit: true } });
+    await context.route('**/static/config.json', route => route.fulfill({ json: { drives: { google: { clientId: '123-test.apps.googleusercontent.com' } } } }));
+    await context.route('https://accounts.google.com/**', route => {
+        const params = new URL(route.request().url()).searchParams;
+        if (params.get('scope') !== 'https://www.googleapis.com/auth/drive.file') throw new Error(`The login asks for ${params.get('scope')}`);
+        return route.fulfill({ status: 302, headers: { Location: `${params.get('redirect_uri')}#access_token=token&expires_in=3599&state=${params.get('state')}` } });
+    });
+    await context.route('https://www.googleapis.com/**', route => {
+        const request = route.request();
+        if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+        if (request.headers().authorization !== 'Bearer token') throw new Error('The request has no token');
+        const url = new URL(request.url());
+        const id = /\/files\/([^/]+)/.exec(url.pathname)?.[1] ?? null;
+        if (url.pathname === '/session') {
+            const target = url.searchParams.get('id');
+            files.set(target, { name: url.searchParams.get('name'), revision: `r${++uploads}`, content: request.postDataBuffer() });
+            visible.add(target);
+            return route.fulfill({ headers: cors, json: resource(target) });
+        }
+        if (url.pathname.startsWith('/upload/')) {
+            const session = new URLSearchParams({ id: id ?? 'file1', name: id != null ? files.get(id).name : request.postDataJSON().name });
+            return route.fulfill({ headers: { ...cors, Location: `https://www.googleapis.com/session?${session}` }, body: '' });
+        }
+        if (!visible.has(id)) return route.fulfill({ status: 404, headers: cors, json: { error: { message: 'File not found' } } });
+        if (url.searchParams.get('alt') === 'media') return route.fulfill({ headers: cors, contentType: 'application/octet-stream', body: files.get(id).content });
+        return route.fulfill({ headers: cors, json: resource(id) });
+    });
+    await context.route('https://apis.google.com/js/api.js', route => {
+        visible.add('file1');
+        return route.fulfill({ contentType: 'text/javascript', body: `
+            const chain = () => new Proxy({}, { get: (target, key, self) => () => self });
+            globalThis.google = { picker: { DocsView: function () { return chain(); }, PickerBuilder: class {
+                addView() { return this; } setOAuthToken() { return this; } setAppId() { return this; }
+                setCallback(callback) { this.callback = callback; return this; }
+                build() { return { setVisible: () => this.callback({ action: 'picked', docs: [{ id: 'file1' }] }) }; }
+            } } };
+            globalThis.gapi = { load: (name, options) => options.callback() };` });
+    });
+    const dialog = page.getByTestId('drive-dialog');
+    const save = async () => {
+        await page.getByTestId('workbook-actions').click();
+        await page.locator('[data-action="save-google"]').click();
+    };
+
+    // The first save creates a file
+    await openWorkbookWithQuery(page, navigate);
+    await waitForScriptWrite(page, 'select 42 as answer');
+    await save();
+    await dialog.getByText('Saved to Google Drive').waitFor();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    if (uploads !== 1 || !files.get('file1').name.endsWith('.dashql')) throw new Error(`The save created ${JSON.stringify([...files.keys()])}`);
+
+    // The picker of the sidebar leads to the workbook that is here already
+    await page.getByTestId('open-workbook').click();
+    await page.locator('[data-action="open-google"]').click();
+    await dialog.waitFor({ state: 'detached' });
+
+    // The next one replaces its content without a question
+    await save();
+    await dialog.waitFor({ state: 'detached' });
+    if (uploads !== 2 || files.size !== 1) throw new Error(`The second save left ${uploads} uploads and ${files.size} files`);
+
+    // Somebody else saved: the save asks, a cancel leaves the file alone
+    files.get('file1').revision = 'theirs';
+    await save();
+    await dialog.getByText('changed', { exact: false }).first().waitFor();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    if (files.get('file1').revision !== 'theirs') throw new Error('The cancelled save replaced the version of somebody else');
+
+    // Their version replaces the workbook, the app reloads
+    await save();
+    const reloaded = page.waitForEvent('load');
+    await dialog.getByRole('button', { name: 'Load their version' }).click();
+    await reloaded;
+    await page.waitForFunction(() => globalThis.__DASHQL_STARTUP__?.status === 'ready');
+    await scriptEditor(page, 'select 42 as answer').waitFor();
+    const saved = page.waitForResponse(response => response.url().startsWith('https://www.googleapis.com/session') && response.request().method() === 'PUT');
+    await save();
+    await saved;
+    await dialog.waitFor({ state: 'detached' });
+
+    // The link opens the file, somebody who never picked it picks it once
+    visible.clear();
+    await navigate('/?drive=google%3Afile1');
+    await dialog.getByRole('button', { name: 'Continue with Google Drive' }).click();
+    await dialog.getByRole('button', { name: 'Select the file' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await scriptEditor(page, 'select 42 as answer').waitFor();
+    if (new URL(page.url()).search.includes('drive')) throw new Error('The link stays in the address');
+}
+
 /// The redirect page of OAuth without a provider response
 async function testOAuth(page, navigate) {
     await navigate('/oauth.html');
@@ -683,6 +788,8 @@ const PAGE_TESTS = [
     { name: 'app_agent_web', options: DESKTOP, test: testAppAgentWeb },
     { name: 'app_catalog', options: DESKTOP, test: testAppCatalogFollowsStatements },
     { name: 'app_shared_workbook', options: DESKTOP, test: testAppSharedWorkbook },
+    // The browser logs the 404 of the file that the app may not see yet
+    { name: 'app_google_drive', options: DESKTOP, test: testAppGoogleDrive, expectedError: /status of 404/ },
     { name: 'app_feed_scroll_position', options: DESKTOP, test: testAppFeedScrollPosition },
     { name: 'app_drag_regions', options: DESKTOP, test: testAppDragRegions },
     { name: 'app_narrow', options: NARROW, test: testAppNarrow },
@@ -749,7 +856,7 @@ export async function runPageTests(newContext, origin, { collectCoverage, concur
 }
 
 /// Run a test of a page in a browser context of its own
-async function runPageTest(newContext, origin, { name, options, test }, { collectCoverage, outputs }) {
+async function runPageTest(newContext, origin, { name, options, test, expectedError = null }, { collectCoverage, outputs }) {
     const startedAt = performance.now();
     const scriptCoverages = [];
     let failure = null;
@@ -778,7 +885,7 @@ async function runPageTest(newContext, origin, { name, options, test }, { collec
         if (frame === page.mainFrame()) leaving = false;
     });
     page.on('console', message => {
-        if (!leaving && message.type() === 'error' && !isBenignConsoleError(message.text())) errors.push(message.text());
+        if (!leaving && message.type() === 'error' && !isBenignConsoleError(message.text()) && !expectedError?.test(message.text())) errors.push(message.text());
     });
     page.on('pageerror', error => { if (!leaving && !isBenignPageError(error)) errors.push(formatPageError(error)); });
     const profiler = collectCoverage ? await context.newCDPSession(page) : null;

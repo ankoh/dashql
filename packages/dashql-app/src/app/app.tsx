@@ -10,6 +10,7 @@ import { AppLoadingPage } from './app_loading_page.js';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { AppOwnershipGate } from './app_ownership_gate.js';
 import { AppSettingsSync, useAppSettingsReady } from '../config/app_settings_sync.js';
+import { DriveProvider } from '../drive/drive_provider.js';
 import { DashQLCoreProvider } from '../host/core_provider.js';
 import { RuntimeProvider } from '../host/runtime_provider.js';
 import { FileDropzone } from './file_dropzone.js';
@@ -56,13 +57,15 @@ const WorkbookProviders = (props: { children: React.ReactElement }) => (
         {isNativeHost() && <NativeWorkbookSync />}
         <AgentProvider>
             <WorkbookImportProvider>
-                <WorkbookViewModeProvider>
-                    <WorkbookCommands>
-                        <AppLoader>
-                            {props.children}
-                        </AppLoader>
-                    </WorkbookCommands>
-                </WorkbookViewModeProvider>
+                <DriveProvider>
+                    <WorkbookViewModeProvider>
+                        <WorkbookCommands>
+                            <AppLoader>
+                                {props.children}
+                            </AppLoader>
+                        </WorkbookCommands>
+                    </WorkbookViewModeProvider>
+                </DriveProvider>
             </WorkbookImportProvider>
         </AgentProvider>
     </RuntimeProvider>

@@ -2,6 +2,11 @@
     min-width: 180px;
 }
 
+/* A menu with longer labels, e.g. "Open from Google Drive", they stay on one line */
+.menu_wide {
+    min-width: 260px;
+}
+
 .delete_action {
     color: var(--color_danger_fg);
 }

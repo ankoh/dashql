@@ -20,6 +20,7 @@ import {
 } from '@dnd-kit/sortable';
 
 import { useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
+import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
@@ -73,6 +74,9 @@ import {
 import { NameInput } from '@akohn/dashql-react/components/name_input';
 import { type RowContextMenu, useRowContextMenu } from '@akohn/dashql-react/dom/row_context_menu';
 import { useAppFlavor } from '../../config/flavor_provider.js';
+import { useOpenWorkbookFile } from '../../app/file_drop_handler.js';
+import { DASHQL_ARCHIVE_FILENAME_EXT } from '../../globals.js';
+import { useDrives } from '../../drive/drive_provider.js';
 import { WorkbookFileSaveOverlay } from '../persistence/workbook_file_save_overlay.js';
 import * as styles from './workbook_workbench_sidebar.module.css';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
@@ -153,6 +157,7 @@ interface Props {
     onOpenScript?: (workbookId: string, fileName: string) => void;
 }
 
+const DriveIcon = SymbolIcon('drive_16');
 const FileZipIcon = SymbolIcon('file_zip_16');
 
 interface WorkbookRowMenuProps {
@@ -214,7 +219,7 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
                         }}>
                             <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
                             <ActionList.ItemText>
-                                Export .dashql
+                                Save .dashql file
                                 <WorkbookFileSaveOverlay
                                     isOpen={exportOpen}
                                     setIsOpen={setExportOpen}
@@ -461,10 +466,14 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const { onCloseOverview, closeAfterSelection, onOpenScript } = props;
     const setupCore = useDashQLCoreSetup();
     const workbookImport = useWorkbookImport();
+    const drives = useDrives();
     const logger = useLogger();
     const { invalidWorkbooks, deleteInvalidWorkbook } = useInvalidWorkbooks();
-    const folderButtonRef = React.useRef<HTMLButtonElement>(null);
+    const openButtonRef = React.useRef<HTMLButtonElement>(null);
+    const [openMenuShown, setOpenMenuShown] = React.useState(false);
     const folderInputRef = React.useRef<HTMLInputElement>(null);
+    const fileInputRef = React.useRef<HTMLInputElement>(null);
+    const openWorkbookFile = useOpenWorkbookFile();
     // The folders and workbooks of the sidebar as the storage shows them, with the changes of every sidebar
     const workbookTree = useWorkbookTree(storageReader.workbookFolders);
     // The collapsed folders, by folder path key
@@ -700,8 +709,8 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             await workbookImport.importWorkbook({ folder: workbookFolders.importFolder(folder) }, {
                 presentation: {
                     mode: 'anchored',
-                    anchorRef: folderButtonRef,
-                    returnFocusRef: folderButtonRef,
+                    anchorRef: openButtonRef,
+                    returnFocusRef: openButtonRef,
                 },
             });
         } catch (error) {
@@ -716,8 +725,8 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             await workbookImport.importWorkbook(browserWorkbookFolder(input.files), {
                 presentation: {
                     mode: 'anchored',
-                    anchorRef: folderButtonRef,
-                    returnFocusRef: folderButtonRef,
+                    anchorRef: openButtonRef,
+                    returnFocusRef: openButtonRef,
                 },
             });
         } catch (error) {
@@ -770,15 +779,71 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                     <div className={styles.section_actions}>
                         {storageReader.workbookFolders != null && (
                             <>
-                                <IconButton
-                                    ref={folderButtonRef}
-                                    size={ButtonSize.Small}
-                                    variant={ButtonVariant.Invisible}
-                                    aria-label="Open workbook folder"
-                                    onClick={openWorkbookFolder}
+                                <AnchoredOverlay
+                                    open={openMenuShown}
+                                    onOpen={() => setOpenMenuShown(true)}
+                                    onClose={() => setOpenMenuShown(false)}
+                                    side={AnchorSide.OutsideBottom}
+                                    align={AnchorAlignment.Start}
+                                    anchorOffset={4}
+                                    anchorRef={openButtonRef}
+                                    returnFocusRef={openButtonRef}
+                                    renderAnchor={anchorProps => (
+                                        <IconButton
+                                            {...anchorProps}
+                                            ref={openButtonRef}
+                                            data-testid="open-workbook"
+                                            size={ButtonSize.Small}
+                                            variant={ButtonVariant.Invisible}
+                                            aria-label="Open workbook"
+                                        >
+                                            <UploadIcon size={14} />
+                                        </IconButton>
+                                    )}
                                 >
-                                    <UploadIcon size={14} />
-                                </IconButton>
+                                    <div className={actionMenuStyles.menu_wide} role="dialog" aria-label="Open workbook">
+                                        <ActionList.List aria-label="Open workbook">
+                                            {/* The picker of a browser takes either files or a folder */}
+                                            <ActionList.ListItem data-testid="open-workbook-item" data-action="open-disk" onClick={() => {
+                                                setOpenMenuShown(false);
+                                                fileInputRef.current?.click();
+                                            }}>
+                                                <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
+                                                <ActionList.ItemText>Open from Disk</ActionList.ItemText>
+                                            </ActionList.ListItem>
+                                            <ActionList.ListItem data-testid="open-workbook-item" data-action="open-folder" onClick={() => {
+                                                setOpenMenuShown(false);
+                                                void openWorkbookFolder();
+                                            }}>
+                                                <ActionList.Leading><FileDirectoryIcon size={16} /></ActionList.Leading>
+                                                <ActionList.ItemText>Open Folder from Disk</ActionList.ItemText>
+                                            </ActionList.ListItem>
+                                            <>{drives.backends.map(backend => (
+                                                <ActionList.ListItem key={backend.id} data-testid="open-workbook-item" data-action={`open-${backend.id}`} onClick={() => {
+                                                    setOpenMenuShown(false);
+                                                    drives.open(backend);
+                                                }}>
+                                                    <ActionList.Leading><DriveIcon size={16} /></ActionList.Leading>
+                                                    <ActionList.ItemText>{`Open from ${backend.displayName}`}</ActionList.ItemText>
+                                                </ActionList.ListItem>
+                                            ))}</>
+                                        </ActionList.List>
+                                    </div>
+                                </AnchoredOverlay>
+                                <input
+                                    ref={fileInputRef}
+                                    className={styles.folder_input}
+                                    data-testid="open-workbook-file"
+                                    type="file"
+                                    accept={`.${DASHQL_ARCHIVE_FILENAME_EXT}`}
+                                    tabIndex={-1}
+                                    aria-hidden="true"
+                                    onChange={event => {
+                                        const file = event.currentTarget.files?.[0];
+                                        event.currentTarget.value = '';
+                                        if (file != null) openWorkbookFile(file);
+                                    }}
+                                />
                                 {globalThis.dashqlHost?.openDirectory === undefined && (
                                     <input
                                         ref={folderInputRef}

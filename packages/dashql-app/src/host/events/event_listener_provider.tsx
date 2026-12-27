@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { PlatformEventListener, EVENT_QUERY_PARAMETER, WORKBOOK_QUERY_PARAMETER, readSetupLink } from './event_listener.js';
+import { DRIVE_QUERY_PARAMETER } from '../../drive/drive_backend.js';
 import { ZIP_QUERY_PARAMETER } from '../../workbook/persistence/workbook_link.js';
 import { LEGACY_WORKBOOK_QUERY_PARAMETERS } from './legacy_links.js';
 import { useLogger } from '../logger_provider.js';
@@ -33,6 +34,7 @@ export const PlatformEventListenerProvider: React.FC<Props> = (props: Props) => 
     const dropEventParameters = React.useEffectEvent((searchParams: URLSearchParams) => {
         searchParams.delete(EVENT_QUERY_PARAMETER);
         searchParams.delete(ZIP_QUERY_PARAMETER);
+        searchParams.delete(DRIVE_QUERY_PARAMETER);
         searchParams.delete(WORKBOOK_QUERY_PARAMETER);
         for (const name of LEGACY_WORKBOOK_QUERY_PARAMETERS) searchParams.delete(name);
         const search = searchParams.toString();

@@ -48,6 +48,7 @@ start with `packages/`.
   page with `dashql`), `design/agent_integration_tests.md`, `packages/dashql-cli/README.md` (the `dashql` commands)
 - hyperdb-edge: `wip/hyperdb_edge.md`, `wip/hyperdb_edge_stores.md`
 - Monitoring: `wip/monitoring.md` (devices and time of use of the web and Tauri apps, the options on Cloudflare)
+- Drives: `wip/google_drive.md` (open and save `.dashql` files in Google Drive, the interface for other drives, the setup at Google)
 - Telemetry: `wip/telemetry.md` (anonymous telemetry events in `telemetry/*.arrows` of the OPFS)
 - Website: `agents/architecture_diagrams.md` (the style of the architecture diagrams of dashql.org, for new ones)
 - Hosts and embeds: `design/electron.md` (desktop app), `design/tauri_origin.md` (the Tauri app on loopback HTTPS

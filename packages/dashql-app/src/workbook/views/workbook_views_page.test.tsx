@@ -318,7 +318,7 @@ describe('WorkbookViewsPage', () => {
         const header = container.querySelector('header')!;
         expect(container.querySelectorAll('header')).toHaveLength(1);
         expect(header.querySelector('[data-testid="workbook-view-switch"]')).not.toBeNull();
-        // The DashQL flavor shows Export .dashql next to the menu of the workbook actions
+        // The DashQL flavor shows Save .dashql file next to the menu of the workbook actions
         const menuButton = header.querySelector<HTMLButtonElement>('[data-testid="workbook-actions"]')!;
         const exportButton = header.querySelector<HTMLButtonElement>('[data-testid="export-workbook"]')!;
         expect(menuButton).not.toBeNull();
@@ -332,10 +332,10 @@ describe('WorkbookViewsPage', () => {
         act(() => exportButton.click());
         expect(exportOverlay()).toBeNull();
 
-        // The menu holds Export .dashql, it opens at the menu button
+        // The menu holds Save .dashql file, it opens at the menu button
         const action = (name: string) => document.querySelector<HTMLButtonElement>(`[data-testid="workbook-action"][data-action="${name}"]`);
         act(() => menuButton.click());
-        // Attach File is experimental
+        // Attach Data is experimental
         expect(action('attach')).toBeNull();
         expect(action('share-url')).toBeNull();
         act(() => action('export')!.click());

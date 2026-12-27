@@ -11,9 +11,11 @@ import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { ATTACHMENT_EXTENSION } from '@akohn/dashql/platform/storage/storage_backend';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useAppFlavor } from '../../config/flavor_provider.js';
+import { useDrives } from '../../drive/drive_provider.js';
 import { WorkbookFileSaveOverlay } from '../persistence/workbook_file_save_overlay.js';
 
 const FileZipIcon = SymbolIcon('file_zip_16');
+const DriveIcon = SymbolIcon('drive_16');
 const MoreIcon = SymbolIcon('kebab_horizontal');
 
 /// The files that the workbook attaches, picked in the menu
@@ -30,7 +32,8 @@ interface Props {
     attach: WorkbookAttach | null;
 }
 
-/// The group of the actions of a workbook in the bar: Export .dashql and the menu with Export .dashql and Attach File.
+/// The group of the actions of a workbook in the bar: Save .dashql file and the menu with Save .dashql file, the saves
+/// to the drives and Attach Data.
 /// The export opens at the button that opened it. The workbook of the greeter has no actions.
 export function WorkbookActions(props: Props): React.ReactElement {
     const { workbookScripts, attach } = props;
@@ -42,14 +45,15 @@ export function WorkbookActions(props: Props): React.ReactElement {
     const setExportOverlayOpen = React.useCallback((open: boolean) => setExportOpen(current => open ? current ?? 'button' : null), []);
     const flavor = useAppFlavor();
     const archiveExport = flavor.features.workbookArchiveExport;
-    // The DashQL flavor also shows Export .dashql next to the menu
+    // The DashQL flavor also shows Save .dashql file next to the menu
     const exportButton = archiveExport && flavor.id === 'dashql';
-    const menuShown = archiveExport || attach != null;
+    const drives = useDrives();
+    const menuShown = archiveExport || drives.backends.length > 0 || attach != null;
     return (
         <div className={classNames(styles.bar_group, styles.actions_group)} role="group" aria-label="Actions" data-testid="workbook-actions-group">
             {exportButton && (
-                <Button ref={exportTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={FileZipIcon} aria-label="Export .dashql" data-testid="export-workbook" aria-expanded={exportOpen === 'button'} onClick={() => setExportOpen(value => value === 'button' ? null : 'button')}>
-                    <span className={styles.action_label}>Export .dashql</span>
+                <Button ref={exportTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={FileZipIcon} aria-label="Save .dashql file" data-testid="export-workbook" aria-expanded={exportOpen === 'button'} onClick={() => setExportOpen(value => value === 'button' ? null : 'button')}>
+                    <span className={styles.action_label}>Save .dashql file</span>
                 </Button>
             )}
             {menuShown && (
@@ -69,7 +73,7 @@ export function WorkbookActions(props: Props): React.ReactElement {
                         </IconButton>
                     )}
                 >
-                    <div className={actionMenuStyles.menu} role="dialog" aria-label="Workbook actions">
+                    <div className={actionMenuStyles.menu_wide} role="dialog" aria-label="Workbook actions">
                         <ActionList.List aria-label="Workbook actions">
                             {/* The list takes elements only, the fragments wrap the optional items */}
                             <>{archiveExport && (
@@ -78,16 +82,25 @@ export function WorkbookActions(props: Props): React.ReactElement {
                                     setExportOpen('menu');
                                 }}>
                                     <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
-                                    <ActionList.ItemText>Export .dashql</ActionList.ItemText>
+                                    <ActionList.ItemText>Save .dashql file</ActionList.ItemText>
                                 </ActionList.ListItem>
                             )}</>
+                            <>{drives.backends.map(backend => (
+                                <ActionList.ListItem key={backend.id} data-testid="workbook-action" data-action={`save-${backend.id}`} onClick={() => {
+                                    setMenuOpen(false);
+                                    drives.save(backend, workbookScripts);
+                                }}>
+                                    <ActionList.Leading><DriveIcon size={16} /></ActionList.Leading>
+                                    <ActionList.ItemText>Save to {backend.displayName}</ActionList.ItemText>
+                                </ActionList.ListItem>
+                            ))}</>
                             <>{attach != null && (
                                 <ActionList.ListItem data-testid="workbook-action" data-action="attach" disabled={!attach.enabled} onClick={() => {
                                     setMenuOpen(false);
                                     attachInputRef.current?.click();
                                 }}>
                                     <ActionList.Leading><PaperclipIcon size={16} /></ActionList.Leading>
-                                    <ActionList.ItemText>Attach File</ActionList.ItemText>
+                                    <ActionList.ItemText>Attach Data</ActionList.ItemText>
                                 </ActionList.ListItem>
                             )}</>
                         </ActionList.List>

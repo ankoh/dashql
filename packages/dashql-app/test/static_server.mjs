@@ -17,7 +17,8 @@ const mimeTypes = {
 
 // The headers of the Cloudflare Pages deployment, read from the _headers file of the bundle. A line without indentation
 // is a URL pattern where `*` matches any characters, the indented `Name: value` lines below it are its headers. The
-// headers of every matching rule apply, a header of several rules joins their values with a comma, as on Pages.
+// headers of every matching rule apply, a header of several rules joins their values with a comma, as on Pages. A
+// line `! Name` takes the header of the rules above away.
 function readHeaderRules(file) {
     const rules = [];
     for (const line of readFileSync(file, 'utf8').split('\n')) {
@@ -25,6 +26,10 @@ function readHeaderRules(file) {
         if (!/^\s/.test(line)) {
             const pattern = line.trim().split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
             rules.push({ pattern: new RegExp(`^${pattern}$`), headers: [] });
+            continue;
+        }
+        if (line.trim().startsWith('! ') && rules.length > 0) {
+            rules.at(-1).headers.push([line.trim().slice(2), null]);
             continue;
         }
         const separator = line.indexOf(':');
@@ -43,7 +48,8 @@ export async function serveBundle(bundle) {
         for (const rule of headerRules) {
             if (!rule.pattern.test(pathname)) continue;
             for (const [name, value] of rule.headers) {
-                matched[name] = matched[name] == null ? value : `${matched[name]}, ${value}`;
+                if (value == null) delete matched[name];
+                else matched[name] = matched[name] == null ? value : `${matched[name]}, ${value}`;
             }
         }
         return { 'Content-Length': String(size), 'Content-Type': mimeTypes[extname(file)] ?? 'application/octet-stream', ...matched };

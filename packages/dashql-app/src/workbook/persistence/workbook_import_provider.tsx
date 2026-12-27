@@ -49,6 +49,8 @@ export interface WorkbookImportOptions {
     onProgress?: WorkbookImportProgressConsumer;
     /// Add the cached query results of the workbook to the cache, true by default. A link never does.
     results?: boolean;
+    /// What to do with a registered workbook of the same id, for a caller that asked already. The import asks without.
+    conflict?: ConflictChoice;
 }
 
 /// A registered workbook with the id of an imported one
@@ -285,9 +287,9 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
             if (prepared == null) return null;
             return await commitImport(prepared, choice, options);
         };
-        if (conflict == null) {
+        if (conflict == null || options.conflict != null) {
             try {
-                return await run(null);
+                return await run(options.conflict ?? null);
             } catch (error) {
                 dropImport(preview);
                 throw error;

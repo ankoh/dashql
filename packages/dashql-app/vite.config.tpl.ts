@@ -233,8 +233,14 @@ export default vite.defineConfig(({ mode, command }) => {
         name: 'dashql-entrypoint-files',
         apply: 'serve' as const,
         configureServer(server: vite.ViteDevServer): void {
-            server.middlewares.use((req, _res, next) => {
+            server.middlewares.use((req, res, next) => {
                 if (req.url?.startsWith('/static/')) req.url = `/@fs${rootDir}${req.url}`;
+                // The page with the picker of Google is not isolated, like in _headers
+                if (req.url?.startsWith('/gdrive.html')) {
+                    const setHeader = res.setHeader.bind(res);
+                    res.setHeader = (name, value) =>
+                        /^(cross-origin-(opener|embedder)|document-isolation)-policy$/i.test(name) ? res : setHeader(name, value);
+                }
                 next();
             });
         },
@@ -328,6 +334,8 @@ export default vite.defineConfig(({ mode, command }) => {
                     embed: path.join(entrypointsDir, "embed.html"),
                     oauth_redirect: path.join(entrypointsDir, "oauth.html"),
                     tools: path.join(entrypointsDir, "tools.html"),
+                    // The login and the picker of Google Drive, the native apps have no drives
+                    ...(isNativeBuild ? {} : { gdrive: path.join(entrypointsDir, "gdrive.html") }),
                     ...(includesBrowserTests ? {
                         tests: path.join(entrypointsDir, "tests.html"),
                         tests_frame: path.join(entrypointsDir, "tests-frame.html"),

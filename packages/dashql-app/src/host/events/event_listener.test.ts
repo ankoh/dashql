@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { APP_EVENT_POST_MESSAGE_KIND, SETUP_WORKBOOK, SETUP_WORKBOOK_URL, type SetupEventVariant } from './event.js';
+import { APP_EVENT_POST_MESSAGE_KIND, SETUP_DRIVE_FILE, SETUP_WORKBOOK, SETUP_WORKBOOK_URL, type SetupEventVariant } from './event.js';
 import { parseClipboardSetup, PlatformEventListener, readWorkbookUrlParameter, type DeepLinkBridge } from './event_listener.js';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import { encodeWorkbookAppEvent } from '../../tests/mocks/app_events.js';
@@ -30,6 +30,18 @@ describe('PlatformEventListener clipboard events', () => {
         document.dispatchEvent(event);
         return { preventDefault, stopPropagation };
     }
+
+    it('hands over a link to a file in a drive and ignores one without a file', () => {
+        const listener = createListener();
+        const events: SetupEventVariant[] = [];
+        listener.subscribeSetupEvents(event => events.push(event));
+        const link = parseClipboardSetup('https://dashql.app/?drive=google%3Aabc');
+        expect(link).toEqual({ type: 'drive', value: 'google:abc' });
+        expect(listener.dispatchLink(link!, 'test')).toBe(true);
+        expect(events).toEqual([{ type: SETUP_DRIVE_FILE, value: { provider: 'google', fileId: 'abc' } }]);
+        expect(listener.dispatchLink({ type: 'drive', value: 'google' }, 'test')).toBe(false);
+        expect(events).toHaveLength(1);
+    });
 
     it.each([
         'dashql://localhost?workbook=https%3A%2F%2Fexample.com%2Fdashql-workbook.json',

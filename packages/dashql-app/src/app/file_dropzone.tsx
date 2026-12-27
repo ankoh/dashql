@@ -3,7 +3,7 @@ import * as styles from './file_dropzone.module.css';
 
 import { FileLoader, type FileLoaderDependencies } from './file_loader.js';
 import { FlavorLogo } from '../config/flavor_provider.js';
-import { FileDropHandlers, type FileDropHandler } from './file_drop_handler.js';
+import { FileDropHandlers, OpenWorkbookFile, type FileDropHandler } from './file_drop_handler.js';
 
 /// A drag stops when no drag over event follows within this time
 export const DRAG_TIMEOUT = 100;
@@ -21,7 +21,7 @@ function FileDropzoneArea() {
 }
 
 /// Shows the dropzone over the app while a file is dragged over the window. A drop goes to the handlers first, the
-/// dropzone loads the first file of a drop that none of them takes.
+/// dropzone loads the first file of a drop that none of them takes, and the files of `useOpenWorkbookFile`.
 export function FileDropzone(props: { children: React.ReactElement; fileLoader?: FileLoaderDependencies }) {
     const [droppedFile, setDroppedFile] = React.useState<File | null>(null);
     const [dragOngoing, setDragOngoing] = React.useState(false);
@@ -85,12 +85,14 @@ export function FileDropzone(props: { children: React.ReactElement; fileLoader?:
     // The app stays mounted under the dropzone, its handlers take the drop
     return (
         <FileDropHandlers.Provider value={handlers}>
-            <div className={styles.root}>
-                {droppedFile != null
-                    ? <FileLoader file={droppedFile} onDone={closeDropzone} dependencies={props.fileLoader} />
-                    : props.children}
-                {droppedFile == null && dragOngoing && <FileDropzoneArea />}
-            </div>
+            <OpenWorkbookFile.Provider value={setDroppedFile}>
+                <div className={styles.root}>
+                    {droppedFile != null
+                        ? <FileLoader file={droppedFile} onDone={closeDropzone} dependencies={props.fileLoader} />
+                        : props.children}
+                    {droppedFile == null && dragOngoing && <FileDropzoneArea />}
+                </div>
+            </OpenWorkbookFile.Provider>
         </FileDropHandlers.Provider>
     );
 }

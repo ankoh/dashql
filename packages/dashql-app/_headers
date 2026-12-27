@@ -7,6 +7,14 @@
   Document-Isolation-Policy: isolate-and-require-corp
   Access-Control-Allow-Origin: *
 
+# The login and the picker of Google Drive (src/drive/google/google_drive_page.ts). The picker is an iframe of Google,
+# which an isolated page can't load. Pages serves gdrive.html as /gdrive.
+/gdrive*
+  ! Cross-Origin-Opener-Policy
+  ! Cross-Origin-Embedder-Policy
+  ! Document-Isolation-Policy
+  Cache-Control: public, max-age=0, must-revalidate
+
 # A worker takes the Content-Security-Policy of its script response, the <meta> policy of the page does not reach it.
 # A page ignores the policy of a script that it loads, so the rule covers every script. The core batch worker compiles
 # Wasm, the HyperDB worker reads mounted files with fetches of blob: URLs, the embed starts the engine in a blob:
