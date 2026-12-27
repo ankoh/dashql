@@ -445,6 +445,8 @@ export default vite.defineConfig(({ mode, command }) => {
                         PROTOBUF_PATH,
                         path.dirname(SVG_SYMBOLS_PATH),
                         SNIPPETS_PATH,
+                        // The engine starts the workers of extensions from workers/udf_worker.js, no module imports it
+                        path.resolve(rootDir, '../../node_modules/hyperdb-wasm/dist'),
                     ]
                         .map(p => { try { return nodeFs.realpathSync(p); } catch { return p; } });
                     return paths;
