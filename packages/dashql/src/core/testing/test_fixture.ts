@@ -36,7 +36,7 @@ export function loadDataflowWasm(): Promise<Uint8Array> {
 /// The OAuth flows of a platform without any
 export const NO_OAUTH: RuntimeOAuth = {
     pkce: () => Promise.reject(new Error('no OAuth')),
-    flowInfo: () => ({ redirectVariant: 'WEB_OPENER_FLOW', redirectCallbackUrl: null, debugMode: false, flavor: null }),
+    flowInfo: () => ({ redirectVariant: 'WEB_OPENER_FLOW', redirectCallbackUrl: null, debugMode: false }),
     authorizeWithLoopback: () => Promise.reject(new Error('no OAuth')),
     authorizeWithRedirectPage: () => Promise.reject(new Error('no OAuth')),
     abort: () => { },

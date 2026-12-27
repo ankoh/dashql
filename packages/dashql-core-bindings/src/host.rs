@@ -291,7 +291,6 @@ export interface RuntimeOAuthFlowInfo {
     redirectVariant: 'WEB_OPENER_FLOW' | 'NATIVE_LINK_FLOW';
     redirectCallbackUrl: string | null;
     debugMode: boolean;
-    flavor: string | null;
 }
 /** The OAuth flows of the platform. A flow belongs to a setup by the id of the setup, `abort` with the id of the flow stops it: the runtime aborts a flow that it stops waiting for, e.g. a cancelled setup, which closes the loopback server or the window of the flow. */
 export interface RuntimeOAuth {

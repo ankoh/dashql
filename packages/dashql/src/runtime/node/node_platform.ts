@@ -11,7 +11,6 @@ const NO_OAUTH_FLOW: OAuthFlow = {
     redirectVariant: 'NATIVE_LINK_FLOW',
     redirectCallbackUrl: null,
     debugMode: false,
-    flavor: null,
     authorizeWithRedirectPage: () => Promise.reject(new Error('Node has no OAuth flow to authorize a connection')),
     authorizeWithLoopback: () => Promise.reject(new Error('Node has no OAuth flow to authorize a connection')),
 };

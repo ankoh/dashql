@@ -27,8 +27,6 @@ export interface OAuthFlow {
     readonly redirectCallbackUrl: string | null;
     /// Is the app a debug build? The redirect page shows the callback then.
     readonly debugMode: boolean;
-    /// The flavor of the app, the redirect page is branded with it
-    readonly flavor: string | null;
 
     /// Open the authorization URL and wait until the redirect page hands over a callback that `accepts` takes
     authorizeWithRedirectPage(

@@ -35,9 +35,6 @@ pub struct OAuthState {
     pub debug_mode: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub callback_url: Option<String>,
-    /// The flavor of the app that started the flow, the redirect page is branded with it
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub flavor: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub salesforce_provider: Option<OAuthSalesforceProvider>,
 }
@@ -64,8 +61,6 @@ pub struct OAuthFlowInfo {
     pub redirect_callback_url: Option<String>,
     /// Is the app a debug build?
     pub debug_mode: bool,
-    /// The flavor of the app
-    pub flavor: Option<String>,
 }
 
 /// What the OAuth flow of the platform shows while the user authorizes
@@ -91,7 +86,6 @@ pub fn salesforce_oauth_state(
         flow_variant: flow.redirect_variant.clone(),
         debug_mode: flow.debug_mode,
         callback_url: flow.redirect_callback_url.clone().filter(|u| !u.is_empty()),
-        flavor: flow.flavor.clone().filter(|f| !f.is_empty()),
         salesforce_provider: Some(OAuthSalesforceProvider {
             instance_url: params.instance_url.clone(),
             app_consumer_key: params.app_consumer_key.clone(),

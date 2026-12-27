@@ -205,12 +205,7 @@ impl OAuthHost for FakeHost {
     }
 
     fn flow_info(&self) -> OAuthFlowInfo {
-        OAuthFlowInfo {
-            redirect_variant: "WEB_OPENER_FLOW".into(),
-            redirect_callback_url: None,
-            debug_mode: false,
-            flavor: None,
-        }
+        OAuthFlowInfo { redirect_variant: "WEB_OPENER_FLOW".into(), redirect_callback_url: None, debug_mode: false }
     }
 
     fn authorize_with_loopback(

@@ -148,7 +148,6 @@ export function mockSalesforceOAuthFlow(mock: () => SalesforceConnectorMockConfi
         get redirectVariant() { return flow.redirectVariant; },
         get redirectCallbackUrl() { return flow.redirectCallbackUrl; },
         get debugMode() { return flow.debugMode; },
-        get flavor() { return flow.flavor; },
         authorizeWithRedirectPage: async (authorizationUrl, accepts, signal, onEvent) => {
             if (mock() == null) return await flow.authorizeWithRedirectPage(authorizationUrl, accepts, signal, onEvent);
             signal.throwIfAborted();

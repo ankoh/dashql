@@ -335,12 +335,7 @@ fn params() -> SalesforceConnectionParams {
 }
 
 fn flow() -> OAuthFlowInfo {
-    OAuthFlowInfo {
-        redirect_variant: "WEB_OPENER_FLOW".into(),
-        redirect_callback_url: None,
-        debug_mode: false,
-        flavor: None,
-    }
+    OAuthFlowInfo { redirect_variant: "WEB_OPENER_FLOW".into(), redirect_callback_url: None, debug_mode: false }
 }
 
 fn pkce() -> OAuthPkceChallenge {

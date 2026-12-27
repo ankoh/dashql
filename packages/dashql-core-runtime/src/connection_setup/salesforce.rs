@@ -308,7 +308,6 @@ fn logged_authorization(
         "flowVariant": state.flow_variant,
         "debugMode": state.debug_mode,
         "callbackUrl": state.callback_url,
-        "flavor": state.flavor,
         "salesforceProvider": {
             "instanceUrl": provider.map(|p| p.instance_url.clone()),
             "appConsumerKey": provider.map(|p| p.app_consumer_key.clone()),

@@ -32,7 +32,6 @@ redirect page, the platform generates the PKCE challenge and the flow id.
      flowVariant,
      debugMode,             // debug build
      callbackUrl?,          // WEB_OPENER_FLOW only: {origin of the app}/oauth.html
-     flavor?,               // a host with a brand of its own brands its redirect page, DashQL sets none
      salesforceProvider: { instanceUrl, appConsumerKey, requestedAt, expiresAt },  // expiresAt = requestedAt + 2 h
    }
    ```

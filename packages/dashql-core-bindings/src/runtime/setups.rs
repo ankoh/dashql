@@ -216,7 +216,6 @@ impl OAuthHost for RuntimeSetupHost {
             redirect_variant: string_field(&value, "redirectVariant").unwrap_or_default(),
             redirect_callback_url: string_field(&value, "redirectCallbackUrl"),
             debug_mode: field(&value, "debugMode").and_then(|debug| debug.as_bool()).unwrap_or(false),
-            flavor: string_field(&value, "flavor"),
         }
     }
 

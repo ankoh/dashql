@@ -107,7 +107,6 @@ export class PlatformRequests {
                     redirectVariant: flow?.redirectVariant ?? 'WEB_OPENER_FLOW',
                     redirectCallbackUrl: flow?.redirectCallbackUrl ?? null,
                     debugMode: flow?.debugMode ?? false,
-                    flavor: flow?.flavor ?? null,
                 };
             },
             authorizeWithLoopback: (setupId, id, url, callbackUrl, onEvent) => run(setupId, id, (flow, signal) =>

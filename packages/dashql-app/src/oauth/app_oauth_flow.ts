@@ -27,8 +27,6 @@ export class AppOAuthFlow implements OAuthFlow {
     get debugMode(): boolean {
         return isDebugBuild();
     }
-    /// The redirect page is always branded as DashQL
-    readonly flavor = null;
 
     async authorizeWithRedirectPage(
         authorizationUrl: URL,
