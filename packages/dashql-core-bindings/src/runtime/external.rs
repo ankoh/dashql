@@ -545,7 +545,7 @@ impl ExternalChanges {
         };
         let host = JsStorage { platform: self.platform.clone(), state: self.storage.clone() };
         let catalog = dashql_core_runtime::workbook::new_catalog();
-        let state = connection_state(&host, &stored, catalog, false)?;
+        let state = connection_state(&host, &stored, catalog)?;
         let params = state.params().to_value();
         let connection_id = self.connections.adopt(state)?;
         Ok(ResolvedConnection { connection_id, params })

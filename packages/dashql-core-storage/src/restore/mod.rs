@@ -23,11 +23,10 @@ use dashql_core::error::{Error, Result};
 use serde_json::Value;
 
 use crate::storage::{
-    FolderListing, ManifestList, StorageHost, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult,
-    WriteTask,
+    FolderListing, StorageHost, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult, WriteTask,
 };
 use crate::workbook_format::data::decode_connection;
-use crate::workbook_format::data::{ConnectionEntry, WorkbookCloudLink, WorkbookConnection};
+use crate::workbook_format::data::{ConnectionEntry, WorkbookConnection};
 use crate::workbook_format::restore::{not_restored_error, RestoreConnection, RestorePlanner, RestoredWorkbookPlan};
 use crate::workbook_format::validation::{
     describe_invalid_workbook, is_valid_uuid, InvalidWorkbook, WorkbookValidationError,
@@ -37,7 +36,7 @@ use dashql_core_runtime::attachments::DataFile;
 use dashql_core_runtime::connections::{ConnectionAction, ConnectionParams, ConnectionState, ConnectionStateOptions};
 use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::time::iso_timestamp_f64;
-use dashql_core_runtime::workbook::{new_catalog, ScriptConnection, Workbook, WorkbookOrigin};
+use dashql_core_runtime::workbook::{new_catalog, ScriptConnection, Workbook};
 
 /// What the restore asks of the platform: the workbook tree, the workbook file, the scripts and attachments of a
 /// workbook, the connections of the app manifest and the files of a connection. Stored files are untrusted, the restore
@@ -51,9 +50,8 @@ pub trait RestoreHost: Host {
     async fn list_workbooks(&self) -> std::result::Result<Vec<String>, HostError>;
     /// The workbook file of a workbook as JSON
     async fn load_workbook(&self, workbook_id: &str) -> std::result::Result<Value, HostError>;
-    /// The connection entries of a list of the app manifest, none if the manifest has none
-    async fn load_manifest_connections(&self, list: ManifestList)
-        -> std::result::Result<Option<Vec<Value>>, HostError>;
+    /// The connection entries of the app manifest, none if the manifest has none
+    async fn load_manifest_connections(&self) -> std::result::Result<Option<Vec<Value>>, HostError>;
     /// The script files of a workbook as (file name, text)
     async fn load_scripts(&self, workbook_id: &str) -> std::result::Result<Vec<(String, String)>, HostError>;
     /// The data files of a workbook
@@ -149,14 +147,12 @@ pub struct LiveConnection {
     pub script_connection: Rc<ScriptConnection>,
 }
 
-/// Create the state of a stored connection, a cloud if it comes from the clouds of the app manifest. A restored
-/// connection is active. A draft that can't be read is dropped, the saved params stay. The runtime creates the
-/// connections of a workbook folder that changed outside the app with it.
+/// Create the state of a stored connection. A restored connection is active. A draft that can't be read is dropped, the
+/// saved params stay. The runtime creates the connections of a workbook folder that changed outside the app with it.
 pub fn connection_state<H: RestoreHost>(
     host: &H,
     connection: &RestoreConnection,
     catalog: Catalog,
-    cloud: bool,
 ) -> Result<ConnectionState> {
     let now = host.now();
     let (_, details) = decode_connection(&connection.params, &connection.connection_id)?;
@@ -176,7 +172,7 @@ pub fn connection_state<H: RestoreHost>(
         None => None,
     };
     let capabilities = host.settings().capabilities;
-    let options = ConnectionStateOptions { active: true, params: None, params_draft, capabilities, cloud };
+    let options = ConnectionStateOptions { active: true, params: None, params_draft, capabilities };
     let mut state = ConnectionState::with_catalog(&connection.connection_id, details, options, now, catalog);
     if let Some(name) = &connection.name {
         state.apply(ConnectionAction::Rename(name.clone()), now)?;
@@ -221,18 +217,11 @@ enum WorkbookOutcome {
     ScriptsFailed(InvalidWorkbook),
 }
 
-/// A promoted workbook with the name, the default view and the cloud link that its file holds
+/// A promoted workbook with the name and the default view that its file holds
 struct Promotion {
     workbook_id: String,
     name: Option<String>,
     default_view: Option<String>,
-    cloud: Option<WorkbookCloudLink>,
-}
-
-/// Does a link to a cloud name its published workbook and version?
-fn cloud_link_ids(link: &Value) -> bool {
-    let text = |key: &str| link.get(key).and_then(Value::as_str).is_some();
-    text("workbookId") && text("versionId")
 }
 
 /// The state of one restore
@@ -304,45 +293,32 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
             .cloned()
             .collect();
         for connection in missing {
-            let state = connection_state(self.host, &connection, new_catalog(), false)?;
+            let state = connection_state(self.host, &connection, new_catalog())?;
             self.script_connections.insert(connection.connection_id.clone(), state.script_connection().clone());
             self.states.push(state);
         }
         Ok(())
     }
 
-    /// Restore an entry of a list of the app manifest: a connection with its catalog, or a cloud. A cloud is no
-    /// connection of the workbooks: the planner doesn't know it, so no workbook resolves to it, and it keeps no catalog.
-    async fn restore_manifest_entry(&mut self, entry: &Value, list: ManifestList) {
-        let cloud = list == ManifestList::Clouds;
-        let kind = if cloud { "cloud" } else { "connection" };
+    /// Restore an entry of the app manifest, a connection with its catalog
+    async fn restore_manifest_entry(&mut self, entry: &Value) {
         let Some(entry) = ConnectionEntry::from_json(entry) else {
-            let error = format!("the {kind} entry can't be read");
-            self.log(LogLevel::Warn, &format!("Failed to restore {kind}"), &[("error", &error)]);
+            let error = "the connection entry can't be read";
+            self.log(LogLevel::Warn, "Failed to restore connection", &[("error", error)]);
             return;
         };
-        self.log(LogLevel::Info, &format!("Restoring manifest {kind}"), &[("connectionId", &entry.id)]);
+        self.log(LogLevel::Info, "Restoring manifest connection", &[("connectionId", &entry.id)]);
         // Workbooks that reference a connection that fails register it again from their copies
-        let created =
-            connection_state(self.host, &RestoreConnection::of_entry(&entry), new_catalog(), cloud).and_then(|state| {
-                if cloud {
-                    Ok(state)
-                } else {
-                    self.planner.restore_manifest_connection(&entry).map(|_| state)
-                }
-            });
+        let created = connection_state(self.host, &RestoreConnection::of_entry(&entry), new_catalog())
+            .and_then(|state| self.planner.restore_manifest_connection(&entry).map(|_| state));
         let state = match created {
             Ok(state) => state,
             Err(error) => {
                 let details = [("connectionId", entry.id.as_str()), ("error", &error.message)];
-                self.log(LogLevel::Warn, &format!("Failed to restore {kind}"), &details);
+                self.log(LogLevel::Warn, "Failed to restore connection", &details);
                 return;
             }
         };
-        if cloud {
-            self.states.push(state);
-            return;
-        }
         self.script_connections.insert(entry.id.clone(), state.script_connection().clone());
         self.states.push(state);
         self.restore_catalog(&entry.id, &[("connectionId", &entry.id)]).await;
@@ -552,12 +528,10 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
         match created {
             Ok(restored) => {
                 if promoted {
-                    let cloud = restored.metadata.get("cloud").and_then(WorkbookCloudLink::from_json);
                     self.promotions.push(Promotion {
                         workbook_id: workbook_id.to_string(),
                         name: stored_name,
                         default_view,
-                        cloud,
                     });
                 }
                 let count = restored.workbook.scripts().len().to_string();
@@ -607,11 +581,6 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
         if plan.metadata.is_ephemeral() {
             workbook.set_ephemeral(true);
         }
-        // The link to a cloud as the file holds it is the origin of the workbook, a preview is read-only
-        if let Some(cloud) = metadata.get("cloud").filter(|cloud| cloud_link_ids(cloud)) {
-            let read_only = cloud.get("preview").and_then(Value::as_bool) == Some(true);
-            workbook.set_stored_origin(Some(WorkbookOrigin { link: cloud.clone(), read_only }));
-        }
         for script in &plan.scripts {
             let connection = self.script_connection(&script.connection.connection_id)?;
             let text = texts.get(&script.name).map(String::as_str).unwrap_or("");
@@ -627,8 +596,10 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
             }
         }
         workbook.set_stored_attachments(data_files);
-        if plan.promoted {
-            if let Some(fields) = metadata.as_object_mut() {
+        if let Some(fields) = metadata.as_object_mut() {
+            // The link to a published workbook of a cloud, of an earlier version
+            fields.shift_remove("cloud");
+            if plan.promoted {
                 fields.shift_remove("ephemeral");
             }
         }
@@ -650,7 +621,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                 if let (Some(state), Some(fields)) = (self.state(&entry.id), json.as_object_mut()) {
                     fields.insert("params".to_string(), state.params().to_value());
                 }
-                let task = WriteTask::WriteConnectionEntry { list: ManifestList::Connections, entry: json };
+                let task = WriteTask::WriteConnectionEntry { entry: json };
                 writes.push(PendingWrite { result: writer.write_durable(task), what: entry.id.clone() });
             }
             for (connection_id, file_name, text) in std::mem::take(&mut self.connection_files) {
@@ -688,7 +659,6 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                 name: promotion.name,
                 default_view: promotion.default_view,
                 ephemeral: false,
-                cloud: promotion.cloud,
             };
             writes.push(PendingWrite { result: writer.write_durable(task), what: promotion.workbook_id });
         }
@@ -734,15 +704,14 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
         let listed = async {
             let entries = host.list_workbooks().await?;
             if !host.owns_connections() {
-                return Ok((entries, Vec::new(), Vec::new()));
+                return Ok((entries, Vec::new()));
             }
-            let connections = host.load_manifest_connections(ManifestList::Connections).await?.unwrap_or_default();
-            let clouds = host.load_manifest_connections(ManifestList::Clouds).await?.unwrap_or_default();
-            Ok::<_, HostError>((entries, connections, clouds))
+            let connections = host.load_manifest_connections().await?.unwrap_or_default();
+            Ok::<_, HostError>((entries, connections))
         }
         .await;
         match listed {
-            Ok((entries, connections, clouds)) => {
+            Ok((entries, connections)) => {
                 let count = entries.len().to_string();
                 let connection_count = connections.len().to_string();
                 host.log(
@@ -751,10 +720,8 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
                     &[("workbookCount", &count), ("connectionCount", &connection_count)],
                 );
                 // The connections before the workbooks that reference them
-                for (list, entries) in [(ManifestList::Connections, &connections), (ManifestList::Clouds, &clouds)] {
-                    for entry in entries {
-                        run.restore_manifest_entry(entry, list).await;
-                    }
+                for entry in &connections {
+                    run.restore_manifest_entry(entry).await;
                 }
                 run.progress.add_total(u32::try_from(entries.len()).unwrap_or(u32::MAX));
                 run.report();

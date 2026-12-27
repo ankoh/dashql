@@ -16,7 +16,6 @@ use dashql_core_runtime::connections::{
     ConnectorDetails, DetailedError, JsonObject, RelationName,
 };
 use dashql_core_runtime::hyper::link as rt_link;
-use dashql_core_runtime::hyper::local_cloud::embedded_cloud_databases;
 use dashql_core_runtime::query::QueryExecutionHistory;
 use dashql_core_storage::storage::WriteOutcome;
 
@@ -433,17 +432,6 @@ impl From<ConnectionLabelParts> for ConnectionLabel {
     }
 }
 
-/// A database of the clouds folder that a connection of the embedded Hyper attaches
-#[derive(Clone, Debug, Serialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null)]
-pub struct ConnectionCloudDatabase {
-    /// The path relative to the OPFS folder of the app, e.g. `clouds/local.hyper`
-    pub path: String,
-    /// The alias of the database in the session
-    pub alias: String,
-}
-
 /// A connection, the slice `connection` of the runtime. The field names are the ones the app reads. The queries are
 /// listed by id, each one is a slice `query` of its own: the connection changes when a query starts or finishes, not
 /// with the progress of a query.
@@ -464,24 +452,12 @@ pub struct ConnectionView {
     pub name: Option<String>,
     /// The label of the connection without the ordinal of the list, see `ConnectionListEntry.label`
     pub label: ConnectionLabel,
-    /// Is the connection a cloud, the store of published workbooks? Workbooks never use a cloud and the lists of
-    /// connections leave it out (docs/design/cloud.md).
-    pub cloud: bool,
-    /// Is the connection the embedded Hyper of the app? A connection of the embedded Hyper that attaches a database of
-    /// the clouds folder, a local cloud, is a connection of its own like one to a server.
+    /// Is the connection the embedded Hyper of the app?
     pub embedded: bool,
-    /// Is the connection a local cloud, a connection of the embedded Hyper that attaches the database of the local
-    /// cloud?
-    pub local_cloud: bool,
-    /// The database of DashQL in the sessions of the connection when it is a cloud, e.g. `dashql`, null if it can't be
-    /// one
-    pub cloud_database: Option<String>,
     /// Does the connection offer an operational overview?
     pub supports_overview: bool,
     /// Does the connection speak to the Hyper of a link? Its token stays in the storage of the tab.
     pub hyper_link: bool,
-    /// The databases of the clouds folder that the params attach to the embedded Hyper, dropped with the connection
-    pub cloud_databases: Vec<ConnectionCloudDatabase>,
     /// Is the connection connected or connecting? An open connection keeps its protocol and can't be merged.
     pub open: bool,
     /// The health as the app prints it, e.g. `Not Started`
@@ -535,19 +511,9 @@ impl ConnectionView {
             connector_type: state.connector_type().into(),
             name: state.name().map(str::to_string),
             label: label::connection_label_parts(state, None).into(),
-            cloud: state.cloud(),
             embedded: label::is_hyper_wasm_connection(state),
-            local_cloud: label::is_local_cloud(state.params()),
-            cloud_database: label::cloud_database(state.params()).map(str::to_string),
             supports_overview: label::supports_connection_overview(state),
             hyper_link: rt_link::is_hyper_link_params(state.params()),
-            cloud_databases: match state.params().connector {
-                rt::ConnectorType::Hyper => embedded_cloud_databases(Some(&state.params().params))
-                    .into_iter()
-                    .map(|database| ConnectionCloudDatabase { path: database.path, alias: database.alias })
-                    .collect(),
-                _ => Vec::new(),
-            },
             open: state.health().is_open(),
             health_label: state.health().to_string(),
             reads_attachments: dashql_core_runtime::connections::label::reads_attachments(state.details()),
@@ -586,11 +552,8 @@ pub struct ConnectionListEntry {
     #[tsify(type = "ConnectorType")]
     pub connector_type: ConnectorType,
     pub active: bool,
-    /// Is the connection listed next to the workbooks? Connections that workbooks use are, as are active ones, a cloud
-    /// never is.
+    /// Is the connection listed next to the workbooks? Connections that workbooks use are, as are active ones.
     pub listed: bool,
-    /// Is the connection a cloud? The clouds are listed apart from the connections, in this order.
-    pub cloud: bool,
     /// The number of the connection among the listed connections of its connector from 1, null if it is the only one
     pub ordinal: Option<u32>,
     /// The label of the connection with its ordinal, e.g. `Hyper #2 Wasm`
@@ -610,7 +573,7 @@ pub struct ConnectionListView {
 
 impl ConnectionListView {
     /// The list as DashQL shows it: a connection is listed next to the workbooks when workbooks use it or it is
-    /// active and it is no cloud, the listed connections of a connector are numbered when there are several
+    /// active, the listed connections of a connector are numbered when there are several
     pub fn of(listed: &[ListedConnection]) -> Self {
         let mut connections: Vec<ConnectionListEntry> = listed
             .iter()
@@ -618,8 +581,7 @@ impl ConnectionListView {
                 connection_id: connection.connection_id.clone(),
                 connector_type: connection.connector_type.into(),
                 active: connection.active,
-                listed: (connection.used || connection.active) && !connection.cloud,
-                cloud: connection.cloud,
+                listed: connection.used || connection.active,
                 ordinal: None,
                 label: label::label_parts(
                     connection.connector_type,
@@ -672,20 +634,9 @@ mod tests {
             connector_type,
             active,
             used,
-            cloud: false,
             name: None,
             label_detail: "Http",
         }
-    }
-
-    #[test]
-    fn never_lists_a_cloud_and_leaves_it_out_of_the_numbers() {
-        let cloud = ListedConnection { cloud: true, ..listed("c", rt::ConnectorType::Hyper, true, false) };
-        let view = ConnectionListView::of(&[listed("a", rt::ConnectorType::Hyper, true, false), cloud]);
-        let shown: Vec<(bool, bool, Option<u32>)> =
-            view.connections.iter().map(|c| (c.listed, c.cloud, c.ordinal)).collect();
-        assert_eq!(shown, [(true, false, None), (false, true, None)]);
-        assert_eq!(view.connections[0].label.text, "Hyper Http");
     }
 
     #[test]

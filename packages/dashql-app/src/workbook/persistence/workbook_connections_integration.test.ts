@@ -28,7 +28,6 @@ declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 class Registry extends WorkbookTestRegistry {}
 
 const WORKBOOK_ID = '11111111-2222-4333-8444-555555555555';
-const IMPORTED_WORKBOOK_ID = '22222222-3333-4444-8555-666666666666';
 /// The embedded database of the workbook
 const HYPER_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const HYPER_PARAMS = { hyper: {} } as WorkbookData['connections'][number]['params'];
@@ -339,12 +338,12 @@ describe('Workbook connections', () => {
             // The embedded database is the one of the app, the user is asked about the other connection
             expect(preview.questions.map(question => question.candidates.map(candidate => candidate.id))).toEqual([[TRINO_ID]]);
             const connections = Object.fromEntries(preview.questions.map(question => [question.connectionId, { kind: 'separate' as const }]));
-            await runtime.commitImport(preview.importId, { connections, workbookId: IMPORTED_WORKBOOK_ID, restore: false });
+            const { workbookId: importedId } = await runtime.commitImport(preview.importId, { connections, restore: false });
             await runtime.storage.flush();
 
             const restored = await restore(backend);
-            expect(scriptOf(restored, 'define.sql', IMPORTED_WORKBOOK_ID).connectionId).toBe(HYPER_ID);
-            const remote = scriptOf(restored, 'remote.sql', IMPORTED_WORKBOOK_ID).connectionId;
+            expect(scriptOf(restored, 'define.sql', importedId).connectionId).toBe(HYPER_ID);
+            const remote = scriptOf(restored, 'remote.sql', importedId).connectionId;
             expect(remote).not.toBe(TRINO_ID);
             expect(restored.runtime.connection(remote)?.connectorType).toBe(ConnectorType.TRINO);
             expect(restored.runtime.catalog(remote)).not.toBe(restored.runtime.catalog(TRINO_ID));
@@ -356,8 +355,8 @@ describe('Workbook connections', () => {
                 question.connectionId,
                 { kind: 'link' as const, connectionId: question.candidates[0].id },
             ]));
-            await runtime.commitImport(preview.importId, { connections, workbookId: IMPORTED_WORKBOOK_ID, restore: false });
-            expect(registry.workbooks.get(IMPORTED_WORKBOOK_ID)!.scripts).toEqual([
+            const { workbookId: importedId } = await runtime.commitImport(preview.importId, { connections, restore: false });
+            expect(registry.workbooks.get(importedId)!.scripts).toEqual([
                 { name: 'define.sql', connectionId: HYPER_ID },
                 { name: 'remote.sql', connectionId: TRINO_ID },
             ]);
@@ -365,8 +364,8 @@ describe('Workbook connections', () => {
 
             const restored = await restore(backend);
             // Both workbooks share the connections of the app
-            expect(scriptOf(restored, 'remote.sql', IMPORTED_WORKBOOK_ID).connectionId).toBe(TRINO_ID);
-            expect([...workbooksOf(restored, TRINO_ID)].sort()).toEqual([WORKBOOK_ID, IMPORTED_WORKBOOK_ID].sort());
+            expect(scriptOf(restored, 'remote.sql', importedId).connectionId).toBe(TRINO_ID);
+            expect([...workbooksOf(restored, TRINO_ID)].sort()).toEqual([WORKBOOK_ID, importedId].sort());
         });
     });
 });

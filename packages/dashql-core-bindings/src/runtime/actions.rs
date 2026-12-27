@@ -9,7 +9,6 @@ use super::computation::{ComputationOrderBy, ComputationSearchKind};
 use super::workbooks::view::WorkbookDataFile;
 use crate::extensions::ExtensionFunction;
 use crate::runtime::connections::view::{ConnectionTableName, ConnectorType, JsonParams};
-use crate::views::JsonValue;
 
 /// The actions of a computation of a result table (`{ computation: tableId }`)
 #[derive(Clone, Debug, Deserialize, Tsify)]
@@ -65,11 +64,6 @@ pub enum AppAction {
         #[serde(default)]
         #[tsify(optional)]
         name: Option<String>,
-        /// Is the connection a cloud, the store of published workbooks? Workbooks never use a cloud and the lists of
-        /// connections leave it out, its entry goes into the clouds of the app manifest (docs/design/cloud.md).
-        #[serde(default)]
-        #[tsify(optional)]
-        cloud: Option<bool>,
     },
     /// Create a workbook without scripts on a connection and write it, the outcome names its id
     CreateWorkbook {
@@ -200,13 +194,6 @@ pub enum WorkbookAction {
     /// The data files of the workbook as storage lists them
     SetWorkbookAttachments {
         files: Vec<WorkbookDataFile>,
-    },
-
-    /// Link the workbook to a published workbook, the whole link is written into the workbook file, null removes it
-    SetCloudLink {
-        #[serde(default)]
-        #[tsify(optional)]
-        link: Option<JsonValue>,
     },
 }
 

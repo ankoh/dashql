@@ -17,7 +17,7 @@ use dashql_core_storage::restore::{
     AppRestore, LiveConnection, RestoreHost, RestoreOptions, RestoreProgress, RestoredState,
 };
 use dashql_core_storage::storage::{
-    ConnectionsUpdate, Expect, FileStamp, FolderListing, ManifestList, NamedStamp, StorageHost, StorageWriter,
+    ConnectionsUpdate, Expect, FileStamp, FolderListing, NamedStamp, StorageHost, StorageWriter,
 };
 use dashql_core_storage::workbook_format::bundle::{DataFileData, ScriptData, WorkbookBundle, WorkbookBundleCatalog};
 use dashql_core_storage::workbook_format::data::{WorkbookData, WORKBOOK_FORMAT_VERSION};
@@ -43,8 +43,6 @@ struct Store {
     data_files: BTreeMap<String, Vec<String>>,
     /// The connections of the app manifest, none for a storage without a registry
     connections: Option<Vec<Value>>,
-    /// The clouds of the app manifest
-    clouds: Option<Vec<Value>>,
     connection_files: BTreeMap<String, String>,
     owns_connections: bool,
     /// Workbooks whose files can't be read
@@ -59,16 +57,6 @@ struct Store {
     reads: Vec<String>,
     logs: Vec<(LogLevel, String, Vec<(String, String)>)>,
     progress: Vec<RestoreProgress>,
-}
-
-impl Store {
-    /// The entries of a list of the app manifest
-    fn list_mut(&mut self, list: ManifestList) -> &mut Option<Vec<Value>> {
-        match list {
-            ManifestList::Connections => &mut self.connections,
-            ManifestList::Clouds => &mut self.clouds,
-        }
-    }
 }
 
 #[derive(Clone)]
@@ -151,12 +139,12 @@ impl StorageHost for FakeHost {
         Ok(self.store.borrow().data_files.get(workbook_id).cloned().unwrap_or_default())
     }
 
-    async fn update_connections(&self, list: ManifestList, mut update: ConnectionsUpdate) -> Result<(), HostError> {
-        let current = self.store.borrow_mut().list_mut(list).clone();
+    async fn update_connections(&self, mut update: ConnectionsUpdate) -> Result<(), HostError> {
+        let current = self.store.borrow().connections.clone();
         if let Some(next) = update(current) {
             let mut store = self.store.borrow_mut();
-            store.calls.push(list.key().to_string());
-            *store.list_mut(list) = Some(next);
+            store.calls.push("connections".to_string());
+            store.connections = Some(next);
         }
         Ok(())
     }
@@ -190,8 +178,8 @@ impl RestoreHost for FakeHost {
         StorageHost::load_workbook(self, workbook_id).await
     }
 
-    async fn load_manifest_connections(&self, list: ManifestList) -> Result<Option<Vec<Value>>, HostError> {
-        Ok(self.store.borrow_mut().list_mut(list).clone())
+    async fn load_manifest_connections(&self) -> Result<Option<Vec<Value>>, HostError> {
+        Ok(self.store.borrow().connections.clone())
     }
 
     async fn load_scripts(&self, workbook_id: &str) -> Result<Vec<(String, String)>, HostError> {
@@ -554,27 +542,29 @@ fn lets_the_app_manifest_win_over_stale_copies() {
 }
 
 #[test]
-fn restores_the_clouds_apart_from_the_connections_of_the_workbooks() {
-    let fixture = Fixture::new();
-    fixture.host.store.borrow_mut().clouds =
-        Some(vec![json!({ "id": OTHER_CONNECTION, "params": hyper_http(), "name": "Team" })]);
-    // A workbook with a connection of the same params keeps its own, it never resolves to the cloud
-    let copies = json!([{ "connectionId": CONNECTION, "params": hyper_http() }]);
-    let scripts = json!([{ "name": "a.sql", "connectionId": CONNECTION }]);
-    fixture.add_workbook(WORKBOOK, workbook(WORKBOOK, copies, scripts), &[("a.sql", "SELECT 1")]);
-    let restored = fixture.restore();
+fn restores_a_workbook_of_a_cloud_of_an_earlier_version_as_a_workbook_of_its_own() {
+    for preview in [false, true] {
+        let fixture = Fixture::new();
+        let copies = json!([{ "connectionId": CONNECTION, "params": hyper_http() }]);
+        let scripts = json!([{ "name": "a.sql", "connectionId": CONNECTION }]);
+        let mut file = workbook(WORKBOOK, copies, scripts);
+        file["metadata"] = json!({
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "cloud": { "workbookId": "w", "versionId": "v", "connectionId": OTHER_CONNECTION, "preview": preview },
+        });
+        fixture.add_workbook(WORKBOOK, file, &[("a.sql", "SELECT 1")]);
+        let mut restored = fixture.restore();
 
-    assert_eq!(connection_ids(&restored), vec![OTHER_CONNECTION, CONNECTION]);
-    let cloud = connection(&restored, OTHER_CONNECTION);
-    assert!(cloud.cloud() && cloud.active());
-    assert_eq!(cloud.name(), Some("Team"));
-    assert!(!connection(&restored, CONNECTION).cloud());
-    assert_eq!(script_names(&restored, WORKBOOK), ["a.sql"]);
-    // The restore writes the connection of the workbook into the connections, the clouds stay as they are
-    let store = fixture.host.store.borrow();
-    let ids = |list: &Option<Vec<Value>>| -> Vec<Value> { list.iter().flatten().map(|e| e["id"].clone()).collect() };
-    assert_eq!(ids(&store.connections), [json!(CONNECTION)]);
-    assert_eq!(ids(&store.clouds), [json!(OTHER_CONNECTION)]);
+        assert!(restored.invalid_workbooks.is_empty());
+        assert_eq!(connection_ids(&restored), vec![CONNECTION]);
+        assert_eq!(script_names(&restored, WORKBOOK), ["a.sql"]);
+        // The link is gone, the workbook can be changed
+        assert_eq!(restored.workbooks[0].metadata, json!({ "createdAt": "2026-01-01T00:00:00.000Z" }));
+        let workbook = &mut restored.workbooks[0].workbook;
+        assert!(workbook.rename(Some("Mine")).unwrap().changed);
+        let key = workbook.scripts()[0].key();
+        assert!(workbook.set_script_text(key, "SELECT 2", false).unwrap().changed);
+    }
 }
 
 #[test]
@@ -989,41 +979,6 @@ mod persistence {
     }
 
     #[test]
-    fn writes_a_cloud_into_the_clouds_without_a_catalog() {
-        let params = ConnectionParams::from_json(&hyper_http().to_string()).unwrap();
-        let options =
-            ConnectionStateOptions { active: true, cloud: true, params: Some(params.clone()), ..Default::default() };
-        let mut next = ConnectionState::new(CONNECTION, ConnectionDetails::new(&params), options, 0.0);
-        let prev = PersistedConnection { params: trino("https://old"), ..PersistedConnection::of_state(&next) };
-        let list = |writes: &ConnectionWrites| -> Vec<ManifestList> {
-            writes
-                .writes
-                .iter()
-                .filter_map(|write| match &write.task {
-                    WriteTask::WriteConnectionEntry { list, .. } | WriteTask::DeleteConnectionEntry { list, .. } => {
-                        Some(*list)
-                    }
-                    _ => None,
-                })
-                .collect()
-        };
-        assert_eq!(
-            list(&connection_writes(CONNECTION, &prev, &next, &ConnectionChange::Other, &[])),
-            [ManifestList::Clouds]
-        );
-        next.apply(ConnectionAction::Rename("Team".into()), 1.0).unwrap();
-        let prev = PersistedConnection::of_state(&next);
-        let refresh = ConnectionChange::CatalogUpdateFinished {
-            status: CatalogUpdateTaskStatus::Succeeded,
-            refreshed: true,
-            changed: None,
-        };
-        assert!(connection_writes(CONNECTION, &prev, &next, &refresh, &[]).writes.is_empty());
-        let deleted = connection_writes(CONNECTION, &prev, &next, &ConnectionChange::Deleted, &[]);
-        assert_eq!(list(&deleted), [ManifestList::Clouds]);
-    }
-
-    #[test]
     fn deletes_an_active_connection() {
         let next = state(&trino("https://a"), true);
         let prev = PersistedConnection::of_state(&next);
@@ -1054,7 +1009,7 @@ mod persistence {
         let host = fixture.host.clone();
         let outcome = fixture.run(async move {
             let workbooks = vec![WORKBOOK.to_string(), OTHER_WORKBOOK.to_string()];
-            save_connection(&writer, CONNECTION, ManifestList::Connections, entry, &params, &workbooks, move || {
+            save_connection(&writer, CONNECTION, entry, &params, &workbooks, move || {
                 // The manifest is written when the params are committed
                 assert_eq!(host.store.borrow().connections.as_ref().map(Vec::len), Some(1));
                 commit.set(true);

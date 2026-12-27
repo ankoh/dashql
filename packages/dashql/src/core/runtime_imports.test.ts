@@ -61,33 +61,12 @@ function createRuntime() {
 }
 
 describe('The imports and exports of the runtime', () => {
-    it('export the workbook tables with the attachments by handle', async () => {
-        const { runtime, platform } = createRuntime();
-        let rows: Record<string, Record<string, unknown>[]> = {};
-        let files: unknown[] = [];
-        const outcome = await runtime.exportWorkbook(WB, { format: 'tables', preserveUuids: true }, async tables => {
-            rows = tables.rows;
-            files = tables.data.map(entry => platform.handles.get(entry.file));
-        });
-        expect(outcome.results).toEqual({ cachedScripts: 0, totalScripts: 0, bytes: 0 });
-        // One version under a fresh id, every row carries its key
-        expect(rows['workbook_versions']).toEqual([expect.objectContaining({ workbook_id: WB, name: 'Sales' })]);
-        const key = { workbook_id: WB, version_id: rows['workbook_versions'][0].version_id };
-        expect(key.version_id).toMatch(/^[0-9a-f-]{36}$/);
-        expect(rows['workbook_scripts']).toEqual([expect.objectContaining({ ...key, name: 'a.sql', connection_id: CONNECTION, text: 'select 1' })]);
-        expect(rows['workbook_attachments']).toEqual([expect.objectContaining({ ...key, name: 'data.parquet' })]);
-        // The attachment stays with the host, the export names it by handle
-        expect(files).toEqual([new Uint8Array([1, 2, 3])]);
-        runtime.free();
-    });
-
     it('export an archive and import it as a new workbook', async () => {
         const { runtime, platform, storage } = createRuntime();
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive' }, null);
-        expect(exported.archive).not.toBeNull();
+        const exported = await runtime.exportWorkbook(WB, {});
 
         // The export gave the workbook and its connection fresh ids, the import registers it as a new workbook
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         const workbook = preview.workbook as { workbookId: string; name: string; connections: { connectionId: string }[] };
         expect(workbook.workbookId).not.toBe(WB);
         expect(workbook.name).toBe('Sales');
@@ -96,21 +75,21 @@ describe('The imports and exports of the runtime', () => {
         const steps: string[] = [];
         const outcome = await runtime.commitImport(preview.importId, {}, step => steps.push(step));
         expect(outcome).toMatchObject({ workbookId: workbook.workbookId, restored: true, results: null });
-        expect(outcome.registered).toEqual([workbook.connections[0].connectionId]);
         expect(steps.at(-1)).toBe('open');
         expect(storage.scripts.get(workbook.workbookId)).toEqual(new Map([['a.sql', 'select 1']]));
         expect(storage.dataFiles.get(workbook.workbookId)).toEqual(new Map([['data.parquet', new Uint8Array([1, 2, 3])]]));
         // The runtime restored the workbook
         expect(runtime.views('workbook', [workbook.workbookId])[0]).toMatchObject({ name: 'Sales' });
-        platform.handles.release(exported.archive!);
+        platform.handles.release(exported.archive);
         runtime.free();
     });
 
     it('link a connection as an archive in the parameter zip', async () => {
         const { runtime } = createRuntime();
-        const preview = await runtime.readImport({ archive: (await runtime.exportWorkbook(WB, { format: 'archive' }, null)).archive! });
-        const { registered } = await runtime.commitImport(preview.importId, {}, null);
-        const link = await runtime.exportConnection(registered[0], { linkBase: 'https://app.dashql.app' });
+        const preview = await runtime.readImport({ archive: (await runtime.exportWorkbook(WB, {})).archive });
+        const { connections } = preview.workbook as { connections: { connectionId: string }[] };
+        await runtime.commitImport(preview.importId, {}, null);
+        const link = await runtime.exportConnection(connections[0].connectionId, { linkBase: 'https://app.dashql.app' });
         expect(link).toBe('https://app.dashql.app/?zip=YXJjaGl2ZQ');
         runtime.free();
     });
@@ -127,8 +106,8 @@ describe('The imports and exports of the runtime', () => {
         const source = testPlatform(storage);
         const sourceRuntime = dql!.createRuntime({ ...source.platform, archives: testArchives(source.platform.handles) });
         sourceRuntime.runCatalogLoader(false);
-        const exported = await sourceRuntime.exportWorkbook(WB, { format: 'archive' }, null);
-        const archive = source.platform.handles.get(exported.archive!);
+        const exported = await sourceRuntime.exportWorkbook(WB, {});
+        const archive = source.platform.handles.get(exported.archive);
         sourceRuntime.free();
 
         // The runtime of an embed without storage
@@ -157,14 +136,14 @@ describe('The imports and exports of the runtime', () => {
 
         // What needs files is refused
         expect(() => runtime.attachFiles(workbookId, [])).toThrow('the runtime keeps no files');
-        await expect(runtime.exportWorkbook(workbookId, { format: 'archive' }, null)).rejects.toThrow('the runtime keeps no files');
+        await expect(runtime.exportWorkbook(workbookId, {})).rejects.toThrow('the runtime keeps no files');
         runtime.free();
     });
 
     it('open a workbook with an attachment into a runtime without storage, which keeps its file until the workbook goes', async () => {
         const { runtime: sourceRuntime, platform: sourcePlatform } = createRuntime();
-        const exported = await sourceRuntime.exportWorkbook(WB, { format: 'archive' }, null);
-        const archive = sourcePlatform.handles.get(exported.archive!);
+        const exported = await sourceRuntime.exportWorkbook(WB, {});
+        const archive = sourcePlatform.handles.get(exported.archive);
         sourceRuntime.free();
         const bare = testPlatform();
         const platform = { ...bare.platform, storage: null, archives: testArchives(bare.platform.handles) };
@@ -185,9 +164,9 @@ describe('The imports and exports of the runtime', () => {
     it('ask about connections that describe the same database and replace a registered workbook', async () => {
         const { runtime, storage } = createRuntime();
         storage.connections = [{ id: EXISTING, params: TRINO, name: 'Warehouse' }];
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive', preserveUuids: true }, null);
+        const exported = await runtime.exportWorkbook(WB, { preserveUuids: true });
 
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         expect(preview.conflict).toMatchObject({ workbookId: WB });
         expect(preview.questions).toEqual([
             expect.objectContaining({ connectionId: CONNECTION, candidates: [expect.objectContaining({ id: EXISTING, name: 'Warehouse' })] }),
@@ -195,13 +174,13 @@ describe('The imports and exports of the runtime', () => {
         // An import without an answer to the conflict fails, nothing is written
         await expect(runtime.commitImport(preview.importId, {}, null)).rejects.toThrow(/added meanwhile/);
 
-        const again = await runtime.readImport({ archive: exported.archive! });
+        const again = await runtime.readImport({ archive: exported.archive });
         const outcome = await runtime.commitImport(again.importId, {
             conflict: 'replace',
             connections: { [CONNECTION]: { kind: 'link', connectionId: EXISTING } },
         }, null);
         // A replacement is not restored, the app reloads
-        expect(outcome).toMatchObject({ workbookId: WB, restored: false, registered: [] });
+        expect(outcome).toMatchObject({ workbookId: WB, restored: false });
         const written = storage.workbooks.get(WB) as { connections: { connectionId: string }[]; scripts: { connectionId: string }[] };
         expect(written.connections.map(connection => connection.connectionId)).toEqual([EXISTING]);
         expect(written.scripts.map(script => script.connectionId)).toEqual([EXISTING]);
@@ -209,20 +188,19 @@ describe('The imports and exports of the runtime', () => {
         expect(storage.order).toEqual([WB]);
 
         // Create New gives the copy a fresh id and a name of its own
-        const copy = await runtime.readImport({ archive: exported.archive! });
-        const created = await runtime.commitImport(copy.importId, { conflict: 'create-new', preview: true }, null);
+        const copy = await runtime.readImport({ archive: exported.archive });
+        const created = await runtime.commitImport(copy.importId, { conflict: 'create-new' }, null);
         expect(created.workbookId).not.toBe(WB);
-        expect(created.unasked).toBe(true);
         expect(storage.workbooks.get(created.workbookId)).toMatchObject({ name: 'Sales (copy)' });
         runtime.free();
     });
 
     it('find the registered workbook of an import whatever the case of its id', async () => {
         const { runtime, storage } = createRuntime();
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive', preserveUuids: true }, null);
+        const exported = await runtime.exportWorkbook(WB, { preserveUuids: true });
         // The workbook tree spells the id in upper case, the conflict keeps its spelling
         storage.order.splice(0, storage.order.length, WB.toUpperCase());
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         expect(preview.conflict).toMatchObject({ workbookId: WB.toUpperCase() });
         runtime.dropImport(preview.importId);
         runtime.free();
@@ -230,7 +208,7 @@ describe('The imports and exports of the runtime', () => {
 
     it('write the pending writes of a replaced workbook first and discard the later ones', async () => {
         const { runtime, storage, clock } = createRuntime();
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive', preserveUuids: true }, null);
+        const exported = await runtime.exportWorkbook(WB, { preserveUuids: true });
         // The workbook is registered and has an edit that waits for its debounce
         await runtime.restore(null);
         const scriptKey = (runtime.views('workbook', [WB])[0] as { scriptKeys: number[] }).scriptKeys[0];
@@ -250,7 +228,7 @@ describe('The imports and exports of the runtime', () => {
             }
             await saveScript(workbookId, fileName, text);
         };
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         const outcome = await runtime.commitImport(preview.importId, { conflict: 'replace' }, null);
         expect(outcome).toMatchObject({ workbookId: WB, restored: false });
 
@@ -272,7 +250,7 @@ describe('The imports and exports of the runtime', () => {
 
     it('roll back the replacement of a workbook that the format can no longer read', async () => {
         const { runtime, storage } = createRuntime();
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive', preserveUuids: true }, null);
+        const exported = await runtime.exportWorkbook(WB, { preserveUuids: true });
         // A newer version of the app wrote the registered workbook, the import is its recovery
         const newer = { ...(structuredClone(storage.workbooks.get(WB)) as object), formatVersion: 99, future: 'kept' };
         storage.workbooks.set(WB, newer);
@@ -287,7 +265,7 @@ describe('The imports and exports of the runtime', () => {
             }
             await saveScript(workbookId, fileName, text);
         };
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         await expect(runtime.commitImport(preview.importId, { conflict: 'replace' }, null)).rejects.toThrow(/disk full/);
         expect(failed).toBe(true);
 
@@ -303,11 +281,11 @@ describe('The imports and exports of the runtime', () => {
     it('import a workbook whose catalogs can not be seeded', async () => {
         const { runtime, storage } = createRuntime();
         storage.connectionFiles.set(`${CONNECTION}/dashql-catalog-relations.sql`, 'CREATE TABLE db.public.t (id integer);');
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive', preserveUuids: true, withCatalog: true }, null);
+        const exported = await runtime.exportWorkbook(WB, { preserveUuids: true, withCatalog: true });
         storage.connectionFiles.clear();
         // The catalogs are a cache of the connections, a failure to seed them leaves the import alone
         storage.saveConnectionFile = async () => { throw new Error('quota exceeded'); };
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         const outcome = await runtime.commitImport(preview.importId, { conflict: 'replace' }, null);
         expect(outcome).toMatchObject({ workbookId: WB, restored: false });
         expect(storage.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 1']]));
@@ -317,7 +295,7 @@ describe('The imports and exports of the runtime', () => {
 
     it('roll back a replacement whose write fails in the middle', async () => {
         const { runtime, storage } = createRuntime();
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive', preserveUuids: true }, null);
+        const exported = await runtime.exportWorkbook(WB, { preserveUuids: true });
         // The registered workbook changed since the export
         storage.scripts.set(WB, new Map([['a.sql', 'select 2']]));
         const registered = structuredClone(storage.workbooks.get(WB));
@@ -333,7 +311,7 @@ describe('The imports and exports of the runtime', () => {
             }
             await saveScript(workbookId, fileName, text);
         };
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         await expect(runtime.commitImport(preview.importId, { conflict: 'replace' }, null)).rejects.toThrow(/disk full/);
         expect(failed).toBe(true);
 
@@ -348,7 +326,7 @@ describe('The imports and exports of the runtime', () => {
 
     it('keep the files copied aside when the rollback of a replacement fails as well', async () => {
         const { runtime, storage } = createRuntime();
-        const exported = await runtime.exportWorkbook(WB, { format: 'archive', preserveUuids: true }, null);
+        const exported = await runtime.exportWorkbook(WB, { preserveUuids: true });
         storage.scripts.set(WB, new Map([['a.sql', 'select 2']]));
 
         // Every write of a script of the target fails: the replacement and the rollback that writes the old files back
@@ -359,7 +337,7 @@ describe('The imports and exports of the runtime', () => {
             }
             await saveScript(workbookId, fileName, text);
         };
-        const preview = await runtime.readImport({ archive: exported.archive! });
+        const preview = await runtime.readImport({ archive: exported.archive });
         await expect(runtime.commitImport(preview.importId, { conflict: 'replace' }, null)).rejects.toThrow(
             /disk full.*restoring the workbook failed as well.*disk full.*its files are kept in the workbook folder/,
         );

@@ -1,6 +1,5 @@
 //! The imports of workbooks: `.dashql` archives (files, drops and `?zip=` links), workbook folders (native folders,
-//! folders of the browser, hosted workbooks) and the workbook tables of a cloud (docs/design/dashql_core.md,
-//! docs/design/workbook_tables.md).
+//! folders of the browser, hosted workbooks), see docs/design/dashql_core.md and docs/design/workbook_tables.md.
 //!
 //! An import has two steps. `read` reads the source into a pending import of the runtime: the bundle with its
 //! attachments and results by handle, the catalogs that parse, the registered workbook with the same id and the
@@ -25,7 +24,7 @@ use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::natural::natural_compare;
 use dashql_core_runtime::workbook_run::result_key::UNMATCHED_RESULT_KEY;
 use dashql_core_runtime::workbook_run::ResultKey;
-use dashql_core_storage::storage::{HoldReason, ManifestList, WriteError, WriteOutcome, WriteTask};
+use dashql_core_storage::storage::{HoldReason, WriteError, WriteOutcome, WriteTask};
 use dashql_core_storage::workbook_format::bundle::{
     assemble_workbook_bundle, catalog_seed_files, check_workbook_bundle, describe_workbook_bundle_difference,
     filter_invalid_workbook_catalogs, prepare_workbook_bundle_write, read_workbook_bundle, read_workbook_bundle_head,
@@ -50,9 +49,7 @@ use dashql_core_storage::workbook_format::layout::{
 };
 use dashql_core_storage::workbook_format::migration::{MigrationFolder, MIGRATION_FILES};
 use dashql_core_storage::workbook_format::results::{imported_generation, is_result_key, ResultsImport};
-use dashql_core_storage::workbook_format::tables::{
-    workbook_tables_to_bundle, DataTableFile, WorkbookTableName, WorkbookTables,
-};
+use dashql_core_storage::workbook_format::tables::{DataTableFile, WorkbookTables};
 use dashql_core_storage::workbook_format::validation::validate_workbook_data;
 use js_sys::{Function, Uint8Array};
 use serde::{Deserialize, Serialize};
@@ -70,9 +67,6 @@ use super::workbooks::view::WorkbookDataFile;
 use super::Restorer;
 use crate::host::{call_method, field, string_field, text, JsPlatform};
 use crate::views::JsonValue;
-
-/// The error prefix of workbook tables without one of their own
-const TABLES_ERROR_PREFIX: &str = "Invalid workbook tables";
 
 /// The workbook with the same id that the storage registered
 #[derive(Clone, Debug, PartialEq, Serialize, Tsify)]
@@ -177,22 +171,10 @@ pub struct ImportAnswers {
     #[serde(default)]
     #[tsify(optional, type = "Record<string, ImportChoice>")]
     pub connections: HashMap<String, ImportChoice>,
-    /// Answer every question with its first candidate, e.g. a preview of a published workbook
-    #[serde(default)]
-    #[tsify(optional)]
-    pub preview: Option<bool>,
     /// What to do with a registered workbook of the same id, an import fails on one without
     #[serde(default)]
     #[tsify(optional)]
     pub conflict: Option<ImportConflictChoice>,
-    /// The id of the written workbook, the id of the source if absent
-    #[serde(default)]
-    #[tsify(optional)]
-    pub workbook_id: Option<String>,
-    /// The metadata of the written workbook, the metadata of the source if absent
-    #[serde(default)]
-    #[tsify(optional, type = "unknown")]
-    pub metadata: Option<Value>,
     /// Add the stored results of the scripts to the workbook, true if absent. A link never does.
     #[serde(default)]
     #[tsify(optional)]
@@ -246,10 +228,6 @@ pub struct ImportOutcome {
     pub workbook_id: String,
     /// The outcome of the query results, null for a workbook without results
     pub results: Option<ImportedResults>,
-    /// The connections that the import registered, the app didn't have them
-    pub registered: Vec<String>,
-    /// Did a connection use an existing one that the user would have been asked about?
-    pub unasked: bool,
     /// Was the workbook restored into the runtime? A replacement or a native folder is not, the app reloads.
     pub restored: bool,
 }
@@ -284,8 +262,6 @@ enum Source {
     Folder(JsValue),
     /// The files of a workbook folder that the user picked by their paths (`RuntimePickedFile`)
     PickedFolder(JsValue),
-    /// The workbook tables, e.g. of a cloud: `{ rows, data, errorPrefix }`
-    Tables(JsValue),
 }
 
 fn source_of(value: &JsValue) -> Result<Source, HostError> {
@@ -301,10 +277,7 @@ fn source_of(value: &JsValue) -> Result<Source, HostError> {
     if let Some(picked) = field(value, "pickedFolder") {
         return Ok(Source::PickedFolder(picked));
     }
-    if let Some(tables) = field(value, "tables") {
-        return Ok(Source::Tables(tables));
-    }
-    Err(HostError::new("an import reads an archive, a folder, a picked folder or workbook tables"))
+    Err(HostError::new("an import reads an archive, a folder or a picked folder"))
 }
 
 fn format_error(error: dashql_core::error::Error) -> HostError {
@@ -375,7 +348,6 @@ impl Imports {
             }
             Source::Folder(folder) => self.read_folder(folder, &files).await?,
             Source::PickedFolder(picked) => (self.read_picked_folder(picked, &files).await?, true, None),
-            Source::Tables(tables) => (self.read_tables(tables, &files).await?, true, None),
         };
         // Malformed catalog files never reach the storage. They aren't analyzed, they may reference what only their
         // connection knows.
@@ -641,30 +613,6 @@ impl Imports {
         Ok((bundle, head.files_valid, string_field(folder, "nativePath")))
     }
 
-    /// Read the workbook tables of a source: the rows of the tables as Arrow IPC, the Parquet files of the data tables
-    async fn read_tables(&self, source: &JsValue, files: &HostFiles) -> Result<WorkbookBundle<HostFile>, HostError> {
-        let prefix = string_field(source, "errorPrefix").unwrap_or_else(|| TABLES_ERROR_PREFIX.to_string());
-        let mut tables: WorkbookTables<HostFile> = WorkbookTables::default();
-        if let Some(rows) = field(source, "rows") {
-            for table in WorkbookTableName::ALL {
-                if let Some(ipc) = field(&rows, table.name()) {
-                    tables.decode_table(table, &bytes_of(&ipc, table.name())?).map_err(format_error)?;
-                }
-            }
-        }
-        if let Some(data) = field(source, "data") {
-            for entry in js_sys::Array::from(&data).iter() {
-                let table_name =
-                    string_field(&entry, "tableName").ok_or_else(|| HostError::new("a data table has no name"))?;
-                let file = field(&entry, "file")
-                    .ok_or_else(|| HostError::new(format!("the data table {table_name} has no file")))?;
-                let crc32 = field(&entry, "crc32").and_then(|crc| crc.as_f64()).map(|crc| crc as u32);
-                tables.data.push((table_name, DataTableFile { bytes: files.keep(&file)?, crc32 }));
-            }
-        }
-        workbook_tables_to_bundle(&tables, &prefix).map_err(format_error)
-    }
-
     /// The registered workbook with an id, ignoring the case of the id. A runtime without storage registers none, an
     /// import into memory replaces a workbook with the same id.
     async fn find_workbook(&self, workbook_id: &str) -> Result<Option<ImportConflict>, HostError> {
@@ -683,8 +631,7 @@ impl Imports {
         if !self.platform.storage_call("ownsConnections", &[]).is_ok_and(|owns| owns.is_truthy()) {
             return Ok(None);
         }
-        let list = JsValue::from_str(ManifestList::Connections.key());
-        let manifest = JsonValue::of(&self.platform.storage_await("loadManifestConnections", &[list]).await?).0;
+        let manifest = JsonValue::of(&self.platform.storage_await("loadManifestConnections", &[]).await?).0;
         let registry =
             self.connections.registry.try_borrow().map_err(|_| HostError::new("the connections are busy"))?;
         let live_params = |id: &str| -> Option<Value> {
@@ -822,26 +769,20 @@ impl Imports {
         let mut outcome = ImportOutcome::default();
         // The connections
         if let Some((plan, entries)) = &pending.plan {
-            let preview = answers.preview.unwrap_or(false);
             let mut choices: HashMap<String, ConnectionImportChoice> = HashMap::new();
             for item in plan {
-                let ConnectionImportDecision::Ask { candidates } = &item.decision else { continue };
-                let choice = if preview {
-                    candidates
-                        .first()
-                        .map(|candidate| ConnectionImportChoice::Link { connection_id: candidate.id.clone() })
-                } else {
-                    answers.connections.get(&item.reference.connection_id).map(|choice| match choice {
-                        ImportChoice::Link { connection_id } => {
-                            ConnectionImportChoice::Link { connection_id: connection_id.clone() }
-                        }
-                        ImportChoice::Separate => ConnectionImportChoice::Separate,
-                    })
-                };
+                if !matches!(item.decision, ConnectionImportDecision::Ask { .. }) {
+                    continue;
+                }
+                let choice = answers.connections.get(&item.reference.connection_id).map(|choice| match choice {
+                    ImportChoice::Link { connection_id } => {
+                        ConnectionImportChoice::Link { connection_id: connection_id.clone() }
+                    }
+                    ImportChoice::Separate => ConnectionImportChoice::Separate,
+                });
                 if let Some(choice) = choice {
                     choices.insert(item.reference.connection_id.clone(), choice);
                 }
-                outcome.unasked |= preview;
             }
             // A failed UUID fails the import, the plan of an empty id is never applied
             let mut failed = None;
@@ -857,13 +798,6 @@ impl Imports {
             bundle.catalogs =
                 rename_bundle_catalogs(&bundle.catalogs, &applied.connection_ids.iter().cloned().collect());
             bundle.workbook = applied.workbook;
-            outcome.registered = bundle
-                .workbook
-                .connections
-                .iter()
-                .map(|connection| connection.connection_id.clone())
-                .filter(|id| !entries.iter().any(|entry| entry.id == *id))
-                .collect();
             let kinds: Vec<&str> = plan
                 .iter()
                 .map(|item| match item.decision {
@@ -877,12 +811,6 @@ impl Imports {
                 "Resolved the connections of an imported workbook",
                 &[("workbookId", &original.workbook_id), ("connections", &kinds.join(","))],
             );
-        }
-        if let Some(metadata) = &answers.metadata {
-            bundle.workbook.metadata = WorkbookMetadata::from_json(metadata);
-        }
-        if let Some(workbook_id) = &answers.workbook_id {
-            bundle.workbook.workbook_id = workbook_id.clone();
         }
         // The results go into the folder of the written workbook, a failure leaves the import alone
         let mut results = std::mem::take(&mut bundle.results);

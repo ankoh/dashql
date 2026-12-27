@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ConnectionParams } from '../platform/connections/connection_params.js';
+import { ConnectionHealth } from '../platform/connections/connection_state.js';
 import type { HyperDB } from '../platform/hyperdb/hyperdb_wasm.js';
 import { createQueryResponseStreamMetrics, type QueryExecutionResponseStream } from '../platform/query/query_execution_state.js';
 import { tableFromArrays } from '../platform/testing/arrow_fixtures.js';
@@ -22,7 +23,7 @@ describe('a reported run of a workbook', () => {
     });
 
     /// Run a workbook of one script whose connection answers with five rows, the events that carry `rows` rows
-    async function runEvents(rows: number, preview = false): Promise<RunEvent[]> {
+    async function runEvents(rows: number, connecting = false): Promise<RunEvent[]> {
         database = await openTestHyperDB('workbook_run_report_test');
         const rt = await createTestRuntime({ computeDatabase: database });
         runtime = rt;
@@ -34,9 +35,8 @@ describe('a reported run of a workbook', () => {
             read: async function* () { for (const batch of result.batches) yield { type: 'batch' as const, batch }; },
         };
         const connectionId = crypto.randomUUID();
-        await rt.addConnection({ connectionId, params: { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams, channel: { executeQuery: async () => stream } });
+        await rt.addConnection({ connectionId, params: { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams, channel: { executeQuery: async () => stream }, health: connecting ? ConnectionHealth.CONNECTING : ConnectionHealth.ONLINE });
         const workbook = rt.addWorkbook(connectionId, [['five.sql', 'select n from numbers']], { name: 'report' });
-        if (preview) rt.dispatch({ workbook: workbook.workbookId }, { kind: 'setCloudLink', value: { link: { workbookId: 'c', versionId: 'v', preview: true } } });
         const events: RunEvent[] = [];
         await runWorkbookReported(rt, workbook, {
             scripts: [],
@@ -73,7 +73,7 @@ describe('a reported run of a workbook', () => {
 
     it('reports why a run never started', async () => {
         const events = await runEvents(0, true);
-        expect(events).toContainEqual({ type: 'run_failed', error: 'the workbook is a preview of a published workbook' });
+        expect(events).toContainEqual({ type: 'run_failed', error: expect.stringMatching(/^the connection .* is connecting$/) });
         expect(events).toContainEqual({ type: 'script_not_run', script: 'five.sql', reason: 'the run failed' });
         expect(events.at(-1)).toMatchObject({ type: 'run_finished', ok: 0, notRun: 1 });
     });

@@ -45,7 +45,6 @@ app_enum! {
         CATALOG_QUERY_HYPER_CLOUD = 4 => CatalogQueryHyperCloud,
         HEALTH_CHECK = 5 => HealthCheck,
         INTERNAL_SQLFRAME = 6 => InternalSqlframe,
-        CLOUD_STORE = 7 => CloudStore,
     }
 }
 

@@ -1,5 +1,5 @@
 // The runs of workbooks of the runtime (`runWorkbook`, `runScript`, `stopRun` and the `run` slice) on a runtime of the
-// tests: starting and stopping, the connections a run needs, previews, changes of inputs, the runs of single scripts
+// tests: starting and stopping, the connections a run needs, changes of inputs, the runs of single scripts
 // and the cached results they read. The statements run on the executor of the runtime over channels of the tests. The
 // scheduling of a run is tested in Rust (packages/dashql-core-runtime/tests/workbook_run_test.rs).
 import type * as arrow from 'apache-arrow';
@@ -35,9 +35,6 @@ const queryView = (runtime: Runtime, queryId: number) => {
     const view = runtime.module.views('query', [queryId])[0] ?? null;
     return view === 'busy' ? null : view;
 };
-
-/// A published workbook that a workbook is a preview of
-const PREVIEW = { workbookId: 'c0ffee00-0000-4000-8000-000000000001', versionId: 'c0ffee00-0000-4000-8000-000000000002', connectionId: 'cloud', preview: true };
 
 /// A workbook with a script of two commands on a connection of its own. The runtime creates both when the test opens
 /// the workbook.
@@ -81,7 +78,6 @@ function fixture(workbookId: string, deferStream = false) {
         const core = rt;
         core.createWorkbook(database.connectionId, workbookId, false, undefined, workbookId);
         core.dispatch({ workbook: workbookId }, { kind: 'createScript', value: { text: 'create table a (x int);\ncreate table b (x int);', base: '1_commands' } });
-        if (database.preview) core.dispatch({ workbook: workbookId }, { kind: 'setCloudLink', value: { link: PREVIEW } });
         core.flush();
     };
     /// The connection of the workbook, the runtime creates it with the health and the protocol of the fixture
@@ -92,8 +88,6 @@ function fixture(workbookId: string, deferStream = false) {
         protocol: null as string | null,
         /// The kinds of the queries that the connection runs when the workbook opens
         activeQueries: [] as QueryType[],
-        /// Is the workbook a preview of a published workbook?
-        preview: false,
     };
     return { workbookId, database, create, latestQueryId, stream, executeQuery, acquisition, execution, cancellation, aborted,
         get signal() { return signal; } };
@@ -349,21 +343,6 @@ describe('the runs of workbooks of the runtime', () => {
         await current.start();
         expect(f.executeQuery).not.toHaveBeenCalled();
         expect(current.state).toMatchObject({ phase: 'succeeded', totalScripts: 1, completedScripts: 0, skippedScripts: 1, totalStatements: 0 });
-    });
-
-    it('runs nothing in a preview of a published workbook', async () => {
-        const f = fixtures[0];
-        f.database.preview = true;
-        await openWorkbook();
-        const refused = 'the workbook is a preview of a published workbook';
-        expect((await current.start()).outcome.refused).toBe(refused);
-        // A change of inputs doesn't wait for the workbook either
-        expect((await current.start({ inputs: ['min'] })).outcome.refused).toBe(refused);
-        const scriptKey = runtime!.store.get('workbook', f.workbookId)!.scriptKeys[0];
-        expect((await runtime!.runScript(f.workbookId, scriptKey)).outcome.refused).toBe(refused);
-        expect(f.executeQuery).not.toHaveBeenCalled();
-        expect(current.state).toBeNull();
-        expect(runtime!.store.get('run', f.workbookId)?.pendingInputs ?? []).toEqual([]);
     });
 
     it('runs a change of inputs while the connection is not connected', async () => {
@@ -851,7 +830,7 @@ describe('the runs of scripts of the runtime', () => {
                 const ref = target.store.get('workbook', outcome.workbookId)?.scriptRefs[fileName];
                 return ref == null ? null : target.store.get('script', ref.scriptId)?.storedResult ?? null;
             };
-            // Shown like an opened preview: the connection doesn't run there, its scripts read their imported results
+            // Shown after the import: the connection doesn't run there, its scripts read their imported results
             target.showWorkbook(outcome.workbookId);
             await vi.waitFor(async () => {
                 await target.clock.elapse();
@@ -896,11 +875,11 @@ describe('the runs of scripts of the runtime', () => {
     });
 
     it('exports the stored results of the scripts and leaves out one that can not be read', async () => {
-        const f = await scripts([['foo.sql', 'select 1 as a;']], { cache: true });
+        const f = await scripts([['foo.sql', 'select 1 as a;']], { cache: true, archives: true });
         await f.run('foo.sql');
         await f.core.module.flushResultWrites();
         await f.rt.storage.flush();
-        const exported = async () => await f.core.exportTables(f.workbookId, { results: true }, async () => {});
+        const exported = async () => (await f.core.exportArchive(f.workbookId, { results: true })).results;
         expect(await exported()).toMatchObject({ cachedScripts: 1, totalScripts: 1 });
         f.cache!.readFile.mockRejectedValueOnce(new DOMException('The file is gone', 'NotFoundError'));
         expect(await exported()).toMatchObject({ cachedScripts: 0, totalScripts: 1 });

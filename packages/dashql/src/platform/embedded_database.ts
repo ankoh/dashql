@@ -85,23 +85,9 @@ export type EmbeddedClientContext = Record<string, unknown>;
 /// the data frames of the computations, the database of the embedded Hyper connector, and the snippet search
 export type EmbeddedDatabaseAlias = '__dashql_compute' | 'hyper' | '__dashql_snippets';
 
-/// A database that a session attaches, like the attached databases of a Hyper server
-export interface EmbeddedAttachedDatabase {
-    /// The Hyper path of the database file
-    path: string;
-    /// The alias that statements name the database by
-    alias: string;
-}
-
 export interface EmbeddedConnectionOptions {
-    /// The database of the instance that the session attaches first, the compute database by default, none with null
+    /// The database of the instance that the session attaches, the compute database by default, none with null
     defaultDatabase?: EmbeddedDatabaseAlias | null;
-    /// Databases that the session attaches after its default database. Unlike the databases of the instance they
-    /// outlive it: a database is created when a session first attaches it, unless it exists, and only dropped on request
-    /// (dropAttachedDatabase). Hyper
-    /// resolves unqualified names only in a session with a single database, a session that attaches one has no default
-    /// database.
-    attachedDatabases?: readonly EmbeddedAttachedDatabase[];
     /// Reuse an idle connection and return it to a pool on close.
     /// Only for callers that leave no session state behind, such as settings, transactions or temporary tables.
     pooled?: boolean;
@@ -136,8 +122,4 @@ export interface EmbeddedComputeDatabase {
     /// Forget the files that the database opened below a mounted directory, the next access looks them up again.
     /// Running queries keep reading the files they opened.
     refreshExternalDirectory(path: string): Promise<void>;
-
-    /// Drop a database file that sessions attached, e.g. of a local cloud that is deleted, unless it doesn't exist.
-    /// Fails while a session attaches it.
-    dropAttachedDatabase(path: string): Promise<void>;
 }

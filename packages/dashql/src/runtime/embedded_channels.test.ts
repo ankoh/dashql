@@ -7,7 +7,7 @@ import { createEmbeddedChannelConnector } from './embedded_channels.js';
 
 /// A channel request of a setup
 function request(kind: 'embedded' | 'grpc'): core.RuntimeChannelRequest {
-    return { type: 'hyper', kind, params: {}, session: { defaultDatabase: 'hyper', attachedDatabases: [] } };
+    return { type: 'hyper', kind, params: {} };
 }
 
 describe('the channels of the embedded Hyper', () => {

@@ -13,9 +13,7 @@ use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sh
 use dashql_core_runtime::connections::*;
 use dashql_core_runtime::host::{Host, HostError, OnHost};
 use dashql_core_runtime::http::{Body, CancellationToken, HostBytes, HttpHost};
-use dashql_core_runtime::hyper::embedded::*;
 use dashql_core_runtime::hyper::link::*;
-use dashql_core_runtime::hyper::local_cloud::*;
 use dashql_core_runtime::hyper::*;
 use dashql_core_runtime::query::QueryExecutionMetrics;
 use dashql_snapshots::executor::TestHost;
@@ -1157,34 +1155,8 @@ fn creates_another_connection_if_the_user_declines_or_if_there_is_none() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The local cloud, the embedded Hyper and the descriptor
+// The descriptor
 // ---------------------------------------------------------------------------------------------------------------------
-
-#[test]
-fn the_cloud_databases_of_the_embedded_hyper() {
-    let local = json!({ "path": LOCAL_CLOUD_DATABASE_PATH, "alias": LOCAL_CLOUD_DATABASE_ALIAS });
-    let params = object(
-        json!({ "attachedDatabases": [local, { "path": "other.hyper", "alias": "x" }, { "path": "clouds/a.hyper" }] }),
-    );
-    assert_eq!(
-        embedded_cloud_databases(Some(&params)),
-        vec![CloudDatabase { path: "clouds/local.hyper".to_string(), alias: "dashql".to_string() }]
-    );
-    let server = object(json!({ "protocol": "V3_HTTP", "attachedDatabases": [local] }));
-    assert!(embedded_cloud_databases(Some(&server)).is_empty());
-    assert!(embedded_cloud_databases(None).is_empty());
-
-    let options = embedded_session_options(Some(&params)).unwrap();
-    assert_eq!(options.default_database, None);
-    assert_eq!(
-        options.attached_databases,
-        vec![CloudDatabase { path: "clouds/local.hyper".to_string(), alias: "dashql".to_string() }]
-    );
-    let options = embedded_session_options(None).unwrap();
-    assert_eq!(options.default_database.as_deref(), Some("hyper"));
-    let outside = object(json!({ "attachedDatabases": [{ "path": "clouds/../secret.hyper", "alias": "x" }] }));
-    assert!(embedded_session_options(Some(&outside)).is_err());
-}
 
 #[test]
 fn the_descriptor_of_the_hyper_connector() {
@@ -1267,44 +1239,6 @@ fn labels_of_connection_params() {
 }
 
 #[test]
-fn clouds_among_connection_params() {
-    let params = |value: Value| ConnectionParams::from_object(object(value)).unwrap();
-    let local = local_cloud_params();
-    assert!(is_local_cloud(&local) && is_cloud_capable(&local));
-    for capable in [
-        json!({ "hyper": { "protocol": "V3_HTTP", "endpoint": "http://localhost:7484" } }),
-        json!({ "hyper": { "protocol": "V3_GRPC", "endpoint": "http://localhost:7483" } }),
-        json!({ "dbcom": { "instanceUrl": "https://example.my.salesforce.com" } }),
-    ] {
-        assert!(is_cloud_capable(&params(capable.clone())), "{capable}");
-    }
-    // The embedded Hyper, a Hyper link, Salesforce Data Cloud and Trino can't be clouds
-    for incapable in [
-        json!({ "hyper": {} }),
-        json!({ "hyper": { "protocol": "WASM" } }),
-        json!({ "hyper": { "protocol": "V3_HTTP_LINK", "endpoint": "http://127.0.0.1:7484" } }),
-        json!({ "salesforce": { "instanceUrl": "https://example.my.salesforce.com" } }),
-        json!({ "trino": { "endpoint": "https://trino.example" } }),
-    ] {
-        assert!(!is_cloud_capable(&params(incapable.clone())), "{incapable}");
-    }
-    // The database of DashQL in the sessions of a cloud
-    assert_eq!(cloud_database(&local), Some("dashql"));
-    assert_eq!(
-        cloud_database(&params(json!({ "hyper": { "protocol": "V3_HTTP", "endpoint": "http://localhost:7484" } }))),
-        Some("dashql")
-    );
-    assert_eq!(
-        cloud_database(&params(json!({ "dbcom": { "instanceUrl": "https://example.my.salesforce.com" } }))),
-        Some("lakehouse")
-    );
-    assert_eq!(cloud_database(&params(json!({ "hyper": { "protocol": "WASM" } }))), None);
-    // A server that attaches the database of the local cloud is no local cloud
-    let attached = json!({ "path": LOCAL_CLOUD_DATABASE_PATH, "alias": LOCAL_CLOUD_DATABASE_ALIAS });
-    assert!(!is_local_cloud(&params(json!({ "hyper": { "protocol": "V3_HTTP", "attachedDatabases": [attached] } }))));
-}
-
-#[test]
 fn labels_of_connections() {
     let mut hyper = ConnectionState::from_params("h", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
     assert_eq!(connection_label_parts(&hyper, None).text(), "Hyper Wasm");
@@ -1319,13 +1253,6 @@ fn labels_of_connections() {
     let link = linked("l", "http://127.0.0.1:1");
     assert_eq!(connection_label_parts(&link, None).text(), "Hyper Link");
     assert!(!is_hyper_wasm_connection(&link));
-    let cloud = ConnectionParams::new(
-        ConnectorType::Hyper,
-        object(
-            json!({ "protocol": "WASM", "attachedDatabases": [{ "path": "clouds/local.hyper", "alias": "dashql" }] }),
-        ),
-    );
-    assert!(!is_hyper_wasm_connection(&ConnectionState::from_params("cloud", cloud, 0.0)));
     assert!(is_hyper_wasm_connection(&ConnectionState::from_params(
         "local",
         ConnectionParams::default_for(ConnectorType::Hyper),

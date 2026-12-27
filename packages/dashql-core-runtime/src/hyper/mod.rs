@@ -5,17 +5,14 @@
 //! parts of one Arrow IPC stream (`result_reader`). The errors of the server become the rich error
 //! model of Hyper (`error`, `error_info`), which the gRPC proxy of the desktop app forwards as well. The gRPC channel of
 //! the desktop app and the embedded Hyper stay channels of the host (`channel`), the module keeps the logic around them:
-//! the session options and the query queue of the embedded Hyper (`embedded`), the local cloud (`local_cloud`), the links
-//! to a Hyper (`link`) and what the descriptor of the connector says about params (`descriptor`).
+//! the links to a Hyper (`link`) and what the descriptor of the connector says about params (`descriptor`).
 
 pub mod channel;
 pub mod client;
 pub mod connector;
-pub mod embedded;
 pub mod error;
 pub mod error_info;
 pub mod link;
-pub mod local_cloud;
 pub mod result_reader;
 pub mod status;
 

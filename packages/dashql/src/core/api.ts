@@ -296,20 +296,6 @@ export class DashQL {
         return this.bindings.Runtime.connectionParamsShareEqual(left as Record<string, unknown>, right as Record<string, unknown>);
     }
 
-    /// The URL of a link to a published workbook of a cloud: `/clouds/<store>/workbooks/<workbook>[/versions/<version>]`
-    /// on `linkBase`, with the parameter `cloud` if the link names the connection, whose params are sanitized for
-    /// sharing. An empty base gives the path in the app. Throws on params of an unknown connector and on ids that are no
-    /// UUIDs.
-    public cloudLinkURL(link: glue.CloudLink, linkBase: string): string {
-        return this.bindings.Runtime.cloudLinkURL(link, linkBase);
-    }
-
-    /// Read a link to a published workbook from the path of the app and the value of the parameter `cloud`. Null for a
-    /// path outside of `/clouds/`, throws on a path below it or a parameter that is no link.
-    public readCloudLink(path: string, parameter: string | null): glue.CloudLink | null {
-        return this.bindings.Runtime.readCloudLink(path, parameter ?? undefined) ?? null;
-    }
-
     /// The params of a new connection of a connector, e.g. `{ trino: { ... } }`
     public defaultConnectionParams<P extends object = Record<string, unknown>>(connector: glue.ConnectorType): P {
         return this.bindings.Runtime.defaultConnectionParams(connector) as P;
@@ -340,12 +326,6 @@ export class DashQL {
     /// The end of the report of a run: the errors, the scripts that didn't run, the counts and how it ended
     public finishRunReport(input: glue.RunReportInput): glue.RunReportEnd {
         return this.bindings.Runtime.finishRunReport(input);
-    }
-
-    /// The params of a new local cloud: a connection of the embedded Hyper whose session attaches only the database of
-    /// the local cloud
-    public localCloudParams<P extends object = Record<string, unknown>>(): P {
-        return this.bindings.Runtime.localCloudParams() as P;
     }
 
     /// The workbook tree of the directories of `workbooktree/` as the platform lists them, null without the folder. A
@@ -402,7 +382,7 @@ export class DashQL {
         return this.bindings.Runtime.hyperCloudDefaultDatabaseName();
     }
 
-    /// The workbook tables of the storage format with their columns, e.g. the schema of a cloud
+    /// The workbook tables of the storage format with their columns
     public workbookTables(): glue.WorkbookTableSchema[] {
         return this.bindings.Runtime.workbookTables();
     }

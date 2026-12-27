@@ -169,7 +169,7 @@ describe('the workbooks of the runtime', () => {
         expect(storage.workbooks.get(workbookId)?.attachments.map(attachment => attachment.name)).toEqual(['caf\u00e9.parquet']);
     });
 
-    it('renames an attachment with its file and the scripts that read it, a refused rename changes nothing', async () => {
+    it('renames an attachment with its file and the scripts that read it', async () => {
         const storage = new WorkbookTestBackend();
         const rt = runtime = await createTestRuntime({ storage });
         await rt.addConnection({ connectionId: TEST_CONNECTION_ID, params: HYPER });
@@ -184,15 +184,9 @@ describe('the workbooks of the runtime', () => {
         expect(text()).toBe('select * from :"reader-2";');
         expect(rt.store.get('workbook', workbookId)!.attachments?.map(attachment => attachment.fileName)).toEqual(['reader-2.parquet']);
         await expect(rt.renameAttachment(workbookId, 'reader-2.parquet', 'a/b')).resolves.toBeNull();
-
-        // A preview of a published workbook refuses the rename before the file moved
-        rt.dispatch({ workbook: workbookId }, { kind: 'setCloudLink', value: { link: { workbookId: 'c', versionId: 'v', preview: true } } });
-        await expect(rt.renameAttachment(workbookId, 'reader-2.parquet', 'revenue')).rejects.toThrow();
-        expect(await fileNames()).toEqual(['reader-2.parquet']);
-        expect(text()).toBe('select * from :"reader-2";');
     });
 
-    it('detaches an attachment with its file while the scripts keep their text, a refused detach changes nothing', async () => {
+    it('detaches an attachment with its file while the scripts keep their text', async () => {
         const storage = new WorkbookTestBackend();
         const rt = runtime = await createTestRuntime({ storage });
         await rt.addConnection({ connectionId: TEST_CONNECTION_ID, params: HYPER });
@@ -214,12 +208,6 @@ describe('the workbooks of the runtime', () => {
         await rt.refreshAttachments(workbookId);
         rt.flush();
         expect(rt.store.get('workbookDerived', workbookId)?.collidingAttachments).toEqual(['Reader.parquet']);
-
-        // A preview of a published workbook refuses the detach before the file went
-        rt.dispatch({ workbook: workbookId }, { kind: 'setCloudLink', value: { link: { workbookId: 'c', versionId: 'v', preview: true } } });
-        await expect(rt.detachFile(workbookId, 'orders.parquet')).rejects.toThrow();
-        expect(await fileNames()).toEqual(['Reader.parquet', 'orders.parquet']);
-        expect(listed()).toContain('orders.parquet');
     });
 
     it('outdates the scripts of the other workbooks on a catalog that a script changed', async () => {

@@ -134,8 +134,6 @@ describe('The changes of the runtime', () => {
             ['detachConnection', workbook({ kind: 'detachConnection', value: { from: 'second', into: 'main' } })],
             ['setWorkbookAttachments', workbook({ kind: 'setWorkbookAttachments', value: { files: [{ name: 'orders.csv', sizeBytes: 12, mtimeMs: 1 }] } })],
             ['renameAttachment', rt => rt.renameAttachment('w', 'orders.csv', 'sales')],
-            ['setCloudLink', workbook({ kind: 'setCloudLink', value: { link: { workbookId: 'c', versionId: 'v', preview: false } } })],
-            ['setCloudLink', workbook({ kind: 'setCloudLink', value: { link: null } })],
             ['setDraft', connection('main', { kind: 'setDraft', value: { params: { hyper: { protocol: 'WASM', endpoint: 'draft' } } } })],
             ['discardDraft', connection('main', { kind: 'discardDraft' })],
             ['rename', connection('main', { kind: 'rename', value: { name: 'Main' } })],

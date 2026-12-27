@@ -18,9 +18,7 @@ use dashql_core_runtime::handles::Handle;
 use dashql_core_runtime::host::HostError;
 use dashql_core_runtime::workbook::WorkbookEffect;
 use dashql_core_storage::storage::{FailedWrite, HoldReason, WriteResult, WriteTask};
-use dashql_core_storage::workbook_format::data::{
-    WorkbookCloudLink as StoredCloudLink, WorkbookConnection, WorkbookScript,
-};
+use dashql_core_storage::workbook_format::data::{WorkbookConnection, WorkbookScript};
 use js_sys::{Array, Object, Reflect};
 use serde_json::Value;
 use wasm_bindgen::JsValue;
@@ -295,14 +293,12 @@ impl Persistence {
                         .map(|c| connection_copy(&c.connection_id, Some(&c.params)))
                         .collect(),
                 },
-                WorkbookEffect::WriteProperties { name, default_view, ephemeral, origin } => {
+                WorkbookEffect::WriteProperties { name, default_view, ephemeral } => {
                     WriteTask::WriteWorkbookProperties {
                         workbook_id: workbook_id.to_string(),
                         name,
                         default_view,
                         ephemeral,
-                        // The origin of the workbook is its link to a cloud
-                        cloud: origin.and_then(|origin| StoredCloudLink::from_json(&origin.link)),
                     }
                 }
                 WorkbookEffect::PatchConnection { connection_id, params, replaces } => {

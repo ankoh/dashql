@@ -225,7 +225,7 @@ impl Runtime {
     /// Rename an attachment of a workbook like a script: the name is a display name, `.parquet` is added unless it has
     /// it, and the name takes no name of a script or another attachment, `sales` becomes `sales-2` then. The scripts
     /// that read the attachment read the new name at once and its file is renamed through the storage writer. A refused
-    /// rename, e.g. of a cloud preview or one whose rewrite of the references fails, rejects before anything changed.
+    /// rename, e.g. one whose rewrite of the references fails, rejects before anything changed.
     /// Resolves with the new file name once the file has it and the view lists it, null for a name that is unchanged or
     /// no plain file name. Rejects with what the storage failed with, the writer tries the rename again.
     #[wasm_bindgen(js_name = renameAttachment, unchecked_return_type = "Promise<string | null>")]
@@ -252,7 +252,7 @@ impl Runtime {
 
     /// Detach an attachment of a workbook: the view of the workbook no longer lists it and its file is deleted through
     /// the storage writer. The scripts that read it keep their text, their references find nothing then. A refused
-    /// detach, e.g. of a read-only workbook, rejects before anything changed. Resolves once the file is gone and the
+    /// detach rejects before anything changed. Resolves once the file is gone and the
     /// view lists the attachments of the storage, or once the deletion waits for a hold of the workbook. Rejects with
     /// what the storage failed with, the writer tries the deletion again.
     #[wasm_bindgen(js_name = detachFile, unchecked_return_type = "Promise<void>")]

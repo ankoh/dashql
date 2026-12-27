@@ -6,22 +6,13 @@
 //! key. A payload crosses only when its key differs from the one that the host holds.
 
 use dashql_core_runtime::attachments::{DataFile, WorkbookAttachment};
-use dashql_core_runtime::workbook::{ExternalChanges, TextChange, WorkbookOrigin, WorkbookScript};
+use dashql_core_runtime::workbook::{ExternalChanges, TextChange, WorkbookScript};
 use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
 use super::editor_update_key;
 use crate::runtime::storage::restore_view::RestoredInvalidWorkbook;
 use crate::views::{FlatBufferBytes, JsonValue};
-
-/// The origin of a workbook that a link to a cloud names, a preview is read-only. None without the ids of the published
-/// workbook and the version.
-pub fn cloud_origin(link: &serde_json::Value) -> Option<WorkbookOrigin> {
-    let ids = link.get("workbookId").and_then(serde_json::Value::as_str).is_some()
-        && link.get("versionId").and_then(serde_json::Value::as_str).is_some();
-    let read_only = link.get("preview").and_then(serde_json::Value::as_bool).unwrap_or(false);
-    ids.then(|| WorkbookOrigin { link: link.clone(), read_only })
-}
 
 /// A data file of a workbook as storage lists it
 #[derive(Clone, Debug, Deserialize, Tsify)]
@@ -80,7 +71,7 @@ pub struct WorkbookView {
     pub name: Option<String>,
     /// The view that the workbook opens in, a name of the host, null for the default of the host
     pub default_view: Option<String>,
-    /// The metadata of the workbook file: the origin, whether it is ephemeral, the link to a cloud
+    /// The metadata of the workbook file: the origin, whether it is ephemeral
     pub workbook_metadata: JsonValue,
     pub ephemeral: bool,
     /// The connection of the next appended script when no script determines it

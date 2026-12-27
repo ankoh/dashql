@@ -74,7 +74,6 @@ use compute_tracking::ComputeTracker;
 use connections::{Connections, NewConnection};
 use dashql_core_storage::restore::bundle::BundleHost;
 use dashql_core_storage::restore::{AppRestore, RestoreOptions, RestoredState};
-use dashql_core_storage::workbook_format::cloud_link;
 use persistence::Persistence;
 use queries::{QueryArgs, QueryTicket};
 use runs::view::{RunScriptOptions, RunWorkbookOptions, WorkbookRunView};
@@ -84,8 +83,7 @@ use storage::restore_view::{RestoreOutcome, RestoreProgress as RestoreProgressVi
 use storage::view::{StorageHoldReason, StorageKeyStatistics, StorageWriteStatistics};
 use storage::{error_value, JsStorage, StorageCommand, StorageState, StorageView};
 use workbooks::view::{
-    cloud_origin, EditorEventOutcome, WorkbookDerivedView, WorkbookListView, WorkbookScriptKeys, WorkbookScriptView,
-    WorkbookView,
+    EditorEventOutcome, WorkbookDerivedView, WorkbookListView, WorkbookScriptKeys, WorkbookScriptView, WorkbookView,
 };
 use workbooks::{Applied, NewWorkbook, Workbooks};
 
@@ -184,7 +182,7 @@ impl DispatchOutcome {
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionUsageView {
-    /// The workbooks that use the connection, without the ephemeral ones and the previews of published workbooks
+    /// The workbooks that use the connection, without the ephemeral ones
     pub workbook_count: u32,
     /// The workbooks that keep the connection from being deleted
     pub blocking_workbook_count: u32,
@@ -574,16 +572,7 @@ impl Runtime {
         use actions::AppAction as A;
         let connections = &self.connections;
         match action {
-            A::CreateConnection {
-                connection_id,
-                connector_type,
-                setup_params,
-                active,
-                params,
-                params_draft,
-                name,
-                cloud,
-            } => {
+            A::CreateConnection { connection_id, connector_type, setup_params, active, params, params_draft, name } => {
                 let parse = |params: Option<JsonParams>| -> Result<Option<ConnectionParams>, String> {
                     params.map(|params| params.connection_params().map_err(error_text)).transpose()
                 };
@@ -599,7 +588,6 @@ impl Runtime {
                     params,
                     params_draft,
                     name,
-                    cloud: cloud.unwrap_or(false),
                 });
                 match created {
                     Ok(id) => DispatchOutcome::created(SliceId::Text(id)),
@@ -710,14 +698,6 @@ impl Runtime {
                 self.runs.describe_attachments();
                 applied
             }
-            W::SetCloudLink { link } => {
-                let link = link.map(|link| link.0).filter(|link| !link.is_null());
-                let origin = link.as_ref().and_then(cloud_origin);
-                if link.is_some() && origin.is_none() {
-                    return Err(Error::invalid_argument("the link to a cloud misses its ids"));
-                }
-                workbooks.change(workbook_id, |workbook| workbook.set_origin(origin))
-            }
         }
     }
 
@@ -761,10 +741,6 @@ impl Restorer {
         let mut live = Vec::new();
         for (connection_id, connection) in self.connections.registry.borrow().connections() {
             let Ok(state) = connection.state.try_borrow() else { continue };
-            // A cloud is no connection of the workbooks
-            if state.cloud() {
-                continue;
-            }
             let params = state.params().to_value();
             let connection =
                 RestoreConnection { connection_id: connection_id.to_string(), params, params_draft: None, name: None };
@@ -1214,8 +1190,8 @@ impl Runtime {
     }
 
     /// How the workbooks use a connection and whether the user may delete it (`ConnectionRegistry::usage`): ephemeral
-    /// workbooks and previews of published workbooks don't count, a workbook keeps the connection if it runs scripts on
-    /// it, every workbook keeps the embedded Hyper, which is never deleted
+    /// workbooks don't count, a workbook keeps the connection if it runs scripts on it, every workbook keeps the
+    /// embedded Hyper, which is never deleted
     #[wasm_bindgen(js_name = connectionUsage)]
     pub fn connection_usage(&self, connection_id: &str) -> Result<Ts<ConnectionUsageView>, JsError> {
         let registry =
@@ -1225,7 +1201,7 @@ impl Runtime {
             let held = workbook.try_borrow().ok()?;
             let scripts =
                 held.scripts().iter().filter(|script| script.connection().connection_id == connection_id).count();
-            Some(WorkbookUse { transient: held.ephemeral() || held.is_read_only(), scripts })
+            Some(WorkbookUse { ephemeral: held.ephemeral(), scripts })
         });
         to_js(&ConnectionUsageView {
             workbook_count: usage.workbooks as u32,
@@ -1747,7 +1723,7 @@ impl Runtime {
         }
     }
 
-    /// The workbook tables of the format with their columns, e.g. the schema of a cloud
+    /// The workbook tables of the format with their columns
     #[wasm_bindgen(js_name = workbookTables, unchecked_return_type = "WorkbookTableSchema[]")]
     pub fn workbook_tables() -> Result<JsValue, JsError> {
         views_to_js(&exports::workbook_table_schemas())
@@ -1773,42 +1749,6 @@ impl Runtime {
         #[wasm_bindgen(unchecked_param_type = "Record<string, unknown>")] right: JsValue,
     ) -> bool {
         sharing::connection_params_share_equal(&JsonValue::of(&left).0, &JsonValue::of(&right).0)
-    }
-
-    /// The URL of a link to a published workbook of a cloud: the path of the store, the workbook and the version on
-    /// `linkBase`, the URL of the app, with the parameter `cloud` if the link names the connection, whose params are
-    /// sanitized for sharing. An empty base gives the path in the app. Fails on params of an unknown connector and on
-    /// ids that are no UUIDs.
-    #[wasm_bindgen(js_name = cloudLinkURL)]
-    pub fn cloud_link_url(
-        #[wasm_bindgen(unchecked_param_type = "CloudLink")] link: JsValue,
-        link_base: &str,
-    ) -> Result<String, JsError> {
-        let link: exports::CloudLink =
-            serde_json::from_value(JsonValue::of(&link).0).map_err(|error| JsError::new(&error.to_string()))?;
-        let link = cloud_link::CloudLink::new(
-            &link.store_id,
-            &link.workbook_id,
-            link.version_id.as_deref(),
-            link.connection.as_ref(),
-            link.name.as_deref(),
-        )
-        .map_err(|error| JsError::new(&error))?;
-        Ok(link.to_url(link_base))
-    }
-
-    /// Read a link to a published workbook from the path of the app and the value of the parameter `cloud`. Null for a
-    /// path outside of `/clouds/`, fails on a path below it or a parameter that is no link.
-    #[wasm_bindgen(js_name = readCloudLink, unchecked_return_type = "CloudLink | null")]
-    pub fn read_cloud_link(path: &str, parameter: Option<String>) -> Result<JsValue, JsError> {
-        let Some(link) =
-            cloud_link::CloudLink::read(path, parameter.as_deref()).map_err(|error| JsError::new(&error))?
-        else {
-            return Ok(JsValue::NULL);
-        };
-        let json =
-            serde_json::to_value(exports::CloudLink::from(link)).map_err(|error| JsError::new(&error.to_string()))?;
-        JsonValue(json).to_js().map_err(|error| JsError::new(&error.to_string()))
     }
 
     /// The params of a new connection of a connector, e.g. `{"trino": {...}}`
@@ -1870,14 +1810,6 @@ impl Runtime {
     #[wasm_bindgen(js_name = finishRunReport, unchecked_return_type = "RunReportEnd")]
     pub fn finish_run_report(input: Ts<runs::view::RunReportInput>) -> Result<JsValue, JsError> {
         Ok(to_js(&runs::view::RunReportEnd::of(from_js(&input)?))?.into())
-    }
-
-    /// The params of a new local cloud: a connection of the embedded Hyper whose session attaches only the database of
-    /// the local cloud, see docs/design/cloud.md
-    #[wasm_bindgen(js_name = localCloudParams, unchecked_return_type = "Record<string, unknown>")]
-    pub fn local_cloud_params() -> Result<JsValue, JsError> {
-        let params = dashql_core_runtime::hyper::local_cloud::local_cloud_params();
-        JsonValue(params.to_value()).to_js().map_err(|error| JsError::new(&error.to_string()))
     }
 
     /// Build the workbook tree of the directories of `workbooktree/` as the platform lists them (`{ name, folderFile,
@@ -2119,19 +2051,17 @@ impl Runtime {
 
     // The imports and exports of workbooks
 
-    /// Export a workbook: a `.dashql` archive (a Blob of the handle table that the caller releases) or the workbook
-    /// tables, which go to `consume` and stay readable until it settled. The pending writes of the workbook are written
-    /// first, the stored results are retained while the export reads them. Rejects with what the platform failed with.
+    /// Export a workbook: a `.dashql` archive (a Blob of the handle table that the caller releases). The pending writes
+    /// of the workbook are written first, the stored results are retained while the export reads them. Rejects with what
+    /// the platform failed with.
     #[wasm_bindgen(js_name = exportWorkbook, unchecked_return_type = "Promise<ExportOutcome>")]
     pub fn export_workbook(
         &self,
         workbook_id: String,
         options: Ts<exports::ExportOptions>,
-        #[wasm_bindgen(unchecked_param_type = "((tables: ExportedTables) => Promise<void>) | null")] consume: JsValue,
     ) -> Result<Promise, JsError> {
         let options = from_js(&options)?;
-        let consume = imports::function_of(consume, "consumer of the workbook tables")?;
-        let export = self.exports().export_workbook(workbook_id, options, consume);
+        let export = self.exports().export_workbook(workbook_id, options);
         Ok(future_to_promise(async move {
             let outcome = export.await.map_err(|error| error_value(&error))?;
             Ok(to_js(&outcome).map_err(JsValue::from)?.into())
@@ -2162,9 +2092,8 @@ impl Runtime {
         })
     }
 
-    /// Read a workbook to import: a `.dashql` archive, a workbook folder or the workbook tables of a cloud. Nothing is
-    /// written, the import waits for `commitImport` or `dropImport`. Resolves with what an import would write, the
-    /// registered workbook with the same id and the questions about the connections.
+    /// Read a workbook to import: a `.dashql` archive or a workbook folder. Nothing is written, the import waits
+    /// for `commitImport` or `dropImport`. Resolves with what an import would write, the registered workbook with the same id and the questions about the connections.
     #[wasm_bindgen(js_name = readImport, unchecked_return_type = "Promise<ImportPreview>")]
     pub fn read_import(&self, #[wasm_bindgen(unchecked_param_type = "ImportSource")] source: JsValue) -> Promise {
         let read = self.imports.clone().read(source);

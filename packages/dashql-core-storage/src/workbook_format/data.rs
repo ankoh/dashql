@@ -100,50 +100,6 @@ pub struct WorkbookAttachment {
     pub name: String,
 }
 
-/// A published workbook of a cloud and one of its versions
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorkbookCloudLink {
-    /// The id of the published workbook
-    pub workbook_id: String,
-    /// The version that was opened or published last
-    pub version_id: String,
-    /// Is this a read-only look at the version?
-    pub preview: Option<bool>,
-    /// The cloud connection that holds the published workbook
-    pub connection_id: String,
-    /// The id of the store of DashQL in the cloud, None for a store without one
-    pub store_id: Option<String>,
-}
-
-impl WorkbookCloudLink {
-    /// Read a link, None without its ids
-    pub fn from_json(value: &Value) -> Option<Self> {
-        let object = value.as_object()?;
-        Some(Self {
-            workbook_id: object.get("workbookId")?.as_str()?.to_string(),
-            version_id: object.get("versionId")?.as_str()?.to_string(),
-            preview: object.get("preview").and_then(Value::as_bool),
-            connection_id: object.get("connectionId")?.as_str()?.to_string(),
-            store_id: object.get("storeId").and_then(Value::as_str).map(str::to_string),
-        })
-    }
-
-    /// The link as JSON
-    pub fn to_json(&self) -> Value {
-        let mut object = JsonObject::new();
-        object.insert("workbookId".into(), json!(self.workbook_id));
-        object.insert("versionId".into(), json!(self.version_id));
-        if let Some(preview) = self.preview {
-            object.insert("preview".into(), json!(preview));
-        }
-        object.insert("connectionId".into(), json!(self.connection_id));
-        if let Some(store_id) = &self.store_id {
-            object.insert("storeId".into(), json!(store_id));
-        }
-        Value::Object(object)
-    }
-}
-
 /// The metadata of a workbook
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct WorkbookMetadata {
@@ -157,8 +113,6 @@ pub struct WorkbookMetadata {
     pub created_at: Option<String>,
     /// Is this the workbook of the greeter?
     pub ephemeral: Option<bool>,
-    /// The published workbook of the cloud that this workbook came from or was published to
-    pub cloud: Option<WorkbookCloudLink>,
     /// Fields the schema doesn't know
     pub extra: JsonObject,
 }
@@ -177,7 +131,8 @@ impl WorkbookMetadata {
                 "originalHttpUrl" => metadata.original_http_url = value.as_str().map(str::to_string),
                 "createdAt" => metadata.created_at = value.as_str().map(str::to_string),
                 "ephemeral" => metadata.ephemeral = value.as_bool(),
-                "cloud" => metadata.cloud = WorkbookCloudLink::from_json(value),
+                // The link to a published workbook of a cloud, of an earlier version
+                "cloud" => {}
                 _ => {
                     metadata.extra.insert(key.clone(), value.clone());
                 }
@@ -200,9 +155,6 @@ impl WorkbookMetadata {
         string("createdAt", &self.created_at);
         if let Some(ephemeral) = self.ephemeral {
             object.insert("ephemeral".into(), json!(ephemeral));
-        }
-        if let Some(cloud) = &self.cloud {
-            object.insert("cloud".into(), cloud.to_json());
         }
         append_extra(&mut object, &self.extra);
         Value::Object(object)

@@ -82,15 +82,11 @@ pub const TELEMETRY_KINDS: &[(&str, &[&str])] = &[
     ("setup_done", &["workbooks"]),
     ("visible", &[]),
     ("view_shown", &["view"]),
-    ("workbook_opened", &["origin", "scripts", "attachments", "results", "cloud_workbook_id", "cloud_version_id"]),
+    ("workbook_opened", &["origin", "scripts", "attachments", "results"]),
     ("workbook_created", &[]),
     ("workbook_deleted", &[]),
-    (
-        "workbook_imported",
-        &["format", "file_bytes", "scripts", "attachments", "results", "cloud_workbook_id", "cloud_version_id"],
-    ),
+    ("workbook_imported", &["format", "file_bytes", "scripts", "attachments", "results"]),
     ("workbook_exported", &["format", "file_bytes", "scripts", "attachments", "results"]),
-    ("workbook_published", &["data_bytes", "results_included", "cloud_workbook_id", "cloud_version_id"]),
     ("run", &["trigger", "scripts", "ok", "failed", "cancelled", "cached", "not_run"]),
     ("script_run", &["connector", "statements", "rows", "result_bytes", "cached"]),
     ("connection_login", &["connector"]),
@@ -390,7 +386,7 @@ fn extension_field(name: &str, data_type: DataType, nullable: bool, extension: &
     ]))
 }
 
-/// The schema of the telemetry events, the columns of the cloud table without `uploaded_at`
+/// The schema of the telemetry events, one row per event
 pub fn telemetry_schema() -> SchemaRef {
     let uuid =
         |name: &str, nullable: bool| extension_field(name, DataType::FixedSizeBinary(16), nullable, "arrow.uuid");

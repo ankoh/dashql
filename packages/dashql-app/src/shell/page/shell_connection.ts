@@ -9,7 +9,7 @@ export function shellChannelConnector(setupEmbeddedDatabase: EmbeddedDatabaseSet
         connect: async (_connectionId, request) => {
             if (request.type !== 'hyper' || request.kind !== 'embedded') throw new Error(`The shell connects no ${request.type} channels`);
             if (setupEmbeddedDatabase == null) throw new Error('The shell has no embedded database');
-            return await connectEmbeddedHyper(await setupEmbeddedDatabase('shell'), request.session);
+            return await connectEmbeddedHyper(await setupEmbeddedDatabase('shell'));
         },
     };
 }

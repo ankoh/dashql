@@ -227,9 +227,6 @@ pub struct ConnectionStateOptions {
     pub params_draft: Option<ConnectionParams>,
     /// The extensions of SQL that the scripts on the connection may use, `RuntimeSettings::capabilities`
     pub capabilities: Capabilities,
-    /// Is the connection a cloud, the store of the workbooks that the user publishes? A cloud is no data connection:
-    /// workbooks never use it and the lists of connections leave it out (docs/design/cloud.md).
-    pub cloud: bool,
 }
 
 /// The state of a connection
@@ -239,8 +236,6 @@ pub struct ConnectionState {
     /// Does the connection belong to a committed workbook or was it online once? Only an active connection saves its
     /// catalog.
     active: bool,
-    /// Is the connection a cloud? Fixed when it is created.
-    cloud: bool,
     /// How far the setup got
     status: ConnectionStatus,
     /// The health
@@ -308,7 +303,6 @@ impl ConnectionState {
         let mut state = Self {
             connection_id: connection_id.to_string(),
             active: options.active,
-            cloud: options.cloud,
             status: ConnectionStatus::NotStarted,
             health: ConnectionHealth::NotStarted,
             name: None,
@@ -373,11 +367,6 @@ impl ConnectionState {
     }
     pub fn active(&self) -> bool {
         self.active
-    }
-
-    /// Is the connection a cloud?
-    pub fn cloud(&self) -> bool {
-        self.cloud
     }
     pub fn status(&self) -> ConnectionStatus {
         self.status

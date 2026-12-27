@@ -2,7 +2,6 @@ import * as core from '../../core/index.js';
 import type * as Immutable from 'immutable';
 
 import type { DashQLPendingDiff } from './script_editor_state.js';
-import type { WorkbookCloudLink } from '../storage/storage_backend.js';
 import type { ScriptAnnotations, ScriptRef, WorkbookMetadata } from './script_types.js';
 import type { ScriptReferenceReport, ScriptTextChange } from './script_reference_check.js';
 import type { WorkbookInput } from './workbook_inputs.js';
@@ -96,18 +95,6 @@ export type ModifyWorkbookScripts = (action: WorkbookAction) => core.DispatchOut
 
 /// The name of the ephemeral workbook, the sidebar shows it until a script promotes the workbook
 export const EPHEMERAL_WORKBOOK_NAME = 'New Workbook';
-
-
-/// The published workbook of the cloud that a workbook came from or was published to, null without one
-export function workbookCloudLink(state: Pick<WorkbookScripts, 'workbookMetadata'>): WorkbookCloudLink | null {
-    return state.workbookMetadata?.cloud ?? null;
-}
-
-/// Is this a read-only look at a version of a published workbook? It is hidden from the local workbooks, its scripts
-/// can't be changed, and importing it turns it into a workbook of its own. See docs/design/cloud.md.
-export function isCloudPreview(state: Pick<WorkbookScripts, 'workbookMetadata'>): boolean {
-    return workbookCloudLink(state)?.preview === true;
-}
 
 /// The ids of the connections that the scripts of a workbook run on, in the order the scripts first use them. A
 /// workbook run takes exactly these connections.

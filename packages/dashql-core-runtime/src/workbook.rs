@@ -123,18 +123,6 @@ const ATTACHMENT_MOUNT_ROOT: &str = "/mnt/external/attachments";
 /// How many processing statistics a script keeps
 const STATISTICS_HISTORY_LIMIT: usize = 20;
 
-/// Where a workbook came from: a link that the host keeps with the workbook, e.g. to the version of a published workbook
-/// that it was opened from or published to. The runtime doesn't read the link, it writes it with the properties of the
-/// workbook (`WorkbookEffect::WriteProperties`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorkbookOrigin {
-    /// The link of the host
-    pub link: serde_json::Value,
-    /// Is the workbook a read-only look at its origin? Its scripts and names can't be changed, a new origin that isn't
-    /// read-only turns it into a workbook of its own.
-    pub read_only: bool,
-}
-
 /// A script as storage holds it
 pub struct StoredScript {
     /// The file name
@@ -660,13 +648,8 @@ pub enum WorkbookEffect {
     DeleteDataFile { file_name: String },
     /// Write the script list of the workbook file
     WriteScriptList(ScriptList),
-    /// Write the properties of the workbook file: its name, the view it opens in, whether it is ephemeral and its origin
-    WriteProperties {
-        name: Option<String>,
-        default_view: Option<String>,
-        ephemeral: bool,
-        origin: Option<WorkbookOrigin>,
-    },
+    /// Write the properties of the workbook file: its name, the view it opens in and whether it is ephemeral
+    WriteProperties { name: Option<String>, default_view: Option<String>, ephemeral: bool },
     /// Replace connections in the workbook file with another one
     PatchConnection { connection_id: String, params: Option<ConnectionParams>, replaces: Vec<String> },
 }
@@ -727,8 +710,6 @@ pub struct Workbook {
     attachments: Option<Vec<WorkbookAttachment>>,
     /// The table parameters that the scripts read, derived from the scripts and the attachments
     table_parameters: Option<Arc<TableParameters>>,
-    /// Where the workbook came from
-    origin: Option<WorkbookOrigin>,
     /// The offset unit of the editors
     offset_unit: EditorOffsetUnit,
     /// The connections whose catalogs the scripts changed, see `take_published`
@@ -754,21 +735,10 @@ impl Workbook {
             scripts: Vec::new(),
             attachments: None,
             table_parameters: None,
-            origin: None,
             offset_unit,
             published: Vec::new(),
             revision: next_revision(),
         }
-    }
-
-    /// Where the workbook came from
-    pub fn origin(&self) -> Option<&WorkbookOrigin> {
-        self.origin.as_ref()
-    }
-
-    /// Is the workbook a read-only look at its origin?
-    pub fn is_read_only(&self) -> bool {
-        self.origin.as_ref().is_some_and(|origin| origin.read_only)
     }
 
     /// Set the pending connection that storage holds when a workbook is restored, the connection of a workbook without
@@ -781,12 +751,6 @@ impl Workbook {
     /// Set the view that storage holds when a workbook is restored
     pub fn set_stored_default_view(&mut self, view: Option<String>) {
         self.default_view = view;
-        self.revision = next_revision();
-    }
-
-    /// Set the origin that storage holds when a workbook is restored
-    pub fn set_stored_origin(&mut self, origin: Option<WorkbookOrigin>) {
-        self.origin = origin;
         self.revision = next_revision();
     }
 
@@ -820,9 +784,6 @@ impl Workbook {
     /// script that moved to another connection keeps its key. Every new session is created before anything changes, a
     /// failure leaves the workbook as it is. Returns whether anything changed.
     pub fn replace_from_storage(&mut self, stored: Vec<StoredScript>) -> Result<bool> {
-        if self.is_read_only() {
-            return Err(Error::invalid_argument("a read-only workbook can't be changed"));
-        }
         // The first script of a name wins
         let mut unique: Vec<StoredScript> = Vec::with_capacity(stored.len());
         for script in stored {
@@ -1363,33 +1324,14 @@ impl Workbook {
         ScriptList { scripts, connections }
     }
 
-    /// Fails for a read-only workbook, every change of what the workbook says checks it first
-    fn check_writable(&self) -> Result<()> {
-        if self.is_read_only() {
-            return Err(Error::invalid_argument("a read-only workbook can't be changed"));
-        }
-        Ok(())
-    }
-
     /// The scripts or the attachments changed: the table parameters read them, the revision of the workbook moves
     fn scripts_changed(&mut self) {
         self.publish_table_parameters();
         self.revision = next_revision();
     }
 
-    /// Set where the workbook came from, none removes the origin. An origin that isn't read-only makes a read-only
-    /// workbook a workbook of its own.
-    pub fn set_origin(&mut self, origin: Option<WorkbookOrigin>) -> Result<WorkbookOutcome> {
-        if origin == self.origin {
-            return Ok(WorkbookOutcome::default());
-        }
-        self.origin = origin;
-        Ok(self.properties_changed())
-    }
-
     /// Rename the workbook, an empty name removes the name
     pub fn rename(&mut self, name: Option<&str>) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let name = name.map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
         if name == self.name {
             return Ok(WorkbookOutcome::default());
@@ -1400,7 +1342,6 @@ impl Workbook {
 
     /// Pick the view that the workbook opens in, a name of the host. None or an empty name opens the default of the host.
     pub fn set_default_view(&mut self, view: Option<&str>) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let view = view.filter(|view| !view.is_empty()).map(str::to_string);
         if view == self.default_view {
             return Ok(WorkbookOutcome::default());
@@ -1417,14 +1358,12 @@ impl Workbook {
 
     /// Keep the new text of a staged rewrite
     pub fn accept_pending_diff(&mut self, key: ScriptKey) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         // The script holds the new text already
         Ok(self.change_script(key, |script| script.pending_diff.take().is_some()))
     }
 
     /// Restore the text before a staged rewrite
     pub fn reject_pending_diff(&mut self, key: ScriptKey) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let prior =
             self.script(key).and_then(|script| script.pending_diff.as_ref()).map(|diff| diff.prior_text.clone());
         match prior {
@@ -1565,7 +1504,6 @@ impl Workbook {
     /// Detach an attachment: the workbook no longer lists it and its file is deleted
     /// (`WorkbookEffect::DeleteDataFile`). The scripts that read it keep their text, their references find nothing then.
     pub fn detach_attachment(&mut self, file_name: &str) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         let Some(attachments) = self.attachments.as_mut() else {
             return Ok(outcome);
@@ -1585,7 +1523,6 @@ impl Workbook {
     /// read the new name, the file is renamed (`WorkbookEffect::RenameDataFile`). A name that is no plain file name
     /// changes nothing.
     pub fn rename_attachment(&mut self, file_name: &str, requested: &str) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         let Some(attachments) =
             self.attachments.as_deref().filter(|attachments| attachments.iter().any(|a| a.file_name == file_name))
@@ -1640,7 +1577,6 @@ impl Workbook {
             name: self.name.clone(),
             default_view: self.default_view.clone(),
             ephemeral: self.ephemeral,
-            origin: self.origin.clone(),
         }
     }
 
@@ -1740,7 +1676,6 @@ impl Workbook {
         base: &str,
         connection: Option<Rc<ScriptConnection>>,
     ) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         let Some(connection) = connection.or_else(|| self.new_script_connection(index)) else {
             return Err(Error::invalid_argument("a new script needs a connection"));
@@ -1778,7 +1713,6 @@ impl Workbook {
 
     /// Delete the script with a file name
     pub fn delete_script(&mut self, file_name: &str) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         let Some(position) = self.scripts.iter().position(|script| script.file_name == file_name) else {
             return Ok(outcome);
@@ -1802,7 +1736,6 @@ impl Workbook {
     /// Rename the script with a file name. The name is a display name, a `.sql` is dropped and the name is made unique.
     /// The scripts that read the script read the new name. A failed rename leaves the workbook unchanged.
     pub fn rename_script(&mut self, file_name: &str, new_name: &str) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         if !self.scripts.iter().any(|script| script.file_name == file_name) {
             return Ok(outcome);
@@ -1846,7 +1779,6 @@ impl Workbook {
 
     /// Order the scripts by their file names, scripts that the order leaves out follow in their order
     pub fn reorder_scripts(&mut self, order: &[String]) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         // The requested files that exist, without duplicates, then the files that the order leaves out
         let mut ordered: Vec<usize> = Vec::with_capacity(self.scripts.len());
@@ -1880,7 +1812,6 @@ impl Workbook {
     /// with a rewrite that is staged already: rejecting restores the text before both. A rewrite back to that text
     /// drops the diff, a rewrite of a blank script is not staged.
     pub fn set_script_text(&mut self, key: ScriptKey, text: &str, with_diff: bool) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         let unit = self.offset_unit;
         let Some(script) = self.script_mut(key) else {
@@ -1918,7 +1849,6 @@ impl Workbook {
     /// Set the Vega-Lite spec of the chart of a script, its `@vis vegalite` tag. Every edit restages the diff against
     /// the text before the first edit, the script shows the whole edit of the chart as one diff.
     pub fn set_script_vis_spec(&mut self, key: ScriptKey, spec: &str) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let Some(script) = self.script(key) else {
             return Ok(WorkbookOutcome::default());
         };
@@ -1945,7 +1875,6 @@ impl Workbook {
     /// Set the value of an input in the scripts that use it, their `@param :name = <literal>` tags. All of them change or
     /// none: a script that can't hold the value refuses it, only a script that doesn't parse is left out.
     pub fn set_input(&mut self, name: &str, literal: &str, keys: &[ScriptKey]) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         let unit = self.offset_unit;
         // The new texts of all scripts first, then the scripts: all of them change or none
@@ -1991,10 +1920,6 @@ impl Workbook {
         mut event: EditorEventT,
         known: Option<EditorUpdateId>,
     ) -> Result<WorkbookOutcome> {
-        // Moving the cursor of a read-only workbook stays
-        if event.changes.as_ref().is_some_and(|changes| !changes.is_empty()) {
-            self.check_writable()?;
-        }
         let Some(script) = self.script_mut(key) else {
             return Err(Error::invalid_argument("an editor event of an unknown script"));
         };
@@ -2144,7 +2069,6 @@ impl Workbook {
         file_name: &str,
         connection: Rc<ScriptConnection>,
     ) -> Result<WorkbookOutcome> {
-        self.check_writable()?;
         let mut outcome = WorkbookOutcome::default();
         let Some((position, script)) =
             self.scripts.iter_mut().enumerate().find(|(_, script)| script.file_name == file_name)

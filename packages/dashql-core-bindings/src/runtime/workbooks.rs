@@ -111,8 +111,8 @@ pub(crate) struct WorkbookEntry {
     pub id: String,
     /// The workbook, shared with its runs
     pub workbook: Rc<RefCell<Workbook>>,
-    /// The metadata of the workbook file, e.g. the file that it was created from. Whether the workbook is ephemeral and
-    /// its link to a cloud are those of the workbook.
+    /// The metadata of the workbook file, e.g. the file that it was created from. Whether the workbook is ephemeral is
+    /// that of the workbook.
     pub metadata: Value,
 }
 
@@ -254,19 +254,13 @@ impl Workbooks {
         }
     }
 
-    /// The connection of the scripts on a connection of the runtime, with its catalog. A cloud is refused, no workbook
-    /// uses one.
+    /// The connection of the scripts on a connection of the runtime, with its catalog
     pub fn script_connection(&self, connection_id: &str) -> Result<Rc<ScriptConnection>> {
         let registry = self.connections.registry.borrow();
         let connection = registry
             .get(connection_id)
             .ok_or_else(|| Error::invalid_argument(format!("no connection registered with id {connection_id}")))?;
         let state = connection.state.borrow();
-        if state.cloud() {
-            return Err(Error::invalid_argument(format!(
-                "the connection {connection_id} is a cloud, scripts don't run on a cloud"
-            )));
-        }
         Ok(state.script_connection().clone())
     }
 
@@ -568,7 +562,7 @@ impl Workbooks {
 
     /// Detach an attachment of a workbook (`Workbook::detach_attachment`) and write the deletion of its file at
     /// once. Returns whether the workbook had the attachment, with the write of the deletion (none in memory, the file
-    /// is released there at once). A refused detach, e.g. of a read-only workbook, changes nothing and writes nothing.
+    /// is released there at once). A refused detach changes nothing and writes nothing.
     pub fn detach_attachment(&self, workbook_id: &str, file_name: &str) -> Result<Option<Option<WriteResult>>> {
         let workbook = self
             .get(workbook_id)
@@ -832,10 +826,6 @@ pub(crate) fn workbook_view(entry: &WorkbookEntry, workbook: &Workbook) -> Workb
     metadata.remove("ephemeral");
     if workbook.ephemeral() {
         metadata.insert("ephemeral".into(), Value::Bool(true));
-    }
-    metadata.remove("cloud");
-    if let Some(origin) = workbook.origin() {
-        metadata.insert("cloud".into(), origin.link.clone());
     }
     let scripts = workbook.scripts();
     WorkbookView {

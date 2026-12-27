@@ -1,6 +1,6 @@
 import { wasmUrl as coreWasmUrl } from '@akohn/dashql-wasm/dashql_core.js';
 import { wasmUrl as dataflowWasmUrl } from '@akohn/dashql-wasm/dashql_dataflow.js';
-import type { ManifestList, RuntimeOAuth, RuntimePlatform, RuntimeStorage } from '../runtime.js';
+import type { RuntimeOAuth, RuntimePlatform, RuntimeStorage } from '../runtime.js';
 import { TestClock } from './test_clock.js';
 
 let wasmBinary: Promise<Uint8Array> | undefined;
@@ -47,7 +47,6 @@ export class MemoryStorage implements RuntimeStorage {
     readonly workbooks = new Map<string, unknown>();
     readonly scripts = new Map<string, Map<string, string>>();
     connections: unknown[] | null = [];
-    clouds: unknown[] | null = null;
     readonly connectionFiles = new Map<string, string>();
     /// The attachments of the workbooks
     readonly dataFiles = new Map<string, Map<string, Uint8Array>>();
@@ -85,9 +84,9 @@ export class MemoryStorage implements RuntimeStorage {
         if (text != null) scripts.set(to, text);
     };
     listAttachments = async (workbookId: string) => [...(this.dataFiles.get(workbookId)?.keys() ?? [])];
-    updateConnections = async (list: ManifestList, update: (connections: unknown[] | null) => unknown[] | null) => {
-        const next = update(this[list]);
-        if (next != null) this[list] = next;
+    updateConnections = async (update: (connections: unknown[] | null) => unknown[] | null) => {
+        const next = update(this.connections);
+        if (next != null) this.connections = next;
     };
     saveConnectionFile = async (connectionId: string, fileName: string, text: string) => {
         this.connectionFiles.set(`${connectionId}/${fileName}`, text);
@@ -106,7 +105,7 @@ export class MemoryStorage implements RuntimeStorage {
     };
     ownsConnections = () => true;
     listWorkbooks = async () => this.order.map(path => ({ path, storageType: 'opfs' }));
-    loadManifestConnections = async (list: ManifestList) => this[list];
+    loadManifestConnections = async () => this.connections;
     loadScripts = async (workbookId: string) => [...this.scriptsOf(workbookId)].map(([name, sql]) => ({ name, sql }));
     listDataFiles = async (workbookId: string) => [...(this.dataFiles.get(workbookId) ?? [])].map(([name, bytes]) => ({ name, sizeBytes: bytes.byteLength }));
     loadConnectionFile = async (connectionId: string, fileName: string) => this.connectionFiles.get(`${connectionId}/${fileName}`) ?? null;

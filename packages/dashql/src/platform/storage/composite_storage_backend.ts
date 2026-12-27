@@ -9,7 +9,6 @@ import {
     type WorkbookEntry,
     type AppSettings,
     type ConnectionEntry,
-    type ManifestList,
     type StorageManifest,
     type ExpectedStamp,
     type DeleteWorkbookFilesOptions,
@@ -193,8 +192,8 @@ export class CompositeStorageBackend implements WorkbookRegistryBackend {
     loadManifest(): Promise<StorageManifest> {
         return this.opfs.loadManifest();
     }
-    updateConnections(list: ManifestList, update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
-        return this.opfs.updateConnections(list, update);
+    updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
+        return this.opfs.updateConnections(update);
     }
     loadConnectionFile(connectionId: string, fileName: string): Promise<string | null> {
         return this.opfs.loadConnectionFile(connectionId, fileName);

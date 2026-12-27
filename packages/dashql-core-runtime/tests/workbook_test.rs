@@ -11,7 +11,7 @@ use dashql_core_runtime::connections::ConnectionParams;
 use dashql_core_runtime::workbook::{
     new_catalog, text_change, ConnectionCopy, EditorUpdateId, ExternalChanges, ScriptConnection,
     ScriptConnectionProfile, ScriptKey, ScriptList, ScriptListEntry, ScriptStoredResult, StoredScript, TextChange,
-    Workbook, WorkbookEffect, WorkbookOrigin,
+    Workbook, WorkbookEffect,
 };
 
 /// Connection params of their JSON text
@@ -549,12 +549,7 @@ fn renames_the_workbook() {
     assert_eq!(workbook.name(), Some("Sales"));
     assert_eq!(
         outcome.effects,
-        [WorkbookEffect::WriteProperties {
-            name: Some("Sales".into()),
-            default_view: None,
-            ephemeral: false,
-            origin: None
-        }]
+        [WorkbookEffect::WriteProperties { name: Some("Sales".into()), default_view: None, ephemeral: false }]
     );
     assert!(!workbook.rename(Some("Sales")).unwrap().changed);
     workbook.rename(Some(" ")).unwrap();
@@ -573,8 +568,7 @@ fn picks_the_view_that_the_workbook_opens_in() {
         [WorkbookEffect::WriteProperties {
             name: Some("Test".into()),
             default_view: Some("dashboard".into()),
-            ephemeral: false,
-            origin: None
+            ephemeral: false
         }]
     );
     assert!(!workbook.set_default_view(Some("dashboard")).unwrap().changed);
@@ -585,9 +579,6 @@ fn picks_the_view_that_the_workbook_opens_in() {
     workbook.set_default_view(Some("")).unwrap();
     assert_eq!(workbook.default_view(), None);
     workbook.set_default_view(Some("dashboard")).unwrap();
-    // A read-only workbook keeps the view it came with
-    workbook.set_origin(Some(published(true))).unwrap();
-    assert!(workbook.set_default_view(None).is_err());
     assert_eq!(workbook.default_view(), Some("dashboard"));
 }
 
@@ -812,24 +803,6 @@ fn names_a_renamed_attachment_past_the_scripts_and_the_other_attachments() {
     assert_eq!(renamed("  ", &[]), None);
 }
 
-/// The origin of a workbook opened from a published workbook, read-only or imported
-fn published(read_only: bool) -> WorkbookOrigin {
-    WorkbookOrigin { link: serde_json::json!({ "workbookId": "published", "versionId": "v1" }), read_only }
-}
-
-#[test]
-fn a_read_only_workbook_refuses_the_rename_of_an_attachment_before_anything_changed() {
-    let (mut workbook, _) = workbook(&[("foo.sql", "")]);
-    let foo = key(&workbook, "foo.sql");
-    workbook.set_attachments(&vec![data_file("sales.parquet")]).unwrap();
-    set_text(&mut workbook, foo, "select * from :sales", false);
-    let link = published(true);
-    workbook.set_origin(Some(link)).unwrap();
-    assert!(workbook.rename_attachment("sales.parquet", "revenue").is_err());
-    assert_eq!(text(&workbook, foo), "select * from :sales");
-    assert_eq!(workbook.attachments().unwrap()[0].file_name, "sales.parquet");
-}
-
 #[test]
 fn detaches_an_attachment_and_deletes_its_file_while_the_scripts_keep_their_text() {
     let (mut workbook, _) = workbook(&[("foo.sql", "")]);
@@ -849,15 +822,6 @@ fn detaches_an_attachment_and_deletes_its_file_while_the_scripts_keep_their_text
     // An attachment that the workbook doesn't list detaches nothing
     let outcome = workbook.detach_attachment("sales.parquet").unwrap();
     assert!(!outcome.changed && outcome.effects.is_empty());
-}
-
-#[test]
-fn a_read_only_workbook_refuses_to_detach_an_attachment() {
-    let (mut workbook, _) = workbook(&[("foo.sql", "")]);
-    workbook.set_attachments(&vec![data_file("sales.parquet")]).unwrap();
-    workbook.set_origin(Some(published(true))).unwrap();
-    assert!(workbook.detach_attachment("sales.parquet").is_err());
-    assert_eq!(workbook.attachments().unwrap()[0].file_name, "sales.parquet");
 }
 
 #[test]
@@ -914,31 +878,6 @@ fn stored(name: &str, sql: &str, connection: &Rc<ScriptConnection>) -> StoredScr
 }
 
 #[test]
-fn keeps_a_read_only_workbook_as_it_came_until_it_gets_an_origin_of_its_own() {
-    let (mut workbook, _) = workbook(&[("alpha.sql", "/* @param :region = 'US' */ select :region")]);
-    let alpha = key(&workbook, "alpha.sql");
-    let link = published(true);
-    let outcome = workbook.set_origin(Some(link.clone())).unwrap();
-    assert!(
-        matches!(&outcome.effects[0], WorkbookEffect::WriteProperties { origin: Some(origin), .. } if origin.read_only)
-    );
-    assert!(workbook.is_read_only());
-    // Changes of what the workbook says are refused, query ids still land
-    assert!(workbook.set_input("region", "'EU'", &[alpha]).is_err());
-    assert!(workbook.create_script(None, None, "beta", None).is_err());
-    assert!(workbook.rename_script("alpha.sql", "beta").is_err());
-    assert!(workbook.set_script_text(alpha, "select 2", false).is_err());
-    assert_eq!(files(&workbook), ["alpha.sql"]);
-    assert_eq!(text(&workbook, alpha), "/* @param :region = 'US' */ select :region");
-    assert!(workbook.register_query(alpha, 1).unwrap().changed);
-    // An origin that isn't read-only imports the workbook
-    workbook.set_origin(Some(published(false))).unwrap();
-    assert!(!workbook.is_read_only());
-    create(&mut workbook, None, None, "beta");
-    assert!(!workbook.set_origin(Some(published(false))).unwrap().changed);
-}
-
-#[test]
 fn promotes_an_ephemeral_workbook_that_holds_a_script() {
     let (mut workbook, _) = workbook(&[]);
     workbook.set_ephemeral(true);
@@ -947,12 +886,7 @@ fn promotes_an_ephemeral_workbook_that_holds_a_script() {
     let effect = workbook.promote(["Untitled", "Sales"]);
     assert_eq!(
         effect,
-        Some(WorkbookEffect::WriteProperties {
-            name: Some("Untitled 2".into()),
-            default_view: None,
-            ephemeral: false,
-            origin: None
-        })
+        Some(WorkbookEffect::WriteProperties { name: Some("Untitled 2".into()), default_view: None, ephemeral: false })
     );
     assert!(!workbook.ephemeral());
     assert_eq!(workbook.promote(["Untitled"]), None);
@@ -1159,29 +1093,6 @@ fn refuses_a_keystroke_of_an_editor_that_missed_a_change_of_the_text() {
     );
     assert!(outcome.effects.is_empty() && !outcome.changed);
     assert_eq!(workbook.script(alpha).unwrap().text(), "select 12345");
-}
-
-#[test]
-fn a_read_only_workbook_refuses_every_change_of_its_scripts() {
-    let (mut workbook, main) = workbook(&[("alpha.sql", "select 1")]);
-    let alpha = key(&workbook, "alpha.sql");
-    let link = published(true);
-    workbook.set_origin(Some(link)).unwrap();
-    // Typing and replacing the scripts from storage fail, the text stays
-    let event = typed(&workbook, alpha, "select 2");
-    assert!(workbook.apply_editor_event(alpha, event, None).is_err());
-    let stored = vec![StoredScript {
-        name: "alpha.sql".into(),
-        sql: "select 3".into(),
-        connection: main.clone(),
-        unresolved_connection_id: None,
-    }];
-    assert!(workbook.replace_from_storage(stored).is_err());
-    assert!(workbook.reject_pending_diff(alpha).is_err());
-    assert_eq!(workbook.script(alpha).unwrap().text(), "select 1");
-    // Moving the cursor of the read-only editor stays
-    let event = cursor(&workbook, alpha, 3);
-    assert!(workbook.apply_editor_event(alpha, event, None).is_ok());
 }
 
 #[test]

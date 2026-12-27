@@ -7,9 +7,7 @@
 
 use serde_json::Value;
 
-use crate::workbook_format::data::{
-    WorkbookAttachment, WorkbookCloudLink, WorkbookConnection, WorkbookData, WORKBOOK_FORMAT_VERSION,
-};
+use crate::workbook_format::data::{WorkbookAttachment, WorkbookConnection, WorkbookData, WORKBOOK_FORMAT_VERSION};
 use crate::workbook_format::files::with_workbook_scripts;
 
 /// Do two workbook files hold the same fields? The order of their keys doesn't count.
@@ -18,14 +16,12 @@ pub fn same_file(a: &WorkbookData, b: &WorkbookData) -> bool {
 }
 
 /// The workbook file with the properties that the user owns, see `WriteTask::WriteWorkbookProperties`: a name or none,
-/// the view that the workbook opens in, a workbook that is no longer ephemeral loses its marker, a link to a cloud or
-/// none.
+/// the view that the workbook opens in, a workbook that is no longer ephemeral loses its marker
 pub fn properties_patch(
     existing: &WorkbookData,
     name: Option<&str>,
     default_view: Option<&str>,
     ephemeral: bool,
-    cloud: Option<&WorkbookCloudLink>,
 ) -> WorkbookData {
     let mut file = existing.clone();
     file.name = name.filter(|name| !name.is_empty()).map(str::to_string);
@@ -33,7 +29,6 @@ pub fn properties_patch(
     if !ephemeral {
         file.metadata.ephemeral = None;
     }
-    file.metadata.cloud = cloud.cloned();
     file
 }
 
@@ -124,7 +119,7 @@ mod tests {
             "formatVersion": 11, "workbookId": "w", "nativePath": "/a", "custom": { "x": 1 }, "name": "n",
             "connections": [], "scripts": [], "attachments": [], "metadata": { "createdAt": "t", "tag": "kept" },
         }));
-        let next = properties_patch(&existing, Some("m"), None, false, None).to_json();
+        let next = properties_patch(&existing, Some("m"), None, false).to_json();
         assert_eq!(next["custom"], json!({ "x": 1 }));
         assert_eq!(next["nativePath"], json!("/a"));
         assert_eq!(next["metadata"], json!({ "createdAt": "t", "tag": "kept" }));
@@ -152,8 +147,8 @@ mod tests {
         let keys: Vec<String> = created.to_json().as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
         assert_eq!(keys, ["formatVersion", "workbookId", "connections", "scripts", "attachments", "metadata"]);
         // The properties remove the marker once the workbook is promoted, a write that keeps it changes nothing
-        assert!(same_file(&properties_patch(&created, None, None, true, None), &created));
-        assert!(!properties_patch(&created, None, None, false, None).metadata.is_ephemeral());
+        assert!(same_file(&properties_patch(&created, None, None, true), &created));
+        assert!(!properties_patch(&created, None, None, false).metadata.is_ephemeral());
     }
 
     #[test]

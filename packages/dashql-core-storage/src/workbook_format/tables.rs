@@ -1,6 +1,6 @@
 //! The workbook tables: a version of a workbook as the rows of a fixed set of tables, in a `.dashql` file as
-//! `<table>.parquet` and in a cloud as rows of tables of the same names and columns, see
-//! `docs/design/workbook_tables.md`. Every row starts with the key of its version, `(workbook_id, version_id)`.
+//! `<table>.parquet`, see `docs/design/workbook_tables.md`. Every row starts with the key of its version,
+//! `(workbook_id, version_id)`.
 //!
 //! Parquet stays with the embedded Hyper of the host: a table crosses as Arrow IPC (`encode_table_ipc`), which the
 //! host writes as Parquet, and the host scans a Parquet file into Arrow IPC that `decode_table_ipc` reads.

@@ -307,11 +307,6 @@
       "types": "./dist/platform/storage/workbook_locator.d.ts",
       "import": "./dist/platform/storage/workbook_locator.js"
     },
-    "./platform/storage/workbook_tables": {
-      "@akohn/source": "./src/platform/storage/workbook_tables.ts",
-      "types": "./dist/platform/storage/workbook_tables.d.ts",
-      "import": "./dist/platform/storage/workbook_tables.js"
-    },
     "./platform/storage/workbook_tree": {
       "@akohn/source": "./src/platform/storage/workbook_tree.ts",
       "types": "./dist/platform/storage/workbook_tree.d.ts",

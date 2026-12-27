@@ -10,7 +10,6 @@ import type {
 } from 'hyperdb-wasm';
 
 import type {
-    EmbeddedAttachedDatabase,
     EmbeddedComputeDatabase,
     EmbeddedConnection,
     EmbeddedConnectionOptions,
@@ -117,10 +116,9 @@ function yieldToEventLoop(): Promise<void> {
 // A session keeps the client context it was connected with, the sessions are pooled per client context.
 export const MAX_IDLE_SESSIONS = 4;
 
-/// The key of the idle sessions with a default database, attached databases and a client context
-function poolKey(alias: string | null, attached: readonly EmbeddedAttachedDatabase[], clientContext: string | null): string {
-    const databases = [alias ?? '', ...attached.map(database => `${database.alias}=${database.path}`)].join(',');
-    return clientContext == null ? databases : `${databases}:${clientContext}`;
+/// The key of the idle sessions with a default database and a client context
+function poolKey(alias: string | null, clientContext: string | null): string {
+    return clientContext == null ? alias ?? '' : `${alias ?? ''}:${clientContext}`;
 }
 
 export class HyperDB implements EmbeddedComputeDatabase {
@@ -138,8 +136,6 @@ export class HyperDB implements EmbeddedComputeDatabase {
     private readonly defaultDatabasePath: string | null;
     private readonly snippetsDatabasePath: string | null;
     private readonly mountFileIn: MountFile;
-    /// The attached databases that were created unless they existed, by path, once per instance
-    private readonly attachedDatabaseCreations = new Map<string, Promise<void>>();
     private readonly externalFiles = new Map<string, MountedResource>();
     private readonly externalDirectories = new Map<string, MountedResource>();
     private readonly logger: Logger | null;
@@ -169,10 +165,9 @@ export class HyperDB implements EmbeddedComputeDatabase {
         }
         const alias = options.defaultDatabase === null ? null : options.defaultDatabase ?? '__dashql_compute';
         const clientContext = options.clientContext == null ? null : JSON.stringify(options.clientContext);
-        const attached = options.attachedDatabases ?? [];
         let pool: HyperDBSession[] | null = null;
         if (options.pooled) {
-            const key = poolKey(alias, attached, clientContext);
+            const key = poolKey(alias, clientContext);
             pool = this.idleSessions.get(key) ?? [];
             this.idleSessions.set(key, pool);
         }
@@ -183,8 +178,7 @@ export class HyperDB implements EmbeddedComputeDatabase {
             return new HyperDBConnection(idle, release);
         }
 
-        for (const database of attached) await this.createAttachedDatabase(database.path);
-        const opening = this.openSession(alias == null ? null : this.databasePath(alias), alias ?? '', attached, clientContext);
+        const opening = this.openSession(alias == null ? null : this.databasePath(alias), alias ?? '', clientContext);
         this.openingSessions.add(opening);
         try {
             return new HyperDBConnection(await opening, release);
@@ -205,29 +199,6 @@ export class HyperDB implements EmbeddedComputeDatabase {
         }
     }
 
-    /// Create an attached database unless it exists. Only dropAttachedDatabase drops it, so its tables outlive the
-    /// instance.
-    private async createAttachedDatabase(path: string): Promise<void> {
-        let creation = this.attachedDatabaseCreations.get(path);
-        if (creation == null) {
-            creation = this.runDatabaseOperation(async () => {
-                await this.executeDatabaseStatement(`CREATE DATABASE IF NOT EXISTS ${quoteIdentifier(path)}`);
-            });
-            this.attachedDatabaseCreations.set(path, creation);
-            creation.catch(() => this.attachedDatabaseCreations.delete(path));
-        }
-        await creation;
-    }
-
-    /// Drop a database that sessions attached, unless it doesn't exist. Hyper refuses while a session attaches it.
-    async dropAttachedDatabase(path: string): Promise<void> {
-        await this.attachedDatabaseCreations.get(path)?.catch(() => {});
-        await this.runDatabaseOperation(async () => {
-            await this.executeDatabaseStatement(`DROP DATABASE IF EXISTS ${quoteIdentifier(path)}`);
-            this.attachedDatabaseCreations.delete(path);
-        });
-    }
-
     /// The paths of the databases that are created on startup and dropped on termination
     private databasePaths(): string[] {
         return [this.computeDatabasePath, this.defaultDatabasePath, this.snippetsDatabasePath].filter(path => path != null);
@@ -235,7 +206,7 @@ export class HyperDB implements EmbeddedComputeDatabase {
 
     /// Open an engine connection with the database attached under the alias.
     /// A termination waits for the opening sessions, they close themselves if it started while they were attaching.
-    private async openSession(databasePath: string | null, alias: string, attached: readonly EmbeddedAttachedDatabase[], clientContext: string | null): Promise<HyperDBSession> {
+    private async openSession(databasePath: string | null, alias: string, clientContext: string | null): Promise<HyperDBSession> {
         // Hyper logs the client context as ctx.client of the query events of the session
         const started = performance.now();
         const connection = await this.engine.connect(clientContext == null
@@ -254,9 +225,6 @@ export class HyperDB implements EmbeddedComputeDatabase {
             if (databasePath != null) {
                 await session.query(`ATTACH DATABASE ${quoteIdentifier(databasePath)} AS ${quoteIdentifier(alias)}`);
             }
-            for (const database of attached) {
-                await session.query(`ATTACH DATABASE ${quoteIdentifier(database.path)} AS ${quoteIdentifier(database.alias)}`);
-            }
             if (this.termination || this.terminated) {
                 throw new Error('database is terminated');
             }
@@ -267,7 +235,6 @@ export class HyperDB implements EmbeddedComputeDatabase {
         this.sessions.add(session);
         this.logger?.debug('Opened a Hyper session', {
             database: alias,
-            attached: attached.map(database => database.alias).join(','),
             client: clientContext == null ? '' : logText(clientContext),
             connectMs: (connected - started).toFixed(1),
             attachMs: (performance.now() - connected).toFixed(1),

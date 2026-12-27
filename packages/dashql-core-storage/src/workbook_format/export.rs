@@ -23,15 +23,13 @@ use dashql_core_runtime::connections::sharing::sanitize_connection_params_for_sh
 /// The parameter of a link that carries a `.dashql` archive inline, base64url-encoded
 pub const ZIP_QUERY_PARAMETER: &str = "zip";
 
-/// The workbook tables of a bundle that leaves the app, in a `.dashql` file or in a cloud: the connection params are
-/// sanitized for sharing, drafts and the names the schema doesn't know stay behind, and so do the draft script and the
-/// link to a published workbook of a cloud.
+/// The workbook tables of a bundle that leaves the app, in a `.dashql` file: the connection params are
+/// sanitized for sharing, drafts and the names the schema doesn't know stay behind, and so does the draft script.
 pub fn shared_workbook_tables<B: Clone>(
     bundle: &WorkbookBundle<B>,
     new_uuid: &mut dyn FnMut() -> String,
 ) -> Result<WorkbookTables<B>> {
     let mut sanitized = bundle.clone();
-    sanitized.workbook.metadata = WorkbookMetadata { cloud: None, ..bundle.workbook.metadata.clone() };
     sanitized.workbook.connections = bundle
         .workbook
         .connections

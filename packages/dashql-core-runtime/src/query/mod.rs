@@ -153,8 +153,6 @@ pub enum QueryType {
     HealthCheck,
     /// An internal query of SQLFrame
     InternalSqlframe,
-    /// A query of a cloud store
-    CloudStore,
 }
 
 /// What a query is and who issued it

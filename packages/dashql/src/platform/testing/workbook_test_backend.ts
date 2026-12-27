@@ -1,7 +1,6 @@
 import type {
     AppSettings,
     ConnectionEntry,
-    ManifestList,
     ConnectionParams,
     DataFile,
     WorkbookData,
@@ -33,8 +32,6 @@ export class WorkbookTestBackend implements StorageBackend {
     appSettings: AppSettings | null = null;
     /// The connections of the manifest, undefined before the connections were migrated
     connections: ConnectionEntry[] | undefined = undefined;
-    /// The clouds of the manifest, undefined before the first cloud
-    clouds: ConnectionEntry[] | undefined = undefined;
     /// The files of the connections, keyed by `<connectionId>/<fileName>`
     readonly connectionFiles = new Map<string, string>();
 
@@ -48,15 +45,14 @@ export class WorkbookTestBackend implements StorageBackend {
         return {
             ...(this.appSettings ? { appSettings: this.appSettings } : {}),
             ...(this.connections ? { connections: structuredClone(this.connections) } : {}),
-            ...(this.clouds ? { clouds: structuredClone(this.clouds) } : {}),
         };
     }
-    async updateConnections(list: ManifestList, update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
-        const current = this[list];
+    async updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
+        const current = this.connections;
         const next = update(current ? structuredClone(current) : undefined);
         if (next != null) {
-            this.calls.push(list);
-            this[list] = next;
+            this.calls.push('connections');
+            this.connections = next;
         }
     }
     async loadConnectionFile(connectionId: string, fileName: string): Promise<string | null> {

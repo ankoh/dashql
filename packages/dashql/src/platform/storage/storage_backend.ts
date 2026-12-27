@@ -1,6 +1,5 @@
 import type * as app_manifest from '@akohn/dashql-jsonschema/app_manifest.js';
 import type * as app_workbook from '@akohn/dashql-jsonschema/app_workbook.js';
-import type * as core from '../../core/index.js';
 import type { WorkbookEntry as WorkbookTreeEntry, WorkbookTreeFolder } from './workbook_tree.js';
 
 import type { FileStamp } from '../file_system.js';
@@ -41,12 +40,9 @@ export type StorageManifest = app_manifest.StorageManifest;
 export type AppSettings = app_manifest.AppSettings;
 export type ConnectionEntry = app_manifest.ConnectionEntry;
 export type WorkbookData = app_workbook.WorkbookData;
-export type WorkbookCloudLink = app_workbook.WorkbookCloudLink;
 export type WorkbookScript = app_workbook.WorkbookScript;
 export type WorkbookConnection = app_workbook.WorkbookConnection;
 export type ConnectionParams = WorkbookConnection['params'];
-/// The list of the manifest that holds the entry of a connection: the connections of the workbooks, or the clouds
-export type ManifestList = core.ManifestList;
 
 /// The kind of filesystem backend
 export enum StorageBackendType {
@@ -142,12 +138,12 @@ export interface WorkbookRegistryBackend extends StorageBackend {
     deleteWorkbookFiles(workbookId: string, options?: DeleteWorkbookFilesOptions): Promise<void>;
 
     /// Load the whole manifest. A manifest without connections was written before connections were
-    /// global, the `connections` field is then left absent, as is `clouds` before the first cloud.
+    /// global, the `connections` field is then left absent.
     loadManifest(): Promise<StorageManifest>;
-    /// Update a list of connections of the manifest exclusively, the connections or the clouds.
+    /// Update the connections of the manifest exclusively.
     /// The update receives the current entries (undefined if the manifest has none yet) and
     /// returns the new entries, or null when nothing changed.
-    updateConnections(list: ManifestList, update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void>;
+    updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void>;
     /// Load a file of a connection (e.g. its catalog relations), null if it doesn't exist
     loadConnectionFile(connectionId: string, fileName: string): Promise<string | null>;
     /// Save a file of a connection

@@ -4,7 +4,6 @@
 export type {
     ConnectionCatalogUpdates,
     ConnectionCatalogUpdateTask,
-    ConnectionCloudDatabase,
     ConnectionConnectorDetails,
     ConnectionDetailsView,
     ConnectionError,

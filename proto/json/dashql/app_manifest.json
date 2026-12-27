@@ -19,20 +19,13 @@
         "$ref": "#/definitions/ConnectionEntry"
       },
       "description": "The connections, the source of truth for the connection settings that workbooks replicate. Absent in manifests written before connections were global, an empty array means there are no connections."
-    },
-    "clouds": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/ConnectionEntry"
-      },
-      "description": "The clouds in the order they were added: connections that keep the workbooks that the user publishes, apart from the connections of the workbooks. No workbook uses a cloud. Absent until the first cloud is added, see docs/design/cloud.md."
     }
   },
   "additionalProperties": false,
   "definitions": {
     "ConnectionEntry": {
       "type": "object",
-      "description": "A connection of the connections or of the clouds, workbooks reference one of the connections by its id",
+      "description": "A connection, workbooks reference it by its id",
       "properties": {
         "id": {
           "type": "string",
@@ -98,11 +91,11 @@
         "cloudConnectionIds": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "No longer read: the clouds are the clouds of the manifest. Kept so that older manifests stay valid."
+          "description": "No longer read. Kept so that older manifests stay valid."
         },
         "cloudEnabled": {
           "type": "boolean",
-          "description": "No longer read: the clouds are always enabled. Kept so that older manifests stay valid."
+          "description": "No longer read. Kept so that older manifests stay valid."
         },
         "experimental_wasm_backend": {
           "type": "boolean"

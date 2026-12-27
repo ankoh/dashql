@@ -1,10 +1,9 @@
-import { type WorkbookRegistryBackend, type ConnectionEntry, type ManifestList, STORAGE_CONNECTIONS_FOLDER, type WorkbookData, type ScriptData, type WorkbookEntry, type StorageManifest, type AppSettings, StorageBackendType, STORAGE_MANIFEST_FILE, STORAGE_WORKBOOKS_FOLDER, STORAGE_WORKBOOK_FILE, STORAGE_SCRIPTS_FOLDER, STORAGE_SHELL_FOLDER } from './storage_backend.js';
+import { type WorkbookRegistryBackend, type ConnectionEntry, STORAGE_CONNECTIONS_FOLDER, type WorkbookData, type ScriptData, type WorkbookEntry, type StorageManifest, type AppSettings, StorageBackendType, STORAGE_MANIFEST_FILE, STORAGE_WORKBOOKS_FOLDER, STORAGE_WORKBOOK_FILE, STORAGE_SCRIPTS_FOLDER, STORAGE_SHELL_FOLDER } from './storage_backend.js';
 import { type DataFile, type DataFileContent, type DeleteWorkbookFilesOptions, STORAGE_ATTACHMENTS_FOLDER } from './storage_backend.js';
 import type * as core from '../../core/index.js';
 import { RESULTS_FOLDER } from '../workbook/workbook_result_files.js';
 import { getOPFSRoot } from '../opfs_root.js';
 import { copyDirectory, directoryAt, isNotFound, moveFile, removeEntry } from './directory_files.js';
-import { HYPER_CLOUDS_DIRECTORY } from '../hyperdb/hyperdb_opfs_instance.js';
 import {
     INITIAL_WORKBOOK_FOLDER,
     STORAGE_FOLDER_FILE,
@@ -303,7 +302,8 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         }
 
         // Step 2: Delete app-owned data folders while leaving unrelated origin storage untouched.
-        for (const folder of [STORAGE_WORKBOOKS_FOLDER, STORAGE_CONNECTIONS_FOLDER, STORAGE_SHELL_FOLDER, HYPER_CLOUDS_DIRECTORY]) {
+        // Earlier versions kept the databases of local clouds in the folder `clouds`.
+        for (const folder of [STORAGE_WORKBOOKS_FOLDER, STORAGE_CONNECTIONS_FOLDER, STORAGE_SHELL_FOLDER, 'clouds']) {
             try {
                 await root.removeEntry(folder, { recursive: true });
             } catch (error) {
@@ -329,13 +329,13 @@ export class OPFSStorageBackend implements WorkbookRegistryBackend {
         return await withLock(OPFS_MANIFEST_LOCK, () => this.readManifest(root));
     }
 
-    async updateConnections(list: ManifestList, update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
+    async updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
         await this.mutateManifest(manifest => {
-            const next = update(manifest[list]);
+            const next = update(manifest.connections);
             if (next == null) {
                 return false;
             }
-            manifest[list] = next;
+            manifest.connections = next;
             return true;
         });
     }

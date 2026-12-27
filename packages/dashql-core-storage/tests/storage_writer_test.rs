@@ -14,12 +14,10 @@ use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_storage::storage::keys::{self, chain_key};
 use dashql_core_storage::storage::writer::retry_delay_ms;
 use dashql_core_storage::storage::{
-    ConnectionsUpdate, Expect, FileStamp, FolderListing, HoldReason, ManifestList, NamedStamp, StorageHost,
-    StorageWriter, TextSource, WriteError, WriteOutcome, WriteTask, WriterStatus,
+    ConnectionsUpdate, Expect, FileStamp, FolderListing, HoldReason, NamedStamp, StorageHost, StorageWriter,
+    TextSource, WriteError, WriteOutcome, WriteTask, WriterStatus,
 };
-use dashql_core_storage::workbook_format::data::{
-    WorkbookCloudLink, WorkbookConnection, WorkbookScript, WORKBOOK_FORMAT_VERSION,
-};
+use dashql_core_storage::workbook_format::data::{WorkbookConnection, WorkbookScript, WORKBOOK_FORMAT_VERSION};
 use dashql_snapshots::executor::Executor;
 use serde_json::{json, Value};
 
@@ -91,7 +89,6 @@ struct Store {
     /// The modification time of the next write
     mtime: u64,
     connections: Option<Vec<Value>>,
-    clouds: Option<Vec<Value>>,
     connection_files: BTreeMap<String, String>,
     /// The storage calls that changed something, in order
     calls: Vec<String>,
@@ -117,14 +114,6 @@ struct Store {
 }
 
 impl Store {
-    /// The entries of a list of the app manifest
-    fn list_mut(&mut self, list: ManifestList) -> &mut Option<Vec<Value>> {
-        match list {
-            ManifestList::Connections => &mut self.connections,
-            ManifestList::Clouds => &mut self.clouds,
-        }
-    }
-
     fn key(&self, name: &str) -> String {
         if self.case_insensitive {
             name.to_lowercase()
@@ -316,12 +305,12 @@ impl StorageHost for FakeHost {
         Ok(())
     }
 
-    async fn update_connections(&self, list: ManifestList, mut update: ConnectionsUpdate) -> Result<(), HostError> {
-        let current = self.store.borrow_mut().list_mut(list).clone();
+    async fn update_connections(&self, mut update: ConnectionsUpdate) -> Result<(), HostError> {
+        let current = self.store.borrow().connections.clone();
         if let Some(next) = update(current) {
             let mut store = self.store.borrow_mut();
-            store.calls.push(list.key().to_string());
-            *store.list_mut(list) = Some(next);
+            store.calls.push("connections".to_string());
+            store.connections = Some(next);
         }
         Ok(())
     }
@@ -564,7 +553,6 @@ fn properties(name: &str) -> WriteTask {
         name: Some(name.to_string()),
         default_view: None,
         ephemeral: false,
-        cloud: None,
     }
 }
 
@@ -896,7 +884,6 @@ fn writes_the_marker_of_an_ephemeral_workbook_and_removes_it_on_promotion() {
         name: Some("New Workbook".to_string()),
         default_view: None,
         ephemeral: true,
-        cloud: None,
     });
     assert_eq!(kept["metadata"]["ephemeral"], json!(true));
     let promoted = write(properties("Untitled"));
@@ -919,7 +906,6 @@ fn a_rename_in_the_same_turn_as_the_creation_never_replaces_it() {
                 name: Some("Named".to_string()),
                 default_view: None,
                 ephemeral: true,
-                cloud: None,
             },
             100.0,
         ));
@@ -933,29 +919,6 @@ fn a_rename_in_the_same_turn_as_the_creation_never_replaces_it() {
         assert_eq!(workbook["metadata"]["ephemeral"], json!(true));
         assert_eq!(workbook["connections"], test_workbook()["connections"]);
     }
-}
-
-#[test]
-fn writes_and_removes_the_link_to_the_cloud_with_the_properties() {
-    let h = Harness::new();
-    h.set_workbook(WORKBOOK, test_workbook());
-    let cloud = json!({ "workbookId": "c0ffee00-0000-4000-8000-000000000001", "versionId": "c0ffee00-0000-4000-8000-000000000002", "connectionId": "cloud" });
-    let write = |cloud: Option<WorkbookCloudLink>| {
-        let task = WriteTask::WriteWorkbookProperties {
-            workbook_id: WORKBOOK.to_string(),
-            name: Some("Published".to_string()),
-            default_view: None,
-            ephemeral: false,
-            cloud,
-        };
-        h.start(h.writer.write(task, 0.0));
-        h.flush();
-        h.workbook(WORKBOOK)
-    };
-    assert_eq!(write(WorkbookCloudLink::from_json(&cloud))["metadata"]["cloud"], cloud);
-    let unlinked = write(None);
-    assert!(unlinked["metadata"].get("cloud").is_none());
-    assert_eq!(unlinked["metadata"]["createdAt"], json!("2026-01-01T00:00:00.000Z"));
 }
 
 #[test]
@@ -1258,7 +1221,6 @@ fn a_write_past_the_hold_of_its_caller_runs_while_the_others_wait() {
 fn writes_connection_entries_durably_and_defers_while_paused() {
     let h = Harness::new();
     let entry = |endpoint: &str| WriteTask::WriteConnectionEntry {
-        list: ManifestList::Connections,
         entry: json!({ "id": CONNECTION, "params": { "trino": { "endpoint": endpoint } } }),
     };
     let debounced = h.start(h.writer.write(entry("draft"), 10_000.0));
@@ -1289,18 +1251,16 @@ fn keeps_the_creation_time_of_connection_entries_and_deletes_them() {
     h.store.borrow_mut().connections =
         Some(vec![json!({ "id": CONNECTION, "params": { "a": 1 }, "createdAt": "2026-01-01T00:00:00.000Z" })]);
     h.store.borrow_mut().connection_files.insert(format!("{CONNECTION}/catalog.sql"), "x".to_string());
-    h.block_on(h.writer.write_durable(WriteTask::WriteConnectionEntry {
-        list: ManifestList::Connections,
-        entry: json!({ "id": CONNECTION, "params": { "a": 2 } }),
-    }));
+    h.block_on(
+        h.writer.write_durable(WriteTask::WriteConnectionEntry {
+            entry: json!({ "id": CONNECTION, "params": { "a": 2 } }),
+        }),
+    );
     assert_eq!(
         h.store.borrow().connections,
         Some(vec![json!({ "id": CONNECTION, "params": { "a": 2 }, "createdAt": "2026-01-01T00:00:00.000Z" })])
     );
-    h.block_on(h.writer.write_durable(WriteTask::DeleteConnectionEntry {
-        list: ManifestList::Connections,
-        connection_id: CONNECTION.to_string(),
-    }));
+    h.block_on(h.writer.write_durable(WriteTask::DeleteConnectionEntry { connection_id: CONNECTION.to_string() }));
     assert_eq!(h.store.borrow().connections, Some(Vec::new()));
     assert!(h.store.borrow().connection_files.is_empty());
 }
@@ -1470,7 +1430,6 @@ fn holds_a_write_that_would_overwrite_an_external_change_until_the_workbook_resu
         name: Some("x".to_string()),
         default_view: None,
         ephemeral: false,
-        cloud: None,
     };
     assert!(written(&h.block_on(h.writer.write_durable(other))));
 

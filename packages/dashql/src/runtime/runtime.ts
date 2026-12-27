@@ -31,7 +31,6 @@ import { createRunMounts } from './run_mounts.js';
 import { AttachmentMounts } from '../platform/workbook/attachment_mounts.js';
 import { ResultPins } from './query/result_pins.js';
 import { scriptRunEvent, workbookRunError, type ScriptRunEvent } from '../platform/workbook/workbook_execution.js';
-import { emptyWorkbookTables, WORKBOOK_TABLE_NAMES, type WorkbookTables } from '../platform/storage/workbook_tables.js';
 
 const LOG_CTX = 'runtime';
 
@@ -101,16 +100,12 @@ export type RuntimeArchivesFactory = (handles: HandleTable) => core.RuntimeArchi
 /// The outcome of a dispatch right away, and `settled`, which resolves once the store took its changes
 export type Settled = core.DispatchOutcome & { settled: Promise<void> };
 
-/// The source of an import: a `.dashql` archive, a workbook folder, the files of a workbook folder that the user picked,
-/// or the workbook tables of a cloud
+/// The source of an import: a `.dashql` archive, a workbook folder, or the files of a workbook folder that the user
+/// picked
 export type ImportSource =
     | { archive: Blob }
     | { folder: core.RuntimeImportFolder }
-    | { pickedFolder: core.RuntimePickedFile[] }
-    | { tables: { rows: Record<string, Uint8Array>; data: { tableName: string; file: Blob | Uint8Array; crc32?: number | null }[]; errorPrefix?: string } };
-
-/// The options of an export of a workbook, without its format
-export type ExportOptions = Omit<core.ExportOptions, 'format'>;
+    | { pickedFolder: core.RuntimePickedFile[] };
 
 /// Connects the channels of the host that the setups ask for: the embedded Hyper and Hyper over gRPC. The runtime speaks
 /// Trino, Hyper over HTTP and the Hyper of Salesforce itself. Node connects the embedded Hyper.
@@ -477,8 +472,8 @@ export class Runtime {
         return await this.settled(this.live().replaceConnections([...sourceIds], targetId));
     }
 
-    /// How the workbooks use a connection and whether the user may delete it: ephemeral workbooks and previews of
-    /// published workbooks don't count, a workbook keeps the connection if it runs scripts on it, every workbook keeps
+    /// How the workbooks use a connection and whether the user may delete it: ephemeral workbooks don't
+    /// count, a workbook keeps the connection if it runs scripts on it, every workbook keeps
     /// the embedded Hyper, which is never deleted. The caller detaches the workbooks whose pending connection it is
     /// before it deletes the connection.
     connectionUsage(connectionId: string): core.ConnectionUsageView {
@@ -621,7 +616,7 @@ export class Runtime {
         event.knownAnalysis = null;
         const builder = new flatbuffers.Builder();
         builder.finish(event.pack(builder));
-        // A refused event, e.g. an edit of a cloud preview or of a busy workbook, changes nothing: the editor shows the
+        // A refused event, e.g. an edit of a busy workbook, changes nothing: the editor shows the
         // text of the script again
         let outcome: core.EditorEventOutcome | null | undefined;
         try {
@@ -681,7 +676,7 @@ export class Runtime {
     /// Rename an attachment of a workbook like a script: the scripts that read it read the new name, the runtime renames
     /// its file through the storage writer. `sales` becomes `sales-2` if a script or another attachment has the name.
     /// Resolves with the new file name once the view is in the store, null for a name that is unchanged or no plain file
-    /// name. Rejects before anything changed if the runtime refuses the rename, e.g. of a cloud preview.
+    /// name. Rejects before anything changed if the runtime refuses the rename.
     async renameAttachment(workbookId: string, fileName: string, name: string): Promise<string | null> {
         return await this.settled(this.live().renameAttachment(workbookId, fileName, name));
     }
@@ -755,29 +750,12 @@ export class Runtime {
     /// Export a workbook as a `.dashql` archive: the workbook tables as Parquet, the attachments and, if asked for, the
     /// cached results of the scripts. The connection params are sanitized for sharing. Resolves with the archive and
     /// the results it carries.
-    async exportArchive(workbookId: string, options: ExportOptions = {}): Promise<{ archive: Blob; results: core.ExportedResults }> {
-        const outcome = await this.live().exportWorkbook(workbookId, { ...options, format: 'archive' }, null);
+    async exportArchive(workbookId: string, options: core.ExportOptions = {}): Promise<{ archive: Blob; results: core.ExportedResults }> {
+        const outcome = await this.live().exportWorkbook(workbookId, options);
         const archive = this.handles.get<Blob>(outcome.archive);
-        if (outcome.archive != null) this.handles.release(outcome.archive);
+        this.handles.release(outcome.archive);
         if (archive == null) throw new Error('the export wrote no archive');
         return { archive, results: outcome.results };
-    }
-
-    /// Export the workbook tables of a workbook, e.g. for a cloud. `consume` gets the rows and the Parquet files of the
-    /// attachments and results, which stay readable until it settled. Resolves with the results that the tables carry.
-    async exportTables(workbookId: string, options: ExportOptions, consume: (tables: WorkbookTables) => Promise<void>): Promise<core.ExportedResults> {
-        const outcome = await this.live().exportWorkbook(workbookId, { ...options, format: 'tables' }, async exported => {
-            const tables = emptyWorkbookTables();
-            for (const name of WORKBOOK_TABLE_NAMES) (tables as unknown as Record<string, unknown>)[name] = exported.rows[name] ?? [];
-            for (const entry of exported.data) {
-                const file = this.handles.get<Blob | Uint8Array>(entry.file);
-                if (file == null) continue;
-                const bytes = file instanceof Blob ? file : new Blob([file as Uint8Array<ArrayBuffer>]);
-                tables.data.set(entry.tableName, entry.crc32 == null ? { bytes } : { bytes, crc32: entry.crc32 });
-            }
-            await consume(tables);
-        });
-        return outcome.results;
     }
 
     /// Read a workbook to import: nothing is written until `commitImport`, `dropImport` lets go of it.

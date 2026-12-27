@@ -17,10 +17,8 @@ use dashql_core_storage::workbook_format::bundle::{
 };
 use dashql_core_storage::workbook_format::data::WorkbookData;
 use dashql_core_storage::workbook_format::layout::{STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS};
-use dashql_core_storage::workbook_format::tables::{Cell, WorkbookTableName, WorkbookTableRow, WorkbookTables};
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use serde::de::DeserializeOwned;
-use serde_json::{json, Map, Value};
 use wasm_bindgen::prelude::*;
 
 use crate::host::{field, text, JsPlatform};
@@ -119,42 +117,6 @@ pub(crate) async fn read_stored_bundle(
         }
     }
     Ok(read_workbook_bundle(&stored, scripts, catalogs, data))
-}
-
-/// The rows of a workbook table as JS objects with the column names as keys
-fn rows_value<R: WorkbookTableRow>(rows: &[R]) -> Value {
-    let columns = R::TABLE.columns();
-    Value::Array(
-        rows.iter()
-            .map(|row| {
-                let mut object = Map::new();
-                for (column, cell) in columns.iter().zip(row.cells()) {
-                    let value = match cell {
-                        Cell::Text(text) => json!(text),
-                        Cell::Integer(value) => json!(value),
-                        Cell::Boolean(value) => json!(value),
-                    };
-                    object.insert(column.name.to_string(), value);
-                }
-                Value::Object(object)
-            })
-            .collect(),
-    )
-}
-
-/// The rows of a workbook table as JS objects
-pub(crate) fn table_rows<B>(tables: &WorkbookTables<B>, table: WorkbookTableName) -> Value {
-    match table {
-        WorkbookTableName::Versions => rows_value(&tables.versions),
-        WorkbookTableName::Connections => rows_value(&tables.connections),
-        WorkbookTableName::Scripts => rows_value(&tables.scripts),
-        WorkbookTableName::CatalogTables => rows_value(&tables.catalog_tables),
-        WorkbookTableName::CatalogColumns => rows_value(&tables.catalog_columns),
-        WorkbookTableName::CatalogFunctions => rows_value(&tables.catalog_functions),
-        WorkbookTableName::CatalogFunctionParams => rows_value(&tables.catalog_function_params),
-        WorkbookTableName::Attachments => rows_value(&tables.attachments),
-        WorkbookTableName::Results => rows_value(&tables.results),
-    }
 }
 
 /// An object with fields

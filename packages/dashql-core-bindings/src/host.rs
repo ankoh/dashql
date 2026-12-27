@@ -40,8 +40,6 @@ use crate::runtime::computation::ComputeCallContext;
 
 #[wasm_bindgen(typescript_custom_section)]
 const RUNTIME_PLATFORM: &str = r#"
-/** The list of the app manifest that holds the entry of a connection: the connections of the workbooks or the clouds */
-export type ManifestList = 'connections' | 'clouds';
 /** The I/O of the runtime, one object of the host (docs/design/dashql_runtime.md). The members return promises where the runtime awaits them. */
 export interface RuntimePlatform {
     /** The clock in milliseconds since epoch, and timers */
@@ -140,8 +138,8 @@ export interface RuntimeStorage {
     saveGitignore(workbookId: string, text: string): Promise<void>;
     /** The names of the attachments, the runtime normalizes them to NFC and orders them naturally */
     listAttachments(workbookId: string): Promise<string[]>;
-    /** Update the connection entries of a list of the app manifest exclusively, `connections` or `clouds`. The update gets the entries, null before the connections were migrated or the first cloud was written, and returns the new ones, null if nothing changed. */
-    updateConnections(list: ManifestList, update: (connections: unknown[] | null) => unknown[] | null): Promise<void>;
+    /** Update the connection entries of the app manifest exclusively. The update gets the entries, null before the connections were migrated, and returns the new ones, null if nothing changed. */
+    updateConnections(update: (connections: unknown[] | null) => unknown[] | null): Promise<void>;
     saveConnectionFile(connectionId: string, fileName: string, text: string): Promise<void>;
     deleteConnectionFiles(connectionId: string): Promise<void>;
     deleteWorkbook(workbookId: string): Promise<void>;
@@ -149,8 +147,8 @@ export interface RuntimeStorage {
     ownsConnections(): boolean;
     /** The entries of the workbook tree in the order of the sidebar: the id of a workbook as `path`, where it is stored and its native folder */
     listWorkbooks(): Promise<{ path: string; storageType?: string; nativePath?: string | null }[]>;
-    /** The connection entries of a list of the app manifest, `connections` or `clouds`, null if the manifest has none */
-    loadManifestConnections(list: ManifestList): Promise<unknown[] | null>;
+    /** The connection entries of the app manifest, null if the manifest has none */
+    loadManifestConnections(): Promise<unknown[] | null>;
     /** The script files of a workbook */
     loadScripts(workbookId: string): Promise<RestoreScriptFile[]>;
     /** The data files of a workbook */
@@ -276,32 +274,17 @@ export interface RuntimePickedFile {
     file: Blob;
 }
 
-/** The source of an import: a `.dashql` archive (a Blob of the handle table), a workbook folder, the files of a workbook folder that the user picked, of which the runtime decides what each is by its path, or the workbook tables with the rows of each table as Arrow IPC and the Parquet files of the data tables */
+/** The source of an import: a `.dashql` archive (a Blob of the handle table), a workbook folder, or the files of a workbook folder that the user picked, of which the runtime decides what each is by its path */
 export type ImportSource =
     | { archive: number }
     | { folder: RuntimeImportFolder }
-    | { pickedFolder: RuntimePickedFile[] }
-    | { tables: { rows: Record<string, Uint8Array>; data: { tableName: string; file: Blob | Uint8Array; crc32?: number | null }[]; errorPrefix?: string } };
+    | { pickedFolder: RuntimePickedFile[] };
 
 /** A step of the commit of an import */
 export type ImportStep = 'results' | 'workbook' | 'scripts' | 'attachments' | 'open';
 
-/** The workbook tables of an export */
-export interface ExportedTables {
-    /** The rows of the workbook tables by table name */
-    rows: Record<string, Record<string, string | number | boolean | null>[]>;
-    /** The Parquet files of the attachment and result tables by handle */
-    data: { tableName: string; file: number; size: number; crc32: number | null }[];
-}
-
 /** A channel of the host that a setup asks the host to connect: the embedded Hyper, or Hyper over gRPC through the native proxy. The runtime speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself. */
-export type RuntimeChannelRequest = { type: 'hyper'; kind: 'embedded' | 'grpc'; params: any; session: EmbeddedHyperSession | null };
-
-/** The session of a channel to the embedded Hyper: the database of the instance, or none for a local cloud, which attaches databases of the clouds folder of the app by their paths relative to it */
-export interface EmbeddedHyperSession {
-    defaultDatabase: 'hyper' | null;
-    attachedDatabases: { path: string; alias: string }[];
-}
+export type RuntimeChannelRequest = { type: 'hyper'; kind: 'embedded' | 'grpc'; params: any };
 
 /** How the platform takes the user through the redirect page */
 export interface RuntimeOAuthFlowInfo {

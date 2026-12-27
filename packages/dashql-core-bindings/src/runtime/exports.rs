@@ -1,4 +1,4 @@
-//! The exports of workbooks: a `.dashql` file and the workbook tables of a cloud, and the link of a connection
+//! The exports of workbooks: a `.dashql` file, and the link of a connection
 //! (docs/design/dashql_core.md, docs/design/workbook_tables.md).
 //!
 //! The runtime reads the workbook from the storage of the platform, the stored results of its scripts from the results
@@ -18,39 +18,22 @@ use dashql_core_storage::workbook_format::export::{
     workbook_link, ArchiveEntrySource, EntryCompression, SharedWorkbookExportOptions,
 };
 use dashql_core_storage::workbook_format::tables::{ColumnType, WorkbookTableName, WorkbookTables};
-use js_sys::{Function, Promise, Uint8Array};
+use js_sys::Uint8Array;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::JsFuture;
 
-use super::archives::{bytes_value, list, object, table_rows, HostFile, HostFiles};
+use super::archives::{bytes_value, list, object, HostFile, HostFiles};
 use super::connections::Connections;
 use super::results;
 use super::workbooks::Workbooks;
-use crate::host::{host_error, JsPlatform};
-use crate::views::JsonValue;
-
-/// What an export writes
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-pub enum ExportFormat {
-    /// A `.dashql` archive, a Blob of the handle table
-    #[default]
-    Archive,
-    /// The workbook tables, e.g. for a cloud: the rows and the Parquet files of the attachments and results by handle
-    Tables,
-}
+use crate::host::JsPlatform;
 
 /// The options of an export of a workbook
 #[derive(Clone, Debug, Default, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportOptions {
-    /// What the export writes
-    #[serde(default)]
-    #[tsify(optional)]
-    pub format: ExportFormat,
     /// Carry the stored results of the scripts
     #[serde(default)]
     #[tsify(optional)]
@@ -81,42 +64,6 @@ pub struct ConnectionLinkOptions {
     pub link_base: String,
 }
 
-/// A link to a published workbook of a cloud (`docs/design/cloud.md`, Cloud Links): the path names the store, the
-/// workbook and a version, a link that leaves the app names the cloud connection. It crosses as plain JSON, the params
-/// of the connection stay a plain object.
-#[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-pub struct CloudLink {
-    /// The id of the store of DashQL in the cloud
-    pub store_id: String,
-    /// The id of the published workbook
-    pub workbook_id: String,
-    /// The version to open, the latest if absent
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[tsify(optional)]
-    pub version_id: Option<String>,
-    /// The params of the cloud connection, without secrets and login hints, absent for a path in the app
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[tsify(optional, type = "Record<string, unknown>")]
-    pub connection: Option<Value>,
-    /// The name of the cloud connection
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[tsify(optional)]
-    pub name: Option<String>,
-}
-
-impl From<dashql_core_storage::workbook_format::cloud_link::CloudLink> for CloudLink {
-    fn from(link: dashql_core_storage::workbook_format::cloud_link::CloudLink) -> Self {
-        Self {
-            store_id: link.store_id,
-            workbook_id: link.workbook_id,
-            version_id: link.version_id,
-            connection: link.connection,
-            name: link.name,
-        }
-    }
-}
-
 /// The stored results of the scripts of a workbook
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
@@ -135,7 +82,7 @@ pub struct ExportedResults {
 #[tsify(missing_as_null)]
 pub struct ExportOutcome {
     /// The archive, a Blob of the handle table that the caller releases
-    pub archive: Option<u32>,
+    pub archive: u32,
     /// The stored results that the export carries
     pub results: ExportedResults,
 }
@@ -275,13 +222,11 @@ impl Exports {
         Ok((bundled, counts))
     }
 
-    /// Export a workbook. A table export hands the tables to `consume` and resolves once it settled, the files of the
-    /// tables stay readable until then.
+    /// Export a workbook as a `.dashql` archive
     pub async fn export_workbook(
         self,
         workbook_id: String,
         options: ExportOptions,
-        consume: Option<Function>,
     ) -> Result<ExportOutcome, HostError> {
         // The export reads the workbook from the storage, with the changes that are pending. A workbook whose changes
         // didn't reach the storage, or that a change outside the app holds, isn't exported: the export would miss
@@ -304,7 +249,7 @@ impl Exports {
         }
         let files = HostFiles::new(self.platform.clone());
         let mut retained = RetainedResults { platform: self.platform.clone(), ids: Vec::new() };
-        let outcome = self.export_retained(&workbook_id, &options, consume, &files, &mut retained).await;
+        let outcome = self.export_retained(&workbook_id, &options, &files, &mut retained).await;
         retained.release().await;
         files.release();
         if let Err(error) = &outcome {
@@ -318,7 +263,6 @@ impl Exports {
         &self,
         workbook_id: &str,
         options: &ExportOptions,
-        consume: Option<Function>,
         files: &HostFiles,
         retained: &mut RetainedResults,
     ) -> Result<ExportOutcome, HostError> {
@@ -351,21 +295,8 @@ impl Exports {
         if failed.get() {
             return Err(HostError::new("the platform made no fresh id for the export"));
         }
-        let mut outcome = ExportOutcome { results: counts, ..ExportOutcome::default() };
-        match options.format {
-            ExportFormat::Archive => {
-                let archive = write_archive(&self.platform, &tables).await?;
-                outcome.archive = Some(self.platform.register(&archive)?);
-            }
-            ExportFormat::Tables => {
-                let consume =
-                    consume.ok_or_else(|| HostError::new("an export of the workbook tables needs a consumer"))?;
-                let value = tables_value(&tables)?;
-                let promise = consume.call1(&JsValue::NULL, &value).map_err(host_error)?;
-                JsFuture::from(Promise::resolve(&promise)).await.map_err(host_error)?;
-            }
-        }
-        Ok(outcome)
+        let archive = write_archive(&self.platform, &tables).await?;
+        Ok(ExportOutcome { archive: self.platform.register(&archive)?, results: counts })
     }
 
     /// The link of a connection: an empty workbook that holds only the connection, with fresh ids and the params
@@ -455,26 +386,6 @@ async fn archive_link(
     Ok(workbook_link(&Uint8Array::new(&bytes).to_vec(), link_base))
 }
 
-/// The workbook tables as a JS object: the rows of each table by its name, and the Parquet files of the attachment
-/// and result tables by handle
-fn tables_value(tables: &WorkbookTables<HostFile>) -> Result<JsValue, HostError> {
-    let rows = js_sys::Object::new();
-    for table in WorkbookTableName::ALL {
-        let value = JsonValue(table_rows(tables, table)).to_js().map_err(|e| HostError::new(e.to_string()))?;
-        let _ = js_sys::Reflect::set(&rows, &JsValue::from_str(table.name()), &value);
-    }
-    let data = tables.data.iter().map(|(table_name, file)| {
-        let crc32 = file.crc32.map(|crc| JsValue::from_f64(crc as f64)).unwrap_or(JsValue::NULL);
-        object(&[
-            ("tableName", JsValue::from_str(table_name)),
-            ("file", JsValue::from_f64(file.bytes.handle as f64)),
-            ("size", JsValue::from_f64(file.bytes.size as f64)),
-            ("crc32", crc32),
-        ])
-    });
-    Ok(object(&[("rows", rows.into()), ("data", list(data))]))
-}
-
 /// The type of a column of a workbook table
 #[derive(Clone, Copy, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
@@ -502,7 +413,7 @@ pub struct WorkbookTableSchema {
     pub columns: Vec<WorkbookTableColumn>,
 }
 
-/// The workbook tables of the format with their columns, the schema of a cloud
+/// The workbook tables of the format with their columns
 pub(crate) fn workbook_table_schemas() -> Vec<WorkbookTableSchema> {
     WorkbookTableName::ALL
         .iter()

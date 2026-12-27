@@ -126,7 +126,6 @@ struct WorkbookScope {
     workbook: Rc<RefCell<Workbook>>,
     /// The connections of the scripts in feed order
     connections: Vec<String>,
-    preview: bool,
     empty: bool,
 }
 
@@ -312,7 +311,7 @@ impl Runs {
     /// The scope of a run of a workbook of the runtime
     fn scope(&self, workbook_id: &str) -> Option<WorkbookScope> {
         let workbook = self.workbooks.get(workbook_id)?;
-        let (connections, preview, empty) = {
+        let (connections, empty) = {
             let held = workbook.try_borrow().ok()?;
             let mut connections: Vec<String> = Vec::new();
             for script in held.scripts() {
@@ -321,18 +320,9 @@ impl Runs {
                     connections.push(id.clone());
                 }
             }
-            (connections, held.is_read_only(), held.scripts().is_empty())
+            (connections, held.scripts().is_empty())
         };
-        Some(WorkbookScope { workbook, connections, preview, empty })
-    }
-
-    /// Why a preview of a published workbook doesn't run, none for another workbook. It runs nothing until it is imported.
-    fn preview_refusal(&self, workbook_id: &str, scope: &WorkbookScope) -> Option<&'static str> {
-        if !scope.preview {
-            return None;
-        }
-        self.log(LogLevel::Warn, "A preview of a published workbook does not run", &[("workbookId", workbook_id)]);
-        Some("the workbook is a preview of a published workbook")
+        Some(WorkbookScope { workbook, connections, empty })
     }
 
     /// Why a run of a workbook can't start now, none if it can
@@ -366,8 +356,8 @@ impl Runs {
         None
     }
 
-    /// The connections of a workbook that are online, those of the embedded Hyper only for a preview of a published
-    /// workbook and for a workbook that is shown
+    /// The connections of a workbook that are online, those of the embedded Hyper only for a workbook that is
+    /// shown
     fn online(&self, connections: &[String], embedded_only: bool) -> Vec<String> {
         let registry = self.connections.registry.borrow();
         connections
@@ -433,9 +423,6 @@ impl Runs {
         let Some(scope) = self.scope(workbook_id) else {
             return refused(&format!("no workbook registered with id {workbook_id}"));
         };
-        if let Some(reason) = self.preview_refusal(workbook_id, &scope) {
-            return refused(reason);
-        }
         let prepares = listener.as_ref().and_then(|listener| member_function(listener, "prepareConnection")).is_some();
         // The app runs nothing in a workbook without scripts, the command line tool reports an empty run
         if scope.empty && !prepares {
@@ -574,9 +561,6 @@ impl Runs {
         };
         if self.read(workbook_id, |entry| entry.is_some_and(|entry| entry.held.is_some())) {
             return refused("a run holds the workbook");
-        }
-        if let Some(reason) = self.preview_refusal(workbook_id, &scope) {
-            return refused(reason);
         }
         let script = scope.workbook.try_borrow().ok().and_then(|workbook| {
             let index = workbook.scripts().iter().position(|script| script.key() == script_key)?;
@@ -1027,7 +1011,7 @@ impl Runs {
     ) -> Result<LocalFuture<Vec<Option<ResultKey>>>, String> {
         let scope = self.scope(workbook_id).ok_or_else(|| format!("no workbook registered with id {workbook_id}"))?;
         // The connections that Execute All runs on now
-        let online = self.online(&scope.connections, scope.preview);
+        let online = self.online(&scope.connections, false);
         let (graph, names, runs) = {
             let workbook = scope.workbook.try_borrow().map_err(|_| "the workbook is busy".to_string())?;
             let names: Vec<String> = workbook.scripts().iter().map(|script| script.file_name().to_string()).collect();

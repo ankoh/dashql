@@ -48,7 +48,7 @@ describe('a session on a connection to the embedded Hyper', () => {
             channels: {
                 connect: async (_connectionId, request) => {
                     if (request.type !== 'hyper' || request.kind !== 'embedded') throw new Error(`no ${request.type} channel`);
-                    const channel = await connectEmbeddedHyper(database, request.session);
+                    const channel = await connectEmbeddedHyper(database);
                     // Hear the queries of the catalog loader
                     return {
                         executeQuery: (query: string, abort?: AbortSignal) => {

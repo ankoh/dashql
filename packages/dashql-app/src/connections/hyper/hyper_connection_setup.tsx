@@ -21,7 +21,7 @@ export interface ChannelClients {
 /// Connect a channel that a setup of a connection asks for
 export async function connectChannel(clients: ChannelClients, connectionId: string, request: core.RuntimeChannelRequest): Promise<unknown> {
     // The Hyper log attributes the queries of the channel to the connection by its client context
-    if (request.kind === 'embedded') return await connectEmbeddedChannel(clients.setupEmbeddedDatabase, connectionId, request);
+    if (request.kind === 'embedded') return await connectEmbeddedChannel(clients.setupEmbeddedDatabase, connectionId);
     const params = request.params as connection.HyperConnectionParams;
     const client = clients.grpcClient;
     if (!client) throw new Error(`gRPC client is not available (required for protocol ${params.protocol})`);

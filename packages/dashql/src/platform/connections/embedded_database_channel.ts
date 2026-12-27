@@ -1,5 +1,4 @@
 import type * as arrow from 'apache-arrow';
-import type * as core from '../../core/index.js';
 
 import type {
     EmbeddedClientContext,
@@ -9,7 +8,6 @@ import type {
     EmbeddedExtensionArtifact,
     EmbeddedResultStream,
 } from '../embedded_database.js';
-import { embeddedAttachedDatabasePath } from '../hyperdb/hyperdb_opfs_instance.js';
 import {
     createQueryResponseStreamMetrics,
     type QueryExecutionMetrics,
@@ -172,22 +170,12 @@ export class EmbeddedDatabaseChannel implements HyperDatabaseChannel {
     }
 }
 
-/// The channel of a connection to the embedded Hyper on the session that the runtime asked for (`session` of the
-/// channel request): the database of the instance, or the databases of the clouds folder that a local cloud attaches
-/// like a Hyper server. The Hyper log attributes the queries of the session to the client context.
+/// The channel of a connection to the embedded Hyper on a session of the database of the instance. The Hyper log
+/// attributes the queries of the session to the client context.
 export async function connectEmbeddedHyper(
     database: Pick<EmbeddedComputeDatabase, 'connect'>,
-    session: core.EmbeddedHyperSession | null,
     clientContext?: EmbeddedClientContext,
 ): Promise<EmbeddedDatabaseChannel> {
-    const attachedDatabases = await Promise.all((session?.attachedDatabases ?? []).map(async attached => ({
-        path: await embeddedAttachedDatabasePath(attached.path),
-        alias: attached.alias,
-    })));
-    const connection = await database.connect({
-        defaultDatabase: session == null ? 'hyper' : session.defaultDatabase,
-        attachedDatabases,
-        clientContext,
-    });
+    const connection = await database.connect({ defaultDatabase: 'hyper', clientContext });
     return new EmbeddedDatabaseChannel(connection);
 }
