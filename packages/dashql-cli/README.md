@@ -26,15 +26,17 @@ when DashQL is not running or runs no question on the workbook.
 | Command | Does |
 |---|---|
 | `guide` | How to work on DashQL with these commands, read it first |
-| `scripts` | The scripts in the order of the feed, the connections and the attachments |
-| `read <script>` | The text of a script |
-| `edit <script> [--file <file>] [--connection <id>]` | Replace or create a script with the text of the file or of stdin |
-| `move <script> (--before <script> \| --after <script> \| --first \| --last)` | Move a script in the feed |
 | `catalog [<connection>]` | The tables that you can query, as `CREATE TABLE` statements |
-| `lint <script>` | Check a script without running it |
-| `format <script>` | Pretty print a script in place |
+| `scripts` | The scripts in the order of the feed, the connections and the attachments |
+| `script read <script>` | The text of a script |
+| `script edit <script> [--file <file>] [--connection <id>]` | Replace or create a script with the text of the file or of stdin |
+| `script move <script> (--before <script> \| --after <script> \| --first \| --last)` | Move a script in the feed |
+| `script lint <script>` | Check a script without running it |
+| `script format <script>` | Pretty print a script in place |
+| `vis read <script>` | The `@vis` tag of a script: its type, then its content |
+| `vis edit <script> (vegalite \| kpi \| markdown \| table) [--file <file>]` | Show the last query of a script as a chart, a KPI card, Markdown or a table, with the content of the file or of stdin |
+| `vis render <script> [--width <n>] [--height <n>] [--refresh]` | Check the visualization of a script against its result, render a chart as PNG |
 | `run [<script>...] [--refresh] [--rows <n>]` | Run scripts in DashQL, print their first rows (10, up to 10000) and the files of their results |
-| `vis <script> [--width <n>] [--height <n>] [--refresh]` | Check the chart of a script against its result and render it as PNG |
 | `help` | The usage |
 
 The command table in `src/commands.rs` makes the usage, the guide is `src/guide.rs`.

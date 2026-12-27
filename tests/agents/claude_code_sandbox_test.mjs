@@ -119,7 +119,7 @@ test('the app runs Claude Code for a question: the agent calls the workbook with
     const calls = [
         toolUse('Bash', { command: 'dashql scripts', description: 'list the scripts' }),
         toolUse('Write', { file_path: input, content: 'select count(*) from orders\n' }),
-        toolUse('Bash', { command: 'dashql edit orders --file input/orders.sql', description: 'write the script' }),
+        toolUse('Bash', { command: 'dashql script edit orders --file input/orders.sql', description: 'write the script' }),
         toolUse('Bash', { command: 'cat /etc/hostname', description: 'look around' }),
     ];
     const model = await startFakeAnthropic({
@@ -147,7 +147,7 @@ test('the app runs Claude Code for a question: the agent calls the workbook with
         assert.deepEqual(first.at(-1), { event: 'Stop', message: 'There are 42 orders.', error: null });
         assert.deepEqual(app.page.calls.map(({ workbookId, command, args, input }) => ({ workbookId, command, args, input })), [
             { workbookId: 'w1', command: 'scripts', args: {}, input: null },
-            { workbookId: 'w1', command: 'edit', args: { script: 'orders' }, input: 'select count(*) from orders\n' },
+            { workbookId: 'w1', command: 'script edit', args: { script: 'orders' }, input: 'select count(*) from orders\n' },
         ]);
         // The guide of dashql is in the system prompt of the main conversation
         assert.ok(model.requests.some(request => JSON.stringify(request.system ?? '').includes('dashql scripts')), 'the guide is in no system prompt');

@@ -161,7 +161,7 @@ describe('the agents of the desktop app', () => {
         ask('q');
         act(() => bridge.call({ callId: 1, workbookId, command: 'scripts', args: {}, input: null }));
         await vi.waitFor(() => expect(bridge.replies.some(reply => reply.callId === 1 && reply.exit === 0)).toBe(true));
-        act(() => bridge.call({ callId: 2, workbookId, command: 'read', args: { script: 'missing' }, input: null }));
+        act(() => bridge.call({ callId: 2, workbookId, command: 'script read', args: { script: 'missing' }, input: null }));
         await vi.waitFor(() => expect(bridge.replies.some(reply => reply.callId === 2 && reply.exit != null)).toBe(true));
         const steps = session!.turns[0].steps;
         expect(steps.map(step => [step.label, step.endedAt != null, step.failed])).toEqual([

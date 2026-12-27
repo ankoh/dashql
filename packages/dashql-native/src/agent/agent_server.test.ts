@@ -43,12 +43,12 @@ describe("the agent server", () => {
         server = await AgentServer.start(handler(calls));
         expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
         expect(server.token).toMatch(/^[0-9a-f]{64}$/);
-        const answer = await post({workbookId: "w1", command: "edit", args: {script: "orders"}, input: "select 1"});
+        const answer = await post({workbookId: "w1", command: "script edit", args: {script: "orders"}, input: "select 1"});
         expect(answer.status).toBe(200);
         expect(answer.text.trim().split("\n").map(line => JSON.parse(line) as AgentCallPart)).toEqual([
-            {out: "edit {\"script\":\"orders\"}\n"}, {err: "a warning\n"}, {exit: 0},
+            {out: "script edit {\"script\":\"orders\"}\n"}, {err: "a warning\n"}, {exit: 0},
         ]);
-        expect(calls).toEqual([{workbookId: "w1", command: "edit", args: {script: "orders"}, input: "select 1"}]);
+        expect(calls).toEqual([{workbookId: "w1", command: "script edit", args: {script: "orders"}, input: "select 1"}]);
         expect((await post({workbookId: "w1", command: "fail"})).text).toContain("{\"exit\":1}");
     });
 
@@ -58,10 +58,11 @@ describe("the agent server", () => {
         expect((await fetch(`${server.url}/v1/state`, {headers: {"authorization": `Bearer ${server.token}`}})).status).toBe(404);
         expect((await post("not json")).status).toBe(400);
         expect((await post({workbookId: "w1", command: "Bad Command"})).status).toBe(400);
-        expect((await post({workbookId: "w1", command: "edit", input: 3})).status).toBe(400);
+        expect((await post({workbookId: "w1", command: "script edit orders"})).status).toBe(400);
+        expect((await post({workbookId: "w1", command: "script edit", input: 3})).status).toBe(400);
         const other = await post({workbookId: "w2", command: "scripts"});
         expect(other).toEqual({status: 409, text: "DashQL runs no question on this workbook"});
-        const large = {workbookId: "w1", command: "edit", input: "x".repeat(MAX_CALL_BYTES + 1)};
+        const large = {workbookId: "w1", command: "script edit", input: "x".repeat(MAX_CALL_BYTES + 1)};
         expect((await post(large)).status).toBe(413);
         // A refused call gets its answer once its body was read, not a reset
         expect((await post(large, "wrong")).status).toBe(401);

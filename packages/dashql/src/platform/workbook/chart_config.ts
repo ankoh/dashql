@@ -1,4 +1,4 @@
-// The charts of the `@vis vegalite` tags of scripts: the theme that the app and `dashql vis` render them with, and the
+// The charts of the `@vis vegalite` tags of scripts: the theme that the app and `dashql vis render` render them with, and the
 // checks of a spec against the result of its query. Only the types of Vega-Lite, the callers load its compiler.
 import type { Config, TopLevelSpec } from 'vega-lite';
 

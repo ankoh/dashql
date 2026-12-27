@@ -84,7 +84,7 @@ for the sides of a midpoint. No scheme for series, the categorical colors keep t
 card. `withChartLook` of `chart_config.ts` holds charts to it when it renders them, the script keeps its spec: a scheme
 of the list reads the part of it for the color scheme of the card (`SCHEME_EXTENTS`), any other scheme or a `range` of
 colors gets the named range of the job (`ramp`, `diverging`, `ordinal`, or the categorical colors), and a fixed color
-that names a role, `"accent"` or `"muted"`, gets its color. A fixed color of its own stays, `dashql vis` reports it and
+that names a role, `"accent"` or `"muted"`, gets its color. A fixed color of its own stays, `dashql vis render` reports it and
 every other scheme and range of colors as a problem, with the schemes of the job.
 
 The eight categorical colors of charts have a hue each: blue, orange, purple, green, pink, yellow, teal and brown. The

@@ -201,9 +201,13 @@ pub fn parse_call(body: &[u8]) -> Result<CallRequest, &'static str> {
     Ok(CallRequest { workbook_id, command, args, input })
 }
 
-/// `^[a-z][a-z-]*$`
+/// A word like `run`, or a group and its command like `script edit`: `^[a-z][a-z-]*( [a-z][a-z-]*)?$`
 fn is_command(command: &str) -> bool {
-    command.starts_with(|c: char| c.is_ascii_lowercase()) && command.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+    let is_word = |word: &str| {
+        word.starts_with(|c: char| c.is_ascii_lowercase()) && word.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+    };
+    let (first, second) = command.split_once(' ').unwrap_or((command, "x"));
+    is_word(first) && is_word(second)
 }
 
 /// Compare in constant time, the token is a secret
@@ -348,12 +352,15 @@ mod tests {
             Err("The arguments of the call are no object")
         );
         assert_eq!(
-            parse(json!({ "workbookId": "w", "command": "edit", "input": 3 })),
+            parse(json!({ "workbookId": "w", "command": "script edit", "input": 3 })),
             Err("The input of the call is no text")
         );
         assert_eq!(parse_call(b"not json"), Err("The call is no JSON"));
         assert_eq!(parse_call(b"[]"), Err("The call is no JSON object"));
         assert!(is_command("set-param"));
+        assert!(is_command("script edit"));
+        assert!(!is_command("script "));
+        assert!(!is_command("script edit orders"));
         assert!(!is_command("-x"));
         assert!(!is_command(""));
     }

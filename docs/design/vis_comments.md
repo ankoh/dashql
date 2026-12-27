@@ -179,7 +179,7 @@ SELECT day, refunds, lag(refunds, 7) OVER (ORDER BY day) AS "last week" FROM dai
   column, a result without rows a dash.
 - The card reads the last 1000 rows of the result from the compute database (`KPI_CARD_ROWS`), never the whole result:
   the chart draws those, and `first` compares with the first of them. A result with more rows shows a warning triangle
-  in the corner of the card (`CappedRows`), `dashql vis` marks it with ⚠.
+  in the corner of the card (`CappedRows`), `dashql vis render` marks it with ⚠.
 
 The chart is ambient, like the background charts of Grafana's stat panel and Kibana's metric: it spans the full width
 of the lower part of the card, from 45% of its height to the bottom, behind the text, and its line and bars are faint.
@@ -204,7 +204,7 @@ picks the columns of the result and reads the card from its rows: the core knows
 when no `*` hides them, the result always has them, and the reading goes through every value, so it is TypeScript (see
 Compilation and rendering). It formats every number it shows with the `format` through d3-format, the core only
 checks the specifier, like Vega-Lite formats the values of a chart. The card of `@akohn/dashql-react`
-(`components/visualization/kpi_view`) draws the reading, `dashql vis` prints it for an agent and checks it
+(`components/visualization/kpi_view`) draws the reading, `dashql vis render` prints it for an agent and checks it
 (`kpiProblems`, see `docs/design/agent_integration.md`).
 
 The tag is named after the KPI card of dashboards. `metric` would read well too, but it is the name of a defined
@@ -417,7 +417,7 @@ Completion works inside comments (`completion_vis.rs`), although the rest of the
   are the output columns of the query. Keys and values are inserted as JSON strings.
 - In a `markdown` template, `{{` completes the output columns.
 
-A rewrite of the chart of a script checks the spec before it touches the script: it must be a JSON object that Vega-Lite
+`dashql vis edit` of the agents checks the content of a tag before it touches the script: a Vega-Lite spec must be a JSON object that Vega-Lite
 compiles without errors or warnings (with empty data), and the analyzer must not warn about the new tag,
 e.g. about a `field` that is no output column or about `data`. `Script::rewrite_vis_renderer` then replaces
 the renderer tag of the query (`vegalite`, `markdown`, `kpi` or `table`) or adds one, and consolidates

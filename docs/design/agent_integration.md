@@ -26,7 +26,7 @@ flowchart LR
     end
     M -->|"spawns per question"| H["Harness: claude -p, codex exec, opencode run"]
     H -->|"stream of JSON lines"| M
-    H -->|shell| D["dashql scripts, edit, run, vis, ..."]
+    H -->|shell| D["dashql scripts, script edit, run, vis render, ..."]
     D -->|"POST /v1/call, token"| M
 ```
 
@@ -82,19 +82,21 @@ answers with text, streamed as NDJSON lines `{"out"}`, `{"err"}` and a last `{"e
 with the code (0 ok, 1 failed, 2 usage or DashQL not reachable). The command line tool parses the arguments against
 one command table and knows nothing of the workbook, the page does everything else (`agent/agent_commands.ts`). A
 `<script>` is a name with or without `.sql` or a path, compared case-insensitively: the core resolves it
-(`find_script_file` in `names.rs`, through `runScripts` of the core module), so `edit Orders` changes `orders.sql`.
+(`find_script_file` in `names.rs`, through `runScripts` of the core module), so `script edit Orders` changes `orders.sql`.
 
 | Command | The page |
 |---|---|
-| `scripts` | The scripts in the order of the feed with their connections, the connections that the agent may use, the attachments |
-| `read <script>` | The text of the script |
-| `edit <script> [--file f] [--connection c]` | Sets the text (`setScriptText`) or creates the script (`createScript`), moves it to the connection; prints its diagnostics and the name that DashQL gave a new script |
-| `move <script> --before/--after <script>, --first, --last` | `reorderScripts` |
 | `catalog [connection]` | The tables of the connections that the agent may use, `CREATE TABLE` statements of `catalogRelationsFile`, and the attachments for the embedded Hyper |
-| `lint <script>` | The diagnostics of the analysis of the script |
-| `format <script>` | Formats the script in the dialect of its connection |
+| `scripts` | The scripts in the order of the feed with their connections, the connections that the agent may use, the attachments |
+| `script read <script>` | The text of the script |
+| `script edit <script> [--file f] [--connection c]` | Sets the text (`setScriptText`) or creates the script (`createScript`), moves it to the connection; prints its diagnostics and the name that DashQL gave a new script |
+| `script move <script> --before/--after <script>, --first, --last` | `reorderScripts` |
+| `script lint <script>` | The diagnostics of the analysis of the script |
+| `script format <script>` | Formats the script in the dialect of its connection |
+| `vis read <script>` | Prints the renderer tag of the script as written (`readVisRenderer`): `@vis`, its type and options, then its content |
+| `vis edit <script> vegalite\|kpi\|markdown\|table [--file F]` | Writes the tag of the last query with the content (`rewriteVisRenderer`), a Vega-Lite spec, the options of a KPI card, a template or none for a table. It is checked before on a copy of the script: by the core, the analyzer, and the compiler of Vega-Lite. A content with problems leaves the script as it is |
+| `vis render <script> [--width N] [--height N] [--refresh]` | Checks the `@vis` tag of the script against its result, renders a Vega-Lite chart of the first 10 000 rows as PNG into `charts/` of the folder (a result with more is a problem), prints what a KPI card shows |
 | `run [<script>...] [--rows N] [--refresh]` | Runs the workbook with `runWorkbookReported`, the feed shows the run; prints every script with the first rows of its result (numbers, booleans and texts as they are, values of other types like in the grid) and the Parquet file of the stored result (`results/` of the folder), its rows in the order of `__dashql_row` (`workbook_results.md`) |
-| `vis <script> [--width N] [--height N] [--refresh]` | Checks the `@vis` tag of the script against its result, renders a Vega-Lite chart of the first 10 000 rows as PNG into `charts/` of the folder (a result with more is a problem), prints what a KPI card shows |
 | `guide` | Answered by `dashql` itself: the guide of the agent (`src/guide.rs`) |
 
 A run takes only the connections that the agent may use and that are set up in the page: the menu of the prompt in AI
@@ -115,7 +117,7 @@ CLAUDE.md           one line, Claude Code gets the guide in its system prompt
 opencode.json       the permissions of opencode: dashql only, no edits and no fetches, it passes texts on stdin
 input/              emptied for every turn: Claude Code writes the text of a script here and passes --file
 results/            the stored results that `dashql run` names
-charts/             the PNGs of `dashql vis`
+charts/             the PNGs of `dashql vis render`
 ```
 
 The state goes to `dashql` as an argument of the shim, not through the environment. The page keeps its conversation

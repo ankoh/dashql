@@ -16,7 +16,7 @@ describe('the conversation of the agent in the bar of a workbook', () => {
             turns: [
                 { turnId: 1, question: 'q1', status: null, interrupted: false, error: null, note: 'done', files: [], steps: [] },
                 {
-                    turnId: 2, question: 'top orders', status: 'dashql edit orders', interrupted: false, error: null, note: null, files: ['orders.sql', 'gone.sql'],
+                    turnId: 2, question: 'top orders', status: 'dashql script edit orders', interrupted: false, error: null, note: null, files: ['orders.sql', 'gone.sql'],
                     steps: [{ kind: 'tool' as const, label: 'Write orders', toolUseId: 'call:1', startedAt: 10, endedAt: null, failed: false }],
                 },
             ],
@@ -39,12 +39,12 @@ describe('the conversation of the agent in the bar of a workbook', () => {
     });
 
     it('tells what the agent does: a tool runs, it thinks, or nothing', () => {
-        const turn: AgentSessionTurn = { turnId: 1, question: 'q', status: 'dashql edit a', interrupted: false, error: null, note: null, files: [], steps: [] };
-        const step = (endedAt: number | null) => ({ kind: 'tool' as const, label: 'dashql edit a', toolUseId: null, startedAt: 1, endedAt, failed: false });
+        const turn: AgentSessionTurn = { turnId: 1, question: 'q', status: 'dashql script edit a', interrupted: false, error: null, note: null, files: [], steps: [] };
+        const step = (endedAt: number | null) => ({ kind: 'tool' as const, label: 'dashql script edit a', toolUseId: null, startedAt: 1, endedAt, failed: false });
         const activity = (t: AgentSessionTurn) => agentActivity({ turns: [t] });
         expect(activity(turn)).toEqual({ kind: 'thinking' });
         expect(activity({ ...turn, steps: [step(2)] })).toEqual({ kind: 'thinking' });
-        expect(activity({ ...turn, steps: [step(2), step(null)] })).toEqual({ kind: 'tool', text: 'dashql edit a' });
+        expect(activity({ ...turn, steps: [step(2), step(null)] })).toEqual({ kind: 'tool', text: 'dashql script edit a' });
         expect(activity({ ...turn, status: null })).toEqual({ kind: 'idle' });
         expect(isAgentWorking({ turns: [turn] })).toBe(true);
         expect(isAgentWorking({ turns: [{ ...turn, status: null }] })).toBe(false);

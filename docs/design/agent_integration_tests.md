@@ -10,7 +10,7 @@ CI: the sandbox, the ways out of the sandbox, and a question as the desktop app 
 |---|---|
 | Harness binaries from npm, pinned and verified (`//bazel:external_agent_harnesses.bzl`) | Claude Code 2.1.325, Codex 0.169.0 |
 | Fake Messages API of Anthropic (`tests/agents/fake_anthropic.mjs`), fake Responses API of OpenAI (`tests/agents/fake_openai.mjs`) | Done |
-| `//tests/agents:claude_code_sandbox_test`: loopback from a command with and without the sandbox, `excludedCommands`, a request to leave the sandbox with and without a rule; a question that the app runs: the calls of `dashql scripts` and `dashql edit --file input/…` reach the page, the guide in the system prompt, other commands refused, the next question resumes | Done |
+| `//tests/agents:claude_code_sandbox_test`: loopback from a command with and without the sandbox, `excludedCommands`, a request to leave the sandbox with and without a rule; a question that the app runs: the calls of `dashql scripts` and `dashql script edit --file input/…` reach the page, the guide in the system prompt, other commands refused, the next question resumes | Done |
 | `//tests/agents:codex_sandbox_test`: loopback in `workspace-write`, an `allow` rule, a request to escalate; a question that the app runs: the calls reach the page with the network of `workspace-write`, `AGENTS.md`, the next question resumes | Done |
 | `//tests/agents:hyperdb_edge_claude_code_test` and `hyperdb_edge_codex_test`: hyperdb-edge in both sandboxes, see [hyperdb_edge.md](../wip/hyperdb_edge.md#harness-tests) | Done |
 | `//tests/agents:hyperdb_edge_tool_runner_test` and `hyperdb_edge_agent_sdk_test`: the tools of hyperdb-edge in the Tool Runner and the Claude Agent SDK, see [hyperdb_edge.md](../wip/hyperdb_edge.md#in-process-tools). The fake Messages API follows the message threads of the Tool Runner | Done |
@@ -97,7 +97,7 @@ below the temporary folder, which the sandbox may allow.
 
 ## Next
 
-- **Electron:** a question through the IPC of a window, with a fake harness on the `PATH` that calls `dashql edit`.
+- **Electron:** a question through the IPC of a window, with a fake harness on the `PATH` that calls `dashql script edit`.
 - **opencode:** its plugins run in its process and see every event.
 - **CI on macOS:** a job next to `agent_integration`, the sandbox of Claude Code uses `sandbox-exec` there, which every
   Mac has.

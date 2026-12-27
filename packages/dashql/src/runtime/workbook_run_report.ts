@@ -1,5 +1,5 @@
 // A run of a workbook that reports what happens as RunEvents: the page runs a workbook for the `dashql run` and
-// `dashql vis` of an agent (docs/design/agent_integration.md)
+// `dashql vis render` of an agent (docs/design/agent_integration.md)
 import * as arrow from 'apache-arrow';
 
 import type * as core from '../core/index.js';

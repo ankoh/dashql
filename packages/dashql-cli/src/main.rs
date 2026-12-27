@@ -23,13 +23,13 @@ pub const EXIT_USAGE: u8 = 2;
 /// What a run takes from the process
 struct Process<'a> {
     stdin: &'a mut dyn Read,
-    /// Is stdin a terminal? Then `edit` has no text
+    /// Is stdin a terminal? Then they have no text
     stdin_is_terminal: bool,
     stdout: &'a mut dyn Write,
     stderr: &'a mut dyn Write,
 }
 
-/// The text of `edit`
+/// The text of `script edit` and `vis edit`
 fn read_input(input: &Input, process: &mut Process) -> Result<String, String> {
     let bytes = match input {
         Input::File(path) => std::fs::read(path).map_err(|e| format!("{path}: {e}"))?,

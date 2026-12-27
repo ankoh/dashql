@@ -115,7 +115,7 @@ test('the app runs Codex for a question: the agent calls the workbook with dashq
     // answer at once.
     const calls = [
         functionCall('exec_command', { cmd: 'dashql scripts' }),
-        functionCall('exec_command', { cmd: "dashql edit orders <<'EOF'\nselect count(*) from orders\nEOF" }),
+        functionCall('exec_command', { cmd: "dashql script edit orders <<'EOF'\nselect count(*) from orders\nEOF" }),
     ];
     const model = await startFakeOpenAI({
         turn: (_request, index) => index < calls.length ? [calls[index]] : [message(index === calls.length ? 'There are 42 orders.' : 'Per day too.')],
@@ -135,7 +135,7 @@ test('the app runs Codex for a question: the agent calls the workbook with dashq
         // The sandbox of workspace-write with network access lets dashql reach the app
         assert.deepEqual(app.page.calls.map(({ workbookId, command, args, input }) => ({ workbookId, command, args, input })), [
             { workbookId: 'w1', command: 'scripts', args: {}, input: null },
-            { workbookId: 'w1', command: 'edit', args: { script: 'orders' }, input: 'select count(*) from orders\n' },
+            { workbookId: 'w1', command: 'script edit', args: { script: 'orders' }, input: 'select count(*) from orders\n' },
         ]);
         const outputs = model.requests.flatMap(functionCallOutputs).map(item => String(item.output));
         assert.ok(outputs.some(output => output.includes('orders.sql changed')), JSON.stringify(outputs));

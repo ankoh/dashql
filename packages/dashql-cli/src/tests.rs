@@ -105,7 +105,7 @@ fn prints_the_usage_and_the_guide() {
 
 #[test]
 fn rejects_a_bad_command_line_with_the_usage() {
-    for args in [&[][..], &["bogus"][..], &["--session", "s.json", "read"][..], &["scripts"][..]] {
+    for args in [&[][..], &["bogus"][..], &["--session", "s.json", "script", "read"][..], &["scripts"][..]] {
         let output = run_with(args, "", true);
         assert_eq!(output.code, EXIT_USAGE, "{args:?}");
         assert!(output.stderr.starts_with("error: "), "{args:?}: {}", output.stderr);
@@ -164,7 +164,7 @@ fn fails_an_answer_that_ends_without_an_exit_code() {
 fn prints_the_message_of_an_answer_that_is_not_200() {
     let (port, _) =
         serve(parts(&["HTTP/1.1 409 Conflict\r\nContent-Length: 39\r\n\r\nDashQL runs no question on the workbook"]));
-    let output = run_with(&["--session", &session_file(port), "read", "orders"], "", true);
+    let output = run_with(&["--session", &session_file(port), "script", "read", "orders"], "", true);
     assert_eq!(
         output,
         Output {
@@ -193,17 +193,17 @@ fn sends_the_text_of_edit_from_a_file_or_stdin() {
     let (port, request) = serve(parts(&[STREAMED, "{\"exit\": 0}\n"]));
     let file = file.display().to_string();
     let output = run_with(
-        &["--session", &session_file(port), "edit", "orders", "--file", &file, "--connection", "c1"],
+        &["--session", &session_file(port), "script", "edit", "orders", "--file", &file, "--connection", "c1"],
         "",
         true,
     );
     assert_eq!(output.code, EXIT_OK, "{output:?}");
     assert_eq!(
         request.recv().unwrap().body,
-        json!({"workbookId": "wb1", "command": "edit", "args": {"script": "orders", "connection": "c1"}, "input": "select 1;\n"})
+        json!({"workbookId": "wb1", "command": "script edit", "args": {"script": "orders", "connection": "c1"}, "input": "select 1;\n"})
     );
     let (port, request) = serve(parts(&[STREAMED, "{\"exit\": 0}\n"]));
-    let output = run_with(&["--session", &session_file(port), "edit", "orders"], "select 2;\n", false);
+    let output = run_with(&["--session", &session_file(port), "script", "edit", "orders"], "select 2;\n", false);
     assert_eq!(output.code, EXIT_OK, "{output:?}");
     assert_eq!(request.recv().unwrap().body["input"], json!("select 2;\n"));
 }
@@ -211,13 +211,13 @@ fn sends_the_text_of_edit_from_a_file_or_stdin() {
 #[test]
 fn needs_a_text_for_edit() {
     let session = session_file(1);
-    let output = run_with(&["--session", &session, "edit", "orders"], "", true);
+    let output = run_with(&["--session", &session, "script", "edit", "orders"], "", true);
     assert_eq!(
         (output.code, output.stderr.as_str()),
         (EXIT_USAGE, "error: pass the text with --file <file> or on stdin\n")
     );
     let missing = folder().join("gone.sql").display().to_string();
-    let output = run_with(&["--session", &session, "edit", "orders", "--file", &missing], "", true);
+    let output = run_with(&["--session", &session, "script", "edit", "orders", "--file", &missing], "", true);
     assert_eq!(output.code, EXIT_USAGE);
     assert!(output.stderr.starts_with(&format!("error: {missing}: ")), "{}", output.stderr);
 }

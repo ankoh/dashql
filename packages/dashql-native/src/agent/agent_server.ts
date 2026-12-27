@@ -151,7 +151,7 @@ export function parseCall(body: string): AgentCallRequest | string {
     if (value === null || typeof value !== "object" || Array.isArray(value)) return "The call is no JSON object";
     const {workbookId, command, args, input} = value as Record<string, unknown>;
     if (typeof workbookId !== "string" || workbookId.length === 0) return "The call names no workbook";
-    if (typeof command !== "string" || !/^[a-z][a-z-]*$/.test(command)) return "The call names no command";
+    if (typeof command !== "string" || !/^[a-z][a-z-]*( [a-z][a-z-]*)?$/.test(command)) return "The call names no command";
     if (args !== undefined && (args === null || typeof args !== "object" || Array.isArray(args))) return "The arguments of the call are no object";
     if (input !== undefined && input !== null && typeof input !== "string") return "The input of the call is no text";
     return {workbookId, command, args: (args ?? {}) as Record<string, unknown>, input: input ?? null};

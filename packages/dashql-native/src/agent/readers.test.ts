@@ -135,7 +135,7 @@ test("status lines are the first line, cut, with paths relative to the folder", 
 describe("the steps that the page tells itself", () => {
     test("are the dashql commands and the texts of scripts in input/", () => {
         expect(isPlumbingStep("dashql scripts")).toBe(true);
-        expect(isPlumbingStep("dashql edit orders <<'EOF'")).toBe(true);
+        expect(isPlumbingStep("dashql script edit orders <<'EOF'")).toBe(true);
         expect(isPlumbingStep("dashql")).toBe(true);
         expect(isPlumbingStep("Write input/orders.sql")).toBe(true);
         expect(isPlumbingStep("Edit input/orders.sql")).toBe(true);

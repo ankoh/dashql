@@ -147,7 +147,7 @@ A chart draws the first `CHART_ROWS` (10 000) rows of its result with their row 
 download draws the same rows. Every view that caps the rows of a result shows a warning triangle with the rows that
 show and the rows of the result (`CappedRows` of `components/visualization/capped_rows.tsx`): the chart and the KPI
 card in a corner, the Markdown card below its rows. For the agent, every capped line starts with ⚠: a capped chart and
-KPI card in the problems of `dashql vis`, the rows of `run --rows N`, and the guide tells it to aggregate the query.
+KPI card in the problems of `dashql vis render`, the rows of `run --rows N`, and the guide tells it to aggregate the query.
 Decided against for now: computing the aggregation of a Vega-Lite spec in the compute database. It translates the
 transforms of Vega-Lite into SQL in the core, a large piece of work that a measurement has to ask for first.
 

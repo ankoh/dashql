@@ -1,4 +1,4 @@
-// The events of a run of a workbook that reports what happens: the page prints them for the `dashql run` and `dashql vis`
+// The events of a run of a workbook that reports what happens: the page prints them for the `dashql run` and `dashql vis render`
 // of an agent (docs/design/agent_integration.md)
 import type * as arrow from 'apache-arrow';
 

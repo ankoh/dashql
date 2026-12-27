@@ -169,7 +169,7 @@ function listScripts(host: AgentCommandHost, call: AgentCall, reply: AgentReplyS
     return EXIT_OK;
 }
 
-/// `read`: the text of a script
+/// `script read`: the text of a script
 function readScript(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream): number {
     const workbook = workbookOf(host.runtime, call.workbookId);
     const script = scriptOf(host.runtime, workbook, stringArg(call.args, 'script'));
@@ -196,7 +196,7 @@ async function scriptDiagnostics(runtime: Runtime, workbookId: string, scriptKey
     return { script, text: script.scriptSession.getText(), diagnostics };
 }
 
-/// `edit`: replace the text of a script, or create it, on a connection that the agent may name
+/// `script edit`: replace the text of a script, or create it, on a connection that the agent may name
 async function editScript(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream): Promise<number> {
     const { runtime } = host;
     const workbook = workbookOf(runtime, call.workbookId);
@@ -247,7 +247,7 @@ async function editScript(host: AgentCommandHost, call: AgentCall, reply: AgentR
     return EXIT_OK;
 }
 
-/// `move`: move a script in the feed
+/// `script move`: move a script in the feed
 function moveScript(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream): number {
     const { runtime } = host;
     const workbook = workbookOf(runtime, call.workbookId);
@@ -307,7 +307,7 @@ function printCatalog(host: AgentCommandHost, call: AgentCall, reply: AgentReply
     return EXIT_OK;
 }
 
-/// `lint`: the diagnostics of a script
+/// `script lint`: the diagnostics of a script
 async function lintScript(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream): Promise<number> {
     const workbook = workbookOf(host.runtime, call.workbookId);
     const script = scriptOf(host.runtime, workbook, stringArg(call.args, 'script'));
@@ -316,7 +316,7 @@ async function lintScript(host: AgentCommandHost, call: AgentCall, reply: AgentR
     return analyzed.diagnostics.some(diagnostic => diagnostic.severity === 'error') ? EXIT_FAILED : EXIT_OK;
 }
 
-/// `format`: format a script in the dialect of its connection
+/// `script format`: format a script in the dialect of its connection
 function formatScript(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream): number {
     const { runtime } = host;
     const workbook = workbookOf(runtime, call.workbookId);
@@ -422,8 +422,88 @@ function visTagProblems(script: ScriptData, diagnostics: readonly AgentDiagnosti
         .map(diagnostic => diagnostic.message);
 }
 
-/// `vis`: check the chart of a script against its result and render it as PNG
-async function visCommand(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream, signal: AbortSignal): Promise<number> {
+/// The query that a script visualizes: the one with the `@vis` tag, else the last one
+function visStatementOf(script: ScriptData): number | null {
+    return script.annotations.visualizeQuery?.statementId ?? script.annotations.lastStatementId ?? null;
+}
+
+/// `vis read`: the `@vis` tag of a script as it is written, its type and options, then the content that `vis edit` takes
+async function readVis(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream): Promise<number> {
+    const workbook = workbookOf(host.runtime, call.workbookId);
+    const { fileName, scriptKey } = scriptOf(host.runtime, workbook, stringArg(call.args, 'script'));
+    const name = scriptDisplayName(fileName);
+    const { script } = await scriptDiagnostics(host.runtime, call.workbookId, scriptKey);
+    const statementId = visStatementOf(script);
+    const tag = statementId == null ? null : script.scriptSession.readVisRenderer(statementId);
+    if (tag == null) fail(`${name} has no visualization, add one with dashql vis edit ${name}`);
+    reply.out(`@vis ${tag}\n`);
+    return EXIT_OK;
+}
+
+/// The types that `vis edit` writes
+const VIS_TYPES = ['vegalite', 'kpi', 'markdown', 'table'] as const;
+
+/// The messages of the `@vis` tags of a text, analyzed on its own: the columns of tables are unknown and not checked
+function visTagMessages(runtime: Runtime, text: string): string[] {
+    const catalog = runtime.core.createCatalog();
+    const script = runtime.core.createScript(catalog);
+    try {
+        script.insertTextAt(0, text);
+        script.analyze();
+        return script.getAnalyzed().read().unpack().errors
+            .filter(error => error.errorType === core.buffers.analyzer.AnalyzerErrorType.INVALID_VIS_TAG)
+            .map(error => typeof error.message === 'string' ? error.message : '');
+    } finally {
+        script.destroy();
+        catalog.destroy();
+    }
+}
+
+/// `vis edit`: write the `@vis` tag of the last query of a script. The content is checked first, one with problems leaves
+/// the script as it is.
+async function editVis(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream): Promise<number> {
+    const { runtime } = host;
+    const workbook = workbookOf(runtime, call.workbookId);
+    const { fileName, scriptKey } = scriptOf(runtime, workbook, stringArg(call.args, 'script'));
+    const name = scriptDisplayName(fileName);
+    const type = VIS_TYPES.find(type => type === call.args.type);
+    if (type == null) usage(`name the type of the visualization: ${VIS_TYPES.join(', ')}`);
+    if (type !== 'table' && call.input == null) usage('no content: pass its file with --file or pipe it to stdin');
+    const content = call.input ?? '';
+
+    const { script } = await scriptDiagnostics(runtime, call.workbookId, scriptKey);
+    const statementId = visStatementOf(script);
+    if (statementId == null) fail(`${name} has no query to visualize`);
+    let text: string;
+    let others: string[];
+    try {
+        text = script.scriptSession.rewriteVisRenderer(statementId, type, content);
+        // The messages of the other tags of the script say nothing about the content
+        others = visTagMessages(runtime, script.scriptSession.rewriteVisRenderer(statementId, null));
+    } catch (error) {
+        fail(`${error instanceof Error ? error.message : stringifyError(error)}, ${name} is unchanged`);
+    }
+    // The core read the content as options and a JSON object
+    const spec = type === 'vegalite' ? JSON.parse(content.slice(content.indexOf('{'))) as Record<string, unknown> : null;
+    const problems = [
+        ...(spec == null ? [] : compileProblems(vegaLite.compile as unknown as VegaLiteCompile, spec)),
+        ...visTagMessages(runtime, text).filter(message => !others.includes(message)),
+    ];
+    if (problems.length > 0) fail(`the ${type} content has problems, ${name} is unchanged:\n${problems.map(problem => `  - ${problem}`).join('\n')}`);
+
+    const outcome = runtime.dispatch({ workbook: call.workbookId }, { kind: 'setScriptText', value: { scriptKey, text } });
+    if (!outcome.ok) fail(outcome.error ?? 'DashQL could not change the script');
+    runtime.flush();
+    host.onEdited(call.workbookId, fileName);
+    host.onFollow(call.workbookId, scriptKey, 'script');
+    const analyzed = await scriptDiagnostics(runtime, call.workbookId, scriptKey);
+    const hints = spec == null ? [] : chartSpecProblems(spec, null);
+    reply.out(`${name} shows @vis ${type}, check it with dashql vis render ${name}\n${hints.map(hint => `  - ${hint}\n`).join('')}${diagnosticsText(name, analyzed.text, analyzed.diagnostics)}`);
+    return EXIT_OK;
+}
+
+/// `vis render`: check the visualization of a script against its result, render a chart as PNG
+async function renderVis(host: AgentCommandHost, call: AgentCall, reply: AgentReplyStream, signal: AbortSignal): Promise<number> {
     const { runtime } = host;
     const workbook = workbookOf(runtime, call.workbookId);
     const script = scriptOf(runtime, workbook, stringArg(call.args, 'script'));
@@ -438,7 +518,7 @@ async function visCommand(host: AgentCommandHost, call: AgentCall, reply: AgentR
     const vis = analyzed.script.annotations.visualizeQuery;
     const problems = visTagProblems(analyzed.script, analyzed.diagnostics);
     if (vis == null) {
-        reply.out(`${name} has no chart: add a @vis tag to the comment above its last query, see dashql guide\n${problems.map(problem => `  - ${problem}\n`).join('')}`);
+        reply.out(`${name} has no visualization: add one with dashql vis edit ${name}, see dashql guide\n${problems.map(problem => `  - ${problem}\n`).join('')}`);
         return EXIT_FAILED;
     }
     // The core adds the schema and the query as data, the spec of the tag has neither
@@ -536,26 +616,30 @@ export function describeAgentCall(call: Pick<AgentCall, 'command' | 'args'>): st
     switch (call.command) {
         case 'scripts':
             return 'List the scripts';
-        case 'read':
+        case 'script read':
             return `Read ${script}`;
-        case 'edit':
+        case 'script edit':
             return `Write ${script}`;
-        case 'move':
+        case 'script move':
             return `Move ${script}`;
         case 'catalog': {
             const connection = typeof call.args.connection === 'string' && call.args.connection.length > 0 ? call.args.connection : null;
             return connection == null ? 'Look up the tables' : `Look up the tables of ${connection}`;
         }
-        case 'lint':
+        case 'script lint':
             return `Check ${script}`;
-        case 'format':
+        case 'script format':
             return `Format ${script}`;
         case 'run': {
             const names = Array.isArray(call.args.scripts) ? call.args.scripts.filter((name): name is string => typeof name === 'string' && name.length > 0) : [];
             return names.length === 0 ? 'Run all scripts' : `Run ${names.map(scriptLabel).join(', ')}`;
         }
-        case 'vis':
-            return `Check the chart of ${script}`;
+        case 'vis read':
+            return `Read the visualization of ${script}`;
+        case 'vis edit':
+            return `Visualize ${script}`;
+        case 'vis render':
+            return `Check the visualization of ${script}`;
         default:
             return `dashql ${call.command}`;
     }
@@ -568,22 +652,26 @@ export async function runAgentCommand(host: AgentCommandHost, call: AgentCall, r
         switch (call.command) {
             case 'scripts':
                 return listScripts(host, call, reply);
-            case 'read':
+            case 'script read':
                 return readScript(host, call, reply);
-            case 'edit':
+            case 'script edit':
                 return await editScript(host, call, reply);
-            case 'move':
+            case 'script move':
                 return moveScript(host, call, reply);
             case 'catalog':
                 return printCatalog(host, call, reply);
-            case 'lint':
+            case 'script lint':
                 return await lintScript(host, call, reply);
-            case 'format':
+            case 'script format':
                 return formatScript(host, call, reply);
             case 'run':
                 return await runCommand(host, call, reply, signal);
-            case 'vis':
-                return await visCommand(host, call, reply, signal);
+            case 'vis read':
+                return await readVis(host, call, reply);
+            case 'vis edit':
+                return await editVis(host, call, reply);
+            case 'vis render':
+                return await renderVis(host, call, reply, signal);
             default:
                 return usage(`DashQL knows no command ${call.command}, update the app`);
         }

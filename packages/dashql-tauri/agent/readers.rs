@@ -844,7 +844,7 @@ mod tests {
     #[test]
     fn the_steps_that_the_page_tells_itself_are_the_dashql_commands_and_the_texts_of_scripts_in_input() {
         assert!(is_plumbing_step("dashql scripts"));
-        assert!(is_plumbing_step("dashql edit orders <<'EOF'"));
+        assert!(is_plumbing_step("dashql script edit orders <<'EOF'"));
         assert!(is_plumbing_step("dashql"));
         assert!(is_plumbing_step("Write input/orders.sql"));
         assert!(is_plumbing_step("Edit input/orders.sql"));

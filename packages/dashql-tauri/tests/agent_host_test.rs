@@ -117,13 +117,18 @@ async fn the_server_answers_a_call_with_the_lines_of_the_page() {
     let (handler, server) = test_server().await;
     assert!(server.url.starts_with("http://127.0.0.1:"));
     assert_eq!(server.token.len(), 64);
-    let body = json!({ "workbookId": "w1", "command": "edit", "args": { "script": "orders" }, "input": "select 1" });
+    let body =
+        json!({ "workbookId": "w1", "command": "script edit", "args": { "script": "orders" }, "input": "select 1" });
     let (status, text) = post(&server.url, &server.token, "/v1/call", &body.to_string()).await;
     assert_eq!(status, 200);
     let lines: Vec<Value> = text.trim().split('\n').map(|line| serde_json::from_str(line).unwrap()).collect();
     assert_eq!(
         lines,
-        vec![json!({ "out": "edit {\"script\":\"orders\"}\n" }), json!({ "err": "a warning\n" }), json!({ "exit": 0 })]
+        vec![
+            json!({ "out": "script edit {\"script\":\"orders\"}\n" }),
+            json!({ "err": "a warning\n" }),
+            json!({ "exit": 0 })
+        ]
     );
     assert_eq!(handler.calls.lock().unwrap().first().map(|call| call.input.clone()), Some(Some("select 1".into())));
     let (_, failed) = post(&server.url, &server.token, "/v1/call", r#"{"workbookId":"w1","command":"fail"}"#).await;
@@ -142,14 +147,17 @@ async fn the_server_refuses_what_is_no_call_of_a_question() {
         400
     );
     assert_eq!(
-        post(&server.url, &server.token, "/v1/call", r#"{"workbookId":"w1","command":"edit","input":3}"#).await.0,
+        post(&server.url, &server.token, "/v1/call", r#"{"workbookId":"w1","command":"script edit","input":3}"#)
+            .await
+            .0,
         400
     );
     assert_eq!(
         post(&server.url, &server.token, "/v1/call", r#"{"workbookId":"w2","command":"scripts"}"#).await,
         (409, "DashQL runs no question on this workbook".into())
     );
-    let large = json!({ "workbookId": "w1", "command": "edit", "input": "x".repeat(MAX_CALL_BYTES + 1) }).to_string();
+    let large =
+        json!({ "workbookId": "w1", "command": "script edit", "input": "x".repeat(MAX_CALL_BYTES + 1) }).to_string();
     assert_eq!(post(&server.url, &server.token, "/v1/call", &large).await.0, 413);
     // A refused call gets its answer once its body was read, not a reset
     assert_eq!(post(&server.url, "wrong", "/v1/call", &large).await.0, 401);

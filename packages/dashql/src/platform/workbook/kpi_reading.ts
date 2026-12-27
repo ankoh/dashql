@@ -1,5 +1,5 @@
 // What a KPI card shows of a result (`@vis kpi`, see docs/design/vis_comments.md): the card of the app draws it,
-// dashql vis prints it and checks it. It reads every value of the result, so it is TypeScript, not the core.
+// dashql vis render prints it and checks it. It reads every value of the result, so it is TypeScript, not the core.
 import * as arrow from 'apache-arrow';
 import { format as d3Format, formatSpecifier } from 'd3-format';
 
@@ -14,7 +14,7 @@ const KpiChart = buffers.visualization.KpiChart;
 const KpiBetter = buffers.visualization.KpiBetter;
 
 /// The last rows of a result that a KPI card reads from the compute database: the value, its change and the chart.
-/// dashql vis checks a card with as many, a result with more is no KPI.
+/// dashql vis render checks a card with as many, a result with more is no KPI.
 export const KPI_CARD_ROWS = 1000;
 
 /// What a KPI card shows of a result
@@ -328,7 +328,7 @@ function normalize(points: [number, number][], [minY, maxY]: [number, number]): 
     ]);
 }
 
-/// What is wrong with a KPI card of a result, for dashql vis: the card shows anyway, but likely not what was meant
+/// What is wrong with a KPI card of a result, for dashql vis render: the card shows anyway, but likely not what was meant
 export function kpiProblems(reading: KpiReading, columns: readonly string[]): string[] {
     if (reading.missing != null) {
         if (reading.missingColumn == null) return ['the result has no columns, the card shows no value'];

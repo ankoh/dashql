@@ -387,7 +387,7 @@ The app calls the module only through the facade; `//packages/dashql-app:compone
 
 **Reported runs.** `runWorkbookReported` (`src/runtime/workbook_run_report.ts`) runs the scripts of a workbook and
 reports what happens as `RunEvent`s (`src/platform/workbook/run_events.ts`): the page prints them for the `dashql run`
-and `dashql vis` of an agent (`docs/design/agent_integration.md`).
+and `dashql vis render` of an agent (`docs/design/agent_integration.md`).
 The core decides the report (`workbook_run/report.rs` of the core runtime): which scripts a run that names them reports
 (`runScripts`), what a connection is called in the events (`runConnectionLabel`), and how the run ended for its scripts
 (`finishRunReport`); the facade keeps the events in order and the timings.

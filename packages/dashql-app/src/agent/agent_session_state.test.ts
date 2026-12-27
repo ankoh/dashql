@@ -9,11 +9,11 @@ describe('the conversation of the agent on a workbook', () => {
         expect(state.harness).toBe('claude');
         expect(state.turns).toHaveLength(1);
         expect(state.turns[0]).toMatchObject({ turnId: 1, question: 'how many orders', status: 'working', note: null, error: null, files: [] });
-        state = reduceAgentSessionEvent(state, { event: 'PreToolUse', status: 'dashql edit orders', toolUseId: 't1' });
+        state = reduceAgentSessionEvent(state, { event: 'PreToolUse', status: 'dashql script edit orders', toolUseId: 't1' });
         state = reduceAgentSessionEvent(state, { event: 'Edited', files: ['orders.sql'] });
         state = reduceAgentSessionEvent(state, { event: 'Edited', files: ['orders.sql'] });
-        state = reduceAgentSessionEvent(state, { event: 'PostToolUse', status: 'dashql edit orders', toolUseId: 't1' });
-        expect(state.turns[0]).toMatchObject({ status: 'dashql edit orders', files: ['orders.sql'] });
+        state = reduceAgentSessionEvent(state, { event: 'PostToolUse', status: 'dashql script edit orders', toolUseId: 't1' });
+        expect(state.turns[0]).toMatchObject({ status: 'dashql script edit orders', files: ['orders.sql'] });
         state = reduceAgentSessionEvent(state, { event: 'Stop', message: 'There are 42 orders' });
         expect(state.turns[0]).toMatchObject({ status: null, note: 'There are 42 orders', interrupted: false });
     });

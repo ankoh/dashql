@@ -4,7 +4,7 @@
 use crate::commands;
 use serde_json::{json, Map, Value};
 
-/// Where the text of `edit` comes from
+/// Where the text of `script edit` and `vis edit` comes from
 #[derive(Debug, PartialEq, Eq)]
 pub enum Input {
     File(String),
@@ -100,6 +100,14 @@ impl Parsed {
         }
     }
 
+    /// Where the text of the command comes from, `--file` or stdin
+    fn input(&self) -> Result<Input, String> {
+        Ok(match self.value("--file")? {
+            Some(file) => Input::File(file.to_string()),
+            None => Input::Stdin,
+        })
+    }
+
     /// No positional arguments
     fn none(&self) -> Result<(), String> {
         match self.positional.first() {
@@ -122,21 +130,31 @@ fn call(name: &'static str, args: &[String]) -> Result<Call, String> {
             split(args, &[], &[])?.none()?;
             Ok(call(json!({})))
         }
-        "read" | "lint" | "format" => Ok(call(json!({ "script": split(args, &[], &[])?.script()? }))),
-        "edit" => {
+        "script read" | "script lint" | "script format" | "vis read" => {
+            Ok(call(json!({ "script": split(args, &[], &[])?.script()? })))
+        }
+        "script edit" => {
             let parsed = split(args, &["--file", "--connection"], &[])?;
             let mut out = Map::new();
             out.insert("script".into(), parsed.script()?.into());
             if let Some(connection) = parsed.value("--connection")? {
                 out.insert("connection".into(), connection.into());
             }
-            let input = match parsed.value("--file")? {
-                Some(file) => Input::File(file.to_string()),
-                None => Input::Stdin,
-            };
-            Ok(Call { command: name, args: Value::Object(out), input: Some(input) })
+            Ok(Call { command: name, args: Value::Object(out), input: Some(parsed.input()?) })
         }
-        "move" => {
+        "vis edit" => {
+            let parsed = split(args, &["--file"], &[])?;
+            let (script, kind) = match parsed.positional.as_slice() {
+                [script, kind] => (script, kind),
+                [] => return Err("missing the script".into()),
+                [_] => return Err("missing the type: vegalite, kpi, markdown or table".into()),
+                [_, _, extra, ..] => return Err(format!("unexpected argument {extra}")),
+            };
+            // A table has no content, stdin is not read
+            let input = if kind == "table" { None } else { Some(parsed.input()?) };
+            Ok(Call { command: name, args: json!({ "script": script, "type": kind }), input })
+        }
+        "script move" => {
             let parsed = split(args, &["--before", "--after"], &["--first", "--last"])?;
             let mut out = Map::new();
             out.insert("script".into(), parsed.script()?.into());
@@ -170,7 +188,7 @@ fn call(name: &'static str, args: &[String]) -> Result<Call, String> {
             }
             Ok(call(Value::Object(out)))
         }
-        "vis" => {
+        "vis render" => {
             let parsed = split(args, &["--width", "--height"], &["--refresh"])?;
             let mut out = Map::new();
             out.insert("script".into(), parsed.script()?.into());
@@ -208,15 +226,10 @@ pub fn parse(args: &[String]) -> Result<Invocation, String> {
             _ => break,
         }
     }
-    let Some((name, args)) = rest.split_first() else {
-        return Err("missing the command".into());
-    };
-    if name.starts_with('-') {
-        return Err(format!("unknown option {name}"));
+    if let Some(option) = rest.first().filter(|name| name.starts_with('-')) {
+        return Err(format!("unknown option {option}"));
     }
-    let Some(command) = commands::command(name) else {
-        return Err(format!("unknown command {name}"));
-    };
+    let (command, args) = commands::find(rest)?;
     match command.name {
         "help" => Ok(Invocation::Help),
         "guide" => match args.first() {
@@ -283,35 +296,42 @@ mod tests {
     #[test]
     fn parses_the_arguments_of_every_command() {
         assert_eq!(args_of("scripts"), json!({}));
-        assert_eq!(args_of("read orders"), json!({"script": "orders"}));
-        assert_eq!(args_of("lint orders.sql"), json!({"script": "orders.sql"}));
-        assert_eq!(args_of("format orders"), json!({"script": "orders"}));
+        assert_eq!(args_of("script read orders"), json!({"script": "orders"}));
+        assert_eq!(args_of("script lint orders.sql"), json!({"script": "orders.sql"}));
+        assert_eq!(args_of("script format orders"), json!({"script": "orders"}));
         assert_eq!(args_of("catalog"), json!({}));
         assert_eq!(args_of("catalog trino"), json!({"connection": "trino"}));
-        assert_eq!(args_of("move a --after b"), json!({"script": "a", "after": "b"}));
-        assert_eq!(args_of("move a --before=b"), json!({"script": "a", "before": "b"}));
-        assert_eq!(args_of("move a --first"), json!({"script": "a", "first": true}));
-        assert_eq!(args_of("move a --last"), json!({"script": "a", "last": true}));
+        assert_eq!(args_of("script move a --after b"), json!({"script": "a", "after": "b"}));
+        assert_eq!(args_of("script move a --before=b"), json!({"script": "a", "before": "b"}));
+        assert_eq!(args_of("script move a --first"), json!({"script": "a", "first": true}));
+        assert_eq!(args_of("script move a --last"), json!({"script": "a", "last": true}));
         assert_eq!(args_of("run"), json!({"scripts": [], "refresh": false}));
         assert_eq!(args_of("run a b --refresh --rows 0"), json!({"scripts": ["a", "b"], "refresh": true, "rows": 0}));
         assert_eq!(args_of("run --rows=10000 a"), json!({"scripts": ["a"], "refresh": false, "rows": 10000}));
-        assert_eq!(args_of("vis a"), json!({"script": "a", "refresh": false}));
+        assert_eq!(args_of("vis render a"), json!({"script": "a", "refresh": false}));
         assert_eq!(
-            args_of("vis a --width 400 --height=300 --refresh"),
+            args_of("vis render a --width 400 --height=300 --refresh"),
             json!({"script": "a", "width": 400, "height": 300, "refresh": true})
         );
     }
 
     #[test]
     fn takes_the_text_of_edit_from_a_file_or_stdin() {
-        let call = call_of("edit orders --file input/orders.sql --connection c1");
-        assert_eq!(call.command, "edit");
+        let call = call_of("script edit orders --file input/orders.sql --connection c1");
+        assert_eq!(call.command, "script edit");
         assert_eq!(call.args, json!({"script": "orders", "connection": "c1"}));
         assert_eq!(call.input, Some(Input::File("input/orders.sql".into())));
-        let call = call_of("edit orders");
+        let call = call_of("script edit orders");
         assert_eq!(call.args, json!({"script": "orders"}));
         assert_eq!(call.input, Some(Input::Stdin));
-        assert_eq!(call_of("read orders").input, None);
+        assert_eq!(call_of("script read orders").input, None);
+        let call = call_of("vis edit orders vegalite --file input/orders.json");
+        assert_eq!((call.command, call.args), ("vis edit", json!({"script": "orders", "type": "vegalite"})));
+        assert_eq!(call.input, Some(Input::File("input/orders.json".into())));
+        assert_eq!(call_of("vis edit orders kpi").input, Some(Input::Stdin));
+        assert_eq!(call_of("vis edit orders table").input, None);
+        assert_eq!(error_of("vis edit orders"), "missing the type: vegalite, kpi, markdown or table");
+        assert_eq!(call_of("vis read orders").args, json!({"script": "orders"}));
     }
 
     #[test]
@@ -322,20 +342,20 @@ mod tests {
         assert_eq!(error_of("result orders"), "unknown command result");
         assert_eq!(error_of("--verbose scripts"), "unknown option --verbose");
         assert_eq!(error_of("scripts extra"), "unexpected argument extra");
-        assert_eq!(error_of("read"), "missing the script");
-        assert_eq!(error_of("read a b"), "unexpected argument b");
-        assert_eq!(error_of("read a -x"), "unknown option -x");
-        assert_eq!(error_of("edit a --file"), "option --file needs a value");
-        assert_eq!(error_of("edit a --file x --file y"), "option --file is given twice");
-        assert_eq!(error_of("edit a --bogus"), "unknown option --bogus");
+        assert_eq!(error_of("script read"), "missing the script");
+        assert_eq!(error_of("script read a b"), "unexpected argument b");
+        assert_eq!(error_of("script read a -x"), "unknown option -x");
+        assert_eq!(error_of("script edit a --file"), "option --file needs a value");
+        assert_eq!(error_of("script edit a --file x --file y"), "option --file is given twice");
+        assert_eq!(error_of("script edit a --bogus"), "unknown option --bogus");
         // The page checks the values, e.g. that move names one place
-        assert_eq!(args_of("move a --first --last"), json!({"script": "a", "first": true, "last": true}));
+        assert_eq!(args_of("script move a --first --last"), json!({"script": "a", "first": true, "last": true}));
         assert_eq!(error_of("catalog a b"), "unexpected argument b");
         assert_eq!(args_of("run --rows 10001"), json!({"scripts": [], "refresh": false, "rows": 10001}));
         assert_eq!(error_of("run --rows x"), "option --rows takes a number");
         assert_eq!(error_of("run --refresh=1"), "option --refresh takes no value");
-        assert_eq!(error_of("vis a --width x"), "option --width takes a number");
-        assert_eq!(error_of("vis"), "missing the script");
+        assert_eq!(error_of("vis render a --width x"), "option --width takes a number");
+        assert_eq!(error_of("vis render"), "missing the script");
     }
 
     #[test]

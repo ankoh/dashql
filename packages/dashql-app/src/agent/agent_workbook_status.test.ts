@@ -21,10 +21,10 @@ describe('the statuses of the agent in the bar of a workbook', () => {
         const harness = harnessLabel('claude');
         const live = (turn: Partial<AgentTurn>) => agentLiveStatuses(sessionWith(turn), 0).map(({ tone, text, detail }) => ({ tone, text, detail }));
         expect(live({})).toEqual([{ tone: WorkbookStatusTone.Progress, text: expect.stringContaining(harness), detail: 'thinking' }]);
-        const running = { kind: 'tool' as const, label: 'dashql edit orders', toolUseId: null, startedAt: 1, endedAt: null, failed: false };
-        expect(live({ steps: [running] })).toEqual([{ tone: WorkbookStatusTone.Progress, text: expect.stringContaining(harness), detail: 'dashql edit orders' }]);
+        const running = { kind: 'tool' as const, label: 'dashql script edit orders', toolUseId: null, startedAt: 1, endedAt: null, failed: false };
+        expect(live({ steps: [running] })).toEqual([{ tone: WorkbookStatusTone.Progress, text: expect.stringContaining(harness), detail: 'dashql script edit orders' }]);
         // A tool that ended leaves the agent thinking, the last tool is no longer what it does
-        expect(live({ status: 'dashql edit orders', steps: [{ ...running, endedAt: 2 }] })[0].detail).toBe('thinking');
+        expect(live({ status: 'dashql script edit orders', steps: [{ ...running, endedAt: 2 }] })[0].detail).toBe('thinking');
         expect(live({ status: null })).toEqual([]);
     });
 

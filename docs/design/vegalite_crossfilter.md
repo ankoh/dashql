@@ -168,7 +168,7 @@ JavaScript row objects once per read (`arrowTableToRows`). BigInts are converted
 and Dates to ISO strings. A result with more rows is capped: the chart draws the first
 10 000 and shows a warning triangle in its corner ("Showing the first 10,000 of N rows",
 `CappedRows` of `components/visualization/capped_rows.tsx`), the PNG download draws the
-same rows, and `dashql vis` reports it as a problem marked with ⚠ that asks to aggregate
+same rows, and `dashql vis render` reports it as a problem marked with ⚠ that asks to aggregate
 the query. The chart waits for the analysis of its result and shows the faint logo meanwhile.
 
 The rows are not embedded in `data.values`. After `vegaEmbed` creates the View, the
