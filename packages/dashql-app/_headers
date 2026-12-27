@@ -7,6 +7,11 @@
   Document-Isolation-Policy: isolate-and-require-corp
   Access-Control-Allow-Origin: *
 
+# A page without COOP between two loads of the app, WebKit moves to a new web process for it (src/host/new_process.ts).
+# Pages serves new_process.html as /static/new_process. The `!` takes the header of the rule above away.
+/static/new_process*
+  ! Cross-Origin-Opener-Policy
+
 # The login and the picker of Google Drive (src/drive/google/google_drive_page.ts). The picker is an iframe of Google,
 # which an isolated page can't load. Pages serves gdrive.html as /gdrive.
 /gdrive*

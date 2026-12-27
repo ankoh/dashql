@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Loading</title>
+        <!-- Goes back to the path in the hash, in a new web process, see src/host/new_process.ts -->
+        <script>
+            const target = new URL(decodeURIComponent(location.hash.slice(1)), location.origin);
+            // Only to pages of this origin
+            location.replace(target.origin === location.origin ? target.href : '/');
+        </script>
+    </head>
+    <body></body>
+</html>

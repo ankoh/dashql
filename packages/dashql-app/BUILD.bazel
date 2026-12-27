@@ -265,6 +265,7 @@ copy_to_directory(
         "_redirects",
         "static/404.html",
         "static/config.json",
+        "static/new_process.html",
     ],
     out = "pages_deploy",
     replace_prefixes = {
@@ -294,6 +295,7 @@ copy_to_directory(
         ":coverage_pages_vite",
         "_headers",
         "static/config.json",
+        "static/new_process.html",
     ],
     out = "coverage_pages_deploy",
     replace_prefixes = {

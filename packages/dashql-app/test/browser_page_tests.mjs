@@ -622,6 +622,31 @@ async function testShell(page, navigate) {
     await input.waitFor({ state: 'attached' });
 }
 
+/// A reloaded shell whose engine gets no memory, as in Safari of iOS, loads again through new_process.html
+async function testShellNewProcess(page, navigate) {
+    await page.addInitScript(() => {
+        const { Worker } = globalThis;
+        globalThis.Worker = class extends Worker {
+            constructor(url, options) {
+                const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+                if (reloaded && new URL(url, location.href).searchParams.has('workerUrl')) throw new RangeError('Out of memory');
+                super(url, options);
+            }
+        };
+    });
+    const input = page.getByRole('textbox', { name: 'HyperDB shell input' });
+    await navigate('/shell.html?reloaded=1');
+    await input.waitFor({ state: 'attached' });
+    const detour = page.waitForRequest(request => request.url().includes('/static/new_process.html'));
+    await navigate();
+    // A request of its own, WebKit reports no response for a navigation that moves to a new process
+    const response = await page.request.get((await detour).url());
+    if ('cross-origin-opener-policy' in response.headers()) throw new Error('The page between two loads has a COOP');
+    await page.waitForURL('**/shell.html?reloaded=1');
+    await input.waitFor({ state: 'attached' });
+    if (!await page.evaluate(() => crossOriginIsolated)) throw new Error('The page came back without isolation');
+}
+
 /// The index of the demos and their pages. The routes are hashes, going back keeps the document.
 async function testDemos(page, navigate) {
     await navigate('/demos.html');
@@ -794,6 +819,7 @@ const PAGE_TESTS = [
     { name: 'app_drag_regions', options: DESKTOP, test: testAppDragRegions },
     { name: 'app_narrow', options: NARROW, test: testAppNarrow },
     { name: 'shell', options: DESKTOP, test: testShell },
+    { name: 'shell_new_process', options: DESKTOP, test: testShellNewProcess },
     { name: 'demos', options: DESKTOP, test: testDemos },
     { name: 'embed', options: NARROW, test: testEmbed },
     { name: 'tools_unpacker', options: DESKTOP, test: testUnpackerTool },

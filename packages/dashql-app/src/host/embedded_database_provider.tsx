@@ -7,6 +7,7 @@ import {
     type EmbeddedDatabaseOptions,
 } from '@akohn/dashql-react/platform/embedded_database_provider';
 import { useAppHandOver } from './app_hand_over.js';
+import { loadInNewProcess } from './new_process.js';
 
 export {
     useEmbeddedDatabaseSetup,
@@ -18,7 +19,13 @@ export {
 /// The embedded Hyper of the app, loaded with its setup when it is first needed
 const setupAppDatabase: EmbeddedDatabaseFactory = async (context, logger, onSetupProgress, options) => {
     const { setupWebHyperDB } = await import('./hyperdb/hyperdb_provider_web.js');
-    return await setupWebHyperDB(context, logger, onSetupProgress, options);
+    try {
+        return await setupWebHyperDB(context, logger, onSetupProgress, options);
+    } catch (error) {
+        // The page goes away, it shows no error until then
+        if (loadInNewProcess(error)) return await new Promise<never>(() => {});
+        throw error;
+    }
 };
 
 interface Props {

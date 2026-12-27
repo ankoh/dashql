@@ -179,6 +179,12 @@ its shared WebAssembly.Memory into the reload: WebKit charges the 4 GiB maximum 
 space of its process, and Safari of iOS fails the memory of the reloaded page with "Out of memory" while the last one
 is held. The folder of the unloaded instance goes with the startup of the next one.
 
+Stopping the worker is not enough on iOS: the web process keeps the memory of stopped engines, and after a few reloads
+no engine starts (E6 of `docs/reports/tauri_results.md`). A reloaded page of the web app whose engine fails with "Out
+of memory" loads once more in a new web process (`packages/dashql-app/src/host/new_process.ts`): it goes through
+`/static/new_process.html`, whose missing `Cross-Origin-Opener-Policy` makes WebKit change the process, and back to its
+URL. The memory maximum stays 4 GiB. The iOS app loads the page in a new web view instead (`reloadPage`).
+
 Some failures never answer, e.g. a worker of the engine's threads that Safari of iOS doesn't start, the engine waits
 for all of them before it is ready. Every step of the setup fails once it shows no progress for 30 s (`failOnStall`):
 the loaded chunks of the WebAssembly and the output of the engine count as progress. The error names the step and the
