@@ -706,11 +706,19 @@ async function testAppGoogleDrive(page, navigate) {
     let uploads = 0;
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*, Authorization', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': '*' };
     const resource = id => ({ id, name: files.get(id).name, md5Checksum: files.get(id).revision, webViewLink: `https://drive.google.com/file/d/${id}`, capabilities: { canEdit: true } });
+    // Playwright's WebKit reports no body of a request that sends a Blob, the fake needs the bytes
+    await context.addInitScript(() => {
+        const { fetch } = globalThis;
+        globalThis.fetch = async (input, init) =>
+            await fetch(input, init?.body instanceof Blob ? { ...init, body: await init.body.arrayBuffer() } : init);
+    });
     await context.route('**/static/config.json', route => route.fulfill({ json: { drives: { google: { clientId: '123-test.apps.googleusercontent.com' } } } }));
     await context.route('https://accounts.google.com/**', route => {
         const params = new URL(route.request().url()).searchParams;
         if (params.get('scope') !== 'https://www.googleapis.com/auth/drive.file') throw new Error(`The login asks for ${params.get('scope')}`);
-        return route.fulfill({ status: 302, headers: { Location: `${params.get('redirect_uri')}#access_token=token&expires_in=3599&state=${params.get('state')}` } });
+        const target = `${params.get('redirect_uri')}#access_token=token&expires_in=3599&state=${params.get('state')}`;
+        // A script goes back, Playwright's WebKit can't fulfill a request with a redirect status
+        return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(target)})</script>` });
     });
     await context.route('https://www.googleapis.com/**', route => {
         const request = route.request();
