@@ -1199,7 +1199,8 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
 pub(crate) fn script_label(request: &SessionPlanRequest, script: u32) -> String {
     match request.scripts.get(script as usize).map(|s| s.name).filter(|n| !n.is_empty()) {
         Some(name) => format!("{name}.sql"),
-        None => format!("script {script}"),
+        // Only a statement that is no script of the workbook has no name, `Workbook::plan_statement`
+        None => "the statement".to_string(),
     }
 }
 

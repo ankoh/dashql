@@ -874,6 +874,37 @@ describe('the runs of scripts of the runtime', () => {
         expect(events).toEqual([`pin ${name}`, `release ${name}`]);
     });
 
+    it('runs a statement that reads the scripts of a workbook without a trace in it', async () => {
+        const f = await scripts([['foo.sql', 'select 1 as a;']], { cache: true });
+        const plan = (connectionId: string, text: string, use = async (planned: string) => planned) =>
+            f.core.withPlannedStatement(f.workbookId, connectionId, text, use);
+        expect(await plan(f.connectionId, 'select  2')).toBe('select  2');
+        expect(await plan(f.connectionId, 'select a from :foo')).toContain('select 1 as a');
+        await expect(plan(f.connectionId, 'select a from :bar')).rejects.toThrow('unknown script or attachment :bar');
+
+        // The embedded Hyper scans the stored result of a script of another connection
+        const embedded = crypto.randomUUID();
+        await f.rt.addConnection({ connectionId: embedded, params: { hyper: { protocol: 'WASM' } } as ConnectionParams });
+        await expect(plan(embedded, 'select a from :foo')).rejects.toThrow('foo.sql runs on another connection and has no stored result yet');
+        expect(f.executeQuery).not.toHaveBeenCalled();
+        await f.run('foo.sql');
+        await f.core.module.flushResultWrites();
+        const [name] = f.cache!.names(f.workbookId);
+        const events: string[] = [];
+        f.cache!.pin.mockImplementation(async (_workbookId, pinned) => {
+            events.push(`pin ${pinned}`);
+            return async () => { events.push(`release ${pinned}`); };
+        });
+        expect(await plan(embedded, 'select a from :foo', async text => { events.push('run'); return text; })).toContain(name);
+        expect(events).toEqual([`pin ${name}`, 'run', `release ${name}`]);
+        // A statement that fails releases the result as well
+        events.length = 0;
+        await expect(plan(embedded, 'select a from :foo', async () => { throw new Error('gone'); })).rejects.toThrow('gone');
+        expect(events).toEqual([`pin ${name}`, `release ${name}`]);
+        f.core.flush();
+        expect(f.core.store.get('workbook', f.workbookId)!.scriptOrder).toEqual(['foo.sql']);
+    });
+
     it('exports the stored results of the scripts and leaves out one that can not be read', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']], { cache: true, archives: true });
         await f.run('foo.sql');

@@ -102,6 +102,20 @@ describe('shell environment', () => {
         expect(environment.releaseResult).toBe(releaseResult);
     });
 
+    it('runs the planned text of a statement, a statement that fails to plan runs nothing', async () => {
+        const { execute, calls } = executor(async () => tableFromArrays({ value: [42] }));
+        const environment = createShellEnvironment(execute, 'shell', {
+            planStatement: async (query, run) => {
+                if (query.includes(':bar')) throw new Error('unknown script :bar');
+                return await run(`with foo as (select 1) ${query.replace(':foo', 'foo')}`);
+            },
+        });
+        await environment.executeQuery('select * from :foo');
+        expect(calls.map(([, args]) => args.query)).toEqual(['with foo as (select 1) select * from foo']);
+        await expect(environment.executeQuery('select * from :bar')).rejects.toThrow('unknown script :bar');
+        expect(calls).toHaveLength(1);
+    });
+
     it('rejects an already cancelled query before it reaches the executor', async () => {
         const { execute, calls } = executor(async () => null);
         const environment = createShellEnvironment(execute, 'shell');

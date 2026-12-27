@@ -1138,6 +1138,34 @@ impl Runtime {
         })
     }
 
+    /// Run a statement that is no script of a workbook but may read its scripts and attachments with table parameters,
+    /// e.g. of the shell of the workbook: `callback` gets the text to run on the connection, the stored results that it
+    /// scans stay until the promise of `callback` settled. Resolves with what `callback` resolves with, rejects if the
+    /// statement can't be planned (docs/design/script_references.md).
+    #[wasm_bindgen(js_name = withPlannedStatement, unchecked_return_type = "Promise<unknown>")]
+    pub fn with_planned_statement(
+        &self,
+        workbook_id: String,
+        connection_id: String,
+        text: String,
+        #[wasm_bindgen(unchecked_param_type = "(text: string) => Promise<unknown>")] callback: Function,
+    ) -> Promise {
+        let (runs, platform) = (self.runs.clone(), self.platform.clone());
+        future_to_promise(async move {
+            let planned = runs.plan_statement(workbook_id, connection_id, text.clone()).await;
+            let planned = planned.map_err(|error| error_value(&error))?;
+            let text = planned.text.unwrap_or(text);
+            let ran = match callback.call1(&JsValue::NULL, &JsValue::from_str(&text)) {
+                Ok(value) => JsFuture::from(Promise::resolve(&value)).await,
+                Err(error) => Err(error),
+            };
+            for pin in planned.pins {
+                platform.results_release(pin).await;
+            }
+            ran
+        })
+    }
+
     /// The layout of the plans of the progress of the queries that start later, null for the default one
     #[wasm_bindgen(js_name = setProgressLayout)]
     pub fn set_progress_layout(&self, layout: Option<Ts<ProfileLayoutView>>) -> Result<(), JsError> {

@@ -5,6 +5,8 @@ import { SHELL_QUERY_METADATA } from './shell_result.js';
 interface ShellEnvironmentOptions {
     /// The workbook of the shell, its queries name it in their metadata
     workbookId?: string;
+    /// Run a statement with the text that the connection gets, e.g. with the scripts of the workbook that it reads
+    planStatement?: <T>(query: string, run: (text: string) => Promise<T>) => Promise<T>;
     /// Called after a statement ran or failed, before its result shows and the prompt returns, e.g. to wait for the
     /// catalog of the connection
     afterStatement?: (query: string) => Promise<void>;
@@ -23,10 +25,11 @@ export function createShellEnvironment(
     connectionId: string,
     options: ShellEnvironmentOptions = {},
 ): DashQLShellEnvironment {
+    const plan = options.planStatement ?? ((query, run) => run(query));
     return {
         previewResult: options.previewResult,
         releaseResult: options.releaseResult,
-        executeQuery: async (query, signal, onProgress, onResult, onTiming) => {
+        executeQuery: (statement, signal, onProgress, onResult, onTiming) => plan(statement, async query => {
             signal?.throwIfAborted();
             const [queryId, execution] = execute(connectionId, {
                 query,
@@ -52,6 +55,6 @@ export function createShellEnvironment(
                 options.releaseResult?.(queryId);
             }
             signal?.throwIfAborted();
-        },
+        }),
     };
 }

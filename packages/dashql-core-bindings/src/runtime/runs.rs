@@ -16,6 +16,7 @@
 //! the attachments, are files of the platform (`results`, `mounts`). The runtime reads the columns of the Parquet
 //! attachments of the workbooks once per file with the compute database.
 
+mod planned_statement;
 mod stored_results;
 pub(crate) mod view;
 

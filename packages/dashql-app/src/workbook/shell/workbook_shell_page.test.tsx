@@ -377,6 +377,24 @@ describe('WorkbookShellPage', () => {
             expect(args.metadata.workbookId).toBe(WORKBOOK_ID);
         });
 
+        it('reads the scripts of the workbook and completes their names', async () => {
+            await open();
+            act(() => {
+                api.runtime.createWorkbook(MAIN, 'Workbook', false, undefined, WORKBOOK_ID);
+                api.runtime.dispatch({ workbook: WORKBOOK_ID }, { kind: 'createScript', value: { text: 'select 42 as answer', base: 'foo' } });
+                api.runtime.flush();
+            });
+            type('select answer from :f');
+            await vi.waitFor(() => expect(completionNames()).toContain('foo'));
+            press('Escape');
+            type('oo;');
+            press('Enter');
+            await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+            expect((execute.mock.calls[0] as [string, { query: string }])[1].query).toContain('select 42 as answer');
+            // The feed keeps the statement as typed
+            await vi.waitFor(() => expect(screen()).toContain('select answer from :foo'));
+        });
+
         it('prints a failed query and stays usable', async () => {
             execute.mockImplementationOnce(() => [nextQueryId++, Promise.reject(new Error('table is gone'))]);
             await open();

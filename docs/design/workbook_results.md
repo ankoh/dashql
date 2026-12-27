@@ -163,9 +163,10 @@ key is reusable and stored and that follows no script that runs, runs only the t
 result option `only`: the executor reads the file and never runs the query on the backend, since the query holds only
 after the statements before it. If the file is gone meanwhile, the executor fails with a miss and the script runs.
 A refresh (`refresh` of `runScript`) reuses no result, and a script whose connection runs reuses no imported result
-(`origin` of `StoredFile`, Exported and Published Results). Shell queries never reuse or store results: the workbook shell
-and the standalone shell run their statements with `execute` of the runtime, so do internal catalog, setup and
-health-check queries.
+(`origin` of `StoredFile`, Exported and Published Results). Shell queries store no results and never reuse one instead of
+running: the workbook shell and the standalone shell run their statements with `execute` of the runtime, so do internal
+catalog, setup and health-check queries. A statement of the workbook shell can scan the stored result of a script of
+another connection (`script_references.md`, The Shell).
 
 **Execute All** also runs while connections of the workbook aren't connected (`can_run` of the host of the run, the
 connections that are online when the run starts). A script whose connection can't run doesn't run, so it doesn't keep

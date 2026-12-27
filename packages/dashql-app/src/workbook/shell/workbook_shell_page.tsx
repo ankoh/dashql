@@ -21,7 +21,7 @@ import { splitShellScript } from '../../shell/terminal/shell_script.js';
 import { useSnippetsDialog } from '../snippets/snippets_dialog.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 import type * as core from '@akohn/dashql';
-import { useCatalog, useComputeDatabase, useConnection, useRuntime } from '@akohn/dashql-react/hooks';
+import { useCatalog, useComputeDatabase, useConnection, useRuntime, useWorkbookDerived } from '@akohn/dashql-react/hooks';
 import { useShellQueryResult } from '../../shell/page/use_shell_query_result.js';
 import { useOwnedValue } from '@akohn/dashql-react/utils/owned';
 
@@ -114,6 +114,12 @@ export const WorkbookShellPage: React.FC<Props> = ({ workbookId, connectionId, o
             shellConnectionId,
             {
                 workbookId,
+                // A statement reads the scripts of the workbook like a script does, `select * from :foo`
+                planStatement: async (query, run) => {
+                    const current = runtimeRef.current;
+                    if (current == null) throw new Error('the shell needs a RuntimeProvider');
+                    return await current.withPlannedStatement(workbookId, shellConnectionId, query, run);
+                },
                 previewResult: async (queryId, limit) => {
                     const current = runtimeRef.current;
                     if (current == null) throw new Error('the preview of a result needs a RuntimeProvider');
@@ -162,6 +168,12 @@ export const WorkbookShellPage: React.FC<Props> = ({ workbookId, connectionId, o
             cancelled = true;
         };
     }, [shellConnectionId, workbookId, catalog, snippetsDialog, mountsFiles, filesCommand, releaseResult, reopenResultQuery, logger]);
+
+    // The prompt completes the names of the scripts after `:` and their columns, they change with the scripts
+    const derived = useWorkbookDerived(workbookId);
+    React.useEffect(() => {
+        if (shell != null) runtime.attachTableParameters(workbookId, shell.promptSession);
+    }, [runtime, workbookId, shell, derived]);
 
     React.useEffect(() => {
         if (active) controllerRef.current?.focus();

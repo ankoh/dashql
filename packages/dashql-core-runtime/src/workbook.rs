@@ -17,7 +17,7 @@ use dashql_buffers::editor::{
 use dashql_buffers::execution::{CompiledVisualizationT, ExecutionGraphT, ScriptCompilationStatementKind};
 use dashql_buffers::formatting::{FormattingConfigT, FormattingDialect, FormattingMode};
 use dashql_buffers::status::StatusCode;
-use dashql_core::analyzer::AnalyzedScript;
+use dashql_core::analyzer::{AnalyzedScript, ParameterKind};
 use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer, CatalogVersion, EntryIdSource};
 use dashql_core::error::{Error, Result};
 use dashql_core::script::Script;
@@ -36,6 +36,7 @@ use crate::planner::script_references::check_script_references;
 use crate::planner::{
     plan_session, ConnectionKind, PlanScope, PlannerAttachment, PlannerConnection, PlannerScript, SessionPlanRequest,
 };
+use crate::workbook_run::plan::describe_plan_errors;
 
 /// The key of a script, its entry in the catalog of its connection. A script keeps its key when it moves to another
 /// connection. Keys are unique across the catalogs of the runtime because all of them take their entry ids from one
@@ -691,6 +692,17 @@ pub struct RunPlanRequest<'a> {
     pub tolerant: bool,
 }
 
+/// A statement that is no script of the workbook, planned to run on its connection (`Workbook::plan_statement`)
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlannedText {
+    /// The text with the script references and the inputs of the workbook spliced in
+    pub text: String,
+    /// The scripts of other connections whose stored results the text scans, by their indexes in feed order
+    pub scans: Vec<u32>,
+    /// Does the text read attachments of the workbook?
+    pub reads_attachments: bool,
+}
+
 /// The scripts of a workbook
 pub struct Workbook {
     /// The id of the workbook
@@ -987,6 +999,81 @@ impl Workbook {
     /// Plan the scripts of the workbook for a run, with their analyses as they are
     pub fn plan_run(&self, run: &RunPlanRequest) -> ExecutionGraphT {
         self.with_planner(run, |request, _| plan_session(request))
+    }
+
+    /// Plan a text that is no script of the workbook, e.g. a statement of the shell, on a connection: its table
+    /// parameters read the scripts and the attachments like the ones of a script. The text joins the plan as a script
+    /// without a name after the scripts of the workbook, which stay as they are. `files` are the stored results that
+    /// the text can scan below the mount prefix. None for a text without table parameters, it runs as written. Fails
+    /// with the errors of the plan.
+    pub fn plan_statement(
+        &self,
+        connection: &ScriptConnection,
+        text: &str,
+        mount_prefix: &str,
+        files: &[(u32, String)],
+    ) -> std::result::Result<Option<PlannedText>, String> {
+        let catalog = connection.catalog.borrow();
+        let mut session = ScriptSession::new(&catalog, self.offset_unit).map_err(|error| error.message)?;
+        let version = session.text_version();
+        if session.replace_text(&catalog, version, text).status != EditorUpdateStatus::OK {
+            return Err("cannot read the statement".to_string());
+        }
+        self.attach_table_parameters(&mut session);
+        session.analyze(&catalog);
+        let reads_parameters = session.script().current_analysis().is_some_and(|(_, _, analyzed)| {
+            analyzed.parameters.iter().any(|parameter| parameter.kind == ParameterKind::Table)
+        });
+        if !reads_parameters {
+            return Ok(None);
+        }
+        let materialized: Vec<u32> = files.iter().map(|(script, _)| *script).collect();
+        let run = RunPlanRequest {
+            materialized: &materialized,
+            mount_prefix,
+            materialization_files: files,
+            ..RunPlanRequest::default()
+        };
+        let index = self.scripts.len() as u32;
+        let profile = connection.profile();
+        let graph = self.with_planner(&run, |request, _| {
+            let mut connections = request.connections.to_vec();
+            let position = connections.iter().position(|c| c.id == connection.connection_id).unwrap_or_else(|| {
+                connections.push(PlannerConnection {
+                    id: &connection.connection_id,
+                    kind: if profile.local { ConnectionKind::Local } else { ConnectionKind::Remote },
+                    catalog: &catalog,
+                    dialect: profile.dialect,
+                    default_database: &profile.default_database,
+                    default_schema: &profile.default_schema,
+                });
+                connections.len() - 1
+            });
+            let mut scripts = request.scripts.to_vec();
+            scripts.push(PlannerScript {
+                script: session.script(),
+                name: "",
+                connection: position as u32,
+                materialization_file: None,
+                current_by_own_publish: false,
+            });
+            plan_session(&SessionPlanRequest {
+                connections: &connections,
+                scripts: &scripts,
+                scope: PlanScope::Targets(&[index]),
+                ..*request
+            })
+        });
+        if !graph.valid {
+            let files: Vec<String> = self.scripts.iter().map(|script| script.file_name.clone()).collect();
+            return Err(describe_plan_errors(&graph, &files));
+        }
+        let nodes: Vec<_> = graph.nodes.iter().flatten().filter(|node| node.script == index).collect();
+        Ok(Some(PlannedText {
+            text: nodes.iter().filter_map(|node| node.sql.as_deref()).collect::<Vec<_>>().join(";\n"),
+            scans: graph.materializations.iter().flatten().map(|materialization| materialization.script).collect(),
+            reads_attachments: nodes.iter().any(|node| node.attachments.as_ref().is_some_and(|a| !a.is_empty())),
+        }))
     }
 
     /// The dataflow of the scripts of the workbook, with their analyses as they are

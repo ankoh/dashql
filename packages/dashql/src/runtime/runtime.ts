@@ -740,6 +740,13 @@ export class Runtime {
         return await this.live().withStoredResult(workbookId, script, callback) as T | null;
     }
 
+    /// Run a statement that is no script of a workbook but may read its scripts and attachments with table parameters,
+    /// e.g. of the shell: `callback` gets the text to run on the connection, the stored results that it scans stay until
+    /// `callback` settled. Rejects if the statement can't be planned, e.g. with an unknown script.
+    async withPlannedStatement<T>(workbookId: string, connectionId: string, text: string, callback: (text: string) => Promise<T>): Promise<T> {
+        return await this.live().withPlannedStatement(workbookId, connectionId, text, callback) as T;
+    }
+
     // The imports and exports of workbooks
 
     /// The cached results that an export of a workbook would carry, e.g. to show their size before a save

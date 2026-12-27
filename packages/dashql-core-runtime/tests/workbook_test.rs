@@ -9,7 +9,7 @@ use dashql_buffers::formatting::FormattingDialect;
 use dashql_core_runtime::attachments::{renamed_attachment_file_name, DataFile, WorkbookAttachment};
 use dashql_core_runtime::connections::ConnectionParams;
 use dashql_core_runtime::workbook::{
-    new_catalog, text_change, ConnectionCopy, EditorUpdateId, ExternalChanges, ScriptConnection,
+    new_catalog, text_change, ConnectionCopy, EditorUpdateId, ExternalChanges, PlannedText, ScriptConnection,
     ScriptConnectionProfile, ScriptKey, ScriptList, ScriptListEntry, ScriptStoredResult, StoredScript, TextChange,
     Workbook, WorkbookEffect,
 };
@@ -1329,4 +1329,68 @@ impl HeldUpdate for dashql_core_runtime::workbook::WorkbookOutcome {
     fn outcome_is_held(&self) -> bool {
         self.changed && self.editor_update.is_none()
     }
+}
+
+/// The planned text of a statement of the shell, with the files of stored results
+fn planned(workbook: &Workbook, connection: &ScriptConnection, text: &str) -> Result<Option<PlannedText>, String> {
+    workbook.plan_statement(connection, text, "/results", &[(0, "foo.stored.parquet".to_string())])
+}
+
+#[test]
+fn plans_a_statement_that_reads_the_scripts_of_its_connection() {
+    let (mut workbook, main) = workbook(&[
+        ("foo.sql", "select 1 as a"),
+        ("bar.sql", "select a + 1 as b from :foo"),
+        ("commands.sql", "create table t (x int)"),
+    ]);
+    workbook.analyze_for_run().unwrap();
+    let revision = workbook.revision();
+
+    let text = planned(&workbook, &main, "select b from :bar where b > 0;").unwrap().unwrap();
+    assert!(text.text.contains("select 1 as a") && text.text.contains("select a + 1 as b"), "{}", text.text);
+    assert!(!text.text.contains(':'), "{}", text.text);
+    assert_eq!((text.scans, text.reads_attachments), (vec![], false));
+    // Every statement of the text runs, in its order
+    let both =
+        planned(&workbook, &main, "create table u as select a from :foo; select * from u").unwrap().unwrap().text;
+    assert!(both.find("create table u").unwrap() < both.find(";\nselect * from u").unwrap(), "{both}");
+
+    // A text without table parameters runs as written, also one that doesn't parse
+    assert_eq!(planned(&workbook, &main, "select 1 where x = :y"), Ok(None));
+    assert_eq!(planned(&workbook, &main, "selec 1"), Ok(None));
+
+    assert_eq!(
+        planned(&workbook, &main, "select * from :other"),
+        Err("unknown script or attachment :other".to_string())
+    );
+    assert_eq!(
+        planned(&workbook, &main, "select * from :commands"),
+        Err("commands.sql is no single SELECT that the statement could read".to_string())
+    );
+    // The workbook has no trace of the statements
+    assert_eq!(files(&workbook), ["foo.sql", "bar.sql", "commands.sql"]);
+    assert_eq!(workbook.revision(), revision);
+}
+
+#[test]
+fn plans_a_statement_that_reads_a_script_of_another_connection() {
+    let (mut workbook, _) = workbook(&[("foo.sql", "select 1 as a")]);
+    workbook.analyze_for_run().unwrap();
+    // The connections of the statements have no script in the workbook
+    let local = ScriptConnection::new(
+        "local",
+        Rc::new(RefCell::new(new_catalog())),
+        ScriptConnectionProfile { local: true, ..profile(None) },
+    );
+    let text = planned(&workbook, &local, "select a from :foo").unwrap().unwrap();
+    assert_eq!(text.scans, [0]);
+    assert!(text.text.contains("/results/foo.stored.parquet"), "{}", text.text);
+    let without = workbook.plan_statement(&local, "select a from :foo", "/results", &[]).unwrap().unwrap();
+    assert_eq!(without.scans, [0]);
+
+    let remote = connection("remote", None);
+    assert_eq!(
+        planned(&workbook, &remote, "select a from :foo"),
+        Err("the statement runs on the connection remote and cannot read foo.sql of the connection main".to_string())
+    );
 }

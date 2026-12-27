@@ -176,6 +176,17 @@ runs. Every other materialized script runs and writes its result as the new file
 planned, as a transient file without a key (`mount_file_name` of the run host). A refresh of a script reuses no stored results: the script and
 every script of its plan run, their results replace the stored ones.
 
+## The Shell
+
+A statement of the shell of a workbook reads the scripts and the attachments of the workbook like a script does, e.g.
+`select * from :foo`. `Workbook::plan_statement` plans it on the connection of the shell as a script without a name after
+the scripts of the workbook, which stay as they are. The planner inlines the query of a script of the same connection and
+binds the inputs of the workbook. A statement runs no script: a script of another connection stands in with its stored
+result whatever its key, without one the statement fails and names the script to run first. `withPlannedStatement` of the
+runtime pins these results until the statement ended (`runs/planned_statement.rs` of the bindings). A statement without
+table parameters runs as written. The prompt completes the names of the scripts and their columns like the composer. The
+standalone shell has no workbook and no script references.
+
 ## Editing
 
 The editor checks, completes and renames script references while the scripts change, with the rules of the planner.
