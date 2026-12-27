@@ -23,18 +23,34 @@ export const OPEN_WORKBOOK = Symbol("OPEN_WORKBOOK");
 export const OPEN_EPHEMERAL_WORKBOOK = Symbol("OPEN_EPHEMERAL_WORKBOOK");
 export const PROMOTE_WORKBOOK = Symbol("PROMOTE_WORKBOOK");
 
-export function workbookPath(workbookId: string): string {
-    return `/workbooks/${encodeURIComponent(workbookId)}`;
+/// What shows in place of the views of a workbook, a part of its path: `/workbooks/<id>/shell`
+export type WorkbookArea = 'shell';
+export const WORKBOOK_AREAS: readonly WorkbookArea[] = ['shell'];
+
+const WORKBOOK_PATHNAME = new RegExp(`^/workbooks/([^/]+)(?:/(${WORKBOOK_AREAS.join('|')}))?/?$`);
+
+export function workbookPath(workbookId: string, area: WorkbookArea | null = null): string {
+    return `/workbooks/${encodeURIComponent(workbookId)}${area == null ? '' : `/${area}`}`;
 }
 
 export function workbookIdFromPathname(pathname: string): string | null {
-    const match = /^\/workbooks\/([^/]+)\/?$/.exec(pathname);
+    const match = WORKBOOK_PATHNAME.exec(pathname);
     if (match == null) return null;
     try {
         return decodeURIComponent(match[1]);
     } catch {
         return null;
     }
+}
+
+export function workbookAreaFromPathname(pathname: string): WorkbookArea | null {
+    return (WORKBOOK_PATHNAME.exec(pathname)?.[2] ?? null) as WorkbookArea | null;
+}
+
+/// The path that a navigation to a workbook goes to. An open shell stays open and shows the one of
+/// the workbook.
+function nextWorkbookPath(pathname: string, workbookId: string): string {
+    return workbookPath(workbookId, workbookAreaFromPathname(pathname));
 }
 
 export type RouteTarget =
@@ -83,7 +99,7 @@ export function useRouterNavigate() {
     return React.useCallback((route: RouteTarget) => {
         switch (route.type) {
             case WORKBOOK_PATH:
-                navigate(route.value == null ? "/" : workbookPath(route.value), {
+                navigate(route.value == null ? "/" : nextWorkbookPath(location.pathname, route.value), {
                     state: {
                         workbookId: route.value ?? null,
                         openingWorkbook: context.openingWorkbook,
@@ -92,7 +108,7 @@ export function useRouterNavigate() {
                 });
                 break;
             case SELECT_WORKBOOK:
-                navigate(workbookPath(route.value), {
+                navigate(nextWorkbookPath(location.pathname, route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: false,
@@ -101,7 +117,7 @@ export function useRouterNavigate() {
                 });
                 break;
             case OPEN_WORKBOOK:
-                navigate(workbookPath(route.value), {
+                navigate(nextWorkbookPath(location.pathname, route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: true,
@@ -113,7 +129,7 @@ export function useRouterNavigate() {
                 // A workbook arrived via a shared link and has been restored into the registries.
                 // Start the common opening flow atomically so embedded connections can initialize
                 // without briefly showing the connection setup screen.
-                navigate(workbookPath(route.value), {
+                navigate(nextWorkbookPath(location.pathname, route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: true,
@@ -124,7 +140,7 @@ export function useRouterNavigate() {
             case OPEN_IMPORTED_WORKBOOK:
                 // Like a link workbook, a dropped file or a shared link that the user just imported. The workbook
                 // remembers in the route where it came from, see `importedWorkbookId`.
-                navigate(workbookPath(route.value), {
+                navigate(nextWorkbookPath(location.pathname, route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: true,
@@ -161,7 +177,7 @@ export function useRouterNavigate() {
                 break;
             case PROMOTE_WORKBOOK:
                 // Replaces the root, going back would promote the workbook again
-                navigate(workbookPath(route.value), {
+                navigate(nextWorkbookPath(location.pathname, route.value), {
                     replace: true,
                     state: {
                         workbookId: route.value,

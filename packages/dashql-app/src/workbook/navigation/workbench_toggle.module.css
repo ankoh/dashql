@@ -1,0 +1,19 @@
+button.toggle {
+    flex-shrink: 0;
+    color: var(--color_fg_muted);
+}
+
+button.toggle:hover {
+    color: var(--color_fg);
+}
+
+/* The octicons show the sidebar on the right, flipped it sits on the left like the workbench */
+.toggle svg {
+    transform: scaleX(-1);
+}
+
+@media only screen and (max-width: 839px) {
+    button.toggle {
+        display: none;
+    }
+}

@@ -1,5 +1,4 @@
 import * as React from 'react';
-import * as styles from './workbook_page.module.css';
 
 import { useLocation } from 'react-router-dom';
 
@@ -10,7 +9,7 @@ import { useLogger } from '../host/logger_provider.js';
 import { PROMOTE_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/router.js';
 
 import { WorkbookViewsPage } from './views/workbook_views_page.js';
-import { WorkbookViewMode, searchNamesView, useWorkbookViewMode, viewModeOfDefaultView } from './workbook_view_mode.js';
+import { WorkbookViewMode, searchNamesView, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from './workbook_view_mode.js';
 
 const WorkbookShellsPage = React.lazy(() => import('./shell/workbook_shells_page.js'));
 
@@ -49,7 +48,7 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
     );
     const conn = useConnection(workbookScripts?.nextScriptConnectionId ?? null);
     const { mode: workbookMode, setMode: setWorkbookMode } = useWorkbookViewMode();
-    const workbookPageVisible = workbookMode !== WorkbookViewMode.Shell;
+    const workbookPageVisible = showsWorkbookView(workbookMode);
     // The connection of the visible shell, the connection of the next script until another one is picked.
     // Kept while the shell is closed, the shell reopens on the picked connection of the workbook.
     const [shellPick, setShellPick] = React.useState<{ workbookId: string; connectionId: string } | null>(null);
@@ -73,7 +72,7 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
     const defaultMode = viewModeOfDefaultView(workbookScripts?.defaultView);
     const openedWorkbookId = React.useRef<string | null>(null);
     const openDefaultView = React.useEffectEvent(() => {
-        if (searchNamesView(location.search) || workbookMode === WorkbookViewMode.Shell) return;
+        if (searchNamesView(location.search) || !workbookPageVisible) return;
         if (workbookMode !== defaultMode) setWorkbookMode(defaultMode);
     });
     React.useEffect(() => {
@@ -86,37 +85,33 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
         if (promotedWorkbookId != null) navigate({ type: PROMOTE_WORKBOOK, value: promotedWorkbookId });
     }, [navigate, promotedWorkbookId]);
 
+    // The shell in place of the views. The views page is memoized, the element changes with what it shows.
+    const workbookId = workbookScripts?.workbookId ?? null;
+    const shellConnectionShown = shellConnection?.connectionId ?? null;
+    const area = React.useMemo(() => {
+        if (workbookId == null) return null;
+        if (workbookMode !== WorkbookViewMode.Shell) return null;
+        return (
+            <React.Suspense fallback={<div role="status" style={{ padding: '12px', color: 'var(--shell_fg)' }}><strong>[ RUN ]</strong> Loading shell</div>}>
+                <React.Fragment key={workbookId}>
+                    {shells({
+                        workbookId,
+                        connectionId: shellConnectionShown,
+                        onPickConnection: connectionId => setShellPick({ workbookId, connectionId }),
+                    })}
+                </React.Fragment>
+            </React.Suspense>
+        );
+    }, [shells, shellConnectionShown, workbookId, workbookMode]);
+
     if (route.workbookId === null || workbookScripts == null) {
         return <div />;
     }
-    return (
-        <div className={styles.page} data-shell={workbookPageVisible ? undefined : ''}>
-            <div className={workbookPageVisible ? styles.view : styles.view_hidden}>
-                {views({
-                    workbookScripts,
-                    modifyWorkbookScripts,
-                    connection: conn ?? null,
-                    scriptConnections,
-                })}
-            </div>
-            {workbookMode === WorkbookViewMode.Shell && (
-                <div className={`${styles.view} ${styles.shell_view}`}>
-                    <React.Suspense fallback={(
-                        <div className={styles.shellLoading} role="status">
-                            <strong>[ RUN ]</strong> Loading shell
-                        </div>
-                    )}>
-                        <React.Fragment key={workbookScripts.workbookId}>
-                            {shells({
-                                workbookId: workbookScripts.workbookId,
-                                workbookName: workbookScripts.name,
-                                connectionId: shellConnection?.connectionId ?? null,
-                                onPickConnection: connectionId => setShellPick({ workbookId: workbookScripts.workbookId, connectionId }),
-                            })}
-                        </React.Fragment>
-                    </React.Suspense>
-                </div>
-            )}
-        </div>
-    );
+    return views({
+        workbookScripts,
+        modifyWorkbookScripts,
+        connection: conn ?? null,
+        scriptConnections,
+        area,
+    });
 };

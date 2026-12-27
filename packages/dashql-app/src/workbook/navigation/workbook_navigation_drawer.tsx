@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { XIcon } from '@akohn/dashql-react/components/symbol_icon';
 
+import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { Portal } from '@akohn/dashql-react/components/portal';
 import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { useOverlay } from '@akohn/dashql-react/components/overlay';
@@ -9,6 +10,8 @@ import * as styles from './workbook_navigation_drawer.module.css';
 import { FlavorLogo, useAppFlavor } from '../../config/flavor_provider.js';
 
 interface Props {
+    /// Dark in both schemes, like the shell below it
+    dark: boolean;
     onClose: () => void;
     returnFocusRef: React.RefObject<HTMLElement | null>;
     children: React.ReactNode;
@@ -32,7 +35,7 @@ export const WorkbookNavigationDrawer: React.FC<Props> = (props) => {
         <Portal>
             <div>
                 <div className={styles.backdrop} aria-hidden="true" />
-                <aside ref={overlayRef} className={styles.drawer} role="dialog" aria-modal="true" aria-label="Workbook workbench">
+                <aside ref={overlayRef} className={classNames(styles.drawer, props.dark && styles.drawer_dark)} role="dialog" aria-modal="true" aria-label="Workbook workbench">
                     <header className={styles.header}>
                         {/* The brand like in the stripe at the top, dark on the white header */}
                         <div className={styles.brand}>

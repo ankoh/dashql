@@ -96,7 +96,7 @@ describe('WorkbookPage view transitions', () => {
 
     const page = (
         <WorkbookPage
-            views={() => <Feed />}
+            views={props => <><Feed />{props.area}</>}
             shells={props => <Shells connectionId={props.connectionId} onPickConnection={props.onPickConnection} />}
         />
     );
@@ -180,16 +180,17 @@ describe('WorkbookPage view transitions', () => {
         expect(feedUnmounts).toBe(0);
     });
 
-    it('keeps the feed mounted through a shell round trip', async () => {
+    it('keeps the feed mounted while the shell shows', async () => {
         render(workbookPath(WORKBOOK));
         await seed([{ workbookId: WORKBOOK }]);
         expect(feedMounts).toBe(1);
 
         setMode(WorkbookViewMode.Shell);
+        await waitForRender(() => expect(shellConnection()).not.toBeUndefined());
         expect(feedUnmounts).toBe(0);
-        expect(shellConnection()).not.toBeUndefined();
 
         setMode(WorkbookViewMode.Feed);
+        await waitForRender(() => expect(shellConnection()).toBeUndefined());
         expect(feedMounts).toBe(1);
         expect(feedUnmounts).toBe(0);
     });
@@ -208,18 +209,18 @@ describe('WorkbookPage view transitions', () => {
         render(workbookPath(WORKBOOK));
         await seed([{ workbookId: WORKBOOK }, { workbookId: NEXT }]);
         setMode(WorkbookViewMode.Shell);
-        expect(shellConnection()).toBe('database');
+        await waitForRender(() => expect(shellConnection()).toBe('database'));
 
         act(() => (root.container.querySelector('[data-testid="pick-other"]') as HTMLButtonElement).click());
         expect(shellConnection()).toBe('other');
 
         setMode(WorkbookViewMode.Feed);
-        expect(shellConnection()).toBeUndefined();
+        await waitForRender(() => expect(shellConnection()).toBeUndefined());
         setMode(WorkbookViewMode.Shell);
-        expect(shellConnection()).toBe('other');
+        await waitForRender(() => expect(shellConnection()).toBe('other'));
 
         act(() => navigate({ type: SELECT_WORKBOOK, value: NEXT }));
-        await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT)));
+        await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT, 'shell')));
         expect(shellConnection()).toBe('database');
     });
 
@@ -272,8 +273,9 @@ describe('WorkbookPage view transitions', () => {
         await seed([{ workbookId: WORKBOOK, defaultView: 'dashboard' }, { workbookId: NEXT, defaultView: 'dashboard' }]);
         expect(viewMode.mode).toBe(WorkbookViewMode.Dataflow);
         setMode(WorkbookViewMode.Shell);
+        await waitForRender(() => expect(location.pathname).toBe(workbookPath(WORKBOOK, 'shell')));
         act(() => navigate({ type: SELECT_WORKBOOK, value: NEXT }));
-        await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT)));
+        await waitForRender(() => expect(location.pathname).toBe(workbookPath(NEXT, 'shell')));
         // The default view of the workbook would show in a navigation of an effect
         await settle();
         expect(viewMode.mode).toBe(WorkbookViewMode.Shell);

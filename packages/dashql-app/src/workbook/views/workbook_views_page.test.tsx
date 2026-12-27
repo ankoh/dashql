@@ -5,7 +5,7 @@ import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { DndContext, KeyboardSensor, useDraggable, useSensor, useSensors } from '@dnd-kit/core';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Runtime } from '@akohn/dashql/runtime';
@@ -15,6 +15,7 @@ import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/c
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { analyzeWorkbook } from '@akohn/dashql/runtime/testing/test_runtime';
+import { workbookPath } from '../../app/router.js';
 import { WorkbookViewsPage } from './workbook_views_page.js';
 import { WorkbookViewMode, WorkbookViewModeProvider, useWorkbookViewMode, type WorkbookViewModeContextValue } from '../workbook_view_mode.js';
 import { AppConfigProvider, useAppConfig, type AppConfig } from '../../config/app_config.js';
@@ -70,6 +71,8 @@ interface Captured {
     runtime: Runtime;
     viewMode: WorkbookViewModeContextValue;
     config: AppConfig | null;
+    pathname: string;
+    navigate: NavigateFunction;
     /// Open an overview like the overlay of the connections in the stripe
     setOverview: (overview: WorkbookOverview | null) => void;
     /// A state of the test that it changes in a transition
@@ -81,6 +84,8 @@ function Capture(props: { into: Captured }) {
     props.into.runtime = useRuntime();
     props.into.viewMode = useWorkbookViewMode();
     props.into.config = useAppConfig();
+    props.into.pathname = useLocation().pathname;
+    props.into.navigate = useNavigate();
     [, props.into.setOverview] = useWorkbookOverview();
     [props.into.transitions, props.into.setTransitions] = React.useState(0);
     return null;
@@ -92,7 +97,7 @@ function app(into: Captured, children: React.ReactNode) {
     return (
         <LoggerProvider>
             <AppConfigProvider>
-                <MemoryRouter>
+                <MemoryRouter initialEntries={[workbookPath(WORKBOOK)]}>
                     <StorageProvider backend={new WorkbookTestBackend()}>
                         <EmbeddedDatabaseProvider setupDatabase={async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase}>
                             <TestRuntime>
@@ -511,6 +516,17 @@ describe('WorkbookViewsPage', () => {
         expect(slots.feed?.active).toBe(true);
     });
 
+    it('keeps the workbench next to the shell', async () => {
+        const area = <div data-testid="area" />;
+        await show(<Page workbookScripts={scripts()} connection={null} area={area} />);
+        await setMode(WorkbookViewMode.Shell);
+        expect(container.querySelector('[data-testid="area"]')).not.toBeNull();
+        const visibility = (selector: string) => getComputedStyle(container.querySelector(selector)!).visibility;
+        expect(visibility('[data-testid="workbench"]')).toBe('visible');
+        expect(visibility('[data-workbook-bar]')).toBe('hidden');
+        expect(visibility('#workbook-body')).toBe('hidden');
+    });
+
     it('connects the prompt over the views with the feed', async () => {
         const workbookScripts = scripts();
         await show(<Page workbookScripts={workbookScripts} connection={null} />);
@@ -547,6 +563,20 @@ describe('WorkbookViewsPage', () => {
         expect(slots.prompt?.size).toBe(WorkbookPromptSize.Bar);
         await setMode(WorkbookViewMode.Feed);
         expect(slots.prompt?.size).toBe(WorkbookPromptSize.Expanded);
+    });
+
+    it('opens a script of another workbook in its feed', async () => {
+        const other = '00000000-0000-4000-8000-000000000502';
+        await show(<Page workbookScripts={scripts()} connection={null} />);
+        await setMode(WorkbookViewMode.Dashboard);
+        // The workbench selects the workbook, then the page switches to its feed
+        act(() => {
+            void captured.navigate(workbookPath(other));
+            slots.workbench!.onOpenScript!(other, '01_alpha.sql');
+        });
+        await waitForRender(() => expect(captured.pathname).toBe(workbookPath(other)));
+        await settle();
+        expect([captured.pathname, mode()]).toEqual([workbookPath(other), WorkbookViewMode.Feed]);
     });
 
     it('shows a script that the prompt appended in the dashboard and the dataflow', async () => {

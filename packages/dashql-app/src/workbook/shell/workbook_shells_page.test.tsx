@@ -3,6 +3,7 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import * as core from '@akohn/dashql';
 
 import type { Runtime } from '@akohn/dashql/runtime';
@@ -10,8 +11,10 @@ import type { ConnectionParams } from '@akohn/dashql/platform/connections/connec
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
+import { AppConfigProvider } from '../../config/app_config.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import { addTestConnection } from '../../tests/test_connections.js';
+import { workbookPath } from '../../app/router.js';
 import { WorkbookShellsPage } from './workbook_shells_page.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -43,14 +46,13 @@ describe('WorkbookShellsPage', () => {
     }
 
     const render = (page: boolean = true) => root.render(
-        <LoggerProvider>
+        <LoggerProvider><AppConfigProvider><MemoryRouter initialEntries={[workbookPath(WORKBOOK_ID, 'shell')]}>
             <StorageProvider backend={new WorkbookTestBackend()}>
                 <TestRuntime>
                     <Capture />
                     {page ? (
                         <WorkbookShellsPage
                             workbookId={WORKBOOK_ID}
-                            workbookName="Workbook"
                             connectionId={connectionId}
                             onPickConnection={onPickConnection}
                             shell={props => <Shell connectionId={props.connectionId} active={props.active} />}
@@ -58,7 +60,7 @@ describe('WorkbookShellsPage', () => {
                     ) : <></>}
                 </TestRuntime>
             </StorageProvider>
-        </LoggerProvider>,
+        </MemoryRouter></AppConfigProvider></LoggerProvider>,
     );
     const shells = () => [...root.container.querySelectorAll('[data-testid="shell"]')].map(shell => ({
         connectionId: shell.getAttribute('data-connection-id'),
@@ -113,6 +115,17 @@ describe('WorkbookShellsPage', () => {
             { connectionId: 'attached', active: false },
         ]);
         expect(shellMounts).toEqual(['main', 'attached']);
+    });
+
+    it('hides the workbench from its header', async () => {
+        render();
+        const toggle = root.container.querySelector('[data-testid="workbench-toggle"]') as HTMLButtonElement;
+        expect(root.container.querySelector('h1')!.previousElementSibling?.getAttribute('data-testid')).toBe('workbook-bar-separator');
+        // The toggle saves with the settings, which load a moment later
+        await vi.waitFor(() => {
+            act(() => toggle.click());
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        });
     });
 
     it('closes the shell of a deleted connection', () => {

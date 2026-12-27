@@ -15,6 +15,7 @@ import {
     SELECT_WORKBOOK,
     SETTLE_IMPORTED_WORKBOOK,
     WORKBOOK_PATH,
+    workbookAreaFromPathname,
     workbookIdFromPathname,
     workbookPath,
     useRouteContext,
@@ -25,6 +26,16 @@ describe('workbook routes', () => {
     it('builds and reads the canonical workbook route', () => {
         expect(workbookPath('workbook id')).toBe('/workbooks/workbook%20id');
         expect(workbookIdFromPathname('/workbooks/workbook%20id')).toBe('workbook id');
+    });
+
+    it('reads the shell of a workbook from its path', () => {
+        for (const area of ['shell'] as const) {
+            const path = workbookPath('workbook id', area);
+            expect(path).toBe(`/workbooks/workbook%20id/${area}`);
+            expect([workbookIdFromPathname(path), workbookAreaFromPathname(path)]).toEqual(['workbook id', area]);
+        }
+        expect(workbookAreaFromPathname('/workbooks/shell')).toBeNull();
+        expect(workbookIdFromPathname('/workbooks/s0/other')).toBeNull();
     });
 
     it('ignores non-workbook and malformed routes', () => {
@@ -47,7 +58,7 @@ describe('useRouterNavigate', () => {
 
     /// Navigate from the route of workbook s0 and return the path and the context of the next location.
     /// The router navigates in a transition, so we wait for the next route context.
-    async function navigateFrom(context: RouteContext, target: RouteTarget, search = '') {
+    async function navigateFrom(context: RouteContext, target: RouteTarget, search = '', from = workbookPath('s0')) {
         const current = { navigate: null as ReturnType<typeof useRouterNavigate> | null, pathname: '', search: '', context: null as RouteContext | null };
         function Probe() {
             current.navigate = useRouterNavigate();
@@ -60,7 +71,7 @@ describe('useRouterNavigate', () => {
         root = createTestRoot();
         root.render(
             <RuntimeContextProvider value={fakeRuntime()}>
-                <MemoryRouter initialEntries={[{ pathname: workbookPath('s0'), search, state: context }]}>
+                <MemoryRouter initialEntries={[{ pathname: from, search, state: context }]}>
                     <Probe />
                 </MemoryRouter>
             </RuntimeContextProvider>,
@@ -70,6 +81,14 @@ describe('useRouterNavigate', () => {
         await vi.waitFor(() => expect(current.context).not.toBe(before));
         return { pathname: current.pathname, search: current.search, context: current.context };
     }
+
+    it.each([
+        ['shell', 's0', '/workbooks/s0/shell'],
+        ['shell', 's1', '/workbooks/s1/shell'],
+    ] as const)('goes from the %s of s0 to the workbook %s at %s', async (area, workbookId, pathname) => {
+        const next = await navigateFrom(LOADING_WORKBOOK, { type: SELECT_WORKBOOK, value: workbookId }, '', workbookPath('s0', area));
+        expect(next.pathname).toBe(pathname);
+    });
 
     it.each<[string, RouteTarget, string, Partial<RouteContext>]>([
         ['a workbook path', { type: WORKBOOK_PATH, value: 's1' }, '/workbooks/s1', { workbookId: 's1', openingWorkbook: true }],

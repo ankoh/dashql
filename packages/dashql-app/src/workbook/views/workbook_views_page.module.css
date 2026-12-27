@@ -38,9 +38,6 @@
     .page {
         grid-template-columns: 100%;
     }
-    .sidebar_toggle {
-        display: none;
-    }
     .navigation_sidebar,
     .page .navigation_sidebar_separator {
         display: none;
@@ -91,20 +88,6 @@
     }
 }
 
-/* The octicons show the sidebar on the right, flipped it sits on the left like the workbench */
-.view_bar .sidebar_toggle {
-    flex-shrink: 0;
-    color: var(--color_fg_muted);
-}
-
-.view_bar .sidebar_toggle:hover {
-    color: var(--color_fg);
-}
-
-.sidebar_toggle svg {
-    transform: scaleX(-1);
-}
-
 .body_container {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
@@ -133,6 +116,27 @@
     }
 }
 
+/* The shell next to the workbench, in place of the bar and the views. These keep their layout, the feed its
+   scroll position. */
+.page_area > .view_bar,
+.page_area > .body_container {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.area {
+    grid-row: 1 / -1;
+    grid-column: 3;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* The shell is dark in both schemes, the workbench next to it too */
+.page_dark {
+    color-scheme: dark;
+    color: var(--color_fg);
+}
+
 /* The end of the bar holds groups of controls, a separator divides them */
 .bar_end {
     display: flex;
@@ -147,15 +151,6 @@
     align-items: center;
     column-gap: var(--workbook_bar_item_gap);
     flex-shrink: 0;
-}
-
-.bar_separator {
-    width: 1px;
-    height: 20px;
-    /* With the gap of the bar, 12px on either side */
-    margin: 0 4px;
-    flex-shrink: 0;
-    background-color: var(--color_border);
 }
 
 /* The pages of the rail, the overlays of the stripe and the tab bar of the views show on a compact window only */
@@ -368,13 +363,21 @@
     .view_bar .view_step,
     .view_bar .view_default,
     .view_bar .view_switch,
-    .view_bar .bar_end > .bar_separator:has(+ .view_switch),
+    .view_bar .views_separator,
     .view_bar [data-testid="workbook-workbench-group"],
     .view_bar .start_separator {
         display: none;
     }
     .body_container {
         grid-row: 3;
+    }
+    /* Below the dark chrome with the pages of the rail, a card like the bar and the views */
+    .area {
+        grid-row: 2 / -1;
+        grid-column: 1;
+        border-radius: var(--border_radius) var(--border_radius) 0 0;
+        overflow: hidden;
+        background: var(--page_background);
     }
     /* The views and Wobble at the bottom, below the body */
     .tab_bar {

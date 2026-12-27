@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as styles from './workbook_views_page.module.css';
 
-import { SymbolIcon, ThreeBarsIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { ThreeBarsIcon } from '@akohn/dashql-react/components/symbol_icon';
 
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import {
@@ -9,9 +9,11 @@ import {
     type ModifyWorkbookScripts,
     type WorkbookScripts,
 } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
+import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { WorkbookNavigationDrawer } from '../navigation/workbook_navigation_drawer.js';
 import { WorkbookWorkbenchSidebar } from '../navigation/workbook_workbench_sidebar.js';
+import { WorkbenchToggle } from '../navigation/workbench_toggle.js';
+import { WorkbookBarSeparator } from '../workbook_bar_separator.js';
 import { useWorkbenchHidden } from '../navigation/workbench_hidden.js';
 import { WorkbookFeed, type WorkbookFeedInsets, type WorkbookFeedRevealRequest } from '../feed/workbook_feed.js';
 import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptFeed, type WorkbookPromptHandle } from '../feed/workbook_prompt.js';
@@ -20,7 +22,7 @@ import type { AgentFollowTarget } from '../../agent/agent_session.js';
 import { Dashboard } from '../dashboard/dashboard.js';
 import { DataflowView } from '../dataflow/dataflow_view.js';
 import { WorkbookConsole } from '../console/workbook_console.js';
-import { WorkbookViewMode, defaultViewOfViewMode, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
+import { WorkbookViewMode, defaultViewOfViewMode, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
 import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hooks';
 import { useWorkbookOverview } from './workbook_overview.js';
@@ -42,20 +44,12 @@ import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { suspendWhileWidthChanges, transitionsEnd } from '@akohn/dashql-react/dom/calm_frames';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 
-// The octicons show the sidebar on the right, flipped it sits on the left like the workbench
-const CollapseSidebarIcon = SymbolIcon('sidebar_collapse_16');
-const ExpandSidebarIcon = SymbolIcon('sidebar_expand_16');
 /// The width of the workbench sidebar in pixels, the handle next to it resizes it
 const SIDEBAR_DEFAULT_WIDTH = 276;
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 560;
 /// The space above the prompt over the dashboard, the last card ends there
 const OVERLAY_GAP = 16;
-
-/// The line between two groups of the bar
-const BarSeparator = ({ className }: { className?: string }) => (
-    <div className={classNames(styles.bar_separator, className)} role="separator" aria-orientation="vertical" data-testid="workbook-bar-separator" />
-);
 
 type FeedProps = React.ComponentProps<typeof WorkbookFeed>;
 type PromptProps = React.ComponentProps<typeof WorkbookPrompt>;
@@ -78,6 +72,8 @@ interface Props {
     connection: ConnectionState | null;
     /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
+    /// The shell in place of the views, next to the workbench
+    area?: React.ReactNode;
     // The heavy parts of the page are slots with the real views as defaults. A test shows stand-ins: they need
     // editors, charts, the layout of the dataflow or the storage of the app.
     /// The feed of the scripts
@@ -118,7 +114,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const closeOverview = React.useCallback(() => setOverview(null), [setOverview]);
     // The toggle of the bar hides the workbench. It stays mounted while hidden and keeps its folders, sections and
     // scroll positions. A workbook just imported, e.g. from a dropped file, hides it.
-    const [sidebarHidden, setSidebarHidden] = useWorkbenchHidden(props.workbookScripts.workbookId);
+    const [sidebarHidden] = useWorkbenchHidden(props.workbookScripts.workbookId);
     const navigationDrawerTriggerRef = React.useRef<HTMLButtonElement>(null);
     // A workbook run takes every connection that a script runs on. Connections that aren't connected serve the cached
     // results of their scripts, the others are skipped.
@@ -144,8 +140,9 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         enabled: attachEnabled,
         attach: files => attachRef.current?.(files),
     }, [attachmentsVisible, attachEnabled]);
-    // The page shows while the shell is closed, the view that it shows is the view mode then
-    const pageShown = mode !== WorkbookViewMode.Shell;
+    // The page shows unless the shell does, the view that it shows is the view mode then
+    const pageShown = showsWorkbookView(mode);
+    const shellShown = mode === WorkbookViewMode.Shell;
     const activeView = pageShown ? mode : WorkbookViewMode.Feed;
     // A switch of the view holds the heavy renders until the transitions it starts end, e.g. the morph of the prompt
     // (workbook_composer.module.css, workbook_prompt.module.css), the next view shows skeletons until then. A slow
@@ -218,7 +215,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const [revealRequest, setRevealRequest] = React.useState<WorkbookFeedRevealRequest | null>(null);
     const openScript = React.useCallback((workbookId: string, fileName: string) => {
         closeOverview();
-        if (mode !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed);
+        if (mode !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed, workbookId);
         setRevealRequest({ workbookId, fileName });
     }, [mode, setMode, closeOverview]);
     // The prompt and the feed ask each other through handles: the feed mentions its scripts in the question of the
@@ -268,14 +265,14 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const workbench = (closeAfterSelection: boolean) => workbenchSlot({
         workbookScripts: props.workbookScripts,
         closeAfterSelection: closeAfterSelection ? closeNavigationDrawer : undefined,
-        overviewShown: overview != null,
+        overviewShown: pageShown && overviewActive,
         onCloseOverview: closeOverview,
         onOpenScript: openScript,
     });
 
     return (
         <div
-            className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden)}
+            className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden, props.area != null && styles.page_area, shellShown && styles.page_dark)}
             style={{ '--workbook_navigation_sidebar_width': `${sidebarWidth}px` } as React.CSSProperties}
         >
             <aside className={styles.navigation_sidebar}>
@@ -363,6 +360,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                     })}
                 </div>
             </main>
+            {props.area != null && <div className={styles.area}>{props.area}</div>}
             {/* After the feed in the DOM, so that no-drag rows scrolled behind the bar do not cut holes into its drag region, see docs/design/electron.md */}
             {/* The dark chrome at the top of a compact window, in place of the stripe and the rail: the drawer, the
                 pages of the rail and the overlays of the stripe */}
@@ -380,22 +378,12 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
             <header className={styles.view_bar} data-electron-drag-region data-workbook-bar>
                 {/* The groups at the start of the bar: the workbench, then the execution of the workbook */}
                 <div className={styles.bar_group} role="group" aria-label="Workbench" data-testid="workbook-workbench-group">
-                    <IconButton
-                        className={styles.sidebar_toggle}
-                        size={ButtonSize.Small}
-                        variant={ButtonVariant.Invisible}
-                        aria-label={sidebarHidden ? 'Show workbench' : 'Hide workbench'}
-                        aria-expanded={!sidebarHidden}
-                        data-testid="workbench-toggle"
-                        onClick={() => setSidebarHidden(!sidebarHidden)}
-                    >
-                        {sidebarHidden ? <ExpandSidebarIcon size={16} /> : <CollapseSidebarIcon size={16} />}
-                    </IconButton>
+                    <WorkbenchToggle workbookId={workbookId} />
                 </div>
                 {/* A connection overview is not part of the workbook, its controls are hidden. An ephemeral workbook
                     has no actions and no Execute All. */}
                 {!overviewActive && <>
-                    {!ephemeral && <BarSeparator className={styles.start_separator} />}
+                    {!ephemeral && <WorkbookBarSeparator className={styles.start_separator} />}
                     {!ephemeral && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
                         <WorkbookExecutionControls
                             workbookId={props.workbookScripts.workbookId}
@@ -416,7 +404,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                         of the app open from the stripe. */}
                     <div className={styles.bar_end}>
                         {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} attach={attachFromMenu} />}
-                        {!ephemeral && <BarSeparator />}
+                        {!ephemeral && <WorkbookBarSeparator className={styles.views_separator} />}
                         <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
                             <WorkbookViewSwitch
                                 activeView={activeView}
@@ -442,7 +430,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                 </div>
             )}
             {navigationDrawerOpen && (
-                <WorkbookNavigationDrawer onClose={closeNavigationDrawer} returnFocusRef={navigationDrawerTriggerRef}>
+                <WorkbookNavigationDrawer dark={shellShown} onClose={closeNavigationDrawer} returnFocusRef={navigationDrawerTriggerRef}>
                     {workbench(true)}
                 </WorkbookNavigationDrawer>
             )}

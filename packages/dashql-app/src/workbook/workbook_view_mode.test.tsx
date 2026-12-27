@@ -61,7 +61,7 @@ describe('workbook view URL state', () => {
             search: '?foo=bar',
             hash: '#result',
             state,
-        }, WorkbookViewMode.Dashboard)).toEqual({
+        }, 'workbook', WorkbookViewMode.Dashboard)).toEqual({
             to: {
                 pathname: '/workbooks/workbook',
                 search: '?foo=bar&view=dashboard',
@@ -78,10 +78,11 @@ describe('workbook view mode', () => {
     let view: WorkbookViewModeContextValue;
     let navigate: NavigateFunction;
     let search: string;
+    let pathname: string;
     function Probe() {
         view = useWorkbookViewMode();
         navigate = useNavigate();
-        search = useLocation().search;
+        ({ pathname, search } = useLocation());
         return null;
     }
     beforeEach(() => {
@@ -100,20 +101,33 @@ describe('workbook view mode', () => {
     });
 
     // The router navigates in a transition, a view of the URL shows once it rendered
-    it('shows the views of the URL and keeps the shell until a view of the URL closes it', async () => {
-        expect(view.mode).toBe(WorkbookViewMode.Feed);
+    it('shows the mode of the URL', async () => {
+        const shows = (mode: WorkbookViewMode, path: string) => waitForRender(() => expect([view.mode, pathname + search]).toEqual([mode, path]));
+        await shows(WorkbookViewMode.Feed, '/workbooks/a');
         act(() => view.setMode(WorkbookViewMode.Dashboard));
-        await waitForRender(() => expect(view.mode).toBe(WorkbookViewMode.Dashboard));
-        expect(search).toBe('?view=dashboard');
-        // The shell leaves the view of the URL
+        await shows(WorkbookViewMode.Dashboard, '/workbooks/a?view=dashboard');
+        // The shell is part of the path and leaves the view
         act(() => view.setMode(WorkbookViewMode.Shell));
-        await waitForRender(() => expect(view.mode).toBe(WorkbookViewMode.Shell));
-        expect(search).toBe('');
-        // A view that the URL names closes the shell, e.g. when going back
-        act(() => void navigate('/workbooks/a?view=dataflow'));
-        await waitForRender(() => expect(view.mode).toBe(WorkbookViewMode.Dataflow));
-        act(() => void navigate('/workbooks/a'));
-        await waitForRender(() => expect(view.mode).toBe(WorkbookViewMode.Feed));
+        await shows(WorkbookViewMode.Shell, '/workbooks/a/shell');
+        // The history goes back through it
+        act(() => void navigate(-1));
+        await shows(WorkbookViewMode.Dashboard, '/workbooks/a?view=dashboard');
+        act(() => void navigate('/workbooks/a/shell'));
+        await shows(WorkbookViewMode.Shell, '/workbooks/a/shell');
+        act(() => view.setMode(WorkbookViewMode.Feed));
+        await shows(WorkbookViewMode.Feed, '/workbooks/a');
+    });
+
+    it('shows another workbook in a mode in place of the navigation that selected it', async () => {
+        act(() => view.setMode(WorkbookViewMode.Shell));
+        await waitForRender(() => expect(pathname).toBe('/workbooks/a/shell'));
+        act(() => {
+            void navigate('/workbooks/b');
+            view.setMode(WorkbookViewMode.Feed, 'b');
+        });
+        await waitForRender(() => expect(pathname).toBe('/workbooks/b'));
+        act(() => void navigate(-1));
+        await waitForRender(() => expect(pathname).toBe('/workbooks/a/shell'));
     });
 
     it('falls back to the workbook for an unknown view, also in the URL', async () => {

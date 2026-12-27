@@ -10,7 +10,6 @@ import {
 } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useCreateWorkbook } from './workbook_lifecycle.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
-import { WorkbookViewMode, useWorkbookViewMode } from './workbook_view_mode.js';
 
 /// Create a workbook whose first script runs on a connection, a workbook without a name gets a free one
 export type WorkbookCreation = (database: ConnectionState, name?: string) => WorkbookScripts;
@@ -61,13 +60,11 @@ export function useEnsureEphemeralWorkbook(): () => WorkbookScripts | null {
 export function useOpenGreeter(): () => void {
     const ensureEphemeralWorkbook = useEnsureEphemeralWorkbook();
     const navigate = useRouterNavigate();
-    const { setMode } = useWorkbookViewMode();
     return React.useCallback(() => {
         const workbook = ensureEphemeralWorkbook();
         if (workbook == null) return;
-        setMode(WorkbookViewMode.Feed);
         navigate({ type: OPEN_EPHEMERAL_WORKBOOK, value: workbook.workbookId });
-    }, [ensureEphemeralWorkbook, navigate, setMode]);
+    }, [ensureEphemeralWorkbook, navigate]);
 }
 
 /// Open the greeter when the user goes back or forward in the history to a workbook that is gone, e.g. a deleted one.

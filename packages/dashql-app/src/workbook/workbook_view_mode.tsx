@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { useLocation, useNavigate } from 'react-router-dom';
+import { type RouteContext, type WorkbookArea, useRouteContext, workbookAreaFromPathname, workbookPath } from '../app/router.js';
 
 /// How a workbook is shown
 export enum WorkbookViewMode {
@@ -12,6 +13,20 @@ export enum WorkbookViewMode {
     /// The scripts as tabs, the editor of one over its results, like the console of a database service. A workbook
     /// doesn't open in it.
     Console = 4,
+}
+
+/// The mode in place of the views of the workbook, a part of its path
+const AREA_MODES: Record<WorkbookArea, WorkbookViewMode> = {
+    shell: WorkbookViewMode.Shell,
+};
+
+function areaOfViewMode(mode: WorkbookViewMode): WorkbookArea | null {
+    return (Object.keys(AREA_MODES) as WorkbookArea[]).find(area => AREA_MODES[area] === mode) ?? null;
+}
+
+/// Does a mode show a view of the workbook, not the shell in place of the views?
+export function showsWorkbookView(mode: WorkbookViewMode): boolean {
+    return areaOfViewMode(mode) == null;
 }
 
 /// The views besides the feed by their name: the value of the `view` query parameter, and for a view that a workbook
@@ -48,7 +63,8 @@ export function searchNamesView(search: string): boolean {
 
 export interface WorkbookViewModeContextValue {
     mode: WorkbookViewMode;
-    setMode: (mode: WorkbookViewMode) => void;
+    /// Switch the mode, of the shown workbook or together with a navigation to another one
+    setMode: (mode: WorkbookViewMode, workbookId?: string) => void;
 }
 const WORKBOOK_VIEW_MODE_CTX = React.createContext<WorkbookViewModeContextValue | null>(null);
 export const useWorkbookViewMode = () => React.useContext(WORKBOOK_VIEW_MODE_CTX)!;
@@ -68,51 +84,55 @@ export function workbookViewSearch(search: string, mode: WorkbookViewMode): stri
     return next ? `?${next}` : '';
 }
 
+/// The navigation that shows a workbook in a mode. The views of the shown workbook replace the entry of the history, the
+/// way into the shell and back is a step of it. With a workbook the navigation takes the place of the one
+/// that just selected it.
 export function workbookViewNavigation(
     location: { pathname: string; search: string; hash: string; state: unknown },
+    shownWorkbookId: string | null,
     mode: WorkbookViewMode,
+    workbookId: string | null = null,
 ) {
+    const area = areaOfViewMode(mode);
+    const target = workbookId ?? shownWorkbookId;
+    // The greeter keeps the root for its views
+    const moves = target != null && (target !== shownWorkbookId || area !== workbookAreaFromPathname(location.pathname));
+    const pathname = moves ? workbookPath(target, area) : location.pathname;
     return {
-        to: {
-            pathname: location.pathname,
-            search: workbookViewSearch(location.search, mode),
-            hash: location.hash,
+        to: { pathname, search: workbookViewSearch(location.search, mode), hash: location.hash },
+        options: {
+            replace: workbookId != null || pathname === location.pathname,
+            state: target === shownWorkbookId ? location.state
+                : { workbookId: target, openingWorkbook: false, importedWorkbookId: null } satisfies RouteContext,
         },
-        options: { replace: true as const, state: location.state },
     };
 }
 
-/// The view mode of the workbook. The console, the dashboard and the dataflow are part of the URL, the shell is a state
-/// of the app that a view in the URL closes.
+/// The mode of a location: the shell is part of the path, the views of the workbook of the query
+export function workbookViewModeOfLocation(location: { pathname: string; search: string }): WorkbookViewMode {
+    const area = workbookAreaFromPathname(location.pathname);
+    return area != null ? AREA_MODES[area] : workbookViewModeFromSearch(location.search);
+}
+
+/// The view mode of the workbook, the URL holds it
 export const WorkbookViewModeProvider: React.FC<React.PropsWithChildren> = (props: React.PropsWithChildren) => {
     const location = useLocation();
     const navigate = useNavigate();
+    const { workbookId: shownWorkbookId } = useRouteContext();
 
-    const [shellOpen, setShellOpen] = React.useState(false);
-    const requested = workbookViewModeFromSearch(location.search);
-    const mode = requested !== WorkbookViewMode.Feed ? requested : shellOpen ? WorkbookViewMode.Shell : WorkbookViewMode.Feed;
-    const setMode = React.useCallback((next: WorkbookViewMode) => {
-        setShellOpen(next === WorkbookViewMode.Shell);
-        const navigation = workbookViewNavigation(location, next);
-        if (navigation.to.search !== location.search) navigate(navigation.to, navigation.options);
-    }, [location, navigate]);
+    const mode = workbookViewModeOfLocation(location);
+    const setMode = React.useCallback((next: WorkbookViewMode, workbookId?: string) => {
+        const { to, options } = workbookViewNavigation(location, shownWorkbookId, next, workbookId);
+        if (workbookId != null || to.pathname !== location.pathname || to.search !== location.search) navigate(to, options);
+    }, [location, navigate, shownWorkbookId]);
     const workbookViewModeValue = React.useMemo<WorkbookViewModeContextValue>(() => ({ mode, setMode }), [mode, setMode]);
 
-    // The fallback to the feed keeps the rest of the current location
-    const showWorkbookInUrl = React.useEffectEvent(() => {
-        const navigation = workbookViewNavigation(location, WorkbookViewMode.Feed);
-        navigate(navigation.to, navigation.options);
+    // An unknown view falls back to the feed, also in the URL
+    const dropUnknownView = React.useEffectEvent(() => {
+        if (!searchNamesView(location.search) || workbookViewModeFromSearch(location.search) !== WorkbookViewMode.Feed) return;
+        setMode(mode);
     });
-    React.useEffect(() => {
-        const parameter = new URLSearchParams(location.search).get('view');
-        if (parameter == null) return;
-        // An unknown view falls back to the feed, also in the URL, a known one closes the shell
-        if (workbookViewModeFromSearch(location.search) === WorkbookViewMode.Feed) {
-            showWorkbookInUrl();
-        } else {
-            setShellOpen(false);
-        }
-    }, [location.search]);
+    React.useEffect(() => dropUnknownView(), [location.search]);
 
     return (
         <WORKBOOK_VIEW_MODE_CTX.Provider value={workbookViewModeValue}>

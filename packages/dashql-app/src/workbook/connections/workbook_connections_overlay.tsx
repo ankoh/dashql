@@ -3,6 +3,7 @@ import symbols from '@akohn/dashql-svg-symbols';
 
 import { useConnectionList, useConnections, useConnectionViews, useRuntime, useWorkbook, useWorkbooks } from '@akohn/dashql-react/hooks';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
+import { WorkbookViewMode, showsWorkbookView, useWorkbookViewMode } from '../workbook_view_mode.js';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
@@ -211,10 +212,13 @@ export function WorkbookConnectionsOverlay(props: OverlayProps & { side: AnchorS
     const workbookScripts = useWorkbook(props.workbookId);
     const [overview] = useWorkbookOverview();
     const openConnectionOverview = useOpenConnectionOverview(workbookScripts?.workbookId ?? null);
+    const { mode, setMode } = useWorkbookViewMode();
     const openOverview = React.useCallback((connectionId: string) => {
         setOpen(false);
+        // The overview takes the place of the views, the shell would cover it
+        if (!showsWorkbookView(mode)) setMode(WorkbookViewMode.Feed);
         openConnectionOverview(connectionId);
-    }, [openConnectionOverview]);
+    }, [mode, openConnectionOverview, setMode]);
     if (workbookScripts == null) return null;
     const openOverviewId = overview?.workbookId === workbookScripts.workbookId ? overview.connectionId : null;
     return (

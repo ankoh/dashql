@@ -37,7 +37,6 @@ const DEFAULT_DEPENDENCIES: WorkbookShellPageDependencies = {
 
 interface Props {
     workbookId: string;
-    workbookName?: string | null;
     /// The connection the shell runs on
     connectionId: string;
     /// The ordinal that tells the connection apart from others of its connector in the list of the connections
@@ -48,7 +47,7 @@ interface Props {
     dependencies?: WorkbookShellPageDependencies;
 }
 
-export const WorkbookShellPage: React.FC<Props> = ({ workbookId, workbookName, connectionId, ordinal = null, label = null, active, dependencies = DEFAULT_DEPENDENCIES }) => {
+export const WorkbookShellPage: React.FC<Props> = ({ workbookId, connectionId, ordinal = null, label = null, active, dependencies = DEFAULT_DEPENDENCIES }) => {
     const ResultOverlay = dependencies.ShellQueryResultOverlay;
     const activeRef = React.useRef(active);
     activeRef.current = active;
@@ -80,10 +79,7 @@ export const WorkbookShellPage: React.FC<Props> = ({ workbookId, workbookName, c
     // The shell names its connection like the workbench does, e.g. "Hyper #2 Http Shell" with the prompt "hyper#2> "
     const shellName = connection == null ? 'Shell' : `${(label ?? connection.label).text} Shell`;
     const prompt = `${connectorName.toLowerCase()}${ordinal == null ? '' : `#${ordinal}`}> `;
-    // The greeter names the shell and its workbook
-    const greeter = React.useMemo(() => workbookName
-        ? [shellName, `Workbook: ${workbookName}`, 'Enter .help for usage hints.']
-        : [shellName, 'Enter .help for usage hints.'], [shellName, workbookName]);
+    const greeter = React.useMemo(() => [shellName, 'Enter .help for usage hints.'], [shellName]);
     const { controller: snippetsDialog, dialog: snippetsBrowserDialog } = useSnippetsDialog(
         connection?.connectorType ?? ConnectorType.HYPER,
     );

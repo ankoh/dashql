@@ -1,0 +1,39 @@
+/* As high as the bar of the workbook (workbook_views_page.module.css) */
+.header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 40px;
+    min-width: 0;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--color_border);
+    background: var(--color_bg_pane);
+    color: var(--color_fg);
+    font-size: var(--font_size_body);
+}
+
+.title {
+    flex-shrink: 0;
+    margin: 0;
+    font-size: inherit;
+    font-weight: 600;
+}
+
+.end {
+    display: flex;
+    min-width: 0;
+    margin-left: auto;
+}
+
+@media only screen and (max-width: 839px) {
+    .header {
+        height: 44px;
+        padding-left: 16px;
+    }
+    /* The toggle of the workbench before it is hidden too */
+    .header .separator {
+        display: none;
+    }
+}

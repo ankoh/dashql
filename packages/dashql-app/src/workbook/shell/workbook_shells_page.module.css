@@ -1,4 +1,4 @@
-/* The header and the shells share one dark card, on the dark backdrop of the app in both schemes */
+/* The page of the workbook is dark while the shell shows and paints the background */
 .page {
     display: flex;
     flex-direction: column;
@@ -8,22 +8,6 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    border-radius: 12px;
-    background: var(--shell_bg);
-}
-
-.header {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 40px;
-    min-width: 0;
-    padding: 0 8px;
-    /* Darker than the shells below, the rounded card clips the top corners */
-    background: var(--shell_header_bg);
-    border-bottom: 1px solid var(--shell_divider);
 }
 
 .trigger {
@@ -48,6 +32,13 @@
     background-color: var(--shell_hover);
 }
 
+.trigger_label {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .trigger_icon {
     flex-shrink: 0;
     color: var(--color_fg_on_emphasis);
@@ -57,13 +48,6 @@
     display: flex;
     flex-shrink: 0;
     margin-left: 10px;
-}
-
-.trigger_label {
-    overflow: hidden;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .trigger_detail {
@@ -76,7 +60,6 @@
     line-height: 18px;
 }
 
-/* The card paints the background, the shells inside of it stay transparent */
 .shells {
     position: relative;
     flex: 1;
@@ -87,14 +70,6 @@
 .shell_hidden {
     position: absolute;
     inset: 0;
-}
-
-/* A compact window shows the card below the dark chrome with the corners of the bar of the workbook it replaces, it
-   meets the bottom of the window */
-@media only screen and (max-width: 839px) {
-    .page {
-        border-radius: var(--border_radius) var(--border_radius) 0 0;
-    }
 }
 
 /* Hidden instead of removed, the terminal keeps its size */

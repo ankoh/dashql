@@ -40,8 +40,8 @@ app doesn't read, so that older manifests stay valid.
   tells the run of the workbook by a dot (running, succeeded, failed), a tap opens the composer over the view and
   closes it again; the composer shrunk into its bar doesn't show. Wider windows switch the views in the bar at the top
   and show the bar of Wobble at the bottom of the views.
-- **The shell** keeps the dark chrome above it on a compact window (`workbook_page.module.css`), with the pages of the
-  rail to leave it; the bar of the workbook and the tab bar don't show. A page without that bar keeps the stripe with
+- **The shell** keeps the dark chrome above it on a compact window (`area` of
+  `workbook_views_page.tsx`), with the drawer of the workbench and the pages of the rail to leave it; the bar of the workbook and the tab bar don't show. A page without that bar keeps the stripe with
   the pages of the rail in its middle.
 - **The workbench** opens in a drawer below the expanded width (`WorkbookNavigationDrawer`), the same component as the
   sidebar. Its white header has the brand like the stripe, in the color of the text. It starts below the status bar

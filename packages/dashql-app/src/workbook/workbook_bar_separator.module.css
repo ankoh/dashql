@@ -1,0 +1,8 @@
+.separator {
+    width: 1px;
+    height: 20px;
+    /* With the gap of the bar, 12px on either side */
+    margin: 0 4px;
+    flex-shrink: 0;
+    background-color: var(--color_border);
+}

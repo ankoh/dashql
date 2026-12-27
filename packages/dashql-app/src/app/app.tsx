@@ -28,6 +28,7 @@ import { VersionCheck } from '../host/version/version_check.js';
 import { WorkbookCommands } from '../workbook/scripts/workbook_commands.js';
 import { WorkbookViewModeProvider } from '../workbook/workbook_view_mode.js';
 import { WorkbookPage } from '../workbook/workbook_page.js';
+import { WORKBOOK_AREAS } from './router.js';
 import { AgentProvider } from '../agent/agent_provider.js';
 import { WorkbookResultsProvider } from '../storage/workbook_results_provider.js';
 import { AppTelemetryProvider } from '../telemetry/app_telemetry.js';
@@ -162,6 +163,7 @@ root.render(
                             <Routes>
                                 <Route index Component={WorkbookPage} />
                                 <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
+                                {WORKBOOK_AREAS.map(area => <Route key={area} path={`/workbooks/:workbookId/${area}`} Component={WorkbookPage} />)}
                                 <Route path="*" element={<NavigateWithState to="/" />} />
                             </Routes>
                         </NavBarContainer>

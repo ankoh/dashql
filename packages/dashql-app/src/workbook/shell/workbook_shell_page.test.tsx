@@ -218,7 +218,6 @@ describe('WorkbookShellPage', () => {
 
     interface PageProps {
         connectionId?: string;
-        workbookName?: string | null;
         ordinal?: number | null;
         active?: boolean;
         /// Close the page, the runtime and its connections stay
@@ -244,7 +243,6 @@ describe('WorkbookShellPage', () => {
                                                 {props.closed ? null : <WorkbookShellPage
                                                     dependencies={dependencies}
                                                     workbookId={WORKBOOK_ID}
-                                                    workbookName={props.workbookName === undefined ? 'My workbook' : props.workbookName}
                                                     connectionId={props.connectionId ?? MAIN}
                                                     ordinal={props.ordinal === undefined ? 2 : props.ordinal}
                                                     label={labelOf(props.ordinal === undefined ? 2 : props.ordinal)}
@@ -318,17 +316,15 @@ describe('WorkbookShellPage', () => {
     }
 
     describe('while it starts', () => {
-        it('names the connection and the workbook in the greeter', async () => {
+        it('names the connection in the greeter', async () => {
             await open();
             expect(screen()).toContain('Hyper #2');
-            expect(screen()).toContain('My workbook');
             expect(page()?.getAttribute('aria-label')).toContain('Hyper #2');
             expect(page()?.getAttribute('aria-label')).toContain('Shell');
         });
 
-        it('leaves out the workbook and the ordinal when there are none', async () => {
-            await open([createConnection(MAIN)], { workbookName: null, ordinal: null }, 'hyper> ');
-            expect(screen()).not.toContain('Workbook:');
+        it('leaves out the ordinal when there is none', async () => {
+            await open([createConnection(MAIN)], { ordinal: null }, 'hyper> ');
             expect(screen()).not.toContain('#');
         });
 
@@ -570,15 +566,15 @@ describe('WorkbookShellPage', () => {
             expect(screen()).toContain('1 row');
         });
 
-        it('keeps the shell and its running query when the names change', async () => {
+        it('keeps the shell and its running query when the ordinal changes', async () => {
             let finish = (_table: arrow.Table) => { };
             execute.mockImplementationOnce(() => [nextQueryId++, new Promise<arrow.Table>(resolve => { finish = resolve; })]);
             await open();
             run('select 42 as answer;');
             await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
-            render({ workbookName: 'Renamed workbook', ordinal: 1 });
-            // The page asks for a new shell in an effect of the render, the names ask for none
+            render({ ordinal: 1 });
+            // The page asks for a new shell in an effect of the render, the ordinal asks for none
             expect(DashQLShell.create).toHaveBeenCalledTimes(1);
             expect(destroyed.has(created[0])).toBe(false);
 

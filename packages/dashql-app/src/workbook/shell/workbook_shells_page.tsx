@@ -8,6 +8,7 @@ import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay
 import { ChevronDownIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ConnectionMenu } from '../scripts/script_connection_picker.js';
 import { ConnectionHealthIcon } from '../../connections/connection_status.js';
+import { WorkbookAreaHeader } from '../workbook_area_header.js';
 import { WorkbookShellPage } from './workbook_shell_page.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 
@@ -17,7 +18,6 @@ const renderShell = (props: ShellProps) => <WorkbookShellPage {...props} />;
 
 interface Props {
     workbookId: string;
-    workbookName?: string | null;
     /// The connection that the visible shell runs on, null while the workbook has none
     connectionId: string | null;
     /// Show the shell of another connection
@@ -52,13 +52,13 @@ export const WorkbookShellsPage: React.FC<Props> = (props: Props) => {
 
     return (
         <div className={styles.page}>
-            <header className={styles.header} data-electron-drag-region>
+            <WorkbookAreaHeader title="Shell" workbookId={props.workbookId}>
                 <AnchoredOverlay
                     open={open}
                     onOpen={() => setOpen(true)}
                     onClose={() => setOpen(false)}
                     side={AnchorSide.OutsideBottom}
-                    align={AnchorAlignment.Center}
+                    align={AnchorAlignment.End}
                     anchorOffset={4}
                     anchorRef={triggerRef}
                     returnFocusRef={triggerRef}
@@ -95,7 +95,7 @@ export const WorkbookShellsPage: React.FC<Props> = (props: Props) => {
                         }}
                     />
                 </AnchoredOverlay>
-            </header>
+            </WorkbookAreaHeader>
             <div className={styles.shells}>
                 {shells.map(connectionId => (
                     <div
@@ -106,7 +106,6 @@ export const WorkbookShellsPage: React.FC<Props> = (props: Props) => {
                     >
                         {shell({
                             workbookId: props.workbookId,
-                            workbookName: props.workbookName,
                             connectionId,
                             ordinal: listed.get(connectionId)?.ordinal ?? null,
                             label: listed.get(connectionId)?.label ?? null,

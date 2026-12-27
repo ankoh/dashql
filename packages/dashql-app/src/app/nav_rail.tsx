@@ -4,8 +4,8 @@ import symbols from '@akohn/dashql-svg-symbols';
 
 import { useLocation } from 'react-router-dom';
 import { Tooltip } from '@akohn/dashql-react/components/tooltip';
-import { WORKBOOK_PATH, SELECT_WORKBOOK, useRouteContext, useRouterNavigate } from './router.js';
-import { WorkbookViewMode, useWorkbookViewMode } from '../workbook/workbook_view_mode.js';
+import { useRouteContext } from './router.js';
+import { WorkbookViewMode, showsWorkbookView, useWorkbookViewMode } from '../workbook/workbook_view_mode.js';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { useAppConfig, useAppReconfigure } from '../config/app_config.js';
 import { useAppFlavor } from '../config/flavor_provider.js';
@@ -14,33 +14,6 @@ import type { AppFlavorRailPage } from '../config/flavors.js';
 /// Is the pathname a page of the workspace, the workbooks and their connections?
 export function isWorkspacePath(pathname: string): boolean {
     return pathname === '/' || pathname.startsWith('/workbooks/');
-}
-
-/// Open the workbench of the current workbook, leaving the shell
-export function useOpenWorkbench(): () => void {
-    const route = useRouteContext();
-    const navigate = useRouterNavigate();
-    const { setMode } = useWorkbookViewMode();
-    return React.useCallback(() => {
-        setMode(WorkbookViewMode.Feed);
-        navigate(route.workbookId == null
-            ? { type: WORKBOOK_PATH, value: null }
-            : { type: SELECT_WORKBOOK, value: route.workbookId });
-    }, [navigate, route.workbookId, setMode]);
-}
-
-/// Open the shell of the current workbook
-function useOpenShell(): (() => void) | null {
-    const route = useRouteContext();
-    const navigate = useRouterNavigate();
-    const { setMode } = useWorkbookViewMode();
-    const workbookId = route.workbookId;
-    const openShell = React.useCallback(() => {
-        if (workbookId == null) return;
-        setMode(WorkbookViewMode.Shell);
-        navigate({ type: SELECT_WORKBOOK, value: workbookId });
-    }, [navigate, workbookId, setMode]);
-    return workbookId == null ? null : openShell;
 }
 
 /// Is the rail wide, showing the labels of its buttons? Persisted in the app settings.
@@ -94,23 +67,22 @@ const NavRailIcon = (props: { icon: string }) => (
 export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
     const flavor = useAppFlavor();
     const location = useLocation();
-    const { mode } = useWorkbookViewMode();
-    const openWorkbench = useOpenWorkbench();
-    const openShell = useOpenShell();
+    const { workbookId } = useRouteContext();
+    const { mode, setMode } = useWorkbookViewMode();
     const onWorkbookPath = isWorkspacePath(location.pathname);
     const shellActive = onWorkbookPath && mode === WorkbookViewMode.Shell;
-    const workspaceActive = onWorkbookPath && !shellActive;
+    const workspaceActive = onWorkbookPath && showsWorkbookView(mode);
     const renderPage = (page: AppFlavorRailPage) => {
         switch (page.type) {
             case 'workspace':
                 return (
-                    <NavRailButton key="workspace" label="Workspace" wide={props.wide} active={workspaceActive} aria-current={workspaceActive ? 'page' : undefined} onClick={openWorkbench}>
+                    <NavRailButton key="workspace" label="Workspace" wide={props.wide} active={workspaceActive} aria-current={workspaceActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Feed)}>
                         <NavRailIcon icon="compose_24" />
                     </NavRailButton>
                 );
             case 'shell':
-                return openShell == null ? null : (
-                    <NavRailButton key="shell" label="Shell" wide={props.wide} active={shellActive} aria-current={shellActive ? 'page' : undefined} onClick={openShell}>
+                return workbookId == null ? null : (
+                    <NavRailButton key="shell" label="Shell" wide={props.wide} active={shellActive} aria-current={shellActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Shell)}>
                         <NavRailIcon icon="command_palette_24" />
                     </NavRailButton>
                 );
@@ -136,7 +108,7 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
 };
 
 /// The rail left of the page card that switches between the pages of the app.
-/// The shell is a page of its own although it shows the current workbook.
+/// The shell is a page of the rail although it belongs to the current workbook.
 /// The button at the bottom widens the rail to show the labels of the buttons.
 export const NavRail = (): React.ReactElement => {
     const [wide, toggleWide] = useNavRailWide();
