@@ -10,7 +10,7 @@
 //! the strings of a Vega-Lite spec are escaped, they would nest or end the comment.
 
 use crate::analyzer::{vis_family_tag, BOARD_TAG, FLOW_TAG, GRID_COLUMNS, RENDERERS, VIS_TAG};
-use crate::annotation::{Annotation, AnnotationTag};
+use crate::annotation::{read_annotation, Annotation, AnnotationTag};
 use crate::error::{Error, Result};
 use dashql_buffers::parser::StatementType;
 use dashql_buffers::status::StatusCode;
@@ -205,6 +205,12 @@ fn rewrite_query(
         return Err(Error::invalid_argument("@vis visualizes a query"));
     }
     crate::annotation::rewrite(text, parsed, statement_id, edit)
+}
+
+/// The content of the renderer tag of a statement as the script writes it: the kind with its args, then the lines of
+/// the body. None without a renderer.
+pub fn read_vis_renderer(parsed: &ParsedScript, statement_id: usize) -> Result<Option<String>> {
+    Ok(read_annotation(parsed, statement_id)?.tags.iter().find(|tag| is_renderer(tag)).map(AnnotationTag::text))
 }
 
 /// Set or remove the renderer of a query. Adding the first renderer or removing the last one also removes the board

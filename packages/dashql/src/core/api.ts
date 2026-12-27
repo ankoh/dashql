@@ -719,6 +719,11 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
         );
     }
 
+    /// The content of the renderer tag of a statement as the script writes it, from its kind on, null without one
+    public readVisRenderer(statementId: number, parseIfOutdated: boolean = true): string | null {
+        return this.ptr.assertNotNull().readVisRenderer(statementId, parseIfOutdated) ?? null;
+    }
+
     /// Set the renderer of a query, its `@vis vegalite` (a JSON object), `markdown` (a row template), `kpi` (its
     /// args) or `table` tag.
     /// A null kind removes it. Returns the new text, the script is not changed.

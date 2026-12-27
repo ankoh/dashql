@@ -485,6 +485,24 @@ fn rewrite_vis_renderer_replaces_inserts_and_removes() {
 }
 
 #[test]
+fn read_vis_renderer_returns_the_tag_as_written() {
+    let read = |text: &str, statement| parsed_script(text).read_vis_renderer(statement, false).unwrap();
+    assert_eq!(read("select 1", 0), None);
+    assert_eq!(read("/** @board row=0 */ select 1", 0), None);
+    assert_eq!(
+        read("/** Sales\n * @vis kpi value=a x=b\n * @board row=0\n */\nselect 1", 0).unwrap(),
+        "kpi value=a x=b"
+    );
+    assert_eq!(read("/* @vis table */ select 1; select 2", 0).unwrap(), "table");
+    assert_eq!(read("/* @vis table */ select 1; select 2", 1), None);
+    assert_eq!(
+        read("/**\n * @vis vegalite highlight=k\n * {\"mark\":\n *   \"bar\"}\n */\nselect 1", 0).unwrap(),
+        "vegalite highlight=k\n{\"mark\":\n  \"bar\"}"
+    );
+    assert_eq!(read("/**\n * @vis markdown\n * # {{a}}\n * b\n */\nselect 1", 0).unwrap(), "markdown\n# {{a}}\nb");
+}
+
+#[test]
 fn rewrite_vis_renderer_drops_the_placement_of_another_section() {
     // A collapsed card that gets a renderer moves to the visualizations, its placement among the scripts is dropped
     let mut script = parsed_script("/** @board row=2 column=4 width=4 height=1 */\nselect 1 as a");

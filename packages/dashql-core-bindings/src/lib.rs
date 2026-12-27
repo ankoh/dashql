@@ -755,6 +755,16 @@ impl ScriptSession {
             .map_err(js_error)
     }
 
+    /// The content of the renderer tag of a statement from its kind on, undefined without one
+    #[wasm_bindgen(js_name = readVisRenderer)]
+    pub fn read_vis_renderer(&self, statement_id: u32, parse_if_outdated: bool) -> Result<Option<String>, JsError> {
+        self.inner
+            .borrow_mut()
+            .script_mut()
+            .read_vis_renderer(statement_id as usize, parse_if_outdated)
+            .map_err(js_error)
+    }
+
     /// Set the renderer tag of a query (`vegalite` with a JSON object, `markdown` with a template, `kpi` with its
     /// args or `table`), an empty kind removes it. Returns the new text.
     #[wasm_bindgen(js_name = rewriteVisRenderer)]
@@ -1020,6 +1030,12 @@ impl WorkbookScriptSession {
     ) -> Result<String, JsError> {
         let config = formatting_config(dialect, mode, max_width, indentation_width, false, keyword_case);
         self.parsed()?.script_mut().rewrite_result_projection(&columns, &config, parse_if_outdated).map_err(js_error)
+    }
+
+    /// The content of the renderer tag of a statement from its kind on, undefined without one
+    #[wasm_bindgen(js_name = readVisRenderer)]
+    pub fn read_vis_renderer(&self, statement_id: u32, parse_if_outdated: bool) -> Result<Option<String>, JsError> {
+        self.parsed()?.script_mut().read_vis_renderer(statement_id as usize, parse_if_outdated).map_err(js_error)
     }
 
     /// Set the renderer tag of a query, an empty kind removes it. Returns the new text, the session stays.

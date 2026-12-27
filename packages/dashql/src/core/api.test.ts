@@ -72,6 +72,7 @@ describe('DashQL @vis tags', () => {
         const session = dql!.createScriptSession(catalog);
         session.replaceText(0n, 'select 1 as a;\n/* @vis table */\nselect 2 as b');
 
+        expect([session.readVisRenderer(0), session.readVisRenderer(1)]).toEqual([null, 'table']);
         expect(session.rewriteVisBoard(1, null, 3, 6, 4)).toBe(
             'select 1 as a;\n/**\n * @vis table\n * @board column=3 width=6 height=4\n */\nselect 2 as b');
         // The gutter keeps a template line that starts with `*`

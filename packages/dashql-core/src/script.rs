@@ -303,6 +303,12 @@ impl Script {
         Ok(Completion::compute(cursor, limit))
     }
 
+    /// The content of the `@vis vegalite`, `markdown`, `kpi` or `table` tag of a statement, from its kind on. None
+    /// without one.
+    pub fn read_vis_renderer(&mut self, statement_id: usize, parse_if_outdated: bool) -> Result<Option<String>> {
+        crate::vis_rewrite::read_vis_renderer(&*self.parsed_or_parse(parse_if_outdated)?, statement_id)
+    }
+
     /// Set or remove the renderer of a query, its `@vis vegalite`, `markdown`, `kpi` or `table` tag (see
     /// `vis_rewrite`). Returns the new text, the script is not changed.
     ///
