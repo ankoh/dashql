@@ -11,7 +11,8 @@ import { useWorkbookResults } from '../storage/workbook_results_provider.js';
 import { AGENT_HARNESSES, agentSessionOf, isAgentWorking, type AgentSession, type AgentSessionArgs } from './agent_session.js';
 import { createAgentSessionState, parseAgentSessionFile, reduceAgentSessionEvent, type AgentSessionEvent, type AgentSessionState } from './agent_session_state.js';
 import { isAgentConnectionAllowed, type AgentConnectionChoices } from './agent_connections.js';
-import { describeAgentCall, EXIT_FAILED, EXIT_OK, runAgentCommand, type AgentCommandHost, type AgentFollowTarget } from './agent_commands.js';
+import type { AgentFollowTarget, AgentToolHost } from './tools/agent_tool.js';
+import { runAgentStep } from './tools/agent_tools.js';
 import { buildAgentPrompt } from './agent_prompt.js';
 import { collectReferencedScripts } from './agent_script_references.js';
 
@@ -234,7 +235,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     // The events of the turns and the calls of the `dashql` commands of the agents
     React.useEffect(() => {
         if (bridge == null) return;
-        const host: AgentCommandHost = {
+        const host: AgentToolHost = {
             runtime,
             results,
             isConnectionAllowed: (workbook, connectionId) => isConnectionAllowedRef.current(workbook, connectionId),
@@ -250,29 +251,15 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
         const offCall = bridge.onCall(call => {
             const controller = new AbortController();
             calls.set(call.callId, controller);
-            // The call is a step of the turn, the page tells it better than the shell command that ran it
-            const step = { status: describeAgentCall(call), toolUseId: `call:${call.callId}` };
-            reduce(call.workbookId, { event: 'PreToolUse', ...step });
-            let error = '';
             const reply = {
                 out: (text: string) => bridge.reply({ callId: call.callId, out: text }),
-                err: (text: string) => {
-                    error += text;
-                    bridge.reply({ callId: call.callId, err: text });
-                },
+                err: (text: string) => bridge.reply({ callId: call.callId, err: text }),
             };
-            logger.info('The agent calls a command', { workbookId: call.workbookId, command: call.command }, LOG_CTX);
-            runAgentCommand(host, call, reply, controller.signal)
-                .catch(error => {
-                    reply.err(`error: ${stringifyError(error)}\n`);
-                    return EXIT_FAILED;
-                })
-                .then(exit => {
-                    calls.delete(call.callId);
-                    const failure = error.trim().split('\n')[0]?.replace(/^error: /, '') || 'failed';
-                    reduce(call.workbookId, { event: 'PostToolUse', ...step, ...(exit !== EXIT_OK ? { error: failure } : {}) });
-                    bridge.reply({ callId: call.callId, exit });
-                });
+            // The call is a step of the turn, the page tells it better than the shell command that ran it
+            void runAgentStep(host, call, `call:${call.callId}`, reply, controller.signal, event => reduce(call.workbookId, event)).then(exit => {
+                calls.delete(call.callId);
+                bridge.reply({ callId: call.callId, exit });
+            });
         });
         const offCancel = bridge.onCallCancel(callId => calls.get(callId)?.abort());
         return () => {

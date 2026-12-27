@@ -4,7 +4,7 @@ import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 
 import { AgentGraph } from './agent_graph.js';
 import { agentModels } from './agent_page.js';
-import { AGENT_TOOLS } from './agent_tools.js';
+import { AGENT_TOOLS } from '../tools/agent_tools.js';
 
 describe('the page of the agent', () => {
     let root: ReturnType<typeof createTestRoot> | null = null;

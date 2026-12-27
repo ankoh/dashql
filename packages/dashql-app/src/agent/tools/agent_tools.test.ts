@@ -6,13 +6,15 @@ import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 
-import { describeAgentCall, EXIT_FAILED, EXIT_OK, EXIT_USAGE, runAgentCommand, type AgentCall, type AgentCommandHost } from './agent_commands.js';
-import { AGENT_TOOLS } from './page/agent_tools.js';
+import type { AgentSessionEvent } from '../agent_session_state.js';
+import commands from './agent_commands.generated.json' with { type: 'json' };
+import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type AgentCall, type AgentToolHost } from './agent_tool.js';
+import { AGENT_TOOLS, runAgentStep, runAgentTool } from './agent_tools.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dql: dashql.DashQL;
 let runtime: Runtime;
-let host: AgentCommandHost & { onEdited: Mock<AgentCommandHost['onEdited']>; onFollow: Mock<AgentCommandHost['onFollow']> };
+let host: AgentToolHost & { onEdited: Mock<AgentToolHost['onEdited']>; onFollow: Mock<AgentToolHost['onFollow']> };
 let workbookId: string;
 
 beforeAll(async () => {
@@ -28,8 +30,8 @@ beforeEach(() => {
         results: null,
         isConnectionAllowed: (_workbook, connectionId) => connectionId === 'embedded',
         writeFile: async (_workbookId, kind, name) => `${kind === 'chart' ? 'charts' : 'results'}/${name}`,
-        onEdited: vi.fn<AgentCommandHost['onEdited']>(),
-        onFollow: vi.fn<AgentCommandHost['onFollow']>(),
+        onEdited: vi.fn<AgentToolHost['onEdited']>(),
+        onFollow: vi.fn<AgentToolHost['onFollow']>(),
         logger: new TestLogger(),
     };
 });
@@ -42,28 +44,56 @@ async function call(command: string, args: Record<string, unknown> = {}, input: 
     let out = '';
     let err = '';
     const request: AgentCall = { workbookId, command, args, input };
-    const exit = await runAgentCommand(host, request, { out: text => { out += text; }, err: text => { err += text; } }, new AbortController().signal);
+    const exit = await runAgentTool(host, request, { out: text => { out += text; }, err: text => { err += text; } }, new AbortController().signal);
     return { exit, out, err };
 }
 
-describe('the dashql commands of the agent', () => {
-    it('answers every tool that the page of the agent shows, dashql itself answers guide', async () => {
-        for (const { name } of AGENT_TOOLS.filter(tool => tool.name !== 'guide')) {
-            expect((await call(name)).err, name).not.toContain('knows no command');
-        }
-        expect((await call('guide')).err).toContain('knows no command');
+describe('the tools of the agent', () => {
+    it('answers every command of dashql', async () => {
+        expect(AGENT_TOOLS.map(tool => tool.name)).toEqual(commands.commands.map(command => command.name));
+        const guide = await call('guide');
+        expect([guide.exit, guide.out.includes('How to work:')]).toEqual([EXIT_OK, true]);
+    });
+
+    it('tells a model the arguments of a tool as JSON schema', () => {
+        expect(AGENT_TOOLS.find(tool => tool.name === 'vis edit')!.parameters).toEqual({
+            type: 'object',
+            properties: {
+                script: { type: 'string', description: expect.any(String) },
+                type: { type: 'string', enum: ['vegalite', 'kpi', 'markdown', 'table'], description: expect.any(String) },
+                input: { type: 'string', description: expect.any(String) },
+            },
+            required: ['script', 'type'],
+            additionalProperties: false,
+        });
+    });
+
+    it('tells the start and the end of a call as a step of the turn', async () => {
+        const events: AgentSessionEvent[] = [];
+        const reply = { out: vi.fn(), err: vi.fn() };
+        const run = (command: string, args: Record<string, unknown>) =>
+            runAgentStep(host, { workbookId, command, args, input: null }, 'call:1', reply, new AbortController().signal, event => events.push(event));
+        expect(await run('scripts', {})).toBe(EXIT_OK);
+        expect(await run('teleport', {})).toBe(EXIT_USAGE);
+        const step = (status: string) => ({ status, toolUseId: 'call:1' });
+        expect(events).toEqual([
+            { event: 'PreToolUse', ...step('List the scripts') },
+            { event: 'PostToolUse', ...step('List the scripts') },
+            { event: 'PreToolUse', ...step('dashql teleport') },
+            { event: 'PostToolUse', ...step('dashql teleport'), error: 'DashQL knows no command teleport, update the app' },
+        ]);
     });
 
     it('tells what a call does in one line', () => {
-        expect(describeAgentCall({ command: 'scripts', args: {} })).toBe('List the scripts');
-        expect(describeAgentCall({ command: 'script edit', args: { script: 'scripts/orders.sql' } })).toBe('Write orders');
-        expect(describeAgentCall({ command: 'script read', args: {} })).toBe('Read a script');
-        expect(describeAgentCall({ command: 'run', args: { scripts: [] } })).toBe('Run all scripts');
-        expect(describeAgentCall({ command: 'run', args: { scripts: ['a', 'b.sql', 3] } })).toBe('Run a, b');
-        expect(describeAgentCall({ command: 'catalog', args: { connection: 'hyper' } })).toBe('Look up the tables of hyper');
-        expect(describeAgentCall({ command: 'catalog', args: {} })).toBe('Look up the tables');
-        expect(describeAgentCall({ command: 'vis render', args: { script: 'chart' } })).toBe('Check the visualization of chart');
-        expect(describeAgentCall({ command: 'teleport', args: {} })).toBe('dashql teleport');
+        const describeCall = (command: string, args: Record<string, unknown>) => AGENT_TOOLS.find(tool => tool.name === command)!.describe(args);
+        expect(describeCall('scripts', {})).toBe('List the scripts');
+        expect(describeCall('script edit', { script: 'scripts/orders.sql' })).toBe('Write orders');
+        expect(describeCall('script read', {})).toBe('Read a script');
+        expect(describeCall('run', { scripts: [] })).toBe('Run all scripts');
+        expect(describeCall('run', { scripts: ['a', 'b.sql', 3] })).toBe('Run a, b');
+        expect(describeCall('catalog', { connection: 'hyper' })).toBe('Look up the tables of hyper');
+        expect(describeCall('catalog', {})).toBe('Look up the tables');
+        expect(describeCall('vis render', { script: 'chart' })).toBe('Check the visualization of chart');
     });
 
     it('names a script by its name or its file in any case', async () => {
@@ -106,16 +136,16 @@ describe('the dashql commands of the agent', () => {
         expect(connection.err).toContain('you may not use the connection trino');
         const noText = await call('script edit', { script: 'x' });
         expect(noText.exit).toBe(EXIT_USAGE);
-        expect(noText.err).toContain('--file');
+        expect(noText.err).toContain('missing input');
         const unknown = await call('drop');
         expect(unknown.exit).toBe(EXIT_USAGE);
         // dashql only types the arguments, the page checks their ranges
         const rows = await call('run', { scripts: [], rows: 10001 });
         expect(rows.exit).toBe(EXIT_USAGE);
-        expect(rows.err).toBe('error: --rows takes a number from 0 to 10000\n');
+        expect(rows.err).toBe('error: rows takes a number from 0 to 10000\n');
         await call('script edit', { script: 'chart' }, 'select 1');
         const width = await call('vis render', { script: 'chart', width: 0 });
-        expect([width.exit, width.err]).toEqual([EXIT_USAGE, 'error: --width takes a number from 1 to 4096\n']);
+        expect([width.exit, width.err]).toEqual([EXIT_USAGE, 'error: width takes a number from 1 to 4096\n']);
     });
 
     it('moves a script in the feed', async () => {
@@ -202,7 +232,7 @@ describe('the dashql commands of the agent', () => {
             return [exit, err];
         };
         expect(await reject('pie', '')).toEqual([EXIT_USAGE, expect.stringContaining('vegalite, kpi, markdown, table')]);
-        expect(await reject('vegalite', null)).toEqual([EXIT_USAGE, expect.stringContaining('--file')]);
+        expect(await reject('vegalite', null)).toEqual([EXIT_USAGE, expect.stringContaining('missing input')]);
         expect(await reject('vegalite', '{"mark": ')).toEqual([EXIT_FAILED, expect.stringMatching(/invalid Vega-Lite JSON.*sales is unchanged/)]);
         expect(await reject('vegalite', '[1]')).toEqual([EXIT_FAILED, expect.stringContaining('JSON object')]);
         expect(await reject('vegalite', '{"encoding": {}}')).toEqual([EXIT_FAILED, expect.stringContaining('has problems, sales is unchanged')]);

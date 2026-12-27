@@ -60,7 +60,7 @@ flowchart LR
    and the writes of Claude Code into `input/` are left out (`isPlumbingStep`): the page tells those steps itself.
 4. The agent runs `dashql` commands. Each one is a call that the main process passes to the page, the page answers on
    the live workbook and the answer goes back as text (see [The commands](#the-commands)). Every call is a step of the
-   turn with a line of the page (`describeAgentCall`: `Write orders`, `Run orders, customers`), failed when its exit
+   turn with a line of the page (`describe` of the tool: `Write orders`, `Run orders, customers`), failed when its exit
    code is not 0.
 5. The page folds the events into the conversation of the workbook (`reduceAgentSessionEvent` of
    `agent/agent_session_state.ts`): the turns with their steps and texts, the scripts that the agent
@@ -80,8 +80,16 @@ question.
 `dashql <command>` sends `POST /v1/call` with the token of the folder: `{workbookId, command, args, input}`. The page
 answers with text, streamed as NDJSON lines `{"out"}`, `{"err"}` and a last `{"exit"}`; `dashql` prints it and exits
 with the code (0 ok, 1 failed, 2 usage or DashQL not reachable). The command line tool parses the arguments against
-one command table and knows nothing of the workbook, the page does everything else (`agent/agent_commands.ts`). A
-`<script>` is a name with or without `.sql` or a path, compared case-insensitively: the core resolves it
+one command table and knows nothing of the workbook, the page does everything else.
+
+Every command is a tool, one object in `agent/tools/` (`AgentToolHandler`: its name, the line of its step and `run`).
+The build writes the command table of `packages/dashql-cli/src/commands.rs` as JSON for the app
+(`//packages/dashql-cli:commands`): the texts, a JSON schema of the arguments and the guide without the command line.
+`AGENT_TOOLS` (`agent/tools/agent_tools.ts`) joins both. The desktop app answers the calls of `dashql` with it, the page
+of the agent shows it, and a harness in the browser can hand the same list to a model: `runAgentStep` answers a call and
+tells its step to the conversation, wherever the call comes from.
+
+A `<script>` is a name with or without `.sql` or a path, compared case-insensitively: the core resolves it
 (`find_script_file` in `names.rs`, through `runScripts` of the core module), so `script edit Orders` changes `orders.sql`.
 
 | Command | The page |
@@ -164,7 +172,7 @@ that the next question resumes.
 
 - `AgentProvider` (`agent/agent_provider.tsx`) holds the conversations of the workbooks, the mode of the prompt (SQL
   or AI), the harness and the connections of the agent, follows `agent.onEvent`, answers `agent.onCall` with
-  `runAgentCommand` and aborts a call on `agent.onCallCancel`. Without the bridge, in the web app, `available` is false.
+  `runAgentStep` and aborts a call on `agent.onCallCancel`. Without the bridge, in the web app, `available` is false.
 - **The prompt** (`workbook/feed/workbook_composer.tsx`) takes SQL in SQL and a question in AI, without SQL completion.
   In AI it shows the connections of the agent, the switch of the harness and Ask, Stop while the agent works. Without
   the agents of a host, on the web and in the iOS app, it shows `AgentDesktopNotice` in place of the editor: agents run
@@ -185,8 +193,7 @@ that the next question resumes.
 - **The page of the agent** (`agent/page/agent_page.tsx`, `/workbooks/<id>/agent`, Agent in the rail) shows the agent as
   a graph in the style of the dataflow: the models left of Wobble, the tools right of it. The models are the native harness, which
   only an app with the bridge enables, and an LLM gateway for the browser and the phone, which has no setup yet. The
-  tools are the commands of `dashql` with the texts that the agent reads: the build writes the table of
-  `packages/dashql-cli/src/commands.rs` as JSON for the page (`//packages/dashql-cli:commands`). One card at a time shows
+  tools are `AGENT_TOOLS` with the texts that the agent reads. One card at a time shows
   its details, while the pointer is on it or after a click, and the graph makes room for it. A narrow page stacks the graph
   (`agent_graph_layout.ts`). It is a mode of the workbook in place of its views, like the shell at
   `/workbooks/<id>/shell` (`workbook_view_mode.tsx`). The workbench stays next to both and picks their workbook. The page is dark while the shell shows.
@@ -197,9 +204,9 @@ that the next question resumes.
 
 ## Adding a command
 
-1. Add it to the table of `packages/dashql-cli/src/commands.rs` with its arguments, and to the guide.
-   The page of the agent lists it from there.
-2. Answer it in `runAgentCommand` of `agent/agent_commands.ts` on the runtime, logic that fits the core goes into the
+1. Add it to the table of `packages/dashql-cli/src/commands.rs` with its parameters, and to the guide.
+   The parser, the schema and the page of the agent follow the table.
+2. Answer it with a tool in `agent/tools/` on the runtime and list it in `agent_tools.ts`, logic that fits the core goes into the
    core ([core_first.md](../agents/core_first.md)).
 3. The binary and the page ship together, there is no protocol version to raise.
 
@@ -223,4 +230,4 @@ a command line from the page, a secret on disk besides the token of the session.
 | Main process | `//packages/dashql-native:test`: the readers of the three harnesses, the arguments, the server (token, 409, 413, cancel), the process group, the folder |
 | Tauri host | `//packages/dashql-tauri:agent_host_unit_test` (the readers, the server, the host) and `:agent_host_test` (the server, the harnesses and the host with a fake Claude Code and the real `dashql`), both on Linux too; `:agent_app_test` (macOS) asks in the real app through the bridge |
 | Harnesses | `//tests/agents`: real Claude Code and Codex with a fake model through the compiled host, a fake page that answers the calls, resume |
-| Page | `agent/agent_commands.test.ts` on a test runtime, `agent_session_state.test.ts` (the conversation of a workbook), `agent_session.test.ts`, `agent_prompt_panel.test.tsx`, the composer and prompt tests; the page test `app_agent_web` (the notice of the web app) |
+| Page | `agent/tools/agent_tools.test.ts` on a test runtime, `agent_session_state.test.ts` (the conversation of a workbook), `agent_session.test.ts`, `agent_prompt_panel.test.tsx`, the composer and prompt tests; the page test `app_agent_web` (the notice of the web app) |

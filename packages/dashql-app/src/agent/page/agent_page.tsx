@@ -5,7 +5,7 @@ import { WorkbookAreaHeader } from '../../workbook/workbook_area_header.js';
 import { useAgentControls } from '../agent_provider.js';
 import { AGENT_HARNESSES } from '../agent_session.js';
 import { AgentGraph, type AgentModel } from './agent_graph.js';
-import { AGENT_TOOLS } from './agent_tools.js';
+import { AGENT_TOOLS } from '../tools/agent_tools.js';
 
 /// The models of the agent: the harnesses of the machine, which only the desktop app runs, and the LLM gateway for the
 /// browser and the phone. The gateway has no setup yet.

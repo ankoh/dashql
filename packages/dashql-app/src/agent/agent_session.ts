@@ -1,7 +1,7 @@
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 
-import type { AgentFollowTarget } from './agent_commands.js';
+import type { AgentFollowTarget } from './tools/agent_tool.js';
 import type { AgentSessionState, AgentSessionTurn } from './agent_session_state.js';
 
 export type { AgentFollowTarget };

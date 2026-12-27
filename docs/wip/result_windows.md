@@ -118,9 +118,9 @@ Lands before step 3. The readers that take the Arrow table of a result by its ha
 | --- | --- | --- | --- |
 | Vega-Lite chart, the crossfilter | `vegalite_view.tsx` (`arrowTableToRows` of `vegalite/vegalite_rows.ts`) | all | the first 10 000 rows with their row numbers (`previewRows`), a warning triangle when capped |
 | Chart PNG download | `chart_download_button.tsx` | all | as the chart |
-| Chart of the agent | `agent_commands.ts` (`renderChart`) | all | as the chart, a ⚠ problem when capped |
+| Chart of the agent | `agent/tools/vis_tools.ts` | all | as the chart, a ⚠ problem when capped |
 | KPI card | `kpi_view.tsx` (`readKpi`) | all of two columns | the last 1000 rows (`previewRows`) |
-| KPI check of the agent | `agent_commands.ts` (`readKpi`) | at most 1000 | the same bounded read |
+| KPI check of the agent | `agent/tools/vis_tools.ts` (`readKpi`) | at most 1000 | the same bounded read |
 | Markdown card | `markdown_view.tsx` | all | the first 100 rows (`previewRows`) |
 | Plan tab of the shell | `shell_query_result_overlay.tsx` (`getPlanResultText`) | one cell | the first row (`previewRows`) |
 | Rows of `run --rows N` of the agent | `agent_output.ts`, `workbook_run_report.ts` | at most 10 000 | a window of the data frame (`readResultRows`) |

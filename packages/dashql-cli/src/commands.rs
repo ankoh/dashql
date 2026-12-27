@@ -1,6 +1,37 @@
 //! The commands of `dashql`, one table that makes the usage and that the parser of the arguments follows
 
-/// A command of `dashql`
+/// How the command line takes a parameter
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// The next positional argument
+    Required,
+    /// The next positional argument, if there is one
+    Optional,
+    /// All positional arguments that are left
+    Rest,
+    /// `--name <text>`
+    Text,
+    /// `--name <n>`
+    Number,
+    /// `--name`
+    Flag,
+}
+
+/// A parameter of a command
+pub struct Param {
+    pub name: &'static str,
+    pub kind: Kind,
+    /// The values that it takes, empty for any
+    pub values: &'static [&'static str],
+    /// What it is, for the schema that a model reads
+    pub does: &'static str,
+}
+
+const fn param(name: &'static str, kind: Kind, does: &'static str) -> Param {
+    Param { name, kind, values: &[], does }
+}
+
+/// A command of `dashql`, a tool of the agent
 pub struct Command {
     /// The name on the command line, two words for a command of a group, e.g. `script edit`
     pub name: &'static str,
@@ -8,51 +39,131 @@ pub struct Command {
     pub args: &'static str,
     /// What it does, one line
     pub does: &'static str,
+    pub params: &'static [Param],
+    /// The text that the command takes from `--file` or stdin: what it is
+    pub input: Option<&'static str>,
 }
+
+const SCRIPT: Param = param("script", Kind::Required, "The name of the script, like orders");
+const REFRESH: Param = param("refresh", Kind::Flag, "Run the scripts again instead of reading their stored results");
 
 /// The commands, in the order of the usage
 pub const COMMANDS: [Command; 13] = [
-    Command { name: "guide", args: "", does: "How to work on DashQL with these commands, read it first" },
+    Command {
+        name: "guide",
+        args: "",
+        does: "How to work on DashQL with these commands, read it first",
+        params: &[],
+        input: None,
+    },
     Command {
         name: "catalog",
         args: "[<connection>]",
         does: "The tables that you can query, as CREATE TABLE statements",
+        params: &[param(
+            "connection",
+            Kind::Optional,
+            "The id or the name of a connection, every connection that you may use without it",
+        )],
+        input: None,
     },
     Command {
         name: "scripts",
         args: "",
         does: "The scripts in the order of the feed, the connections and the attachments",
+        params: &[],
+        input: None,
     },
-    Command { name: "script read", args: "<script>", does: "The text of a script" },
+    Command { name: "script read", args: "<script>", does: "The text of a script", params: &[SCRIPT], input: None },
     Command {
         name: "script edit",
         args: "<script> [--file <file>] [--connection <id>]",
         does: "Replace or create a script with the text of the file or of stdin",
+        params: &[
+            SCRIPT,
+            param(
+                "connection",
+                Kind::Text,
+                "The id of the connection to run on. Without it a new script runs on the connection of the script before it.",
+            ),
+        ],
+        input: Some("The whole text of the script, SQL with its comments"),
     },
     Command {
         name: "script move",
         args: "<script> (--before <script> | --after <script> | --first | --last)",
         does: "Move a script in the feed",
+        params: &[
+            SCRIPT,
+            param("before", Kind::Text, "Move it before this script. Name one place: before, after, first or last."),
+            param("after", Kind::Text, "Move it after this script"),
+            param("first", Kind::Flag, "Move it to the start of the feed"),
+            param("last", Kind::Flag, "Move it to the end of the feed"),
+        ],
+        input: None,
     },
-    Command { name: "script lint", args: "<script>", does: "Check a script without running it" },
-    Command { name: "script format", args: "<script>", does: "Pretty print a script in place" },
-    Command { name: "vis read", args: "<script>", does: "The @vis tag of a script: its type, then its content" },
+    Command {
+        name: "script lint",
+        args: "<script>",
+        does: "Check a script without running it",
+        params: &[SCRIPT],
+        input: None,
+    },
+    Command {
+        name: "script format",
+        args: "<script>",
+        does: "Pretty print a script in place",
+        params: &[SCRIPT],
+        input: None,
+    },
+    Command {
+        name: "vis read",
+        args: "<script>",
+        does: "The @vis tag of a script: its type, then its content",
+        params: &[SCRIPT],
+        input: None,
+    },
     Command {
         name: "vis edit",
         args: "<script> (vegalite | kpi | markdown | table) [--file <file>]",
         does: "Show the last query of a script as a chart, a KPI card, Markdown or a table, with the content of the file or of stdin",
+        params: &[
+            SCRIPT,
+            Param {
+                name: "type",
+                kind: Kind::Required,
+                values: &["vegalite", "kpi", "markdown", "table"],
+                does: "The type of the visualization",
+            },
+        ],
+        input: Some(
+            "The content: a Vega-Lite spec as JSON object, the options of a KPI card, a Markdown template, nothing for a table",
+        ),
     },
     Command {
         name: "vis render",
         args: "<script> [--width <n>] [--height <n>] [--refresh]",
         does: "Check the visualization of a script against its result, render a chart as PNG",
+        params: &[
+            SCRIPT,
+            param("width", Kind::Number, "The width of the PNG in pixels"),
+            param("height", Kind::Number, "The height of the PNG in pixels"),
+            REFRESH,
+        ],
+        input: None,
     },
     Command {
         name: "run",
         args: "[<script>...] [--refresh] [--rows <n>]",
         does: "Run scripts in DashQL, print their first rows and the files of their results",
+        params: &[
+            param("scripts", Kind::Rest, "The names of the scripts, every script of the workbook when empty"),
+            REFRESH,
+            param("rows", Kind::Number, "The rows to print of every result, 10 by default and up to 10000"),
+        ],
+        input: None,
     },
-    Command { name: "help", args: "", does: "This usage" },
+    Command { name: "help", args: "", does: "This usage", params: &[], input: None },
 ];
 
 /// The width of the first column of the usage
@@ -143,5 +254,22 @@ mod tests {
         let group = "vis is a group of commands: vis read, vis edit, vis render";
         assert_eq!(find("vis"), Err(group.into()));
         assert_eq!(find("vis orders"), Err(group.into()));
+    }
+
+    #[test]
+    fn shows_every_parameter_in_the_usage() {
+        for command in &COMMANDS {
+            for param in command.params {
+                let shown = match param.kind {
+                    Kind::Text | Kind::Number => format!("--{} <", param.name),
+                    Kind::Flag => format!("--{}", param.name),
+                    Kind::Rest => "...]".to_string(),
+                    _ if !param.values.is_empty() => format!("({})", param.values.join(" | ")),
+                    _ => format!("<{}>", param.name),
+                };
+                assert!(command.args.contains(&shown), "{} {shown}", command.name);
+            }
+            assert_eq!(command.args.contains("--file"), command.input.is_some(), "{}", command.name);
+        }
     }
 }

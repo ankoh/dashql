@@ -146,7 +146,7 @@ fn sends_a_call_and_streams_its_answer() {
     assert!(request.head.contains("Content-Type: application/json\r\n"));
     assert_eq!(
         request.body,
-        json!({"workbookId": "wb1", "command": "run", "args": {"scripts": ["orders"], "refresh": false, "rows": 5}, "input": null})
+        json!({"workbookId": "wb1", "command": "run", "args": {"scripts": ["orders"], "rows": 5}, "input": null})
     );
 }
 

@@ -8,7 +8,7 @@ import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 
 import { Wobble, WobbleMode } from '../wobble.js';
 import { layoutAgentGraph, type AgentGraphBox } from './agent_graph_layout.js';
-import type { AgentTool } from './agent_tools.js';
+import type { AgentTool } from '../tools/agent_tools.js';
 import { useCardDetails } from './use_card_details.js';
 
 /// A way to reach a language model, a box left of Wobble
