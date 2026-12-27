@@ -23,7 +23,6 @@ use dashql_core_runtime::connections::label::is_hyper_wasm_connection;
 use dashql_core_runtime::connections::ConnectionAction;
 use dashql_core_runtime::host::signal::{oneshot, Sender};
 use dashql_core_runtime::host::{Host, HostError, LogLevel};
-use dashql_core_runtime::workbook::WorkbookAction;
 use dashql_core_storage::restore::connection_state;
 use dashql_core_storage::storage::keys::is_reloaded_key;
 use dashql_core_storage::storage::{FolderListing, HoldReason, WriteTask};
@@ -458,10 +457,10 @@ impl ExternalChanges {
                 .map_err(|error| HostError::new(error.what()))?;
             // The name and the default view on disk win as well
             self.workbooks
-                .apply(workbook_id, WorkbookAction::RenameWorkbook { name: stored_name })
+                .change(workbook_id, |workbook| workbook.rename(stored_name.as_deref()))
                 .map_err(|error| HostError::new(error.what()))?;
             self.workbooks
-                .apply(workbook_id, WorkbookAction::SetDefaultView { view: stored_view })
+                .change(workbook_id, |workbook| workbook.set_default_view(stored_view.as_deref()))
                 .map_err(|error| HostError::new(error.what()))?;
             self.runs.describe_attachments();
         }

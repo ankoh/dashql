@@ -90,7 +90,7 @@ The compiler snapshots (`tests/snapshots/compiler/`, `//packages/dashql-core-run
 show the text that a connection receives. A case is a workbook of the runtime: its connections with their dialect, kind,
 capabilities and catalog, its scripts, and the values of `inputs` that controls set (`- {name: min, value: 10}`). The
 harness applies a value like the app, the literal of `SqlLiteral::from_value` with the type of the input written by
-`SetWorkbookInput`, and runs the change of the inputs, a case without inputs runs the workbook. The run
+`Workbook::set_input`, and runs the change of the inputs, a case without inputs runs the workbook. The run
 (`workbook_run::start_run`) hands its statements to a host that records them and ends them at once. The snapshot lists
 the literal or the error of every value, the statements with their script, their SQL, whether they are the result of the
 script with its renderer, the scripts they inline and the file they materialize, the events of the scripts that didn't

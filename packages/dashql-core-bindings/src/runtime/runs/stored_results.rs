@@ -18,12 +18,13 @@ use std::rc::Rc;
 use dashql_core_runtime::connections::label::is_hyper_wasm_connection;
 use dashql_core_runtime::executor::StoredFile;
 use dashql_core_runtime::host::{Host, LocalFuture, LogLevel};
-use dashql_core_runtime::workbook::{ScriptStoredResult, WorkbookAction, WorkbookScript};
+use dashql_core_runtime::workbook::{ScriptStoredResult, WorkbookScript};
 use dashql_core_runtime::workbook_run::{start_run, PlanRun, RunOptions};
 
 use super::view::WorkbookRunKind;
 use super::{HeldRun, Runs};
 use crate::runtime::results;
+use crate::runtime::workbooks::Changed;
 
 /// What the runtime looks up of the stored results of the workbooks
 #[derive(Default)]
@@ -152,7 +153,9 @@ impl Runs {
                     }
                 });
                 // A script that is gone meanwhile shows nothing, the workbook is pending again then
-                let _ = runs.workbooks.apply(&workbook_id, WorkbookAction::SetStoredResult { key: *key, stored });
+                let _ = runs.workbooks.change_part(&workbook_id, Changed::Scripts { derives: false }, |workbook| {
+                    workbook.set_stored_result(*key, stored)
+                });
             }
             // A change during the lookup looks the workbook up again
             if runs.stored.pending.borrow().contains(&workbook_id) {

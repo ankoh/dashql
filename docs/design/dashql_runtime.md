@@ -337,8 +337,11 @@ A new action:
 
 1. A variant of the union of its target in `runtime/actions.rs`, with doc comments, they become the declarations.
 2. An arm in the dispatch of its target in `runtime.rs`: `dispatch_computation`, `dispatch_connection`,
-   `dispatch_workbook`, which maps it to a `WorkbookAction` of `workbook.rs` that `Workbooks::apply` settles, or
-   `dispatch_app`. The matches are exhaustive.
+   `dispatch_workbook` or `dispatch_app`. The matches are exhaustive. A change of a workbook is a method of `Workbook`
+   (`workbook.rs`) that the arm calls through `Workbooks::change`, e.g. `rename_script`: it checks `check_writable` if it
+   changes what the workbook says, publishes the table parameters if the scripts or the attachments changed
+   (`scripts_changed`), and returns what changed with the files to write. A change that touches only what the scripts
+   show or their analyses goes through `Workbooks::change_part`, which marks less.
 3. Its outcome: `DispatchOutcome::changed(changed)`, `created(id)` or `failed(error)`. The service marks what it
    changed, a workbook action through `Workbooks::settle`.
 4. A test in the crate (`tests/workbook_test.rs` for a workbook) and a step in the property test of

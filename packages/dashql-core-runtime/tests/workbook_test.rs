@@ -11,7 +11,7 @@ use dashql_core_runtime::connections::ConnectionParams;
 use dashql_core_runtime::workbook::{
     new_catalog, text_change, ConnectionCopy, EditorUpdateId, ExternalChanges, ScriptConnection,
     ScriptConnectionProfile, ScriptKey, ScriptList, ScriptListEntry, ScriptStoredResult, StoredScript, TextChange,
-    Workbook, WorkbookAction, WorkbookEffect, WorkbookOrigin,
+    Workbook, WorkbookEffect, WorkbookOrigin,
 };
 
 /// Connection params of their JSON text
@@ -59,9 +59,7 @@ fn files(workbook: &Workbook) -> Vec<&str> {
 }
 
 fn create(workbook: &mut Workbook, index: Option<usize>, text: Option<&str>, base: &str) -> Vec<WorkbookEffect> {
-    let action =
-        WorkbookAction::CreateScript { index, text: text.map(str::to_string), base: base.into(), connection: None };
-    workbook.apply(action).unwrap().effects
+    workbook.create_script(index, text.map(str::to_string), base, None).unwrap().effects
 }
 
 /// An editor event that replaces the text and analyzes it, like typing in CodeMirror
@@ -93,7 +91,7 @@ fn cursor(workbook: &Workbook, key: ScriptKey, offset: u64) -> EditorEventT {
 fn appends_a_script_with_text_analyzes_it_and_writes_it() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1"), ("beta.sql", "select 2")]);
     let alpha = key(&workbook, "alpha.sql");
-    workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key: alpha }).unwrap();
+    workbook.analyze_outdated_script(alpha).unwrap();
     assert!(!workbook.script(alpha).unwrap().is_analysis_outdated());
 
     let effects = create(&mut workbook, None, Some("create table t (x int)"), "gamma");
@@ -114,8 +112,7 @@ fn appends_a_script_with_text_analyzes_it_and_writes_it() {
 #[test]
 fn inserts_at_a_feed_index_with_a_unique_name() {
     let (mut workbook, _) = workbook(&[("alpha.sql", ""), ("beta.sql", "")]);
-    let action = WorkbookAction::CreateScript { index: Some(1), text: None, base: "alpha".into(), connection: None };
-    let outcome = workbook.apply(action).unwrap();
+    let outcome = workbook.create_script(Some(1), None, "alpha", None).unwrap();
     assert_eq!(files(&workbook), ["alpha.sql", "alpha-2.sql", "beta.sql"]);
     // The outcome names the created script
     assert_eq!(outcome.created, Some(key(&workbook, "alpha-2.sql")));
@@ -153,47 +150,41 @@ fn uses_the_connections_of_its_scripts_and_then_its_pending_connection() {
 #[test]
 fn deletes_the_last_script_and_keeps_its_connection_for_the_next_one() {
     let (mut workbook, main) = workbook(&[("alpha.sql", "create table t (x int)")]);
-    workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key: key(&workbook, "alpha.sql") }).unwrap();
+    workbook.analyze_outdated_script(key(&workbook, "alpha.sql")).unwrap();
     create(&mut workbook, None, None, "beta");
     assert!(workbook.pending_connection().is_none());
-    let outcome = workbook.apply(WorkbookAction::DeleteScript { file_name: "alpha.sql".into() }).unwrap();
+    let outcome = workbook.delete_script("alpha.sql").unwrap();
     assert!(outcome.changed);
     assert_eq!(outcome.effects[0], WorkbookEffect::DeleteScript { file_name: "alpha.sql".into() });
     // The table of the deleted script is gone from the catalog, the remaining script resolves again
     assert!(workbook.script_by_file("beta.sql").unwrap().is_analysis_outdated());
-    workbook.apply(WorkbookAction::DeleteScript { file_name: "beta.sql".into() }).unwrap();
+    workbook.delete_script("beta.sql").unwrap();
     assert!(workbook.scripts().is_empty());
     assert!(workbook.pending_connection().is_some_and(|pending| Rc::ptr_eq(pending, &main)));
     // An unknown script changes nothing
-    assert!(!workbook.apply(WorkbookAction::DeleteScript { file_name: "missing.sql".into() }).unwrap().changed);
+    assert!(!workbook.delete_script("missing.sql").unwrap().changed);
 }
 
 #[test]
 fn renames_in_place_with_a_unique_name() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1"), ("beta.sql", "select 2")]);
     let beta = key(&workbook, "beta.sql");
-    let outcome = workbook
-        .apply(WorkbookAction::RenameScript { file_name: "beta.sql".into(), new_name: "Alpha.SQL".into() })
-        .unwrap();
+    let outcome = workbook.rename_script("beta.sql", "Alpha.SQL").unwrap();
     assert_eq!(files(&workbook), ["alpha.sql", "Alpha-2.sql"]);
     assert_eq!(key(&workbook, "Alpha-2.sql"), beta);
     assert_eq!(outcome.effects[0], WorkbookEffect::RenameScript { from: "beta.sql".into(), to: "Alpha-2.sql".into() });
     // The same name writes the unchanged text, a name that is no file name is ignored
-    let same = workbook
-        .apply(WorkbookAction::RenameScript { file_name: "alpha.sql".into(), new_name: "alpha".into() })
-        .unwrap();
+    let same = workbook.rename_script("alpha.sql", "alpha").unwrap();
     assert!(!same.changed);
     assert_eq!(same.effects, [WorkbookEffect::WriteScript { file_name: "alpha.sql".into(), text: "select 1".into() }]);
-    let invalid =
-        workbook.apply(WorkbookAction::RenameScript { file_name: "alpha.sql".into(), new_name: "a/b".into() }).unwrap();
+    let invalid = workbook.rename_script("alpha.sql", "a/b").unwrap();
     assert!(!invalid.changed && invalid.effects.is_empty());
 }
 
 #[test]
 fn reorders_through_the_script_list() {
     let (mut workbook, _) = workbook(&[("alpha.sql", ""), ("beta.sql", ""), ("gamma.sql", "")]);
-    let outcome =
-        workbook.apply(WorkbookAction::ReorderScripts { order: vec!["gamma.sql".into(), "alpha.sql".into()] }).unwrap();
+    let outcome = workbook.reorder_scripts(&vec!["gamma.sql".into(), "alpha.sql".into()]).unwrap();
     assert_eq!(files(&workbook), ["gamma.sql", "alpha.sql", "beta.sql"]);
     let entry = |name: &str| ScriptListEntry { name: name.into(), connection_id: "main".into() };
     assert_eq!(
@@ -204,8 +195,7 @@ fn reorders_through_the_script_list() {
         })]
     );
     // The same order changes nothing
-    let same =
-        workbook.apply(WorkbookAction::ReorderScripts { order: vec!["gamma.sql".into(), "gamma.sql".into()] }).unwrap();
+    let same = workbook.reorder_scripts(&vec!["gamma.sql".into(), "gamma.sql".into()]).unwrap();
     assert!(!same.changed && same.effects.is_empty());
 }
 
@@ -214,7 +204,7 @@ fn writes_typed_text_but_not_a_moved_cursor() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1")]);
     let alpha = key(&workbook, "alpha.sql");
     let event = typed(&workbook, alpha, "select 42");
-    let outcome = workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).unwrap();
+    let outcome = workbook.apply_editor_event(alpha, event, None).unwrap();
     assert!(outcome.changed);
     // The update is the one that the script holds now
     assert!(outcome.editor_update.is_none());
@@ -226,7 +216,7 @@ fn writes_typed_text_but_not_a_moved_cursor() {
 
     let revision = workbook.script(alpha).unwrap().revision();
     let event = cursor(&workbook, alpha, 3);
-    let outcome = workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).unwrap();
+    let outcome = workbook.apply_editor_event(alpha, event, None).unwrap();
     assert!(outcome.effects.is_empty());
     // The cursor is part of the projection that the editor shows
     assert!(workbook.script(alpha).unwrap().revision() > revision);
@@ -243,7 +233,7 @@ fn settle(workbook: &mut Workbook) -> usize {
             return analyses;
         }
         for key in keys {
-            workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key }).unwrap();
+            workbook.analyze_outdated_script(key).unwrap();
             analyses += 1;
         }
     }
@@ -261,22 +251,20 @@ fn analyzes_the_readers_of_changed_declarations_again() {
 
     // Typing a new table publishes it, the query must resolve again
     let event = typed(&workbook, tables, "create table t (x int, y int)");
-    workbook.apply(WorkbookAction::ApplyEditorEvent { key: tables, event, known: None }).unwrap();
+    workbook.apply_editor_event(tables, event, None).unwrap();
     assert!(workbook.script(query).unwrap().is_analysis_outdated());
-    assert!(workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key: query }).unwrap().changed);
+    assert!(workbook.analyze_outdated_script(query).unwrap().changed);
     settle(&mut workbook);
     // A current script isn't analyzed again
-    assert!(!workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key: query }).unwrap().changed);
+    assert!(!workbook.analyze_outdated_script(query).unwrap().changed);
 }
 
 #[test]
 fn sets_the_text_of_a_script() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1"), ("beta.sql", "select 2")]);
     let (alpha, beta) = (key(&workbook, "alpha.sql"), key(&workbook, "beta.sql"));
-    workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key: beta }).unwrap();
-    let outcome = workbook
-        .apply(WorkbookAction::SetScriptText { key: alpha, text: "select 3".into(), with_diff: false })
-        .unwrap();
+    workbook.analyze_outdated_script(beta).unwrap();
+    let outcome = workbook.set_script_text(alpha, "select 3", false).unwrap();
     assert_eq!(workbook.script(alpha).unwrap().text(), "select 3");
     assert!(!workbook.script(alpha).unwrap().is_analysis_outdated());
     assert!(workbook.script(beta).unwrap().is_analysis_outdated());
@@ -287,7 +275,7 @@ fn sets_the_text_of_a_script() {
 }
 
 fn set_text(workbook: &mut Workbook, key: ScriptKey, text: &str, with_diff: bool) {
-    workbook.apply(WorkbookAction::SetScriptText { key, text: text.into(), with_diff }).unwrap();
+    workbook.set_script_text(key, text, with_diff).unwrap();
 }
 
 fn text(workbook: &Workbook, key: ScriptKey) -> String {
@@ -321,7 +309,7 @@ fn restages_a_rewrite_of_a_script_with_a_staged_diff_against_the_text_before_it(
     set_text(&mut workbook, alpha, moved, true);
     assert_eq!(text(&workbook, alpha), moved);
     assert_eq!(prior_text(&workbook, alpha).as_deref(), Some(original));
-    let outcome = workbook.apply(WorkbookAction::RejectPendingDiff { key: alpha }).unwrap();
+    let outcome = workbook.reject_pending_diff(alpha).unwrap();
     assert_eq!(text(&workbook, alpha), original);
     assert_eq!(prior_text(&workbook, alpha), None);
     assert_eq!(outcome.effects, [WorkbookEffect::WriteScript { file_name: "alpha.sql".into(), text: original.into() }]);
@@ -348,11 +336,11 @@ fn stages_no_rewrite_of_a_blank_script() {
 fn keeps_the_rewritten_text_when_a_staged_diff_is_accepted() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 2 as x, 3 as y")]);
     let alpha = key(&workbook, "alpha.sql");
-    assert!(!workbook.apply(WorkbookAction::AcceptPendingDiff { key: alpha }).unwrap().changed);
-    workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: r#"{"mark":"bar"}"#.into() }).unwrap();
+    assert!(!workbook.accept_pending_diff(alpha).unwrap().changed);
+    workbook.set_script_vis_spec(alpha, r#"{"mark":"bar"}"#).unwrap();
     let rewritten = text(&workbook, alpha);
     assert!(rewritten.contains("@vis vegalite"));
-    let outcome = workbook.apply(WorkbookAction::AcceptPendingDiff { key: alpha }).unwrap();
+    let outcome = workbook.accept_pending_diff(alpha).unwrap();
     assert!(outcome.changed && outcome.effects.is_empty());
     assert_eq!(prior_text(&workbook, alpha), None);
     assert_eq!(text(&workbook, alpha), rewritten);
@@ -366,7 +354,7 @@ fn stages_the_chart_spec_for_the_vis_tag_of_the_last_statement() {
     set_text(&mut workbook, alpha, original, false);
 
     // A query without tags gets a new comment in front of the last statement
-    workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: r#"{"mark":"bar"}"#.into() }).unwrap();
+    workbook.set_script_vis_spec(alpha, r#"{"mark":"bar"}"#).unwrap();
     let staged = text(&workbook, alpha);
     let tag = staged.find("@vis vegalite").expect("a vis tag");
     assert!(staged.starts_with("create table t (a int);") && tag < staged.find("select 2").unwrap(), "{staged}");
@@ -375,18 +363,18 @@ fn stages_the_chart_spec_for_the_vis_tag_of_the_last_statement() {
     assert!(spec.contains(r#""mark": "bar""#) && spec.contains(r#""$sql""#), "{spec}");
     // The rewrite waits for the user like a formatting, rejecting it restores the script
     assert_eq!(prior_text(&workbook, alpha).as_deref(), Some(original));
-    workbook.apply(WorkbookAction::RejectPendingDiff { key: alpha }).unwrap();
+    workbook.reject_pending_diff(alpha).unwrap();
     assert_eq!(text(&workbook, alpha), original);
 
     // A card tag survives a rewrite of the renderer
     let card = "/* @vis vegalite {\"mark\":\"bar\"}\n   @board width=4 height=2 */\nselect 2 as x, 3 as y";
     set_text(&mut workbook, alpha, card, false);
-    workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: r#"{"mark":"line"}"#.into() }).unwrap();
+    workbook.set_script_vis_spec(alpha, r#"{"mark":"line"}"#).unwrap();
     assert!(text(&workbook, alpha).contains("@board width=4 height=2"));
     assert!(!text(&workbook, alpha).contains("\"bar\""));
 
     // Every edit restages the diff against the text before the first edit
-    workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: r#"{"mark":"point"}"#.into() }).unwrap();
+    workbook.set_script_vis_spec(alpha, r#"{"mark":"point"}"#).unwrap();
     let edited = text(&workbook, alpha);
     assert!(edited.contains("point"));
     assert!(vegalite_spec(&workbook, alpha).is_some_and(|spec| spec.contains("point")));
@@ -399,13 +387,12 @@ fn stages_the_chart_spec_for_the_vis_tag_of_the_last_statement() {
 
     // An unchanged spec leaves the workbook alone
     let revision = workbook.revision();
-    let same =
-        workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: r#"{"mark":"point"}"#.into() }).unwrap();
+    let same = workbook.set_script_vis_spec(alpha, r#"{"mark":"point"}"#).unwrap();
     assert!(!same.changed);
     assert_eq!((workbook.revision(), text(&workbook, alpha)), (revision, edited));
 
     // Rejecting the diff restores the text before the first edit
-    workbook.apply(WorkbookAction::RejectPendingDiff { key: alpha }).unwrap();
+    workbook.reject_pending_diff(alpha).unwrap();
     assert_eq!(text(&workbook, alpha), card);
 }
 
@@ -416,9 +403,7 @@ fn writes_the_value_of_an_input_into_the_scripts_that_use_it() {
     set_text(&mut workbook, a, "/* @param :min = 1 */\nselect :min::int", false);
     set_text(&mut workbook, b, "select :min", false);
     let c_revision = workbook.script(c).unwrap().revision();
-    let input =
-        |keys: Vec<ScriptKey>| WorkbookAction::SetWorkbookInput { name: "min".into(), literal: "20".into(), keys };
-    let outcome = workbook.apply(input(vec![a, b])).unwrap();
+    let outcome = workbook.set_input("min", "20", &[a, b]).unwrap();
     assert_eq!(text(&workbook, a), "/** @param :min = 20 */\nselect :min::int");
     assert_eq!(text(&workbook, b), "/** @param :min = 20 */\nselect :min");
     assert_eq!(
@@ -433,7 +418,7 @@ fn writes_the_value_of_an_input_into_the_scripts_that_use_it() {
         .contains(&WorkbookEffect::WriteScript { file_name: "b.sql".into(), text: text(&workbook, b) }));
     // A script that doesn't use the input stays, the same value changes nothing
     assert_eq!(workbook.script(c).unwrap().revision(), c_revision);
-    let same = workbook.apply(input(vec![a, b])).unwrap();
+    let same = workbook.set_input("min", "20", &[a, b]).unwrap();
     assert!(!same.changed && same.effects.is_empty());
 }
 
@@ -446,14 +431,12 @@ fn refuses_the_value_of_an_input_that_a_script_cannot_hold() {
     let line_comment = "-- @param :glob = '/*.x'\n-- @param :path = 'x'\nselect :path, :glob";
     set_text(&mut workbook, b, line_comment, false);
     set_text(&mut workbook, c, "selec :path", false);
-    let input =
-        |keys: Vec<ScriptKey>| WorkbookAction::SetWorkbookInput { name: "path".into(), literal: "'y'".into(), keys };
-    let error = workbook.apply(input(vec![a, b, c])).unwrap_err();
+    let error = workbook.set_input("path", "'y'", &[a, b, c]).unwrap_err();
     assert_eq!(error.message, "b.sql can't hold the value: a comment tag cannot contain /* or */");
     assert_eq!(text(&workbook, a), "/** @param :path = 'x' */\nselect :path");
     assert_eq!(text(&workbook, b), line_comment);
     // A script that doesn't parse is left out
-    workbook.apply(input(vec![a, c])).unwrap();
+    workbook.set_input("path", "'y'", &[a, c]).unwrap();
     assert_eq!(text(&workbook, a), "/** @param :path = 'y' */\nselect :path");
     assert_eq!(text(&workbook, c), "selec :path");
 }
@@ -482,11 +465,11 @@ fn accepts_a_staged_rewrite_when_the_user_types() {
     assert!(prior_text(&workbook, alpha).is_some());
     // A moved cursor keeps it, a typed character accepts it
     let event = cursor(&workbook, alpha, 2);
-    workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).unwrap();
+    workbook.apply_editor_event(alpha, event, None).unwrap();
     assert!(prior_text(&workbook, alpha).is_some());
     let mut event = typed(&workbook, alpha, "select 2 as x, 4 as y");
     event.origin = EditorEventOrigin::USER;
-    workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).unwrap();
+    workbook.apply_editor_event(alpha, event, None).unwrap();
     assert!(prior_text(&workbook, alpha).is_none());
 }
 
@@ -494,10 +477,10 @@ fn accepts_a_staged_rewrite_when_the_user_types() {
 fn marks_the_scripts_of_an_updated_catalog_outdated() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1")]);
     let alpha = key(&workbook, "alpha.sql");
-    workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key: alpha }).unwrap();
-    let other = workbook.apply(WorkbookAction::CatalogDidUpdate { connection_id: "other".into() }).unwrap();
+    workbook.analyze_outdated_script(alpha).unwrap();
+    let other = workbook.catalog_did_update("other").unwrap();
     assert!(!other.changed);
-    assert!(workbook.apply(WorkbookAction::CatalogDidUpdate { connection_id: "main".into() }).unwrap().changed);
+    assert!(workbook.catalog_did_update("main").unwrap().changed);
     assert!(workbook.script(alpha).unwrap().is_analysis_outdated());
 }
 
@@ -505,13 +488,11 @@ fn marks_the_scripts_of_an_updated_catalog_outdated() {
 fn keeps_the_result_of_the_newest_query() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1")]);
     let alpha = key(&workbook, "alpha.sql");
-    workbook.apply(WorkbookAction::RegisterQuery { key: alpha, query_id: 7 }).unwrap();
-    workbook.apply(WorkbookAction::RegisterScriptResult { key: alpha, query_id: 7, file: None }).unwrap();
-    workbook.apply(WorkbookAction::RegisterQuery { key: alpha, query_id: 8 }).unwrap();
+    workbook.register_query(alpha, 7).unwrap();
+    workbook.register_script_result(alpha, 7, None).unwrap();
+    workbook.register_query(alpha, 8).unwrap();
     // An older overlapping query doesn't replace the newer result
-    assert!(
-        !workbook.apply(WorkbookAction::RegisterScriptResult { key: alpha, query_id: 5, file: None }).unwrap().changed
-    );
+    assert!(!workbook.register_script_result(alpha, 5, None).unwrap().changed);
     let script = workbook.script(alpha).unwrap();
     assert_eq!((script.latest_query_id(), script.latest_result_query_id()), (Some(8), Some(7)));
 }
@@ -527,15 +508,14 @@ fn keeps_the_stored_result_that_the_host_looked_up() {
         written_at: 1000.0,
         outdated_by: Vec::new(),
     };
-    let set = |stored: Option<ScriptStoredResult>| WorkbookAction::SetStoredResult { key: alpha, stored };
     let revision = workbook.script(alpha).unwrap().revision();
-    let outcome = workbook.apply(set(Some(stored.clone()))).unwrap();
+    let outcome = workbook.set_stored_result(alpha, Some(stored.clone())).unwrap();
     // The stored result is no content of the workbook file, nothing is written
     assert!(outcome.changed && outcome.effects.is_empty());
     assert_eq!(workbook.script(alpha).unwrap().stored_result(), Some(&stored));
     assert_ne!(workbook.script(alpha).unwrap().revision(), revision);
-    assert!(!workbook.apply(set(Some(stored))).unwrap().changed);
-    assert!(workbook.apply(set(None)).unwrap().changed);
+    assert!(!workbook.set_stored_result(alpha, Some(stored)).unwrap().changed);
+    assert!(workbook.set_stored_result(alpha, None).unwrap().changed);
     assert_eq!(workbook.script(alpha).unwrap().stored_result(), None);
 }
 
@@ -550,28 +530,22 @@ fn a_script_shows_an_outdated_result_only_while_it_shows_its_stored_file() {
         written_at: 1000.0,
         outdated_by: if current { Vec::new() } else { vec![alpha] },
     };
-    let set = |stored: ScriptStoredResult| WorkbookAction::SetStoredResult { key: alpha, stored: Some(stored) };
-    let show = |query_id: u32, file: &str| WorkbookAction::RegisterScriptResult {
-        key: alpha,
-        query_id,
-        file: Some(file.to_string()),
-    };
     // A script that shows its stored file of another key, e.g. a stand-in of an offline connection after a change of
     // an input, shows an outdated result
-    workbook.apply(show(1, "alpha.k.0.parquet")).unwrap();
-    workbook.apply(set(stored(true))).unwrap();
+    workbook.register_script_result(alpha, 1, Some("alpha.k.0.parquet".into())).unwrap();
+    workbook.set_stored_result(alpha, Some(stored(true))).unwrap();
     assert!(!outdated(&workbook));
-    workbook.apply(set(stored(false))).unwrap();
+    workbook.set_stored_result(alpha, Some(stored(false))).unwrap();
     assert!(outdated(&workbook));
     // A run wrote a new file and shows it, the lookup of the stored results didn't take the new file yet
-    workbook.apply(show(2, "alpha.k2.1.parquet")).unwrap();
+    workbook.register_script_result(alpha, 2, Some("alpha.k2.1.parquet".into())).unwrap();
     assert!(!outdated(&workbook));
 }
 
 #[test]
 fn renames_the_workbook() {
     let (mut workbook, _) = workbook(&[]);
-    let outcome = workbook.apply(WorkbookAction::RenameWorkbook { name: Some("  Sales ".into()) }).unwrap();
+    let outcome = workbook.rename(Some("  Sales ")).unwrap();
     assert_eq!(workbook.name(), Some("Sales"));
     assert_eq!(
         outcome.effects,
@@ -582,8 +556,8 @@ fn renames_the_workbook() {
             origin: None
         }]
     );
-    assert!(!workbook.apply(WorkbookAction::RenameWorkbook { name: Some("Sales".into()) }).unwrap().changed);
-    workbook.apply(WorkbookAction::RenameWorkbook { name: Some(" ".into()) }).unwrap();
+    assert!(!workbook.rename(Some("Sales")).unwrap().changed);
+    workbook.rename(Some(" ")).unwrap();
     assert_eq!(workbook.name(), None);
 }
 
@@ -591,8 +565,7 @@ fn renames_the_workbook() {
 fn picks_the_view_that_the_workbook_opens_in() {
     let (mut workbook, _) = workbook(&[]);
     assert_eq!(workbook.default_view(), None);
-    let set = |view: Option<&str>| WorkbookAction::SetDefaultView { view: view.map(str::to_string) };
-    let outcome = workbook.apply(set(Some("dashboard"))).unwrap();
+    let outcome = workbook.set_default_view(Some("dashboard")).unwrap();
     assert_eq!(workbook.default_view(), Some("dashboard"));
     assert!(outcome.changed);
     assert_eq!(
@@ -604,17 +577,17 @@ fn picks_the_view_that_the_workbook_opens_in() {
             origin: None
         }]
     );
-    assert!(!workbook.apply(set(Some("dashboard"))).unwrap().changed);
+    assert!(!workbook.set_default_view(Some("dashboard")).unwrap().changed);
     // The name is the host's, the core keeps any
-    workbook.apply(set(Some("console"))).unwrap();
+    workbook.set_default_view(Some("console")).unwrap();
     assert_eq!(workbook.default_view(), Some("console"));
     // An empty name opens the default of the host
-    workbook.apply(set(Some(""))).unwrap();
+    workbook.set_default_view(Some("")).unwrap();
     assert_eq!(workbook.default_view(), None);
-    workbook.apply(set(Some("dashboard"))).unwrap();
+    workbook.set_default_view(Some("dashboard")).unwrap();
     // A read-only workbook keeps the view it came with
-    workbook.apply(WorkbookAction::SetOrigin { origin: Some(published(true)) }).unwrap();
-    assert!(workbook.apply(set(None)).is_err());
+    workbook.set_origin(Some(published(true))).unwrap();
+    assert!(workbook.set_default_view(None).is_err());
     assert_eq!(workbook.default_view(), Some("dashboard"));
 }
 
@@ -622,14 +595,10 @@ fn picks_the_view_that_the_workbook_opens_in() {
 fn moves_a_script_to_another_connection_under_its_key() {
     let (mut workbook, main) = workbook(&[("alpha.sql", "select 1"), ("beta.sql", "select 2")]);
     let beta = key(&workbook, "beta.sql");
-    workbook.apply(WorkbookAction::RegisterQuery { key: beta, query_id: 7 }).unwrap();
-    workbook.apply(WorkbookAction::RegisterScriptResult { key: beta, query_id: 7, file: None }).unwrap();
+    workbook.register_query(beta, 7).unwrap();
+    workbook.register_script_result(beta, 7, None).unwrap();
     let trino = connection("trino", Some(r#"{"trino":{}}"#));
-    let set = |connection: &Rc<ScriptConnection>| WorkbookAction::SetScriptConnection {
-        file_name: "beta.sql".into(),
-        connection: connection.clone(),
-    };
-    let outcome = workbook.apply(set(&trino)).unwrap();
+    let outcome = workbook.set_script_connection("beta.sql", trino.clone()).unwrap();
     let moved = workbook.script(beta).unwrap();
     assert!(Rc::ptr_eq(moved.connection(), &trino));
     assert_eq!(moved.text(), "select 2");
@@ -650,8 +619,8 @@ fn moves_a_script_to_another_connection_under_its_key() {
         })]
     );
     // The same connection changes nothing, a script moves back under its key
-    assert!(!workbook.apply(set(&trino)).unwrap().changed);
-    workbook.apply(set(&main)).unwrap();
+    assert!(!workbook.set_script_connection("beta.sql", trino.clone()).unwrap().changed);
+    workbook.set_script_connection("beta.sql", main.clone()).unwrap();
     assert!(Rc::ptr_eq(workbook.script(beta).unwrap().connection(), &main));
 }
 
@@ -659,7 +628,7 @@ fn moves_a_script_to_another_connection_under_its_key() {
 fn creates_the_next_script_on_the_connection_that_the_user_picks() {
     let (mut workbook, main) = workbook(&[("alpha.sql", "")]);
     let trino = connection("trino", Some(r#"{"trino":{}}"#));
-    let outcome = workbook.apply(WorkbookAction::SetPendingConnection { connection: trino.clone() }).unwrap();
+    let outcome = workbook.set_pending_connection(trino.clone()).unwrap();
     // A workbook with scripts doesn't store the pick
     assert!(outcome.changed && outcome.effects.is_empty());
     assert!(Rc::ptr_eq(workbook.scripts()[0].connection(), &main));
@@ -668,16 +637,14 @@ fn creates_the_next_script_on_the_connection_that_the_user_picks() {
     // The script took the pick
     assert!(workbook.pending_connection().is_none());
     // A connection without params can't be copied into the workbook file
-    assert!(
-        !workbook.apply(WorkbookAction::SetPendingConnection { connection: connection("bare", None) }).unwrap().changed
-    );
+    assert!(!workbook.set_pending_connection(connection("bare", None)).unwrap().changed);
 }
 
 #[test]
 fn keeps_the_connection_of_a_workbook_without_scripts_in_its_workbook_file() {
     let (mut workbook, _) = workbook(&[]);
     let server = connection("server", Some(r#"{"hyper":{"protocol":"V3_HTTP"}}"#));
-    let outcome = workbook.apply(WorkbookAction::SetPendingConnection { connection: server.clone() }).unwrap();
+    let outcome = workbook.set_pending_connection(server.clone()).unwrap();
     assert_eq!(
         outcome.effects,
         [WorkbookEffect::WriteScriptList(ScriptList {
@@ -691,7 +658,7 @@ fn keeps_the_connection_of_a_workbook_without_scripts_in_its_workbook_file() {
     // The first script runs on it, deleting the last script keeps its connection for the next one
     create(&mut workbook, None, None, "first");
     assert!(workbook.pending_connection().is_none());
-    workbook.apply(WorkbookAction::DeleteScript { file_name: "first.sql".into() }).unwrap();
+    workbook.delete_script("first.sql").unwrap();
     assert!(workbook.pending_connection().is_some_and(|pending| Rc::ptr_eq(pending, &server)));
 }
 
@@ -699,41 +666,33 @@ fn keeps_the_connection_of_a_workbook_without_scripts_in_its_workbook_file() {
 fn detaches_a_connection_that_only_the_next_script_would_use() {
     let embedded = connection("embedded", Some(r#"{"hyper":{"protocol":"WASM"}}"#));
     let server = connection("server", Some(r#"{"hyper":{"protocol":"V3_HTTP"}}"#));
-    let detach = || WorkbookAction::DetachConnection { from: "server".into(), into: embedded.clone() };
     // A workbook without scripts holds the embedded database then
     let mut empty = Workbook::new("empty", None, Some(server.clone()), EditorOffsetUnit::UTF16_CODE_UNITS);
-    empty.apply(detach()).unwrap();
+    empty.detach_connection("server", embedded.clone()).unwrap();
     assert!(empty.pending_connection().is_some_and(|pending| Rc::ptr_eq(pending, &embedded)));
     // A workbook with scripts lets go of the pick, another connection changes nothing
     let (mut picked, _) = workbook(&[("alpha.sql", "")]);
-    picked.apply(WorkbookAction::SetPendingConnection { connection: server.clone() }).unwrap();
-    picked.apply(detach()).unwrap();
+    picked.set_pending_connection(server.clone()).unwrap();
+    picked.detach_connection("server", embedded.clone()).unwrap();
     assert!(picked.pending_connection().is_none());
-    assert!(!picked.apply(detach()).unwrap().changed);
+    assert!(!picked.detach_connection("server", embedded.clone()).unwrap().changed);
     // A connection stays while scripts use it
-    picked.apply(WorkbookAction::SetPendingConnection { connection: server.clone() }).unwrap();
-    picked
-        .apply(WorkbookAction::SetScriptConnection { file_name: "alpha.sql".into(), connection: server.clone() })
-        .unwrap();
-    assert!(!picked.apply(detach()).unwrap().changed);
+    picked.set_pending_connection(server.clone()).unwrap();
+    picked.set_script_connection("alpha.sql", server.clone()).unwrap();
+    assert!(!picked.detach_connection("server", embedded.clone()).unwrap().changed);
 }
 
 #[test]
 fn moves_the_scripts_and_the_pending_connection_of_a_merged_connection() {
     let (mut workbook, main) = workbook(&[("alpha.sql", "select 1"), ("beta.sql", "select 2")]);
     let kept = connection("kept", None);
-    workbook
-        .apply(WorkbookAction::SetScriptConnection { file_name: "beta.sql".into(), connection: kept.clone() })
-        .unwrap();
+    workbook.set_script_connection("beta.sql", kept.clone()).unwrap();
     let (alpha, beta) = (key(&workbook, "alpha.sql"), key(&workbook, "beta.sql"));
     let pending = Rc::new(ScriptConnection::new("main", main.catalog.clone(), profile(Some(MAIN_PARAMS))));
-    workbook
-        .apply(WorkbookAction::SetPendingConnection { connection: connection("other", Some(MAIN_PARAMS)) })
-        .unwrap();
-    workbook.apply(WorkbookAction::SetPendingConnection { connection: pending }).unwrap();
+    workbook.set_pending_connection(connection("other", Some(MAIN_PARAMS))).unwrap();
+    workbook.set_pending_connection(pending).unwrap();
     let target = connection("target", Some(r#"{"hyper":{"protocol":"WASM"}}"#));
-    let outcome =
-        workbook.apply(WorkbookAction::ReplaceConnection { from: "main".into(), into: target.clone() }).unwrap();
+    let outcome = workbook.replace_connection("main", target.clone()).unwrap();
     // The pending connection and the scripts move to the target, scripts on other connections stay
     assert!(workbook.pending_connection().is_some_and(|pending| Rc::ptr_eq(pending, &target)));
     let moved = workbook.script(alpha).unwrap();
@@ -753,9 +712,7 @@ fn moves_the_scripts_and_the_pending_connection_of_a_merged_connection() {
     assert!(matches!(&outcome.effects[1], WorkbookEffect::WriteScriptList(list)
         if list.scripts.iter().map(|s| s.connection_id.as_str()).collect::<Vec<_>>() == ["target", "kept"]));
     // A connection that the workbook doesn't use changes nothing
-    assert!(
-        !workbook.apply(WorkbookAction::ReplaceConnection { from: "unknown".into(), into: target }).unwrap().changed
-    );
+    assert!(!workbook.replace_connection("unknown", target).unwrap().changed);
 }
 
 fn data_file(name: &str) -> DataFile {
@@ -765,12 +722,8 @@ fn data_file(name: &str) -> DataFile {
 #[test]
 fn renames_a_script_past_the_names_of_the_attachments() {
     let (mut workbook, _) = workbook(&[("alpha.sql", ""), ("beta.sql", "")]);
-    workbook
-        .apply(WorkbookAction::SetWorkbookAttachments {
-            files: vec![data_file("Sales.parquet"), data_file("notes.txt")],
-        })
-        .unwrap();
-    workbook.apply(WorkbookAction::RenameScript { file_name: "alpha.sql".into(), new_name: "sales".into() }).unwrap();
+    workbook.set_attachments(&vec![data_file("Sales.parquet"), data_file("notes.txt")]).unwrap();
+    workbook.rename_script("alpha.sql", "sales").unwrap();
     assert_eq!(files(&workbook), ["sales-2.sql", "beta.sql"]);
     let attachments: Vec<_> =
         workbook.attachments().unwrap().iter().map(|a| (a.file_name.as_str(), a.name.as_str())).collect();
@@ -788,8 +741,7 @@ fn renames_the_references_to_a_renamed_script_in_the_other_scripts() {
     let bar_text = "select 'é', f.a from :foo f join :FOO g on true";
     set_text(&mut workbook, bar, bar_text, false);
     set_text(&mut workbook, baz, "select * from :bar, :foo_other", false);
-    let outcome =
-        workbook.apply(WorkbookAction::RenameScript { file_name: "foo.sql".into(), new_name: "foo 2".into() }).unwrap();
+    let outcome = workbook.rename_script("foo.sql", "foo 2").unwrap();
     let renamed = r#"select 'é', f.a from :"foo 2" f join :"foo 2" g on true"#;
     assert_eq!(text(&workbook, bar), renamed);
     let changes = workbook.script(bar).unwrap().external_changes().unwrap();
@@ -808,12 +760,11 @@ fn renames_the_references_to_a_renamed_script_in_the_other_scripts() {
 fn renames_the_references_to_a_renamed_attachment_in_the_scripts() {
     let (mut workbook, _) = workbook(&[("foo.sql", ""), ("bar.sql", "")]);
     let (foo, bar) = (key(&workbook, "foo.sql"), key(&workbook, "bar.sql"));
-    workbook.apply(WorkbookAction::SetWorkbookAttachments { files: vec![data_file("sales.parquet")] }).unwrap();
+    workbook.set_attachments(&vec![data_file("sales.parquet")]).unwrap();
     let foo_text = "select * from :sales s join :SALES t on true";
     set_text(&mut workbook, foo, foo_text, false);
     set_text(&mut workbook, bar, "select * from :foo", false);
-    let action = WorkbookAction::RenameAttachment { file_name: "sales.parquet".into(), name: "sales 2024".into() };
-    let outcome = workbook.apply(action).unwrap();
+    let outcome = workbook.rename_attachment("sales.parquet", "sales 2024").unwrap();
     let renamed = r#"select * from :"sales 2024" s join :"sales 2024" t on true"#;
     assert_eq!(text(&workbook, foo), renamed);
     assert_eq!(workbook.script(foo).unwrap().external_changes().unwrap().from_text, foo_text);
@@ -831,9 +782,7 @@ fn renames_the_references_to_a_renamed_attachment_in_the_scripts() {
     );
     // A name that is no plain file name or the same name renames nothing
     for name in ["a/b", "  ", "sales 2024"] {
-        let outcome = workbook
-            .apply(WorkbookAction::RenameAttachment { file_name: "sales 2024.parquet".into(), name: name.into() })
-            .unwrap();
+        let outcome = workbook.rename_attachment("sales 2024.parquet", name).unwrap();
         assert!(!outcome.changed && outcome.effects.is_empty());
     }
 }
@@ -872,13 +821,11 @@ fn published(read_only: bool) -> WorkbookOrigin {
 fn a_read_only_workbook_refuses_the_rename_of_an_attachment_before_anything_changed() {
     let (mut workbook, _) = workbook(&[("foo.sql", "")]);
     let foo = key(&workbook, "foo.sql");
-    workbook.apply(WorkbookAction::SetWorkbookAttachments { files: vec![data_file("sales.parquet")] }).unwrap();
+    workbook.set_attachments(&vec![data_file("sales.parquet")]).unwrap();
     set_text(&mut workbook, foo, "select * from :sales", false);
     let link = published(true);
-    workbook.apply(WorkbookAction::SetOrigin { origin: Some(link) }).unwrap();
-    assert!(workbook
-        .apply(WorkbookAction::RenameAttachment { file_name: "sales.parquet".into(), name: "revenue".into() })
-        .is_err());
+    workbook.set_origin(Some(link)).unwrap();
+    assert!(workbook.rename_attachment("sales.parquet", "revenue").is_err());
     assert_eq!(text(&workbook, foo), "select * from :sales");
     assert_eq!(workbook.attachments().unwrap()[0].file_name, "sales.parquet");
 }
@@ -888,10 +835,10 @@ fn detaches_an_attachment_and_deletes_its_file_while_the_scripts_keep_their_text
     let (mut workbook, _) = workbook(&[("foo.sql", "")]);
     let foo = key(&workbook, "foo.sql");
     let files = vec![data_file("sales.parquet"), data_file("orders.parquet")];
-    workbook.apply(WorkbookAction::SetWorkbookAttachments { files }).unwrap();
+    workbook.set_attachments(&files).unwrap();
     set_text(&mut workbook, foo, "select * from :sales", false);
     settle(&mut workbook);
-    let outcome = workbook.apply(WorkbookAction::DetachAttachment { file_name: "sales.parquet".into() }).unwrap();
+    let outcome = workbook.detach_attachment("sales.parquet").unwrap();
     assert!(outcome.changed);
     assert_eq!(outcome.effects, [WorkbookEffect::DeleteDataFile { file_name: "sales.parquet".into() }]);
     let attachments: Vec<_> = workbook.attachments().unwrap().iter().map(|a| a.file_name.as_str()).collect();
@@ -900,16 +847,16 @@ fn detaches_an_attachment_and_deletes_its_file_while_the_scripts_keep_their_text
     assert_eq!(text(&workbook, foo), "select * from :sales");
     assert!(workbook.script(foo).unwrap().is_analysis_outdated());
     // An attachment that the workbook doesn't list detaches nothing
-    let outcome = workbook.apply(WorkbookAction::DetachAttachment { file_name: "sales.parquet".into() }).unwrap();
+    let outcome = workbook.detach_attachment("sales.parquet").unwrap();
     assert!(!outcome.changed && outcome.effects.is_empty());
 }
 
 #[test]
 fn a_read_only_workbook_refuses_to_detach_an_attachment() {
     let (mut workbook, _) = workbook(&[("foo.sql", "")]);
-    workbook.apply(WorkbookAction::SetWorkbookAttachments { files: vec![data_file("sales.parquet")] }).unwrap();
-    workbook.apply(WorkbookAction::SetOrigin { origin: Some(published(true)) }).unwrap();
-    assert!(workbook.apply(WorkbookAction::DetachAttachment { file_name: "sales.parquet".into() }).is_err());
+    workbook.set_attachments(&vec![data_file("sales.parquet")]).unwrap();
+    workbook.set_origin(Some(published(true))).unwrap();
+    assert!(workbook.detach_attachment("sales.parquet").is_err());
     assert_eq!(workbook.attachments().unwrap()[0].file_name, "sales.parquet");
 }
 
@@ -918,7 +865,7 @@ fn names_the_attachments_that_have_the_name_of_a_script() {
     let (mut workbook, _) = workbook(&[("Sales.sql", ""), ("orders.sql", "")]);
     assert!(workbook.attachments_named_like_scripts().is_empty());
     let files = vec![data_file("items.parquet"), data_file("SALES.parquet"), data_file("orders.parquet")];
-    workbook.apply(WorkbookAction::SetWorkbookAttachments { files }).unwrap();
+    workbook.set_attachments(&files).unwrap();
     // The names fold in ASCII case, the attachments keep their order
     let expected: Vec<String> = workbook
         .attachments()
@@ -935,27 +882,17 @@ fn names_the_attachments_that_have_the_name_of_a_script() {
 fn keeps_the_columns_of_an_attachment_until_its_file_changes() {
     let (mut workbook, _) = workbook(&[("foo.sql", "select * from :sales")]);
     let foo = key(&workbook, "foo.sql");
-    workbook.apply(WorkbookAction::SetWorkbookAttachments { files: vec![data_file("sales.parquet")] }).unwrap();
+    workbook.set_attachments(&vec![data_file("sales.parquet")]).unwrap();
     settle(&mut workbook);
     let columns = |names: &[&str]| names.iter().map(|name| Arc::<str>::from(*name)).collect::<Vec<_>>();
-    let set = |stamp: &str, names: &[&str]| WorkbookAction::SetAttachmentColumns {
-        file_name: "sales.parquet".into(),
-        stamp: stamp.into(),
-        columns: columns(names),
-    };
     // Columns of another version of the file are dropped
-    assert!(!workbook.apply(set("9-9", &["a"])).unwrap().changed);
-    assert!(workbook.apply(set("1-1", &["region", "amount"])).unwrap().changed);
+    assert!(!workbook.set_attachment_columns("sales.parquet", "9-9", columns(&["a"])).unwrap().changed);
+    assert!(workbook.set_attachment_columns("sales.parquet", "1-1", columns(&["region", "amount"])).unwrap().changed);
     // The scripts that read the attachment resolve its columns again
     assert!(workbook.script(foo).unwrap().is_analysis_outdated());
-    assert!(!workbook.apply(set("1-1", &["region", "amount"])).unwrap().changed);
+    assert!(!workbook.set_attachment_columns("sales.parquet", "1-1", columns(&["region", "amount"])).unwrap().changed);
     // The same listing keeps the columns
-    assert!(
-        !workbook
-            .apply(WorkbookAction::SetWorkbookAttachments { files: vec![data_file("sales.parquet")] })
-            .unwrap()
-            .changed
-    );
+    assert!(!workbook.set_attachments(&vec![data_file("sales.parquet")]).unwrap().changed);
     assert_eq!(workbook.attachments().unwrap()[0].columns, Some(columns(&["region", "amount"])));
 }
 
@@ -981,24 +918,24 @@ fn keeps_a_read_only_workbook_as_it_came_until_it_gets_an_origin_of_its_own() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "/* @param :region = 'US' */ select :region")]);
     let alpha = key(&workbook, "alpha.sql");
     let link = published(true);
-    let outcome = workbook.apply(WorkbookAction::SetOrigin { origin: Some(link.clone()) }).unwrap();
+    let outcome = workbook.set_origin(Some(link.clone())).unwrap();
     assert!(
         matches!(&outcome.effects[0], WorkbookEffect::WriteProperties { origin: Some(origin), .. } if origin.read_only)
     );
     assert!(workbook.is_read_only());
     // Changes of what the workbook says are refused, query ids still land
-    let input = WorkbookAction::SetWorkbookInput { name: "region".into(), literal: "'EU'".into(), keys: vec![alpha] };
-    assert!(workbook.apply(input).is_err());
-    assert!(workbook
-        .apply(WorkbookAction::CreateScript { index: None, text: None, base: "beta".into(), connection: None })
-        .is_err());
+    assert!(workbook.set_input("region", "'EU'", &[alpha]).is_err());
+    assert!(workbook.create_script(None, None, "beta", None).is_err());
+    assert!(workbook.rename_script("alpha.sql", "beta").is_err());
+    assert!(workbook.set_script_text(alpha, "select 2", false).is_err());
+    assert_eq!(files(&workbook), ["alpha.sql"]);
     assert_eq!(text(&workbook, alpha), "/* @param :region = 'US' */ select :region");
-    assert!(workbook.apply(WorkbookAction::RegisterQuery { key: alpha, query_id: 1 }).unwrap().changed);
+    assert!(workbook.register_query(alpha, 1).unwrap().changed);
     // An origin that isn't read-only imports the workbook
-    workbook.apply(WorkbookAction::SetOrigin { origin: Some(published(false)) }).unwrap();
+    workbook.set_origin(Some(published(false))).unwrap();
     assert!(!workbook.is_read_only());
     create(&mut workbook, None, None, "beta");
-    assert!(!workbook.apply(WorkbookAction::SetOrigin { origin: Some(published(false)) }).unwrap().changed);
+    assert!(!workbook.set_origin(Some(published(false))).unwrap().changed);
 }
 
 #[test]
@@ -1101,9 +1038,7 @@ fn keeps_the_reference_to_an_unresolved_connection_until_a_connection_is_picked(
         ScriptListEntry { name: "alpha.sql".into(), connection_id: "unknown".into() }
     );
     // Picking the connection the script runs on replaces the reference, the script keeps its session
-    let outcome = workbook
-        .apply(WorkbookAction::SetScriptConnection { file_name: "alpha.sql".into(), connection: main })
-        .unwrap();
+    let outcome = workbook.set_script_connection("alpha.sql", main).unwrap();
     assert_eq!(workbook.script(alpha).unwrap().unresolved_connection_id(), None);
     assert_eq!(
         list(&outcome.effects).scripts[0],
@@ -1123,7 +1058,7 @@ fn analyzes_and_publishes_every_script_for_a_run() {
     assert!(!script.is_analysis_outdated());
     assert!(script.editor_update().unwrap().analysis_available);
     // A catalog update outdates the scripts, the run analyzes them again before it plans
-    workbook.apply(WorkbookAction::CatalogDidUpdate { connection_id: "main".into() }).unwrap();
+    workbook.catalog_did_update("main").unwrap();
     assert!(workbook.analyze_outdated_scripts());
     assert!(!workbook.analyze_outdated_scripts());
 }
@@ -1135,13 +1070,11 @@ fn takes_deleted_and_dropped_scripts_out_of_their_catalogs() {
     let (tables, more) = (key(&workbook, "tables.sql"), key(&workbook, "more.sql"));
     settle(&mut workbook);
     assert!(main.catalog.borrow().contains(tables) && main.catalog.borrow().contains(more));
-    workbook.apply(WorkbookAction::DeleteScript { file_name: "tables.sql".into() }).unwrap();
+    workbook.delete_script("tables.sql").unwrap();
     assert!(!main.catalog.borrow().contains(tables));
     // A moved script leaves the catalog of its old connection
     let other = connection("other", None);
-    workbook
-        .apply(WorkbookAction::SetScriptConnection { file_name: "more.sql".into(), connection: other.clone() })
-        .unwrap();
+    workbook.set_script_connection("more.sql", other.clone()).unwrap();
     assert!(!main.catalog.borrow().contains(more) && other.catalog.borrow().contains(more));
     // A dropped workbook takes its scripts with it
     drop(workbook);
@@ -1153,13 +1086,10 @@ fn applies_the_keystrokes_of_an_editor_and_leaves_out_the_analysis_it_holds() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1")]);
     let alpha = key(&workbook, "alpha.sql");
     let event = typed(&workbook, alpha, "select 42");
-    assert!(workbook
-        .apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None })
-        .unwrap()
-        .outcome_is_held());
+    assert!(workbook.apply_editor_event(alpha, event, None).unwrap().outcome_is_held());
     // The first cursor move analyzes against the catalog that the published text left
     let event = cursor(&workbook, alpha, 2);
-    workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).unwrap();
+    workbook.apply_editor_event(alpha, event, None).unwrap();
     let held = workbook.script(alpha).unwrap().editor_update().unwrap().clone();
     assert!(held.analysis_available && held.syntax_spans.is_some());
 
@@ -1168,7 +1098,7 @@ fn applies_the_keystrokes_of_an_editor_and_leaves_out_the_analysis_it_holds() {
     let script = workbook.script(alpha).unwrap();
     let known =
         EditorUpdateId { session_generation: script.session_generation(), serial: script.editor_update_serial() };
-    let outcome = workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: Some(known) }).unwrap();
+    let outcome = workbook.apply_editor_event(alpha, event, Some(known)).unwrap();
     let update = outcome.editor_update.expect("the update without the analysis");
     assert!(update.analysis_omitted && update.syntax_spans.is_none());
     let script = workbook.script(alpha).unwrap().editor_update().unwrap();
@@ -1182,8 +1112,7 @@ fn applies_the_keystrokes_of_an_editor_and_leaves_out_the_analysis_it_holds() {
         EditorUpdateId { serial: 0, ..known },
     ] {
         let event = cursor(&workbook, alpha, 4);
-        let outcome =
-            workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: Some(other) }).unwrap();
+        let outcome = workbook.apply_editor_event(alpha, event, Some(other)).unwrap();
         assert!(outcome.editor_update.is_none_or(|update| !update.analysis_omitted));
         assert!(!workbook.script(alpha).unwrap().editor_update().unwrap().analysis_omitted);
     }
@@ -1195,14 +1124,14 @@ fn a_new_analysis_with_the_same_versions_crosses_to_the_editor_again() {
     let (base, reader) = (key(&workbook, "base.sql"), key(&workbook, "reader.sql"));
     settle(&mut workbook);
     let event = cursor(&workbook, reader, 1);
-    workbook.apply(WorkbookAction::ApplyEditorEvent { key: reader, event, known: None }).unwrap();
+    workbook.apply_editor_event(reader, event, None).unwrap();
     let script = workbook.script(reader).unwrap();
     let known =
         EditorUpdateId { session_generation: script.session_generation(), serial: script.editor_update_serial() };
     let before = script.editor_update().map(|update| (update.text_version, update.catalog_revision)).unwrap();
     // The result of base gets a column, reader analyzes again with its text against the same catalog
     set_text(&mut workbook, base, "select 1 as a, 2 as b", false);
-    workbook.apply(WorkbookAction::AnalyzeOutdatedScript { key: reader }).unwrap();
+    workbook.analyze_outdated_script(reader).unwrap();
     let after = workbook
         .script(reader)
         .unwrap()
@@ -1212,7 +1141,7 @@ fn a_new_analysis_with_the_same_versions_crosses_to_the_editor_again() {
     assert_eq!(before, after);
     // The editor holds the analysis before, the move of its cursor carries the new one
     let event = cursor(&workbook, reader, 2);
-    let outcome = workbook.apply(WorkbookAction::ApplyEditorEvent { key: reader, event, known: Some(known) }).unwrap();
+    let outcome = workbook.apply_editor_event(reader, event, Some(known)).unwrap();
     assert!(outcome.editor_update.is_none_or(|update| !update.analysis_omitted));
 }
 
@@ -1222,10 +1151,8 @@ fn refuses_a_keystroke_of_an_editor_that_missed_a_change_of_the_text() {
     let alpha = key(&workbook, "alpha.sql");
     // The editor shows the text, then the workbook changes it
     let stale = typed(&workbook, alpha, "select 2");
-    workbook
-        .apply(WorkbookAction::SetScriptText { key: alpha, text: "select 12345".into(), with_diff: false })
-        .unwrap();
-    let outcome = workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event: stale, known: None }).unwrap();
+    workbook.set_script_text(alpha, "select 12345", false).unwrap();
+    let outcome = workbook.apply_editor_event(alpha, stale, None).unwrap();
     assert_eq!(
         outcome.editor_update.map(|update| update.status),
         Some(dashql_buffers::editor::EditorUpdateStatus::STALE_TEXT_VERSION)
@@ -1239,10 +1166,10 @@ fn a_read_only_workbook_refuses_every_change_of_its_scripts() {
     let (mut workbook, main) = workbook(&[("alpha.sql", "select 1")]);
     let alpha = key(&workbook, "alpha.sql");
     let link = published(true);
-    workbook.apply(WorkbookAction::SetOrigin { origin: Some(link) }).unwrap();
+    workbook.set_origin(Some(link)).unwrap();
     // Typing and replacing the scripts from storage fail, the text stays
     let event = typed(&workbook, alpha, "select 2");
-    assert!(workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).is_err());
+    assert!(workbook.apply_editor_event(alpha, event, None).is_err());
     let stored = vec![StoredScript {
         name: "alpha.sql".into(),
         sql: "select 3".into(),
@@ -1250,26 +1177,26 @@ fn a_read_only_workbook_refuses_every_change_of_its_scripts() {
         unresolved_connection_id: None,
     }];
     assert!(workbook.replace_from_storage(stored).is_err());
-    assert!(workbook.apply(WorkbookAction::RejectPendingDiff { key: alpha }).is_err());
+    assert!(workbook.reject_pending_diff(alpha).is_err());
     assert_eq!(workbook.script(alpha).unwrap().text(), "select 1");
     // Moving the cursor of the read-only editor stays
     let event = cursor(&workbook, alpha, 3);
-    assert!(workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).is_ok());
+    assert!(workbook.apply_editor_event(alpha, event, None).is_ok());
 }
 
 #[test]
 fn computes_a_chart_edit_before_it_changes_the_script() {
     let (mut workbook, _) = workbook(&[("alpha.sql", "select 1 as x")]);
     let alpha = key(&workbook, "alpha.sql");
-    workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: r#"{"mark":"bar"}"#.into() }).unwrap();
+    workbook.set_script_vis_spec(alpha, r#"{"mark":"bar"}"#).unwrap();
     assert!(workbook.script(alpha).unwrap().pending_diff().is_some());
     let version = workbook.script(alpha).unwrap().session().borrow().text_version();
     // A spec that isn't one changes nothing, not even the version of the text
-    let outcome = workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: "not json".into() }).unwrap();
+    let outcome = workbook.set_script_vis_spec(alpha, "not json").unwrap();
     assert!(!outcome.changed && outcome.effects.is_empty());
     assert_eq!(workbook.script(alpha).unwrap().session().borrow().text_version(), version);
     // A second edit restages the diff against the text before the first one
-    workbook.apply(WorkbookAction::SetScriptVisSpec { key: alpha, spec: r#"{"mark":"line"}"#.into() }).unwrap();
+    workbook.set_script_vis_spec(alpha, r#"{"mark":"line"}"#).unwrap();
     let script = workbook.script(alpha).unwrap();
     assert_eq!(script.pending_diff().map(|diff| diff.prior_text.as_str()), Some("select 1 as x"));
     assert!(script.text().contains("line"));
@@ -1287,7 +1214,7 @@ fn a_run_analyzes_the_outdated_scripts_once() {
     assert_eq!(workbook.script(query).unwrap().revision(), revision);
     // Typing a new table outdates the query, the next run analyzes it
     let event = typed(&workbook, tables, "create table t (x int, y int)");
-    workbook.apply(WorkbookAction::ApplyEditorEvent { key: tables, event, known: None }).unwrap();
+    workbook.apply_editor_event(tables, event, None).unwrap();
     assert!(workbook.script(query).unwrap().is_analysis_outdated());
     assert_eq!(workbook.analyze_for_run(), Ok(true));
     assert!(workbook.scripts().iter().all(|script| !script.is_analysis_outdated()));
@@ -1301,7 +1228,7 @@ fn writes_a_typed_text_whose_analysis_failed() {
     let revision = workbook.script(alpha).unwrap().revision();
     // A function name of four parts fails the analysis (docs/design/core_quirks.md)
     let event = typed(&workbook, alpha, "select a.b.c.d(1)");
-    let outcome = workbook.apply(WorkbookAction::ApplyEditorEvent { key: alpha, event, known: None }).unwrap();
+    let outcome = workbook.apply_editor_event(alpha, event, None).unwrap();
     let script = workbook.script(alpha).unwrap();
     assert_eq!(
         script.editor_update().map(|update| update.status),
@@ -1320,7 +1247,7 @@ fn a_script_stays_current_with_its_own_declarations() {
     let tables = key(&workbook, "tables.sql");
     settle(&mut workbook);
     let event = typed(&workbook, tables, "create table t (x int)");
-    workbook.apply(WorkbookAction::ApplyEditorEvent { key: tables, event, known: None }).unwrap();
+    workbook.apply_editor_event(tables, event, None).unwrap();
     // The publish of the table changed the catalog, the analysis of the script that published it stays current
     assert!(!workbook.script(tables).unwrap().is_analysis_outdated());
     assert_eq!(workbook.analyze_for_run(), Ok(false));
@@ -1340,7 +1267,7 @@ fn a_rewrite_of_the_text_reaches_a_mounted_editor_as_a_change() {
     );
     // Rejecting a staged rewrite restores the text the same way
     set_text(&mut workbook, alpha, "select 3 as a", true);
-    workbook.apply(WorkbookAction::RejectPendingDiff { key: alpha }).unwrap();
+    workbook.reject_pending_diff(alpha).unwrap();
     assert_eq!(text(&workbook, alpha), "select 12 as a");
     assert_eq!(
         workbook.script(alpha).unwrap().external_changes().map(|changes| changes.from_text.as_str()),
@@ -1363,7 +1290,7 @@ fn a_script_of_a_merged_connection_keeps_what_its_session_does_not_hold() {
     workbook.replace_from_storage(stored).unwrap();
     // The reload kept the staged rewrite of the unchanged text, the script names the unresolved connection
     set_text(&mut workbook, alpha, "select 3 as x", true);
-    workbook.apply(WorkbookAction::SetExecutionVisualization { key: alpha, visualization: None }).unwrap();
+    workbook.set_execution_visualization(alpha, None).unwrap();
     let before = workbook.script(alpha).unwrap();
     let (diff, statistics, update) = (
         before.pending_diff().map(|diff| diff.revision),
@@ -1373,7 +1300,7 @@ fn a_script_of_a_merged_connection_keeps_what_its_session_does_not_hold() {
     assert!(diff.is_some() && statistics > 0 && update.is_some());
     assert_eq!(before.unresolved_connection_id(), Some("missing"));
     let target = connection("target", Some(MAIN_PARAMS));
-    workbook.apply(WorkbookAction::ReplaceConnection { from: "main".into(), into: target.clone() }).unwrap();
+    workbook.replace_connection("main", target.clone()).unwrap();
     let moved = workbook.script(alpha).unwrap();
     assert!(Rc::ptr_eq(moved.connection(), &target));
     assert_eq!(moved.pending_diff().map(|diff| diff.revision), diff);
@@ -1402,7 +1329,7 @@ fn a_script_that_analyzes_before_a_rewrite_of_references_moves_its_revision() {
     workbook.replace_from_storage(scripts).unwrap();
     let revision = workbook.script(bar).unwrap().revision();
     // The rename analyzes bar before it looks for references, bar shows its new analysis
-    workbook.apply(WorkbookAction::RenameScript { file_name: "foo.sql".into(), new_name: "renamed".into() }).unwrap();
+    workbook.rename_script("foo.sql", "renamed").unwrap();
     let script = workbook.script(bar).unwrap();
     assert!(script.revision() > revision);
     assert_eq!(
@@ -1424,11 +1351,11 @@ fn the_workbooks_on_a_connection_share_its_catalog() {
     assert!(!second.script(query).unwrap().is_analysis_outdated());
     // A table that the first workbook publishes reaches the scripts of the second through the catalog
     let event = typed(&first, tables, "create table t (y int)");
-    first.apply(WorkbookAction::ApplyEditorEvent { key: tables, event, known: None }).unwrap();
+    first.apply_editor_event(tables, event, None).unwrap();
     assert_eq!(first.take_published(), ["main"]);
     assert!(second.script(query).unwrap().is_analysis_outdated());
     // The host outdates the scripts of the other workbooks on the connection, they analyze against the table
-    second.apply(WorkbookAction::CatalogDidUpdate { connection_id: "main".into() }).unwrap();
+    second.catalog_did_update("main").unwrap();
     settle(&mut second);
     let diagnostics = |workbook: &Workbook, key: ScriptKey| {
         workbook.script(key).unwrap().editor_update().unwrap().diagnostics.clone().unwrap_or_default()
@@ -1472,16 +1399,14 @@ fn compiles_the_visualizations_again_in_a_new_dialect() {
     };
     assert!(compiled.is_some());
     // Unchanged, the profile compiles to the same visualization
-    assert!(workbook.apply(WorkbookAction::ConnectionProfileChanged { connection_id: "main".into() }).unwrap().changed);
+    assert!(workbook.connection_profile_changed("main").unwrap().changed);
     assert_eq!(workbook.script(chart).unwrap().visualization_revision(), revision);
     assert!(main.update(ScriptConnectionProfile { dialect: FormattingDialect::TRINO, ..profile(Some(MAIN_PARAMS)) }));
-    workbook.apply(WorkbookAction::ConnectionProfileChanged { connection_id: "main".into() }).unwrap();
+    workbook.connection_profile_changed("main").unwrap();
     let script = workbook.script(chart).unwrap();
     assert!(script.visualization().is_some());
     // A connection that the workbook doesn't use changes nothing
-    assert!(
-        !workbook.apply(WorkbookAction::ConnectionProfileChanged { connection_id: "other".into() }).unwrap().changed
-    );
+    assert!(!workbook.connection_profile_changed("other").unwrap().changed);
 }
 
 trait HeldUpdate {

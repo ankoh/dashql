@@ -3,7 +3,7 @@
 //! changes.
 //!
 //! A workbook is a workbook of the crate (`dashql_core_runtime::workbook`) that the runtime shares with the runs of it.
-//! An action changes a workbook in place, its effects go to the persistence of the runtime right away, an ephemeral
+//! A method of the workbook changes it in place, its effects go to the persistence of the runtime right away, an ephemeral
 //! workbook that got a script is promoted, and the connections learn which workbooks use them. A new catalog of a
 //! connection outdates the analyses of the scripts on it. The scripts take the connections of the runtime with their
 //! catalogs, an action names a connection by its id.
@@ -20,7 +20,7 @@ use dashql_core_runtime::host::{Host, LogLevel};
 use dashql_core_runtime::names::free_workbook_name;
 use dashql_core_runtime::visible_scripts::{ScriptAnalyses, VisibleScripts};
 use dashql_core_runtime::workbook::{
-    next_revision, EditorUpdateId, ScriptConnection, ScriptKey, StoredScript, Workbook, WorkbookAction, WorkbookEffect,
+    next_revision, EditorUpdateId, ScriptConnection, ScriptKey, StoredScript, Workbook, WorkbookEffect,
     WorkbookOutcome, WorkbookScript as Script,
 };
 use dashql_core_storage::storage::WriteResult;
@@ -47,7 +47,7 @@ impl ScriptAnalyses for Workbooks {
 
     fn analyze(&self, key: u32) {
         let Some((workbook_id, _)) = self.of_script(key).value() else { return };
-        if let Err(error) = self.apply(&workbook_id, WorkbookAction::AnalyzeOutdatedScript { key }) {
+        if let Err(error) = self.analyze_outdated_script(&workbook_id, key) {
             self.log(
                 LogLevel::Warn,
                 "Failed to analyze an outdated script",
@@ -73,7 +73,7 @@ fn editor_update_id(key: &str) -> Option<EditorUpdateId> {
 /// What a change of a workbook changed: the script of an editor event or other scripts, with what the workbook derives
 /// if `derives`, or the workbook as a whole, its scripts, its names and its connections
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Changed {
+pub(crate) enum Changed {
     Editor { derives: bool },
     Scripts { derives: bool },
     Workbook,
@@ -89,11 +89,12 @@ impl Changed {
     }
 }
 
-/// What an action did to a workbook
+/// What a change did to a workbook
+#[derive(Default)]
 pub(crate) struct Applied {
-    /// Did the action change the workbook?
+    /// Did it change the workbook?
     pub changed: bool,
-    /// The key of the script that the action created
+    /// The key of the script that it created
     pub created: Option<ScriptKey>,
 }
 
@@ -302,27 +303,36 @@ impl Workbooks {
             .collect()
     }
 
-    /// Apply an action to a workbook: its effects are written, an ephemeral workbook with scripts is promoted and the
-    /// connections learn the workbooks that use them. A failed action leaves the workbook as it was, but for the
-    /// scripts that analyzed on the way, e.g. before a rewrite of references, which show their analyses.
-    pub fn apply(&self, workbook_id: &str, action: WorkbookAction) -> Result<Applied> {
+    /// Change a workbook with one of its methods: its effects are written, an ephemeral workbook with scripts is
+    /// promoted and the connections learn the workbooks that use them. A failed change leaves the workbook as it was,
+    /// but for the scripts that analyzed on the way, e.g. before a rewrite of references, which show their analyses.
+    pub fn change(
+        &self,
+        workbook_id: &str,
+        change: impl FnOnce(&mut Workbook) -> Result<WorkbookOutcome>,
+    ) -> Result<Applied> {
+        self.change_part(workbook_id, Changed::Workbook, change)
+    }
+
+    /// Analyze a script of a workbook if its analysis is outdated
+    pub fn analyze_outdated_script(&self, workbook_id: &str, key: ScriptKey) -> Result<Applied> {
+        self.change_part(workbook_id, Changed::Scripts { derives: true }, |workbook| {
+            workbook.analyze_outdated_script(key)
+        })
+    }
+
+    /// Change a part of a workbook, e.g. only what its scripts show, and settle only that part
+    pub fn change_part(
+        &self,
+        workbook_id: &str,
+        changed: Changed,
+        change: impl FnOnce(&mut Workbook) -> Result<WorkbookOutcome>,
+    ) -> Result<Applied> {
         let workbook = self
             .get(workbook_id)
             .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let changed = match action {
-            // Fields of the scripts that the workbook derives nothing from
-            WorkbookAction::SetStoredResult { .. }
-            | WorkbookAction::RegisterQuery { .. }
-            | WorkbookAction::RegisterScriptResult { .. }
-            | WorkbookAction::SetExecutionVisualization { .. } => Changed::Scripts { derives: false },
-            // The analyses of the scripts
-            WorkbookAction::AnalyzeOutdatedScript { .. } => Changed::Scripts { derives: true },
-            // A new catalog only outdates the analyses, the derived view follows once they analyze again
-            WorkbookAction::CatalogDidUpdate { .. } => Changed::Scripts { derives: false },
-            _ => Changed::Workbook,
-        };
         let outcome =
-            workbook.try_borrow_mut().map_err(|_| Error::invalid_argument("the workbook is busy"))?.apply(action);
+            change(&mut *workbook.try_borrow_mut().map_err(|_| Error::invalid_argument("the workbook is busy"))?);
         match outcome {
             Ok(outcome) => {
                 let created = outcome.created;
@@ -357,7 +367,7 @@ impl Workbooks {
             }
             let before = analysis_key(&held, key);
             let known = known.and_then(editor_update_id);
-            let outcome = held.apply(WorkbookAction::ApplyEditorEvent { key, event, known })?;
+            let outcome = held.apply_editor_event(key, event, known)?;
             let script = held.script(key);
             let update = match &outcome.editor_update {
                 Some(update) => finish!(update),
@@ -489,9 +499,7 @@ impl Workbooks {
                 .cloned()
                 .collect();
             for other in others {
-                if let Err(error) =
-                    self.apply(&other, WorkbookAction::CatalogDidUpdate { connection_id: connection_id.clone() })
-                {
+                if let Err(error) = self.outdate_scripts(&other, &connection_id) {
                     self.log(
                         LogLevel::Warn,
                         "Failed to outdate the scripts of a workbook on a changed catalog",
@@ -507,8 +515,8 @@ impl Workbooks {
     pub fn connection_profile_changed(&self, connection_id: &str) {
         let ids: Vec<String> = self.connections.registry.borrow().workbooks_of(connection_id).to_vec();
         for workbook_id in ids {
-            let action = WorkbookAction::ConnectionProfileChanged { connection_id: connection_id.to_string() };
-            if let Err(error) = self.apply(&workbook_id, action) {
+            let changed = self.change(&workbook_id, |workbook| workbook.connection_profile_changed(connection_id));
+            if let Err(error) = changed {
                 self.log(
                     LogLevel::Warn,
                     "Failed to follow the profile of a connection",
@@ -518,7 +526,7 @@ impl Workbooks {
         }
     }
 
-    /// Rename an attachment of a workbook (`WorkbookAction::RenameAttachment`) and write the rename of its file at once.
+    /// Rename an attachment of a workbook (`Workbook::rename_attachment`) and write the rename of its file at once.
     /// Returns the new file name with the write of the rename (none in memory, the file is renamed there at once), none
     /// if the name is unchanged or no plain file name. A
     /// refused rename changes nothing and writes nothing.
@@ -531,9 +539,10 @@ impl Workbooks {
         let workbook = self
             .get(workbook_id)
             .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let action = WorkbookAction::RenameAttachment { file_name: file_name.to_string(), name: name.to_string() };
-        let outcome =
-            workbook.try_borrow_mut().map_err(|_| Error::invalid_argument("the workbook is busy"))?.apply(action);
+        let outcome = workbook
+            .try_borrow_mut()
+            .map_err(|_| Error::invalid_argument("the workbook is busy"))?
+            .rename_attachment(file_name, name);
         let mut outcome = match outcome {
             Ok(outcome) => outcome,
             Err(error) => {
@@ -557,16 +566,17 @@ impl Workbooks {
         Ok(write)
     }
 
-    /// Detach an attachment of a workbook (`WorkbookAction::DetachAttachment`) and write the deletion of its file at
+    /// Detach an attachment of a workbook (`Workbook::detach_attachment`) and write the deletion of its file at
     /// once. Returns whether the workbook had the attachment, with the write of the deletion (none in memory, the file
     /// is released there at once). A refused detach, e.g. of a read-only workbook, changes nothing and writes nothing.
     pub fn detach_attachment(&self, workbook_id: &str, file_name: &str) -> Result<Option<Option<WriteResult>>> {
         let workbook = self
             .get(workbook_id)
             .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let action = WorkbookAction::DetachAttachment { file_name: file_name.to_string() };
-        let outcome =
-            workbook.try_borrow_mut().map_err(|_| Error::invalid_argument("the workbook is busy"))?.apply(action);
+        let outcome = workbook
+            .try_borrow_mut()
+            .map_err(|_| Error::invalid_argument("the workbook is busy"))?
+            .detach_attachment(file_name);
         let mut outcome = match outcome {
             Ok(outcome) => outcome,
             Err(error) => {
@@ -753,13 +763,19 @@ impl Workbooks {
         replaced
     }
 
+    /// The catalog of a connection changed, the scripts of a workbook on it are outdated. What the workbook derives
+    /// follows once they analyze again.
+    fn outdate_scripts(&self, workbook_id: &str, connection_id: &str) -> Result<Applied> {
+        self.change_part(workbook_id, Changed::Scripts { derives: false }, |workbook| {
+            workbook.catalog_did_update(connection_id)
+        })
+    }
+
     /// A new catalog of a connection: the scripts on it analyze again
     pub fn catalog_did_update(&self, connection_id: &str) {
         let ids: Vec<String> = self.connections.registry.borrow().workbooks_of(connection_id).to_vec();
         for workbook_id in ids {
-            if let Err(error) =
-                self.apply(&workbook_id, WorkbookAction::CatalogDidUpdate { connection_id: connection_id.to_string() })
-            {
+            if let Err(error) = self.outdate_scripts(&workbook_id, connection_id) {
                 self.log(
                     LogLevel::Error,
                     "Connection script action failed",

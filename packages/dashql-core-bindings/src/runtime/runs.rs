@@ -29,7 +29,7 @@ use dashql_core_runtime::connections::{ConnectionHealth, ConnectionState};
 use dashql_core_runtime::executor::{FailureKind, QueryId, ResultRequest, StoredFile};
 use dashql_core_runtime::host::{Host, HostError, LocalFuture, LogLevel, OnHost};
 use dashql_core_runtime::query::{QueryError, QueryExecutionAction, QueryExecutionState, QueryMetadata, QueryType};
-use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, WorkbookAction, WorkbookEffect};
+use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::result_key::stored_result_keys;
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, ResultKey, RetainedFile, RunFailureKind, RunHandle, RunHost, RunOptions, RunState, ScriptEvent,
@@ -47,7 +47,7 @@ use super::persistence::attachments_value;
 use super::queries::Statement;
 use super::results;
 use super::telemetry::{RunTelemetry, Telemetry};
-use super::workbooks::Workbooks;
+use super::workbooks::{Changed, Workbooks};
 use crate::host::{host_error, JsPlatform};
 use dashql_core_runtime::telemetry::telemetry_connector_name;
 use view::{
@@ -603,9 +603,7 @@ impl Runs {
             ],
         );
         if outdated {
-            if let Err(error) =
-                self.workbooks.apply(workbook_id, WorkbookAction::AnalyzeOutdatedScript { key: script_key })
-            {
+            if let Err(error) = self.workbooks.analyze_outdated_script(workbook_id, script_key) {
                 self.log(
                     LogLevel::Warn,
                     "The analysis of a script failed, it does not run",
@@ -696,8 +694,9 @@ impl Runs {
                 )
             });
         let registered = recorded.and_then(|_| {
-            self.workbooks
-                .apply(workbook_id, WorkbookAction::RegisterQuery { key: script_key, query_id: query_id as u32 })
+            self.workbooks.change_part(workbook_id, Changed::Scripts { derives: false }, |workbook| {
+                workbook.register_query(script_key, query_id as u32)
+            })
         });
         if let Err(error) = registered {
             self.log(
@@ -976,9 +975,10 @@ impl Runs {
                 let Some(workbooks) = workbooks.upgrade() else { return };
                 match read {
                     Ok(columns) => {
-                        let action =
-                            WorkbookAction::SetAttachmentColumns { file_name: file_name.clone(), stamp, columns };
-                        if let Err(error) = workbooks.apply(&workbook_id, action) {
+                        let changed = workbooks.change(&workbook_id, |workbook| {
+                            workbook.set_attachment_columns(&file_name, &stamp, columns)
+                        });
+                        if let Err(error) = changed {
                             let details = [
                                 ("workbookId", workbook_id.as_str()),
                                 ("fileName", file_name.as_str()),

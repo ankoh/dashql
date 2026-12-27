@@ -13,7 +13,6 @@ use dashql_core_runtime::attachments::{
 use dashql_core_runtime::host::HostError;
 use dashql_core_runtime::http::HostBytes;
 use dashql_core_runtime::names::script_display_name;
-use dashql_core_runtime::workbook::WorkbookAction;
 use dashql_core_storage::storage::keys::attachment_key;
 use dashql_core_storage::storage::{WriteError, WriteOutcome, WriteTask};
 use js_sys::{Array, Promise};
@@ -87,8 +86,9 @@ pub(crate) async fn reconcile_attachments(
         .filter(|file| !files.iter().any(|listed| listed.name == file.name))
         .collect();
     files.extend(pending);
-    let action = WorkbookAction::SetWorkbookAttachments { files };
-    workbooks.apply(workbook_id, action).map_err(|error| HostError::new(error.what()))?;
+    workbooks
+        .change(workbook_id, |workbook| workbook.set_attachments(&files))
+        .map_err(|error| HostError::new(error.what()))?;
     // A storage without mounts has nothing to look up again
     let _ = platform.storage_call("attachmentsChanged", &[JsValue::from_str(workbook_id)]);
     runs.describe_attachments();

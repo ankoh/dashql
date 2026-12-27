@@ -3,7 +3,7 @@
 //! A case is a workbook of the runtime with its connections (dialect, kind, capabilities and catalog) and its scripts.
 //! The values of `inputs` are applied like the controls of the app apply them: the literal of the value
 //! (`SqlLiteral::from_value` with the type of the input), written into the scripts that use the input
-//! (`WorkbookAction::SetWorkbookInput`), then a run of the change of the inputs. A case without inputs is a run of the
+//! (`Workbook::set_input`), then a run of the change of the inputs. A case without inputs is a run of the
 //! workbook. The run is `workbook_run::start_run` on a host that records every statement request and ends it at once
 //! with a result, so the snapshot holds the text that a connection receives, in the order the run hands it over.
 
@@ -19,9 +19,7 @@ use dashql_core_runtime::executor::QueryId;
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
 use dashql_core_runtime::planner::session_inputs::{collect_session_inputs, InputTypeSource};
 use dashql_core_runtime::settings::RuntimeSettings;
-use dashql_core_runtime::workbook::{
-    new_catalog, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookAction, WorkbookEffect,
-};
+use dashql_core_runtime::workbook::{new_catalog, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, RetainedFile, RunHost, RunOptions, RunState, ScriptEvent, StatementFailure, StatementHandle,
     StatementRequest, StatementTrace,
@@ -232,9 +230,7 @@ fn apply_inputs(workbook: &mut Workbook, inputs: &[FixtureInput]) -> Result<(Vec
                         keys.push(key);
                     }
                 }
-                workbook
-                    .apply(WorkbookAction::SetWorkbookInput { name: input.name.clone(), literal, keys })
-                    .map_err(|e| e.message)?;
+                workbook.set_input(&input.name, &literal, &keys).map_err(|e| e.message)?;
                 if !changed.contains(&input.name) {
                     changed.push(input.name.clone());
                 }

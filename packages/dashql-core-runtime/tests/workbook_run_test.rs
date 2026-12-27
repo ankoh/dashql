@@ -13,7 +13,7 @@ use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{
-    new_catalog, RunPlanRequest, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookAction, WorkbookEffect,
+    new_catalog, RunPlanRequest, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect, WorkbookOutcome,
 };
 use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, ResultKey, UNMATCHED_RESULT_KEY};
 use dashql_core_runtime::workbook_run::{
@@ -654,7 +654,7 @@ fn a_run_shows_the_stored_result_again_after_a_failure_took_its_place() {
     assert_eq!(latest(), Some(shown));
     // A refresh without the connection failed, the card shows its error
     let key = workbook.borrow().script_by_file("foo.sql").map(|script| script.key()).unwrap();
-    workbook.borrow_mut().apply(WorkbookAction::RegisterQuery { key, query_id: shown + 100 }).unwrap();
+    workbook.borrow_mut().register_query(key, shown + 100).unwrap();
     // The next run shows the result of the file again without reading it
     s.state.borrow_mut().statements.clear();
     assert!(s.run(&workbook, workbook_run()).failure.is_none());
@@ -1561,24 +1561,24 @@ fn running_two_scripts(
 
 #[test]
 fn a_change_of_the_scripts_during_a_run_fails_it() {
-    use dashql_core_runtime::workbook::WorkbookAction;
     // A rename, a delete and a move to another connection change the scripts of the plan
     let other = connection("other", false);
-    let changes: Vec<(WorkbookAction, &str)> = vec![
+    type Change = Box<dyn Fn(&mut Workbook) -> dashql_core::error::Result<WorkbookOutcome>>;
+    let changes: Vec<(Change, &str)> = vec![
+        (Box::new(|workbook| workbook.rename_script("2_b.sql", "2_c")), "Workbook changed during execution"),
+        (Box::new(|workbook| workbook.delete_script("2_b.sql")), "Workbook changed during execution"),
         (
-            WorkbookAction::RenameScript { file_name: "2_b.sql".into(), new_name: "2_c".into() },
-            "Workbook changed during execution",
-        ),
-        (WorkbookAction::DeleteScript { file_name: "2_b.sql".into() }, "Workbook changed during execution"),
-        (
-            WorkbookAction::SetScriptConnection { file_name: "2_b.sql".into(), connection: other.clone() },
+            Box::new(move |workbook| {
+                let connection = other.clone();
+                workbook.set_script_connection("2_b.sql", connection)
+            }),
             "Workbook script changed during execution: 2_b.sql",
         ),
     ];
-    for (action, message) in changes {
+    for (change, message) in changes {
         let s = setup(false, None, 1);
         let (workbook, _handle, result) = running_two_scripts(&s);
-        workbook.borrow_mut().apply(action).unwrap();
+        change(&mut workbook.borrow_mut()).unwrap();
         s.end("select 1", Ok(true));
         let failure = result.borrow_mut().take().expect("the run ended").failure.expect("a failure");
         assert_eq!((failure.kind, failure.message.as_str()), (RunFailureKind::Error, message));
@@ -1588,10 +1588,7 @@ fn a_change_of_the_scripts_during_a_run_fails_it() {
     let s = setup(false, None, 1);
     let (workbook, _handle, result) = running_two_scripts(&s);
     let key = workbook.borrow().script_by_file("2_b.sql").unwrap().key();
-    workbook
-        .borrow_mut()
-        .apply(WorkbookAction::SetScriptText { key, text: "select 3".into(), with_diff: false })
-        .unwrap();
+    workbook.borrow_mut().set_script_text(key, "select 3", false).unwrap();
     s.end("select 1", Ok(true));
     s.end("select 2", Ok(true));
     assert!(result.borrow_mut().take().expect("the run ended").failure.is_none());
@@ -1664,8 +1661,7 @@ fn fails_a_run_whose_scripts_change_while_it_serves_cached_results() {
     assert_eq!(s.texts(), vec!["select 1 as a"]);
     // The user types in bar while the run waits for the cached result of foo
     let bar = workbook.borrow().script_by_file("bar.sql").unwrap().key();
-    let action = WorkbookAction::SetScriptText { key: bar, text: "select a + 2 from :foo".into(), with_diff: false };
-    workbook.borrow_mut().apply(action).unwrap();
+    workbook.borrow_mut().set_script_text(bar, "select a + 2 from :foo", false).unwrap();
     s.end("select 1 as a", Ok(true));
     let result = result.borrow_mut().take().expect("the run ended");
     let failure = result.failure.expect("a failure");

@@ -28,7 +28,7 @@ use crate::host::{HostError, LocalFuture, LogLevel};
 use crate::perf_marks;
 use crate::planner::has_manual_tag;
 use crate::planner::NONE;
-use crate::workbook::{RunPlanRequest, ScriptKey, ScriptVisualization, SessionHandle, Workbook, WorkbookAction};
+use crate::workbook::{RunPlanRequest, ScriptKey, ScriptVisualization, SessionHandle, Workbook, WorkbookOutcome};
 
 /// The statements that settle between two yields to the host
 const EXECUTION_YIELD_INTERVAL: usize = 8;
@@ -179,7 +179,7 @@ struct RunningStatement {
     /// Is it the last output of its script?
     output: bool,
     visualization: Option<ScriptVisualization>,
-    /// The stored file that holds the result of the script, see `WorkbookAction::RegisterScriptResult`
+    /// The stored file that holds the result of the script, see `Workbook::register_script_result`
     result_file: Option<String>,
     /// Is its result analyzed?
     analyzes: bool,
@@ -418,7 +418,7 @@ impl<H: RunHost> Run<H> {
         if shown == Some(query_id as u32) {
             return Ok(());
         }
-        self.apply(WorkbookAction::RegisterQuery { key, query_id: query_id as u32 })
+        self.change(|workbook| workbook.register_query(key, query_id as u32))
     }
 
     /// A script failed: the run goes on with the scripts that don't follow it and fails once it ended
@@ -444,12 +444,15 @@ impl<H: RunHost> Run<H> {
         self.check_cancelled()
     }
 
-    /// Apply an action to the workbook and tell the host, with the effects of the action. A failed action fails the
-    /// run.
-    fn apply(&self, action: WorkbookAction) -> Result<(), RunFailure> {
+    /// Change the workbook with one of its methods and tell the host, with the effects of the change. A failed change
+    /// fails the run.
+    fn change(
+        &self,
+        change: impl FnOnce(&mut Workbook) -> dashql_core::error::Result<WorkbookOutcome>,
+    ) -> Result<(), RunFailure> {
         let outcome = {
             let mut workbook = self.workbook.try_borrow_mut().map_err(|_| RunFailure::error("The workbook is busy"))?;
-            workbook.apply(action).map_err(|error| RunFailure::error(error.message))?
+            change(&mut workbook).map_err(|error| RunFailure::error(error.message))?
         };
         if outcome.changed || !outcome.effects.is_empty() {
             self.host.workbook_changed(outcome.effects, false);
@@ -793,9 +796,7 @@ impl<H: RunHost> Run<H> {
                     if let (Some(Some(query_id)), Some(key)) =
                         (outputs.get(*target as usize), self.keys.get(*target as usize))
                     {
-                        if let Err(failure) =
-                            self.apply(WorkbookAction::RegisterQuery { key: *key, query_id: *query_id as u32 })
-                        {
+                        if let Err(failure) = self.change(|workbook| workbook.register_query(*key, *query_id as u32)) {
                             self.log(
                                 LogLevel::Warn,
                                 "Failed to register the result of the run",
@@ -1352,7 +1353,7 @@ impl<H: RunHost> Run<H> {
             Err(failure) if !failure.cache_miss => {
                 // The script shows the error of the query
                 self.finished.borrow_mut().insert(script);
-                self.apply(WorkbookAction::RegisterQuery { key: script_key, query_id: query_id as u32 })?;
+                self.change(|workbook| workbook.register_query(script_key, query_id as u32))?;
                 return Err(RunFailure::from_statement(failure));
             }
             Err(_) => {
@@ -1374,11 +1375,11 @@ impl<H: RunHost> Run<H> {
             }
         };
         let visualization = visualizations.get(result_node).cloned().flatten();
-        self.apply(WorkbookAction::RegisterQuery { key: script_key, query_id: query_id as u32 })?;
-        self.apply(WorkbookAction::SetExecutionVisualization { key: script_key, visualization })?;
+        self.change(|workbook| workbook.register_query(script_key, query_id as u32))?;
+        self.change(|workbook| workbook.set_execution_visualization(script_key, visualization))?;
         if has_result {
             let file = Some(file.name.clone());
-            self.apply(WorkbookAction::RegisterScriptResult { key: script_key, query_id: query_id as u32, file })?;
+            self.change(|workbook| workbook.register_script_result(script_key, query_id as u32, file))?;
         }
         Ok(Some(query_id))
     }
@@ -1550,9 +1551,9 @@ impl<H: RunHost> Run<H> {
                 continue;
             }
             let Some(key) = self.keys.get(script).copied() else { continue };
-            self.apply(WorkbookAction::RegisterQuery { key, query_id: *query_id as u32 })?;
+            self.change(|workbook| workbook.register_query(key, *query_id as u32))?;
             let visualization = context.visualizations.get(output_node).cloned().flatten();
-            self.apply(WorkbookAction::SetExecutionVisualization { key, visualization })?;
+            self.change(|workbook| workbook.set_execution_visualization(key, visualization))?;
         }
         // The scripts that failed fail the run once the others ran
         if let Some(failure) = self.failure.take() {
@@ -1653,12 +1654,9 @@ impl<H: RunHost> Run<H> {
         details.extend(trace.log_fields());
         self.log(LogLevel::Info, "Running a planned statement", details);
         self.control.active.borrow_mut().insert(query_id, false);
-        self.apply(WorkbookAction::RegisterQuery { key: script_key, query_id: query_id as u32 })?;
+        self.change(|workbook| workbook.register_query(script_key, query_id as u32))?;
         if output {
-            self.apply(WorkbookAction::SetExecutionVisualization {
-                key: script_key,
-                visualization: visualization.clone(),
-            })?;
+            self.change(|workbook| workbook.set_execution_visualization(script_key, visualization.clone()))?;
         }
 
         let statement = RunningStatement {
@@ -1747,12 +1745,10 @@ impl<H: RunHost> Run<H> {
                 let mut registered = Ok(());
                 if output {
                     registered =
-                        self.apply(WorkbookAction::SetExecutionVisualization { key: script_key, visualization });
+                        self.change(|workbook| workbook.set_execution_visualization(script_key, visualization));
                     if registered.is_ok() && has_result {
-                        registered = self.apply(WorkbookAction::RegisterScriptResult {
-                            key: script_key,
-                            query_id: query_id as u32,
-                            file: result_file,
+                        registered = self.change(|workbook| {
+                            workbook.register_script_result(script_key, query_id as u32, result_file)
                         });
                     }
                     if let Some(slot) = schedule.outputs.get_mut(script as usize) {

@@ -1,4 +1,4 @@
-//! The scripts of a workbook and the actions on them.
+//! The scripts of a workbook and the changes of them.
 //!
 //! A workbook owns the script sessions of its scripts. A script is analyzed against the catalog of its connection and
 //! publishes its declarations into that catalog, the other scripts of the catalog then resolve against them. An action
@@ -100,7 +100,7 @@ impl ScriptConnection {
         self.profile.borrow().params.is_some()
     }
     /// Follow a change of the connection, returns whether the profile changed. The workbooks compile the
-    /// visualizations of the scripts on the connection again (`WorkbookAction::ConnectionProfileChanged`).
+    /// visualizations of the scripts on the connection again (`Workbook::connection_profile_changed`).
     pub fn update(&self, profile: ScriptConnectionProfile) -> bool {
         if *self.profile.borrow() == profile {
             return false;
@@ -645,7 +645,7 @@ pub struct ScriptList {
     pub connections: Vec<ConnectionCopy>,
 }
 
-/// What the host does after an action, in this order. The host decides how to batch the writes.
+/// What the host does after a change, in this order. The host decides how to batch the writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkbookEffect {
     /// Write the text of a script
@@ -678,145 +678,17 @@ pub struct EditorUpdateId {
     pub serial: u64,
 }
 
-/// An action on the scripts of a workbook
-pub enum WorkbookAction {
-    /// Create a script at an index of the feed, appended without one. The text seeds the script, the base names its
-    /// file (made unique), the connection is the one of the neighbors without one.
-    CreateScript { index: Option<usize>, text: Option<String>, base: String, connection: Option<Rc<ScriptConnection>> },
-    /// Delete the script with a file name
-    DeleteScript { file_name: String },
-    /// Rename the script with a file name. The name is a display name, a `.sql` is dropped and the name is made unique.
-    RenameScript { file_name: String, new_name: String },
-    /// Order the scripts by their file names, scripts that the order leaves out follow in their order
-    ReorderScripts { order: Vec<String> },
-    /// Replace the text of a script and analyze it. With a diff, the rewrite is staged to accept or reject, together
-    /// with a rewrite that is staged already: rejecting restores the text before both. A rewrite back to that text
-    /// drops the diff, a rewrite of a blank script is not staged.
-    SetScriptText { key: ScriptKey, text: String, with_diff: bool },
-    /// Keep the new text of a staged rewrite
-    AcceptPendingDiff { key: ScriptKey },
-    /// Restore the text before a staged rewrite
-    RejectPendingDiff { key: ScriptKey },
-    /// Set the Vega-Lite spec of the chart of a script, its `@vis vegalite` tag. Every edit restages the diff against
-    /// the text before the first edit, the script shows the whole edit of the chart as one diff.
-    SetScriptVisSpec { key: ScriptKey, spec: String },
-    /// Set the value of an input in the scripts that use it, their `@param :name = <literal>` tags. All of them change or
-    /// none: a script that can't hold the value refuses it, only a script that doesn't parse is left out.
-    SetWorkbookInput { name: String, literal: String, keys: Vec<ScriptKey> },
-    /// Apply an event of the editor of a script, e.g. a typed character or a moved cursor. The event names the text
-    /// version that the editor shows, an event of an editor that missed a change of the text is stale. An edit of the
-    /// user accepts a staged rewrite. `known` names the update that the editor holds, the update leaves out the
-    /// analysis if the editor holds the one of the script.
-    ApplyEditorEvent { key: ScriptKey, event: EditorEventT, known: Option<EditorUpdateId> },
-    /// Analyze a script if its analysis is outdated
-    AnalyzeOutdatedScript { key: ScriptKey },
-    /// The catalog of a connection changed, its scripts must be analyzed again
-    CatalogDidUpdate { connection_id: String },
-    /// The profile of a connection changed, e.g. its dialect or its default schema: the visualizations of its scripts
-    /// compile again and the workbook derives again
-    ConnectionProfileChanged { connection_id: String },
-    /// The visualization that a run of a script captured with its query, it replaces the compiled one
-    SetExecutionVisualization { key: ScriptKey, visualization: Option<ScriptVisualization> },
-    /// A query of a script started
-    RegisterQuery { key: ScriptKey, query_id: u32 },
-    /// A query of a script produced the result that the script shows, with the stored file that holds it: the file that
-    /// it was read from or that its result is written to, none for a result without one. An older query never replaces
-    /// a newer result.
-    RegisterScriptResult { key: ScriptKey, query_id: u32, file: Option<String> },
-    /// The stored result of a script as the host looked it up, none for a script without one
-    SetStoredResult { key: ScriptKey, stored: Option<ScriptStoredResult> },
-    /// Rename the workbook, an empty name removes the name
-    RenameWorkbook { name: Option<String> },
-    /// Pick the view that the workbook opens in, a name of the host. None or an empty name opens the default of the host.
-    SetDefaultView { view: Option<String> },
-    /// Move a script to another connection. It keeps its key, its text and its queries, and picking the connection it
-    /// runs on replaces a reference to an unresolved connection.
-    SetScriptConnection { file_name: String, connection: Rc<ScriptConnection> },
-    /// Pick the connection of the next appended script, the scripts keep theirs. A connection without params can't be
-    /// copied into the workbook file.
-    SetPendingConnection { connection: Rc<ScriptConnection> },
-    /// Move the scripts and the pending connection on one connection to another, e.g. when two connections merge
-    ReplaceConnection { from: String, into: Rc<ScriptConnection> },
-    /// Let go of a connection that only the next script would use. A workbook without scripts holds the other one.
-    DetachConnection { from: String, into: Rc<ScriptConnection> },
-    /// The data files of the workbook as storage lists them
-    SetWorkbookAttachments { files: Vec<DataFile> },
-    /// The columns of an attachment, read from the file with the stamp
-    SetAttachmentColumns { file_name: String, stamp: String, columns: Vec<Arc<str>> },
-    /// Rename an attachment like a script: the name is a display name, `.parquet` is added unless it has it, and the
-    /// name takes no name of a script or another attachment, `sales` becomes `sales-2` then. The scripts that read it
-    /// read the new name, the file is renamed (`WorkbookEffect::RenameDataFile`). A name that is no plain file name
-    /// changes nothing.
-    RenameAttachment { file_name: String, name: String },
-    /// Detach an attachment: the workbook no longer lists it and its file is deleted
-    /// (`WorkbookEffect::DeleteDataFile`). The scripts that read it keep their text, their references find nothing then.
-    DetachAttachment { file_name: String },
-    /// Set where the workbook came from, none removes the origin. An origin that isn't read-only makes a read-only
-    /// workbook a workbook of its own.
-    SetOrigin { origin: Option<WorkbookOrigin> },
-}
-
-impl WorkbookAction {
-    /// Does a read-only workbook refuse the action? These change the scripts or the names of the workbook: every action
-    /// that writes a script. Running scripts, moving the cursor and the connections of the workbook stay, they don't
-    /// change what the workbook says.
-    fn changes_content(&self) -> bool {
-        match self {
-            WorkbookAction::CreateScript { .. }
-            | WorkbookAction::DeleteScript { .. }
-            | WorkbookAction::RenameScript { .. }
-            | WorkbookAction::ReorderScripts { .. }
-            | WorkbookAction::SetScriptText { .. }
-            | WorkbookAction::SetScriptVisSpec { .. }
-            | WorkbookAction::AcceptPendingDiff { .. }
-            | WorkbookAction::RejectPendingDiff { .. }
-            | WorkbookAction::RenameWorkbook { .. }
-            | WorkbookAction::SetDefaultView { .. }
-            | WorkbookAction::RenameAttachment { .. }
-            | WorkbookAction::DetachAttachment { .. }
-            | WorkbookAction::SetWorkbookInput { .. }
-            | WorkbookAction::SetScriptConnection { .. } => true,
-            WorkbookAction::ApplyEditorEvent { event, .. } => {
-                event.changes.as_ref().is_some_and(|changes| !changes.is_empty())
-            }
-            _ => false,
-        }
-    }
-
-    /// Do the table parameters follow the action? They read the results of the scripts and the attachments, actions
-    /// that leave both as they are don't derive them again. An editor event derives them only if it changed the text
-    /// or the analysis of its script, see `take_editor_update`.
-    fn derives_table_parameters(&self) -> bool {
-        !matches!(
-            self,
-            WorkbookAction::ApplyEditorEvent { .. }
-                | WorkbookAction::AcceptPendingDiff { .. }
-                | WorkbookAction::CatalogDidUpdate { .. }
-                | WorkbookAction::ConnectionProfileChanged { .. }
-                | WorkbookAction::SetExecutionVisualization { .. }
-                | WorkbookAction::RegisterQuery { .. }
-                | WorkbookAction::RegisterScriptResult { .. }
-                | WorkbookAction::SetStoredResult { .. }
-                | WorkbookAction::RenameWorkbook { .. }
-                | WorkbookAction::SetDefaultView { .. }
-                | WorkbookAction::SetPendingConnection { .. }
-                | WorkbookAction::DetachConnection { .. }
-                | WorkbookAction::SetOrigin { .. }
-        )
-    }
-}
-
-/// What an action did
+/// What a change of a workbook did
 #[derive(Debug, Default)]
 pub struct WorkbookOutcome {
-    /// Did the action change the workbook?
+    /// Did it change the workbook?
     pub changed: bool,
     /// The effects for the host, in order
     pub effects: Vec<WorkbookEffect>,
     /// The update of an editor event as it goes back to the editor: an analysis that the editor holds is left out.
     /// None if the update is the one that the script holds now (`WorkbookScript::editor_update`).
     pub editor_update: Option<EditorUpdateT>,
-    /// The key of the script that the action created
+    /// The key of the script that it created
     pub created: Option<ScriptKey>,
 }
 
@@ -859,8 +731,6 @@ pub struct Workbook {
     origin: Option<WorkbookOrigin>,
     /// The offset unit of the editors
     offset_unit: EditorOffsetUnit,
-    /// Did an editor event of the running action change what the table parameters read?
-    table_parameters_outdated: bool,
     /// The connections whose catalogs the scripts changed, see `take_published`
     published: Vec<String>,
     /// The revision of the workbook, it changes with every change
@@ -886,7 +756,6 @@ impl Workbook {
             table_parameters: None,
             origin: None,
             offset_unit,
-            table_parameters_outdated: false,
             published: Vec::new(),
             revision: next_revision(),
         }
@@ -922,7 +791,7 @@ impl Workbook {
     }
 
     /// Promote an ephemeral workbook with scripts to a full workbook: it drops the marker and takes a name that no
-    /// other workbook has. Every path that adds a script ends here, the host calls it after an action.
+    /// other workbook has. Every path that adds a script ends here, the host calls it after a change.
     pub fn promote<'a>(&mut self, taken_names: impl IntoIterator<Item = &'a str>) -> Option<WorkbookEffect> {
         if !self.ephemeral || self.scripts.is_empty() {
             return None;
@@ -968,7 +837,7 @@ impl Workbook {
             let script = match existing {
                 Some((_, script)) if script.connection.connection_id == entry.connection.connection_id => None,
                 Some((position, _)) => Some(self.moved_script(position, entry.connection.clone())?),
-                None => Some(self.create_script(&entry.name, entry.connection.clone(), None)?),
+                None => Some(self.new_script(&entry.name, entry.connection.clone(), None)?),
             };
             let script = match script {
                 Some(mut script) => {
@@ -1314,7 +1183,7 @@ impl Workbook {
         });
         let reference = format!(":{}", quote_identifier(name));
         let unit = self.offset_unit;
-        // The new texts of all scripts first, a reference outside of its text fails the action before a script changed
+        // The new texts of all scripts first, a reference outside of its text fails the change before a script changed
         let mut rewrites: Vec<(usize, String, ExternalChanges)> = Vec::new();
         for (index, (script, spans)) in self.scripts.iter().zip(spans).enumerate() {
             if spans.is_empty() || Some(script.key) == keep {
@@ -1439,7 +1308,7 @@ impl Workbook {
         connection: Rc<ScriptConnection>,
         unresolved_connection_id: Option<String>,
     ) -> Result<ScriptKey> {
-        let mut script = self.create_script(file_name, connection, None)?;
+        let mut script = self.new_script(file_name, connection, None)?;
         script.replace_text(text)?;
         script.unresolved_connection_id = unresolved_connection_id;
         let key = script.key;
@@ -1494,197 +1363,250 @@ impl Workbook {
         ScriptList { scripts, connections }
     }
 
-    /// Apply an action. A failed action leaves the workbook unchanged.
-    pub fn apply(&mut self, action: WorkbookAction) -> Result<WorkbookOutcome> {
-        let mut outcome = WorkbookOutcome::default();
-        if self.is_read_only() && action.changes_content() {
+    /// Fails for a read-only workbook, every change of what the workbook says checks it first
+    fn check_writable(&self) -> Result<()> {
+        if self.is_read_only() {
             return Err(Error::invalid_argument("a read-only workbook can't be changed"));
         }
-        let derives_table_parameters = action.derives_table_parameters();
-        self.table_parameters_outdated = false;
-        match action {
-            WorkbookAction::SetOrigin { origin } => {
-                if origin != self.origin {
-                    self.origin = origin;
-                    outcome.changed = true;
-                    outcome.effects.push(self.properties_write());
-                }
-            }
-            WorkbookAction::CreateScript { index, text, base, connection } => {
-                self.create(index, text, &base, connection, &mut outcome)?
-            }
-            WorkbookAction::DeleteScript { file_name } => self.delete(&file_name, &mut outcome),
-            WorkbookAction::RenameScript { file_name, new_name } => self.rename(&file_name, &new_name, &mut outcome)?,
-            WorkbookAction::ReorderScripts { order } => self.reorder(&order, &mut outcome),
-            WorkbookAction::SetScriptText { key, text, with_diff } => {
-                self.set_text(key, &text, with_diff, &mut outcome)?
-            }
-            WorkbookAction::AcceptPendingDiff { key } => {
-                if let Some(script) = self.script_mut(key).filter(|script| script.pending_diff.is_some()) {
-                    // The script holds the new text already
-                    script.pending_diff = None;
-                    script.revision = next_revision();
-                    outcome.changed = true;
-                }
-            }
-            WorkbookAction::RejectPendingDiff { key } => {
-                let prior = self
-                    .script(key)
-                    .and_then(|script| script.pending_diff.as_ref())
-                    .map(|diff| diff.prior_text.clone());
-                if let Some(prior) = prior {
-                    self.set_text(key, &prior, false, &mut outcome)?;
-                }
-            }
-            WorkbookAction::SetScriptVisSpec { key, spec } => self.set_vis_spec(key, &spec, &mut outcome)?,
-            WorkbookAction::SetWorkbookInput { name, literal, keys } => {
-                self.set_input(&name, &literal, &keys, &mut outcome)?
-            }
-            WorkbookAction::ApplyEditorEvent { key, event, known } => {
-                self.apply_editor_event(key, event, known, &mut outcome)?
-            }
-            WorkbookAction::ConnectionProfileChanged { connection_id } => {
-                self.connection_profile_changed(&connection_id, &mut outcome)
-            }
-            WorkbookAction::AnalyzeOutdatedScript { key } => self.analyze_outdated(key, &mut outcome),
-            WorkbookAction::CatalogDidUpdate { connection_id } => {
-                for script in self.scripts.iter_mut().filter(|script| script.connection.connection_id == connection_id)
-                {
-                    if !script.analysis_outdated {
-                        script.analysis_outdated = true;
-                        script.revision = next_revision();
-                        outcome.changed = true;
-                    }
-                }
-            }
-            WorkbookAction::SetExecutionVisualization { key, visualization } => {
-                if let Some(script) = self.script_mut(key).filter(|script| script.visualization != visualization) {
-                    script.set_visualization(visualization);
-                    script.revision = next_revision();
-                    outcome.changed = true;
-                }
-            }
-            WorkbookAction::RegisterQuery { key, query_id } => {
-                if let Some(script) = self.script_mut(key) {
-                    script.latest_query_id = Some(query_id);
-                    script.revision = next_revision();
-                    outcome.changed = true;
-                }
-            }
-            WorkbookAction::RegisterScriptResult { key, query_id, file } => {
-                if let Some(script) = self.script_mut(key) {
-                    // Query ids grow, an older overlapping query must not replace a newer result
-                    if script.latest_result_query_id.is_none_or(|latest| latest < query_id) {
-                        script.latest_result_query_id = Some(query_id);
-                        script.latest_result_file = file;
-                        script.revision = next_revision();
-                        outcome.changed = true;
-                    }
-                }
-            }
-            WorkbookAction::SetStoredResult { key, stored } => {
-                if let Some(script) = self.script_mut(key).filter(|script| script.stored_result != stored) {
-                    script.stored_result = stored;
-                    script.revision = next_revision();
-                    outcome.changed = true;
-                }
-            }
-            WorkbookAction::SetScriptConnection { file_name, connection } => {
-                self.set_script_connection(&file_name, connection, &mut outcome)?
-            }
-            WorkbookAction::SetPendingConnection { connection } => {
-                self.set_pending_connection(connection, &mut outcome)
-            }
-            WorkbookAction::ReplaceConnection { from, into } => self.replace_connection(&from, into, &mut outcome),
-            WorkbookAction::DetachConnection { from, into } => {
-                let detaches = self.pending_connection.as_ref().is_some_and(|pending| pending.connection_id == from)
-                    && !self.scripts.iter().any(|script| script.connection.connection_id == from);
-                if detaches {
-                    self.pending_connection = None;
-                    outcome.changed = true;
-                    if self.scripts.is_empty() {
-                        self.set_pending_connection(into, &mut outcome);
-                    }
-                }
-            }
-            WorkbookAction::SetWorkbookAttachments { files } => {
-                let attachments = read_workbook_attachments(&files, self.attachments.as_deref().unwrap_or_default());
-                if self.attachments.as_ref() != Some(&attachments) {
-                    self.attachments = Some(attachments);
-                    outcome.changed = true;
-                }
-            }
-            WorkbookAction::SetAttachmentColumns { file_name, stamp, columns } => {
-                let attachment =
-                    self.attachments.iter_mut().flatten().find(|a| a.file_name == file_name && a.stamp() == stamp);
-                if let Some(attachment) = attachment.filter(|attachment| attachment.columns.as_ref() != Some(&columns))
-                {
-                    attachment.columns = Some(columns);
-                    outcome.changed = true;
-                }
-            }
-            WorkbookAction::RenameAttachment { file_name, name } => {
-                self.rename_attachment(&file_name, &name, &mut outcome)?
-            }
-            WorkbookAction::DetachAttachment { file_name } => {
-                if let Some(attachments) = self.attachments.as_mut() {
-                    let before = attachments.len();
-                    attachments.retain(|attachment| attachment.file_name != file_name);
-                    if attachments.len() != before {
-                        outcome.changed = true;
-                        outcome.effects.push(WorkbookEffect::DeleteDataFile { file_name });
-                    }
-                }
-            }
-            WorkbookAction::RenameWorkbook { name } => {
-                let name = name.map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
-                if name != self.name {
-                    self.name = name;
-                    outcome.changed = true;
-                    outcome.effects.push(self.properties_write());
-                }
-            }
-            WorkbookAction::SetDefaultView { view } => {
-                let view = view.filter(|view| !view.is_empty());
-                if view != self.default_view {
-                    self.default_view = view;
-                    outcome.changed = true;
-                    outcome.effects.push(self.properties_write());
-                }
+        Ok(())
+    }
+
+    /// The scripts or the attachments changed: the table parameters read them, the revision of the workbook moves
+    fn scripts_changed(&mut self) {
+        self.publish_table_parameters();
+        self.revision = next_revision();
+    }
+
+    /// Set where the workbook came from, none removes the origin. An origin that isn't read-only makes a read-only
+    /// workbook a workbook of its own.
+    pub fn set_origin(&mut self, origin: Option<WorkbookOrigin>) -> Result<WorkbookOutcome> {
+        if origin == self.origin {
+            return Ok(WorkbookOutcome::default());
+        }
+        self.origin = origin;
+        Ok(self.properties_changed())
+    }
+
+    /// Rename the workbook, an empty name removes the name
+    pub fn rename(&mut self, name: Option<&str>) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let name = name.map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
+        if name == self.name {
+            return Ok(WorkbookOutcome::default());
+        }
+        self.name = name;
+        Ok(self.properties_changed())
+    }
+
+    /// Pick the view that the workbook opens in, a name of the host. None or an empty name opens the default of the host.
+    pub fn set_default_view(&mut self, view: Option<&str>) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let view = view.filter(|view| !view.is_empty()).map(str::to_string);
+        if view == self.default_view {
+            return Ok(WorkbookOutcome::default());
+        }
+        self.default_view = view;
+        Ok(self.properties_changed())
+    }
+
+    /// The properties of the workbook file changed, they are written
+    fn properties_changed(&mut self) -> WorkbookOutcome {
+        self.revision = next_revision();
+        WorkbookOutcome { changed: true, effects: vec![self.properties_write()], ..WorkbookOutcome::default() }
+    }
+
+    /// Keep the new text of a staged rewrite
+    pub fn accept_pending_diff(&mut self, key: ScriptKey) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        // The script holds the new text already
+        Ok(self.change_script(key, |script| script.pending_diff.take().is_some()))
+    }
+
+    /// Restore the text before a staged rewrite
+    pub fn reject_pending_diff(&mut self, key: ScriptKey) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let prior =
+            self.script(key).and_then(|script| script.pending_diff.as_ref()).map(|diff| diff.prior_text.clone());
+        match prior {
+            Some(prior) => self.set_script_text(key, &prior, false),
+            None => Ok(WorkbookOutcome::default()),
+        }
+    }
+
+    /// The catalog of a connection changed, its scripts must be analyzed again
+    pub fn catalog_did_update(&mut self, connection_id: &str) -> Result<WorkbookOutcome> {
+        let mut outcome = WorkbookOutcome::default();
+        for script in self.scripts.iter_mut().filter(|script| script.connection.connection_id == connection_id) {
+            if !script.analysis_outdated {
+                script.analysis_outdated = true;
+                script.revision = next_revision();
+                outcome.changed = true;
             }
         }
         if outcome.changed {
-            // The table parameters read the results of the scripts and the attachments
-            if derives_table_parameters || self.table_parameters_outdated {
-                self.publish_table_parameters();
-            }
             self.revision = next_revision();
         }
-        self.table_parameters_outdated = false;
         Ok(outcome)
     }
 
-    fn rename_attachment(&mut self, file_name: &str, requested: &str, outcome: &mut WorkbookOutcome) -> Result<()> {
+    /// The visualization that a run of a script captured with its query, it replaces the compiled one
+    pub fn set_execution_visualization(
+        &mut self,
+        key: ScriptKey,
+        visualization: Option<ScriptVisualization>,
+    ) -> Result<WorkbookOutcome> {
+        Ok(self.change_script(key, |script| {
+            let changed = script.visualization != visualization;
+            if changed {
+                script.set_visualization(visualization);
+            }
+            changed
+        }))
+    }
+
+    /// A query of a script started
+    pub fn register_query(&mut self, key: ScriptKey, query_id: u32) -> Result<WorkbookOutcome> {
+        Ok(self.change_script(key, |script| {
+            script.latest_query_id = Some(query_id);
+            true
+        }))
+    }
+
+    /// A query of a script produced the result that the script shows, with the stored file that holds it: the file that
+    /// it was read from or that its result is written to, none for a result without one. An older query never replaces
+    /// a newer result.
+    pub fn register_script_result(
+        &mut self,
+        key: ScriptKey,
+        query_id: u32,
+        file: Option<String>,
+    ) -> Result<WorkbookOutcome> {
+        Ok(self.change_script(key, |script| {
+            // Query ids grow, an older overlapping query must not replace a newer result
+            let newer = script.latest_result_query_id.is_none_or(|latest| latest < query_id);
+            if newer {
+                script.latest_result_query_id = Some(query_id);
+                script.latest_result_file = file;
+            }
+            newer
+        }))
+    }
+
+    /// The stored result of a script as the host looked it up, none for a script without one
+    pub fn set_stored_result(&mut self, key: ScriptKey, stored: Option<ScriptStoredResult>) -> Result<WorkbookOutcome> {
+        Ok(self.change_script(key, |script| {
+            let changed = script.stored_result != stored;
+            script.stored_result = stored;
+            changed
+        }))
+    }
+
+    /// Change what a script shows without its text or its analysis, nothing is written. `change` returns whether it
+    /// changed the script.
+    fn change_script(&mut self, key: ScriptKey, change: impl FnOnce(&mut WorkbookScript) -> bool) -> WorkbookOutcome {
+        let mut outcome = WorkbookOutcome::default();
+        let Some(script) = self.script_mut(key) else {
+            return outcome;
+        };
+        if change(script) {
+            script.revision = next_revision();
+            self.revision = next_revision();
+            outcome.changed = true;
+        }
+        outcome
+    }
+
+    /// Let go of a connection that only the next script would use. A workbook without scripts holds the other one.
+    pub fn detach_connection(&mut self, from: &str, into: Rc<ScriptConnection>) -> Result<WorkbookOutcome> {
+        let detaches = self.pending_connection.as_ref().is_some_and(|pending| pending.connection_id == from)
+            && !self.scripts.iter().any(|script| script.connection.connection_id == from);
+        if !detaches {
+            return Ok(WorkbookOutcome::default());
+        }
+        self.pending_connection = None;
+        let mut outcome = WorkbookOutcome::default();
+        if self.scripts.is_empty() {
+            outcome = self.set_pending_connection(into)?;
+        }
+        outcome.changed = true;
+        self.revision = next_revision();
+        Ok(outcome)
+    }
+
+    /// The data files of the workbook as storage lists them
+    pub fn set_attachments(&mut self, files: &[DataFile]) -> Result<WorkbookOutcome> {
+        let mut outcome = WorkbookOutcome::default();
+        let attachments = read_workbook_attachments(files, self.attachments.as_deref().unwrap_or_default());
+        if self.attachments.as_ref() != Some(&attachments) {
+            self.attachments = Some(attachments);
+            self.scripts_changed();
+            outcome.changed = true;
+        }
+        Ok(outcome)
+    }
+
+    /// The columns of an attachment, read from the file with the stamp
+    pub fn set_attachment_columns(
+        &mut self,
+        file_name: &str,
+        stamp: &str,
+        columns: Vec<Arc<str>>,
+    ) -> Result<WorkbookOutcome> {
+        let mut outcome = WorkbookOutcome::default();
+        let attachment = self.attachments.iter_mut().flatten().find(|a| a.file_name == file_name && a.stamp() == stamp);
+        if let Some(attachment) = attachment.filter(|attachment| attachment.columns.as_ref() != Some(&columns)) {
+            attachment.columns = Some(columns);
+            self.scripts_changed();
+            outcome.changed = true;
+        }
+        Ok(outcome)
+    }
+
+    /// Detach an attachment: the workbook no longer lists it and its file is deleted
+    /// (`WorkbookEffect::DeleteDataFile`). The scripts that read it keep their text, their references find nothing then.
+    pub fn detach_attachment(&mut self, file_name: &str) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
+        let Some(attachments) = self.attachments.as_mut() else {
+            return Ok(outcome);
+        };
+        let before = attachments.len();
+        attachments.retain(|attachment| attachment.file_name != file_name);
+        if attachments.len() != before {
+            self.scripts_changed();
+            outcome.changed = true;
+            outcome.effects.push(WorkbookEffect::DeleteDataFile { file_name: file_name.to_string() });
+        }
+        Ok(outcome)
+    }
+
+    /// Rename an attachment like a script: the name is a display name, `.parquet` is added unless it has it, and the
+    /// name takes no name of a script or another attachment, `sales` becomes `sales-2` then. The scripts that read it
+    /// read the new name, the file is renamed (`WorkbookEffect::RenameDataFile`). A name that is no plain file name
+    /// changes nothing.
+    pub fn rename_attachment(&mut self, file_name: &str, requested: &str) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         let Some(attachments) =
             self.attachments.as_deref().filter(|attachments| attachments.iter().any(|a| a.file_name == file_name))
         else {
-            return Ok(());
+            return Ok(outcome);
         };
         // The name takes no name of a script or another attachment
         let script_names: Vec<&str> =
             self.scripts.iter().map(|script| script_display_name(&script.file_name)).collect();
         let Some(new_file_name) = renamed_attachment_file_name(file_name, requested, script_names, attachments) else {
-            return Ok(());
+            return Ok(outcome);
         };
         let Some(name) = attachment_parameter_name(&new_file_name).map(str::to_string) else {
-            return Ok(());
+            return Ok(outcome);
         };
         if new_file_name == file_name {
-            return Ok(());
+            return Ok(outcome);
         }
         // The scripts that read the attachment read the new name, a failed rewrite renames nothing
         let rewritten = self.rewrite_renamed_references(ReferenceTarget::Attachment(file_name), &name, None)?;
-        self.after_rewrite(&rewritten, outcome);
+        self.after_rewrite(&rewritten, &mut outcome);
         if let Some(attachment) =
             self.attachments.iter_mut().flatten().find(|attachment| attachment.file_name == file_name)
         {
@@ -1693,7 +1615,8 @@ impl Workbook {
         }
         outcome.changed = true;
         outcome.effects.push(WorkbookEffect::RenameDataFile { from: file_name.to_string(), to: new_file_name });
-        Ok(())
+        self.scripts_changed();
+        Ok(outcome)
     }
 
     /// Mark the readers of rewritten scripts outdated and write the rewritten scripts
@@ -1722,7 +1645,7 @@ impl Workbook {
     }
 
     /// Create the session of a script on a connection. A script that moves to another connection keeps its key.
-    fn create_script(
+    fn new_script(
         &self,
         file_name: &str,
         connection: Rc<ScriptConnection>,
@@ -1808,14 +1731,17 @@ impl Workbook {
         WorkbookEffect::WriteScript { file_name: script.file_name.clone(), text: script.text() }
     }
 
-    fn create(
+    /// Create a script at an index of the feed, appended without one. The text seeds the script, the base names its
+    /// file (made unique), the connection is the one of the neighbors without one. The outcome names its key.
+    pub fn create_script(
         &mut self,
         index: Option<usize>,
         text: Option<String>,
         base: &str,
         connection: Option<Rc<ScriptConnection>>,
-        outcome: &mut WorkbookOutcome,
-    ) -> Result<()> {
+    ) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         let Some(connection) = connection.or_else(|| self.new_script_connection(index)) else {
             return Err(Error::invalid_argument("a new script needs a connection"));
         };
@@ -1825,7 +1751,7 @@ impl Workbook {
             self.scripts.iter().map(|script| script.file_name.as_str()),
             self.attachment_names(),
         );
-        let mut script = self.create_script(&file_name, connection.clone(), None)?;
+        let mut script = self.new_script(&file_name, connection.clone(), None)?;
         let text = text.filter(|text| !text.is_empty());
         if let Some(text) = &text {
             // Analyzed right away, so that the script runs without waiting for an editor
@@ -1846,14 +1772,18 @@ impl Workbook {
         outcome.created = Some(key);
         outcome.effects.push(WorkbookEffect::WriteScript { file_name, text: text.unwrap_or_default() });
         outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
-        Ok(())
+        self.scripts_changed();
+        Ok(outcome)
     }
 
-    fn delete(&mut self, file_name: &str, outcome: &mut WorkbookOutcome) {
+    /// Delete the script with a file name
+    pub fn delete_script(&mut self, file_name: &str) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         let Some(position) = self.scripts.iter().position(|script| script.file_name == file_name) else {
-            return;
+            return Ok(outcome);
         };
-        // The script leaves its catalog when it drops, at the end of the action
+        // The script leaves its catalog when it drops, at the end of the method
         let deleted = self.scripts.remove(position);
         deleted.leave_catalog();
         // A workbook without scripts keeps the connection of its last script for the next one
@@ -1865,34 +1795,40 @@ impl Workbook {
         outcome.changed = true;
         outcome.effects.push(WorkbookEffect::DeleteScript { file_name: deleted.file_name.clone() });
         outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
+        self.scripts_changed();
+        Ok(outcome)
     }
 
-    fn rename(&mut self, file_name: &str, new_name: &str, outcome: &mut WorkbookOutcome) -> Result<()> {
+    /// Rename the script with a file name. The name is a display name, a `.sql` is dropped and the name is made unique.
+    /// The scripts that read the script read the new name. A failed rename leaves the workbook unchanged.
+    pub fn rename_script(&mut self, file_name: &str, new_name: &str) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         if !self.scripts.iter().any(|script| script.file_name == file_name) {
-            return Ok(());
+            return Ok(outcome);
         }
         // The name is a display name: a ".sql" is dropped, an empty name or one that is no plain file name is ignored
         let requested = script_display_name(new_name.trim());
         if requested.is_empty() || requested.contains(['/', '\\', '\0']) {
-            return Ok(());
+            return Ok(outcome);
         }
         let files = self.scripts.iter().map(|script| script.file_name.as_str());
         let base = unique_script_base(requested, files, file_name, self.attachment_names());
         let new_file_name = format!("{base}.sql");
         let Some(script) = self.scripts.iter().find(|script| script.file_name == file_name) else {
-            return Ok(());
+            return Ok(outcome);
         };
         if new_file_name == file_name {
             // The same name writes the unchanged text
             outcome.effects.push(Self::write_script(script));
-            return Ok(());
+            return Ok(outcome);
         }
         // The scripts that read the script read the new name. A script that reads itself is a cycle, it keeps the name.
         let key = script.key;
         let rewritten = self.rewrite_renamed_references(ReferenceTarget::Script(file_name), &base, Some(key))?;
         // The rewrite keeps the scripts, the script is found again by its key
         let Some(script) = self.scripts.iter_mut().find(|script| script.key == key) else {
-            return Ok(());
+            return Ok(outcome);
         };
         script.file_name = new_file_name.clone();
         script.revision = next_revision();
@@ -1900,14 +1836,18 @@ impl Workbook {
         script.analyze();
         let connection = script.connection.clone();
         self.mark_others_outdated(key, &connection);
-        self.after_rewrite(&rewritten, outcome);
+        self.after_rewrite(&rewritten, &mut outcome);
         outcome.changed = true;
         outcome.effects.push(WorkbookEffect::RenameScript { from: file_name.to_string(), to: new_file_name });
         outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
-        Ok(())
+        self.scripts_changed();
+        Ok(outcome)
     }
 
-    fn reorder(&mut self, order: &[String], outcome: &mut WorkbookOutcome) {
+    /// Order the scripts by their file names, scripts that the order leaves out follow in their order
+    pub fn reorder_scripts(&mut self, order: &[String]) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         // The requested files that exist, without duplicates, then the files that the order leaves out
         let mut ordered: Vec<usize> = Vec::with_capacity(self.scripts.len());
         for file_name in order {
@@ -1924,7 +1864,7 @@ impl Workbook {
         }
         // The same order changes nothing
         if ordered.iter().enumerate().all(|(i, index)| i == *index) {
-            return;
+            return Ok(outcome);
         }
         let mut scripts: Vec<Option<WorkbookScript>> =
             std::mem::take(&mut self.scripts).into_iter().map(Some).collect();
@@ -1932,12 +1872,19 @@ impl Workbook {
         outcome.changed = true;
         // The order lives in the workbook file, the script files stay untouched
         outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
+        self.scripts_changed();
+        Ok(outcome)
     }
 
-    fn set_text(&mut self, key: ScriptKey, text: &str, with_diff: bool, outcome: &mut WorkbookOutcome) -> Result<()> {
+    /// Replace the text of a script and analyze it. With a diff, the rewrite is staged to accept or reject, together
+    /// with a rewrite that is staged already: rejecting restores the text before both. A rewrite back to that text
+    /// drops the diff, a rewrite of a blank script is not staged.
+    pub fn set_script_text(&mut self, key: ScriptKey, text: &str, with_diff: bool) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         let unit = self.offset_unit;
         let Some(script) = self.script_mut(key) else {
-            return Ok(());
+            return Ok(outcome);
         };
         let current = script.text();
         // A rewrite of a script with a staged rewrite restages it against the text before the staged one
@@ -1964,12 +1911,16 @@ impl Workbook {
         self.mark_others_outdated(key, &connection);
         outcome.changed = true;
         outcome.effects.push(effect);
-        Ok(())
+        self.scripts_changed();
+        Ok(outcome)
     }
 
-    fn set_vis_spec(&mut self, key: ScriptKey, spec: &str, outcome: &mut WorkbookOutcome) -> Result<()> {
+    /// Set the Vega-Lite spec of the chart of a script, its `@vis vegalite` tag. Every edit restages the diff against
+    /// the text before the first edit, the script shows the whole edit of the chart as one diff.
+    pub fn set_script_vis_spec(&mut self, key: ScriptKey, spec: &str) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
         let Some(script) = self.script(key) else {
-            return Ok(());
+            return Ok(WorkbookOutcome::default());
         };
         let current = script.text();
         let prior = script.pending_diff.as_ref().map_or_else(|| current.clone(), |pending| pending.prior_text.clone());
@@ -1985,19 +1936,17 @@ impl Workbook {
             .filter(|text| *text != current);
         match rewritten {
             // A spec that restores the chart before the first edit drops the diff
-            Some(text) => self.set_text(key, &text, true, outcome),
+            Some(text) => self.set_script_text(key, &text, true),
             // The script stays as it is
-            None => Ok(()),
+            None => Ok(WorkbookOutcome::default()),
         }
     }
 
-    fn set_input(
-        &mut self,
-        name: &str,
-        literal: &str,
-        keys: &[ScriptKey],
-        outcome: &mut WorkbookOutcome,
-    ) -> Result<()> {
+    /// Set the value of an input in the scripts that use it, their `@param :name = <literal>` tags. All of them change or
+    /// none: a script that can't hold the value refuses it, only a script that doesn't parse is left out.
+    pub fn set_input(&mut self, name: &str, literal: &str, keys: &[ScriptKey]) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         let unit = self.offset_unit;
         // The new texts of all scripts first, then the scripts: all of them change or none
         let mut rewrites: Vec<(usize, String, ExternalChanges)> = Vec::new();
@@ -2025,17 +1974,27 @@ impl Workbook {
             }
         }
         let rewritten = self.commit_rewrites(rewrites)?;
-        self.after_rewrite(&rewritten, outcome);
-        Ok(())
+        self.after_rewrite(&rewritten, &mut outcome);
+        if outcome.changed {
+            self.scripts_changed();
+        }
+        Ok(outcome)
     }
 
-    fn apply_editor_event(
+    /// Apply an event of the editor of a script, e.g. a typed character or a moved cursor. The event names the text
+    /// version that the editor shows, an event of an editor that missed a change of the text is stale. An edit of the
+    /// user accepts a staged rewrite. `known` names the update that the editor holds, the update leaves out the
+    /// analysis if the editor holds the one of the script.
+    pub fn apply_editor_event(
         &mut self,
         key: ScriptKey,
         mut event: EditorEventT,
         known: Option<EditorUpdateId>,
-        outcome: &mut WorkbookOutcome,
-    ) -> Result<()> {
+    ) -> Result<WorkbookOutcome> {
+        // Moving the cursor of a read-only workbook stays
+        if event.changes.as_ref().is_some_and(|changes| !changes.is_empty()) {
+            self.check_writable()?;
+        }
         let Some(script) = self.script_mut(key) else {
             return Err(Error::invalid_argument("an editor event of an unknown script"));
         };
@@ -2062,14 +2021,13 @@ impl Workbook {
         };
         if update.status != EditorUpdateStatus::OK && !update.text_changed {
             // The editor reports the failure, the script is unchanged
-            outcome.editor_update = Some(update);
-            return Ok(());
+            return Ok(WorkbookOutcome { editor_update: Some(update), ..WorkbookOutcome::default() });
         }
         // A text that changed is the text of the script, also if its analysis failed: it is written and the script
         // holds the failed analysis
         // A genuine edit of the user accepts a staged rewrite
         let accepts_diff = event.origin == EditorEventOrigin::USER;
-        self.take_editor_update(key, update, accepts_diff, outcome)
+        self.take_editor_update(key, update, accepts_diff)
     }
 
     /// Take the update of an editor event. The text is published into the catalog and written, a changed text with
@@ -2079,8 +2037,7 @@ impl Workbook {
         key: ScriptKey,
         mut update: EditorUpdateT,
         accepts_diff: bool,
-        outcome: &mut WorkbookOutcome,
-    ) -> Result<()> {
+    ) -> Result<WorkbookOutcome> {
         let Some(script) = self.script_mut(key) else {
             return Err(Error::invalid_argument("an editor update of an unknown script"));
         };
@@ -2099,8 +2056,7 @@ impl Workbook {
         }
         let accepts_diff = text_changed && accepts_diff && script.pending_diff.is_some();
         if !text_changed && !state_changed && !script.analysis_outdated && !accepts_diff {
-            outcome.editor_update = Some(update);
-            return Ok(());
+            return Ok(WorkbookOutcome { editor_update: Some(update), ..WorkbookOutcome::default() });
         }
         // The editor gets the update as it is. The script holds it with the arrays of an analysis that the update left
         // out, they move over from the update that it replaces.
@@ -2133,11 +2089,16 @@ impl Workbook {
             self.mark_others_outdated(key, &connection);
         }
         // Moving the cursor leaves the results of the scripts as they are
-        self.table_parameters_outdated |= text_changed || analysis_refreshed;
-        outcome.changed = true;
-        outcome.effects.extend(write);
-        outcome.editor_update = returned;
-        Ok(())
+        if text_changed || analysis_refreshed {
+            self.publish_table_parameters();
+        }
+        self.revision = next_revision();
+        Ok(WorkbookOutcome {
+            changed: true,
+            effects: write.into_iter().collect(),
+            editor_update: returned,
+            ..WorkbookOutcome::default()
+        })
     }
 
     /// The script at a position moved to another connection under its key, in a new session with its text. It keeps
@@ -2148,7 +2109,7 @@ impl Workbook {
         let Some(previous) = self.scripts.get(position) else {
             return Err(Error::invalid_argument("a move of an unknown script"));
         };
-        let mut moved = self.create_script(&previous.file_name, connection, Some(previous.key))?;
+        let mut moved = self.new_script(&previous.file_name, connection, Some(previous.key))?;
         moved.replace_text(&previous.text())?;
         if let Some(update) = previous.editor_update.clone() {
             moved.hold_update(update);
@@ -2176,16 +2137,19 @@ impl Workbook {
         Ok(previous)
     }
 
-    fn set_script_connection(
+    /// Move a script to another connection. It keeps its key, its text and its queries, and picking the connection it
+    /// runs on replaces a reference to an unresolved connection.
+    pub fn set_script_connection(
         &mut self,
         file_name: &str,
         connection: Rc<ScriptConnection>,
-        outcome: &mut WorkbookOutcome,
-    ) -> Result<()> {
+    ) -> Result<WorkbookOutcome> {
+        self.check_writable()?;
+        let mut outcome = WorkbookOutcome::default();
         let Some((position, script)) =
             self.scripts.iter_mut().enumerate().find(|(_, script)| script.file_name == file_name)
         else {
-            return Ok(());
+            return Ok(outcome);
         };
         if script.connection.connection_id == connection.connection_id {
             // Picking the connection the script runs on replaces the unresolved reference
@@ -2193,8 +2157,9 @@ impl Workbook {
                 script.revision = next_revision();
                 outcome.changed = true;
                 outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
+                self.scripts_changed();
             }
-            return Ok(());
+            return Ok(outcome);
         }
         // A script session belongs to one catalog, the script moves into a new session. The new session is created
         // first, a failure leaves the script untouched.
@@ -2210,14 +2175,18 @@ impl Workbook {
         self.mark_others_outdated(key, &connection);
         outcome.changed = true;
         outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
-        Ok(())
+        self.scripts_changed();
+        Ok(outcome)
     }
 
-    fn set_pending_connection(&mut self, connection: Rc<ScriptConnection>, outcome: &mut WorkbookOutcome) {
+    /// Pick the connection of the next appended script, the scripts keep theirs. A connection without params can't be
+    /// copied into the workbook file.
+    pub fn set_pending_connection(&mut self, connection: Rc<ScriptConnection>) -> Result<WorkbookOutcome> {
+        let mut outcome = WorkbookOutcome::default();
         let same =
             self.pending_connection.as_ref().is_some_and(|pending| pending.connection_id == connection.connection_id);
         if same || !connection.has_params() {
-            return;
+            return Ok(outcome);
         }
         self.pending_connection = Some(connection);
         outcome.changed = true;
@@ -2225,9 +2194,13 @@ impl Workbook {
         if self.scripts.is_empty() {
             outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
         }
+        self.revision = next_revision();
+        Ok(outcome)
     }
 
-    fn replace_connection(&mut self, from: &str, into: Rc<ScriptConnection>, outcome: &mut WorkbookOutcome) {
+    /// Move the scripts and the pending connection on one connection to another, e.g. when two connections merge
+    pub fn replace_connection(&mut self, from: &str, into: Rc<ScriptConnection>) -> Result<WorkbookOutcome> {
+        let mut outcome = WorkbookOutcome::default();
         let mut moved = 0;
         for position in 0..self.scripts.len() {
             if self.scripts.get(position).is_none_or(|script| script.connection.connection_id != from) {
@@ -2242,7 +2215,7 @@ impl Workbook {
         }
         let moves_pending = self.pending_connection.as_ref().is_some_and(|pending| pending.connection_id == from);
         if moved == 0 && !moves_pending {
-            return;
+            return Ok(outcome);
         }
         if moves_pending {
             self.pending_connection = Some(into.clone());
@@ -2263,23 +2236,34 @@ impl Workbook {
             replaces: vec![from.to_string()],
         });
         outcome.effects.push(WorkbookEffect::WriteScriptList(self.script_list()));
+        self.scripts_changed();
+        Ok(outcome)
     }
 
-    fn analyze_outdated(&mut self, key: ScriptKey, outcome: &mut WorkbookOutcome) {
+    /// Analyze a script if its analysis is outdated
+    pub fn analyze_outdated_script(&mut self, key: ScriptKey) -> Result<WorkbookOutcome> {
+        let mut outcome = WorkbookOutcome::default();
         let Some(script) = self.script_mut(key) else {
-            return;
+            return Ok(outcome);
         };
         if !script.is_analysis_outdated() {
-            return;
+            return Ok(outcome);
         }
         // The analysis ran against a newer catalog and may publish different declarations, e.g. a view over a table
         // of another script. The scripts that resolve against them are outdated then, too.
-        let Some(index) = self.scripts.iter().position(|script| script.key == key) else { return };
+        let Some(index) = self.scripts.iter().position(|script| script.key == key) else {
+            return Ok(outcome);
+        };
         outcome.changed |= self.analyze_at(index);
+        if outcome.changed {
+            self.scripts_changed();
+        }
+        Ok(outcome)
     }
 
-    /// Compile the visualizations of the scripts on a connection again, e.g. in the dialect of a new profile
-    fn connection_profile_changed(&mut self, connection_id: &str, outcome: &mut WorkbookOutcome) {
+    /// The profile of a connection changed, e.g. its dialect or its default schema: the visualizations of its scripts
+    /// compile again and the workbook derives again
+    pub fn connection_profile_changed(&mut self, connection_id: &str) -> Result<WorkbookOutcome> {
         for script in self.scripts.iter_mut().filter(|script| script.connection.connection_id == connection_id) {
             // A visualization that a run captured stays until the script analyzes again
             let compiled = script.editor_update.as_ref().is_some_and(|update| update.analysis_available)
@@ -2293,7 +2277,11 @@ impl Workbook {
             }
         }
         // The planner reads the profile, what the workbook derives follows
-        outcome.changed = self.scripts.iter().any(|script| script.connection.connection_id == connection_id)
+        let changed = self.scripts.iter().any(|script| script.connection.connection_id == connection_id)
             || self.pending_connection.as_ref().is_some_and(|pending| pending.connection_id == connection_id);
+        if changed {
+            self.revision = next_revision();
+        }
+        Ok(WorkbookOutcome { changed, ..WorkbookOutcome::default() })
     }
 }

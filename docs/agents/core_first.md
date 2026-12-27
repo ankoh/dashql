@@ -76,8 +76,11 @@ TypeScript without saying so.
 
 - **Pick the crate by its layer** (the table in [dashql_core.md](../design/dashql_core.md#the-crates)): the language in
   `dashql-core`, with the scripts on it, editor sessions and `VISUALIZE`, profiles in `dashql-core-profile`,
-  the shell in `dashql-core-shell`, state and services in `dashql-core-runtime`. `dashql-core-bindings` binds and
-  converts, it holds no logic.
+  the shell in `dashql-core-shell`, state and services in `dashql-core-runtime`. `dashql-core-bindings` binds,
+  converts and coordinates: a rule about one thing, e.g. a workbook, is a method of that thing in the crates below, a
+  rule across several, e.g. whether a run may start on its connections, is in the service that holds them (`Runs`).
+- **Simplicity wins.** Prefer a plain method that the service calls over an enum, a trait or a list of effects between
+  them. Add one only when a plain call can't do it.
 - **Cross the seam per operation, never per value.** The classes of the core through `src/core/api.ts`. For the
   runtime a view kind, an action or a command, and a host call for new I/O; each has its steps in
   [dashql_runtime.md](../design/dashql_runtime.md) and [dashql_core.md](../design/dashql_core.md#the-host). Results

@@ -94,9 +94,10 @@ that wants the composition would depend on that rather than copy it.
 
 - **The workbook owns its scripts** (`Workbook` of `workbook.rs`): every script with its session, the shared
   connection of its scripts with the catalog, its latest editor update, its staged rewrite, its query ids and its cached
-  result, plus the attachments and the table parameters. An action changes the workbook in place and returns
-  `WorkbookEffect`s, the writes of the storage writer under the keys of the workbook. A failed action leaves the
-  workbook as it was, but for the scripts that analyzed on the way, which show their analyses.
+  result, plus the attachments and the table parameters. A change is a method of `Workbook`, e.g. `rename_script`: it
+  changes the workbook in place and returns `WorkbookEffect`s, the writes of the storage writer under the keys of the
+  workbook. A failed change leaves the workbook as it was, but for the scripts that analyzed on the way, which show
+  their analyses.
 - **The runtime holds the workbooks** in the order they were registered, with the metadata of their workbook files that
   a workbook doesn't keep, and the workbooks that the restore refused. An action names a connection by id; the runtime
   gives the scripts the `ScriptConnection` of that connection (`ConnectionState::script_connection`), one per connection
@@ -104,7 +105,7 @@ that wants the composition would depend on that rather than copy it.
   (`workbook::new_catalog`); script keys are unique in the module.
 - **The rules of the registry are Rust.** An ephemeral workbook that got a script is promoted with a free name, the
   registry of connections learns which workbooks use a connection after every action that can change it, and an
-  announced catalog outdates the analyses of the scripts on it (`CatalogDidUpdate`), the derived view of their workbook
+  announced catalog outdates the analyses of the scripts on it (`Workbook::catalog_did_update`), the derived view of their workbook
   follows once they analyze again. Every change of a workbook, also
   one of a run, settles in `Workbooks::settle`: the writes, the marks of the slices (the scripts and, when analyses
   changed, the derived view, after an editor event once the typing paused for 150 ms; the whole workbook only for a
@@ -115,7 +116,7 @@ that wants the composition would depend on that rather than copy it.
   catalog. The publish of a script itself leaves its analysis current, the planner takes it (`current_by_own_publish`).
   A busy session counts as outdated. A publish into the catalog that changes its version marks the other scripts on
   that catalog outdated, those of the other workbooks on the connection too: all workbooks on a connection share its
-  catalog, `Workbook::take_published` names the changed catalogs and `Workbooks` applies `CatalogDidUpdate` to the
+  catalog, `Workbook::take_published` names the changed catalogs and `Workbooks` calls `catalog_did_update` on the
   others. Two workbooks that declare the same table resolve it like two scripts: the older declaration wins, the other
   is an alternative, a script resolves its own first. The scripts that editors show are analyzed by
   `visible_scripts.rs`: the selected one at once, the others once the changes pause for 150 ms. Other scripts stay
@@ -136,7 +137,7 @@ that wants the composition would depend on that rather than copy it.
   (`externalChanges`).
 - **Profiles.** A change of what the scripts read of a connection (`ScriptConnectionProfile`: dialect, default database
   and schema, params) compiles the visualizations of its scripts again and derives their workbooks again
-  (`ConnectionProfileChanged`).
+  (`Workbook::connection_profile_changed`).
 - **The derived view** (`Workbook::with_planner`) runs the planner over the scripts: the checked references, the
   dataflow and the inputs, packed as FlatBuffers. See [planner.md](planner.md),
   [planner_dependencies.md](planner_dependencies.md), [script_references.md](script_references.md),

@@ -626,88 +626,98 @@ impl Runtime {
 }
 
 impl Runtime {
-    /// The connection of the scripts on a connection by id
-    fn script_connection(
-        &self,
-        connection_id: &str,
-    ) -> Result<Rc<dashql_core_runtime::workbook::ScriptConnection>, String> {
-        self.workbooks.script_connection(connection_id).map_err(error_text)
-    }
-
     /// Apply an action to a workbook
     fn dispatch_workbook(&self, workbook_id: String, action: actions::WorkbookAction) -> DispatchOutcome {
+        match self.change_workbook(&workbook_id, action) {
+            // A created script is named by its key
+            Ok(Applied { created: Some(key), .. }) => DispatchOutcome::created(SliceId::Number(key.into())),
+            Ok(applied) => DispatchOutcome::changed(applied.changed),
+            // The host logs a refused action
+            Err(error) => DispatchOutcome::failed(error_text(error)),
+        }
+    }
+
+    /// Call the method of the workbook for an action
+    fn change_workbook(
+        &self,
+        workbook_id: &str,
+        action: actions::WorkbookAction,
+    ) -> dashql_core::error::Result<Applied> {
         use actions::WorkbookAction as W;
-        use dashql_core_runtime::workbook::WorkbookAction as A;
         let workbooks = &self.workbooks;
-        let connection = |id: &str| self.script_connection(id);
-        let action = match action {
+        match action {
             W::CreateScript { index, text, base, connection_id } => {
-                let connection = match connection_id.as_deref().map(connection).transpose() {
-                    Ok(connection) => connection,
-                    Err(error) => return DispatchOutcome::failed(error),
-                };
-                A::CreateScript { index: index.map(|index| index as usize), text, base, connection }
+                let index = index.map(|index| index as usize);
+                let connection = connection_id.map(|id| workbooks.script_connection(&id)).transpose()?;
+                workbooks.change(workbook_id, |workbook| workbook.create_script(index, text, &base, connection))
             }
-            W::DeleteScript { file_name } => A::DeleteScript { file_name },
-            W::RenameScript { file_name, new_name } => A::RenameScript { file_name, new_name },
-            W::ReorderScripts { order } => A::ReorderScripts { order },
+            W::DeleteScript { file_name } => {
+                workbooks.change(workbook_id, |workbook| workbook.delete_script(&file_name))
+            }
+            W::RenameScript { file_name, new_name } => {
+                workbooks.change(workbook_id, |workbook| workbook.rename_script(&file_name, &new_name))
+            }
+            W::ReorderScripts { order } => workbooks.change(workbook_id, |workbook| workbook.reorder_scripts(&order)),
             W::SetScriptText { script_key, text, with_diff } => {
-                A::SetScriptText { key: script_key, text, with_diff: with_diff.unwrap_or(false) }
+                let with_diff = with_diff.unwrap_or(false);
+                workbooks.change(workbook_id, |workbook| workbook.set_script_text(script_key, &text, with_diff))
             }
-            W::AcceptPendingDiff { script_key } => A::AcceptPendingDiff { key: script_key },
-            W::RejectPendingDiff { script_key } => A::RejectPendingDiff { key: script_key },
-            W::SetScriptVisSpec { script_key, spec } => A::SetScriptVisSpec { key: script_key, spec },
+            W::AcceptPendingDiff { script_key } => {
+                workbooks.change(workbook_id, |workbook| workbook.accept_pending_diff(script_key))
+            }
+            W::RejectPendingDiff { script_key } => {
+                workbooks.change(workbook_id, |workbook| workbook.reject_pending_diff(script_key))
+            }
+            W::SetScriptVisSpec { script_key, spec } => {
+                workbooks.change(workbook_id, |workbook| workbook.set_script_vis_spec(script_key, &spec))
+            }
             W::SetWorkbookInput { name, literal, script_keys } => {
-                A::SetWorkbookInput { name, literal, keys: script_keys }
+                workbooks.change(workbook_id, |workbook| workbook.set_input(&name, &literal, &script_keys))
             }
-            W::AnalyzeOutdatedScript { script_key } => A::AnalyzeOutdatedScript { key: script_key },
+            W::AnalyzeOutdatedScript { script_key } => workbooks.analyze_outdated_script(workbook_id, script_key),
             W::ShowScript { script_key, selected } => {
                 workbooks.visible.show(script_key, selected);
-                return DispatchOutcome::changed(false);
+                Ok(Applied::default())
             }
             W::HideScript { script_key, selected } => {
                 workbooks.visible.hide(script_key, selected);
-                return DispatchOutcome::changed(false);
+                Ok(Applied::default())
             }
-            W::RenameWorkbook { name } => A::RenameWorkbook { name },
-            W::SetDefaultView { view } => A::SetDefaultView { view },
-            W::SetScriptConnection { file_name, connection_id } => match connection(&connection_id) {
-                Ok(connection) => A::SetScriptConnection { file_name, connection },
-                Err(error) => return DispatchOutcome::failed(error),
-            },
-            W::SetPendingConnection { connection_id } => match connection(&connection_id) {
-                Ok(connection) => A::SetPendingConnection { connection },
-                Err(error) => return DispatchOutcome::failed(error),
-            },
-            W::ReplaceConnection { from, into } => match connection(&into) {
-                Ok(into) => A::ReplaceConnection { from, into },
-                Err(error) => return DispatchOutcome::failed(error),
-            },
-            W::DetachConnection { from, into } => match connection(&into) {
-                Ok(into) => A::DetachConnection { from, into },
-                Err(error) => return DispatchOutcome::failed(error),
-            },
+            W::RenameWorkbook { name } => workbooks.change(workbook_id, |workbook| workbook.rename(name.as_deref())),
+            W::SetDefaultView { view } => {
+                workbooks.change(workbook_id, |workbook| workbook.set_default_view(view.as_deref()))
+            }
+            W::SetScriptConnection { file_name, connection_id } => {
+                let connection = workbooks.script_connection(&connection_id)?;
+                workbooks.change(workbook_id, |workbook| workbook.set_script_connection(&file_name, connection))
+            }
+            W::SetPendingConnection { connection_id } => {
+                let connection = workbooks.script_connection(&connection_id)?;
+                workbooks.change(workbook_id, |workbook| workbook.set_pending_connection(connection))
+            }
+            W::ReplaceConnection { from, into } => {
+                let into = workbooks.script_connection(&into)?;
+                workbooks.change(workbook_id, |workbook| workbook.replace_connection(&from, into))
+            }
+            W::DetachConnection { from, into } => {
+                let into = workbooks.script_connection(&into)?;
+                workbooks.change(workbook_id, |workbook| workbook.detach_connection(&from, into))
+            }
             W::SetWorkbookAttachments { files } => {
-                let action = A::SetWorkbookAttachments { files: files.into_iter().map(Into::into).collect() };
-                let outcome =
-                    self.workbook_outcome(workbooks.apply(&workbook_id, action).map(|applied| applied.changed));
+                let files: Vec<_> = files.into_iter().map(Into::into).collect();
+                let applied = workbooks.change(workbook_id, |workbook| workbook.set_attachments(&files));
                 // The columns of new Parquet attachments are read with the compute database
                 self.runs.describe_attachments();
-                return outcome;
+                applied
             }
             W::SetCloudLink { link } => {
                 let link = link.map(|link| link.0).filter(|link| !link.is_null());
                 let origin = link.as_ref().and_then(cloud_origin);
                 if link.is_some() && origin.is_none() {
-                    return DispatchOutcome::failed("the link to a cloud misses its ids".to_string());
+                    return Err(Error::invalid_argument("the link to a cloud misses its ids"));
                 }
-                A::SetOrigin { origin }
+                workbooks.change(workbook_id, |workbook| workbook.set_origin(origin))
             }
-        };
-        match workbooks.apply(&workbook_id, action) {
-            // A created script is named by its key
-            Ok(Applied { created: Some(key), .. }) => DispatchOutcome::created(SliceId::Number(key.into())),
-            outcome => self.workbook_outcome(outcome.map(|applied| applied.changed)),
         }
     }
 
@@ -728,14 +738,6 @@ impl Runtime {
             platform: self.platform.clone(),
             connections: self.connections.clone(),
             workbooks: self.workbooks.clone(),
-        }
-    }
-
-    /// The outcome of an action of a workbook, the host logs a refused one
-    fn workbook_outcome(&self, outcome: dashql_core::error::Result<bool>) -> DispatchOutcome {
-        match outcome {
-            Ok(changed) => DispatchOutcome::changed(changed),
-            Err(error) => DispatchOutcome::failed(error_text(error)),
         }
     }
 }

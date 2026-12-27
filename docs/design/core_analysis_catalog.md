@@ -659,7 +659,7 @@ failed is the text of the script, it is written. A failed action leaves the work
 **Lazy analysis.** Restoring a workbook loads script text only; scripts stay outdated until first use. Connection
 catalogs are restored and published before workbooks open. Runs analyze the outdated scripts first
 (`Workbook::analyze_for_run`), shown scripts analyze as in step 4, and `analyzeOutdatedScript` analyzes one on request.
-Passive rendering never analyzes. A catalog update of a connection (`CatalogDidUpdate`) marks the scripts on that
+Passive rendering never analyzes. A catalog update of a connection (`Workbook::catalog_did_update`) marks the scripts on that
 connection outdated; a reload from disk that adds, removes, moves or changes any script
 (`Workbook::replace_from_storage`) marks every script of the workbook outdated.
 
