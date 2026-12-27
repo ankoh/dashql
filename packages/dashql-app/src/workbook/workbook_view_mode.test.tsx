@@ -106,28 +106,32 @@ describe('workbook view mode', () => {
         await shows(WorkbookViewMode.Feed, '/workbooks/a');
         act(() => view.setMode(WorkbookViewMode.Dashboard));
         await shows(WorkbookViewMode.Dashboard, '/workbooks/a?view=dashboard');
-        // The shell is part of the path and leaves the view
+        // The shell and the agent are part of the path and leave the view
         act(() => view.setMode(WorkbookViewMode.Shell));
         await shows(WorkbookViewMode.Shell, '/workbooks/a/shell');
-        // The history goes back through it
+        act(() => view.setMode(WorkbookViewMode.Agent));
+        await shows(WorkbookViewMode.Agent, '/workbooks/a/agent');
+        // The history goes back through them
+        act(() => void navigate(-1));
+        await shows(WorkbookViewMode.Shell, '/workbooks/a/shell');
         act(() => void navigate(-1));
         await shows(WorkbookViewMode.Dashboard, '/workbooks/a?view=dashboard');
-        act(() => void navigate('/workbooks/a/shell'));
-        await shows(WorkbookViewMode.Shell, '/workbooks/a/shell');
+        act(() => void navigate('/workbooks/a/agent'));
+        await shows(WorkbookViewMode.Agent, '/workbooks/a/agent');
         act(() => view.setMode(WorkbookViewMode.Feed));
         await shows(WorkbookViewMode.Feed, '/workbooks/a');
     });
 
     it('shows another workbook in a mode in place of the navigation that selected it', async () => {
-        act(() => view.setMode(WorkbookViewMode.Shell));
-        await waitForRender(() => expect(pathname).toBe('/workbooks/a/shell'));
+        act(() => view.setMode(WorkbookViewMode.Agent));
+        await waitForRender(() => expect(pathname).toBe('/workbooks/a/agent'));
         act(() => {
             void navigate('/workbooks/b');
             view.setMode(WorkbookViewMode.Feed, 'b');
         });
         await waitForRender(() => expect(pathname).toBe('/workbooks/b'));
         act(() => void navigate(-1));
-        await waitForRender(() => expect(pathname).toBe('/workbooks/a/shell'));
+        await waitForRender(() => expect(pathname).toBe('/workbooks/a/agent'));
     });
 
     it('falls back to the workbook for an unknown view, also in the URL', async () => {

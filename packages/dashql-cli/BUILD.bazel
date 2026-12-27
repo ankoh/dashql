@@ -26,6 +26,27 @@ rust_binary(
     ],
 )
 
+# The commands as JSON, the page of the agent in the app shows them with the texts that the agent reads
+rust_binary(
+    name = "commands_json",
+    srcs = [
+        "src/commands.rs",
+        "tools/commands_json.rs",
+    ],
+    crate_root = "tools/commands_json.rs",
+    edition = "2021",
+    lint_config = "//bazel:rust_safety_lints",
+    deps = ["@core_crates//:serde_json"],
+)
+
+genrule(
+    name = "commands",
+    outs = ["commands.json"],
+    cmd = "$(execpath :commands_json) > $@",
+    tools = [":commands_json"],
+    visibility = ["//packages/dashql-app:__pkg__"],
+)
+
 # The binary in each architecture's DashQL.app, Contents/Resources/bin/dashql
 platform_binary(
     name = "dashql_aarch64",
@@ -61,7 +82,10 @@ rust_test(
 # Clippy with the safety lints, see //bazel:rust_safety.bzl
 rust_safety_test(
     name = "clippy_test",
-    deps = [":dashql"],
+    deps = [
+        ":commands_json",
+        ":dashql",
+    ],
 )
 
 # rustfmt of the Rust files of the package, see //bazel:rustfmt.bzl

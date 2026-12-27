@@ -9,6 +9,7 @@ import { useLogger } from '../host/logger_provider.js';
 import { PROMOTE_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/router.js';
 
 import { WorkbookViewsPage } from './views/workbook_views_page.js';
+import { AgentPage } from '../agent/page/agent_page.js';
 import { WorkbookViewMode, searchNamesView, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from './workbook_view_mode.js';
 
 const WorkbookShellsPage = React.lazy(() => import('./shell/workbook_shells_page.js'));
@@ -16,10 +17,12 @@ const WorkbookShellsPage = React.lazy(() => import('./shell/workbook_shells_page
 const LOG_CTX = 'workbook_page';
 
 type ViewsProps = React.ComponentProps<typeof WorkbookViewsPage>;
+type AgentProps = React.ComponentProps<typeof AgentPage>;
 type ShellsProps = React.ComponentProps<typeof WorkbookShellsPage>;
 
 const renderViews = (props: ViewsProps) => <WorkbookViewsPage {...props} />;
 const renderShells = (props: ShellsProps) => <WorkbookShellsPage {...props} />;
+const renderAgent = (props: AgentProps) => <AgentPage {...props} />;
 
 interface Props {
     /// The views of the workbook, its feed, dashboard and dataflow, the views page by default. A test shows a stand-in,
@@ -27,9 +30,11 @@ interface Props {
     views?: (props: ViewsProps) => React.ReactNode;
     /// The shells of the workbook, the shells page by default, loaded once a shell opens
     shells?: (props: ShellsProps) => React.ReactNode;
+    /// The agent, its page by default
+    agent?: (props: AgentProps) => React.ReactNode;
 }
 
-export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = renderShells }: Props) => {
+export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = renderShells, agent = renderAgent }: Props) => {
     const route = useRouteContext();
     const logger = useLogger();
     const workbookScripts = useWorkbook(route.workbookId ?? null);
@@ -66,7 +71,7 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
     const location = useLocation();
     const pathname = location.pathname;
     // A workbook opens in its default view, e.g. the dashboard of a shared workbook: once whenever the page shows
-    // another workbook. A URL that names a view keeps it, an open shell stays open. A workbook that is still opening
+    // another workbook. A URL that names a view keeps it, the shell and the agent stay open. A workbook that is still opening
     // waits until the app loader selects it, the selection moves to the path of the workbook and would drop the view.
     const shownWorkbookId = route.openingWorkbook ? null : workbookScripts?.workbookId ?? null;
     const defaultMode = viewModeOfDefaultView(workbookScripts?.defaultView);
@@ -85,11 +90,12 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
         if (promotedWorkbookId != null) navigate({ type: PROMOTE_WORKBOOK, value: promotedWorkbookId });
     }, [navigate, promotedWorkbookId]);
 
-    // The shell in place of the views. The views page is memoized, the element changes with what it shows.
+    // The shell or the agent in place of the views. The views page is memoized, the element changes with what it shows.
     const workbookId = workbookScripts?.workbookId ?? null;
     const shellConnectionShown = shellConnection?.connectionId ?? null;
     const area = React.useMemo(() => {
         if (workbookId == null) return null;
+        if (workbookMode === WorkbookViewMode.Agent) return agent({ workbookId });
         if (workbookMode !== WorkbookViewMode.Shell) return null;
         return (
             <React.Suspense fallback={<div role="status" style={{ padding: '12px', color: 'var(--shell_fg)' }}><strong>[ RUN ]</strong> Loading shell</div>}>
@@ -102,7 +108,7 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
                 </React.Fragment>
             </React.Suspense>
         );
-    }, [shells, shellConnectionShown, workbookId, workbookMode]);
+    }, [agent, shells, shellConnectionShown, workbookId, workbookMode]);
 
     if (route.workbookId === null || workbookScripts == null) {
         return <div />;

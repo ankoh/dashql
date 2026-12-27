@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 
@@ -51,7 +51,7 @@ describe('Nav rail pages', () => {
     const items = () => [...container.querySelectorAll('button, [role="separator"]')]
         .map(e => e.getAttribute('aria-label') ?? '|');
     /// The labels of the pages of a flavor, a separator between their groups
-    const label = (page: AppFlavor['railPages'][number][number]) => page.type === 'upcoming' ? page.label : page.type === 'workspace' ? 'Workspace' : 'Shell';
+    const label = (page: AppFlavor['railPages'][number][number]) => page.type === 'upcoming' ? page.label : { workspace: 'Workspace', shell: 'Shell', agent: 'Agent' }[page.type];
     const groupedLabels = (flavor: AppFlavor) => flavor.railPages.flatMap((group, i) => [...(i > 0 ? ['|'] : []), ...group.map(label)]);
 
     it('lays out the pages of the dbcom flavor in groups', () => {
@@ -67,8 +67,21 @@ describe('Nav rail pages', () => {
         expect(container.querySelector('button[aria-label="Workspace"]')!.getAttribute('aria-current')).toBe('page');
     });
 
-    it('shows only the workspace and the shell for DashQL', () => {
+    it('shows only the workspace, the shell and the agent for DashQL', () => {
         render(DASHQL_FLAVOR);
         expect(items()).toEqual(groupedLabels(DASHQL_FLAVOR));
+    });
+
+    it('opens the agent and goes back to the workbook', async () => {
+        render(DASHQL_FLAVOR);
+        const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+        act(() => button('Agent').click());
+        await waitForRender(() => expect(button('Agent').getAttribute('aria-current')).toBe('page'));
+        expect(button('Workspace').getAttribute('aria-current')).toBeNull();
+        // The rail still knows the workbook
+        expect(button('Shell')).not.toBeNull();
+        act(() => button('Workspace').click());
+        await waitForRender(() => expect(button('Workspace').getAttribute('aria-current')).toBe('page'));
+        expect(button('Agent').getAttribute('aria-current')).toBeNull();
     });
 });

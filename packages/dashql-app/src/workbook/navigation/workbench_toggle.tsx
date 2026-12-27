@@ -9,7 +9,7 @@ import { useWorkbenchHidden } from './workbench_hidden.js';
 const CollapseSidebarIcon = SymbolIcon('sidebar_collapse_16');
 const ExpandSidebarIcon = SymbolIcon('sidebar_expand_16');
 
-/// Shows or hides the workbench next to the workbook, at the start of the bar of the views and the shell. A
+/// Shows or hides the workbench next to the workbook, at the start of the bar of the views, the shell and the agent. A
 /// compact window opens the workbench in a drawer instead.
 export function WorkbenchToggle(props: { workbookId: string }): React.ReactElement {
     const [hidden, setHidden] = useWorkbenchHidden(props.workbookId);

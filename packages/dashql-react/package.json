@@ -329,6 +329,11 @@
       "types": "./dist/dom/focus.d.ts",
       "import": "./dist/dom/focus.js"
     },
+    "./dom/graph_edges": {
+      "@akohn/source": "./src/dom/graph_edges.ts",
+      "types": "./dist/dom/graph_edges.d.ts",
+      "import": "./dist/dom/graph_edges.js"
+    },
     "./dom/key_events": {
       "@akohn/source": "./src/dom/key_events.ts",
       "types": "./dist/dom/key_events.d.ts",

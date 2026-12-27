@@ -98,6 +98,7 @@ describe('WorkbookPage view transitions', () => {
         <WorkbookPage
             views={props => <><Feed />{props.area}</>}
             shells={props => <Shells connectionId={props.connectionId} onPickConnection={props.onPickConnection} />}
+            agent={() => <div data-testid="agent" />}
         />
     );
 
@@ -180,7 +181,7 @@ describe('WorkbookPage view transitions', () => {
         expect(feedUnmounts).toBe(0);
     });
 
-    it('keeps the feed mounted while the shell shows', async () => {
+    it('keeps the feed mounted while the shell and the agent show', async () => {
         render(workbookPath(WORKBOOK));
         await seed([{ workbookId: WORKBOOK }]);
         expect(feedMounts).toBe(1);
@@ -189,8 +190,12 @@ describe('WorkbookPage view transitions', () => {
         await waitForRender(() => expect(shellConnection()).not.toBeUndefined());
         expect(feedUnmounts).toBe(0);
 
+        setMode(WorkbookViewMode.Agent);
+        await waitForRender(() => expect(root.container.querySelector('[data-testid="agent"]')).not.toBeNull());
+        expect(shellConnection()).toBeUndefined();
+
         setMode(WorkbookViewMode.Feed);
-        await waitForRender(() => expect(shellConnection()).toBeUndefined());
+        await waitForRender(() => expect(root.container.querySelector('[data-testid="agent"]')).toBeNull());
         expect(feedMounts).toBe(1);
         expect(feedUnmounts).toBe(0);
     });

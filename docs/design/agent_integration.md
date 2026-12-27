@@ -182,6 +182,14 @@ that the next question resumes.
   its right end. Wobble reads along while the agent works and squints happily when it answered; its bubble is the log
   of the workbook, which notes when questions start and end. The title of the window starts with `●` while an agent
   works.
+- **The page of the agent** (`agent/page/agent_page.tsx`, `/workbooks/<id>/agent`, Agent in the rail) shows the agent as
+  a graph in the style of the dataflow: the models left of Wobble, the tools right of it. The models are the native harness, which
+  only an app with the bridge enables, and an LLM gateway for the browser and the phone, which has no setup yet. The
+  tools are the commands of `dashql` with the texts that the agent reads: the build writes the table of
+  `packages/dashql-cli/src/commands.rs` as JSON for the page (`//packages/dashql-cli:commands`). One card at a time shows
+  its details, while the pointer is on it or after a click, and the graph makes room for it. A narrow page stacks the graph
+  (`agent_graph_layout.ts`). It is a mode of the workbook in place of its views, like the shell at
+  `/workbooks/<id>/shell` (`workbook_view_mode.tsx`). The workbench stays next to both and picks their workbook. The page is dark while the shell shows.
 - **The guide** (`dashql guide`) holds the rules of the work: a question for data is answered in the scripts, with a
   run, and a question for an explanation in text; the agent keeps its texts between the steps short and ends with its
   answer in Markdown. The prompt of the harness (`buildAgentPrompt`) adds only what the page knows of the question:
@@ -190,6 +198,7 @@ that the next question resumes.
 ## Adding a command
 
 1. Add it to the table of `packages/dashql-cli/src/commands.rs` with its arguments, and to the guide.
+   The page of the agent lists it from there.
 2. Answer it in `runAgentCommand` of `agent/agent_commands.ts` on the runtime, logic that fits the core goes into the
    core ([core_first.md](../agents/core_first.md)).
 3. The binary and the page ship together, there is no protocol version to raise.

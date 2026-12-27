@@ -13,18 +13,21 @@ export enum WorkbookViewMode {
     /// The scripts as tabs, the editor of one over its results, like the console of a database service. A workbook
     /// doesn't open in it.
     Console = 4,
+    /// The models and the tools of the agent
+    Agent = 5,
 }
 
-/// The mode in place of the views of the workbook, a part of its path
+/// The modes in place of the views of the workbook, a part of its path
 const AREA_MODES: Record<WorkbookArea, WorkbookViewMode> = {
     shell: WorkbookViewMode.Shell,
+    agent: WorkbookViewMode.Agent,
 };
 
 function areaOfViewMode(mode: WorkbookViewMode): WorkbookArea | null {
     return (Object.keys(AREA_MODES) as WorkbookArea[]).find(area => AREA_MODES[area] === mode) ?? null;
 }
 
-/// Does a mode show a view of the workbook, not the shell in place of the views?
+/// Does a mode show a view of the workbook, not the shell or the agent in place of the views?
 export function showsWorkbookView(mode: WorkbookViewMode): boolean {
     return areaOfViewMode(mode) == null;
 }
@@ -46,12 +49,12 @@ export function viewModeOfDefaultView(view: string | null | undefined): Workbook
     return DEFAULT_VIEW_NAMES.find(({ name }) => name === view)?.mode ?? WorkbookViewMode.Feed;
 }
 
-/// Does a workbook open in a view mode? The feed and the views of `DEFAULT_VIEW_NAMES`, not the shell.
+/// Does a workbook open in a view mode? The feed and the views of `DEFAULT_VIEW_NAMES`, not the shell and the agent.
 export function isDefaultViewMode(mode: WorkbookViewMode): boolean {
     return mode === WorkbookViewMode.Feed || DEFAULT_VIEW_NAMES.some(view => view.mode === mode);
 }
 
-/// The name of the default view of a view mode, null for the feed. The shell is no view a workbook opens in.
+/// The name of the default view of a view mode, null for the feed. The shell and the agent are no views a workbook opens in.
 export function defaultViewOfViewMode(mode: WorkbookViewMode): string | null {
     return DEFAULT_VIEW_NAMES.find(view => view.mode === mode)?.name ?? null;
 }
@@ -85,7 +88,7 @@ export function workbookViewSearch(search: string, mode: WorkbookViewMode): stri
 }
 
 /// The navigation that shows a workbook in a mode. The views of the shown workbook replace the entry of the history, the
-/// way into the shell and back is a step of it. With a workbook the navigation takes the place of the one
+/// way into the shell or the agent and back is a step of it. With a workbook the navigation takes the place of the one
 /// that just selected it.
 export function workbookViewNavigation(
     location: { pathname: string; search: string; hash: string; state: unknown },
@@ -108,7 +111,7 @@ export function workbookViewNavigation(
     };
 }
 
-/// The mode of a location: the shell is part of the path, the views of the workbook of the query
+/// The mode of a location: the shell and the agent are part of the path, the views of the workbook of the query
 export function workbookViewModeOfLocation(location: { pathname: string; search: string }): WorkbookViewMode {
     const area = workbookAreaFromPathname(location.pathname);
     return area != null ? AREA_MODES[area] : workbookViewModeFromSearch(location.search);

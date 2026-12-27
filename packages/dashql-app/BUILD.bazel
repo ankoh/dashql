@@ -36,6 +36,14 @@ copy_file(
     visibility = ["//visibility:private"],
 )
 
+# The commands of `dashql` with the texts that the agent reads, the page of the agent shows them
+copy_file(
+    name = "agent_commands",
+    src = "//packages/dashql-cli:commands",
+    out = "src/agent/page/agent_commands.generated.json",
+    visibility = ["//visibility:private"],
+)
+
 # The config of Vite for the builds and the dev server with the version of the build. The paths of @akohn/dashql and
 # @akohn/dashql-react differ between them, the config picks them by the command of Vite.
 genrule(
@@ -157,7 +165,7 @@ ts_project(
         "src/**/*.tsx",
         "src/**/*.js",
         "types/**/*.d.ts",
-    ]),
+    ]) + [":agent_commands"],
     tsconfig = "tsconfig.bazel.json",
     tsc = ":_tsc_bin",
     tsc_worker = ":_tsc_bin",
@@ -175,6 +183,7 @@ ts_project(
 
 _vite_web_deps = [
     ":srcs",
+    ":agent_commands",
     ":browser_test_files",
     ":dashql_browser_test_files",
     ":dashql_react_browser_test_files",

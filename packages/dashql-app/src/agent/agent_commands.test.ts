@@ -7,6 +7,7 @@ import type { Runtime } from '@akohn/dashql/runtime';
 import { testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 
 import { describeAgentCall, EXIT_FAILED, EXIT_OK, EXIT_USAGE, runAgentCommand, type AgentCall, type AgentCommandHost } from './agent_commands.js';
+import { AGENT_TOOLS } from './page/agent_tools.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dql: dashql.DashQL;
@@ -46,6 +47,13 @@ async function call(command: string, args: Record<string, unknown> = {}, input: 
 }
 
 describe('the dashql commands of the agent', () => {
+    it('answers every tool that the page of the agent shows, dashql itself answers guide', async () => {
+        for (const { name } of AGENT_TOOLS.filter(tool => tool.name !== 'guide')) {
+            expect((await call(name)).err, name).not.toContain('knows no command');
+        }
+        expect((await call('guide')).err).toContain('knows no command');
+    });
+
     it('tells what a call does in one line', () => {
         expect(describeAgentCall({ command: 'scripts', args: {} })).toBe('List the scripts');
         expect(describeAgentCall({ command: 'script edit', args: { script: 'scripts/orders.sql' } })).toBe('Write orders');

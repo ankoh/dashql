@@ -180,7 +180,7 @@ export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | nu
 
             if (await shouldFinishInitialNavigation(initialImport.current)) {
                 const requested = workbookIdFromPathname(pathname);
-                // The shell of the greeter has a path, its feed is at the root
+                // The shell and the agent of the greeter have a path, its feed is at the root
                 const greeterArea = requested === greeter.workbookId && workbookAreaFromPathname(pathname) != null;
                 const workbookId = greeterArea ? requested : selectStartupWorkbook(requested, restoredWorkbooks);
                 navigate(workbookId != null

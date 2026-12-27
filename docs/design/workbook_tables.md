@@ -42,7 +42,7 @@ dashboard. The bookmark left of the arrows of the view switch marks the view tha
 the default view shows, again on the bookmarked view returns the workbook to the feed), and the overlay of the `.dashql`
 export picks it as well (`Default View` of the export settings). Both change the workbook (`setDefaultView`), not only
 the export. The app opens the default view whenever it shows another workbook, unless the URL names a view (`?view=`) or
-the shell is open (`/workbooks/<id>/shell`). The console (`?view=console`, the scripts as tabs with an editor over their results) is no view that
+the shell or the agent is open (`/workbooks/<id>/shell`, `/workbooks/<id>/agent`). The console (`?view=console`, the scripts as tabs with an editor over their results) is no view that
 a workbook opens in: it has no name in the file, and its bookmark is disabled (`isDefaultViewMode`).
 
 A workbook that was just imported from outside the app, a dropped file or a shared link, shows its default view without the workbench, whatever the setting of the app says. There is no field in

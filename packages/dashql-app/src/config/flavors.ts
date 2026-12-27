@@ -19,11 +19,12 @@ export interface AppFlavorUpcomingPage {
     icon: string;
 }
 
-/// A page of the rail, the workspace, the shell or a page that is not there yet
-export type AppFlavorRailPage = { type: 'workspace' } | { type: 'shell' } | AppFlavorUpcomingPage;
+/// A page of the rail, the workspace, the shell, the agent or a page that is not there yet
+export type AppFlavorRailPage = { type: 'workspace' } | { type: 'shell' } | { type: 'agent' } | AppFlavorUpcomingPage;
 
 const WORKSPACE: AppFlavorRailPage = { type: 'workspace' };
 const SHELL: AppFlavorRailPage = { type: 'shell' };
+const AGENT: AppFlavorRailPage = { type: 'agent' };
 
 /// A page that is not there yet
 function upcoming(label: string, icon: string): AppFlavorUpcomingPage {
@@ -60,7 +61,7 @@ export const DASHQL_FLAVOR: AppFlavor = {
     features: {
         workbookArchiveExport: true,
     },
-    railPages: [[WORKSPACE, SHELL]],
+    railPages: [[WORKSPACE, SHELL, AGENT]],
 };
 
 /// The Database.com flavor
@@ -74,7 +75,7 @@ export const DBCOM_FLAVOR: AppFlavor = {
         workbookArchiveExport: false,
     },
     railPages: [
-        [WORKSPACE, SHELL, upcoming('Ingestion', 'upload_24'), upcoming('Data Pipelines', 'workflow_24')],
+        [WORKSPACE, SHELL, AGENT, upcoming('Ingestion', 'upload_24'), upcoming('Data Pipelines', 'workflow_24')],
         [
             upcoming('Indexes', 'tree_structure_24'),
             upcoming('AI & ML', 'ai_model_24'),

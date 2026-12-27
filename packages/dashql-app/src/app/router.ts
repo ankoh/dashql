@@ -24,8 +24,8 @@ export const OPEN_EPHEMERAL_WORKBOOK = Symbol("OPEN_EPHEMERAL_WORKBOOK");
 export const PROMOTE_WORKBOOK = Symbol("PROMOTE_WORKBOOK");
 
 /// What shows in place of the views of a workbook, a part of its path: `/workbooks/<id>/shell`
-export type WorkbookArea = 'shell';
-export const WORKBOOK_AREAS: readonly WorkbookArea[] = ['shell'];
+export type WorkbookArea = 'shell' | 'agent';
+export const WORKBOOK_AREAS: readonly WorkbookArea[] = ['shell', 'agent'];
 
 const WORKBOOK_PATHNAME = new RegExp(`^/workbooks/([^/]+)(?:/(${WORKBOOK_AREAS.join('|')}))?/?$`);
 
@@ -47,7 +47,7 @@ export function workbookAreaFromPathname(pathname: string): WorkbookArea | null 
     return (WORKBOOK_PATHNAME.exec(pathname)?.[2] ?? null) as WorkbookArea | null;
 }
 
-/// The path that a navigation to a workbook goes to. An open shell stays open and shows the one of
+/// The path that a navigation to a workbook goes to. An open shell or agent stays open and shows the one of
 /// the workbook.
 function nextWorkbookPath(pathname: string, workbookId: string): string {
     return workbookPath(workbookId, workbookAreaFromPathname(pathname));

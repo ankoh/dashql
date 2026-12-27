@@ -71,6 +71,7 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
     const { mode, setMode } = useWorkbookViewMode();
     const onWorkbookPath = isWorkspacePath(location.pathname);
     const shellActive = onWorkbookPath && mode === WorkbookViewMode.Shell;
+    const agentActive = onWorkbookPath && mode === WorkbookViewMode.Agent;
     const workspaceActive = onWorkbookPath && showsWorkbookView(mode);
     const renderPage = (page: AppFlavorRailPage) => {
         switch (page.type) {
@@ -84,6 +85,12 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
                 return workbookId == null ? null : (
                     <NavRailButton key="shell" label="Shell" wide={props.wide} active={shellActive} aria-current={shellActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Shell)}>
                         <NavRailIcon icon="command_palette_24" />
+                    </NavRailButton>
+                );
+            case 'agent':
+                return workbookId == null ? null : (
+                    <NavRailButton key="agent" label="Agent" wide={props.wide} active={agentActive} aria-current={agentActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Agent)}>
+                        <NavRailIcon icon="sparkle_24" />
                     </NavRailButton>
                 );
             case 'upcoming':
@@ -108,7 +115,7 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
 };
 
 /// The rail left of the page card that switches between the pages of the app.
-/// The shell is a page of the rail although it belongs to the current workbook.
+/// The shell and the agent are pages of the rail although they belong to the current workbook.
 /// The button at the bottom widens the rail to show the labels of the buttons.
 export const NavRail = (): React.ReactElement => {
     const [wide, toggleWide] = useNavRailWide();

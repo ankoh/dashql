@@ -215,7 +215,7 @@ export function WorkbookConnectionsOverlay(props: OverlayProps & { side: AnchorS
     const { mode, setMode } = useWorkbookViewMode();
     const openOverview = React.useCallback((connectionId: string) => {
         setOpen(false);
-        // The overview takes the place of the views, the shell would cover it
+        // The overview takes the place of the views, the shell and the agent would cover it
         if (!showsWorkbookView(mode)) setMode(WorkbookViewMode.Feed);
         openConnectionOverview(connectionId);
     }, [mode, openConnectionOverview, setMode]);

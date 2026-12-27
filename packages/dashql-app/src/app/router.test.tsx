@@ -28,8 +28,8 @@ describe('workbook routes', () => {
         expect(workbookIdFromPathname('/workbooks/workbook%20id')).toBe('workbook id');
     });
 
-    it('reads the shell of a workbook from its path', () => {
-        for (const area of ['shell'] as const) {
+    it('reads the shell and the agent of a workbook from its path', () => {
+        for (const area of ['shell', 'agent'] as const) {
             const path = workbookPath('workbook id', area);
             expect(path).toBe(`/workbooks/workbook%20id/${area}`);
             expect([workbookIdFromPathname(path), workbookAreaFromPathname(path)]).toEqual(['workbook id', area]);
@@ -85,6 +85,8 @@ describe('useRouterNavigate', () => {
     it.each([
         ['shell', 's0', '/workbooks/s0/shell'],
         ['shell', 's1', '/workbooks/s1/shell'],
+        ['agent', 's0', '/workbooks/s0/agent'],
+        ['agent', 's1', '/workbooks/s1/agent'],
     ] as const)('goes from the %s of s0 to the workbook %s at %s', async (area, workbookId, pathname) => {
         const next = await navigateFrom(LOADING_WORKBOOK, { type: SELECT_WORKBOOK, value: workbookId }, '', workbookPath('s0', area));
         expect(next.pathname).toBe(pathname);

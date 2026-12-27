@@ -26,6 +26,7 @@ const COMPONENTS = [
     'src/workbook/dashboard/dashboard_overlays.tsx',
     'src/workbook/inputs/workbook_input_card.tsx',
     'src/workbook/inputs/workbook_input_filter.tsx',
+    'src/agent/page/agent_graph.tsx',
     'src/tools/unpacker/parquet_file_card.tsx',
     'src/tools/analyzer/analyzer_card.tsx',
     'src/tools/analyzer/script_phases.tsx',

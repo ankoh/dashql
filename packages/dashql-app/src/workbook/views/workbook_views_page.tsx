@@ -72,7 +72,7 @@ interface Props {
     connection: ConnectionState | null;
     /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
-    /// The shell in place of the views, next to the workbench
+    /// The shell or the agent in place of the views, next to the workbench
     area?: React.ReactNode;
     // The heavy parts of the page are slots with the real views as defaults. A test shows stand-ins: they need
     // editors, charts, the layout of the dataflow or the storage of the app.
@@ -140,7 +140,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         enabled: attachEnabled,
         attach: files => attachRef.current?.(files),
     }, [attachmentsVisible, attachEnabled]);
-    // The page shows unless the shell does, the view that it shows is the view mode then
+    // The page shows unless the shell or the agent does, the view that it shows is the view mode then
     const pageShown = showsWorkbookView(mode);
     const shellShown = mode === WorkbookViewMode.Shell;
     const activeView = pageShown ? mode : WorkbookViewMode.Feed;

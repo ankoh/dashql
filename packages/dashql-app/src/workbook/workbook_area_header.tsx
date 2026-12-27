@@ -13,7 +13,7 @@ interface Props {
     children?: React.ReactNode;
 }
 
-/// The bar at the top of the shell: the toggle of the workbench, a separator, the title, then
+/// The bar at the top of the shell and the agent: the toggle of the workbench, a separator, the title, then
 /// the controls of the page
 export function WorkbookAreaHeader(props: Props): React.ReactElement {
     return (

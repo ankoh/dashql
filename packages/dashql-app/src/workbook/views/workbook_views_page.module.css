@@ -116,7 +116,7 @@
     }
 }
 
-/* The shell next to the workbench, in place of the bar and the views. These keep their layout, the feed its
+/* The shell or the agent next to the workbench, in place of the bar and the views. These keep their layout, the feed its
    scroll position. */
 .page_area > .view_bar,
 .page_area > .body_container {
