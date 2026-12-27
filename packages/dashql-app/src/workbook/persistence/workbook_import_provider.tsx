@@ -13,9 +13,9 @@ import { WorkbookConnectionImportDialog } from './workbook_connection_import_dia
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { reloadPage } from '../../host/reload_page.js';
 
-// The imports of workbooks in the app. The runtime reads a source (a `.dashql` archive, a workbook folder or the
-// workbook tables of a cloud) into an import of its own, maps its connections to the connections of the app and writes
-// it (docs/design/dashql_runtime.md). The provider asks the user what the runtime can't decide: whether to replace a
+// The imports of workbooks in the app. The runtime reads a source (a `.dashql` archive or a workbook
+// folder) into an import of its own, maps its connections to the connections of the app and writes it
+// (docs/design/dashql_runtime.md). The provider asks the user what the runtime can't decide: whether to replace a
 // registered workbook with the same id, and which existing connections the connections of the workbook use.
 
 type ImportPresentation =
@@ -47,26 +47,8 @@ export interface WorkbookImportOptions {
     reloadAfterSuccess?: boolean;
     /// Follow the steps of the import, e.g. to show the query results that weren't added
     onProgress?: WorkbookImportProgressConsumer;
-    /// How the connections of the workbook map to the connections of the app. `ask` asks about the connections that
-    /// may consolidate with existing ones. `preview` asks nothing: such a connection uses the first existing one, a
-    /// preview of a published workbook is imported again with the questions when the user imports it.
-    connections?: 'ask' | 'preview';
-    /// The mapping of the connections, once the workbook is written
-    onConnections?: (mapping: WorkbookImportConnectionMapping) => void;
-    /// The id of the written workbook, the id of the source by default, e.g. a fresh one for a version of a cloud
-    workbookId?: string;
-    /// The metadata of the written workbook, the metadata of the source by default, e.g. with the link of a cloud
-    metadata?: WorkbookData['metadata'];
     /// Add the cached query results of the workbook to the cache, true by default. A link never does.
     results?: boolean;
-}
-
-/// How the connections of an imported workbook were mapped
-export interface WorkbookImportConnectionMapping {
-    /// The connections that the import registered, the app didn't have them
-    registered: string[];
-    /// Did a connection use an existing one that the user would have been asked about?
-    unasked: boolean;
 }
 
 /// A registered workbook with the id of an imported one
@@ -106,14 +88,12 @@ export interface PreparedImport {
     preview: core.ImportPreview;
     /// The answers about the connections, by the id of the connection in the workbook
     connections: Record<string, core.ImportChoice>;
-    /// Were the questions answered with the first candidates, without asking?
-    unasked: boolean;
     /// The registered workbook with the same id, the import replaces it or creates a new workbook
     conflict: WorkbookImportConflict | null;
 }
 
 /// What a commit does besides the choice of a conflict
-export type WorkbookCommitOptions = Pick<WorkbookImportOptions, 'onProgress' | 'onConnections' | 'workbookId' | 'metadata' | 'results' | 'reloadAfterSuccess'>;
+export type WorkbookCommitOptions = Pick<WorkbookImportOptions, 'onProgress' | 'results' | 'reloadAfterSuccess'>;
 
 export type ConflictChoice = 'replace' | 'create-new';
 
@@ -121,7 +101,7 @@ interface WorkbookImportContextValue {
     /// Read a source into an import of the runtime, nothing is written. Rejects if the source is no workbook.
     readImport(source: ImportSource): Promise<core.ImportPreview>;
     /// Ask about the connections of a read import, null if the user cancelled. A cancelled import is dropped.
-    prepareImport(preview: core.ImportPreview, options?: Pick<WorkbookImportOptions, 'connections' | 'onProgress'>): Promise<PreparedImport | null>;
+    prepareImport(preview: core.ImportPreview, options?: Pick<WorkbookImportOptions, 'onProgress'>): Promise<PreparedImport | null>;
     /// Write a prepared import, the choice decides a conflict. Resolves with the id of the written workbook. A
     /// replacement and a native folder reload the app.
     commitImport(prepared: PreparedImport, choice: ConflictChoice | null, options?: WorkbookCommitOptions): Promise<string>;
@@ -208,14 +188,13 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
     /// with existing ones are decided by the user, null if the user cancelled the import.
     const prepareImport = React.useCallback(async (
         preview: core.ImportPreview,
-        options: Pick<WorkbookImportOptions, 'connections' | 'onProgress'> = {},
+        options: Pick<WorkbookImportOptions, 'onProgress'> = {},
     ): Promise<PreparedImport | null> => {
         options.onProgress?.({ step: 'connections' });
         const questions = preview.questions;
-        const prepared = (connections: Record<string, core.ImportChoice>, unasked: boolean): PreparedImport =>
-            ({ preview, connections, unasked, conflict: importConflictOf(preview) });
-        // A preview asks nothing, the import of the preview asks
-        if (options.connections === 'preview' || questions.length === 0) return prepared({}, questions.length > 0);
+        const prepared = (connections: Record<string, core.ImportChoice>): PreparedImport =>
+            ({ preview, connections, conflict: importConflictOf(preview) });
+        if (questions.length === 0) return prepared({});
         // Like the question for a registered workbook, a second import while the question is open is cancelled
         let asked: ConnectionDialogState | null = null;
         const chosen = await new Promise<Map<string, core.ImportChoice> | null>(resolve => {
@@ -232,7 +211,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
             dropImport(preview);
             return null;
         }
-        return prepared(Object.fromEntries(chosen), false);
+        return prepared(Object.fromEntries(chosen));
     }, [dropImport, logger, showConnectionDialog]);
 
     /// Cancel the queries of a workbook before a replacement. The runtime holds the writes while it imports.
@@ -263,17 +242,13 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
         try {
             const outcome = await runtime.commitImport(preview.importId, {
                 connections: prepared.connections,
-                preview: prepared.unasked,
                 conflict: choice ?? undefined,
-                workbookId: options.workbookId,
-                metadata: options.metadata,
                 results: options.results,
                 restore: !reloads,
             }, (step, results) => {
                 if (step === 'results') report?.({ step, total: preview.results.count, outcome: results });
                 else report?.({ step });
             });
-            options.onConnections?.({ registered: outcome.registered, unasked: outcome.unasked });
             if (reloads) reload();
             return outcome.workbookId;
         } catch (error) {
@@ -304,7 +279,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
     ): Promise<string | null> => {
         const preview = await readImport(source);
         // Whether the workbook is registered already is asked before the connections
-        const conflict = options.workbookId == null ? importConflictOf(preview) : null;
+        const conflict = importConflictOf(preview);
         const run = async (choice: ConflictChoice | null): Promise<string | null> => {
             const prepared = await prepareImport(preview, options);
             if (prepared == null) return null;

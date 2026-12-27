@@ -5,8 +5,7 @@ import { OPFS_TESTS_FOLDER } from '@akohn/dashql/platform/opfs_root';
 import { HYPERDB_WEB_ASSETS } from '../host/hyperdb/hyperdb_provider_web.js';
 import { createWebHyperDBClientOptions } from '@akohn/dashql/platform/hyperdb/hyperdb_web';
 import { HYPERDB_WASM_ENGINE_SETTINGS } from '@akohn/dashql/platform/hyperdb/hyperdb_settings';
-import { HyperDB, type HyperDBClient, type HyperDBConnection, type HyperDBSettings } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
-import { HyperDB as HyperDBEngine } from 'hyperdb-wasm';
+import { HyperDB, type HyperDBClient, type HyperDBSettings } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import type { SetupProgress } from '../host/embedded_database_provider.js';
 import { openTestHyperDB } from '@akohn/dashql/platform/testing/test_hyperdb';
 
@@ -78,38 +77,4 @@ export function withoutTermination<T extends { terminate(): unknown }>(database:
             return typeof value === 'function' ? value.bind(target) : value;
         },
     });
-}
-
-/// A window of the app on an engine worker of its own, whose session attaches databases like a local cloud
-export interface TestHyperDBWindow {
-    database: HyperDB;
-    session: HyperDBConnection;
-    /// End the worker without closing the session, like a reload of the app
-    reload(): Promise<void>;
-    /// Close the session, which detaches the databases, and end the worker
-    close(): Promise<void>;
-}
-
-/// Open a window of the app: a worker of its own, the shared engine of the tests would outlive a reload
-export async function openTestHyperDBWindow(attachedDatabases: { path: string; alias: string }[], settings: HyperDBSettings = {}): Promise<TestHyperDBWindow> {
-    const client = await createTestHyperDBClient(undefined, settings);
-    try {
-        const database = await HyperDB.create(new HyperDBEngine(client), {
-            defaultDatabasePath: await testDatabasePath(`window-${crypto.randomUUID()}.hyper`),
-            terminateEngine: false,
-        });
-        const session = await database.connect({ defaultDatabase: null, attachedDatabases });
-        return {
-            database,
-            session,
-            reload: () => client.terminate(),
-            close: async () => {
-                await session.close();
-                await client.terminate();
-            },
-        };
-    } catch (error) {
-        await client.terminate();
-        throw error;
-    }
 }

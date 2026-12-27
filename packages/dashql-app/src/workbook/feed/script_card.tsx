@@ -24,7 +24,6 @@ import {
 } from './feed_entry_header.js';
 import { FeedEntryTab, FeedEntryTabStrip, useFeedEntryTabs } from './feed_entry_footer.js';
 import type { ScriptConnectionView } from '../scripts/script_connection_picker.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 // The card of a script in the feed (docs/agents/writing_components.md). It shows a script model and the state of the
 // feed and imports nothing of the runtime: the model runs, cancels and rewrites the script, the feed commands change
@@ -167,12 +166,9 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
 
     // Labels use the display name (the file name without ".sql"), the file name stays the identity of the commands
     const displayName = scriptDisplayName(fileName);
-    // A read-only workbook shows its scripts without what runs or changes them
-    const readOnly = useWorkbookReadOnly();
     return (
         <article
             className={styles.feed_entry_pair}
-            data-read-only={readOnly ? '' : undefined}
             data-electron-drag-region="false"
             onPointerEnter={() => feed.focus(fileName)}
             aria-label={`${displayName} script cell`}
@@ -205,10 +201,8 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
                             setView: handleEditorView,
                         })}
                         {/* The preview of a compact window takes the taps on the SQL, they edit over the page */}
-                        {!readOnly && (
-                            <button type="button" className={styles.feed_sql_edit} aria-label={`Edit the SQL of ${displayName}`}
-                                data-testid="script-sql-edit" onClick={editSql} />
-                        )}
+                        <button type="button" className={styles.feed_sql_edit} aria-label={`Edit the SQL of ${displayName}`}
+                            data-testid="script-sql-edit" onClick={editSql} />
                         {sqlFolded && (
                             <button type="button" className={styles.feed_sql_fold} data-testid="script-sql-fold" onClick={editSql}>
                                 {`Show SQL, ${sqlLines} lines`}
@@ -250,7 +244,7 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
                     visualizeQuery={script.annotations.visualizeQuery ?? null}
                     storedResult={script.storedResult ?? null}
                     outdated={model.outdated}
-                    runnable={!readOnly && online && !model.runActive}
+                    runnable={online && !model.runActive}
                     run={model.run}
                     cancel={model.cancel}
                     result={result}
@@ -276,7 +270,7 @@ interface ScriptCardResultProps {
     storedResult: ScriptModel['script']['storedResult'];
     /// The result that the card shows although it no longer fits the script, null while it fits
     outdated: ScriptModel['outdated'];
-    /// Can the script run? Its connection is online, no run holds the workbook, and the workbook isn't read-only.
+    /// Can the script run? Its connection is online, no run holds the workbook.
     runnable: boolean;
     run: ScriptModel['run'];
     cancel: ScriptModel['cancel'];
@@ -310,13 +304,12 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     const showFewerRows = React.useCallback(() => setMoreRowsQueryId(null), []);
 
     const resultContentId = `feed-result-${scriptKey}`;
-    const readOnly = useWorkbookReadOnly();
     const storedResult = props.storedResult;
     // An edit makes the results of the script and of the scripts downstream outdated, the cards tell it after the edit
     const showOutdated = useOnceEdited(props.outdated != null || storedResult?.current === false);
     const outdated = showOutdated ? props.outdated : null;
     const runScript = () => void run();
-    // A script that did not run yet shows where its result will be, a read-only workbook only says so
+    // A script that did not run yet shows where its result will be
     if (query == null) {
         return (
             <div className={styles.feed_entry_footer}>
@@ -329,19 +322,17 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                             {outdated != null
                                 ? <OutdatedResultIcon outdated={outdated} className={styles.outdated_icon} />
                                 : storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={!showOutdated} />}
-                            {!readOnly && (
-                                <Button
-                                    variant={ButtonVariant.Invisible}
-                                    size={ButtonSize.Small}
-                                    leadingVisual={<RunIcon size={12} />}
-                                    onClick={runScript}
-                                    disabled={!runnable}
-                                    aria-label={`Run ${props.scriptName}`}
-                                    data-testid="feed-idle-run"
-                                >
-                                    Run
-                                </Button>
-                            )}
+                            <Button
+                                variant={ButtonVariant.Invisible}
+                                size={ButtonSize.Small}
+                                leadingVisual={<RunIcon size={12} />}
+                                onClick={runScript}
+                                disabled={!runnable}
+                                aria-label={`Run ${props.scriptName}`}
+                                data-testid="feed-idle-run"
+                            >
+                                Run
+                            </Button>
                         </>
                     }
                 />
@@ -368,9 +359,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
                     <>
                         {/* The row below an outdated result tells it, also below a folded result */}
                         {outdated == null && storedResult != null && <StoredResultBean writtenAtMs={storedResult.writtenAt} current={!showOutdated} />}
-                        {!readOnly && (
-                            <QueryResultRerunButton query={query} onRerun={runnable ? () => void run({ refresh: true }) : undefined} />
-                        )}
+                        <QueryResultRerunButton query={query} onRerun={runnable ? () => void run({ refresh: true }) : undefined} />
                     </>
                 }
             />

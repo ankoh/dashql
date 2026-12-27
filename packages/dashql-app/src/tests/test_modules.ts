@@ -41,20 +41,13 @@ export const BROWSER_TEST_FILES = [
 /// tests. A shard should get as much of them as of the many short files, they only balance the shards, so a stale number
 /// just makes a run a bit slower.
 const SLOW_TEST_FILE_SECONDS = new Map([
-    ['src/cloud/cloud_store.test.ts', 16],
     ['dashql/src/runtime/workbook_runs.test.ts', 12],
     ['src/host/hyperdb/hyperdb_wasm.integration.test.ts', 9.5],
-    ['src/host/hyperdb/integration/redo_log.test.ts', 8],
-    ['src/cloud/cloud_folders.test.ts', 7.5],
     ['src/workbook/snippets/snippet_execution.test.ts', 7],
     ['dashql/src/runtime/runtime_computations.test.ts', 4],
     ['src/workbook/shell/workbook_shell_page.test.tsx', 4],
     ['src/host/hyperdb/integration/iceberg.test.ts', 3],
-    ['src/cloud/cloud_store_schema.test.ts', 3],
-    ['src/cloud/local_cloud.test.ts', 3],
-    ['src/cloud/cloud_overview_page.test.tsx', 2.5],
     ['src/host/hyperdb/integration/experimental_wasm_backend.test.ts', 2.5],
-    ['src/cloud/cloud_setup_page.test.tsx', 2],
 ]);
 const SHORT_TEST_FILE_SECONDS = 0.1;
 

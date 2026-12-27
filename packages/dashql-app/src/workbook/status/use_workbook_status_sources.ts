@@ -9,14 +9,10 @@ import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types'
 import { formatMilliseconds } from '@akohn/dashql-react/format/format';
 import { getQueryStatusText } from '../entry_status_model.js';
 import { runStepText } from '../feed/workbook_run_step.js';
-import { useCloudPublishStatus, type CloudPublishStatus } from '../../cloud/cloud_publish_status.js';
 import { WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from './workbook_status.js';
 import { useLiveWorkbookStatuses, useWorkbookOutcomeTransitions } from './workbook_status_store.js';
 import { useRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
-
-/// What the bar of Wobble tells of a publish: whether it runs and how it ended
-type CloudPublishPhase = Pick<CloudPublishStatus, 'phase' | 'error'>;
 
 /// The latest query of a script
 export interface ScriptQuery {
@@ -112,13 +108,12 @@ function useScriptQueries(scriptKeys: readonly number[]): ScriptQuery[] {
     return React.useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/// What runs: the queries of single scripts, all scripts, connections that connect and refresh their catalog, a
-/// publish. What needs the user: connections that are not connected.
+/// What runs: the queries of single scripts, all scripts, connections that connect and refresh their catalog.
+/// What needs the user: connections that are not connected.
 export function liveWorkbookStatuses(args: {
     queries: readonly ScriptQuery[];
     execution: WorkbookRunState | null;
     connections: readonly WorkbookConnectionStatus[];
-    publish: CloudPublishPhase | null;
     now: number;
 }): WorkbookStatus[] {
     const { now } = args;
@@ -153,9 +148,6 @@ export function liveWorkbookStatuses(args: {
                 at: now,
             });
         }
-    }
-    if (args.publish?.phase === 'publishing') {
-        live.push({ key: 'cloud:publish', source: WorkbookStatusSource.Cloud, tone: WorkbookStatusTone.Progress, text: 'Publishing the workbook', at: now });
     }
     for (const connection of args.connections) {
         if (connection.health === ConnectionHealth.CONNECTING) {
@@ -255,18 +247,6 @@ export function diffConnections(prev: readonly WorkbookConnectionStatus[], next:
     return lines;
 }
 
-/// The line of the log when a publish finishes
-export function diffPublish(prev: CloudPublishPhase | null, next: CloudPublishPhase | null, now: number): WorkbookStatus[] {
-    if (next == null || prev?.phase !== 'publishing' || next.phase === 'publishing') return [];
-    return [next.phase === 'published' ? {
-        key: `cloud:${now}`, source: WorkbookStatusSource.Cloud, tone: WorkbookStatusTone.Success,
-        text: 'Published the workbook', at: now,
-    } : {
-        key: `cloud:${now}`, source: WorkbookStatusSource.Cloud, tone: WorkbookStatusTone.Failed,
-        text: 'Publishing the workbook failed', detail: next.error, at: now,
-    }];
-}
-
 interface WorkbookStatusSourcesProps {
     workbookScripts: WorkbookScripts;
     /// The connections of the workbook, those of its scripts and the pending one
@@ -274,24 +254,22 @@ interface WorkbookStatusSourcesProps {
     label: (connection: ConnectionState) => ConnectionLabelParts;
 }
 
-/// Tell the runs, the queries, the connections and the publishes of a workbook to its bars of Wobble. A component of its
+/// Tell the runs, the queries and the connections of a workbook to its bars of Wobble. A component of its
 /// own that shows nothing: it reads the latest query of every script, so it renders again with every step of a query
 /// and of a run, the prompt around it doesn't.
 export const WorkbookStatusSources = React.memo(function WorkbookStatusSources({ workbookScripts, connections: connectionStates, label }: WorkbookStatusSourcesProps): null {
     const workbookId = workbookScripts.workbookId;
     const execution = useWorkbookExecution(workbookId).state;
-    const publish = useCloudPublishStatus(workbookId);
     const queries = useScriptQueries(workbookScripts.scriptKeys);
     const connections = React.useMemo(() => workbookConnectionStatuses(connectionStates, label), [connectionStates, label]);
     const executing = execution?.busy === true;
     const live = React.useMemo(
-        () => liveWorkbookStatuses({ queries, execution, connections, publish, now: Date.now() }),
-        [queries, execution, connections, publish],
+        () => liveWorkbookStatuses({ queries, execution, connections, now: Date.now() }),
+        [queries, execution, connections],
     );
     useLiveWorkbookStatuses(workbookId, 'workbook', live);
     useWorkbookOutcomeTransitions(workbookId, queries, (prev, next) => diffScriptQueries(prev, next, executing, Date.now()));
     useWorkbookOutcomeTransitions(workbookId, execution, (prev, next) => diffExecution(prev, next, Date.now()));
     useWorkbookOutcomeTransitions(workbookId, connections, (prev, next) => diffConnections(prev, next, Date.now()));
-    useWorkbookOutcomeTransitions(workbookId, publish, (prev, next) => diffPublish(prev, next, Date.now()));
     return null;
 });

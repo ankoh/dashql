@@ -22,7 +22,7 @@ describe('global workbook execution feedback', () => {
         scriptKeys: [1],
         scriptConnections: ['main'],
         pendingConnectionId: null,
-        workbookMetadata: {} as { cloud?: { preview: boolean } },
+        workbookMetadata: {},
     };
     const script = { scriptKey: 1, connectionId: 'main', annotations: {}, analysisOutdated: false };
     const runScript = vi.fn();
@@ -86,16 +86,6 @@ describe('global workbook execution feedback', () => {
         render();
         shortcut();
         expect(startExecution).toHaveBeenCalledWith({ targets: [0] });
-        expect(runScript).not.toHaveBeenCalled();
-    });
-
-    it.each([WorkbookViewMode.Feed, WorkbookViewMode.Console])('runs nothing in a preview of a published workbook, view %s', mode => {
-        viewMode = mode;
-        workbookScripts.workbookMetadata = { cloud: { preview: true } };
-        connection = { connectionId: 'main', connectionHealth: ConnectionHealth.ONLINE };
-        render();
-        shortcut();
-        expect(startExecution).not.toHaveBeenCalled();
         expect(runScript).not.toHaveBeenCalled();
     });
 });

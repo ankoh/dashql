@@ -5,7 +5,6 @@ import { SymbolIcon, ThreeBarsIcon } from '@akohn/dashql-react/components/symbol
 
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import {
-    isCloudPreview,
     scriptConnectionIds,
     type ModifyWorkbookScripts,
     type WorkbookScripts,
@@ -34,14 +33,7 @@ import { DETACHED_NAV_BAR_ACTIONS, NavBarActions } from '../../app/navbar.js';
 import { NavRailPages } from '../../app/nav_rail.js';
 import { WorkbookErrors } from '../scripts/workbook_errors.js';
 import { ConnectionOverviewPage } from '../../connections/connection_overview_page.js';
-import { CloudOverviewPage } from '../../cloud/cloud_overview_page.js';
 import type { RenameDraftReferences } from '../attachment_rename.js';
-import { CloudPreviewActions, CloudPreviewBadge, CloudWorkbookLoadingCard } from '../../cloud/cloud_preview_actions.js';
-import { useCloudWorkbookLoading } from '../../cloud/cloud_workbook_loading.js';
-import { workbookName } from '../../cloud/cloud_publish_overlay.js';
-import { CloudPublishScreen } from '../../cloud/cloud_publish_screen.js';
-import { useCloudPublishShown } from '../../cloud/cloud_publish_status.js';
-import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 import { useAppConfig } from '../../config/app_config.js';
 import { useFileDropHandler } from '../../app/file_drop_handler.js';
 import { ATTACHMENT_EXTENSION } from '@akohn/dashql/platform/storage/storage_backend';
@@ -114,20 +106,15 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const [navigationDrawerOpen, setNavigationDrawerOpen] = React.useState(false);
     const closeNavigationDrawer = React.useCallback(() => setNavigationDrawerOpen(false), []);
     const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT_WIDTH);
-    // The overview of a connection or of a cloud that takes the place of the workbook, held above the page: the overlay
-    // of the connections in the stripe opens it too. Another workbook closes it.
+    // The overview of a connection that takes the place of the workbook, held above the page: the overlay of the
+    // connections in the stripe opens it too. Another workbook closes it.
     const workbookId = props.workbookScripts.workbookId;
     const [overviewOf, setOverview] = useWorkbookOverview();
     React.useEffect(() => {
         if (overviewOf != null && overviewOf.workbookId !== workbookId) setOverview(null);
     }, [overviewOf, workbookId, setOverview]);
     const overview = overviewOf?.workbookId === workbookId ? overviewOf : null;
-    const overviewConnectionId = overview?.kind === 'connection' ? overview.connectionId : null;
-    const cloudOverviewId = overview?.kind === 'cloud' ? overview.connectionId : null;
-    /// Open the overview of a cloud, null closes any overview
-    const setCloudOverviewId = React.useCallback((connectionId: string | null) => {
-        setOverview(connectionId == null ? null : { workbookId, kind: 'cloud', connectionId });
-    }, [workbookId, setOverview]);
+    const overviewConnectionId = overview?.connectionId ?? null;
     const closeOverview = React.useCallback(() => setOverview(null), [setOverview]);
     // The toggle of the bar hides the workbench. It stays mounted while hidden and keeps its folders, sections and
     // scroll positions. A workbook just imported, e.g. from a dropped file, hides it.
@@ -149,8 +136,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const { mode, setMode } = useWorkbookViewMode();
     // The greeter has nothing to run or share until a script promotes its workbook, it switches the views like any other
     const ephemeral = props.workbookScripts.ephemeral;
-    // A read-only look at a published workbook is imported before it is shared
-    const preview = isCloudPreview(props.workbookScripts);
     // The feed attaches the Parquet files dropped on the app or picked in the menu, its section shows them once there
     const attachmentsVisible = useAppConfig()?.settings?.experimental_file_attachments === true;
     const attachEnabled = attachmentsVisible && (props.connection?.readsAttachments ?? false);
@@ -178,13 +163,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // after it
     React.useEffect(() => suspendWhileWidthChanges(renderSchedule), [renderSchedule]);
     const overviewActive = overview != null;
-    // A version of a published workbook that is being loaded takes the place of the views, so does the publish of the
-    // workbook
-    const versionLoading = useCloudWorkbookLoading() != null;
-    const publishShown = useCloudPublishShown(props.workbookScripts.workbookId);
-    const cloudLoading = versionLoading || publishShown;
-    // The active view shows unless an overview, a loading version or a publish takes its place
-    const viewShown = pageShown && !overviewActive && !cloudLoading;
+    // The active view shows unless an overview takes its place
+    const viewShown = pageShown && !overviewActive;
     const consoleScriptIndex = activeView === WorkbookViewMode.Console && selectedScriptKey != null
         ? props.workbookScripts.scriptKeys.indexOf(selectedScriptKey) : -1;
     const consoleScriptFile = props.workbookScripts.scriptOrder[consoleScriptIndex];
@@ -290,207 +270,182 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         closeAfterSelection: closeAfterSelection ? closeNavigationDrawer : undefined,
         overviewShown: overview != null,
         onCloseOverview: closeOverview,
-        openCloudId: cloudOverviewId,
-        onOpenCloud: setCloudOverviewId,
         onOpenScript: openScript,
     });
 
     return (
-        <WorkbookReadOnlyContext.Provider value={preview}>
-            <div
-                className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden)}
-                style={{ '--workbook_navigation_sidebar_width': `${sidebarWidth}px` } as React.CSSProperties}
-            >
-                <aside className={styles.navigation_sidebar}>
-                    {workbench(false)}
-                </aside>
-                <PanelResizeHandle
-                    className={styles.navigation_sidebar_separator}
-                    size={sidebarWidth}
-                    minSize={SIDEBAR_MIN_WIDTH}
-                    maxSize={SIDEBAR_MAX_WIDTH}
-                    onResize={setSidebarWidth}
-                    // The charts and tables of the cards show their skeletons while the sidebar is dragged
-                    onDragStart={renderSchedule.suspend}
-                    label="Resize workbench and workbook"
-                />
-                <main className={styles.body_container} id="workbook-body">
-                    <div
-                        ref={contentRef}
-                        className={styles.content_container}
-                        style={overlayInset > 0 ? { '--status_bar_dock_space': `${overlayInset + OVERLAY_GAP}px` } as React.CSSProperties : undefined}
-                    >
-                        {cloudLoading && (
-                            <div className={styles.loading_layer}>
-                                {versionLoading
-                                    ? <CloudWorkbookLoadingCard />
-                                    : <CloudPublishScreen workbookId={props.workbookScripts.workbookId} workbookName={workbookName(props.workbookScripts)} />}
-                            </div>
-                        )}
-                        <div className={feedActive ? styles.feed_layer : styles.feed_layer_hidden}>
-                            {feed({
-                                workbookScripts: props.workbookScripts,
-                                modifyWorkbookScripts: props.modifyWorkbookScripts,
-                                draftRenameRef,
-                                active: feedActive,
-                                revealRequest,
-                                attachRef,
-                                bottomInset: feedBottomInset,
-                                promptRef,
-                                handleRef: feedRef,
-                                onInsets: setFeedInsets,
-                                conn: props.connection,
-                                scriptConnections,
-                            })}
-                        </div>
-                        {overviewConnectionId != null && !cloudLoading && (
-                            <ConnectionOverviewPage
-                                connectionId={overviewConnectionId}
-                                onClose={closeOverview}
-                            />
-                        )}
-                        {cloudOverviewId != null && !cloudLoading && (
-                            <CloudOverviewPage
-                                key={cloudOverviewId}
-                                connectionId={cloudOverviewId}
-                                onClose={closeOverview}
-                            />
-                        )}
-                        {viewShown && activeView === WorkbookViewMode.Console && (
-                            consoleSlot({
-                                workbookScripts: props.workbookScripts,
-                                modifyWorkbookScripts: props.modifyWorkbookScripts,
-                                scriptConnections,
-                                connection: props.connection,
-                                draftRenameRef,
-                                onRun: runConsoleScript,
-                            })
-                        )}
-                        {viewShown && activeView === WorkbookViewMode.Dashboard && (
-                            dashboard({
-                                workbookScripts: props.workbookScripts,
-                                modifyWorkbookScripts: props.modifyWorkbookScripts,
-                                scriptConnections,
-                                revealRequest: dashboardReveal,
-                            })
-                        )}
-                        {viewShown && activeView === WorkbookViewMode.Dataflow && (
-                            dataflow({
-                                workbookScripts: props.workbookScripts,
-                                modifyWorkbookScripts: props.modifyWorkbookScripts,
-                                scriptConnections,
-                                revealRequest: dataflowReveal,
-                                bottomInset: readOverlayInset,
-                            })
-                        )}
-                        {/* Over the views, the composer keeps its draft and its focus when the view switches */}
-                        {prompt({
+        <div
+            className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden)}
+            style={{ '--workbook_navigation_sidebar_width': `${sidebarWidth}px` } as React.CSSProperties}
+        >
+            <aside className={styles.navigation_sidebar}>
+                {workbench(false)}
+            </aside>
+            <PanelResizeHandle
+                className={styles.navigation_sidebar_separator}
+                size={sidebarWidth}
+                minSize={SIDEBAR_MIN_WIDTH}
+                maxSize={SIDEBAR_MAX_WIDTH}
+                onResize={setSidebarWidth}
+                // The charts and tables of the cards show their skeletons while the sidebar is dragged
+                onDragStart={renderSchedule.suspend}
+                label="Resize workbench and workbook"
+            />
+            <main className={styles.body_container} id="workbook-body">
+                <div
+                    ref={contentRef}
+                    className={styles.content_container}
+                    style={overlayInset > 0 ? { '--status_bar_dock_space': `${overlayInset + OVERLAY_GAP}px` } as React.CSSProperties : undefined}
+                >
+                    <div className={feedActive ? styles.feed_layer : styles.feed_layer_hidden}>
+                        {feed({
                             workbookScripts: props.workbookScripts,
                             modifyWorkbookScripts: props.modifyWorkbookScripts,
+                            draftRenameRef,
+                            active: feedActive,
+                            revealRequest,
+                            attachRef,
+                            bottomInset: feedBottomInset,
+                            promptRef,
+                            handleRef: feedRef,
+                            onInsets: setFeedInsets,
                             conn: props.connection,
                             scriptConnections,
-                            placement: promptPlacement,
-                            size: promptSize,
-                            onSizeChange: resizePrompt,
-                            feed: promptFeed,
-                            handleRef: promptRef,
-                            draftRenameRef,
-                            feedInsets,
-                            onHeight: setPromptHeight,
                         })}
                     </div>
-                </main>
-                {/* After the feed in the DOM, so that no-drag rows scrolled behind the bar do not cut holes into its drag region, see docs/design/electron.md */}
-                {/* The dark chrome at the top of a compact window, in place of the stripe and the rail: the drawer, the
-                    pages of the rail and the overlays of the stripe */}
-                {compact && (
-                    <div className={styles.compact_chrome} data-workbook-chrome>
-                        <IconButton className={styles.chrome_menu_button} ref={navigationDrawerTriggerRef} variant={ButtonVariant.Invisible} aria-label="Open workbook workbench" data-testid="open-workbench" onClick={() => setNavigationDrawerOpen(true)}>
-                            <ThreeBarsIcon />
-                        </IconButton>
-                        <nav className={styles.rail_pages} aria-label="Areas">
-                            <NavRailPages wide={false} />
-                        </nav>
-                        <NavBarActions workbookId={props.workbookScripts.workbookId} className={`${DETACHED_NAV_BAR_ACTIONS} ${styles.system_actions}`} />
-                    </div>
-                )}
-                <header className={styles.view_bar} data-electron-drag-region data-workbook-bar>
-                    {/* The groups at the start of the bar: the workbench, then the execution of the workbook */}
-                    <div className={styles.bar_group} role="group" aria-label="Workbench" data-testid="workbook-workbench-group">
-                        <IconButton
-                            className={styles.sidebar_toggle}
-                            size={ButtonSize.Small}
-                            variant={ButtonVariant.Invisible}
-                            aria-label={sidebarHidden ? 'Show workbench' : 'Hide workbench'}
-                            aria-expanded={!sidebarHidden}
-                            data-testid="workbench-toggle"
-                            onClick={() => setSidebarHidden(!sidebarHidden)}
-                        >
-                            {sidebarHidden ? <ExpandSidebarIcon size={16} /> : <CollapseSidebarIcon size={16} />}
-                        </IconButton>
-                    </div>
-                    {/* A connection overview is not part of the workbook, its controls are hidden. An ephemeral workbook
-                        has no actions and no Execute All. */}
-                    {!overviewActive && <>
-                        {!ephemeral && <BarSeparator className={styles.start_separator} />}
-                        {!ephemeral && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
-                            {!preview && (
-                                <WorkbookExecutionControls
-                                    workbookId={props.workbookScripts.workbookId}
-                                    target={executionTarget}
-                                    execution={execution}
-                                    startable={scriptConnectionsIdle && props.workbookScripts.scriptOrder.length > 0}
-                                    showScript={showScriptOfFile}
-                                />
-                            )}
-                            {/* A preview runs nothing, Import takes the place of Execute All, next to the badge that says
-                                that it is read-only */}
-                            {preview && <CloudPreviewActions workbookId={props.workbookScripts.workbookId} labelClassName={styles.action_label} />}
-                            {preview && <CloudPreviewBadge labelClassName={styles.action_label} />}
-                            {/* The errors of the scripts, a script with errors doesn't run as intended */}
-                            <WorkbookErrors
-                                workbookId={props.workbookScripts.workbookId}
-                                scriptKeys={props.workbookScripts.scriptKeys}
-                                showScript={promptFeed.show}
-                            />
-                        </div>}
-                        {/* The groups at the end of the bar: the actions of the workbook, then its views. A separator stands
-                            between two groups that show. The connections of the workbook head its views, the connections
-                            of the app open from the stripe. */}
-                        <div className={styles.bar_end}>
-                            {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} preview={preview} attach={attachFromMenu} />}
-                            {!ephemeral && <BarSeparator />}
-                            <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
-                                <WorkbookViewSwitch
-                                    activeView={activeView}
-                                    onShowView={showView}
-                                    defaultView={defaultView}
-                                    onSetDefaultView={ephemeral ? undefined : setDefaultView}
-                                    arrowKeys={pageShown}
-                                />
-                            </div>
-                        </div>
-                    </>}
-                </header>
-                {/* The views at the bottom of a compact window with Wobble in their middle, the bar at the top has no switch there */}
-                {!overviewActive && pageShown && (
-                    <div className={styles.tab_bar}>
-                        <WorkbookTabBar
-                            activeView={activeView}
-                            onShowView={showView}
-                            promptExpanded={promptExpanded}
-                            // A preview has no composer, its bar of Wobble stands alone
-                            onTogglePrompt={viewShown && !preview ? togglePrompt : undefined}
-                            run={tabBarRun}
+                    {overviewConnectionId != null && (
+                        <ConnectionOverviewPage
+                            connectionId={overviewConnectionId}
+                            onClose={closeOverview}
                         />
+                    )}
+                    {viewShown && activeView === WorkbookViewMode.Console && (
+                        consoleSlot({
+                            workbookScripts: props.workbookScripts,
+                            modifyWorkbookScripts: props.modifyWorkbookScripts,
+                            scriptConnections,
+                            connection: props.connection,
+                            draftRenameRef,
+                            onRun: runConsoleScript,
+                        })
+                    )}
+                    {viewShown && activeView === WorkbookViewMode.Dashboard && (
+                        dashboard({
+                            workbookScripts: props.workbookScripts,
+                            modifyWorkbookScripts: props.modifyWorkbookScripts,
+                            scriptConnections,
+                            revealRequest: dashboardReveal,
+                        })
+                    )}
+                    {viewShown && activeView === WorkbookViewMode.Dataflow && (
+                        dataflow({
+                            workbookScripts: props.workbookScripts,
+                            modifyWorkbookScripts: props.modifyWorkbookScripts,
+                            scriptConnections,
+                            revealRequest: dataflowReveal,
+                            bottomInset: readOverlayInset,
+                        })
+                    )}
+                    {/* Over the views, the composer keeps its draft and its focus when the view switches */}
+                    {prompt({
+                        workbookScripts: props.workbookScripts,
+                        modifyWorkbookScripts: props.modifyWorkbookScripts,
+                        conn: props.connection,
+                        scriptConnections,
+                        placement: promptPlacement,
+                        size: promptSize,
+                        onSizeChange: resizePrompt,
+                        feed: promptFeed,
+                        handleRef: promptRef,
+                        draftRenameRef,
+                        feedInsets,
+                        onHeight: setPromptHeight,
+                    })}
+                </div>
+            </main>
+            {/* After the feed in the DOM, so that no-drag rows scrolled behind the bar do not cut holes into its drag region, see docs/design/electron.md */}
+            {/* The dark chrome at the top of a compact window, in place of the stripe and the rail: the drawer, the
+                pages of the rail and the overlays of the stripe */}
+            {compact && (
+                <div className={styles.compact_chrome} data-workbook-chrome>
+                    <IconButton className={styles.chrome_menu_button} ref={navigationDrawerTriggerRef} variant={ButtonVariant.Invisible} aria-label="Open workbook workbench" data-testid="open-workbench" onClick={() => setNavigationDrawerOpen(true)}>
+                        <ThreeBarsIcon />
+                    </IconButton>
+                    <nav className={styles.rail_pages} aria-label="Areas">
+                        <NavRailPages wide={false} />
+                    </nav>
+                    <NavBarActions workbookId={props.workbookScripts.workbookId} className={`${DETACHED_NAV_BAR_ACTIONS} ${styles.system_actions}`} />
+                </div>
+            )}
+            <header className={styles.view_bar} data-electron-drag-region data-workbook-bar>
+                {/* The groups at the start of the bar: the workbench, then the execution of the workbook */}
+                <div className={styles.bar_group} role="group" aria-label="Workbench" data-testid="workbook-workbench-group">
+                    <IconButton
+                        className={styles.sidebar_toggle}
+                        size={ButtonSize.Small}
+                        variant={ButtonVariant.Invisible}
+                        aria-label={sidebarHidden ? 'Show workbench' : 'Hide workbench'}
+                        aria-expanded={!sidebarHidden}
+                        data-testid="workbench-toggle"
+                        onClick={() => setSidebarHidden(!sidebarHidden)}
+                    >
+                        {sidebarHidden ? <ExpandSidebarIcon size={16} /> : <CollapseSidebarIcon size={16} />}
+                    </IconButton>
+                </div>
+                {/* A connection overview is not part of the workbook, its controls are hidden. An ephemeral workbook
+                    has no actions and no Execute All. */}
+                {!overviewActive && <>
+                    {!ephemeral && <BarSeparator className={styles.start_separator} />}
+                    {!ephemeral && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
+                        <WorkbookExecutionControls
+                            workbookId={props.workbookScripts.workbookId}
+                            target={executionTarget}
+                            execution={execution}
+                            startable={scriptConnectionsIdle && props.workbookScripts.scriptOrder.length > 0}
+                            showScript={showScriptOfFile}
+                        />
+                        {/* The errors of the scripts, a script with errors doesn't run as intended */}
+                        <WorkbookErrors
+                            workbookId={props.workbookScripts.workbookId}
+                            scriptKeys={props.workbookScripts.scriptKeys}
+                            showScript={promptFeed.show}
+                        />
+                    </div>}
+                    {/* The groups at the end of the bar: the actions of the workbook, then its views. A separator stands
+                        between two groups that show. The connections of the workbook head its views, the connections
+                        of the app open from the stripe. */}
+                    <div className={styles.bar_end}>
+                        {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} attach={attachFromMenu} />}
+                        {!ephemeral && <BarSeparator />}
+                        <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
+                            <WorkbookViewSwitch
+                                activeView={activeView}
+                                onShowView={showView}
+                                defaultView={defaultView}
+                                onSetDefaultView={ephemeral ? undefined : setDefaultView}
+                                arrowKeys={pageShown}
+                            />
+                        </div>
                     </div>
-                )}
-                {navigationDrawerOpen && (
-                    <WorkbookNavigationDrawer onClose={closeNavigationDrawer} returnFocusRef={navigationDrawerTriggerRef}>
-                        {workbench(true)}
-                    </WorkbookNavigationDrawer>
-                )}
-            </div>
-        </WorkbookReadOnlyContext.Provider>
+                </>}
+            </header>
+            {/* The views at the bottom of a compact window with Wobble in their middle, the bar at the top has no switch there */}
+            {!overviewActive && pageShown && (
+                <div className={styles.tab_bar}>
+                    <WorkbookTabBar
+                        activeView={activeView}
+                        onShowView={showView}
+                        promptExpanded={promptExpanded}
+                        onTogglePrompt={viewShown ? togglePrompt : undefined}
+                        run={tabBarRun}
+                    />
+                </div>
+            )}
+            {navigationDrawerOpen && (
+                <WorkbookNavigationDrawer onClose={closeNavigationDrawer} returnFocusRef={navigationDrawerTriggerRef}>
+                    {workbench(true)}
+                </WorkbookNavigationDrawer>
+            )}
+        </div>
     );
 });

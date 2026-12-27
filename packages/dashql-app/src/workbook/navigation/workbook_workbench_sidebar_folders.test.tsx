@@ -70,14 +70,14 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         return button?.textContent ?? '';
     }
 
-    /// The rows of the workbook list below Local as `<depth>:<label>`, the scripts of a workbook one level deeper
+    /// The rows of the workbook list as `<depth>:<label>`, the scripts of a workbook one level deeper
     function rows(): string[] {
-        return Array.from(container().querySelectorAll('ul[aria-label="Workbooks"] > li:not([data-testid="workbook-top-level-drop"], [data-testid="workbook-ephemeral-row"], [data-testid="local-folder"], [data-testid="clouds-folder"])')).map(row => {
+        return Array.from(container().querySelectorAll('ul[aria-label="Workbooks"] > li:not([data-testid="workbook-top-level-drop"], [data-testid="workbook-ephemeral-row"])')).map(row => {
             // A script row starts below the icon of its workbook, after the caret column
             const script = row.getAttribute('data-testid') === 'workbook-script-row';
             const padding = parseInt((row as HTMLElement).style.paddingLeft, 10) - (script ? WORKBOOK_LIST_CARET_COLUMN : 0);
             const indent = workbookListRowPadding(1) - workbookListRowPadding(0);
-            const depth = (padding - workbookListRowPadding(0)) / indent + (script ? 1 : 0) - 1;
+            const depth = (padding - workbookListRowPadding(0)) / indent + (script ? 1 : 0);
             return `${depth}:${rowLabel(row)}`;
         });
     }
@@ -124,15 +124,6 @@ describe('WorkbookWorkbenchSidebar folders', () => {
     afterEach(() => {
         vi.restoreAllMocks();
         app.unmount();
-    });
-
-    it('shows Cloud Workbooks, then Local Workbooks', () => {
-        render();
-        const local = container().querySelector('[data-testid="local-folder"]')!;
-        const clouds = container().querySelector('[data-testid="clouds-folder"]')!;
-        expect(local.textContent).toBe('Local Workbooks');
-        expect(clouds.textContent).toContain('Cloud Workbooks');
-        expect(clouds.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('shows the folders before the workbooks with an indent per level', () => {

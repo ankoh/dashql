@@ -1,5 +1,4 @@
 import * as React from 'react';
-import symbols from '@akohn/dashql-svg-symbols';
 import {
     type CollisionDetection,
     DndContext,
@@ -39,15 +38,10 @@ import {
     SymbolIcon,
     UnlinkIcon,
     UploadIcon,
-    PaperAirplaneIcon,
 } from '@akohn/dashql-react/components/symbol_icon';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { OPEN_WORKBOOK, SELECT_WORKBOOK, useRouterNavigate } from '../../app/router.js';
-import { useDeviceSymbol } from '../../app/window_layout.js';
 import { useNewWorkbookConnection } from '../../connections/embedded_connection_hooks.js';
-import { CloudsFolder } from '../../cloud/cloud_sidebar.js';
-import { useClouds } from '../../cloud/cloud_state.js';
-import { CloudPublishOverlay } from '../../cloud/cloud_publish_overlay.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
@@ -55,7 +49,7 @@ import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.
 import { useStorageReader, useWorkbookTree } from '../../storage/storage_provider.js';
 import { browserWorkbookFolder } from '../persistence/browser_workbook_folder.js';
 import { useWorkbookImport } from '../persistence/workbook_import_provider.js';
-import { EPHEMERAL_WORKBOOK_NAME, isCloudPreview, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { EPHEMERAL_WORKBOOK_NAME, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useScriptSelection } from '../scripts/script_selection.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { useDeleteWorkbook, useInvalidWorkbooks } from '../workbook_lifecycle.js';
@@ -109,9 +103,6 @@ const KEEP_ROWS_IN_PLACE: SortingStrategy = () => null;
 /// A dragged row only moves up and down
 const VERTICAL_DRAG: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-/// The local workbooks are a folder of their own next to the folder of the clouds
-const LOCAL_WORKBOOK_DEPTH = 1;
-
 /// The drop target is the row under the pointer, the keyboard picks the closest row
 const WORKBOOK_LIST_COLLISIONS: CollisionDetection = args => {
     const hits = pointerWithin(args);
@@ -154,14 +145,10 @@ const EphemeralWorkbookRow: React.FC<{ selected: boolean; depth: number; onOpen:
 interface Props {
     workbookScripts: WorkbookScripts;
     closeAfterSelection?: () => void;
-    /// Does the overview of a connection or of a cloud replace the workbook?
+    /// Does the overview of a connection replace the workbook?
     overviewShown?: boolean;
-    /// Close the overview of a connection or of a cloud
+    /// Close the overview of a connection
     onCloseOverview?: () => void;
-    /// The cloud whose overview is open
-    openCloudId?: string | null;
-    /// Open the overview of a cloud, or close it with null
-    onOpenCloud?: (connectionId: string | null) => void;
     /// Show a script of a workbook that was opened from the sidebar
     onOpenScript?: (workbookId: string, fileName: string) => void;
 }
@@ -181,7 +168,6 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
     const [exportOpen, setExportOpen] = React.useState(false);
     const archiveExport = useAppFlavor().features.workbookArchiveExport;
     const [storageOpen, setStorageOpen] = React.useState(false);
-    const { clouds } = useClouds();
 
     return (
         <WorkbookListRowMenu subject={item.label} testId="workbook-row-menu" contextMenu={contextMenu}>
@@ -238,7 +224,6 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
                             </ActionList.ItemText>
                         </ActionList.ListItem>
                     )}</>
-                    <>{clouds.length > 0 && <WorkbookPublishItem item={item} onClose={close} />}</>
                     <ActionList.ListItem data-testid="workbook-menu-item" data-action="delete" className={actionMenuStyles.delete_action} onClick={() => { close(); onDelete(); }}>
                         <ActionList.Leading>{item.isNative ? <UnlinkIcon size={16} /> : <TrashIcon size={16} />}</ActionList.Leading>
                         <ActionList.ItemText>{item.isNative ? 'Unlink' : 'Delete'}</ActionList.ItemText>
@@ -246,26 +231,6 @@ const WorkbookRowMenu: React.FC<WorkbookRowMenuProps> = ({ item, onRename, onDup
                 </>
             )}
         </WorkbookListRowMenu>
-    );
-};
-
-/// Publish a workbook to a cloud: the item opens the overlay that asks where to, the menu closes with it
-const WorkbookPublishItem: React.FC<{ item: WorkbookItem; onClose: () => void }> = ({ item, onClose }) => {
-    const [open, setOpen] = React.useState(false);
-    return (
-        <ActionList.ListItem data-testid="workbook-menu-item" data-action="publish" onClick={(event) => {
-            event.stopPropagation();
-            setOpen(value => !value);
-        }}>
-            <ActionList.Leading><PaperAirplaneIcon size={16} /></ActionList.Leading>
-            <ActionList.ItemText>
-                Publish to Cloud
-                <CloudPublishOverlay workbookScripts={item.scripts} isOpen={open} setIsOpen={next => {
-                    setOpen(next);
-                    if (!next) onClose();
-                }} />
-            </ActionList.ItemText>
-        </ActionList.ListItem>
     );
 };
 
@@ -482,32 +447,6 @@ const InvalidWorkbookRow: React.FC<{ item: InvalidWorkbookItem; depth: number; o
     </li>
 );
 
-/// The folder of the local workbooks at the top level, next to the folder of the cloud workbooks. It only groups the
-/// rows, the folders and workbooks inside are the top level of the workbook tree.
-const LocalWorkbookFolderRow: React.FC<{ expanded: boolean; onToggle: () => void }> = ({ expanded, onToggle }) => {
-    const Caret = expanded ? ChevronDownIcon : ChevronRightIcon;
-    const deviceSymbol = useDeviceSymbol();
-    return (
-        <li
-            className={classNames(styles.entry_surface, styles.entry_interactive, styles.workbook_row)}
-            style={{ paddingLeft: workbookListRowPadding(0) }}
-            data-testid="local-folder"
-        >
-            <button
-                type="button"
-                className={classNames(styles.tree_button, styles.root_button)}
-                aria-expanded={expanded}
-                title="The workbooks of this browser"
-                onClick={onToggle}
-            >
-                <span className={styles.tree_caret} aria-hidden="true"><Caret size={12} /></span>
-                <svg width="14" height="14" aria-hidden="true"><use xlinkHref={`${symbols}#${deviceSymbol}`} /></svg>
-                <span className={styles.workbook_name}>Local Workbooks</span>
-            </button>
-        </li>
-    );
-};
-
 /// The workbench of a workbook. Memoized: it reads what it shows itself, the page around it renders more often.
 export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSidebar(props: Props): React.ReactElement {
     const navigate = useRouterNavigate();
@@ -530,8 +469,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const workbookTree = useWorkbookTree(storageReader.workbookFolders);
     // The collapsed folders, by folder path key
     const [collapsedFolders, setCollapsedFolders] = React.useState<ReadonlySet<string>>(() => new Set());
-    // Is the folder of the local workbooks expanded?
-    const [localExpanded, setLocalExpanded] = React.useState(true);
     // The workbook whose scripts are listed, all are collapsed at first
     const [expandedWorkbook, setExpandedWorkbook] = React.useState<string | null>(null);
     // The folder whose name is being edited, by folder path key
@@ -542,8 +479,8 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const workbookItems = React.useMemo<Map<string, WorkbookItem>>(() => {
         const items = new Map<string, WorkbookItem>();
         for (const [workbookId, scripts] of scriptsRegistry) {
-            // The ephemeral workbook has its own row at the end of the list, a cloud preview shows with the cloud
-            if (scripts.ephemeral || isCloudPreview(scripts)) continue;
+            // The ephemeral workbook has its own row at the end of the list
+            if (scripts.ephemeral) continue;
             const location = storageReader.getWorkbookLocation(workbookId);
             const path = displayPath(workbookId, location);
             items.set(workbookId, {
@@ -580,11 +517,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     }, [currentWorkbookFolderKey]);
     // Selecting another workbook collapses the one before, also when the selection doesn't come from the sidebar
     const currentWorkbookId = props.workbookScripts.workbookId;
-    // Opening a local workbook expands the local folder
-    const currentIsLocal = workbookItems.has(currentWorkbookId);
-    React.useEffect(() => {
-        if (currentIsLocal) setLocalExpanded(true);
-    }, [currentIsLocal, currentWorkbookId]);
     React.useEffect(() => {
         setExpandedWorkbook(current => current === currentWorkbookId ? current : null);
     }, [currentWorkbookId]);
@@ -729,7 +661,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         [scriptsRegistry],
     );
     const ephemeralWorkbookId = ephemeralWorkbook?.workbookId ?? null;
-    // An open overview of a connection or a cloud replaces the workbook
+    // An open overview of a connection replaces the workbook
     const overviewShown = props.overviewShown === true;
     const ephemeralWorkbookSelected = !overviewShown && ephemeralWorkbookId === props.workbookScripts.workbookId;
     const knownEphemeralWorkbookId = React.useRef(ephemeralWorkbookId);
@@ -828,17 +760,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const workbookListRef = React.useRef<HTMLUListElement>(null);
     const getWorkbookScrollElement = React.useCallback(() => workbookListRef.current, []);
 
-    // A preview that was selected below its cloud replaces an open overview
-    const openedFromCloud = React.useCallback(() => {
-        onCloseOverview?.();
-        closeAfterSelection?.();
-    }, [onCloseOverview, closeAfterSelection]);
-    const onOpenCloud = props.onOpenCloud;
-    const openCloud = React.useCallback((connectionId: string) => {
-        onOpenCloud?.(connectionId);
-        closeAfterSelection?.();
-    }, [onOpenCloud, closeAfterSelection]);
-
     return (
         <nav className={styles.workbench} aria-label="Workbook workbench" data-electron-drag-region>
             <section className={styles.section} aria-labelledby="workbench-workbooks-heading">
@@ -900,25 +821,14 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                         onDragEnd={dropRow}
                         onDragCancel={endDrag}
                     >
-                        <SortableContext items={localExpanded ? rows.map(row => row.id) : []} strategy={KEEP_ROWS_IN_PLACE}>
+                        <SortableContext items={rows.map(row => row.id)} strategy={KEEP_ROWS_IN_PLACE}>
                             <ul ref={workbookListRef} className={styles.workbook_list} aria-label="Workbooks" data-electron-drag-region="false">
-                                {/* The clouds, a folder above the local workbooks */}
-                                <CloudsFolder
-                                    openCloudId={props.openCloudId ?? null}
-                                    currentWorkbookId={overviewShown ? null : props.workbookScripts.workbookId}
-                                    onOpenCloud={openCloud}
-                                    onOpened={openedFromCloud}
-                                />
-                                <LocalWorkbookFolderRow
-                                    expanded={localExpanded}
-                                    onToggle={() => setLocalExpanded(value => !value)}
-                                />
-                                {localExpanded && rows.map(row => row.kind === 'folder' ? (
+                                {rows.map(row => row.kind === 'folder' ? (
                                     <WorkbookFolderRow
                                         key={row.id}
                                         rowId={row.id}
                                         folder={row.folder}
-                                        depth={row.depth + LOCAL_WORKBOOK_DEPTH}
+                                        depth={row.depth}
                                         expanded={row.expanded}
                                         renaming={renamingFolder === folderPathKey(row.folder.path)}
                                         onToggle={() => toggleFolder(row.folder)}
@@ -934,7 +844,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                     <WorkbookRow
                                         key={row.id}
                                         item={row.item}
-                                        depth={row.depth + LOCAL_WORKBOOK_DEPTH}
+                                        depth={row.depth}
                                         // An open connection overview replaces the workbook
                                         selected={!overviewShown && row.item.workbookId === props.workbookScripts.workbookId}
                                         onOpen={() => openWorkbook(row.item)}
@@ -946,19 +856,19 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                         onOpenScript={fileName => openScript(row.item, fileName)}
                                     />
                                 ))}
-                                {localExpanded && invalidItems.map(item => (
+                                {invalidItems.map(item => (
                                     <InvalidWorkbookRow
                                         key={item.workbookId}
                                         item={item}
-                                        depth={LOCAL_WORKBOOK_DEPTH}
+                                        depth={0}
                                         onDelete={() => { void deleteInvalidWorkbook(item.workbookId); }}
                                     />
                                 ))}
-                                {localExpanded && ephemeralWorkbook != null && (
-                                    <EphemeralWorkbookRow selected={ephemeralWorkbookSelected} depth={LOCAL_WORKBOOK_DEPTH} onOpen={openGreeter} />
+                                {ephemeralWorkbook != null && (
+                                    <EphemeralWorkbookRow selected={ephemeralWorkbookSelected} depth={0} onOpen={openGreeter} />
                                 )}
                                 {storageReader.workbookFolders != null && (
-                                    <TopLevelDropZone targeted={drop?.targetId === TOP_LEVEL_DROP_ID} depth={LOCAL_WORKBOOK_DEPTH} />
+                                    <TopLevelDropZone targeted={drop?.targetId === TOP_LEVEL_DROP_ID} depth={0} />
                                 )}
                             </ul>
                         </SortableContext>

@@ -5,15 +5,11 @@ import * as actionMenuStyles from '../../app/action_menu.module.css';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
-import { LinkIcon, PaperAirplaneIcon, PaperclipIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { PaperclipIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { ATTACHMENT_EXTENSION } from '@akohn/dashql/platform/storage/storage_backend';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { CloudPreviewCloseItem } from '../../cloud/cloud_preview_actions.js';
-import { CloudPublishOverlay } from '../../cloud/cloud_publish_overlay.js';
-import { CloudShareOverlay } from '../../cloud/cloud_share_overlay.js';
-import { useClouds } from '../../cloud/cloud_state.js';
 import { useAppFlavor } from '../../config/flavor_provider.js';
 import { WorkbookFileSaveOverlay } from '../persistence/workbook_file_save_overlay.js';
 
@@ -30,47 +26,28 @@ export interface WorkbookAttach {
 
 interface Props {
     workbookScripts: WorkbookScripts;
-    /// Is the workbook a read-only look at a published one? It has the actions of the preview.
-    preview: boolean;
-    /// Attach files from the menu of a local workbook, null while attachments are hidden
+    /// Attach files from the menu, null while attachments are hidden
     attach: WorkbookAttach | null;
 }
 
-/// The group of the actions of a workbook in the bar. A local workbook has Export .dashql and the menu with Export
-/// .dashql, Publish to Cloud and Attach File: Publish to Cloud opens at the menu button, Export .dashql at the button
-/// that opened it. A preview has Share as URL, a link to the published workbook, and the menu with Export .dashql and
-/// Close Preview, its Import takes the place of Execute All. The workbook of the greeter has no actions.
+/// The group of the actions of a workbook in the bar: Export .dashql and the menu with Export .dashql and Attach File.
+/// The export opens at the button that opened it. The workbook of the greeter has no actions.
 export function WorkbookActions(props: Props): React.ReactElement {
-    const { workbookScripts, preview, attach } = props;
+    const { workbookScripts, attach } = props;
     const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
     const exportTriggerRef = React.useRef<HTMLButtonElement>(null);
-    const shareTriggerRef = React.useRef<HTMLButtonElement>(null);
     const attachInputRef = React.useRef<HTMLInputElement>(null);
     const [menuOpen, setMenuOpen] = React.useState(false);
-    const [shareOpen, setShareOpen] = React.useState(false);
-    const [publishOpen, setPublishOpen] = React.useState(false);
-    const cloudsShown = useClouds().clouds.length > 0;
     const [exportOpen, setExportOpen] = React.useState<'button' | 'menu' | null>(null);
     const setExportOverlayOpen = React.useCallback((open: boolean) => setExportOpen(current => open ? current ?? 'button' : null), []);
     const flavor = useAppFlavor();
     const archiveExport = flavor.features.workbookArchiveExport;
     // The DashQL flavor also shows Export .dashql next to the menu
     const exportButton = archiveExport && flavor.id === 'dashql';
-    // A preview always has Close Preview, a local workbook may have nothing to put in the menu
-    const menuShown = preview || archiveExport || cloudsShown || attach != null;
+    const menuShown = archiveExport || attach != null;
     return (
         <div className={classNames(styles.bar_group, styles.actions_group)} role="group" aria-label="Actions" data-testid="workbook-actions-group">
-            {preview && (
-                <Button ref={shareTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={LinkIcon}
-                    aria-label="Share as URL" data-testid="cloud-preview-share" aria-expanded={shareOpen} onClick={() => {
-                        setMenuOpen(false);
-                        setExportOpen(null);
-                        setShareOpen(value => !value);
-                    }}>
-                    <span className={styles.action_label}>Share as URL</span>
-                </Button>
-            )}
-            {exportButton && !preview && (
+            {exportButton && (
                 <Button ref={exportTriggerRef} size={ButtonSize.Small} variant={ButtonVariant.Invisible} leadingVisual={FileZipIcon} aria-label="Export .dashql" data-testid="export-workbook" aria-expanded={exportOpen === 'button'} onClick={() => setExportOpen(value => value === 'button' ? null : 'button')}>
                     <span className={styles.action_label}>Export .dashql</span>
                 </Button>
@@ -98,24 +75,13 @@ export function WorkbookActions(props: Props): React.ReactElement {
                             <>{archiveExport && (
                                 <ActionList.ListItem data-testid="workbook-action" data-action="export" onClick={() => {
                                     setMenuOpen(false);
-                                    setShareOpen(false);
                                     setExportOpen('menu');
                                 }}>
                                     <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
                                     <ActionList.ItemText>Export .dashql</ActionList.ItemText>
                                 </ActionList.ListItem>
                             )}</>
-                            <>{cloudsShown && !preview && (
-                                <ActionList.ListItem data-testid="workbook-action" data-action="publish" onClick={() => {
-                                    setMenuOpen(false);
-                                    setExportOpen(null);
-                                    setPublishOpen(true);
-                                }}>
-                                    <ActionList.Leading><PaperAirplaneIcon size={16} /></ActionList.Leading>
-                                    <ActionList.ItemText>Publish to Cloud</ActionList.ItemText>
-                                </ActionList.ListItem>
-                            )}</>
-                            <>{attach != null && !preview && (
+                            <>{attach != null && (
                                 <ActionList.ListItem data-testid="workbook-action" data-action="attach" disabled={!attach.enabled} onClick={() => {
                                     setMenuOpen(false);
                                     attachInputRef.current?.click();
@@ -124,14 +90,9 @@ export function WorkbookActions(props: Props): React.ReactElement {
                                     <ActionList.ItemText>Attach File</ActionList.ItemText>
                                 </ActionList.ListItem>
                             )}</>
-                            <>{preview && <CloudPreviewCloseItem workbookId={workbookScripts.workbookId} onSelect={() => setMenuOpen(false)} />}</>
                         </ActionList.List>
                     </div>
                 </AnchoredOverlay>
-            )}
-            {preview && <CloudShareOverlay workbookScripts={workbookScripts} isOpen={shareOpen} setIsOpen={setShareOpen} anchorRef={shareTriggerRef} />}
-            {cloudsShown && !preview && (
-                <CloudPublishOverlay workbookScripts={workbookScripts} isOpen={publishOpen} setIsOpen={setPublishOpen} anchorRef={menuTriggerRef} />
             )}
             {archiveExport && (
                 <WorkbookFileSaveOverlay
@@ -142,7 +103,7 @@ export function WorkbookActions(props: Props): React.ReactElement {
                     fileName={workbookScripts.name ?? workbookScripts.workbookMetadata.originalFileName ?? 'workbook'}
                 />
             )}
-            {attach != null && !preview && (
+            {attach != null && (
                 <input ref={attachInputRef} className={styles.attach_input} type="file" multiple accept={ATTACHMENT_EXTENSION}
                     aria-label="Attach files to the workbook" disabled={!attach.enabled} onChange={event => {
                         const files = event.target.files == null ? [] : Array.from(event.target.files);

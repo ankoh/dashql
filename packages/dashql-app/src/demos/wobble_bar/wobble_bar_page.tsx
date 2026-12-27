@@ -89,7 +89,6 @@ const STEP_TARGETS: Record<WorkbookStatusSource, string> = {
     [WorkbookStatusSource.ExecuteAll]: 'workbook_execution',
     [WorkbookStatusSource.Query]: 'query_executor',
     [WorkbookStatusSource.Files]: 'workbook_feed',
-    [WorkbookStatusSource.Cloud]: 'cloud_workbooks',
     [WorkbookStatusSource.Connection]: 'connection_registry',
 };
 
@@ -194,11 +193,11 @@ const SITUATIONS: Situation[] = [
     },
     {
         id: 'files',
-        title: 'Files and publishing',
-        description: 'Attaching files, publishing the workbook to a cloud.',
+        title: 'Files',
+        description: 'Attaching files.',
         session: null,
         live: [line('f', WorkbookStatusSource.Files, T.Progress, 'Attaching 2 files')],
-        log: [...LOG, line('l6', WorkbookStatusSource.Cloud, T.Success, 'Published the workbook', null, 1)],
+        log: LOG,
     },
     {
         id: 'working',

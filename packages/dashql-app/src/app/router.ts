@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useLocation, useNavigate } from "react-router-dom";
 import { VariantKind } from "@akohn/dashql/platform/utils/variant";
 import { useRuntime, useWorkbook } from "@akohn/dashql-react/hooks";
-import { cloudPreviewPath, isCloudPath } from "../cloud/cloud_preview_path.js";
 
 /// The workbook of a route. The setup of the app is not part of it, the app loader holds it.
 export interface RouteContext {
@@ -19,7 +18,6 @@ export const WORKBOOK_PATH = Symbol("NAVIGATE_WORKBOOK");
 export const SELECT_WORKBOOK = Symbol("SELECT_WORKBOOK");
 export const OPEN_LINK_WORKBOOK = Symbol("OPEN_LINK_WORKBOOK");
 export const OPEN_IMPORTED_WORKBOOK = Symbol("OPEN_IMPORTED_WORKBOOK");
-export const SELECT_IMPORTED_WORKBOOK = Symbol("SELECT_IMPORTED_WORKBOOK");
 export const SETTLE_IMPORTED_WORKBOOK = Symbol("SETTLE_IMPORTED_WORKBOOK");
 export const OPEN_WORKBOOK = Symbol("OPEN_WORKBOOK");
 export const OPEN_EPHEMERAL_WORKBOOK = Symbol("OPEN_EPHEMERAL_WORKBOOK");
@@ -44,7 +42,6 @@ export type RouteTarget =
     | VariantKind<typeof SELECT_WORKBOOK, string>
     | VariantKind<typeof OPEN_LINK_WORKBOOK, string>
     | VariantKind<typeof OPEN_IMPORTED_WORKBOOK, string>
-    | VariantKind<typeof SELECT_IMPORTED_WORKBOOK, string>
     | VariantKind<typeof SETTLE_IMPORTED_WORKBOOK, null>
     | VariantKind<typeof OPEN_WORKBOOK, string>
     | VariantKind<typeof OPEN_EPHEMERAL_WORKBOOK, string>
@@ -84,15 +81,9 @@ export function useRouterNavigate() {
     const context = useRouteContext();
     const runtime = useRuntime();
     return React.useCallback((route: RouteTarget) => {
-        // A preview shows at the path of its version from the start, `CloudPreviewRoute` only keeps it. The path of the
-        // local workbook would show until the route replaced it after the paint.
-        const workbookPathOf = (workbookId: string): string => {
-            const workbook = runtime.store.get('workbook', workbookId);
-            return (workbook == null ? null : cloudPreviewPath(runtime.core, workbook)) ?? workbookPath(workbookId);
-        };
         switch (route.type) {
             case WORKBOOK_PATH:
-                navigate(route.value == null ? "/" : workbookPathOf(route.value), {
+                navigate(route.value == null ? "/" : workbookPath(route.value), {
                     state: {
                         workbookId: route.value ?? null,
                         openingWorkbook: context.openingWorkbook,
@@ -101,7 +92,7 @@ export function useRouterNavigate() {
                 });
                 break;
             case SELECT_WORKBOOK:
-                navigate(workbookPathOf(route.value), {
+                navigate(workbookPath(route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: false,
@@ -110,7 +101,7 @@ export function useRouterNavigate() {
                 });
                 break;
             case OPEN_WORKBOOK:
-                navigate(workbookPathOf(route.value), {
+                navigate(workbookPath(route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: true,
@@ -122,7 +113,7 @@ export function useRouterNavigate() {
                 // A workbook arrived via a shared link and has been restored into the registries.
                 // Start the common opening flow atomically so embedded connections can initialize
                 // without briefly showing the connection setup screen.
-                navigate(workbookPathOf(route.value), {
+                navigate(workbookPath(route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: true,
@@ -133,21 +124,10 @@ export function useRouterNavigate() {
             case OPEN_IMPORTED_WORKBOOK:
                 // Like a link workbook, a dropped file or a shared link that the user just imported. The workbook
                 // remembers in the route where it came from, see `importedWorkbookId`.
-                navigate(workbookPathOf(route.value), {
+                navigate(workbookPath(route.value), {
                     state: {
                         workbookId: route.value,
                         openingWorkbook: true,
-                        importedWorkbookId: route.value,
-                    } satisfies RouteContext
-                });
-                break;
-            case SELECT_IMPORTED_WORKBOOK:
-                // Like a selected workbook, one that the running app just imported, e.g. a version of a published
-                // workbook that opens from its cloud
-                navigate(workbookPathOf(route.value), {
-                    state: {
-                        workbookId: route.value,
-                        openingWorkbook: false,
                         importedWorkbookId: route.value,
                     } satisfies RouteContext
                 });
@@ -165,13 +145,12 @@ export function useRouterNavigate() {
                 });
                 break;
             case OPEN_EPHEMERAL_WORKBOOK:
-                // The greeter stays at the root until a script promotes the workbook. The startup replaces its entry,
-                // also of the path of a published workbook that the cloud setup opens: going back to it would find a
-                // path without a route context and show the loading page. The greeter also replaces the entry of a
-                // workbook that is gone, going back to it would only open the greeter again.
+                // The greeter stays at the root until a script promotes the workbook. The startup replaces its entry.
+                // The greeter also replaces the entry of a workbook that is gone, going back to it would only open the
+                // greeter again.
                 // The workbook is not opening, the loader would open the path of the workbook.
                 navigate("/", {
-                    replace: location.pathname === "/" || isCloudPath(location.pathname)
+                    replace: location.pathname === "/"
                         || (context.workbookId != null && runtime.store.get('workbook', context.workbookId) == null),
                     state: {
                         workbookId: route.value,
@@ -182,7 +161,7 @@ export function useRouterNavigate() {
                 break;
             case PROMOTE_WORKBOOK:
                 // Replaces the root, going back would promote the workbook again
-                navigate(workbookPathOf(route.value), {
+                navigate(workbookPath(route.value), {
                     replace: true,
                     state: {
                         workbookId: route.value,

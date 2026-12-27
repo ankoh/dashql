@@ -70,9 +70,9 @@ export function useOpenGreeter(): () => void {
     }, [ensureEphemeralWorkbook, navigate, setMode]);
 }
 
-/// Open the greeter when the user goes back or forward in the history to a workbook that is gone, e.g. a deleted one or a
-/// preview that was discarded. Only a move in the history counts that arrives once the app `opened` its first workbook:
-/// the start of the app, an import and a cloud link navigate to their workbook themselves, and a workbook that is deleted
+/// Open the greeter when the user goes back or forward in the history to a workbook that is gone, e.g. a deleted one.
+/// Only a move in the history counts that arrives once the app `opened` its first workbook:
+/// the start of the app, and an import navigate to their workbook themselves, and a workbook that is deleted
 /// while it is shown is left by the command that deletes it.
 export function useGreeterOfGoneWorkbook(opened: boolean): void {
     const runtime = useRuntime();

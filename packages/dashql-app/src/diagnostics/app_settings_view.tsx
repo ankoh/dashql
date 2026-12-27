@@ -11,7 +11,6 @@ import { useAppSetupConfirmation } from '../app/loading/app_setup_confirmation.j
 import { useLogger } from '../host/logger_provider.js';
 import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
 import { useStorageReader } from '../storage/storage_provider.js';
-import { useDropAllCloudDatabases } from '../connections/connection_deletion.js';
 import { AppFlavor, FLAVORS } from '../config/flavors.js';
 import { useAppFlavor, useRequestedAppFlavor } from '../config/flavor_provider.js';
 import { useAppRestart } from '../host/app_hand_over.js';
@@ -61,7 +60,6 @@ export function AppSettings(props: { onClose: () => void; }) {
     const confirmFinishedSetup = useAppSetupConfirmation();
     const logger = useLogger();
     const storageReader = useStorageReader();
-    const dropAllCloudDatabases = useDropAllCloudDatabases();
     const restartApp = useAppRestart();
 
     const [isClearing, setIsClearing] = React.useState(false);
@@ -161,8 +159,6 @@ export function AppSettings(props: { onClose: () => void; }) {
         try {
             setIsClearing(true);
             logger.info("Clearing all storage", {}, "app_settings");
-            // The engine holds the databases of the local clouds open until they are dropped
-            await dropAllCloudDatabases();
             await storageReader.backend.clearAllStorage();
             logger.info("Storage cleared successfully", {}, "app_settings");
             alert("Storage cleared successfully. The page will now reload.");
@@ -175,7 +171,7 @@ export function AppSettings(props: { onClose: () => void; }) {
         } finally {
             setIsClearing(false);
         }
-    }, [storageReader, dropAllCloudDatabases, logger]);
+    }, [storageReader, logger]);
 
     // A row with the name of a boolean setting and its switch
     const toggle = (key: ToggleSettingKey, name: string) => {

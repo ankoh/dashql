@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 // The confirmation of the finished setup, a module of its own: the settings view in the navbar confirms the setup, and
-// importing it from the app setup would pull the loader, the cloud and the workbook imports into the navbar, whose
+// importing it from the app setup would pull the loader and the workbook imports into the navbar, whose
 // pages import the navbar again.
 
 const SETUP_CONFIRMATION_CTX = React.createContext<(confirmed: boolean) => void>(() => { });

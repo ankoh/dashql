@@ -16,7 +16,6 @@ import {
     HYPER_INSTANCES_DIRECTORY,
     HYPER_LEGACY_INSTANCE_PREFIX,
     HYPER_LEGACY_LOGS_DIRECTORY,
-    HYPER_CLOUDS_DIRECTORY,
     isUuid,
 } from '@akohn/dashql/platform/hyperdb/hyperdb_opfs_instance';
 import { PARQUET_EXPORT_DIRECTORY } from '@akohn/dashql/platform/hyperdb/hyperdb_parquet_export';
@@ -153,8 +152,6 @@ export async function findOPFSCleanupCandidates(
                 break;
             case STORAGE_SHELL_FOLDER:
             case STORAGE_WORKBOOK_TREE_FOLDER:
-            // The databases of clouds keep published workbooks, they go with the connection of their local cloud
-            case HYPER_CLOUDS_DIRECTORY:
             // The telemetry events go 90 days after their instance started (docs/wip/telemetry.md)
             case TELEMETRY_FOLDER:
                 break;

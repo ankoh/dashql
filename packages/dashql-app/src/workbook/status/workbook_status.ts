@@ -16,7 +16,6 @@ export enum WorkbookStatusSource {
     ExecuteAll = 'execute_all',
     Query = 'query',
     Files = 'files',
-    Cloud = 'cloud',
     Connection = 'connection',
 }
 
@@ -42,7 +41,6 @@ const SOURCE_ORDER: WorkbookStatusSource[] = [
     WorkbookStatusSource.ExecuteAll,
     WorkbookStatusSource.Query,
     WorkbookStatusSource.Files,
-    WorkbookStatusSource.Cloud,
     WorkbookStatusSource.Connection,
 ];
 

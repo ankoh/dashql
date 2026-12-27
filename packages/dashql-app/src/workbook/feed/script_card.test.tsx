@@ -8,7 +8,6 @@ import { ConnectorType, CONNECTOR_INFOS } from '@akohn/dashql/platform/connectio
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
-import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 import type { ScriptConnectionView } from '../scripts/script_connection_picker.js';
 import { fakeQueryModel, fakeScript, fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
@@ -110,18 +109,7 @@ describe('the card of a script', () => {
         act(() => root.render(wrap(<ScriptCard {...props} />)));
     const click = (testId: string) => act(() => container.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click());
 
-    it('shows the scripts of a read-only workbook without what runs or changes them', () => {
-        render(cardProps().props, card => <WorkbookReadOnlyContext.Provider value={true}>{card}</WorkbookReadOnlyContext.Provider>);
-        expect(container.querySelector('[data-testid="script-cell"]')!.hasAttribute('data-read-only')).toBe(true);
-        expect(container.querySelector('[data-testid="script-read-only"]')).not.toBeNull();
-        expect(container.querySelector('[data-testid="editor"]')).not.toBeNull();
-        for (const action of ['script-execute', 'script-delete', 'script-chart', 'script-snippets', 'script-more-actions',
-            'script-move-up', 'script-move-down']) {
-            expect(container.querySelector(`[data-testid="${action}"]`), action).toBeNull();
-        }
-    });
-
-    it('offers Refresh and Run of an outdated result on an online connection, not in a read-only workbook', () => {
+    it('offers Refresh and Run of an outdated result on an online connection', () => {
         const outdated = { connectionName: 'Trino', offline: false, upstream: null, inputs: [] };
         const { props } = cardProps(fakeScriptModel({
             script: fakeScript(1, '01_alpha.sql'), query: fakeQueryModel(succeeded(42)), outdated,
@@ -131,10 +119,6 @@ describe('the card of a script', () => {
         render({ ...props, connection: connection() });
         expect(refresh()!.disabled).toBe(false);
         expect(strip().querySelector('button')).not.toBeNull();
-
-        render({ ...props, connection: connection() }, card => <WorkbookReadOnlyContext.Provider value={true}>{card}</WorkbookReadOnlyContext.Provider>);
-        expect(refresh()).toBeNull();
-        expect(strip().querySelector('button')).toBeNull();
     });
 
     it('previews the SQL folded to its first lines, a tap on it or on the button edits the script over the page', async () => {
@@ -167,11 +151,6 @@ describe('the card of a script', () => {
         render({ ...props, connection: connection() });
         click('feed-idle-run');
         expect(props.model.run).toHaveBeenCalledTimes(1);
-
-        // A read-only workbook only says that the script did not run
-        render(props, card => <WorkbookReadOnlyContext.Provider value={true}>{card}</WorkbookReadOnlyContext.Provider>);
-        expect(container.querySelector('[data-testid="entry-status"]')!.textContent).toContain('Not run yet');
-        expect(container.querySelector('[data-testid="feed-idle-run"]')).toBeNull();
     });
 
     it('marks a result that was read from its stored file in the status bar', async () => {

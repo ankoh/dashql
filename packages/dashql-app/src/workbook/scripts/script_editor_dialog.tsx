@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 import { SqlKeyBar } from '../editor/sql_key_bar.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import type { EditorView } from '@codemirror/view';
 import * as styles from './script_editor_dialog.module.css';
 
@@ -45,7 +44,6 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
     const compact = useMediaQuery(COMPACT_WIDTH_QUERY);
     const scriptReferences = useScriptReferences(workbookId, scriptKey);
     const model = useScriptModel(workbookId, scriptKey);
-    const readOnly = useWorkbookReadOnly();
     const queryState = useQuery(script?.latestQueryId ?? null);
     const status = deriveEntryStatus(queryState);
 
@@ -142,7 +140,7 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                     )}
                 </div>
                 {/* The keys of SQL above the keyboard of a touch screen */}
-                <SqlKeyBar editor={editorView} onRun={readOnly || model == null ? undefined : () => void model.run()} />
+                <SqlKeyBar editor={editorView} onRun={model == null ? undefined : () => void model.run()} />
                 {queryState != null && (
                     <div className={styles.status}>
                         <EntryStatusBar

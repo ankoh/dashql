@@ -4,7 +4,7 @@ import * as styles from './workbook_export_settings_view.module.css';
 import { ToggleSwitch } from '@akohn/dashql-react/components/toggle_switch';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
 import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
-import { isCloudPreview, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { WorkbookViewMode, defaultViewOfViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 
 // The views a workbook opens in, with the octicons of the view switch of the workbook bar
@@ -20,14 +20,13 @@ export interface WorkbookDefaultViewSetting {
     setView: (view: WorkbookViewMode) => void;
 }
 
-/// The default view of a workbook as the export settings show it, none without a workbook. A read-only look at a
-/// published workbook keeps the view it came with.
+/// The default view of a workbook as the export settings show it, none without a workbook
 export function useWorkbookDefaultViewSetting(
     workbook: WorkbookScripts | null,
     modify: (action: { kind: 'setDefaultView'; value: { view: string | null } }) => unknown,
 ): WorkbookDefaultViewSetting | undefined {
     const view = workbook?.defaultView;
-    const shown = workbook != null && !isCloudPreview(workbook);
+    const shown = workbook != null;
     return React.useMemo(
         () => !shown ? undefined : {
             view: viewModeOfDefaultView(view),

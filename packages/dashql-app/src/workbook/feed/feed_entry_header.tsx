@@ -25,7 +25,6 @@ import { SnippetsOverlay } from '../snippets/snippets_overlay.js';
 import { ChartBuilderOverlay } from '../chart_builder/chart_builder_overlay.js';
 import { ScriptMentionTag } from './script_mention_tag.js';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
-import { ReadOnlyLock, useWorkbookReadOnly } from '../workbook_read_only.js';
 import { formattingDialectForConnector, isScriptFormattable, useScriptText } from '../scripts/script_format.js';
 import { formatScriptEditor } from '../editor/script_format_editor.js';
 
@@ -143,12 +142,10 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
     const { setText } = model;
     const applySnippet = React.useCallback((text: string) => void setText(text), [setText]);
     const closeChartBuilder = React.useCallback(() => setChartBuilderOpen(false), []);
-    // A read-only workbook shows the connection, the diagnostics and the name, nothing that runs or changes the script
-    const readOnly = useWorkbookReadOnly();
 
     return (
-        <div className={classNames(styles.feed_entry_action_bar, props.className)} onContextMenu={readOnly ? undefined : contextMenu.onContextMenu}>
-            {readOnly ? <ReadOnlyLock className={styles.feed_entry_read_only} testId="script-read-only" /> : props.execute !== false && (
+        <div className={classNames(styles.feed_entry_action_bar, props.className)} onContextMenu={contextMenu.onContextMenu}>
+            {props.execute !== false && (
             <ExecuteConnectionGuard blocked={!queryActive && connectionHealth !== ConnectionHealth.ONLINE}>
             <IconButton
                 className={needsConnection ? styles.feed_entry_execute_offline : display.focused ? styles.feed_entry_execute_focused : styles.feed_entry_execute_unfocused}
@@ -172,19 +169,16 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
             </IconButton>
             </ExecuteConnectionGuard>
             )}
-            {!readOnly && props.execute !== false && <span className={styles.feed_entry_action_separator} aria-hidden="true" />}
+            {props.execute !== false && <span className={styles.feed_entry_action_separator} aria-hidden="true" />}
             <div className={styles.feed_entry_file_name}>
-                {/* A read-only workbook runs on no connection, a preview maps its connections when it is imported */}
-                {!readOnly && (
-                    <ScriptConnectionPicker
-                        workbookId={workbookId}
-                        scriptName={displayName}
-                        connection={props.connection}
-                        disabled={queryActive || model.runActive}
-                        onPick={props.onPickConnection}
-                        entryHeader
-                    />
-                )}
+                <ScriptConnectionPicker
+                    workbookId={workbookId}
+                    scriptName={displayName}
+                    connection={props.connection}
+                    disabled={queryActive || model.runActive}
+                    onPick={props.onPickConnection}
+                    entryHeader
+                />
             </div>
             {display.scriptDebugMode && (
                 <div className={styles.feed_entry_stats_bar} data-entry-optional="1">
@@ -210,13 +204,12 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
             )}
             <ScriptMentionTag
                 scriptName={displayName}
-                canTarget={!readOnly && display.canTarget}
+                canTarget={display.canTarget}
                 onTarget={props.onTarget}
                 renaming={renaming}
                 onRenamingChange={setRenaming}
                 onRename={props.onRename}
             />
-            {!readOnly && <>
             <IconButton
                 variant={chartBuilderOpen ? ButtonVariant.Default : ButtonVariant.Invisible}
                 size={ButtonSize.Small}
@@ -310,7 +303,6 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
                     <MoveDownIcon size={14} />
                 </IconButton>
             )}
-            </>}
         </div>
     );
 }

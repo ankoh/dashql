@@ -4,7 +4,7 @@ import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_
 import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_execution_state';
 import type { WorkbookRunState } from '@akohn/dashql';
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
-import { diffConnections, diffExecution, diffPublish, diffScriptQueries, liveWorkbookStatuses, scriptQueries, scriptsWithQueries, type ScriptQuery, type WorkbookConnectionStatus } from './use_workbook_status_sources.js';
+import { diffConnections, diffExecution, diffScriptQueries, liveWorkbookStatuses, scriptQueries, scriptsWithQueries, type ScriptQuery, type WorkbookConnectionStatus } from './use_workbook_status_sources.js';
 import { pickWorkbookStatus, WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from './workbook_status.js';
 
 const NOW = 1000;
@@ -44,17 +44,17 @@ describe('Workbook status', () => {
         expect(pickWorkbookStatus([query, agent], line)).toBe(agent);
     });
 
-    it('tells the running queries, a run of all scripts instead of its queries, publishes and connections', () => {
+    it('tells the running queries, a run of all scripts instead of its queries, and connections', () => {
         const queries = [query(1, 10, QueryExecutionStatus.RUNNING), query(2, 11, QueryExecutionStatus.SUCCEEDED)];
-        expect(texts(liveWorkbookStatuses({ queries, execution: null, connections: [], publish: null, now: NOW }))).toEqual([
+        expect(texts(liveWorkbookStatuses({ queries, execution: null, connections: [], now: NOW }))).toEqual([
             ['progress', 'Running 1_script', 'Executing query'],
         ]);
-        expect(texts(liveWorkbookStatuses({ queries, execution: execution('running'), connections: [], publish: null, now: NOW }))).toEqual([
+        expect(texts(liveWorkbookStatuses({ queries, execution: execution('running'), connections: [], now: NOW }))).toEqual([
             ['progress', 'Running all scripts', '1/3 · 2_revenue'],
         ]);
         // The steps before the statements run, with the names of the connections
         const step = (phase: WorkbookRunState['phase'], runStep: WorkbookRunState['step']) =>
-            texts(liveWorkbookStatuses({ queries: [], execution: execution(phase, { step: runStep }), connections: [connection(ConnectionHealth.ONLINE)], publish: null, now: NOW }))[0];
+            texts(liveWorkbookStatuses({ queries: [], execution: execution(phase, { step: runStep }), connections: [connection(ConnectionHealth.ONLINE)], now: NOW }))[0];
         expect(step('planning', null)).toEqual(['progress', 'Planning the run of all scripts', null]);
         expect(step('planning', { type: 'analyzing' })).toEqual(['progress', 'Analyzing the scripts', null]);
         expect(step('planning', { type: 'checking', fileName: '2_revenue.sql' })).toEqual(['progress', 'Looking up the stored result of 2_revenue', null]);
@@ -62,10 +62,9 @@ describe('Workbook status', () => {
         expect(step('planning', { type: 'connecting', connectionIds: ['c1', 'c9'] })).toEqual(['progress', 'Connecting to Trino, c9', null]);
         expect(step('running', { type: 'mountingAttachments' })).toEqual(['progress', 'Mounting the attachments of the workbook', '1/3 · 2_revenue']);
         expect(texts(liveWorkbookStatuses({
-            queries: [], execution: execution('succeeded'), publish: { phase: 'publishing', error: null }, now: NOW,
+            queries: [], execution: execution('succeeded'), now: NOW,
             connections: [connection(ConnectionHealth.CONNECTING), { ...connection(ConnectionHealth.FAILED), connectionId: 'c2' }, { ...connection(ConnectionHealth.ONLINE, true), connectionId: 'c3' }],
         }))).toEqual([
-            ['progress', 'Publishing the workbook', null],
             ['progress', 'Connecting to Trino', null],
             ['attention', 'Trino is not connected', 'the connection failed'],
             ['progress', 'Refreshing the catalog of Trino', null],
@@ -134,12 +133,5 @@ describe('Workbook status', () => {
             [3, QueryExecutionStatus.RUNNING],
             [1, QueryExecutionStatus.SUCCEEDED],
         ]);
-    });
-
-    it('logs the end of a publish', () => {
-        const publishing = { phase: 'publishing' as const, error: null };
-        expect(texts(diffPublish(publishing, { phase: 'published', error: null }, NOW))).toEqual([['success', 'Published the workbook', null]]);
-        expect(texts(diffPublish(publishing, { phase: 'failed', error: 'offline' }, NOW))).toEqual([['failed', 'Publishing the workbook failed', 'offline']]);
-        expect(diffPublish(null, publishing, NOW)).toEqual([]);
     });
 });

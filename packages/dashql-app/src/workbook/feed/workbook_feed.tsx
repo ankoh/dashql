@@ -23,7 +23,6 @@ import {
 } from '@dnd-kit/sortable';
 
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { deleteScript, useScriptSelection } from '../scripts/script_selection.js';
 import { getScriptRefs, type ModifyWorkbookScripts, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { createScriptAction } from '../scripts/script_creation.js';
@@ -195,9 +194,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const attachmentCommands = dependencies.useAttachmentCommands();
     const workbookId = props.workbookScripts.workbookId;
     const [attachmentError, setAttachmentError] = React.useState<string | null>(null);
-    // A read-only workbook adds no scripts and no attachments
-    const readOnly = useWorkbookReadOnly();
-    const attachmentsEnabled = !readOnly && (props.conn?.readsAttachments ?? false);
+    const attachmentsEnabled = props.conn?.readsAttachments ?? false;
     // The files that are being attached, the status of the workbook tells them
     const [attaching, setAttaching] = React.useState<{ workbookId: string; files: number } | null>(null);
     const reportOutcomes = useReportWorkbookOutcomes();

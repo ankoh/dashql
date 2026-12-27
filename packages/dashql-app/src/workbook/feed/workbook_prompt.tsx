@@ -15,7 +15,6 @@ import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useCatalog, useRuntime, useScriptRun } from '@akohn/dashql-react/hooks';
 import { type KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
 import { useSettledHeight } from '@akohn/dashql-react/components/size_observer';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { useScriptSelection } from '../scripts/script_selection.js';
 import { createScriptAction, useLiveScriptReader } from '../scripts/script_creation.js';
 import type { RenameDraftReferences } from '../attachment_rename.js';
@@ -160,7 +159,6 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     const logger = useLogger();
     const keywordCase = getKeywordCase(config?.settings);
     const workbookId = props.workbookScripts.workbookId;
-    const readOnly = useWorkbookReadOnly();
     const overFeed = props.placement === WorkbookPromptPlacement.Feed;
     const connections = props.scriptConnections;
     const labeler = useConnectionLabeler();
@@ -355,14 +353,14 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     useSettledHeight(section, props.onHeight);
 
     // The bar of Wobble on the prompt: the status of the workbook, the agent and the log. On the landing view the
-    // greeting is Wobble, the bar leaves it out. A read-only workbook has no prompt, the bar stands alone.
+    // greeting is Wobble, the bar leaves it out.
     const statusBar = (variant: WorkbookStatusBarVariant, prompt?: WorkbookStatusBarPrompt) => (
         <dependencies.WorkbookStatusBar
             workbookId={workbookId}
             variant={variant}
             prompt={prompt}
-            session={readOnly ? null : session}
-            onShowAgent={readOnly ? undefined : showAgent}
+            session={session}
+            onShowAgent={showAgent}
             wobble={!landing}
             gaze={dockGaze}
             lastInput={composerLastInput}
@@ -385,8 +383,8 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
                 '--prompt_scrollbar_gutter': `${insets.scrollbarGutter}px`,
             } as React.CSSProperties}
         >
-            {/* The runs, the queries, the connections and the publishes of the workbook tell its status, the bar of
-                Wobble shows it in every view */}
+            {/* The runs, the queries and the connections of the workbook tell its status, the bar of Wobble shows it in
+                every view */}
             <WorkbookStatusSources workbookScripts={props.workbookScripts} connections={connections} label={labeler} />
             {landing && (
                 <div className={styles.landing_top}>
@@ -398,12 +396,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
                     </div>
                 </div>
             )}
-            {readOnly && !landing && (
-                <div className={styles.prompt_section} ref={setSection}>
-                    <div className={styles.prompt_body}>{statusBar(WorkbookStatusBarVariant.Standalone)}</div>
-                </div>
-            )}
-            {!readOnly && <div className={styles.prompt_section} ref={setSection}>
+            <div className={styles.prompt_section} ref={setSection}>
                 <div className={styles.prompt_body}>
                     {/* Without a composer the other views still show the bar */}
                     {props.placement === WorkbookPromptPlacement.Overlay && (composerConnectionId == null || composerCore == null) && statusBar(WorkbookStatusBarVariant.Standalone)}
@@ -446,7 +439,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
                         )}
                     />}
                 </div>
-            </div>}
+            </div>
         </div>
     );
 };

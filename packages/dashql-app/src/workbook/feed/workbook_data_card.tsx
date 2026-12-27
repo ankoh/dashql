@@ -10,7 +10,6 @@ import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/compo
 import { DownloadIcon, FileIcon, PencilIcon, TrashIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ScriptMentionTag } from './script_mention_tag.js';
 import { formatBytes } from '@akohn/dashql-react/format/format';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 export interface WorkbookDataCardProps {
     workbookId: string;
@@ -32,8 +31,6 @@ export const WorkbookDataCard: React.FC<WorkbookDataCardProps> = (props) => {
     const host = useHost();
     const logger = useLogger();
     const [busy, setBusy] = React.useState(false);
-    // A read-only workbook keeps its attachments
-    const readOnly = useWorkbookReadOnly();
     const [renaming, setRenaming] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
     const enabled = props.conn?.readsAttachments ?? false;
@@ -86,13 +83,13 @@ export const WorkbookDataCard: React.FC<WorkbookDataCardProps> = (props) => {
                     <ScriptMentionTag
                         scriptName={parameter}
                         subject="attachment"
-                        canTarget={!disabled && !readOnly && props.onMention != null}
+                        canTarget={!disabled && props.onMention != null}
                         onTarget={() => props.onMention?.(parameter)}
                         renaming={renaming}
                         onRenamingChange={setRenaming}
                         onRename={name => props.onRename?.(name)}
                     />
-                    {props.onRename != null && !readOnly && (
+                    {props.onRename != null && (
                         <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Medium} disabled={disabled}
                             // The input takes the focus, a click while it is open keeps the edit
                             onMouseDown={(event) => event.preventDefault()}
@@ -104,10 +101,10 @@ export const WorkbookDataCard: React.FC<WorkbookDataCardProps> = (props) => {
                         disabled={disabled} onClick={download} aria-label={`Download ${fileName}`} data-testid="data-file-download">
                         <DownloadIcon size={16} />
                     </IconButton>
-                    {!readOnly && <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Medium}
+                    <IconButton variant={ButtonVariant.Invisible} size={ButtonSize.Medium}
                         disabled={disabled} onClick={remove} aria-label={`Remove ${fileName}`} data-testid="data-file-remove">
                         <TrashIcon size={16} />
-                    </IconButton>}
+                    </IconButton>
                 </div>
             </div>
             {props.collides && (

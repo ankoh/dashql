@@ -216,7 +216,7 @@ export function WorkbookConnectionsOverlay(props: OverlayProps & { side: AnchorS
         openConnectionOverview(connectionId);
     }, [openConnectionOverview]);
     if (workbookScripts == null) return null;
-    const openOverviewId = overview?.kind === 'connection' && overview.workbookId === workbookScripts.workbookId ? overview.connectionId : null;
+    const openOverviewId = overview?.workbookId === workbookScripts.workbookId ? overview.connectionId : null;
     return (
         <AnchoredOverlay
             open={open}

@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WorkbookConnectionRows, type WorkbookConnectionRowsDependencies } from './workbook_connection_strip.js';
-import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
@@ -19,16 +18,6 @@ function trino(connectionId: string, health: ConnectionHealth): ConnectionState 
         label: { name: 'Trino', connector: 'Trino', detail: 'Http', text: 'Trino Http' },
         params: { trino: { endpoint: 'https://trino.example' } },
         details: { setupParams: { endpoint: 'https://trino.example' }, channel: null, connector: { kind: 'trino' } },
-    } as unknown as ConnectionState;
-}
-
-function embeddedHyper(connectionId: string): ConnectionState {
-    return {
-        connectionId,
-        connectionHealth: ConnectionHealth.ONLINE,
-        connectorType: ConnectorType.HYPER,
-        embedded: true,
-        label: { name: 'Hyper', connector: 'Hyper', detail: 'Wasm', text: 'Hyper Wasm' },
     } as unknown as ConnectionState;
 }
 
@@ -106,26 +95,6 @@ describe('WorkbookConnectionRows', () => {
         act(() => overview()!.click());
         expect(onOpenOverview).toHaveBeenCalledWith('lake');
         expect(settingsProps).toBeNull();
-    });
-
-    it('locks every connection of a read-only workbook, also the embedded Hyper, they open nothing', () => {
-        const connections = [trino('warehouse', ConnectionHealth.NOT_STARTED), embeddedHyper('hyper')];
-        const onOpenOverview = vi.fn();
-        act(() => root.render(
-            <FakeRuntime><WorkbookReadOnlyContext.Provider value>
-                <WorkbookConnectionRows connections={connections} attention onOpenOverview={onOpenOverview} dependencies={dependencies} />
-            </WorkbookReadOnlyContext.Provider></FakeRuntime>,
-        ));
-        expect(rows().map(row => mainButton(row).getAttribute('aria-label'))).toEqual([
-            'Trino Http: Locked until the workbook is imported', 'Hyper Wasm: Locked until the workbook is imported',
-        ]);
-        for (const row of rows()) {
-            expect(row.hasAttribute('data-locked')).toBe(true);
-            expect(row.hasAttribute('data-attention')).toBe(false);
-            expect(row.querySelector('[data-testid="workbook-connection-overview"]')).toBeNull();
-            act(() => mainButton(row).click());
-            expect(settingsProps).toBeNull();
-        }
     });
 
     it('draws attention to the connections that are not connected', () => {

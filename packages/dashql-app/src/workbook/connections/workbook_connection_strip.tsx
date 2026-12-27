@@ -3,7 +3,7 @@ import symbols from '@akohn/dashql-svg-symbols';
 
 import { AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
-import { ChevronRightIcon, LockIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { ChevronRightIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { useConnectionViews, useWorkbook } from '@akohn/dashql-react/hooks';
 import { ConnectionHealth, connectorInfoOf, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { scriptConnectionIds } from '@akohn/dashql/platform/workbook/workbook_scripts';
@@ -11,7 +11,6 @@ import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from '../../connections
 import { ConnectionSettingsOverlay } from '../../connections/connection_settings_overlay.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { StageSection } from '../stage_section.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { useOpenConnectionOverview } from '../views/workbook_overview.js';
 import { useConnectionLabeler } from './connection_labels.js';
 import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
@@ -39,14 +38,11 @@ interface RowsProps {
 /// The connections of a workbook, a small card each: the logo of the connector and the name, the health at the right
 /// like the rows of the connection tree.
 ///
-/// A card opens the settings of its connection, where it connects, nothing connects by itself. The connections of a
-/// read-only workbook, a preview of a published workbook, are greyed with a lock and open nothing until the import, the
-/// embedded Hyper too: nothing runs in a preview.
+/// A card opens the settings of its connection, where it connects, nothing connects by itself.
 export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | null {
     const connectorIcon = useConnectorIcon();
     const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const labeler = useConnectionLabeler();
-    const locked = useWorkbookReadOnly();
     const [settingsConnectionId, setSettingsConnectionId] = React.useState<string | null>(null);
     const anchorRef = React.useRef<HTMLElement | null>(null);
     if (props.connections.length === 0) return null;
@@ -55,9 +51,8 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
             {props.connections.map(connection => {
                 const health = connection.connectionHealth;
                 const name = labeler(connection).text;
-                const status = locked ? 'Locked until the workbook is imported' : CONNECTION_HEALTH_NAMES[health];
+                const status = CONNECTION_HEALTH_NAMES[health];
                 const openSettings = (event: React.MouseEvent<HTMLElement>) => {
-                    if (locked) return;
                     anchorRef.current = event.currentTarget.closest('li');
                     setSettingsConnectionId(connection.connectionId);
                 };
@@ -67,14 +62,12 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
                         className={styles.row}
                         data-testid="workbook-connection"
                         data-health={ConnectionHealth[health]}
-                        data-locked={locked ? '' : undefined}
-                        data-attention={props.attention && !locked && health !== ConnectionHealth.ONLINE ? '' : undefined}
+                        data-attention={props.attention && health !== ConnectionHealth.ONLINE ? '' : undefined}
                     >
                         <button
                             type="button"
                             className={styles.main}
                             aria-label={`${name}: ${status}`}
-                            aria-disabled={locked ? true : undefined}
                             title={status}
                             onClick={openSettings}
                         >
@@ -83,12 +76,10 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
                             </svg>
                             <span className={styles.name}>{name}</span>
                             <span className={styles.health} aria-hidden="true" data-testid="workbook-connection-health">
-                                {locked
-                                    ? <LockIcon size={12} />
-                                    : <ConnectionHealthIcon health={health} size={14} />}
+                                <ConnectionHealthIcon health={health} size={14} />
                             </span>
                         </button>
-                        {props.onOpenOverview != null && !locked && (
+                        {props.onOpenOverview != null && (
                             <IconButton
                                 className={styles.overview}
                                 variant={ButtonVariant.Invisible}

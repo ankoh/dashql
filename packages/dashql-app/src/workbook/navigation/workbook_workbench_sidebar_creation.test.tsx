@@ -95,12 +95,12 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         return document.querySelector(`[data-testid="connection-menu-item"][data-action="${action}"]`);
     }
 
-    it('lists the local workbooks and the connections of the workbook', async () => {
+    it('lists the workbooks and the connections of the workbook', async () => {
         await addConnection('attached-database', hyperServer('http://attached'));
         addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL, ['attached-database']);
         render();
 
-        expect(byTestId('local-folder')?.textContent).toBe('Local Workbooks');
+        expect(container().querySelector('ul[aria-label="Workbooks"]')?.textContent).toContain('Current workbook');
         expect(connectionRows()).toHaveLength(2);
     });
 

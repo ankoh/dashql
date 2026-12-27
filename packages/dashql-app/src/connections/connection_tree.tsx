@@ -710,7 +710,7 @@ export const ConnectionTree: React.FC<ConnectionTreeProps> = ({
 
 /// The connections of the overlay of the connections.
 /// The connections of the current workbook come first, followed by the connections of other
-/// workbooks and active connections that no workbook uses. The runtime never lists a cloud.
+/// workbooks and active connections that no workbook uses.
 export function listedConnections(
     connections: ReadonlyMap<string, ConnectionState>,
     list: Pick<core.ConnectionListView, 'connections'> | null,

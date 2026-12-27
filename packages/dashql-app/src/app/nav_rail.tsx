@@ -4,7 +4,6 @@ import symbols from '@akohn/dashql-svg-symbols';
 
 import { useLocation } from 'react-router-dom';
 import { Tooltip } from '@akohn/dashql-react/components/tooltip';
-import { isCloudPath } from '../cloud/cloud_preview_path.js';
 import { WORKBOOK_PATH, SELECT_WORKBOOK, useRouteContext, useRouterNavigate } from './router.js';
 import { WorkbookViewMode, useWorkbookViewMode } from '../workbook/workbook_view_mode.js';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
@@ -12,9 +11,9 @@ import { useAppConfig, useAppReconfigure } from '../config/app_config.js';
 import { useAppFlavor } from '../config/flavor_provider.js';
 import type { AppFlavorRailPage } from '../config/flavors.js';
 
-/// Is the pathname a page of the workspace, the workbooks, the published workbooks of the clouds and their connections?
+/// Is the pathname a page of the workspace, the workbooks and their connections?
 export function isWorkspacePath(pathname: string): boolean {
-    return pathname === '/' || pathname.startsWith('/workbooks/') || isCloudPath(pathname);
+    return pathname === '/' || pathname.startsWith('/workbooks/');
 }
 
 /// Open the workbench of the current workbook, leaving the shell

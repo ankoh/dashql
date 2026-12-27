@@ -56,7 +56,7 @@ const PREVIEW: core.ImportPreview = {
 
 /// A prepared import of a preview
 function prepared(preview: core.ImportPreview, conflict: PreparedImport['conflict'] = null): PreparedImport {
-    return { preview, connections: {}, unasked: false, conflict };
+    return { preview, connections: {}, conflict };
 }
 
 function file(): File {

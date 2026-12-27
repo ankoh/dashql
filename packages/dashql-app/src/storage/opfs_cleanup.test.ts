@@ -57,7 +57,7 @@ function messyStorage() {
         'connections/c1/dashql-catalog-relations.sql': '',
         'connections/c2/dashql-catalog-relations.sql': '',
         'exports/e1/result.parquet': '',
-        // The local cloud keeps its database across windows
+        // The database of a local cloud, of an earlier version
         'clouds/local.hyper': '',
         // The telemetry events keep their files for 90 days
         'telemetry/client.json': '{}',
@@ -80,6 +80,8 @@ describe('findOPFSCleanupCandidates', () => {
         expect(candidates.map(c => c.path.join('/')).sort()).toEqual([
             `dashql-session-${LEGACY}`,
             'cache',
+            // The databases of the local clouds of an earlier version
+            'clouds',
             'connections/c2',
             'exports/e1',
             // The files of the shell imports of an earlier version

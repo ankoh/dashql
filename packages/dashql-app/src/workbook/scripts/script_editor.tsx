@@ -12,7 +12,6 @@ import { useIsScriptSelected } from './script_selection.js';
 import { useAgentHasControl } from '../../agent/agent_provider.js';
 import { AppConfig, useAppConfig } from '../../config/app_config.js';
 import { useLogger } from '../../host/logger_provider.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { useRuntime, useScript, useScriptReferences } from '@akohn/dashql-react/hooks';
 import { Logger } from '@akohn/dashql/platform/logger/logger';
 import { getKeywordCase } from './script_format.js';
@@ -55,8 +54,8 @@ const DEFAULT_DEPENDENCIES: ScriptEditorDependencies = {
 };
 
 const LINE_WRAPPING_EXTENSIONS = [EditorView.lineWrapping];
-/// The editor of a script of a cloud preview is read-only, importing the preview makes it editable. So is the editor of
-/// every script while the agent of a session has the workbooks, the user switches the prompt to SQL to edit.
+/// The editor of every script is read-only while the agent of a session has the workbooks, the user switches the prompt
+/// to SQL to edit.
 const READ_ONLY = new Compartment();
 
 export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
@@ -68,8 +67,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
         action => runtime.dispatch({ workbook: props.workbookId }, action),
         [runtime, props.workbookId],
     );
-    const agentHasControl = useAgentHasControl(props.workbookId);
-    const readOnly = useWorkbookReadOnly() || agentHasControl;
+    const readOnly = useAgentHasControl(props.workbookId);
     const extraExtensions = React.useMemo(() => [
         ...(props.lineWrapping ? LINE_WRAPPING_EXTENSIONS : []),
         READ_ONLY.of(EditorState.readOnly.of(readOnly)),

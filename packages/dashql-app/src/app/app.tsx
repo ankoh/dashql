@@ -17,9 +17,6 @@ import { FlavorProvider, FlavorUrlKeeper } from '../config/flavor_provider.js';
 import { getRequestedFlavor } from '../config/flavor_resolution.js';
 import { GitHubTheme } from '../styles/github_theme.js';
 import { HttpClientProvider } from '../host/http/http_client_provider.js';
-import { CloudStateProvider } from '../cloud/cloud_state.js';
-import { CloudPreviewCleanup } from '../cloud/cloud_workbooks.js';
-import { CloudPreviewRoute } from '../cloud/cloud_preview_route.js';
 import { LoggerToast } from '../diagnostics/logger_toast.js';
 import { DeviceStandIns } from './window_layout.js';
 import { NavBarContainer } from './navbar.js';
@@ -53,8 +50,7 @@ const LOG_CTX = 'app';
 // The RuntimeProvider creates the runtime of DashQL once the core is there, over the storage, the http client, the
 // clients of the channels, the embedded database and the mock of Salesforce of the providers above it, and provides
 // the extracts of the Hyper logs that its channels feed. The loading page shows until then. The providers below it bind
-// parts of it to the app, e.g. the CloudStateProvider runs its statements through the query executor and the AppLoader
-// shows the cloud setup from it.
+// parts of it to the app.
 const WorkbookProviders = (props: { children: React.ReactElement }) => (
     <RuntimeProvider loading={<AppLoadingPage pauseAfterSetup={false} progress={null} embeddedDatabaseStatus={IndicatorStatus.None} />}>
         {isNativeHost() && <NativeWorkbookSync />}
@@ -62,13 +58,9 @@ const WorkbookProviders = (props: { children: React.ReactElement }) => (
             <WorkbookImportProvider>
                 <WorkbookViewModeProvider>
                     <WorkbookCommands>
-                        <CloudStateProvider>
-                            <CloudPreviewCleanup />
-                            <CloudPreviewRoute />
-                            <AppLoader>
-                                {props.children}
-                            </AppLoader>
-                        </CloudStateProvider>
+                        <AppLoader>
+                            {props.children}
+                        </AppLoader>
                     </WorkbookCommands>
                 </WorkbookViewModeProvider>
             </WorkbookImportProvider>
@@ -167,8 +159,6 @@ root.render(
                             <Routes>
                                 <Route index Component={WorkbookPage} />
                                 <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
-                                {/* A published workbook of a cloud, its preview shows at the path of its version */}
-                                <Route path="/clouds/*" Component={WorkbookPage} />
                                 <Route path="*" element={<NavigateWithState to="/" />} />
                             </Routes>
                         </NavBarContainer>

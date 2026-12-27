@@ -15,7 +15,6 @@ describe('Nav rail', () => {
     it('marks the workbook pages as the workspace', () => {
         expect(isWorkspacePath('/')).toBe(true);
         expect(isWorkspacePath('/workbooks/abc')).toBe(true);
-        expect(isWorkspacePath('/clouds/s/workbooks/w/versions/v')).toBe(true);
     });
 
     it('leaves other pages outside the workspace', () => {

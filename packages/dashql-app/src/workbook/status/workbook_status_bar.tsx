@@ -256,7 +256,7 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
                         </ol>
                     ) : (
                         <div className={styles.empty} data-testid="workbook-bubble-empty">
-                            Nothing logged yet. The runs of the scripts, the agent, attachments and publishes of the workbook show up here.
+                            Nothing logged yet. The runs of the scripts, the agent and attachments of the workbook show up here.
                         </div>
                     )}
                 </div>

@@ -109,9 +109,8 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
     const protocol = pageState.protocol;
 
     const wrongPlatform = protocol === "V3_GRPC" && !isNativeHost();
-    // The app holds a single connection to the embedded Hyper, connections don't switch between it and a server. A local
-    // cloud runs on the embedded Hyper as well.
-    const embedded = connectionState != null && (connectionState.embedded || connectionState.localCloud);
+    // The app holds a single connection to the embedded Hyper, connections don't switch between it and a server.
+    const embedded = connectionState?.embedded === true;
     // A connection to the Hyper of a link takes its endpoint from the link, it doesn't switch to another protocol
     const linked = protocol === "V3_HTTP_LINK";
     const protocols: connection.HyperProtocol[] = embedded
@@ -215,21 +214,6 @@ export const HyperConnectorSettings: React.FC<Props> = (props: Props) => {
                                 copyValue={({ key, value }) => `--${key}=${value}`}
                                 copyLogContext={LOG_CTX}
                             />
-                            {pageState.attachedDatabases.length > 0 && (
-                                // The embedded Hyper attaches databases of the OPFS folder of the app, e.g. the local cloud
-                                <KeyValueListBuilder
-                                    className={style.grid_column_1_span_2}
-                                    title="Attached Databases"
-                                    caption="Databases in this browser that are attached next to the own one, e.g. the local cloud"
-                                    keyIcon={DatabaseIcon}
-                                    valueIcon={() => <div>ID</div>}
-                                    addButtonLabel="Add Database"
-                                    elements={pageState.attachedDatabases}
-                                    modifyElements={() => { }}
-                                    disabled
-                                    readOnly
-                                />
-                            )}
                         </div>
                     </div>
                 </div>

@@ -249,18 +249,6 @@
     cursor: pointer;
 }
 
-/* The folders of the local and the cloud workbooks at the top level: caret, icon and name */
-.root_button {
-    grid-template-columns: 12px 14px minmax(0, 1fr);
-    padding-right: 4px;
-}
-
-.root_count {
-    color: var(--color_fg_muted);
-    font-size: 11px;
-    white-space: nowrap;
-}
-
 .tree_caret {
     display: inline-flex;
     align-items: center;

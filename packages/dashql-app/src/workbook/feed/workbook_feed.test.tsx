@@ -12,7 +12,6 @@ import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/c
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 
 type Attention = NonNullable<React.ContextType<typeof WorkbookConnectionAttentionContext>>;
-import { WorkbookReadOnlyContext } from '../workbook_read_only.js';
 import { WorkbookDataCard, type WorkbookDataCardProps } from './workbook_data_card.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { HostProvider, type DownloadFile } from '@akohn/dashql-react/host';
@@ -186,14 +185,6 @@ describe('V2 workbook feed rows', () => {
         expect(props.feed.create).toHaveBeenLastCalledWith(0);
         act(() => container.querySelector<HTMLButtonElement>('[data-testid="script-insert-below"]')!.click());
         expect(props.feed.create).toHaveBeenLastCalledWith(1);
-    });
-
-    it('adds and moves no scripts of a read-only workbook', () => {
-        renderRow(root, baseProps(), row => <WorkbookReadOnlyContext.Provider value={true}>{row}</WorkbookReadOnlyContext.Provider>);
-        expect(container.querySelector('[data-testid="script-cell"]')).not.toBeNull();
-        for (const action of ['script-insert-above', 'script-insert-below', 'script-drag-handle']) {
-            expect(container.querySelector(`[data-testid="${action}"]`), action).toBeNull();
-        }
     });
 
     it('translates a dragged card without applying dnd-kit scale distortion', () => {

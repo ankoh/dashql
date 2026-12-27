@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { useLocation } from 'react-router-dom';
 
 import { useRouteContext, useSelectOpeningWorkbook } from '../router.js';
 import { AppLoadingPage } from '../app_loading_page.js';
@@ -10,7 +9,6 @@ import { useHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
 import { isAppStateRestored, useAppSetup } from './app_setup.js';
 import { AppSetupConfirmationProvider } from './app_setup_confirmation.js';
 import { useSharedWorkbookImport } from './shared_workbook_import.js';
-import { cloudLinkParameter, useCloudSetupGate } from './cloud_setup_gate.js';
 import { useHyperLinks } from '../hyper_links.js';
 import { useGreeterOfGoneWorkbook } from '../../workbook/workbook_creation.js';
 import { recordAppSetup } from '../../telemetry/app_telemetry.js';
@@ -39,11 +37,6 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     const restored = isAppStateRestored(setup.phase);
     const opened = setup.phase === 'opened';
     const sharedWorkbookCard = useSharedWorkbookImport(restored, opened, initialImport);
-    // The path of the route and the document query, HashRouter keeps the query out of its location. Read at the start,
-    // the setup navigates away from the path of a published workbook that the cloud setup opens.
-    const location = useLocation();
-    const [cloudLink] = React.useState(() => ({ path: location.pathname, parameter: cloudLinkParameter(globalThis.location.search) }));
-    const cloudSetupPage = useCloudSetupGate(restored, cloudLink);
     useHyperLinks(opened);
     // The telemetry events of the setup, once it opened a workbook
     React.useEffect(() => {
@@ -63,10 +56,9 @@ export const AppLoader: React.FC<React.PropsWithChildren> = (props: React.PropsW
     // Setup done and workbook selected? Show main interface
     const pauseAfterSetup = config?.settings?.pauseAfterAppSetup ?? false;
     if (canShowWorkbook({ phase: setup.phase, confirmed, pauseAfterSetup }, routeContext.workbookId)) {
-        // The cloud setup shows before the workbench, at the start of the app with a cloud link and when the app asks for it
         return (
             <AppSetupConfirmationProvider value={setConfirmed}>
-                {cloudSetupPage ?? props.children}
+                {props.children}
             </AppSetupConfirmationProvider>
         );
     } else {

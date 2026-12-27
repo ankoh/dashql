@@ -22,7 +22,7 @@ export interface ConsoleLayoutProps {
     activeTab: number | null;
     /// Show the tab of a script
     onSelectTab: (scriptKey: number) => void;
-    /// Add a script after the others. Without it, e.g. in a read-only workbook, the strip has no button.
+    /// Add a script after the others. Without it the strip has no button.
     onAddTab?: () => void;
     // The parts of the active tab are slots, they read the runtime
     /// The header of the script above its editor: its name, its connection and its menu

@@ -16,7 +16,6 @@ import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { QueryResultActionMenu } from './query_result_action_menu.js';
 import { TestRuntime } from '../tests/test_runtime.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
-import { WorkbookReadOnlyContext } from '../workbook/workbook_read_only.js';
 import { resultTableOf, WithResultTables } from '../tests/result_tables.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -70,7 +69,7 @@ describe('QueryResultActionMenu', () => {
         return ready ? props.children : null;
     }
 
-    async function render(text: string, result: (scriptKey: number) => QueryExecutionState, readOnly = false) {
+    async function render(text: string, result: (scriptKey: number) => QueryExecutionState) {
         root = createTestRoot();
         await act(async () => {
             root!.render(
@@ -78,9 +77,7 @@ describe('QueryResultActionMenu', () => {
                     <StorageProvider backend={new WorkbookTestBackend()}>
                         <TestRuntime core={core}>
                             <Seed text={text}>
-                                <WorkbookReadOnlyContext.Provider value={readOnly}>
-                                    <Menu result={result} />
-                                </WorkbookReadOnlyContext.Provider>
+                                <Menu result={result} />
                             </Seed>
                         </TestRuntime>
                     </StorageProvider>
@@ -117,11 +114,6 @@ describe('QueryResultActionMenu', () => {
 
     it('has no menu for results without a script', async () => {
         await render('select 1 as a', () => query({ a: [1] }, null));
-        expect(trigger()).toBeNull();
-    });
-
-    it('has no menu in a read-only workbook', async () => {
-        await render('select 1 as a', key => query({ a: [1] }, scriptResultOwner('s1', key)), true);
         expect(trigger()).toBeNull();
     });
 

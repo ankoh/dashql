@@ -25,7 +25,6 @@ import {
     ScriptCard, type ScriptCardDisplay, type ScriptCardPosition, type ScriptEditorSlot, type ScriptFeedCommands,
     resultExpanded, type ScriptResultFold, type ScriptResultSlot, type ScriptResultTableSlot, type ScriptResultToggle,
 } from './script_card.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { useIsScriptSelected } from '../scripts/script_selection.js';
 import { feedTopSpace } from './workbook_feed_layout.js';
 
@@ -80,9 +79,6 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
     // Every script runs on its own connection
     const connection = model != null ? props.connections.get(model.script.connectionId) ?? null : null;
 
-    // A read-only workbook adds and moves no scripts
-    const readOnly = useWorkbookReadOnly();
-
     // Entries are in feed order, so the index drives the movement buttons
     const canMoveUp = entryIndex > 0;
     const canMoveDown = entryIndex < props.entries.length - 1;
@@ -95,7 +91,6 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
         isDragging,
     } = dependencies.useSortable({
         id: entry?.scriptId ?? `missing-${entryIndex}`,
-        disabled: readOnly,
         // The optimistic order is already the final dropped layout. Suppress dnd-kit's derived
         // post-drop FLIP transform, which otherwise briefly animates the card back toward its old row.
         animateLayoutChanges: () => false,
@@ -185,7 +180,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                     zIndex: isDragging ? 1 : undefined,
                 }}
             >
-                {!readOnly && <><button
+                <button
                     type="button"
                     className={styles.feed_entry_insert}
                     data-edge="above"
@@ -204,7 +199,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                     {...listeners}
                 >
                     <DragHandleIcon size={16} />
-                </button></>}
+                </button>
                 {model != null && <dependencies.ScriptCard
                     key={entry?.scriptId}
                     model={model}
@@ -218,7 +213,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                     resultPanel={resultPanel}
                     resultTable={resultTable}
                 />}
-                {!readOnly && <button
+                <button
                     type="button"
                     className={styles.feed_entry_insert}
                     data-edge="below"
@@ -228,7 +223,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                     onClick={() => props.feed.create(entryIndex + 1)}
                 >
                     <PlusIcon size={14} />
-                </button>}
+                </button>
             </div>
         </div>
     );

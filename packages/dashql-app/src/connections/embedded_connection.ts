@@ -16,7 +16,7 @@ export function embeddedConnection(connections: Iterable<ConnectionState>, alloc
 }
 
 /// The connection that new workbooks start on: the connection of the latest Hyper link of the tab, otherwise the
-/// embedded Hyper. A cloud is no default, the app may have several (docs/design/cloud.md).
+/// embedded Hyper.
 export function newWorkbookConnection(
     connections: ReadonlyMap<string, ConnectionState>,
     allocate: ConnectionAllocator,

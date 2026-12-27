@@ -155,8 +155,8 @@ interface MenuProps {
     checked?: (connectionId: string) => boolean;
 }
 
-/// The connections a script or a shell can run on: the connections of the workbook first, then the other ones. A cloud
-/// is none of them. Subscribes to the connections only while it is open.
+/// The connections a script or a shell can run on: the connections of the workbook first, then the other ones.
+/// Subscribes to the connections only while it is open.
 export function ConnectionMenu(props: MenuProps) {
     const connections = useConnections();
     const list = useConnectionList();

@@ -1,10 +1,9 @@
 import * as React from 'react';
 
-/// The overview of a connection or of a cloud that takes the place of the views of a workbook
+/// The overview of a connection that takes the place of the views of a workbook
 export interface WorkbookOverview {
     /// The workbook whose views the overview covers, another workbook closes it
     workbookId: string;
-    kind: 'connection' | 'cloud';
     connectionId: string;
 }
 
@@ -31,6 +30,6 @@ export function useWorkbookOverview(): WorkbookOverviewState {
 export function useOpenConnectionOverview(workbookId: string | null): (connectionId: string) => void {
     const [, setOverview] = useWorkbookOverview();
     return React.useCallback((connectionId: string) => {
-        if (workbookId != null) setOverview({ workbookId, kind: 'connection', connectionId });
+        if (workbookId != null) setOverview({ workbookId, connectionId });
     }, [workbookId, setOverview]);
 }

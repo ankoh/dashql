@@ -16,7 +16,6 @@ import { WorkbookConnectionStrip } from '../connections/workbook_connection_stri
 import { createScriptAction } from '../scripts/script_creation.js';
 import { ScriptEditor } from '../scripts/script_editor.js';
 import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 import { ConsoleLayout, type ConsoleTab } from './console_layout.js';
 import { SqlKeyBar } from '../editor/sql_key_bar.js';
 import { ConsoleResults } from './console_results.js';
@@ -49,8 +48,6 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
     }), [scriptOrder, scriptKeys]);
     const selectTab = React.useCallback((scriptKey: number) => selection.select(workbookId, scriptKey), [selection, workbookId]);
 
-    // A read-only workbook adds no scripts and runs none
-    const readOnly = useWorkbookReadOnly();
     // A created script is selected, its editor takes the focus once it is there
     const focusScript = React.useRef<number | null>(null);
     const addTab = React.useCallback(() => {
@@ -83,7 +80,7 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
             onSelectTab={selectTab}
             // A run of the script shows its results on a compact window
             runKey={model?.query?.queryId ?? null}
-            onAddTab={readOnly ? undefined : addTab}
+            onAddTab={addTab}
             header={() => scriptKey != null && (
                 // The entry header hides its optional controls when it gets narrow
                 <div className={styles.header_container}>
@@ -111,7 +108,7 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
             )}
             results={() => model != null && <ConsoleResults model={model} />}
             keyBar={() => scriptKey != null && (
-                <SqlKeyBar editor={editorView} onRun={readOnly ? undefined : props.onRun} />
+                <SqlKeyBar editor={editorView} onRun={props.onRun} />
             )}
             sidebar={() => (
                 <>

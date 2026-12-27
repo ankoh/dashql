@@ -6,7 +6,6 @@ import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/comp
 import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { WorkbookViewMode, isDefaultViewMode } from '../workbook_view_mode.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 const PreviousViewIcon = SymbolIcon('chevron_left_12');
 const NextViewIcon = SymbolIcon('chevron_right_12');
@@ -59,7 +58,6 @@ interface Props {
 /// the views like the arrow keys, and the views
 export function WorkbookViewSwitch(props: Props): React.ReactElement {
     const { activeView, onShowView, defaultView, onSetDefaultView } = props;
-    const readOnly = useWorkbookReadOnly();
     const viewIndex = WORKBOOK_VIEWS.findIndex(([view]) => view === activeView);
     const stepView = React.useCallback((step: number) => {
         const next = WORKBOOK_VIEWS[viewIndex + step];
@@ -80,24 +78,20 @@ export function WorkbookViewSwitch(props: Props): React.ReactElement {
 
     // The bookmark marks the view that the workbook opens in, also for the people it is shared with. Marking the
     // bookmarked view again returns the workbook to the feed. A view that a workbook doesn't open in has no bookmark.
-    // A read-only workbook, e.g. a preview, shows the bookmark of the view that it opens in, disabled.
     const activeViewIsDefault = activeView === defaultView;
-    const labelOf = (view: WorkbookViewMode) => (WORKBOOK_VIEWS.find(([v]) => v === view)?.[1] ?? 'Feed').toLowerCase();
-    const activeLabel = labelOf(activeView);
-    const bookmarkable = isDefaultViewMode(activeView) && !readOnly;
+    const activeLabel = (WORKBOOK_VIEWS.find(([v]) => v === activeView)?.[1] ?? 'Feed').toLowerCase();
+    const bookmarkable = isDefaultViewMode(activeView);
     const toggleDefaultView = React.useCallback(() => {
         const next = activeViewIsDefault ? WorkbookViewMode.Feed : activeView;
         if (next !== defaultView) onSetDefaultView?.(next);
     }, [activeView, activeViewIsDefault, defaultView, onSetDefaultView]);
-    const defaultViewDescription = readOnly
-        ? `The workbook opens in the ${labelOf(defaultView)}`
-        : !bookmarkable
-            ? `A workbook doesn't open in the ${activeLabel}, it opens in the feed`
-            : !activeViewIsDefault
-                ? `Open the workbook in the ${activeLabel}`
-                : activeView === WorkbookViewMode.Feed
-                    ? 'The workbook opens in the feed'
-                    : `The workbook opens in the ${activeLabel}, click to open it in the feed`;
+    const defaultViewDescription = !bookmarkable
+        ? `A workbook doesn't open in the ${activeLabel}, it opens in the feed`
+        : !activeViewIsDefault
+            ? `Open the workbook in the ${activeLabel}`
+            : activeView === WorkbookViewMode.Feed
+                ? 'The workbook opens in the feed'
+                : `The workbook opens in the ${activeLabel}, click to open it in the feed`;
     return (
         <>
             {onSetDefaultView != null && (

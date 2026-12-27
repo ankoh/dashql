@@ -9,7 +9,6 @@ import { deriveEntryStatus } from '../entry_status_model.js';
 import { FeedEntryFooter, FeedEntryTabStrip, useFeedEntryTabs } from '../feed/feed_entry_footer.js';
 import { useOnceEdited } from '../editor/editor_focus.js';
 import { OutdatedResultFrame } from '../persistence/outdated_result.js';
-import { useWorkbookReadOnly } from '../workbook_read_only.js';
 
 interface Props {
     model: ScriptModel;
@@ -29,7 +28,7 @@ export function ConsoleResults(props: Props): React.ReactElement {
     const panelHeight = Math.floor(useObservedSize(panelRef)?.height ?? 0);
     const running = status.indicator === IndicatorStatus.Running;
     const { cancel } = model;
-    const runnable = !useWorkbookReadOnly() && !model.runActive;
+    const runnable = !model.runActive;
     const outdated = useOnceEdited(model.outdated != null) ? model.outdated : null;
     return (
         <div className={styles.results} data-outdated={outdated != null || undefined}>

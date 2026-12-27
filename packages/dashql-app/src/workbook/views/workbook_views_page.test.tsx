@@ -324,7 +324,6 @@ describe('WorkbookViewsPage', () => {
         expect(menuButton).not.toBeNull();
         expect(exportButton).not.toBeNull();
         // A local workbook is shared by publishing it, the link belongs to the published workbook
-        expect(header.querySelector('[data-testid="cloud-preview-share"]')).toBeNull();
         const exportOverlay = () => document.querySelector('button[aria-label="Save File"]');
 
         act(() => exportButton.click());
@@ -404,7 +403,7 @@ describe('WorkbookViewsPage', () => {
         const workbookControls = ['workbook-view-switch', 'execute-all', 'workbook-actions'];
         for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
 
-        act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
+        act(() => captured.setOverview({ workbookId: WORKBOOK, connectionId: 'lake' }));
         expect(container.querySelector('[data-testid="connection-metrics-unavailable"]')).not.toBeNull();
         for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).toBeNull();
 
@@ -468,7 +467,7 @@ describe('WorkbookViewsPage', () => {
 
         const header = container.querySelector('header')!;
         expect(header.querySelector('[data-testid="export-workbook"]')).toBeNull();
-        // Without the export, a cloud or attachments, the menu has nothing to hold
+        // Without the export or attachments, the menu has nothing to hold
         expect(header.querySelector('[data-testid="workbook-actions"]')).toBeNull();
     });
 
@@ -495,7 +494,7 @@ describe('WorkbookViewsPage', () => {
         const switchButtons = () => container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(switchButtons()[1]?.getAttribute('aria-current')).toBe('true');
         // A connection overview hides the bar with the dashboard
-        act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
+        act(() => captured.setOverview({ workbookId: WORKBOOK, connectionId: 'lake' }));
         expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Hidden);
         act(() => slots.workbench!.onCloseOverview!());
         act(() => switchButtons()[0]?.click());
@@ -708,7 +707,7 @@ describe('WorkbookViewsPage', () => {
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(buttons[2]?.getAttribute('aria-current')).toBe('true');
         // A connection overview covers the dataflow
-        act(() => captured.setOverview({ workbookId: WORKBOOK, kind: 'connection', connectionId: 'lake' }));
+        act(() => captured.setOverview({ workbookId: WORKBOOK, connectionId: 'lake' }));
         expect(container.querySelector('[data-testid="dataflow"]')).toBeNull();
     });
 });
