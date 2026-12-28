@@ -4,7 +4,8 @@ use super::details::{
     replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError, TrinoOAuthState,
 };
 use super::params::JsonObject;
-use super::{ConnectionEffect, ConnectionHealth, ConnectionState, ConnectionStatus};
+use super::{ConnectionHealth, ConnectionState, ConnectionStatus};
+use crate::handles::HandleEffect;
 use crate::trino::SharedTrinoChannel;
 
 /// An action of the setup of a Trino connection
@@ -62,7 +63,7 @@ impl TrinoAction {
 }
 
 /// Apply an action of the setup to a Trino connection. The caller checked that the connection is one of Trino.
-pub(super) fn reduce(state: &mut ConnectionState, action: TrinoAction, effects: &mut Vec<ConnectionEffect>) {
+pub(super) fn reduce(state: &mut ConnectionState, action: TrinoAction, effects: &mut Vec<HandleEffect>) {
     let ConnectionDetails { setup_params, channel_error, health_check_error, channel, connector } = &mut state.details;
     let ConnectorDetails::Trino(trino) = connector else {
         return;

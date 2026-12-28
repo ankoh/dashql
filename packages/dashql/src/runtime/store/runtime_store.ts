@@ -46,8 +46,8 @@ type Projections = { [K in core.ViewKind]?: ViewProjection<K, StoreView<K>> };
 /// The views of the runtime as the app reads them (docs/design/dashql_runtime.md).
 ///
 /// The runtime tells the store that its state changed (`changed`). The store flushes at the end of the task when the
-/// change is urgent, before the next frame otherwise: it takes the changed slices and the effects on handles, aborts
-/// and closes at once, reads the views of each changed kind with one call in the order of the changes, shares each
+/// change is urgent, before the next frame otherwise: it takes the changed slices and the effects on handles, closes
+/// at once, reads the views of each changed kind with one call in the order of the changes, shares each
 /// view with the previous one of its slice and notifies the subscribers of the changed slices only. A slice keeps its
 /// view while its revision doesn't move. Reads never cross into the module.
 ///
@@ -137,7 +137,7 @@ export class RuntimeStore {
         if (source == null || this.disposed) return;
         // The runtime derives the views of the planner of the workbooks that changed in the take
         const changes = perfMarks.measure('store:takeChanges', () => source.takeChanges());
-        // Aborts and closes apply at once, the handles are forgotten once no view names them
+        // Closes apply at once, the handles are forgotten once no view names them
         this.releases.push(...this.handles.apply(changes.effects));
         // Does a slice keep an older view after the flush?
         let behind = false;

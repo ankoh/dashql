@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use super::params::{ConnectionParams, ConnectorType, JsonObject};
-use super::ConnectionEffect;
+use crate::handles::HandleEffect;
 use crate::http::Headers;
 use crate::hyper::HyperHttpChannel;
 use crate::salesforce::SharedSalesforceChannel;
@@ -261,7 +261,7 @@ impl ConnectionDetails {
 
     /// Reset the setup of a connection that is reset or deleted: close the channel, forget the errors, the OAuth flows
     /// and the account of a login. The setup params stay.
-    pub(crate) fn reset(&mut self, effects: &mut Vec<ConnectionEffect>) {
+    pub(crate) fn reset(&mut self, effects: &mut Vec<HandleEffect>) {
         replace_channel(&mut self.channel, None, effects);
         self.channel_error = None;
         self.health_check_error = None;
@@ -281,13 +281,13 @@ impl ConnectionDetails {
 pub(crate) fn replace_channel(
     slot: &mut Option<ConnectionChannel>,
     channel: Option<ConnectionChannel>,
-    effects: &mut Vec<ConnectionEffect>,
+    effects: &mut Vec<HandleEffect>,
 ) {
     let previous = std::mem::replace(slot, channel);
     let kept = slot.as_ref().and_then(ConnectionChannel::host_handle);
     if let Some(handle) =
         previous.as_ref().and_then(ConnectionChannel::host_handle).filter(|handle| Some(*handle) != kept)
     {
-        effects.push(ConnectionEffect::Close { handle });
+        effects.push(HandleEffect::Close { handle });
     }
 }

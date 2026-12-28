@@ -354,8 +354,6 @@ pub struct QueryView {
     pub served_from_cache: bool,
     pub latest_progress_update: Option<QueryLatestProgressView>,
     pub revision: u64,
-    /// The handle of the record of the query at the host
-    pub handle: Option<u32>,
 }
 
 impl QueryView {
@@ -396,7 +394,6 @@ impl QueryView {
                 .as_ref()
                 .map(|progress| QueryLatestProgressView::of(progress, known)),
             revision: query.revision,
-            handle: query.handle,
         }
     }
 }

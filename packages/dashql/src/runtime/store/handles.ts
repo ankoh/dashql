@@ -1,25 +1,14 @@
 /// The handles of the JavaScript objects that the Rust runtime names by a number (docs/design/dashql_runtime.md): the
-/// channels of the connections, the records of catalog updates and of the queries that the host runs, the Arrow tables
-/// of results and computations, the lifetimes of computations. The handle table is the one of the platform of the
-/// runtime (`Runtime.handles`).
+/// channels of the connections, the Arrow tables of results and computations, the files of imports and exports. The
+/// handle table is the one of the platform of the runtime (`Runtime.handles`).
 ///
 /// The adapter registers an object and hands its handle over with the action that gives the object to a state. From
 /// then on the runtime owns the handle, also when it refuses the action: the state keeps the handle where it keeps the
 /// object and lets go of it with an effect, a refused action releases it. The adapter never releases a handle that it
-/// handed over. The effects on handles are three: the runtime aborts and closes at once through `abort` and `close`,
-/// a closed object keeps its handle until the release. Releases wait for the store, which runs the effects that are
-/// left with `apply` and forgets the handles once no view of the store names them.
-
-/// An effect of a state on a handle
-export type HandleEffect =
-    | { type: 'release'; handle: number }
-    | { type: 'close'; handle: number }
-    | { type: 'abort'; handle: number; reason: string };
-
-/// An object that an abort reaches, e.g. an `AbortController` or the record of a query
-export interface Abortable {
-    abort?(reason?: unknown): void;
-}
+/// handed over. The runtime closes an object at once through `close`, the object keeps its handle until the release.
+/// Releases wait for the store, which runs the effects that are left with `apply` and forgets the handles once no view
+/// of the store names them.
+import type * as core from '../../core/index.js';
 
 /// An object that a close reaches, e.g. a channel
 export interface Closable {
@@ -65,27 +54,18 @@ export class HandleTable {
         object?.close?.();
     }
 
-    /// Abort the object of a handle with a reason, the handle stays until a release
-    abort(handle: number, reason: string): void {
-        const object = this.objects.get(handle) as Abortable | null | undefined;
-        // A token without an abort, e.g. the lifetime of a computation, is aborted by its release
-        object?.abort?.(new DOMException(reason, 'AbortError'));
-    }
-
-    /// Run the aborts and the closes in order, returns the handles to release in order: the released and the closed
-    /// ones. An object that throws on its close or abort is released as the effect says, the effects after it still run.
-    apply(effects: readonly HandleEffect[]): number[] {
-        const releases: number[] = [];
+    /// Run the closes in order, returns the handles to release in order: the released and the closed ones. An object
+    /// that throws on its close is released all the same, the effects after it still run.
+    apply(effects: readonly core.HandleEffect[]): number[] {
         for (const effect of effects) {
-            if (effect.type !== 'abort') releases.push(effect.handle);
+            if (effect.type !== 'close') continue;
             try {
-                if (effect.type === 'close') this.close(effect.handle);
-                if (effect.type === 'abort') this.abort(effect.handle, effect.reason);
+                this.close(effect.handle);
             } catch (e) {
-                console.warn(`the ${effect.type} of the handle ${effect.handle} failed`, e);
+                console.warn(`the close of the handle ${effect.handle} failed`, e);
             }
         }
-        return releases;
+        return effects.map(effect => effect.handle);
     }
 
     /// The number of objects in the table

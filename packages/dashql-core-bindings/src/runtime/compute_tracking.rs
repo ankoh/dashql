@@ -12,8 +12,7 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use dashql_core_runtime::compute::host::{ComputeContext, ComputeHost, KeptTable, RunId};
-use dashql_core_runtime::compute::ComputationEffect;
-use dashql_core_runtime::handles::Handle;
+use dashql_core_runtime::handles::{Handle, HandleEffect};
 use dashql_core_runtime::host::{HostError, LogLevel, OnHost};
 use dashql_core_runtime::query::{
     QueryError, QueryExecutionAction, QueryExecutionState, QueryId, QueryMetadata, QueryType,
@@ -56,16 +55,15 @@ impl ComputeTracker {
     }
 
     /// Stop a tracked query: the run of its task is cancelled, which drops the call and aborts it at the platform, the
-    /// query ends cancelled. False for a query that is not one of the computations.
-    pub fn stop(&self, query_id: QueryId) -> bool {
-        let Some(run) = self.inner.running.borrow().get(&query_id).copied() else { return false };
+    /// query ends cancelled. A query that is not one of the computations is left alone.
+    pub fn stop(&self, query_id: QueryId) {
+        let Some(run) = self.inner.running.borrow().get(&query_id).copied() else { return };
         let connections = self.inner.connections.borrow().upgrade();
         let cancelled = connections.is_some_and(|connections| connections.computations.cancel_run(run));
         // A run that the service doesn't know any more still has its calls aborted
         if !cancelled {
             ComputeHost::cancel(&self.inner.platform, run);
         }
-        true
     }
 
     /// Open a query in the history of a connection, none if the history doesn't take it
@@ -230,7 +228,7 @@ impl ComputeHost for ComputeTracker {
         ComputeHost::cancel(&self.inner.platform, run)
     }
 
-    fn changed(&self, effects: &[ComputationEffect]) {
+    fn changed(&self, effects: &[HandleEffect]) {
         ComputeHost::changed(&self.inner.platform, effects)
     }
 }

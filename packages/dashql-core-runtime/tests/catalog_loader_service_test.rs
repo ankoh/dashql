@@ -220,10 +220,8 @@ impl FakeHost {
     fn apply(&self, connection_id: &str, action: ConnectionAction) {
         let connection = self.connections.borrow().get(connection_id).cloned().expect("a connection");
         let outcome = connection.state.borrow_mut().apply(action, self.clock.now.get() as f64).unwrap();
-        for effect in outcome.effects {
-            if let ConnectionEffect::CancelCatalogUpdate { task_id, reason } = effect {
-                self.service().cancel(task_id, reason);
-            }
+        for (task_id, reason) in outcome.cancelled_updates {
+            self.service().cancel(task_id, reason);
         }
     }
 
@@ -607,7 +605,7 @@ fn the_relations_are_asked_about_once_the_connection_has_room_for_another_query(
     }
     host.observe();
     assert_eq!(host.query_count(), 0);
-    host.connection("database").queries.borrow_mut().clear("Connection was reset");
+    host.connection("database").queries.borrow_mut().clear();
     host.observe();
     assert_eq!(host.query_count(), 1);
     assert!(host.query_texts()[0].contains("'orders'"), "{}", host.query_texts()[0]);

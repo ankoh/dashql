@@ -5,7 +5,8 @@ use serde_json::Value;
 
 use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError};
 use super::params::{string_field, JsonObject};
-use super::{ConnectionEffect, ConnectionHealth, ConnectionState, ConnectionStatus};
+use super::{ConnectionHealth, ConnectionState, ConnectionStatus};
+use crate::handles::HandleEffect;
 use crate::salesforce::SharedSalesforceChannel;
 
 /// An action of the setup of a Salesforce connection
@@ -78,7 +79,7 @@ impl SalesforceAction {
 
 /// Apply an action of the setup to a Salesforce connection. The caller checked that the connection is one of
 /// Salesforce or Database.com.
-pub(super) fn reduce(state: &mut ConnectionState, action: SalesforceAction, effects: &mut Vec<ConnectionEffect>) {
+pub(super) fn reduce(state: &mut ConnectionState, action: SalesforceAction, effects: &mut Vec<HandleEffect>) {
     let ConnectionDetails { setup_params, channel_error, health_check_error, channel, connector } = &mut state.details;
     let (ConnectorDetails::SalesforceDataCloud(salesforce) | ConnectorDetails::Dbcom(salesforce)) = connector else {
         return;

@@ -2,14 +2,15 @@
 
 use dashql_buffers::profile as fb;
 use dashql_core_profile::{EntityState, ProfileUpdate, Stats, Status};
+use dashql_core_runtime::handles::HandleEffect;
 use dashql_core_runtime::query::progress::{
     replay_recording, EngineProgressPayload, HyperExecutionStats, HyperQueryStatus, ProfileExecutionState,
     ProfileRecording, QueryProfileProgress, QueryProgressFollower, QueryProgressModel,
 };
 use dashql_core_runtime::query::{
-    QueryError, QueryExecutionAction, QueryExecutionEffect, QueryExecutionHistory, QueryExecutionMetrics,
-    QueryExecutionProgress, QueryExecutionState, QueryExecutionStatus, QueryId, QueryMetadata, QueryResultTable,
-    QueryType, INTERNAL_QUERY_HISTORY_LIMIT,
+    QueryError, QueryExecutionAction, QueryExecutionHistory, QueryExecutionMetrics, QueryExecutionProgress,
+    QueryExecutionState, QueryExecutionStatus, QueryId, QueryMetadata, QueryResultTable, QueryType,
+    INTERNAL_QUERY_HISTORY_LIMIT,
 };
 use serde_json::{json, Value};
 
@@ -30,15 +31,8 @@ fn table(query_id: QueryId) -> QueryResultTable {
     QueryResultTable { id: query_id as u32, rows: 1 }
 }
 
-/// Start a query with a record of the host under a handle
-fn start_with_record(history: &mut QueryExecutionHistory, query_id: QueryId, handle: u32) {
-    let mut state = QueryExecutionState::new(query_id, 0, "select 1", metadata(QueryType::UserProvided, None), NOW);
-    state.handle = Some(handle);
-    history.apply(QueryExecutionAction::ExecuteQuery { state: Box::new(state) }).unwrap();
-}
-
 /// Finish a started query with a one-row table, returns the effects of the success
-fn finish(history: &mut QueryExecutionHistory, query_id: QueryId) -> Vec<QueryExecutionEffect> {
+fn finish(history: &mut QueryExecutionHistory, query_id: QueryId) -> Vec<HandleEffect> {
     let metrics = QueryExecutionMetrics::default();
     history.apply(QueryExecutionAction::QueryReceivedBatch { query_id, metrics: metrics.clone(), now: NOW }).unwrap();
     history
@@ -47,7 +41,7 @@ fn finish(history: &mut QueryExecutionHistory, query_id: QueryId) -> Vec<QueryEx
     history.apply(QueryExecutionAction::QuerySucceeded { query_id, now: NOW }).unwrap().effects
 }
 
-fn succeed(history: &mut QueryExecutionHistory, query_id: QueryId, meta: QueryMetadata) -> Vec<QueryExecutionEffect> {
+fn succeed(history: &mut QueryExecutionHistory, query_id: QueryId, meta: QueryMetadata) -> Vec<HandleEffect> {
     start(history, query_id, meta);
     finish(history, query_id)
 }
@@ -56,8 +50,8 @@ fn result_of(history: &QueryExecutionHistory, query_id: QueryId) -> Option<Query
     history.finished(query_id).unwrap().result_table
 }
 
-fn release(query_id: QueryId) -> QueryExecutionEffect {
-    QueryExecutionEffect::Release { handle: table(query_id).id }
+fn release(query_id: QueryId) -> HandleEffect {
+    HandleEffect::Release { handle: table(query_id).id }
 }
 
 fn error(message: &str) -> QueryError {
@@ -328,7 +322,7 @@ fn a_result_that_arrives_again_releases_the_earlier_one() {
     };
     assert!(history.apply(all(10)).unwrap().effects.is_empty());
     let effects = history.apply(all(11)).unwrap().effects;
-    assert_eq!(effects, vec![QueryExecutionEffect::Release { handle: 10 }]);
+    assert_eq!(effects, vec![HandleEffect::Release { handle: 10 }]);
 }
 
 #[test]
@@ -343,7 +337,7 @@ fn a_result_that_no_active_query_takes_is_released() {
     };
     let outcome = history.apply(late).unwrap();
     assert!(!outcome.changed);
-    assert_eq!(outcome.effects, vec![QueryExecutionEffect::Release { handle: 20 }]);
+    assert_eq!(outcome.effects, vec![HandleEffect::Release { handle: 20 }]);
     assert_eq!(result_of(&history, 1), Some(table(1)));
 }
 
@@ -817,27 +811,13 @@ fn profile_execution_state_folds_updates() {
 // Clearing the history of a stopped connection
 
 #[test]
-fn clearing_aborts_the_active_queries_and_releases_their_handles() {
+fn clearing_drops_the_queries_and_releases_their_results() {
     let mut history = QueryExecutionHistory::new();
-    start_with_record(&mut history, 1, 101);
-    finish(&mut history, 1);
-    start_with_record(&mut history, 2, 102);
+    succeed(&mut history, 1, metadata(QueryType::UserProvided, None));
+    start(&mut history, 2, metadata(QueryType::UserProvided, None));
     let snapshot = history.snapshot_queries_active_finished();
     let revision = history.revision();
-    let outcome = history.clear("Connection was reset");
-    let effects = &outcome.effects;
-    let abort = QueryExecutionEffect::Abort { handle: 102, reason: "Connection was reset" };
-    for effect in [
-        &abort,
-        &QueryExecutionEffect::Release { handle: 102 },
-        &release(1),
-        &QueryExecutionEffect::Release { handle: 101 },
-    ] {
-        assert!(effects.contains(effect), "{effect:?}: {effects:?}");
-    }
-    // The active query is aborted before its handle goes
-    let position = |effect: &QueryExecutionEffect| effects.iter().position(|e| e == effect).unwrap();
-    assert!(position(&abort) < position(&QueryExecutionEffect::Release { handle: 102 }));
+    assert_eq!(history.clear().effects, [release(1)]);
     assert!(history.query(1).is_none() && history.query(2).is_none());
     assert!(history.active_ids().is_empty() && history.finished_ids().is_empty());
     assert!(history.snapshot_queries_active_finished() > snapshot);

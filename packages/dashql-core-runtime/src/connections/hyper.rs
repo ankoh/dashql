@@ -2,7 +2,8 @@
 
 use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError};
 use super::params::JsonObject;
-use super::{ConnectionEffect, ConnectionHealth, ConnectionState, ConnectionStatus};
+use super::{ConnectionHealth, ConnectionState, ConnectionStatus};
+use crate::handles::HandleEffect;
 use crate::hyper::HyperProtocol;
 
 /// An action of the setup of a Hyper connection
@@ -20,7 +21,7 @@ pub enum HyperAction {
 }
 
 /// Apply an action of the setup to a Hyper connection
-pub(super) fn reduce(state: &mut ConnectionState, action: HyperAction, effects: &mut Vec<ConnectionEffect>) {
+pub(super) fn reduce(state: &mut ConnectionState, action: HyperAction, effects: &mut Vec<HandleEffect>) {
     let details = &mut state.details;
     match action {
         HyperAction::ChannelSetupStarted { params } => {

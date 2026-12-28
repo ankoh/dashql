@@ -12,47 +12,26 @@ use std::rc::Rc;
 use dashql_core::error::{Error, Result};
 
 use super::label::is_hyper_wasm_connection;
-use super::{ConnectionAction, ConnectionEffect, ConnectionState, ConnectorType, Timestamp};
+use super::{ConnectionAction, ConnectionState, ConnectorType, Timestamp};
 use crate::catalog_loader::FollowedConnection;
-use crate::handles::Handle;
+use crate::handles::HandleEffect;
 use crate::query::{
-    QueryExecutionAction, QueryExecutionEffect, QueryExecutionHistory, QueryExecutionOutcome, QueryId,
-    INTERNAL_QUERY_HISTORY_LIMIT,
+    QueryExecutionAction, QueryExecutionHistory, QueryExecutionOutcome, QueryId, INTERNAL_QUERY_HISTORY_LIMIT,
 };
-
-/// What the host does after an action of the registry, in order
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RegistryEffect {
-    /// Release a handle
-    Release { handle: Handle },
-    /// Close a handle, a channel, and release it
-    Close { handle: Handle },
-    /// Abort a handle, e.g. the record of a query, it stays until a release
-    Abort { handle: Handle, reason: &'static str },
-    /// Cancel the setup of the connection that is running
-    CancelSetup,
-    /// Cancel a running catalog update of the catalog loader
-    CancelCatalogUpdate { task_id: u32, reason: &'static str },
-}
-
-impl From<&QueryExecutionEffect> for RegistryEffect {
-    fn from(effect: &QueryExecutionEffect) -> Self {
-        match *effect {
-            QueryExecutionEffect::Abort { handle, reason } => RegistryEffect::Abort { handle, reason },
-            QueryExecutionEffect::Release { handle } => RegistryEffect::Release { handle },
-        }
-    }
-}
 
 /// What an action of the registry did
 #[derive(Debug, Default)]
 pub struct RegistryOutcome {
     /// Did the action change a connection or its queries?
     pub changed: bool,
-    /// The effects for the host, in order
-    pub effects: Vec<RegistryEffect>,
+    /// The result tables and the channels that the host releases and closes, in order
+    pub effects: Vec<HandleEffect>,
     /// The queries that were active when the history was cleared, the executor stops them
     pub stopped: Vec<QueryId>,
+    /// Was the connection reset or deleted? Its setup is cancelled.
+    pub cancel_setup: bool,
+    /// The catalog updates that the catalog loader cancels, with the reason
+    pub cancelled_updates: Vec<(u32, &'static str)>,
     /// The queries whose results a later result of their owner superseded, the host drops their computations
     pub superseded: Vec<QueryId>,
     /// Was the connection deleted?
@@ -63,7 +42,7 @@ impl RegistryOutcome {
     fn of_queries(outcome: QueryExecutionOutcome) -> Self {
         RegistryOutcome {
             changed: outcome.changed,
-            effects: outcome.effects.iter().map(Into::into).collect(),
+            effects: outcome.effects,
             superseded: outcome.superseded,
             ..Default::default()
         }
@@ -298,22 +277,18 @@ impl ConnectionRegistry {
             .try_borrow_mut()
             .map_err(|_| Error::invalid_argument("the connection is in use"))?
             .apply(action, now)?;
-        let mut outcome = RegistryOutcome { changed: applied.changed, deleted, ..Default::default() };
-        for effect in applied.effects {
-            match effect {
-                ConnectionEffect::CancelSetup => outcome.effects.push(RegistryEffect::CancelSetup),
-                ConnectionEffect::CancelCatalogUpdate { task_id, reason } => {
-                    outcome.effects.push(RegistryEffect::CancelCatalogUpdate { task_id, reason })
-                }
-                ConnectionEffect::Close { handle } => outcome.effects.push(RegistryEffect::Close { handle }),
-                ConnectionEffect::StopQueries { reason } => {
-                    outcome.stopped.extend_from_slice(queries.active_ids());
-                    let cleared = queries.clear(reason);
-                    outcome.effects.extend(cleared.effects.iter().map(RegistryEffect::from));
-                    outcome.changed = true;
-                }
-            }
+        let mut outcome = RegistryOutcome {
+            changed: applied.changed,
+            cancel_setup: applied.stopped,
+            cancelled_updates: applied.cancelled_updates,
+            deleted,
+            ..Default::default()
+        };
+        if applied.stopped {
+            outcome.stopped = queries.active_ids().to_vec();
+            outcome.effects = queries.clear().effects;
         }
+        outcome.effects.extend(applied.effects);
         drop(queries);
         if deleted {
             self.connections.retain(|(id, _)| id != connection_id);
@@ -525,18 +500,16 @@ mod tests {
         let first = registry.next_query_id();
         let second = registry.next_query_id();
         assert_ne!(second, first);
-        for (query_id, handle) in [(first, None), (second, Some(7))] {
-            let mut state =
+        for query_id in [first, second] {
+            let state =
                 QueryExecutionState::new(query_id, 1, "select 1", QueryMetadata::new(QueryType::UserProvided), 0);
-            state.handle = handle;
             registry.apply_query(owner, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }).unwrap();
         }
         assert_eq!(registry.query_history(first).map(|(owner, _)| owner).as_deref(), Some(owner));
         let outcome = registry.apply("t", ConnectionAction::Reset, 0.0).unwrap();
         assert_eq!(outcome.stopped, [first, second]);
+        assert!(outcome.cancel_setup);
         assert!(registry.query_history(first).is_none());
-        assert!(outcome.effects.contains(&RegistryEffect::Abort { handle: 7, reason: "Connection was reset" }));
-        assert!(outcome.effects.contains(&RegistryEffect::Release { handle: 7 }));
         assert!(registry.get("t").unwrap().queries.borrow().active_ids().is_empty());
     }
 

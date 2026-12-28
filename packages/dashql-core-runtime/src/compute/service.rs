@@ -13,10 +13,10 @@
 //! their data frame, the filters and the summaries read them there. A run reads only the small tables that it parses, the statistics, the bins and the frequent values of a summary and the count
 //! of a selection, and hands them over (`ComputeHost::register_table`). The state names a table by its handle.
 //!
-//! Every run can be cancelled: aborting the lifetime of a computation cancels its runs, `AbortDataSearch` the run of
-//! the search, `cancel_run` a run by its id, the stop token of an analysis the runs of
-//! its computation. A cancelled run drops its future and tells the host to abort its calls, its task ends cancelled. A task whose call the host cancelled
-//! (`HostError::is_cancelled`) ends cancelled too.
+//! Every run can be cancelled: a computation that is dropped or replaced cancels its runs, a data search the run of the
+//! search before it, `cancel_run` a run by its id, the stop token of an analysis the runs of its computation. A
+//! cancelled run drops its future and tells the host to abort its calls, its task ends cancelled. A task whose call the
+//! host cancelled (`HostError::is_cancelled`) ends cancelled too.
 //!
 //! The state sits behind a `RefCell` that no task borrows across an await. A task tells the host after its actions
 //! that the state changed.
@@ -61,11 +61,10 @@ use super::tasks::{
 use super::types::{
     same_ordering, ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ColumnSummary,
     ColumnSummaryAnalysis, ComputationTask, DataFrameId, DataSearchTable, DataSearchTask, FilterTable,
-    FilteredColumnAggregate, FilteredColumnAggregationTask, LifetimeId, OrderByConstraint, OrderingTable,
-    TableAggregation, TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskProgressUpdate, TaskStatus,
-    Timestamp,
+    FilteredColumnAggregate, FilteredColumnAggregationTask, OrderByConstraint, OrderingTable, TableAggregation,
+    TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskProgressUpdate, TaskStatus, Timestamp,
 };
-use super::{ComputationAction, ComputationEffect, ComputationOutcome, ComputationState, SearchKind, TableComputation};
+use super::{ComputationAction, ComputationOutcome, ComputationState, SearchKind, TableComputation};
 use crate::catalog_loader::sql::quote_identifier;
 
 /// The title of the import of a result
@@ -100,8 +99,6 @@ pub enum TaskOutput {
 struct Run {
     /// The computation
     table_id: TableId,
-    /// The lifetime of the computation
-    lifetime: LifetimeId,
     /// The task
     task: Option<TaskId>,
     /// The request of a data search
@@ -115,7 +112,7 @@ struct Run {
 }
 
 thread_local! {
-    /// The next id of a data frame, an Arrow table, a lifetime or a run. The services of a thread share it: the tables
+    /// The next id of a data frame, an Arrow table or a run. The services of a thread share it: the tables
     /// of their data frames are named by id, and services may share a compute database.
     static NEXT_ID: std::cell::Cell<u64> = const { std::cell::Cell::new(1) };
 }
@@ -156,7 +153,6 @@ struct Shared<H: ComputeHost> {
 
 /// What a run needs of its computation
 struct ComputationInfo {
-    lifetime: LifetimeId,
     connection_id: Option<String>,
     client_context: Option<String>,
     /// The schema of the table of the computation
@@ -207,7 +203,7 @@ impl<H: ComputeHost> ComputeService<H> {
     }
 
     /// Apply an action of the host. The service drops the data frames that the state released and cancels the runs
-    /// of aborted computations and searches, the host applies the effects of the outcome that are its own.
+    /// of dropped computations and superseded searches, the host applies the effects of the outcome on its handles.
     pub fn apply(&self, action: ComputationAction) -> Result<ComputationOutcome> {
         apply(&self.shared, action, false)
     }
@@ -228,9 +224,8 @@ impl<H: ComputeHost> ComputeService<H> {
 
     /// Analyze a result: start its computation, import it with row numbers, compute the statistics, the system
     /// columns and the summaries of its columns. The result is a table of the host that the analysis knows by its
-    /// rows and its schema, the handles of the table and of the lifetime of the computation go to the state; a result
-    /// without columns has nothing to analyze and releases them. The call starts the computation with the result as
-    /// its table, the future runs the steps. The analysis stops without an error once the computation is gone, e.g.
+    /// rows and its schema, the handle of the table goes to the state; a result without columns has nothing to analyze
+    /// and releases it. The call starts the computation with the result as its table, the future runs the steps. The analysis stops without an error once the computation is gone, e.g.
     /// replaced by the computation of a later result. A cancel of `stop` stops it with an error once the result is
     /// imported: the import finishes, since the rows of a result that showed are read from it, the other runs of the
     /// computation end cancelled, the steps after them don't start, the computation keeps what the analysis computed.
@@ -241,14 +236,14 @@ impl<H: ComputeHost> ComputeService<H> {
         &self,
         table_id: TableId,
         table: TableShape,
-        handles: AnalysisHandles,
+        handle: Handle,
         connection_id: Option<String>,
         client_context: Option<String>,
         options: AnalyzeTableOptions,
         stop: CancellationToken,
     ) -> impl Future<Output = Result<()>> + 'static {
         let shared = self.shared.clone();
-        let started = start_analysis(&shared, table_id, table, handles, connection_id, client_context)
+        let started = start_analysis(&shared, table_id, table, handle, connection_id, client_context)
             .map(|started| started.map(|started| (AnalysisEnd::new(&shared, table_id, started.input), started)));
         async move {
             let Some((end, started)) = started? else { return Ok(()) };
@@ -280,15 +275,6 @@ fn now<H: ComputeHost>(shared: &Shared<H>) -> Timestamp {
     } else {
         0
     }
-}
-
-/// The handles of the host of an analysis: the result and the lifetime of its computation
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AnalysisHandles {
-    /// The result, a table of the host
-    pub table: Handle,
-    /// The lifetime of the computation
-    pub lifetime: LifetimeId,
 }
 
 /// A small table that a run read to parse it: the rows for the finish of its plan and the Arrow IPC stream for the host
@@ -332,8 +318,8 @@ fn drop_data_frame<H: ComputeHost>(shared: &Rc<Shared<H>>, data_frame: DataFrame
     }));
 }
 
-/// Apply an action, drop the released data frames and cancel the aborted runs. A task tells the host that the state
-/// changed.
+/// Apply an action, drop the released data frames and cancel the runs that nothing needs any more. A task tells the host
+/// that the state changed.
 fn apply<H: ComputeHost>(
     shared: &Rc<Shared<H>>,
     action: ComputationAction,
@@ -341,27 +327,17 @@ fn apply<H: ComputeHost>(
 ) -> Result<ComputationOutcome> {
     let (outcome, cancelled) = {
         let mut inner = shared.inner.borrow_mut();
+        let table_id = inner.state.action_table(&action);
         let outcome = inner.state.apply(action)?;
-        let mut cancelled = Vec::new();
-        for effect in &outcome.effects {
-            match effect {
-                ComputationEffect::Abort { handle, .. } => {
-                    cancelled.extend(inner.take_runs(|run| run.lifetime == *handle));
-                }
-                ComputationEffect::AbortDataSearch { table_id, request_id } => {
-                    cancelled
-                        .extend(inner.take_runs(|run| run.table_id == *table_id && run.search == Some(*request_id)));
-                }
-                ComputationEffect::Release { .. } | ComputationEffect::ReleaseDataFrame { .. } => {}
-            }
-        }
+        let cancelled = inner.take_runs(|run| {
+            let superseded = outcome.superseded_search.is_some() && run.search == outcome.superseded_search;
+            Some(run.table_id) == table_id && (outcome.dropped || superseded)
+        });
         (outcome, cancelled)
     };
     cancel_runs(shared, cancelled);
-    for effect in &outcome.effects {
-        if let ComputationEffect::ReleaseDataFrame { data_frame } = effect {
-            drop_data_frame(shared, *data_frame);
-        }
+    for data_frame in &outcome.released_data_frames {
+        drop_data_frame(shared, *data_frame);
     }
     if notify && (outcome.changed || !outcome.effects.is_empty()) {
         shared.host.changed(&outcome.effects);
@@ -374,7 +350,6 @@ fn computation_info<H: ComputeHost>(shared: &Shared<H>, table_id: TableId) -> Op
     let inner = shared.inner.borrow();
     let computation = inner.state.computation(table_id)?;
     Some(ComputationInfo {
-        lifetime: computation.lifetime,
         connection_id: computation.connection_id.clone(),
         client_context: computation.client_context.clone(),
         schema: computation.data_table.schema.clone(),
@@ -462,11 +437,7 @@ where
     let cancel = CancellationToken::new();
     let future = cancel.run(future(context));
     let RunOf { task, search, column_search, rows } = of;
-    shared
-        .inner
-        .borrow_mut()
-        .runs
-        .insert(run, Run { table_id, lifetime: info.lifetime, task, search, column_search, rows, cancel });
+    shared.inner.borrow_mut().runs.insert(run, Run { table_id, task, search, column_search, rows, cancel });
     let result = future.await;
     shared.inner.borrow_mut().runs.remove(&run);
     result.unwrap_or(Err(RunError::Cancelled))
@@ -765,37 +736,32 @@ struct StartedAnalysis {
     data_table: ArrowTable,
 }
 
-/// Start the analysis of a result: its computation with the result as its table, none for a result without columns
+/// Start the analysis of a result: its computation with the result as its table, none for a result without columns. The
+/// handle goes to the state with the computation, an analysis that doesn't start it releases it.
 fn start_analysis<H: ComputeHost>(
     shared: &Rc<Shared<H>>,
     table_id: TableId,
     table: TableShape,
-    handles: AnalysisHandles,
+    handle: Handle,
     connection_id: Option<String>,
     client_context: Option<String>,
 ) -> Result<Option<StartedAnalysis>> {
-    // The handles go to the state with the computation, an analysis that doesn't start it releases them
-    let release = || {
-        shared.host.release(handles.table);
-        shared.host.release(handles.lifetime);
-    };
     let input = shared.inner.borrow_mut().allocate();
     let Some(start) = start_table_analysis(&table.schema) else {
-        release();
+        shared.host.release(handle);
         return Ok(None);
     };
-    let data_table = ArrowTable::new(handles.table, table.rows, table.schema.clone());
+    let data_table = ArrowTable::new(handle, table.rows, table.schema.clone());
     let started = ComputationAction::ComputationFromQueryResult {
         table_id,
         data_table: data_table.clone(),
         fields: start.fields.clone(),
         column_groups: start.column_groups.clone(),
-        lifetime: handles.lifetime,
         connection_id,
         client_context,
     };
     if let Err(error) = apply(shared, started, true) {
-        release();
+        shared.host.release(handle);
         return Err(error);
     }
     shared.inner.borrow_mut().analyses.insert(table_id, input);
@@ -1252,11 +1218,9 @@ where
     H: ComputeHost,
     F: Future<Output = RunResult<T>>,
 {
-    // The computation as a read planned it: a new computation of the table has a lifetime of its own
-    let version_of = |computation: &TableComputation| (computation.lifetime, computation.revision());
     loop {
         let (planned, planned_on) = analyzed(shared, table_id, |computation| {
-            plan(computation).map(|planned| (planned, version_of(computation)))
+            plan(computation).map(|planned| (planned, computation.revision()))
         })
         .await?;
         let info = computation_info(shared, table_id).ok_or_else(|| no_computation(table_id))?;
@@ -1264,7 +1228,7 @@ where
             Ok(value) => return Ok(value),
             Err(error) => error,
         };
-        let now = shared.inner.borrow().state.computation(table_id).map(version_of);
+        let now = shared.inner.borrow().state.computation(table_id).map(TableComputation::revision);
         match now {
             Some(now) if now != planned_on => continue,
             _ => return Err(error.into_error(title)),

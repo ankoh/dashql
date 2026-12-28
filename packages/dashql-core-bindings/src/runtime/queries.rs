@@ -27,7 +27,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
-use dashql_core_runtime::compute::service::AnalysisHandles;
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as RuntimeAnalyzeOptions;
 use dashql_core_runtime::connections::{ConnectionAction, ConnectionChannel, ConnectorType, DetailedError};
 use dashql_core_runtime::executor::{
@@ -52,7 +51,7 @@ use wasm_bindgen::prelude::*;
 
 use super::connections::Connections;
 use super::results;
-use crate::host::{field, host_value, lifetime_token, IntlTimeZones, JsPlatform};
+use crate::host::{field, host_value, IntlTimeZones, JsPlatform};
 use crate::query_history::view::{QueryMetadataView, QueryProgressView, QueryStreamMetrics};
 use crate::views::{to_js, JsonValue};
 
@@ -598,14 +597,13 @@ impl Connections {
             return Ok(None);
         };
         // The module reads the rows and the schema of the result, its data stays with the host. The computation takes
-        // handles of its own.
+        // a handle of its own.
         let shape = self.platform.describe_table(table)?;
         let table = self.platform.duplicate(table)?;
-        let lifetime = self.platform.register(&lifetime_token()).inspect_err(|_| self.release_table(table))?;
         Ok(Some(self.computations.analyze_table(
             run.query_id,
             shape,
-            AnalysisHandles { table, lifetime },
+            table,
             Some(run.connection_id.clone()),
             None,
             RuntimeAnalyzeOptions::default(),
@@ -1129,28 +1127,14 @@ impl Connections {
     }
 
     /// Cancel a query right away: the token of its run is cancelled and the query stops wherever it is, a channel of
-    /// the host also while it opens the query. A query of a computation stops its run, one that the host tracks is
-    /// aborted through its record.
+    /// the host also while it opens the query. A query of a computation stops its run.
     pub(crate) fn cancel_now(&self, query_id: QueryId) {
         if let Some(run) = self.run_of(query_id) {
             run.token.cancel();
             return;
         }
         // A query of a computation stops the run of its task
-        if self.computations.host().stop(query_id) {
-            return;
-        }
-        // A query that the host tracks is aborted through its record
-        let history = self.registry.borrow().query_history(query_id).map(|(_, history)| history);
-        let handle = history.and_then(|history| history.borrow().active(query_id).and_then(|query| query.handle));
-        if let Some(handle) = handle {
-            let effect = dashql_core_runtime::connections::registry::RegistryEffect::Abort {
-                handle,
-                reason: "Query was cancelled",
-            };
-            self.platform.push_registry_effects(&[effect]);
-            self.platform.signal(true);
-        }
+        self.computations.host().stop(query_id);
     }
 
     /// Cancel a query, see `cancel_now`. Resolves once a query of the runtime ended, before the executor ran it or after.

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use dashql_core::error::{Error, Result};
 
-use crate::handles::Handle;
+use crate::handles::{Handle, HandleEffect};
 use crate::workbook::next_revision;
 
 pub use controls::QueryControls;
@@ -237,9 +237,6 @@ pub struct QueryExecutionState {
     pub served_from_cache: bool,
     /// The revision of the execution, it changes with every change
     pub revision: u64,
-    /// The handle of what the host keeps of the query, e.g. its cancellation, aborted when its connection stops. The
-    /// history releases it when the query leaves.
-    pub handle: Option<Handle>,
 }
 
 impl QueryExecutionState {
@@ -267,17 +264,13 @@ impl QueryExecutionState {
             result_table: None,
             served_from_cache: false,
             revision: 0,
-            handle: None,
         }
     }
 
-    /// Release the handles of a query that leaves the history
-    fn release(self, effects: &mut Vec<QueryExecutionEffect>) {
+    /// Release the result table of a query that leaves the history
+    fn release(self, effects: &mut Vec<HandleEffect>) {
         if let Some(table) = self.result_table {
-            effects.push(QueryExecutionEffect::Release { handle: table.id });
-        }
-        if let Some(handle) = self.handle {
-            effects.push(QueryExecutionEffect::Release { handle });
+            effects.push(HandleEffect::Release { handle: table.id });
         }
     }
 
@@ -338,22 +331,13 @@ impl QueryExecutionAction {
     }
 }
 
-/// What the host must do after an action
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum QueryExecutionEffect {
-    /// Abort a handle: the record of a query that was active when its history was cleared
-    Abort { handle: Handle, reason: &'static str },
-    /// Release a handle: a result table that nothing shows anymore, the record of a query that left
-    Release { handle: Handle },
-}
-
 /// The outcome of an action
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueryExecutionOutcome {
     /// Did the action change the history? An action on an unknown query changes nothing.
     pub changed: bool,
-    /// The effects for the host, in order
-    pub effects: Vec<QueryExecutionEffect>,
+    /// The result tables that nothing shows anymore, the host releases them
+    pub effects: Vec<HandleEffect>,
     /// The queries whose result tables the history released for a later result of their owner. The history decides
     /// which result of an owner is the latest, the host lets go of what it derived from the others, e.g. their
     /// computations.
@@ -471,17 +455,14 @@ impl QueryExecutionHistory {
         Ok(outcome)
     }
 
-    /// Drop every query, e.g. of a connection that is reset or deleted. The active queries are
-    /// aborted with the reason, the host stops them at the backend, and the handles of all queries are released.
-    pub fn clear(&mut self, reason: &'static str) -> QueryExecutionOutcome {
+    /// Drop every query, e.g. of a connection that is reset or deleted, and release their result tables. The caller
+    /// stops the active queries.
+    pub fn clear(&mut self) -> QueryExecutionOutcome {
         let active = std::mem::take(&mut self.queries_active_ordered);
         let finished = std::mem::take(&mut self.queries_finished_ordered);
         let mut queries_active = std::mem::take(&mut self.queries_active);
         let mut queries_finished = std::mem::take(&mut self.queries_finished);
         let mut outcome = QueryExecutionOutcome { changed: true, ..Default::default() };
-        for handle in active.iter().filter_map(|query_id| queries_active.get(query_id).and_then(|query| query.handle)) {
-            outcome.effects.push(QueryExecutionEffect::Abort { handle, reason });
-        }
         for query_id in active.iter().chain(finished.iter()) {
             if let Some(query) = queries_active.remove(query_id).or_else(|| queries_finished.remove(query_id)) {
                 query.release(&mut outcome.effects);
@@ -516,7 +497,7 @@ impl QueryExecutionHistory {
         let Some(query) = self.queries_active.get_mut(&query_id) else {
             // A result that no active query takes is released
             if let QueryExecutionAction::QueryReceivedAllBatches { table, .. } = action {
-                outcome.effects.push(QueryExecutionEffect::Release { handle: table.id });
+                outcome.effects.push(HandleEffect::Release { handle: table.id });
             }
             return;
         };
@@ -564,7 +545,7 @@ impl QueryExecutionHistory {
                 // A result that arrives again replaces the earlier one
                 if let Some(previous) = query.result_table.replace(table) {
                     if previous.id != table.id {
-                        outcome.effects.push(QueryExecutionEffect::Release { handle: previous.id });
+                        outcome.effects.push(HandleEffect::Release { handle: previous.id });
                     }
                 }
             }
@@ -617,7 +598,7 @@ impl QueryExecutionHistory {
         let user_provided = query.query_metadata.query_type == QueryType::UserProvided;
         if !user_provided || query.status != QueryExecutionStatus::Succeeded {
             if let Some(table) = query.result_table.take() {
-                outcome.effects.push(QueryExecutionEffect::Release { handle: table.id });
+                outcome.effects.push(HandleEffect::Release { handle: table.id });
             }
         }
 
@@ -642,13 +623,13 @@ impl QueryExecutionHistory {
                 } else {
                     other.result_table = None;
                     other.revision = next_revision();
-                    outcome.effects.push(QueryExecutionEffect::Release { handle: table.id });
+                    outcome.effects.push(HandleEffect::Release { handle: table.id });
                     outcome.superseded.push(*other_id);
                 }
             }
             if !keep_own {
                 if let Some(table) = query.result_table.take() {
-                    outcome.effects.push(QueryExecutionEffect::Release { handle: table.id });
+                    outcome.effects.push(HandleEffect::Release { handle: table.id });
                     outcome.superseded.push(query_id);
                 }
             }

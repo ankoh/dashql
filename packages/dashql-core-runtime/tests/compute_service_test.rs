@@ -12,7 +12,7 @@ use arrow_array::{ArrayRef, Float64Array, Int64Array, ListArray, RecordBatch, St
 use arrow_schema::{DataType, Field, Schema};
 use dashql_core::error::Result;
 use dashql_core_runtime::compute::host::{ComputeContext, ComputeHost, KeptTable, RunId, TableShape};
-use dashql_core_runtime::compute::service::{AnalysisHandles, ComputeService, TaskOutput};
+use dashql_core_runtime::compute::service::{ComputeService, TaskOutput};
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions;
 use dashql_core_runtime::compute::tasks::result_table::ResultTable;
 use dashql_core_runtime::compute::types::OrderByConstraint;
@@ -20,7 +20,8 @@ use dashql_core_runtime::compute::types::{
     ColumnAggregate, ColumnGroup, ColumnSummaryAnalysis, ComputationTask, DataSearchColumn, DataSearchTask, FilterOp,
     RowFilter, ScalarFilter, TableFilteringTask, TaskStatus,
 };
-use dashql_core_runtime::compute::{ComputationAction, ComputationEffect, ComputationOutcome, SearchKind};
+use dashql_core_runtime::compute::{ComputationAction, ComputationOutcome, SearchKind};
+use dashql_core_runtime::handles::HandleEffect;
 use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
 use dashql_core_runtime::http::CancellationToken;
@@ -48,7 +49,7 @@ struct Database {
     /// The runs that created tables, in order
     runs: Vec<RunId>,
     /// The effects of the changes that the tasks reported
-    changes: Vec<Vec<ComputationEffect>>,
+    changes: Vec<Vec<HandleEffect>>,
     /// Holds the next creation or import of a table of a title until the test releases it
     gates: BTreeMap<&'static str, Receiver<()>>,
     /// Holds the next query of a title until the test releases it, e.g. a read of rows
@@ -84,9 +85,9 @@ impl Database {
     }
 
     /// Release the handles of effects, like the host
-    fn release(&mut self, effects: &[ComputationEffect]) {
+    fn release(&mut self, effects: &[HandleEffect]) {
         for effect in effects {
-            if let ComputationEffect::Release { handle } = effect {
+            if let HandleEffect::Release { handle } = effect {
                 self.handles.remove(handle);
                 self.objects.remove(handle);
             }
@@ -243,7 +244,7 @@ impl ComputeHost for FakeHost {
         self.database.borrow_mut().cancelled.push(run);
     }
 
-    fn changed(&self, effects: &[ComputationEffect]) {
+    fn changed(&self, effects: &[HandleEffect]) {
         let mut database = self.database.borrow_mut();
         database.release(effects);
         database.changes.push(effects.to_vec());
@@ -361,10 +362,9 @@ impl Setup {
         output
     }
 
-    /// The handles of the result of the tests and the lifetime of an analysis
-    fn analysis_handles(&self) -> AnalysisHandles {
-        let mut database = self.database.borrow_mut();
-        AnalysisHandles { table: database.keep(result()), lifetime: database.handle() }
+    /// The handle of the result of the tests
+    fn result_handle(&self) -> u32 {
+        self.database.borrow_mut().keep(result())
     }
 
     /// Apply an action of the host and release the handles of its effects
@@ -375,11 +375,11 @@ impl Setup {
     }
 
     fn analyze(&self) -> Result<()> {
-        let handles = self.analysis_handles();
+        let handle = self.result_handle();
         let analysis = self.service.analyze_table(
             1,
             shape(&result()),
-            handles,
+            handle,
             Some("connection".into()),
             None,
             AnalyzeTableOptions::default(),
@@ -495,14 +495,14 @@ fn analyzes_a_result() {
 fn a_result_without_columns_has_nothing_to_analyze() {
     let setup = setup(analysis_answer);
     let empty = ResultTable::try_new(Arc::new(Schema::empty()), Vec::new()).unwrap();
-    let handles = setup.analysis_handles();
+    let handle = setup.result_handle();
     let stop = CancellationToken::new();
-    let analysis = setup.service.analyze_table(1, shape(&empty), handles, None, None, Default::default(), stop);
+    let analysis = setup.service.analyze_table(1, shape(&empty), handle, None, None, Default::default(), stop);
     let output = setup.run(analysis);
     assert!(matches!(output.borrow().as_ref(), Some(Ok(()))));
     assert!(setup.service.read(|state| state.computation(1).is_none()));
     assert!(setup.database.borrow().calls.is_empty());
-    // The analysis didn't take the handles
+    // The analysis didn't take the handle
     assert!(setup.database.borrow().handles.is_empty());
 }
 
@@ -510,17 +510,13 @@ fn a_result_without_columns_has_nothing_to_analyze() {
 fn the_tables_of_an_analysis_stay_with_the_host_and_go_with_the_computation() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    // The host keeps the tables that the state holds (the statistics, the system columns, two summaries) and the
-    // lifetime, nothing else
+    // The host keeps the tables that the state holds (the statistics, the system columns, two summaries), nothing else
     setup.executor.run_until_stalled();
     let held = setup.service.read(|state| state.arrow_tables());
     assert!(held.len() >= 4);
-    let lifetime = setup.service.read(|state| state.computation(1).map(|computation| computation.lifetime)).unwrap();
-    let mut expected = held.clone();
-    expected.insert(lifetime);
-    assert_eq!(setup.database.borrow().handles, expected);
+    assert_eq!(setup.database.borrow().handles, held);
     let outcome = setup.apply(ComputationAction::DeleteComputation { table_id: 1 });
-    assert!(outcome.effects.iter().any(|effect| matches!(effect, ComputationEffect::Abort { .. })));
+    assert!(outcome.dropped);
     setup.executor.run_until_stalled();
     assert!(setup.database.borrow().handles.is_empty());
 }
@@ -728,11 +724,11 @@ fn deleting_a_computation_cancels_its_runs_and_drops_its_data_frames() {
     let setup = setup(analysis_answer);
     let (_release, gate): (Sender<()>, Receiver<()>) = oneshot();
     setup.database.borrow_mut().gates.insert("System column computation", gate);
-    let handles = setup.analysis_handles();
+    let handle = setup.result_handle();
     let analysis = setup.run(setup.service.analyze_table(
         1,
         shape(&result()),
-        handles,
+        handle,
         None,
         None,
         AnalyzeTableOptions::default(),
@@ -842,11 +838,11 @@ fn searches_run_once_the_data_frame_is_there() {
     let setup = setup(analysis_answer);
     let (release, gate): (Sender<()>, Receiver<()>) = oneshot();
     setup.database.borrow_mut().gates.insert("System column computation", gate);
-    let handles = setup.analysis_handles();
+    let handle = setup.result_handle();
     let analysis = setup.run(setup.service.analyze_table(
         1,
         shape(&result()),
-        handles,
+        handle,
         None,
         None,
         AnalyzeTableOptions::default(),
@@ -1037,9 +1033,9 @@ fn a_read_of_rows_needs_an_analyzed_result() {
 impl Setup {
     /// Start an analysis of the result of the tests that `stop` stops
     fn start_analysis(&self, stop: &CancellationToken) -> impl Future<Output = Result<()>> + 'static {
-        let handles = self.analysis_handles();
+        let handle = self.result_handle();
         let options = AnalyzeTableOptions::default();
-        self.service.analyze_table(1, shape(&result()), handles, None, None, options, stop.clone())
+        self.service.analyze_table(1, shape(&result()), handle, None, None, options, stop.clone())
     }
 
     /// Start an analysis whose system columns wait for the returned sender
@@ -1200,13 +1196,10 @@ fn a_result_that_names_two_fields_alike_is_imported_with_unique_names() {
         ("id", a(Int64Array::from(vec![3, 4]))),
         ("", a(StringArray::from(vec!["x", "y"]))),
     ]);
-    let handles = {
-        let mut database = setup.database.borrow_mut();
-        AnalysisHandles { table: database.keep(result.clone()), lifetime: database.handle() }
-    };
+    let handle = setup.database.borrow_mut().keep(result.clone());
     let options = AnalyzeTableOptions::default();
     let analysis =
-        setup.service.analyze_table(1, shape(&result), handles, None, None, options, CancellationToken::new());
+        setup.service.analyze_table(1, shape(&result), handle, None, None, options, CancellationToken::new());
     let output = setup.run(analysis);
     assert!(output.borrow().as_ref().is_some_and(|output| output.is_err()));
     let (data_frame, fields) = setup.service.read(|state| {

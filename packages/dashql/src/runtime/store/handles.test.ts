@@ -29,22 +29,19 @@ describe('HandleTable', () => {
         expect(handles.size).toBe(1);
     });
 
-    it('aborts and closes at once and returns the handles to release in order', () => {
+    it('closes at once and returns the handles to release in order', () => {
         const handles = new HandleTable();
         const channel = { close: vi.fn() };
-        const cancellation = new AbortController();
+        const table = { close: vi.fn() };
         const channelHandle = handles.register(channel);
-        const cancellationHandle = handles.register(cancellation);
+        const tableHandle = handles.register(table);
         const releases = handles.apply([
-            { type: 'abort', handle: cancellationHandle, reason: 'Connection was reset' },
             { type: 'close', handle: channelHandle },
-            { type: 'release', handle: cancellationHandle },
+            { type: 'release', handle: tableHandle },
         ]);
-        expect(releases).toEqual([channelHandle, cancellationHandle]);
+        expect(releases).toEqual([channelHandle, tableHandle]);
         expect(channel.close).toHaveBeenCalledTimes(1);
-        expect(cancellation.signal.aborted).toBe(true);
-        expect((cancellation.signal.reason as DOMException).name).toBe('AbortError');
-        expect((cancellation.signal.reason as DOMException).message).toBe('Connection was reset');
+        expect(table.close).not.toHaveBeenCalled();
         // A closed object keeps its handle until the release
         expect(handles.get(channelHandle)).toBe(channel);
         expect(handles.size).toBe(2);

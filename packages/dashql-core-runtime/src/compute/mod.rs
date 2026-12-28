@@ -8,8 +8,8 @@
 //! The Arrow tables are tables of the host, the state knows them by their handles. The data frames are tables in the
 //! compute database of the host, the state knows them by their ids. The state owns what it holds: an action that drops
 //! the last hold on a table or a data frame returns an effect to release it, one that an action hands over and the
-//! state doesn't keep is released right away. An action changes the state in place and returns the effects that
-//! the host applies afterwards. `service` runs the tasks on a compute host.
+//! state doesn't keep is released right away. An action changes the state in place and returns what the service and the
+//! host let go of afterwards. `service` runs the tasks on a compute host.
 
 pub mod cross_filters;
 pub mod host;
@@ -21,11 +21,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use dashql_core::error::{Error, Result};
 
+use crate::handles::HandleEffect;
+
 use cross_filters::CrossFilters;
 use types::{
     same_ordering, ArrowTable, ArrowTableId, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ComputationTask,
     ComputationVersion, DataFrameId, DataSearchTable, DataSearchTask, FilterTable, FilteredColumnAggregate,
-    FilteredColumnAggregationTask, LifetimeId, OrderByConstraint, OrderingTable, ResultSearchState, SystemColumnsTask,
+    FilteredColumnAggregationTask, OrderByConstraint, OrderingTable, ResultSearchState, SystemColumnsTask,
     TableAggregation, TableAggregationTask, TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskProgress,
     TaskProgressUpdate, Timestamp, TrackedTask,
 };
@@ -68,8 +70,6 @@ pub struct TableComputation {
     pub connection_id: Option<String>,
     /// The client context of the queries of a computation without a connection, opaque JSON
     pub client_context: Option<String>,
-    /// The lifetime of the computation at the host
-    pub lifetime: LifetimeId,
     /// The latest tasks
     pub tasks: ComputationTasks,
     /// The version of the data and the filter
@@ -122,7 +122,6 @@ impl TableComputation {
         data_table: ArrowTable,
         data_table_fields: Vec<String>,
         column_groups: Vec<ColumnGroup>,
-        lifetime: LifetimeId,
         connection_id: Option<String>,
         client_context: Option<String>,
     ) -> Self {
@@ -131,7 +130,6 @@ impl TableComputation {
             table_id,
             connection_id,
             client_context,
-            lifetime,
             tasks: ComputationTasks {
                 column_aggregation: vec![None; columns],
                 filtered_column_aggregation: vec![None; columns],
@@ -224,7 +222,7 @@ impl TableComputation {
         task_id: TaskId,
         task: &mut ComputationTask,
         progress: Progress<'_>,
-        effects: &mut Vec<ComputationEffect>,
+        outcome: &mut ComputationOutcome,
     ) -> bool {
         let create = matches!(progress, Progress::Start(_));
         match task {
@@ -253,10 +251,7 @@ impl TableComputation {
             ComputationTask::DataSearch(task) => {
                 if create {
                     if let Some(previous) = &self.tasks.data_search {
-                        effects.push(ComputationEffect::AbortDataSearch {
-                            table_id: self.table_id,
-                            request_id: previous.task.request_id,
-                        });
+                        outcome.superseded_search = Some(previous.task.request_id);
                     }
                 } else if self.tasks.data_search.as_ref().map(|tracked| tracked.task.request_id)
                     != Some(task.request_id)
@@ -345,7 +340,6 @@ pub enum ComputationAction {
         data_table: ArrowTable,
         fields: Vec<String>,
         column_groups: Vec<ColumnGroup>,
-        lifetime: LifetimeId,
         connection_id: Option<String>,
         client_context: Option<String>,
     },
@@ -459,40 +453,21 @@ impl ComputationAction {
     }
 }
 
-/// The reason of the abort of the lifetime of a computation
-pub const COMPUTATION_DROPPED: &str = "The computation was dropped";
-
-/// What the host must do after an action, in order. The Arrow tables and the lifetimes are handles of the host
-/// (`crate::handles`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ComputationEffect {
-    /// Abort a handle: the lifetime of a computation that was dropped or replaced, it cancels the work on it
-    Abort { handle: LifetimeId, reason: &'static str },
-    /// Release a handle: an Arrow table or a lifetime that the state no longer holds
-    Release { handle: ArrowTableId },
-    /// Abort a data search that was superseded
-    AbortDataSearch { table_id: TableId, request_id: u64 },
-    /// Nothing in the state holds the data frame anymore, the host drops its table
-    ReleaseDataFrame { data_frame: DataFrameId },
-}
-
-/// The outcome of an action
+/// The outcome of an action on the computation of a table
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ComputationOutcome {
     /// Did the action change the state? A result that is dropped changes nothing.
     pub changed: bool,
-    /// The effects for the host, in order
-    pub effects: Vec<ComputationEffect>,
+    /// The Arrow tables that the state no longer holds, the host releases them
+    pub effects: Vec<HandleEffect>,
+    /// The data frames that the state no longer holds, the service drops their tables
+    pub released_data_frames: Vec<DataFrameId>,
+    /// Was the computation of the table dropped or replaced? The service cancels the runs of the table.
+    pub dropped: bool,
+    /// The request of a data search of the table that was superseded, the service cancels its run
+    pub superseded_search: Option<u64>,
     /// The id of a scheduled task
     pub task_id: Option<TaskId>,
-}
-
-/// Abort and release the lifetime of a computation that was dropped, unless the next computation keeps it
-fn drop_lifetime(lifetime: LifetimeId, next: Option<LifetimeId>, effects: &mut Vec<ComputationEffect>) {
-    if next != Some(lifetime) {
-        effects.push(ComputationEffect::Abort { handle: lifetime, reason: COMPUTATION_DROPPED });
-        effects.push(ComputationEffect::Release { handle: lifetime });
-    }
 }
 
 /// What an action changed
@@ -846,14 +821,13 @@ impl ComputationState {
                 tables.remove(&table.id);
             }
         }
-        outcome.effects.extend(frames.into_iter().map(|data_frame| ComputationEffect::ReleaseDataFrame { data_frame }));
-        outcome.effects.extend(tables.into_iter().map(|handle| ComputationEffect::Release { handle }));
+        outcome.released_data_frames = frames.into_iter().collect();
+        outcome.effects = tables.into_iter().map(|handle| HandleEffect::Release { handle }).collect();
         Ok(outcome)
     }
 
     /// Apply an action to the computation of a table and the scheduler tasks
     fn reduce(&mut self, table_id: TableId, action: ComputationAction, outcome: &mut ComputationOutcome) -> Changed {
-        let effects = &mut outcome.effects;
         match action {
             ComputationAction::ScheduleTask { mut task, now } => {
                 let Some(computation) = self.computations.get_mut(&table_id) else {
@@ -861,7 +835,7 @@ impl ComputationState {
                 };
                 let task_id = self.next_task_id;
                 self.next_task_id = self.next_task_id.saturating_add(1);
-                computation.register_task(task_id, &mut task, Progress::Start(now), effects);
+                computation.register_task(task_id, &mut task, Progress::Start(now), outcome);
                 self.scheduler_tasks.insert(task_id, task);
                 outcome.task_id = Some(task_id);
                 Changed { table: true, scheduler: true }
@@ -873,7 +847,7 @@ impl ComputationState {
                     return Changed::NONE;
                 };
                 let mut task = task.clone();
-                let table = computation.register_task(task_id, &mut task, Progress::Update(&progress, now), effects);
+                let table = computation.register_task(task_id, &mut task, Progress::Update(&progress, now), outcome);
                 Changed { table, scheduler: false }
             }
             ComputationAction::UnregisterSchedulerTask { task_id } => {
@@ -885,28 +859,17 @@ impl ComputationState {
                 data_table,
                 fields,
                 column_groups,
-                lifetime,
                 connection_id,
                 client_context,
             } => {
-                if let Some(previous) = self.computations.remove(&table_id) {
-                    drop_lifetime(previous.lifetime, Some(lifetime), effects);
-                }
-                let computation = TableComputation::new(
-                    table_id,
-                    data_table,
-                    fields,
-                    column_groups,
-                    lifetime,
-                    connection_id,
-                    client_context,
-                );
-                self.computations.insert(table_id, computation);
+                let computation =
+                    TableComputation::new(table_id, data_table, fields, column_groups, connection_id, client_context);
+                outcome.dropped = self.computations.insert(table_id, computation).is_some();
                 Changed::TABLE
             }
             ComputationAction::DeleteComputation { table_id } => match self.computations.remove(&table_id) {
-                Some(previous) => {
-                    drop_lifetime(previous.lifetime, None, effects);
+                Some(_) => {
+                    outcome.dropped = true;
                     Changed::TABLE
                 }
                 None => Changed::NONE,
@@ -915,7 +878,7 @@ impl ComputationState {
                 let Some(computation) = self.computations.get_mut(&table_id) else {
                     return Changed::NONE;
                 };
-                if reduce_computation(computation, action, effects) {
+                if reduce_computation(computation, action, outcome) {
                     Changed::TABLE
                 } else {
                     Changed::NONE
@@ -929,7 +892,7 @@ impl ComputationState {
 fn reduce_computation(
     computation: &mut TableComputation,
     action: ComputationAction,
-    effects: &mut Vec<ComputationEffect>,
+    outcome: &mut ComputationOutcome,
 ) -> bool {
     match action {
         ComputationAction::CreatedDataFrame { data_frame, data_table, row_number_field, .. } => {
@@ -1062,10 +1025,7 @@ fn reduce_computation(
             };
             if kind == SearchKind::Data {
                 if let Some(tracked) = &computation.tasks.data_search {
-                    effects.push(ComputationEffect::AbortDataSearch {
-                        table_id: computation.table_id,
-                        request_id: tracked.task.request_id,
-                    });
+                    outcome.superseded_search = Some(tracked.task.request_id);
                 }
                 // Ending the data search drops its rows
                 if pattern.is_empty() {

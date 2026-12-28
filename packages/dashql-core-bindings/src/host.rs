@@ -20,16 +20,14 @@ use std::rc::Rc;
 use dashql_core::capabilities::Capabilities;
 use dashql_core_runtime::compute::host::{ComputeContext, ComputeHost, KeptTable, RunId, TableShape};
 use dashql_core_runtime::compute::tasks::result_table::ResultTable;
-use dashql_core_runtime::compute::ComputationEffect;
-use dashql_core_runtime::connections::registry::RegistryEffect;
 use dashql_core_runtime::executor::HostTable;
-use dashql_core_runtime::handles::Handle;
+use dashql_core_runtime::handles::{Handle, HandleEffect};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
 use dashql_core_runtime::http::{CancellationToken, Headers, HostBytes, HttpHost, HttpRequest, HttpResponse};
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_storage::workbook_format::results::ResultFileStat;
 use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -316,9 +314,10 @@ export interface RuntimeHandles {
     duplicate(handle: number): number;
     /** Close the object of a handle, the handle stays until its release. The runtime closes at once with it and releases the handle with the changes, without it the store closes and releases. */
     close?(handle: number): void;
-    /** Abort the object of a handle with a reason, the runtime aborts at once with it and leaves the abort to the store without it */
-    abort?(handle: number, reason: string): void;
 }
+
+/** What the store does with the object of a handle that the runtime let go of: forget it, or close it, e.g. a channel, and forget it */
+export type HandleEffect = { type: 'release'; handle: number } | { type: 'close'; handle: number };
 
 /** The Arrow tables of the host by handle */
 export interface RuntimeTables {
@@ -466,27 +465,6 @@ pub struct RuntimeCachedTable {
     pub columns: f64,
 }
 
-/// What the services of the runtime do after an action of the registry
-#[derive(Default)]
-pub struct RegistryFollowUp {
-    /// Cancel the setup of the connection that runs
-    pub cancel_setup: bool,
-    /// Cancel the catalog updates of the loader, with their reasons
-    pub cancel_catalog_updates: Vec<(u32, &'static str)>,
-}
-
-/// An effect of the runtime on a handle of the host, applied by the store when it takes the changes
-#[derive(Clone, Debug, Serialize, Tsify)]
-#[serde(tag = "type", rename_all = "camelCase")]
-pub enum HandleEffect {
-    /// Forget the object of a handle
-    Release { handle: u32 },
-    /// Close the object of a handle, e.g. a channel, and forget it
-    Close { handle: u32 },
-    /// Abort the object of a handle, it stays until a release
-    Abort { handle: u32, reason: String },
-}
-
 /// What the runtime collected for the host since the last time it took the changes
 #[derive(Default)]
 struct Pending {
@@ -494,7 +472,7 @@ struct Pending {
     effects: Vec<HandleEffect>,
     /// Was the host told, and was it urgent?
     signaled: Option<bool>,
-    /// Is a task scheduled that applies the aborts and the closes?
+    /// Is a task scheduled that applies the closes?
     immediate: bool,
     /// The slices that changed since the host took the changes
     dirty: Dirty,
@@ -784,10 +762,10 @@ impl JsPlatform {
         }
     }
 
-    /// Queue effects on handles in order and tell the host. An abort or a close is applied at once, in a task of its
-    /// own that runs before the host takes the changes or at the end of the task: a query or a channel stops without
-    /// waiting for the next frame. A release waits for the changes, a view of the last flush may still name its handle;
-    /// so does the release of a closed handle.
+    /// Queue effects on handles in order and tell the host. A close is applied at once, in a task of its own that runs
+    /// before the host takes the changes or at the end of the task: a channel stops without waiting for the next frame.
+    /// A release waits for the changes, a view of the last flush may still name its handle; so does the release of a
+    /// closed handle.
     fn push(&self, effects: impl IntoIterator<Item = HandleEffect>) {
         let (pushed, schedule) = {
             let mut pending = self.inner.pending.borrow_mut();
@@ -810,8 +788,8 @@ impl JsPlatform {
         }
     }
 
-    /// Apply the aborts and the closes that wait, the releases stay for the host and a closed handle leaves its release
-    /// for the host. Without the members on the handle table of the platform the effects stay for the host as well.
+    /// Apply the closes that wait, the releases stay for the host and a closed handle leaves its release for the host.
+    /// Without `close` on the handle table of the platform the closes stay for the host as well.
     fn apply_immediate(&self) {
         let immediate: Vec<HandleEffect> = {
             let mut pending = self.inner.pending.borrow_mut();
@@ -823,25 +801,15 @@ impl JsPlatform {
             immediate
         };
         let handles = self.member("handles").ok();
-        let mut left = Vec::new();
-        for effect in immediate {
-            let applied = match (&handles, &effect) {
-                (Some(handles), HandleEffect::Abort { handle, reason }) => {
-                    call(handles, "abort", &[JsValue::from_f64(f64::from(*handle)), JsValue::from_str(reason)]).is_ok()
-                }
-                (Some(handles), HandleEffect::Close { handle }) => {
-                    let closed = call(handles, "close", &[JsValue::from_f64(f64::from(*handle))]).is_ok();
-                    if closed {
-                        left.push(HandleEffect::Release { handle: *handle });
-                    }
-                    closed
-                }
-                _ => false,
-            };
-            if !applied {
-                left.push(effect);
+        let left = immediate.into_iter().map(|effect| match (&handles, effect) {
+            (Some(handles), HandleEffect::Close { handle })
+                if call(handles, "close", &[JsValue::from_f64(f64::from(handle))]).is_ok() =>
+            {
+                HandleEffect::Release { handle }
             }
-        }
+            (_, effect) => effect,
+        });
+        let left = left.collect();
         self.requeue_effects(left);
     }
 
@@ -855,37 +823,9 @@ impl JsPlatform {
         pending.effects = effects;
     }
 
-    /// Queue the effects of the computations on handles
-    pub fn push_effects(&self, effects: &[ComputationEffect]) {
-        self.push(effects.iter().filter_map(|effect| match *effect {
-            ComputationEffect::Abort { handle, reason } => {
-                Some(HandleEffect::Abort { handle, reason: reason.to_string() })
-            }
-            ComputationEffect::Release { handle } => Some(HandleEffect::Release { handle }),
-            // The service cancels the runs of a search and drops the data frames
-            ComputationEffect::AbortDataSearch { .. } | ComputationEffect::ReleaseDataFrame { .. } => None,
-        }));
-    }
-
-    /// Queue the effects of the connections and the queries on handles, returns what the services of the runtime do
-    pub fn push_registry_effects(&self, effects: &[RegistryEffect]) -> RegistryFollowUp {
-        let mut follow_up = RegistryFollowUp::default();
-        let mut queued = Vec::new();
-        for effect in effects {
-            match *effect {
-                RegistryEffect::Release { handle } => queued.push(HandleEffect::Release { handle }),
-                RegistryEffect::Close { handle } => queued.push(HandleEffect::Close { handle }),
-                RegistryEffect::Abort { handle, reason } => {
-                    queued.push(HandleEffect::Abort { handle, reason: reason.to_string() })
-                }
-                RegistryEffect::CancelSetup => follow_up.cancel_setup = true,
-                RegistryEffect::CancelCatalogUpdate { task_id, reason } => {
-                    follow_up.cancel_catalog_updates.push((task_id, reason))
-                }
-            }
-        }
-        self.push(queued);
-        follow_up
+    /// Queue the effects of an action on handles
+    pub fn push_effects(&self, effects: &[HandleEffect]) {
+        self.push(effects.iter().copied());
     }
 
     /// Close a handle at once, e.g. a channel that a setup doesn't hand out
@@ -1604,17 +1544,11 @@ impl ComputeHost for JsPlatform {
     }
 
     /// A step of a task changed a computation: its slice waits for the next frame, its aborts apply at once
-    fn changed(&self, effects: &[ComputationEffect]) {
+    fn changed(&self, effects: &[HandleEffect]) {
         self.push_effects(effects);
         self.mark(Slice::Computations);
         self.signal(false);
     }
-}
-
-/// A token of the lifetime of a computation in the handle table, the runtime aborts and releases it with the
-/// computation
-pub fn lifetime_token() -> JsValue {
-    Object::new().into()
 }
 
 thread_local! {

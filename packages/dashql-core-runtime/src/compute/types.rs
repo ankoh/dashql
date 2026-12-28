@@ -25,9 +25,6 @@ pub type DataFrameId = u64;
 /// An Arrow table of the host, a handle
 pub type ArrowTableId = Handle;
 
-/// The lifetime of a computation at the host, a handle: aborting it cancels the work on the computation
-pub type LifetimeId = Handle;
-
 /// A point in time in milliseconds since epoch
 pub type Timestamp = i64;
 

@@ -42,7 +42,7 @@ use std::rc::Rc;
 
 use dashql_core::error::Error;
 use dashql_core_runtime::catalog_loader::tables::relations_file_of_entry;
-use dashql_core_runtime::compute::service::{AnalysisHandles, ComputeService};
+use dashql_core_runtime::compute::service::ComputeService;
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as RuntimeAnalyzeOptions;
 use dashql_core_runtime::compute::types::{OrderByConstraint, TableId};
 use dashql_core_runtime::compute::ComputationOutcome;
@@ -51,6 +51,7 @@ use dashql_core_runtime::connections::registry::{
 };
 use dashql_core_runtime::connections::sharing::{self, sanitize_connection_params_for_sharing};
 use dashql_core_runtime::connections::{ConnectionAction, ConnectionParams};
+use dashql_core_runtime::handles::HandleEffect;
 use dashql_core_runtime::host::LogLevel;
 use dashql_core_runtime::query::{QueryExecutionState, QueryId};
 use js_sys::{Array, Function, Object, Promise, Reflect};
@@ -60,7 +61,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{future_to_promise, JsFuture};
 
-use crate::host::{lifetime_token, HandleEffect, JsPlatform, JsRuntimePlatform};
+use crate::host::{JsPlatform, JsRuntimePlatform};
 use crate::query_history::view::{ProfileLayoutView, QueryProfileKeys, QueryProfileProgressView, QueryView};
 use crate::query_history::{progress_recording, QueryProgressFollower};
 use crate::runtime::connections::view::{
@@ -210,6 +211,7 @@ pub struct SliceChange {
 #[tsify(missing_as_null)]
 pub struct ChangeSet {
     pub changes: Vec<SliceChange>,
+    #[tsify(type = "HandleEffect[]")]
     pub effects: Vec<HandleEffect>,
 }
 
@@ -977,13 +979,11 @@ impl Runtime {
             self.platform.release_handle(table);
             return Ok(Promise::resolve(&JsValue::UNDEFINED));
         }
-        let lifetime = self.platform.register(&lifetime_token()).map_err(|error| fail(error.to_string()))?;
-        let handles = AnalysisHandles { table, lifetime };
         let analyze_options = RuntimeAnalyzeOptions { column_aggregates: options.column_aggregates.unwrap_or(true) };
         let analysis = self.computations.analyze_table(
             table_id,
             result,
-            handles,
+            table,
             options.connection_id,
             options.client_context,
             analyze_options,

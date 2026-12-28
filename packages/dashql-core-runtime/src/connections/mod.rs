@@ -3,12 +3,12 @@
 //! A connection owns its catalog, the catalog entry of the relations that the catalog loader publishes and the script
 //! with the functions of the connection. Its setup runs in the host: the host reports every step as an action, with
 //! the time it happened, and the connector of the connection applies it to the details. An action changes the
-//! connection in place and returns the effects that the host applies afterwards, e.g. aborting the running catalog
-//! updates of a connection that is reset. The host applies them before anything else runs, a pending publication into
-//! the catalog then fails before it publishes into the cleared catalog.
+//! connection in place and returns what the host does afterwards, e.g. cancelling the running catalog updates of a
+//! connection that is reset. The host does it before anything else runs, a pending publication into the catalog then
+//! fails before it publishes into the cleared catalog.
 //!
 //! The query executions of a connection and the query actions are the history of `crate::query`, the
-//! binding of the core module holds both and clears the history on `ConnectionEffect::StopQueries`.
+//! binding of the core module holds both and clears the history of a connection that stopped.
 
 pub mod authentication;
 mod catalog_updates;
@@ -53,7 +53,7 @@ pub use salesforce::SalesforceAction;
 pub use trino::TrinoAction;
 
 use crate::catalog_loader::sql::function_script_header;
-use crate::handles::Handle;
+use crate::handles::HandleEffect;
 pub use crate::workbook::CatalogHandle;
 use crate::workbook::{new_catalog, next_revision, ScriptConnection, ScriptConnectionProfile};
 use dashql_buffers::formatting::FormattingDialect;
@@ -120,21 +120,6 @@ impl fmt::Display for ConnectionHealth {
             ConnectionHealth::Failed => "Failed",
         })
     }
-}
-
-/// What the host does after an action, in this order. The channels and the queries are handles of the host
-/// (`crate::handles`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ConnectionEffect {
-    /// Cancel the setup of the connection that is running, e.g. an OAuth flow
-    CancelSetup,
-    /// Drop the queries of the connection: the holder of the history clears it, which aborts the active queries with
-    /// the reason and releases the handles of all queries
-    StopQueries { reason: &'static str },
-    /// Cancel a running catalog update of the catalog loader, it ends as cancelled with the reason
-    CancelCatalogUpdate { task_id: u32, reason: &'static str },
-    /// Close a handle, a channel of the host that the connection owned, and release it
-    Close { handle: Handle },
 }
 
 /// An action on a connection
@@ -212,8 +197,12 @@ impl ConnectionAction {
 pub struct ConnectionOutcome {
     /// Did the action change the connection?
     pub changed: bool,
-    /// The effects for the host, in order
-    pub effects: Vec<ConnectionEffect>,
+    /// The channels of the host that the connection owned, the host closes them
+    pub effects: Vec<HandleEffect>,
+    /// Was the connection reset or deleted? Its setup and its queries stop, the holder of the history clears it.
+    pub stopped: bool,
+    /// The catalog updates that ran when the connection stopped with the reason why they are cancelled
+    pub cancelled_updates: Vec<(u32, &'static str)>,
 }
 
 /// The optional properties of a new connection
@@ -480,7 +469,7 @@ impl ConnectionState {
                 let mut catalog =
                     catalog.try_borrow_mut().map_err(|_| Error::invalid_argument("the catalog is in use"))?;
                 // Pending publishers are stopped before the catalog is cleared
-                self.stop("Connection was reset", &mut outcome.effects);
+                self.stop("Connection was reset", &mut outcome);
                 catalog.clear();
                 outcome.changed = true;
             }
@@ -488,7 +477,7 @@ impl ConnectionState {
                 let catalog = self.catalog.clone();
                 let mut catalog =
                     catalog.try_borrow_mut().map_err(|_| Error::invalid_argument("the catalog is in use"))?;
-                self.stop("Connection was deleted", &mut outcome.effects);
+                self.stop("Connection was deleted", &mut outcome);
                 // The descriptors may have been dropped already, that is no error
                 let _ = catalog.drop_descriptor(self.relation_entry_id);
                 if let Some(script) = self.function_script.take() {
@@ -528,7 +517,7 @@ impl ConnectionState {
                 // A step of an attempt that was replaced, e.g. the failure of a setup that a newer one cancelled. The
                 // channel of the host that it made ready belongs to no connection, it is closed.
                 if let Some(handle) = step.ready_channel() {
-                    outcome.effects.push(ConnectionEffect::Close { handle });
+                    outcome.effects.push(HandleEffect::Close { handle });
                 }
                 return Ok(outcome);
             }
@@ -686,20 +675,16 @@ impl ConnectionState {
 
     /// Stop a connection that is reset or deleted: cancel the setup, the catalog updates and the queries, close the
     /// channel.
-    fn stop(&mut self, reason: &'static str, effects: &mut Vec<ConnectionEffect>) {
+    fn stop(&mut self, reason: &'static str, outcome: &mut ConnectionOutcome) {
         // The steps of the setup that runs change nothing anymore
         self.setup_epoch += 1;
-        effects.push(ConnectionEffect::CancelSetup);
+        outcome.stopped = true;
         let updates = std::mem::take(&mut self.catalog_updates);
-        for task_id in updates.tasks_running.keys() {
-            effects.push(ConnectionEffect::CancelCatalogUpdate { task_id: *task_id, reason });
-        }
-        // The queries run on the channel of the stopped connection, the host stops them at the backend
-        effects.push(ConnectionEffect::StopQueries { reason });
+        outcome.cancelled_updates = updates.tasks_running.keys().map(|task_id| (*task_id, reason)).collect();
         self.status = ConnectionStatus::NotStarted;
         self.health = ConnectionHealth::NotStarted;
         self.setup_attempt_params = None;
         self.setup_attempt_draft = None;
-        self.details.reset(effects);
+        self.details.reset(&mut outcome.effects);
     }
 }

@@ -23,6 +23,7 @@ use std::rc::Rc;
 
 use dashql_core_runtime::compute::types::TableId;
 use dashql_core_runtime::connections::registry::ConnectionRegistry;
+use dashql_core_runtime::handles::HandleEffect;
 use dashql_core_runtime::host::LogLevel;
 use dashql_core_runtime::perf_marks::measure_with;
 use dashql_core_runtime::query::{QueryExecutionHistory, QueryId};
@@ -35,7 +36,6 @@ use super::{
     ChangeSet, Runtime, SliceChange, SliceId, COMPUTATION, CONNECTION, CONNECTION_LIST, QUERY, ROOT, RUN, SCRIPT,
     STORAGE, WORKBOOK, WORKBOOK_DERIVED, WORKBOOK_LIST,
 };
-use crate::host::HandleEffect;
 
 /// A slice that a service changed
 #[derive(Clone, Copy, Debug)]

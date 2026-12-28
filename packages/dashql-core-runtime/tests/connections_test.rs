@@ -5,6 +5,7 @@ use dashql_core::catalog::{CatalogEntryId, CatalogLayer};
 use dashql_core::pack::pack_catalog_descriptor;
 use dashql_core::script::Script;
 use dashql_core_runtime::connections::*;
+use dashql_core_runtime::handles::HandleEffect;
 use serde_json::json;
 
 /// 2026-01-01T00:00:00.000Z
@@ -22,7 +23,7 @@ fn hyper() -> ConnectionState {
     connection(ConnectionParams::default_for(ConnectorType::Hyper))
 }
 
-fn apply(connection: &mut ConnectionState, action: ConnectionAction) -> Vec<ConnectionEffect> {
+fn apply(connection: &mut ConnectionState, action: ConnectionAction) -> Vec<HandleEffect> {
     connection.apply(action, NOW).unwrap().effects
 }
 
@@ -73,33 +74,17 @@ fn stopping_aborts_the_pending_publishers_and_clears_the_running_tasks() {
             },
         );
         let revision = database.revision();
-        let effects = apply(&mut database, stop.clone());
-        // The host stops the setup and the tasks right after the action, before anything else runs
-        assert_eq!(
-            effects,
-            vec![
-                ConnectionEffect::CancelSetup,
-                ConnectionEffect::CancelCatalogUpdate { task_id: 0, reason },
-                ConnectionEffect::CancelCatalogUpdate { task_id: 1, reason },
-                ConnectionEffect::StopQueries { reason },
-            ],
-            "{stop:?}"
-        );
+        let outcome = database.apply(stop.clone(), NOW).unwrap();
+        // The host stops the setup, the queries and the tasks right after the action, before anything else runs
+        assert!(outcome.stopped, "{stop:?}");
+        assert_eq!(outcome.cancelled_updates, [(0, reason), (1, reason)], "{stop:?}");
+        assert!(outcome.effects.is_empty(), "{stop:?}");
         assert!(database.catalog_updates().tasks_running.is_empty());
         assert_eq!(database.catalog_updates().current_full_refresh, None);
         assert!(database.catalog().borrow().descriptor_bytes(database.relation_entry_id()).is_none());
         assert_eq!(database.status(), ConnectionStatus::NotStarted);
         assert_eq!(database.health(), ConnectionHealth::NotStarted);
         assert!(database.revision() > revision);
-    }
-}
-
-#[test]
-fn stopping_stops_the_running_queries() {
-    // The queries of a connection are kept by the query executions, the host stops them
-    for stop in [ConnectionAction::Reset, ConnectionAction::Delete] {
-        let mut database = hyper();
-        assert!(apply(&mut database, stop).iter().any(|effect| matches!(effect, ConnectionEffect::StopQueries { .. })));
     }
 }
 
@@ -658,7 +643,7 @@ fn reset_closes_the_channel_and_keeps_the_setup_params() {
         }),
     );
     let effects = apply(&mut connection, ConnectionAction::Reset);
-    assert_eq!(effects.last(), Some(&ConnectionEffect::Close { handle: 5 }));
+    assert_eq!(effects.last(), Some(&HandleEffect::Close { handle: 5 }));
     assert!(connection.details().channel.is_none());
     assert_eq!(connection.details().setup_params, Some(hyper_params("a").params));
     // A connection that was online stays active
@@ -680,7 +665,7 @@ fn a_new_setup_closes_the_channel_that_it_replaces() {
         &mut connection,
         ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: hyper_params("a").params }),
     );
-    assert_eq!(effects, vec![ConnectionEffect::Close { handle: 1 }]);
+    assert_eq!(effects, vec![HandleEffect::Close { handle: 1 }]);
     assert!(connection.details().channel.is_none());
     // A channel that replaces another one closes it as well
     apply(
@@ -697,7 +682,7 @@ fn a_new_setup_closes_the_channel_that_it_replaces() {
             params: hyper_params("a").params,
         }),
     );
-    assert_eq!(effects, vec![ConnectionEffect::Close { handle: 2 }]);
+    assert_eq!(effects, vec![HandleEffect::Close { handle: 2 }]);
     // A salesforce connection that sets up again closes the channel of the host as well, a switch of the connector too
     let mut connection = hyper();
     apply(
@@ -708,7 +693,7 @@ fn a_new_setup_closes_the_channel_that_it_replaces() {
         }),
     );
     let effects = apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error("boom"))));
-    assert_eq!(effects, vec![ConnectionEffect::Close { handle: 4 }]);
+    assert_eq!(effects, vec![HandleEffect::Close { handle: 4 }]);
 }
 
 // Connection params
@@ -830,7 +815,7 @@ fn trino_reset_and_delete_drop_the_channel_and_clear_the_setup() {
 
         // The connection owns the channel, no handle of the host closes
         let effects = apply(&mut connection, stop);
-        assert!(!effects.iter().any(|effect| matches!(effect, ConnectionEffect::Close { .. })));
+        assert!(!effects.iter().any(|effect| matches!(effect, HandleEffect::Close { .. })));
         assert!(connection.details().channel.is_none());
         assert_eq!(connection.details(), &initial);
     }
@@ -871,7 +856,7 @@ fn a_setup_ignores_the_steps_of_the_attempt_that_it_replaced() {
     );
     assert!(effects.is_empty());
     let effects = apply(&mut connection, step(first, ready(6)));
-    assert_eq!(effects, [ConnectionEffect::Close { handle: 6 }]);
+    assert_eq!(effects, [HandleEffect::Close { handle: 6 }]);
     assert_eq!((connection.health(), handle(&connection)), (ConnectionHealth::Online, Some(5)));
     assert_eq!(connection.revision(), revision);
     // The late ready step of Trino hands no handle, its channel goes with the step
@@ -893,8 +878,7 @@ fn a_reset_or_delete_ignores_the_late_steps_of_the_setup() {
         );
         apply(&mut connection, step(attempt, ConnectionAction::Trino(trino_ready())));
         apply(&mut connection, step(attempt, ConnectionAction::HealthCheckStarted));
-        let effects = apply(&mut connection, stop.clone());
-        assert!(effects.contains(&ConnectionEffect::CancelSetup));
+        assert!(connection.apply(stop.clone(), NOW).unwrap().stopped);
         // The probe of the health check ends after the stop, the setup reports its cancellation
         apply(&mut connection, step(attempt, ConnectionAction::HealthCheckCancelled));
         apply(

@@ -151,8 +151,8 @@ impl Connections {
         self.platform.now()
     }
 
-    /// Hand the effects of the registry to the host and to the services: the effects on handles, the cancelled setups
-    /// and catalog updates, the queries that stop and the computations of the results that a later result of their
+    /// Hand the outcome of the registry to the host and to the services: the effects on handles, the cancelled setup and
+    /// catalog updates, the queries that stop and the computations of the results that a later result of their
     /// connection superseded. The change marks the query of the action, or the queries of the history; the connection
     /// moves with the lists of the history. A change that is urgent lets the catalog loader follow the registry, e.g. a
     /// query that started or finished.
@@ -169,7 +169,7 @@ impl Connections {
                 None => Slice::Queries(connection_id),
             });
         }
-        let follow_up = self.platform.push_registry_effects(&outcome.effects);
+        self.platform.push_effects(&outcome.effects);
         for query_id in &outcome.stopped {
             // The cancel happens in the call, the query ends on its own
             self.cancel_now(*query_id);
@@ -178,12 +178,12 @@ impl Connections {
         for query_id in &outcome.superseded {
             self.delete_computation_of(*query_id);
         }
-        if follow_up.cancel_setup {
+        if outcome.cancel_setup {
             self.cancel_setup(connection_id);
         }
         if let Some(loader) = self.loader() {
-            for (task_id, reason) in follow_up.cancel_catalog_updates {
-                loader.cancel(task_id, reason);
+            for (task_id, reason) in &outcome.cancelled_updates {
+                loader.cancel(*task_id, reason);
             }
         }
         if outcome.changed || !outcome.effects.is_empty() {

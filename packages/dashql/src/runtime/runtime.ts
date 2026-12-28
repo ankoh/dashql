@@ -187,8 +187,7 @@ function destroyedError(): Error {
 /// Once `destroy` started, the commands refuse: a command that returns a promise rejects, `dispatch` fails, a command
 /// without a result does nothing. The reads return null once the module is freed.
 export class Runtime {
-    /// The handle table of the platform: the Arrow tables, the channels, the records of the queries of the host, the
-    /// lifetimes of the computations
+    /// The handle table of the platform: the Arrow tables, the channels, the files of imports and exports
     readonly handles = new HandleTable();
     /// The views of the runtime
     readonly store: RuntimeStore;

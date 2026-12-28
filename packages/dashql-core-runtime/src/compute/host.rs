@@ -12,11 +12,10 @@
 
 use arrow_schema::SchemaRef;
 
-use crate::handles::Handle;
+use crate::handles::{Handle, HandleEffect};
 use crate::host::{Host, HostError};
 
 use super::types::TableId;
-use super::ComputationEffect;
 
 /// The id of a run of a task, or of the import of a result
 pub type RunId = u64;
@@ -80,7 +79,6 @@ pub trait ComputeHost: Host {
     fn release(&self, handle: Handle);
     /// Abort the calls of a run that are still running
     fn cancel(&self, run: RunId);
-    /// A task changed the state, with the effects of its actions that the host applies (aborted and released handles,
-    /// aborted data searches). The service drops the released data frames itself.
-    fn changed(&self, effects: &[ComputationEffect]);
+    /// A task changed the state, with the Arrow tables that the host releases
+    fn changed(&self, effects: &[HandleEffect]);
 }

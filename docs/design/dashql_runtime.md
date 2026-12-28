@@ -135,7 +135,7 @@ declared in `packages/dashql-core-bindings/src/host.rs`) from the members above,
 | Group | What the runtime asks for | Built by |
 |---|---|---|
 | `clock`, `log`, `newTrace` | Time, timers, the log, and the traces of the log: the statements of a script in a workbook run share a trace, each has a span of its own, and the card of the script shows the log messages of the trace | `runtime.ts` |
-| `handles` | The handle table: `register`, `get`, `duplicate`, `release`, `close`, `abort` | `store/handles.ts` |
+| `handles` | The handle table: `register`, `get`, `duplicate`, `release`, `close` | `store/handles.ts` |
 | `tables` | Arrow tables by handle: `open`, `push`, `finish` of a streamed table, `read`, `describe` | `store/runtime_tables.ts` |
 | `compute` | The compute database: import a table by handle, create a table from a SELECT, query into Arrow IPC or into a table, drop, cancel a run | `compute_platform.ts` |
 | `http` | `fetch` and `abort` by id | `platform_requests.ts` |
@@ -251,7 +251,7 @@ A parent lists the ids of its children, not their revisions: a keystroke changes
    change of state marks its slice; the property test of `runtime_changes.test.ts` checks that every view an action
    changed is named. The queries are marked one by one: the progress of a query moves only that query, its connection
    or history moves when a query starts or finishes.
-4. The store aborts and closes at once, then reads the views of each changed kind with one `views(kind, ids, known)`
+4. The store closes at once, then reads the views of each changed kind with one `views(kind, ids, known)`
    call, in the order of the changes. The order of the kinds is the one of `Changes` in `changes.rs`; no projection
    reads another slice.
 5. A slice keeps its object while its revision doesn't move. A fresh view is shared with the previous one (`share` of
@@ -404,13 +404,12 @@ freed, the fetches and OAuth flows are aborted, and the pins of the result files
 
 ### Handles
 
-The handle table (`store/handles.ts`) holds the JavaScript objects that Rust names by number: channels, the records of
-queries that the host runs, the Arrow tables of results and computations, the lifetimes of computations, archives and
-files of imports and exports. A handle is never given out twice.
+The handle table (`store/handles.ts`) holds the JavaScript objects that Rust names by number: channels, the Arrow tables
+of results and computations, archives and files of imports and exports. A handle is never given out twice.
 
-The runtime lets go of a handle with an effect: `release` (forget), `close` (close the object, e.g. a channel, and
-forget it) or `abort` (abort the object, it stays until a release). Aborts and closes apply at once, the runtime calls
-the handle table in a task of its own; a closed object keeps its handle until the flush. No view of the store names a
+The runtime lets go of a handle with an effect (`HandleEffect` of `handles.rs` in the core runtime): `release` (forget)
+or `close` (close the object, e.g. a channel, and forget it). A close applies at once, the runtime calls the handle
+table in a task of its own; a closed object keeps its handle until the flush. No view of the store names a
 handle that is gone: the store forgets the released and closed handles after it read the views of the flush, and keeps
 them while a slice holds an older view, busy or asked for again; the runtime keeps the releases while a slice was busy
 when the store took the changes. Every effect tells the host. `HandleTable.apply` runs every effect even if one throws.
