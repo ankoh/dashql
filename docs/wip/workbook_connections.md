@@ -14,7 +14,7 @@ its connection. A workbook that someone shared then says what it needs before it
 | The console: the same rows in its sidebar, above the inputs | done |
 | The board: the same section above the inputs | done |
 | The health of a connection of the workbook shows in its card alone, the bar of the workbook shows none | done |
-| A button Connections in the stripe at the top right with an overlay of every connection (`WorkbookConnectionsOverlay`); the left sidebar holds no connections | done |
+| The page of the connections at `/connections` with their catalogs (`ConnectionsPage`), a page of the rail; the left sidebar holds no connections | done |
 | The dataflow canvas: a box per connection with its edges | done |
 | Replace a connection that is gone from its row | planned |
 
@@ -27,7 +27,7 @@ picking it for a script, in the header of the script or in the composer; the sec
 - **The embedded Hyper** has a row only if a script runs on it. Every workbook uses it for the materialized results of
   scans, the attachments and the data frames, a row for that would be noise.
 - **The pending connection** of a workbook, the connection of the next script while it has none, has no row: the
-  composer shows it with its health, the overlay of the connections opens its settings. A workbook without scripts has
+  composer shows it with its health and opens its settings. A workbook without scripts has
   no section. `connectionIds` of the workbook view keeps the pending connection, a connection that a workbook uses is
   never deleted; the section takes the connections of the scripts alone (`scriptConnectionIds`).
 - **A shared connection**, a workbook without scripts that holds a connection (`design/workbook_tables.md`), passes
@@ -36,10 +36,10 @@ picking it for a script, in the header of the script or in the composer; the sec
 ## A row
 
 A connection is a small card of one line, the cards wrap in a row like the filters of the parameters: the logo of the
-connector and the label of the connection, its health at the right like in the rows of the connection tree (a dot, a
+connector and the label of the connection, its health at the right like in the list of the connections (a dot, a
 spinner while it connects), in words in its tooltip. A click on the card opens the settings of the connection
-(`ConnectionSettingsOverlay`), where it connects, nothing connects by itself; the arrow at its end opens the overview
-with the catalog and the queries in place of the view. A hovered run button that a connection blocks pulses the rows that are not
+(`ConnectionSettingsOverlay`), where it connects, nothing connects by itself; the arrow at its end shows the
+connection with its catalog on the page of the connections. A hovered run button that a connection blocks pulses the rows that are not
 connected. The cards are the one place that shows the health of a connection of the workbook. A connection that is gone
 has no row yet, the import maps it.
 
@@ -59,13 +59,24 @@ references and the relation edges (`workbook_run/plan.rs`).
 
 ## The connections of the app
 
-The left sidebar holds the workbooks, no connections. The button Connections in the stripe
-at the top right, before the client, the version and the color scheme (`NavBarActions`, also in the dark chrome of a
-compact window), opens an overlay of every connection of the app
-(`workbook/connections/workbook_connections_overlay.tsx`): those of the workbook of the page, those of other workbooks
-and the unused ones, with the creation, the merge, the replacement, the deletion and the settings of a connection. A
-new connection is the pending connection of the workbook. A page without a workbook has no button. A connection of the
-overlay opens its overview in place of the views of the workbook and closes the overlay: the open overview is held
-above the page and the stripe (`ConnectionOverviewProvider` in `NavBarContainer`). The button shows no health: the
-section of the workbook shows the health of what the workbook needs. The settings of a connection delete it as well
-(`ConnectionDeleteBar`), a connection that scripts run on names the number of its workbooks instead.
+The connections have a page of their own (`connections/page/connections_page.tsx`), the last page of the rail. It
+belongs to no workbook: `/connections` lists the connections, `/connections/<id>` shows one, and the query names a
+relation of its catalog (`?database=hive&schema=sales&table=orders`, `relationSearch` of `app/router.ts`). The state of
+the route keeps the workbook, so the other pages of the rail lead back to it. The views of the workbook stay mounted
+behind the page.
+
+- **The list** has every connection of the app in one flat list with its health, and in the menu of a row the settings,
+  the rename, the refresh, the shared link, the merge, the replacement and the deletion. The button above it creates a
+  connection and opens its settings; no workbook uses the connection until a script runs on it.
+- **The bar** names the connection, its health and its facts: the endpoint, the user, the tables of the catalog and the
+  workbooks that use it. Refresh and Settings are at its end.
+- **The catalog** is a virtualized tree of the databases, the schemas and the tables, built from the flat catalog of the
+  core (`connection_catalog.ts`). The filter runs in the core (`flattenMatching`) and keeps the tables whose qualified
+  name contains the text.
+- **The relation** shows its columns, and below them its first 100 rows. The page never reads rows by itself: the
+  preview is empty until the user asks for it, and another relation starts empty again. The core writes the query
+  (`describeRelation`).
+
+A compact window shows one level at a time, the list, the connection or the relation, with breadcrumbs that lead back
+up (`design/narrow_layouts.md`). The settings of a connection delete it as well (`ConnectionDeleteBar`), a connection
+that scripts run on names the number of its workbooks instead.

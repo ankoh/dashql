@@ -126,7 +126,7 @@ export interface SalesforceLogin {
 export interface AnalyzeTableOptions {
     /// The connection that ran the query of the result, its query history lists the queries of the computation
     connectionId?: string | null;
-    /// The client context of the queries of a result without a connection, e.g. of the connection overview
+    /// The client context of the queries of a result without a connection
     clientContext?: EmbeddedClientContext | null;
     /// Compute the summaries of the columns, false for a table that shows no column plots
     columnAggregates?: boolean;
@@ -461,6 +461,14 @@ export class Runtime {
     /// whose pending connection it is before it deletes the connection.
     connectionUsage(connectionId: string): core.ConnectionUsageView {
         return this.live().connectionUsage(connectionId);
+    }
+
+    /// Describe a relation of the catalog of a connection: its name as SQL, its columns with their types and the query
+    /// that previews its rows. Null for a relation that the catalog doesn't hold, and once the runtime was destroyed: a
+    /// render reads it.
+    describeRelation(connectionId: string, database: string, schema: string, table: string): core.RelationDescriptionView | null {
+        if (this.stopping) return null;
+        return this.module.describeRelation(connectionId, database, schema, table) ?? null;
     }
 
     /// The other connections of the authentication of a connection: the same server as the same user, they connect and

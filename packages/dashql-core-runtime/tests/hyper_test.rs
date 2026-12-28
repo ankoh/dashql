@@ -1243,7 +1243,7 @@ fn labels_of_connections() {
     let mut hyper = ConnectionState::from_params("h", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
     assert_eq!(connection_label_parts(&hyper, None).text(), "Hyper Wasm");
     assert_eq!(connection_label_parts(&hyper, Some(2)).text(), "Hyper #2 Wasm");
-    assert!(is_hyper_wasm_connection(&hyper) && supports_connection_overview(&hyper));
+    assert!(is_hyper_wasm_connection(&hyper));
     hyper.apply(ConnectionAction::Rename("Mine".to_string()), 0.0).unwrap();
     assert_eq!(
         connection_label_parts(&hyper, Some(2)),
@@ -1260,7 +1260,14 @@ fn labels_of_connections() {
     )));
     let trino = ConnectionState::from_params("t", ConnectionParams::default_for(ConnectorType::Trino), 0.0);
     assert_eq!(connection_label_parts(&trino, None).text(), "Trino Http");
-    assert!(!supports_connection_overview(&trino));
+    assert_eq!((connection_location(&hyper), connection_user(&hyper)), (None, None));
+    assert_eq!(connection_location(&link).as_deref(), Some("http://127.0.0.1:1"));
+    let trino = ConnectionParams::from_object(object(json!({
+        "trino": { "endpoint": "https://trino", "auth": { "basic": { "username": "ada" } } }
+    })));
+    let trino = ConnectionState::from_params("t", trino.unwrap(), 0.0);
+    assert_eq!(connection_location(&trino).as_deref(), Some("https://trino"));
+    assert_eq!(connection_user(&trino).as_deref(), Some("ada"));
 }
 
 #[test]

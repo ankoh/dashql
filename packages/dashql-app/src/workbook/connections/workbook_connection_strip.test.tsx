@@ -82,16 +82,16 @@ describe('WorkbookConnectionRows', () => {
         expect(endpoint()).toBe('https://warehouse.example');
     });
 
-    it('opens the overview of a connection when the page offers it', () => {
+    it('shows a connection when the page offers it', () => {
         const connections = [trino('lake', ConnectionHealth.ONLINE)];
-        const overview = () => container.querySelector<HTMLButtonElement>('[data-testid="workbook-connection-overview"]');
+        const show = () => container.querySelector<HTMLButtonElement>('[data-testid="workbook-connection-show"]');
         act(() => root.render(<FakeRuntime runtime={runtime}><WorkbookConnectionRows connections={connections} attention={false} /></FakeRuntime>));
-        expect(overview()).toBeNull();
-        const onOpenOverview = vi.fn();
-        act(() => root.render(<FakeRuntime runtime={runtime}><WorkbookConnectionRows connections={connections} attention={false} onOpenOverview={onOpenOverview} /></FakeRuntime>));
-        expect(overview()!.getAttribute('aria-label')).toBe('Open the overview of Trino Http');
-        act(() => overview()!.click());
-        expect(onOpenOverview).toHaveBeenCalledWith('lake');
+        expect(show()).toBeNull();
+        const onShowConnection = vi.fn();
+        act(() => root.render(<FakeRuntime runtime={runtime}><WorkbookConnectionRows connections={connections} attention={false} onShowConnection={onShowConnection} /></FakeRuntime>));
+        expect(show()!.getAttribute('aria-label')).toBe('Show the connection Trino Http');
+        act(() => show()!.click());
+        expect(onShowConnection).toHaveBeenCalledWith('lake');
         expect(settings()).toBeNull();
     });
 

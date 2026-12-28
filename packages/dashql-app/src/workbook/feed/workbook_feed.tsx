@@ -67,7 +67,7 @@ export interface WorkbookFeedProps {
     /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// Whether the feed is the visible, interactive layer. The feed stays mounted (just hidden) while
-    /// another view, e.g. a connection overview, is open so it keeps its scroll position and measured row heights;
+    /// another view, e.g. the dashboard, is open so it keeps its scroll position and measured row heights;
     /// while inactive its global key handlers must stand down so Escape/Enter belong to the overlay.
     active: boolean;
     /// The script that the feed scrolls to once it has it, e.g. one opened from the sidebar. The script stays in view
@@ -261,7 +261,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const handleTargetScript = React.useCallback((fileName: string) => handleMention(scriptDisplayName(fileName), fileName), [handleMention]);
     const handleMentionAttachment = React.useCallback((name: string) => handleMention(name, null), [handleMention]);
 
-    // The feed stays mounted (just hidden) while another view, e.g. a connection overview, is open, so its global
+    // The feed stays mounted (just hidden) while another view, e.g. the dashboard, is open, so its global
     // key handlers would otherwise keep firing behind the overlay. Gate them all on the active flag.
     const feedActive = props.active;
     // A modal dialog keeps Enter and Escape, e.g. Escape closes the chart builder instead of rejecting the diff that

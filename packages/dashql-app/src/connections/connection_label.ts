@@ -20,3 +20,20 @@ export function connectionLabelOf(connection: Pick<ConnectionState, 'connectionI
 export function isListedConnection(list: Pick<core.ConnectionListView, 'connections'> | null | undefined, connectionId: string): boolean {
     return list?.connections.some(entry => entry.connectionId === connectionId && entry.listed) ?? false;
 }
+
+/// The connections that a workbook can pick: its own connections come first, followed by the connections of other
+/// workbooks and active connections that no workbook uses.
+export function listedConnections(
+    connections: ReadonlyMap<string, ConnectionState>,
+    list: Pick<core.ConnectionListView, 'connections'> | null,
+    currentWorkbookConnections: readonly ConnectionState[],
+): ConnectionState[] {
+    const listed = [...currentWorkbookConnections];
+    const seen = new Set(listed.map(database => database.connectionId));
+    for (const [connectionId, database] of connections) {
+        if (!seen.has(connectionId) && isListedConnection(list, connectionId)) {
+            listed.push(database);
+        }
+    }
+    return listed;
+}

@@ -17,8 +17,6 @@ import { NavRail, useNavRailWide } from './nav_rail.js';
 import { useDeviceSymbol, useMacWindow } from './window_layout.js';
 import { useColorSchemeToggle } from '../config/color_scheme.js';
 import { useOpenGreeter } from '../workbook/workbook_creation.js';
-import { WorkbookConnectionsOverlay } from '../workbook/connections/workbook_connections_overlay.js';
-import { ConnectionOverviewProvider } from '../workbook/views/connection_overview.js';
 
 const LOG_CTX = "navbar";
 
@@ -29,7 +27,6 @@ interface NavBarItemProps {
     anchor: object;
     /// Opens a controlled overlay, an uncontrolled one opens with the click of its anchor props
     onClick?: () => void;
-    'data-testid'?: string;
 }
 
 const NavBarItem = ({ label, icon, anchor, ...props }: NavBarItemProps) => (
@@ -43,28 +40,6 @@ const NavBarItem = ({ label, icon, anchor, ...props }: NavBarItemProps) => (
 
 /// Overlays open below the bar at the top
 const OVERLAY_POSITION = { side: AnchorSide.OutsideBottom, align: AnchorAlignment.End, anchorOffset: 16 };
-
-/// The connections of the app, of the workbook that the page shows first. Without a workbook there is none.
-const ConnectionsButton = (props: { workbookId: string | null }) => (
-    <div className={styles.tab}>
-        <WorkbookConnectionsOverlay
-            workbookId={props.workbookId}
-            renderAnchor={(p: object) => (
-                <NavBarItem
-                    anchor={p}
-                    label="Connections"
-                    data-testid="workbook-connections-button"
-                    icon={(
-                        <svg width="14px" height="14px" aria-hidden="true">
-                            <use xlinkHref={`${symbols}#database`} />
-                        </svg>
-                    )}
-                />
-            )}
-            {...OVERLAY_POSITION}
-        />
-    </div>
-);
 
 const InternalsButton = (props: { workbookId: string | null }) => {
     const [showInternalsViewerOverlay, setInternalsViewerOverlay] = React.useState<boolean>(false);
@@ -182,11 +157,10 @@ export const CompactNavBar = (props: { showInternals?: boolean }): React.ReactEl
     );
 };
 
-/// The overlays at the end of the stripe: the connections, the client, the version and the color scheme. The dark chrome
+/// The overlays at the end of the stripe: the client, the version and the color scheme. The dark chrome
 /// of a compact workbook shows them where a compact window has no stripe (docs/design/narrow_layouts.md).
 export const NavBarActions = (props: { workbookId: string | null; className?: string }): React.ReactElement => (
     <div className={props.className ?? styles.top_bar_actions}>
-        <ConnectionsButton workbookId={props.workbookId} />
         <InternalsButton workbookId={props.workbookId} />
         <VersionButton iconSize={14} />
         <ColorSchemeButton />
@@ -210,9 +184,7 @@ export function NavBarContainer(props: { children: React.ReactElement }) {
         logger.debug("Navigated to path", { "path": location.pathname }, LOG_CTX);
     }, [location.pathname, logger]);
 
-    // The overlay of the connections in the stripe opens the overview of a connection in place of the workbook
     return (
-        <ConnectionOverviewProvider>
         <div className={railWide ? `${styles.container} ${styles.container_wide}` : styles.container}>
             <NavRail key={0} />
             <div key={1} className={styles.page_container}>
@@ -223,6 +195,5 @@ export function NavBarContainer(props: { children: React.ReactElement }) {
                 <NavBarActions workbookId={route.workbookId} />
             </header>
         </div>
-        </ConnectionOverviewProvider>
     );
 }

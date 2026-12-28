@@ -108,6 +108,8 @@ export type {
     WorkbookAction,
     DispatchOutcome,
     ConnectionUsageView,
+    RelationColumnView,
+    RelationDescriptionView,
     ChangeSet,
     SliceChange,
     HandleEffect,

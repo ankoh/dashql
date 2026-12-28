@@ -22,6 +22,7 @@ export const SETTLE_IMPORTED_WORKBOOK = Symbol("SETTLE_IMPORTED_WORKBOOK");
 export const OPEN_WORKBOOK = Symbol("OPEN_WORKBOOK");
 export const OPEN_EPHEMERAL_WORKBOOK = Symbol("OPEN_EPHEMERAL_WORKBOOK");
 export const PROMOTE_WORKBOOK = Symbol("PROMOTE_WORKBOOK");
+export const KEEP_CONNECTIONS = Symbol("KEEP_CONNECTIONS");
 
 /// What shows in place of the views of a workbook, a part of its path: `/workbooks/<id>/shell`
 export type WorkbookArea = 'shell' | 'agent';
@@ -47,6 +48,53 @@ export function workbookAreaFromPathname(pathname: string): WorkbookArea | null 
     return (WORKBOOK_PATHNAME.exec(pathname)?.[2] ?? null) as WorkbookArea | null;
 }
 
+const CONNECTIONS_PATHNAME = /^\/connections(?:\/([^/]+))?\/?$/;
+
+/// The path of the page of the connections, or of one of them. The page belongs to no workbook, the route context keeps
+/// the workbook that the other pages go back to.
+export function connectionsPath(connectionId: string | null = null): string {
+    return connectionId == null ? '/connections' : `/connections/${encodeURIComponent(connectionId)}`;
+}
+
+export function isConnectionsPathname(pathname: string): boolean {
+    return CONNECTIONS_PATHNAME.test(pathname);
+}
+
+/// The connection of a path of the page of the connections, null for the list and another path
+export function connectionIdFromPathname(pathname: string): string | null {
+    const connectionId = CONNECTIONS_PATHNAME.exec(pathname)?.[1];
+    if (connectionId == null) return null;
+    try {
+        return decodeURIComponent(connectionId);
+    } catch {
+        return null;
+    }
+}
+
+/// The names of a relation in a catalog. The database and the schema of a relation that a script declares without them
+/// are empty.
+export interface RelationNames {
+    database: string;
+    schema: string;
+    table: string;
+}
+
+/// The query of the path of a connection that shows a relation of its catalog
+export function relationSearch(relation: RelationNames): string {
+    const params = new URLSearchParams();
+    if (relation.database !== '') params.set('database', relation.database);
+    if (relation.schema !== '') params.set('schema', relation.schema);
+    params.set('table', relation.table);
+    return `?${params.toString()}`;
+}
+
+/// The relation that the query of a path names, null without one
+export function relationFromSearch(search: string): RelationNames | null {
+    const params = new URLSearchParams(search);
+    const table = params.get('table');
+    return table ? { database: params.get('database') ?? '', schema: params.get('schema') ?? '', table } : null;
+}
+
 /// The path that a navigation to a workbook goes to. An open shell or agent stays open and shows the one of
 /// the workbook.
 function nextWorkbookPath(pathname: string, workbookId: string): string {
@@ -62,6 +110,7 @@ export type RouteTarget =
     | VariantKind<typeof OPEN_WORKBOOK, string>
     | VariantKind<typeof OPEN_EPHEMERAL_WORKBOOK, string>
     | VariantKind<typeof PROMOTE_WORKBOOK, string>
+    | VariantKind<typeof KEEP_CONNECTIONS, string>
     ;
 
 /// The imported workbook of a route stays imported only while the route keeps showing it
@@ -175,6 +224,17 @@ export function useRouterNavigate() {
                     } satisfies RouteContext
                 });
                 break;
+            case KEEP_CONNECTIONS:
+                // The page of the connections stays, e.g. at the startup, with a workbook that the other pages go back to
+                navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
+                    replace: true,
+                    state: {
+                        workbookId: route.value,
+                        openingWorkbook: false,
+                        importedWorkbookId: null,
+                    } satisfies RouteContext
+                });
+                break;
             case PROMOTE_WORKBOOK:
                 // Replaces the root, going back would promote the workbook again
                 navigate(nextWorkbookPath(location.pathname, route.value), {
@@ -188,6 +248,18 @@ export function useRouterNavigate() {
                 break;
         }
     }, [navigate, context, location, runtime]);
+}
+
+/// Show the page of the connections, a connection or a relation of its catalog, a step of the history. The other pages
+/// go back to the workbook of the route.
+export function useShowConnections(): (connectionId: string | null, relation?: RelationNames) => void {
+    const navigate = useNavigate();
+    const location = useLocation();
+    return React.useCallback((connectionId: string | null, relation?: RelationNames) => {
+        const pathname = connectionsPath(connectionId);
+        const search = relation == null ? '' : relationSearch(relation);
+        if (pathname !== location.pathname || search !== location.search) navigate({ pathname, search }, { state: location.state });
+    }, [navigate, location]);
 }
 
 /// Select the workbook that is opening, once the app shows it, see `openingWorkbook` of the route context. The app

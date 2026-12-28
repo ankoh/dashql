@@ -1,0 +1,115 @@
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+}
+
+/* The row highlights as a whole, the menu at its end is a button of its own */
+.row {
+    display: flex;
+    align-items: center;
+    height: 30px;
+    padding-right: 2px;
+    border: 1px solid transparent;
+    border-radius: var(--border_radius);
+    color: var(--color_fg);
+}
+
+.row:hover,
+.row:has(:focus-visible) {
+    border-color: var(--color_border);
+    background: var(--color_bg_hover);
+}
+
+.row_selected,
+.row_selected:hover {
+    border-color: var(--color_border);
+    background: var(--color_bg_selected);
+}
+
+.main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 100%;
+    padding: 0 4px 0 8px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+}
+
+.logo {
+    flex-shrink: 0;
+}
+
+.texts {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+/* The bar of the connection shows its facts next to the list */
+.facts {
+    display: none;
+}
+
+.connection_rename_input {
+    appearance: none;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 1px 4px;
+    border: 1px solid var(--color_focus);
+    border-radius: var(--border_radius);
+    background-color: var(--color_bg_card);
+    color: inherit;
+    font-family: var(--font_family);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.database_menu_button {
+    color: var(--color_fg_muted);
+}
+
+/* The list is a page of its own on a compact window: rows from edge to edge with the facts below the name */
+@media only screen and (max-width: 839px) {
+    .list {
+        gap: 0;
+        padding: 0;
+    }
+    .row {
+        height: 60px;
+        padding-right: 8px;
+        border: none;
+        border-bottom: 1px solid var(--color_border_muted);
+        border-radius: 0;
+    }
+    .main {
+        gap: 12px;
+        padding-left: 16px;
+        font-size: var(--font_size_body);
+        font-weight: 600;
+    }
+    .facts {
+        display: block;
+        color: var(--color_fg_muted);
+        font-size: var(--font_size_small);
+        font-weight: 400;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

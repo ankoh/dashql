@@ -8,8 +8,8 @@ import { connectionMergeCandidates } from './connection_merge.js';
 import { createDefaultConnectionParamsForConnector } from '@akohn/dashql/platform/connections/connection_params';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { CONNECTOR_INFOS, CONNECTOR_TYPES, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { ConnectionRowMenu } from './connection_tree.js';
-import { testConnectionTreeActions } from './connection_tree_test_actions.js';
+import { ConnectionRowMenu } from './connection_list.js';
+import { testConnectionListActions } from './connection_list_test_actions.js';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
@@ -114,7 +114,7 @@ describe('connection merge ui', () => {
                 <FakeRuntime><ConnectionRowMenu
                     database={database('target', grpc('http://hyper'))}
                     label="Hyper gRPC"
-                    actions={testConnectionTreeActions({ merge, mergeCandidateCount: () => mergeCandidateCount })}
+                    actions={testConnectionListActions({ merge, mergeCandidateCount: () => mergeCandidateCount })}
                     onRename={vi.fn()}
                 /></FakeRuntime>,
             ));

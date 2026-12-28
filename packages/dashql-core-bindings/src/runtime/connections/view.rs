@@ -304,8 +304,10 @@ pub struct ConnectionView {
     pub label: ConnectionLabel,
     /// Is the connection the embedded Hyper of the app?
     pub embedded: bool,
-    /// Does the connection offer an operational overview?
-    pub supports_overview: bool,
+    /// Where the database of the connection is, e.g. its endpoint, null for the embedded Hyper
+    pub location: Option<String>,
+    /// The user that the params name, null without one
+    pub user: Option<String>,
     /// Does the connection speak to the Hyper of a link? Its token stays in the storage of the tab.
     pub hyper_link: bool,
     /// Is the connection connected or connecting? An open connection keeps its protocol and can't be merged.
@@ -356,7 +358,8 @@ impl ConnectionView {
             name: state.name().map(str::to_string),
             label: label::connection_label_parts(state, None).into(),
             embedded: label::is_hyper_wasm_connection(state),
-            supports_overview: label::supports_connection_overview(state),
+            location: label::connection_location(state),
+            user: label::connection_user(state),
             hyper_link: rt_link::is_hyper_link_params(state.params()),
             open: state.health().is_open(),
             health_label: state.health().to_string(),

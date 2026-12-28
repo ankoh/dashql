@@ -46,9 +46,9 @@ describe('Nav rail pages', () => {
     ));
     const labels = () => [...container.querySelectorAll('button')].map(button => button.getAttribute('aria-label'));
 
-    it('shows the workspace, the shell and the agent', () => {
+    it('shows the workspace, the shell, the agent and the connections', () => {
         render();
-        expect(labels()).toEqual(['Workspace', 'Shell', 'Agent']);
+        expect(labels()).toEqual(['Workspace', 'Shell', 'Agent', 'Connections']);
         expect(container.querySelector('button[aria-label="Workspace"]')!.getAttribute('aria-current')).toBe('page');
     });
 
@@ -63,5 +63,13 @@ describe('Nav rail pages', () => {
         act(() => button('Workspace').click());
         await waitForRender(() => expect(button('Workspace').getAttribute('aria-current')).toBe('page'));
         expect(button('Agent').getAttribute('aria-current')).toBeNull();
+    });
+
+    it('opens the connections and goes back to the workbook', async () => {
+        render();
+        const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+        act(() => button('Connections').click());
+        await waitForRender(() => expect(button('Connections').getAttribute('aria-current')).toBe('page'));
+        expect(button('Workspace').getAttribute('aria-current')).toBeNull();
     });
 });

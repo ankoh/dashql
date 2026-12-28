@@ -26,7 +26,6 @@ import type { ShownScript } from '../shown_script.js';
 import { WorkbookViewMode, defaultViewOfViewMode, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
 import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hooks';
-import { useConnectionOverview } from './connection_overview.js';
 import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './workbook_execution_controls.js';
 import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
 import { useAttachFiles } from '../feed/use_attach_files.js';
@@ -36,7 +35,6 @@ import { WorkbookTabBar, type WorkbookTabBarRun } from './workbook_tab_bar.js';
 import { DETACHED_NAV_BAR_ACTIONS, NavBarActions } from '../../app/navbar.js';
 import { NavRailPages } from '../../app/nav_rail.js';
 import { WorkbookErrors } from '../scripts/workbook_errors.js';
-import { ConnectionOverviewPage } from '../../connections/connection_overview_page.js';
 import type { RenameDraftReferences } from '../attachment_rename.js';
 import { useAppConfig } from '../../config/app_config.js';
 import { useFileDropHandler } from '../../app/file_drop_handler.js';
@@ -73,7 +71,7 @@ interface Props {
     connection: ConnectionState | null;
     /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
-    /// The shell or the agent in place of the views, next to the workbench
+    /// The shell or the agent in place of the views, next to the workbench, or the connections in place of both
     area?: React.ReactNode;
     /// What happened last in the workbook, the bar of Wobble tells it
     lastEvent: WorkbookEvent | null;
@@ -106,16 +104,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const [navigationDrawerOpen, setNavigationDrawerOpen] = React.useState(false);
     const closeNavigationDrawer = React.useCallback(() => setNavigationDrawerOpen(false), []);
     const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT_WIDTH);
-    // The overview of a connection that takes the place of the workbook, held above the page: the overlay of the
-    // connections in the stripe opens it too. Another workbook closes it.
     const workbookId = props.workbookScripts.workbookId;
-    const [overviewOf, setOverview] = useConnectionOverview();
-    React.useEffect(() => {
-        if (overviewOf != null && overviewOf.workbookId !== workbookId) setOverview(null);
-    }, [overviewOf, workbookId, setOverview]);
-    const overview = overviewOf?.workbookId === workbookId ? overviewOf : null;
-    const overviewConnectionId = overview?.connectionId ?? null;
-    const closeOverview = React.useCallback(() => setOverview(null), [setOverview]);
     // The toggle of the bar hides the workbench. It stays mounted while hidden and keeps its folders, sections and
     // scroll positions. A workbook just imported, e.g. from a dropped file, hides it.
     const [sidebarHidden] = useWorkbenchHidden(props.workbookScripts.workbookId);
@@ -140,9 +129,10 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const attachmentsVisible = useAppConfig()?.settings?.experimental_file_attachments === true;
     const attachEnabled = attachmentsVisible && (props.connection?.readsAttachments ?? false);
     const { attach, attaching, error: attachmentError } = useAttachFiles(workbookId, props.onEvent);
-    // The page shows unless the shell or the agent does, the view that it shows is the view mode then
+    // The page shows unless the shell, the agent or the connections do, the view that it shows is the view mode then
     const pageShown = showsWorkbookView(mode);
     const shellShown = mode === WorkbookViewMode.Shell;
+    const connectionsShown = mode === WorkbookViewMode.Connections;
     const activeView = pageShown ? mode : WorkbookViewMode.Feed;
     // A switch of the view holds the heavy renders until the transitions it starts end, e.g. the morph of the prompt
     // (workbook_composer.module.css, workbook_prompt.module.css), the next view shows skeletons until then. A slow
@@ -158,9 +148,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // A change of the width of the window shows the skeletons as a drag of the sidebar does, the cards lay out once
     // after it
     React.useEffect(() => suspendWhileWidthChanges(RENDER_QUEUE), []);
-    const overviewActive = overview != null;
-    // The active view shows unless an overview takes its place
-    const viewShown = pageShown && !overviewActive;
     const consoleScriptIndex = activeView === WorkbookViewMode.Console && selectedScriptKey != null
         ? props.workbookScripts.scriptKeys.indexOf(selectedScriptKey) : -1;
     const consoleScriptFile = props.workbookScripts.scriptOrder[consoleScriptIndex];
@@ -174,14 +161,14 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         () => executionTarget == null ? undefined : () => startExecution({ targets: [executionTarget.index] }),
         [executionTarget, startExecution],
     );
-    const feedActive = viewShown && activeView === WorkbookViewMode.Feed;
+    const feedActive = pageShown && activeView === WorkbookViewMode.Feed;
     // The prompt floats over the views of the workbook and creates scripts in every one of them. It docks below the
     // scripts of the feed and floats over the other views.
-    const promptPlacement = !viewShown ? WorkbookPromptPlacement.Hidden
+    const promptPlacement = !pageShown ? WorkbookPromptPlacement.Hidden
         : feedActive ? WorkbookPromptPlacement.Feed : WorkbookPromptPlacement.Overlay;
     // A click on the bar of Wobble shows or hides the composer, its caret shrinks it to the bar and to Wobble. A switch
     // of the view returns it to the default of the view: shown in the feed, shrunk into the bar over the other views
-    // and on a compact window, where it would cover the cards (docs/design/narrow_layouts.md). An overview keeps it.
+    // and on a compact window, where it would cover the cards (docs/design/narrow_layouts.md).
     const compact = useMediaQuery(COMPACT_WIDTH_QUERY);
     const [promptToggle, setPromptToggle] = React.useState<{ view: WorkbookViewMode; size: WorkbookPromptSize } | null>(null);
     if (promptToggle != null && promptToggle.view !== activeView) setPromptToggle(null);
@@ -197,9 +184,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         return true;
     } : null);
     const showView = React.useCallback((view: WorkbookViewMode) => {
-        closeOverview();
         setMode(view);
-    }, [setMode, closeOverview]);
+    }, [setMode]);
     // The face of Wobble in the tab bar of a compact window tells the run of the workbook
     const tabBarRun: WorkbookTabBarRun = execution.busy ? 'running'
         : execution.state?.phase === 'failed' ? 'failed' : execution.state?.phase === 'succeeded' ? 'succeeded' : 'idle';
@@ -223,10 +209,9 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     }, []);
     // A script opened from the sidebar shows in the feed
     const openScript = React.useCallback((workbookId: string, scriptKey: number) => {
-        closeOverview();
         if (mode !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed, workbookId);
         showInFeed(scriptKey);
-    }, [mode, setMode, closeOverview, showInFeed]);
+    }, [mode, setMode, showInFeed]);
     // The feed mentions its scripts in the question of the prompt
     const promptRef = React.useRef<WorkbookPromptHandle | null>(null);
     const selection = useScriptSelection();
@@ -236,7 +221,6 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         },
         // A script that the user picks in the log of the agent shows in the feed
         show: scriptKey => {
-            closeOverview();
             setMode(WorkbookViewMode.Feed);
             selection.select(workbookId, scriptKey);
             setShownScript({ scriptKey, align: 'script' });
@@ -246,11 +230,11 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
             followsAgent.current = false;
             setShownScript({ scriptKey, align: 'end' });
         },
-    }), [setMode, closeOverview, selection, workbookId]);
+    }), [setMode, selection, workbookId]);
     // The dashboard and the dataflow show a new script, they don't follow the agent. The feed below them scrolls to its
     // end with them, they tell once they show the script.
     const newScript = shownScript?.align === 'end' ? shownScript : null;
-    const showsNewScript = viewShown && (activeView === WorkbookViewMode.Dashboard || activeView === WorkbookViewMode.Dataflow);
+    const showsNewScript = pageShown && (activeView === WorkbookViewMode.Dashboard || activeView === WorkbookViewMode.Dataflow);
     // A failed script of the run of the workbook shows in the feed
     const scriptRefs = props.workbookScripts.scriptRefs;
     const showScriptOfFile = React.useCallback((fileName: string) => {
@@ -272,14 +256,12 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const workbench = (closeAfterSelection: boolean) => workbenchSlot({
         workbookScripts: props.workbookScripts,
         closeAfterSelection: closeAfterSelection ? closeNavigationDrawer : undefined,
-        overviewShown: pageShown && overviewActive,
-        onCloseOverview: closeOverview,
         onOpenScript: openScript,
     });
 
     return (
         <div
-            className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden, props.area != null && styles.page_area, shellShown && styles.page_dark)}
+            className={classNames(styles.page, sidebarHidden && styles.page_sidebar_hidden, props.area != null && styles.page_area, connectionsShown && styles.page_connections, shellShown && styles.page_dark)}
             style={{ '--workbook_navigation_sidebar_width': `${sidebarWidth}px` } as React.CSSProperties}
         >
             <aside className={styles.navigation_sidebar}>
@@ -318,13 +300,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             scriptConnections,
                         })}
                     </div>
-                    {overviewConnectionId != null && (
-                        <ConnectionOverviewPage
-                            connectionId={overviewConnectionId}
-                            onClose={closeOverview}
-                        />
-                    )}
-                    {viewShown && activeView === WorkbookViewMode.Console && (
+                    {pageShown && activeView === WorkbookViewMode.Console && (
                         consoleSlot({
                             workbookScripts: props.workbookScripts,
                             modifyWorkbookScripts: props.modifyWorkbookScripts,
@@ -334,7 +310,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             onRun: runConsoleScript,
                         })
                     )}
-                    {viewShown && activeView === WorkbookViewMode.Dashboard && (
+                    {pageShown && activeView === WorkbookViewMode.Dashboard && (
                         dashboard({
                             workbookScripts: props.workbookScripts,
                             modifyWorkbookScripts: props.modifyWorkbookScripts,
@@ -343,7 +319,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             onShown: scriptShown,
                         })
                     )}
-                    {viewShown && activeView === WorkbookViewMode.Dataflow && (
+                    {pageShown && activeView === WorkbookViewMode.Dataflow && (
                         dataflow({
                             workbookScripts: props.workbookScripts,
                             modifyWorkbookScripts: props.modifyWorkbookScripts,
@@ -393,51 +369,48 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                 <div className={styles.bar_group} role="group" aria-label="Workbench" data-testid="workbook-workbench-group">
                     <WorkbenchToggle workbookId={workbookId} />
                 </div>
-                {/* A connection overview is not part of the workbook, its controls are hidden. An ephemeral workbook
-                    has no actions and no Execute All. */}
-                {!overviewActive && <>
-                    {!ephemeral && <WorkbookBarSeparator className={styles.start_separator} />}
-                    {!ephemeral && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
-                        <WorkbookExecutionControls
-                            workbookId={props.workbookScripts.workbookId}
-                            target={executionTarget}
-                            execution={execution}
-                            startable={scriptConnectionsIdle && props.workbookScripts.scriptOrder.length > 0}
-                            showScript={showScriptOfFile}
+                {/* An ephemeral workbook has no actions and no Execute All. */}
+                {!ephemeral && <WorkbookBarSeparator className={styles.start_separator} />}
+                {!ephemeral && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
+                    <WorkbookExecutionControls
+                        workbookId={props.workbookScripts.workbookId}
+                        target={executionTarget}
+                        execution={execution}
+                        startable={scriptConnectionsIdle && props.workbookScripts.scriptOrder.length > 0}
+                        showScript={showScriptOfFile}
+                    />
+                    {/* The errors of the scripts, a script with errors doesn't run as intended */}
+                    <WorkbookErrors
+                        workbookId={props.workbookScripts.workbookId}
+                        scriptKeys={props.workbookScripts.scriptKeys}
+                        showScript={promptFeed.show}
+                    />
+                </div>}
+                {/* The groups at the end of the bar: the actions of the workbook, then its views. A separator stands
+                    between two groups that show. The connections of the workbook head its views, the connections
+                    of the app are a page of the rail. */}
+                <div className={styles.bar_end}>
+                    {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} attach={attachmentsVisible ? { enabled: attachEnabled, attach } : null} />}
+                    {!ephemeral && <WorkbookBarSeparator className={styles.views_separator} />}
+                    <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
+                        <WorkbookViewSwitch
+                            activeView={activeView}
+                            onShowView={showView}
+                            defaultView={defaultView}
+                            onSetDefaultView={ephemeral ? undefined : setDefaultView}
+                            arrowKeys={pageShown}
                         />
-                        {/* The errors of the scripts, a script with errors doesn't run as intended */}
-                        <WorkbookErrors
-                            workbookId={props.workbookScripts.workbookId}
-                            scriptKeys={props.workbookScripts.scriptKeys}
-                            showScript={promptFeed.show}
-                        />
-                    </div>}
-                    {/* The groups at the end of the bar: the actions of the workbook, then its views. A separator stands
-                        between two groups that show. The connections of the workbook head its views, the connections
-                        of the app open from the stripe. */}
-                    <div className={styles.bar_end}>
-                        {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} attach={attachmentsVisible ? { enabled: attachEnabled, attach } : null} />}
-                        {!ephemeral && <WorkbookBarSeparator className={styles.views_separator} />}
-                        <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
-                            <WorkbookViewSwitch
-                                activeView={activeView}
-                                onShowView={showView}
-                                defaultView={defaultView}
-                                onSetDefaultView={ephemeral ? undefined : setDefaultView}
-                                arrowKeys={pageShown}
-                            />
-                        </div>
                     </div>
-                </>}
+                </div>
             </header>
             {/* The views at the bottom of a compact window with Wobble in their middle, the bar at the top has no switch there */}
-            {!overviewActive && pageShown && (
+            {pageShown && (
                 <div className={styles.tab_bar}>
                     <WorkbookTabBar
                         activeView={activeView}
                         onShowView={showView}
                         promptExpanded={promptExpanded}
-                        onTogglePrompt={viewShown ? togglePrompt : undefined}
+                        onTogglePrompt={pageShown ? togglePrompt : undefined}
                         run={tabBarRun}
                     />
                 </div>

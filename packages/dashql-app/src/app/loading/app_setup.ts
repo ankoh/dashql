@@ -2,7 +2,7 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 import { useLocation } from 'react-router-dom';
 
-import { OPEN_EPHEMERAL_WORKBOOK, OPEN_LINK_WORKBOOK, workbookAreaFromPathname, workbookIdFromPathname, useRouterNavigate } from '../router.js';
+import { KEEP_CONNECTIONS, OPEN_EPHEMERAL_WORKBOOK, OPEN_LINK_WORKBOOK, isConnectionsPathname, workbookAreaFromPathname, workbookIdFromPathname, useRouterNavigate } from '../router.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { embeddedConnection, newWorkbookConnection } from '../../connections/embedded_connection.js';
 import { getHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
@@ -62,7 +62,7 @@ export interface AppSetup {
 ///
 /// The setup initializes the core, the embedded database and the fonts, restores the connections and
 /// workbooks and makes sure that there is exactly one ephemeral workbook. It then opens the workbook of the path, otherwise
-/// the greeter on the ephemeral workbook. A workbook that the app was started with is opened by its import instead,
+/// the greeter on the ephemeral workbook, the page of the connections stays open over it. A workbook that the app was started with is opened by its import instead,
 /// `initialImport` resolves to true if it opened one.
 export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | null>): AppSetup {
     const config = useAppConfig();
@@ -182,9 +182,8 @@ export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | nu
                 // The shell and the agent of the greeter have a path, its feed is at the root
                 const greeterArea = requested === greeter.workbookId && workbookAreaFromPathname(pathname) != null;
                 const workbookId = greeterArea ? requested : selectStartupWorkbook(requested, restoredWorkbooks);
-                navigate(workbookId != null
-                    ? { type: OPEN_LINK_WORKBOOK, value: workbookId }
-                    : { type: OPEN_EPHEMERAL_WORKBOOK, value: greeter.workbookId });
+                navigate(isConnectionsPathname(pathname) ? { type: KEEP_CONNECTIONS, value: greeter.workbookId }
+                    : workbookId != null ? { type: OPEN_LINK_WORKBOOK, value: workbookId } : { type: OPEN_EPHEMERAL_WORKBOOK, value: greeter.workbookId });
             }
             setPhase('opened');
             globalThis.__DASHQL_STARTUP__ = {

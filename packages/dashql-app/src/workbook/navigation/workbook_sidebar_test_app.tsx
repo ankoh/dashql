@@ -11,7 +11,6 @@ import { StorageProvider } from '../../storage/storage_provider.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import { WorkbookViewModeProvider } from '../workbook_view_mode.js';
 import { WorkbookImportProvider } from '../persistence/workbook_import_provider.js';
-import { WorkbookConnectionsPanel } from '../connections/workbook_connections_overlay.js';
 import { WorkbookWorkbenchSidebar } from './workbook_workbench_sidebar.js';
 
 type SidebarProps = Omit<React.ComponentProps<typeof WorkbookWorkbenchSidebar>, 'workbookScripts'>;
@@ -74,23 +73,9 @@ function Capture(props: { app: SidebarTestApp }) {
     return null;
 }
 
-/// The sidebar on the view of the workbook that the page shows, and the panel of the connections that the button
-/// Connections of the stripe opens
+/// The sidebar on the workbook that the page shows
 function Sidebar(props: SidebarProps & { workbookId: string }) {
     const { workbookId, ...rest } = props;
     const workbook = useWorkbook(workbookId);
-    if (workbook == null) return null;
-    return (
-        <>
-            <WorkbookWorkbenchSidebar workbookScripts={workbook} {...rest} />
-            {/* The virtualized rows of the connections need a height, the overlay gives them one */}
-            <div style={{ display: 'flex', height: 400 }}>
-                <WorkbookConnectionsPanel
-                    workbookScripts={workbook}
-                    openOverviewId={null}
-                    onOpenOverview={() => {}}
-                />
-            </div>
-        </>
-    );
+    return workbook == null ? null : <WorkbookWorkbenchSidebar workbookScripts={workbook} {...rest} />;
 }

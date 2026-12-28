@@ -131,6 +131,16 @@
     min-height: 0;
 }
 
+/* The connections take the place of the workbench too, they have a list of their own there */
+.page_connections > .area {
+    grid-column: 1 / -1;
+}
+
+.page_connections > .navigation_sidebar,
+.page_connections > .navigation_sidebar_separator {
+    visibility: hidden;
+}
+
 /* The shell is dark in both schemes, the workbench next to it too */
 .page_dark {
     color-scheme: dark;

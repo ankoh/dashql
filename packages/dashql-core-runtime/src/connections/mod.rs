@@ -17,6 +17,7 @@ pub mod label;
 pub mod open_setup;
 mod params;
 pub mod registry;
+pub mod relation;
 mod setup;
 pub mod sharing;
 

@@ -1,0 +1,432 @@
+/* The page takes the place of the workbench and the workbook (workbook_views_page.module.css): the list where the
+   workbench is, the connection where the workbook is */
+.page {
+    display: grid;
+    grid-template-columns: var(--connection_list_width) 6px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    min-width: 0;
+    background: var(--page_background);
+    color: var(--color_fg);
+    font-size: var(--font_size_small);
+}
+
+.page button {
+    font-family: inherit;
+}
+
+.page_list_hidden {
+    grid-template-columns: 0 0 minmax(0, 1fr);
+}
+
+.page_list_hidden .list_pane,
+.page.page_list_hidden .list_separator {
+    display: none;
+}
+
+.list_pane {
+    display: flex;
+    grid-column: 1;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden auto;
+    background-color: var(--color_bg_pane_subtle);
+}
+
+.page .list_separator {
+    grid-column: 2;
+    min-width: 0;
+    border-left: none;
+    border-right: 1px solid var(--color_border);
+    background-color: var(--color_bg_pane_subtle);
+}
+
+.main_pane {
+    display: flex;
+    grid-column: 3;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* As high as the bar of the workbook (workbook_views_page.module.css) */
+.list_header,
+.bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: 40px;
+    min-width: 0;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--color_border);
+}
+
+.list_header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    justify-content: space-between;
+    padding-left: 12px;
+    background: var(--color_bg_pane_subtle);
+}
+
+.bar {
+    background: var(--color_bg_pane);
+}
+
+.list_title,
+.title {
+    margin: 0;
+    font-size: var(--font_size_body);
+    font-weight: 600;
+}
+
+.title {
+    flex-shrink: 1;
+    min-width: 40px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.logo {
+    flex-shrink: 0;
+}
+
+.health {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+}
+
+/* Without room the facts are cut first */
+.facts {
+    flex: 1 1000 0;
+    min-width: 0;
+    color: var(--color_fg_muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.stage {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+    min-height: 0;
+    padding: 16px var(--page_gutter, 24px);
+    background: var(--stage_background);
+}
+
+/* Without a relation the catalog has the stage */
+.stage_single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.stage > .notice {
+    grid-column: 1 / -1;
+}
+
+.notice {
+    align-self: center;
+    margin: 0;
+    padding: 16px;
+    color: var(--color_fg_muted);
+    text-align: center;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid var(--color_border);
+    border-radius: var(--border_radius);
+    background: var(--color_bg_card);
+    overflow: hidden;
+}
+
+.card_header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 40px;
+    margin: 0;
+    padding: 0 8px 0 12px;
+    border-bottom: 1px solid var(--color_border_muted);
+    font-size: var(--font_size_body);
+    font-weight: 600;
+}
+
+.card .filter {
+    flex-shrink: 0;
+    width: auto;
+    margin: 8px;
+}
+
+.catalog_rows {
+    position: relative;
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.catalog_row {
+    display: flex;
+    align-items: center;
+    padding-inline: 8px;
+}
+
+.catalog_row .catalog_entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 8px;
+    height: calc(100% - 2px);
+}
+
+.catalog_name,
+.column_name,
+.column_type,
+.relation_name {
+    font-family: var(--font_family_mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.catalog_name {
+    font-size: 12px;
+}
+
+.catalog_count {
+    color: var(--color_fg_muted);
+    font-size: 11px;
+}
+
+.relation_name {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* The columns take the upper half, less when they need less */
+.columns {
+    flex: 0 1 auto;
+    max-height: 50%;
+    overflow: auto;
+}
+
+.section_label {
+    margin: 0;
+    color: var(--color_fg_muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.columns .section_label {
+    position: sticky;
+    top: 0;
+    padding: 12px 12px 6px;
+    background: var(--color_bg_card);
+}
+
+.column_list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.column {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    height: 27px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--color_border_muted);
+    font-size: 12px;
+}
+
+.column:last-child {
+    border-bottom: none;
+}
+
+.column_type {
+    color: var(--color_fg_muted);
+}
+
+.preview {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    border-top: 1px solid var(--color_border);
+}
+
+.preview_header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    height: 33px;
+    padding: 0 8px 0 12px;
+    border-bottom: 1px solid var(--color_border);
+}
+
+.preview_body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    background: var(--color_bg_subtle);
+}
+
+.preview_center {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    overflow: auto;
+}
+
+.preview_error {
+    max-height: 60%;
+    max-width: 100%;
+    margin: 0;
+    color: var(--color_danger_fg);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.preview_table {
+    flex: 1;
+    min-width: 0;
+}
+
+/* A compact window shows the list, a connection or a relation of it (docs/design/narrow_layouts.md). The others stay
+   laid out behind it, the lists keep their scroll positions. */
+@media only screen and (max-width: 839px) {
+    .page,
+    .page_list_hidden {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .page .list_pane,
+    .page.page_list_hidden .list_pane {
+        display: flex;
+    }
+    .page .list_separator {
+        display: none;
+    }
+    .list_pane,
+    .main_pane {
+        grid-row: 1;
+        grid-column: 1;
+        background: var(--color_bg_pane);
+    }
+    .page:not([data-level='list']) .list_pane,
+    .page[data-level='list'] .main_pane,
+    .page[data-level='relation'] .catalog_card {
+        visibility: hidden;
+        pointer-events: none;
+    }
+    .list_header,
+    .bar {
+        min-height: 44px;
+        padding-left: 16px;
+        background: var(--color_bg_pane);
+    }
+    .bar {
+        flex-wrap: wrap;
+        border-bottom: none;
+    }
+    .health {
+        order: 1;
+        padding: 0;
+        border: none;
+        background: none;
+    }
+    .health_name,
+    .action_label {
+        display: none;
+    }
+    .actions {
+        order: 2;
+        gap: 0;
+        margin: 0;
+    }
+    .actions .action {
+        min-width: 36px;
+        padding: 0;
+        border-color: transparent;
+        background: none;
+        box-shadow: none;
+        --button_visual_gap: 0px;
+    }
+    /* The facts are a line of their own below the bar */
+    .facts {
+        flex: 0 0 100%;
+        order: 3;
+        padding-bottom: 4px;
+    }
+    /* The relation keeps the breadcrumbs only */
+    .page[data-level='relation'] .bar > :is(.health, .facts, .actions) {
+        display: none;
+    }
+    .page[data-level='relation'] .bar {
+        border-bottom: 1px solid var(--color_border);
+    }
+    .stage {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding: 0;
+        background: none;
+    }
+    .card {
+        grid-row: 1;
+        grid-column: 1;
+        border: none;
+        border-radius: 0;
+        background: none;
+    }
+    .columns .section_label {
+        background: var(--color_bg_pane);
+    }
+    .card .filter {
+        margin-inline: 16px;
+    }
+    /* The breadcrumbs name the catalog */
+    .catalog_card > .card_header {
+        display: none;
+    }
+    .column {
+        height: 36px;
+    }
+    .preview_table {
+        padding-bottom: var(--safe_area_bottom, 0px);
+    }
+}

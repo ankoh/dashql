@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import * as dashql from '@akohn/dashql';
 import { ScriptFeedRow, type ScriptFeedRowDependencies } from './workbook_feed_row.js';
@@ -27,7 +28,6 @@ import type { ConnectionParams } from '@akohn/dashql/platform/connections/connec
 import { createTestRuntime, type TestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import { scriptSelectionOf } from '../scripts/script_selection.js';
-import { ConnectionOverviewProvider } from '../views/connection_overview.js';
 import { ScriptReferenceKind } from '@akohn/dashql/platform/workbook/script_reference_check';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -272,8 +272,8 @@ describe('Workbook feed', () => {
         feedState.scripts = workbookScripts.scripts;
         act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider><StorageProvider backend={storage}>
             <WorkbookConnectionAttentionContext.Provider value={attention}>
-                <ConnectionOverviewProvider><FeedOnPage workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
-                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} row={FakeRow} /></ConnectionOverviewProvider>
+                <MemoryRouter><FeedOnPage workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
+                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} row={FakeRow} /></MemoryRouter>
             </WorkbookConnectionAttentionContext.Provider>
         </StorageProvider></LoggerProvider></FakeRuntime>));
     }
@@ -310,8 +310,8 @@ describe('Workbook feed', () => {
         const onInsets = vi.fn();
         feedState.scripts = {};
         act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
-            <StorageProvider backend={storage}><ConnectionOverviewProvider><WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
-                onInsets={onInsets} row={FakeRow} /></ConnectionOverviewProvider></StorageProvider>
+            <StorageProvider backend={storage}><MemoryRouter><WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
+                onInsets={onInsets} row={FakeRow} /></MemoryRouter></StorageProvider>
         </LoggerProvider></FakeRuntime>));
         expect(container.querySelector<HTMLElement>('[data-testid="feed-list"]')?.hidden).toBe(true);
         expect(onInsets).toHaveBeenLastCalledWith(expect.objectContaining({ head: expect.any(Number) }));
@@ -444,8 +444,8 @@ describe('Workbook feed', () => {
             };
             const renderFeed = (workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }) => act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
                 <WorkbookConnectionAttentionContext.Provider value={attention}>
-                    <StorageProvider backend={storage}><ConnectionOverviewProvider><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
-                        scriptConnections={connectionsOf(onlineConn)} active={true} row={ScriptFeedRow} /></ConnectionOverviewProvider></StorageProvider>
+                    <StorageProvider backend={storage}><MemoryRouter><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
+                        scriptConnections={connectionsOf(onlineConn)} active={true} row={ScriptFeedRow} /></MemoryRouter></StorageProvider>
                 </WorkbookConnectionAttentionContext.Provider>
             </LoggerProvider></FakeRuntime>));
             const rows = () => Array.from(container.querySelectorAll<HTMLElement>('[data-testid="row"]'))
@@ -581,9 +581,9 @@ describe('Workbook feed on a runtime', () => {
         const modify: ModifyWorkbookScripts = action => rt.dispatch({ workbook: workbook.workbookId }, action);
         act(() => root.render(<RuntimeContextProvider value={rt}>
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}><ConnectionOverviewProvider><WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
+                <StorageProvider backend={new WorkbookTestBackend()}><MemoryRouter><WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
                     conn={rt.connection('database') ?? null} scriptConnections={connectionsOf(rt.connection('database') ?? null)}
-                    active={true} row={CountedRow} /></ConnectionOverviewProvider></StorageProvider>
+                    active={true} row={CountedRow} /></MemoryRouter></StorageProvider>
             </LoggerProvider>
         </RuntimeContextProvider>));
         // The mount may render a card more than once

@@ -17,9 +17,16 @@ pub fn reads_attachments(details: &ConnectionDetails) -> bool {
         && HyperProtocol::of_params(details.setup_params.as_ref()) == HyperProtocol::Wasm
 }
 
-/// Does a connection offer an operational overview?
-pub fn supports_connection_overview(connection: &ConnectionState) -> bool {
-    connection.connector_type() == ConnectorType::Hyper
+/// Where the database of a connection is, e.g. an endpoint. None for the embedded Hyper and without an endpoint.
+pub fn connection_location(connection: &ConnectionState) -> Option<String> {
+    let params = connection.params();
+    params.connector.connector().label_location(&params.params).filter(|location| !location.is_empty())
+}
+
+/// The user of a connection as its params name it
+pub fn connection_user(connection: &ConnectionState) -> Option<String> {
+    let params = connection.params();
+    params.connector.connector().login_hint(&params.params)
 }
 
 /// The label of a connection: its name and the protocol it speaks

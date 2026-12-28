@@ -148,10 +148,6 @@ const EphemeralWorkbookRow: React.FC<{ selected: boolean; depth: number; onOpen:
 interface Props {
     workbookScripts: WorkbookScripts;
     closeAfterSelection?: () => void;
-    /// Does the overview of a connection replace the workbook?
-    overviewShown?: boolean;
-    /// Close the overview of a connection
-    onCloseOverview?: () => void;
     /// Show a script of a workbook that was opened from the sidebar
     onOpenScript?: (workbookId: string, scriptKey: ScriptKey) => void;
 }
@@ -458,7 +454,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const resolveNewWorkbookConnection = useNewWorkbookConnection();
     const deleteWorkbookFromRuntime = useDeleteWorkbook();
     const storageReader = useStorageReader();
-    const { onCloseOverview, closeAfterSelection, onOpenScript } = props;
+    const { closeAfterSelection, onOpenScript } = props;
     const setupCore = useDashQLCoreSetup();
     const workbookImport = useWorkbookImport();
     const drives = useDrives();
@@ -644,9 +640,8 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     /// Open the greeter, its first script creates the workbook
     const openGreeter = React.useCallback(() => {
         openGreeterPage();
-        onCloseOverview?.();
         closeAfterSelection?.();
-    }, [openGreeterPage, closeAfterSelection, onCloseOverview]);
+    }, [openGreeterPage, closeAfterSelection]);
 
     /// Create a workbook in a folder on the embedded Hyper, or on the Hyper of the link that the app was opened with.
     /// Its scripts attach other connections.
@@ -665,9 +660,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         [scriptsRegistry],
     );
     const ephemeralWorkbookId = ephemeralWorkbook?.workbookId ?? null;
-    // An open overview of a connection replaces the workbook
-    const overviewShown = props.overviewShown === true;
-    const ephemeralWorkbookSelected = !overviewShown && ephemeralWorkbookId === props.workbookScripts.workbookId;
+    const ephemeralWorkbookSelected = ephemeralWorkbookId === props.workbookScripts.workbookId;
     const knownEphemeralWorkbookId = React.useRef(ephemeralWorkbookId);
     React.useEffect(() => {
         const known = knownEphemeralWorkbookId.current;
@@ -751,17 +744,15 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
 
     const openWorkbook = React.useCallback((item: WorkbookItem) => {
         navigate({ type: SELECT_WORKBOOK, value: item.workbookId });
-        onCloseOverview?.();
         closeAfterSelection?.();
-    }, [navigate, closeAfterSelection, onCloseOverview]);
+    }, [navigate, closeAfterSelection]);
     /// Open a workbook at one of its scripts, the workbook row selects the script
     const openScript = React.useCallback((item: WorkbookItem, fileName: string) => {
         navigate({ type: SELECT_WORKBOOK, value: item.workbookId });
-        onCloseOverview?.();
         const script = item.scripts.scriptRefs[fileName];
         if (script != null) onOpenScript?.(item.workbookId, script.scriptId);
         closeAfterSelection?.();
-    }, [navigate, closeAfterSelection, onCloseOverview, onOpenScript]);
+    }, [navigate, closeAfterSelection, onOpenScript]);
     const workbookListRef = React.useRef<HTMLUListElement>(null);
     const getWorkbookScrollElement = React.useCallback(() => workbookListRef.current, []);
 
@@ -906,8 +897,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                         key={row.id}
                                         item={row.item}
                                         depth={row.depth}
-                                        // An open connection overview replaces the workbook
-                                        selected={!overviewShown && row.item.workbookId === props.workbookScripts.workbookId}
+                                        selected={row.item.workbookId === props.workbookScripts.workbookId}
                                         onOpen={() => openWorkbook(row.item)}
                                         onDuplicate={() => { void duplicateWorkbook(row.item); }}
                                         onDelete={() => { void deleteWorkbook(row.item); }}

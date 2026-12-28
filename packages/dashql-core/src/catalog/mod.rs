@@ -686,6 +686,68 @@ impl Catalog {
     }
 }
 
+/// Keep the tables of a flattened catalog whose qualified name contains a text in lower case, and what holds them
+fn retain_flat_tables(flat: &mut FlatCatalogT, needle: &str) {
+    let names = flat.name_dictionary.as_deref().unwrap_or_default();
+    let name = |entry: &FlatCatalogEntryT| names.get(entry.name_id as usize).map_or("", String::as_str);
+    let children = |entries: &[FlatCatalogEntryT], parent: &FlatCatalogEntryT| {
+        let begin = parent.child_begin as usize;
+        entries.get(begin..begin + parent.child_count as usize).unwrap_or_default().to_vec()
+    };
+    let (all_schemas, all_tables, all_columns) = (
+        flat.schemas.take().unwrap_or_default(),
+        flat.tables.take().unwrap_or_default(),
+        flat.columns.take().unwrap_or_default(),
+    );
+    let (mut databases, mut schemas, mut tables, mut columns) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    /// Add an entry with its children below the parent
+    fn push(
+        entries: &mut Vec<FlatCatalogEntryT>,
+        mut entry: FlatCatalogEntryT,
+        parent: usize,
+        child_begin: usize,
+        child_count: usize,
+    ) {
+        entry.flat_entry_idx = entries.len() as u32;
+        entry.flat_parent_idx = parent as u32;
+        entry.child_begin = child_begin as u32;
+        entry.child_count = child_count as u32;
+        entries.push(entry);
+    }
+    for database in flat.databases.take().unwrap_or_default() {
+        let schemas_begin = schemas.len();
+        for schema in children(&all_schemas, &database) {
+            let tables_begin = tables.len();
+            for table in children(&all_tables, &schema) {
+                // A script can declare a table without a database or a schema, their names are empty
+                let parts = [name(&database), name(&schema), name(&table)];
+                let qualified: Vec<&str> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+                if !qualified.join(".").to_lowercase().contains(needle) {
+                    continue;
+                }
+                let columns_begin = columns.len();
+                for column in children(&all_columns, &table) {
+                    push(&mut columns, column, tables.len(), 0, 0);
+                }
+                let column_count = columns.len() - columns_begin;
+                push(&mut tables, table, schemas.len(), columns_begin, column_count);
+            }
+            if tables.len() > tables_begin {
+                let table_count = tables.len() - tables_begin;
+                push(&mut schemas, schema, databases.len(), tables_begin, table_count);
+            }
+        }
+        if schemas.len() > schemas_begin {
+            let schema_count = schemas.len() - schemas_begin;
+            push(&mut databases, database, 0, schemas_begin, schema_count);
+        }
+    }
+    flat.databases = Some(databases);
+    flat.schemas = Some(schemas);
+    flat.tables = Some(tables);
+    flat.columns = Some(columns);
+}
+
 impl CatalogSnapshot {
     /// Flatten the catalog.
     ///
@@ -851,6 +913,26 @@ impl CatalogSnapshot {
         out.tables = Some(tables);
         out.columns = Some(columns);
         out
+    }
+
+    /// Flatten the relations whose qualified name contains a text, whatever its case, with their columns. Databases and
+    /// schemas without such a relation are left out, an empty text leaves out nothing.
+    pub fn flatten_matching(&self, text: &str) -> FlatCatalogT {
+        let mut flat = self.flatten();
+        let needle = text.trim().to_lowercase();
+        if !needle.is_empty() {
+            retain_flat_tables(&mut flat, &needle);
+        }
+        flat
+    }
+
+    /// The table that the flattened catalog shows under a qualified name: the one of the first entry in resolution order
+    pub fn table_by_name(&self, name: &QualifiedKey) -> Option<&TableDeclaration> {
+        self.entries_ranked().find_map(|(_, entry)| {
+            let data = entry.data();
+            let table = data.table_declarations.get(*data.tables_by_qualified_name.get(name)?)?;
+            (!self.is_absent(data.catalog_entry_id, table)).then_some(table)
+        })
     }
 
     /// A table by id

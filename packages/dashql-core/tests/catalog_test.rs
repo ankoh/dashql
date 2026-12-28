@@ -142,6 +142,73 @@ fn flatten_example_schema() {
     assert_eq!(flat.schemas.unwrap().len(), 1);
 }
 
+/// The tables of a flattened catalog as `database.schema.table(columns)`, read from the databases down
+fn flat_tables(flat: &dashql_buffers::catalog::FlatCatalogT) -> Vec<String> {
+    let names = flat.name_dictionary.as_ref().unwrap();
+    let (schemas, tables, columns) =
+        (flat.schemas.as_ref().unwrap(), flat.tables.as_ref().unwrap(), flat.columns.as_ref().unwrap());
+    let mut out = Vec::new();
+    for database in flat.databases.as_ref().unwrap() {
+        for schema in &schemas[database.child_begin as usize..][..database.child_count as usize] {
+            assert_eq!(schema.flat_parent_idx, database.flat_entry_idx);
+            for table in &tables[schema.child_begin as usize..][..schema.child_count as usize] {
+                assert_eq!(table.flat_parent_idx, schema.flat_entry_idx);
+                let columns: Vec<&str> = columns[table.child_begin as usize..][..table.child_count as usize]
+                    .iter()
+                    .map(|column| {
+                        assert_eq!(column.flat_parent_idx, table.flat_entry_idx);
+                        names[column.name_id as usize].as_str()
+                    })
+                    .collect();
+                let name = |entry: &dashql_buffers::catalog::FlatCatalogEntryT| names[entry.name_id as usize].clone();
+                out.push(format!("{}.{}.{}({})", name(database), name(schema), name(table), columns.join(",")));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn flatten_matching_keeps_the_tables_whose_qualified_name_contains_the_text() {
+    let mut catalog = Catalog::new();
+    let script = analyze(
+        &catalog,
+        r#"create table hive.sales.orders(id int, total int); create table hive.sales.customers(name text);
+           create table hive.web.clicks(url text); create table tpch.tiny."Orders"(o int); create table loose(l int);"#,
+    );
+    catalog.load_script(script.analyzed.clone().unwrap(), CatalogLayer::SESSION).unwrap();
+
+    let matching = |text: &str| flat_tables(&catalog.flatten_matching(text));
+    assert_eq!(matching("  "), flat_tables(&catalog.flatten()));
+    assert_eq!(matching("ORDERS"), ["hive.sales.orders(id,total)", "tpch.tiny.Orders(o)"]);
+    // The name of a schema keeps its tables, and a text can span the parts of the name
+    assert_eq!(matching("sales"), ["hive.sales.customers(name)", "hive.sales.orders(id,total)"]);
+    assert_eq!(matching("web.cl"), ["hive.web.clicks(url)"]);
+    assert_eq!(matching("loose"), ["..loose(l)"]);
+    // Columns don't count, and nothing keeps no database
+    assert!(matching("total").is_empty());
+    assert!(catalog.flatten_matching("nothing").databases.unwrap().is_empty());
+}
+
+#[test]
+fn table_by_name_takes_the_table_that_the_flattened_catalog_shows() {
+    let mut catalog = Catalog::new();
+    let first = analyze(&catalog, "create table db.main.t(a int); create table loose(l int);");
+    let second = analyze(&catalog, "create table db.main.t(b varchar(3), c int);");
+    catalog.load_script(first.analyzed.clone().unwrap(), CatalogLayer::SESSION).unwrap();
+    catalog.load_script(second.analyzed.clone().unwrap(), CatalogLayer::CONNECTION).unwrap();
+
+    let columns = |database: &str, schema: &str, table: &str| {
+        let table = catalog.table_by_name(&(database.into(), schema.into(), table.into()))?;
+        Some(table.table_columns.iter().map(|c| c.column_name.text.to_string()).collect::<Vec<_>>().join(","))
+    };
+    // The connection comes before the sessions
+    assert_eq!(columns("db", "main", "t").as_deref(), Some("b,c"));
+    assert_eq!(flat_tables(&catalog.flatten()), ["..loose(l)", "db.main.t(b,c)"]);
+    assert_eq!(columns("", "", "loose").as_deref(), Some("l"));
+    assert_eq!(columns("db", "main", "gone"), None);
+}
+
 #[test]
 fn load_scripts_publishes_one_generation() {
     let mut catalog = Catalog::new();

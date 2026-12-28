@@ -4,7 +4,7 @@ import * as core from '@akohn/dashql';
 
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
-import { CONNECTOR_INFOS, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
+
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { workbookPath } from '../../app/router.js';
 import { addTestConnection } from '../../tests/test_connections.js';
@@ -75,47 +75,17 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         });
     }
 
-    function connectionRows(): Element[] {
-        return Array.from(container().querySelectorAll('[data-testid="connection-toggle"]'));
-    }
-
-    function groups(): (string | null)[] {
-        return Array.from(container().querySelectorAll('[data-testid="connection-group"]')).map(group => group.getAttribute('data-group'));
-    }
-
     /// The connector of the open connection settings
     function settingsConnector(): string | null | undefined {
         return byTestId('connector-name')?.textContent;
     }
 
-    function menuItem(connectionId: string, action: string): HTMLButtonElement | null {
-        act(() => {
-            container().querySelector<HTMLButtonElement>(`[data-connection-id="${connectionId}"] [data-testid="connection-row-menu"]`)!.click();
-        });
-        return document.querySelector(`[data-testid="connection-menu-item"][data-action="${action}"]`);
-    }
-
-    it('lists the workbooks and the connections of the workbook', async () => {
+    it('lists the workbooks', async () => {
         await addConnection('attached-database', hyperServer('http://attached'));
         addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL, ['attached-database']);
         render();
 
         expect(container().querySelector('ul[aria-label="Workbooks"]')?.textContent).toContain('Current workbook');
-        expect(connectionRows()).toHaveLength(2);
-    });
-
-    it('keeps the settings of an online connection open', async () => {
-        await addConnection('hyper-server', hyperServer('http://server'), { health: ConnectionHealth.ONLINE });
-        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', 'hyper-server', ['hyper-server']);
-        render();
-        const location = app.location.key;
-        act(() => menuItem('hyper-server', 'settings')!.click());
-        expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.HYPER].names.displayLong);
-        // The sidebar asks for no completion, the settings of a connection that is online already stay open. They
-        // close in an effect of the render, the page would leave the workbook in a navigation.
-        await app.settle();
-        expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.HYPER].names.displayLong);
-        expect(app.location.key).toBe(location);
     });
 
     it('opens the greeter instead of creating a workbook', async () => {
@@ -131,22 +101,6 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         expect([...workbooks().values()].filter(workbook => !workbook.ephemeral)).toHaveLength(1);
         expect(app.runtime.store.all('connection').size).toBe(connectionCount);
         expect(settingsConnector()).toBeUndefined();
-    });
-
-    it('creates a connection that the next script of the current workbook runs on', async () => {
-        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
-        render();
-        act(() => (container().querySelector('[aria-label="Create connection"]') as HTMLButtonElement).click());
-        act(() => {
-            Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label="Connection connector"] button'))
-                .find(item => item.textContent === CONNECTOR_INFOS[ConnectorType.TRINO].names.displayShort)!
-                .click();
-        });
-        const created = [...app.runtime.store.all('connection').values()].find(connection => connection.connectorType === ConnectorType.TRINO)!;
-        // The Rust connection of the state is created active, a spread over the state would be lost with its next action
-        expect(created.active).toBe(true);
-        await waitForRender(() => expect(workbooks().get(CURRENT_WORKBOOK)!.pendingConnectionId).toBe(created.connectionId));
-        expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.TRINO].names.displayLong);
     });
 
     it.each([ConnectionHealth.NOT_STARTED, ConnectionHealth.CONNECTING, ConnectionHealth.FAILED])('selects a disconnected workbook immediately (%s)', async connectionHealth => {
@@ -211,16 +165,6 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         expect(container().querySelector('input[aria-label="Workbook name"]')).toBeNull();
     });
 
-    it('does not select the workbook while an overview is open', () => {
-        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
-        const selected = () => document.querySelectorAll('ul[aria-label="Workbooks"] [aria-current="page"]').length;
-
-        render({ overviewShown: false });
-        expect(selected()).toBe(1);
-        render({ overviewShown: true });
-        expect(selected()).toBe(0);
-    });
-
     it('opens export settings before saving from the workbook row menu', () => {
         addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
         render();
@@ -231,78 +175,5 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
 
         act(() => exportItem.click());
         expect(document.querySelector('button[aria-label="Save File"]')).not.toBeNull();
-    });
-
-    it('lists the connections of other workbooks', async () => {
-        await addConnection('trino-database', trino('http://trino'));
-        await addConnection('shell', trino('http://shell'));
-        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
-        addWorkbook(OTHER_WORKBOOK, 'Trino workbook', 'trino-database');
-        render();
-
-        // The shell connection is not used by a workbook
-        expect(connectionRows()).toHaveLength(2);
-    });
-
-    it('groups the connections of the workbook and numbers connections of the same connector', async () => {
-        await addConnection('trino-database', trino('http://trino'));
-        await addConnection('second-hyper', hyperServer('http://second'));
-        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
-        addWorkbook(OTHER_WORKBOOK, 'Trino workbook', 'trino-database', ['second-hyper']);
-        render();
-
-        expect(groups()).toEqual(['workbook', 'other']);
-        const rowLabel = (connectionId: string) => container()
-            .querySelector(`[data-connection-id="${connectionId}"] [data-testid="connection-toggle"]`)?.textContent;
-        expect(rowLabel(LOCAL)).toContain('#1');
-        expect(rowLabel('second-hyper')).toContain('#2');
-        expect(rowLabel('trino-database')).not.toContain('#');
-    });
-
-    it('groups the active connections that no workbook uses apart', async () => {
-        await addConnection('trino-database', trino('http://trino'));
-        await addConnection('unused-hyper', hyperServer('http://unused'), { active: true });
-        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
-        addWorkbook(OTHER_WORKBOOK, 'Trino workbook', 'trino-database');
-        render();
-
-        // The unused connection is listed after the connections of other workbooks
-        expect(groups()).toEqual(['workbook', 'other', 'unused']);
-        expect(container().textContent).not.toContain('unused-hyper');
-    });
-
-    /// A Hyper server that the current workbook creates new scripts on, the scripts named here run on it
-    async function attachServer(scriptsOnServer: boolean): Promise<void> {
-        await addConnection('hyper-server', hyperServer('http://server'));
-        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL, scriptsOnServer ? ['hyper-server'] : [LOCAL]);
-        act(() => {
-            app.runtime.dispatch({ workbook: CURRENT_WORKBOOK }, { kind: 'setPendingConnection', value: { connectionId: 'hyper-server' } });
-            app.runtime.flush();
-        });
-        render();
-    }
-
-    it('deletes a connection that workbooks only create new scripts on', async () => {
-        await attachServer(false);
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
-        const remove = menuItem('hyper-server', 'delete')!;
-        expect(remove.disabled).toBe(false);
-        await act(async () => remove.click());
-        // The workbook lets go of the connection before it is deleted
-        await vi.waitFor(() => expect(app.runtime.store.get('connection', 'hyper-server') ?? null).toBeNull());
-        expect(workbooks().get(CURRENT_WORKBOOK)!.pendingConnectionId).not.toBe('hyper-server');
-    });
-
-    it('offers no delete of the embedded Hyper that workbooks fall back to', async () => {
-        await attachServer(false);
-        expect(menuItem(LOCAL, 'delete')).toBeNull();
-    });
-
-    it('refuses to delete a connection that scripts use', async () => {
-        await attachServer(true);
-        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-        act(() => menuItem('hyper-server', 'delete')!.click());
-        expect(confirm).not.toHaveBeenCalled();
-        expect(app.runtime.store.get('connection', 'hyper-server') ?? null).not.toBeNull();
     });
 });

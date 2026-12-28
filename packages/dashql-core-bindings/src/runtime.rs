@@ -49,6 +49,7 @@ use dashql_core_runtime::compute::ComputationOutcome;
 use dashql_core_runtime::connections::registry::{
     ConnectionRegistry, RegistryOutcome, ReplacedConnection, WorkbookUse,
 };
+use dashql_core_runtime::connections::relation;
 use dashql_core_runtime::connections::sharing::{self, sanitize_connection_params_for_sharing};
 use dashql_core_runtime::connections::{ConnectionAction, ConnectionParams};
 use dashql_core_runtime::handles::HandleEffect;
@@ -190,6 +191,29 @@ pub struct ConnectionUsageView {
     pub fallback: bool,
     /// May the user delete the connection? The workbooks whose pending connection it is are detached from it first.
     pub deletable: bool,
+}
+
+/// A relation of the catalog of a connection (`describeRelation`)
+#[derive(Clone, Debug, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct RelationDescriptionView {
+    /// The qualified name as SQL
+    pub qualified_name: String,
+    /// The query that reads the first `previewRowLimit` rows
+    pub preview_query: String,
+    pub preview_row_limit: u32,
+    pub columns: Vec<RelationColumnView>,
+}
+
+/// A column of a relation of a catalog
+#[derive(Clone, Debug, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+#[tsify(missing_as_null)]
+pub struct RelationColumnView {
+    pub name: String,
+    /// The text of the type, null if nothing tells it
+    #[serde(rename = "type")]
+    pub column_type: Option<String>,
 }
 
 /// A slice that changed since the host took the changes, its revision is null if it went
@@ -1360,6 +1384,32 @@ impl Runtime {
         let connection = registry.get(connection_id)?;
         let state = connection.state.try_borrow().ok()?;
         Some(self.connections.catalog_id(connection_id, state.catalog()) as f64)
+    }
+
+    /// Describe a relation of the catalog of a connection by its names, empty ones for a relation that a script declares
+    /// without a database or a schema. None for an unknown connection or relation, and while a task holds them.
+    #[wasm_bindgen(js_name = describeRelation)]
+    pub fn describe_relation(
+        &self,
+        connection_id: &str,
+        database: &str,
+        schema: &str,
+        table: &str,
+    ) -> Result<Option<Ts<RelationDescriptionView>>, JsError> {
+        let Ok(registry) = self.connections.registry.try_borrow() else { return Ok(None) };
+        let Some(connection) = registry.get(connection_id) else { return Ok(None) };
+        let Ok(state) = connection.state.try_borrow() else { return Ok(None) };
+        let Some(relation) = relation::describe_relation(&state, &(database.into(), schema.into(), table.into()))
+        else {
+            return Ok(None);
+        };
+        let columns = relation.columns.into_iter();
+        Ok(Some(to_js(&RelationDescriptionView {
+            qualified_name: relation.qualified_name,
+            preview_query: relation.preview_query,
+            preview_row_limit: relation::PREVIEW_ROW_LIMIT as u32,
+            columns: columns.map(|(name, column_type)| RelationColumnView { name, column_type }).collect(),
+        })?))
     }
 
     /// The relations file of the catalog of a connection, the text of its `dashql-catalog-relations.sql`: the tables that

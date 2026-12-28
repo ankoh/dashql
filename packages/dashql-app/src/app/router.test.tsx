@@ -7,6 +7,7 @@ import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import { fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import {
+    KEEP_CONNECTIONS,
     OPEN_IMPORTED_WORKBOOK,
     OPEN_LINK_WORKBOOK,
     OPEN_WORKBOOK,
@@ -18,6 +19,11 @@ import {
     workbookAreaFromPathname,
     workbookIdFromPathname,
     workbookPath,
+    connectionIdFromPathname,
+    connectionsPath,
+    isConnectionsPathname,
+    relationFromSearch,
+    relationSearch,
     useRouteContext,
     useRouterNavigate,
 } from './router.js';
@@ -41,6 +47,27 @@ describe('workbook routes', () => {
     it('ignores non-workbook and malformed routes', () => {
         expect(workbookIdFromPathname('/')).toBeNull();
         expect(workbookIdFromPathname('/workbooks/%E0%A4%A')).toBeNull();
+    });
+});
+
+describe('connection routes', () => {
+    it('builds and reads the paths of the connections', () => {
+        expect(connectionsPath()).toBe('/connections');
+        expect(connectionIdFromPathname('/connections')).toBeNull();
+        expect(connectionIdFromPathname(connectionsPath('a b'))).toBe('a b');
+        expect(connectionIdFromPathname('/connections/%E0%A4%A')).toBeNull();
+        expect(['/connections', '/connections/', '/connections/a'].every(isConnectionsPathname)).toBe(true);
+        expect(['/', '/workbooks/a', '/connections/a/b', '/connectionsx'].some(isConnectionsPathname)).toBe(false);
+        // It names no workbook
+        expect(workbookIdFromPathname('/connections/a')).toBeNull();
+    });
+
+    it('names a relation in the query', () => {
+        for (const relation of [{ database: 'hive', schema: 'a.b', table: 'x "&= y' }, { database: '', schema: '', table: 'loose' }]) {
+            expect(relationFromSearch(relationSearch(relation))).toEqual(relation);
+        }
+        expect(relationSearch({ database: '', schema: '', table: 'loose' })).toBe('?table=loose');
+        expect(relationFromSearch('?database=hive')).toBeNull();
     });
 });
 
@@ -114,6 +141,12 @@ describe('useRouterNavigate', () => {
     ])('keeps an imported workbook only while it shows: %s', async (_name, target, importedWorkbookId) => {
         const imported = { ...LOADING_WORKBOOK, importedWorkbookId: 's0' };
         expect((await navigateFrom(imported, target)).context?.importedWorkbookId).toBe(importedWorkbookId);
+    });
+
+    it('keeps the page of the connections with another workbook', async () => {
+        const next = await navigateFrom(LOADING_WORKBOOK, { type: KEEP_CONNECTIONS, value: 's1' }, '?table=t', connectionsPath('c'));
+        expect([next.pathname, next.search]).toEqual([connectionsPath('c'), '?table=t']);
+        expect(next.context).toMatchObject({ workbookId: 's1', openingWorkbook: false });
     });
 
     it('settles an imported workbook in place', async () => {

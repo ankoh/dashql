@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
-import { OPEN_EPHEMERAL_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/router.js';
+import { KEEP_CONNECTIONS, isConnectionsPathname, OPEN_EPHEMERAL_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/router.js';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { findEmbeddedConnection, newWorkbookConnection } from '../connections/embedded_connection.js';
 import { getHyperLinkTabState } from '../connections/hyper/hyper_link.js';
@@ -77,9 +77,15 @@ export function useGreeterOfGoneWorkbook(opened: boolean): void {
     const navigationType = useNavigationType();
     const { workbookId } = useRouteContext();
     const openGreeter = useOpenGreeter();
+    const ensureEphemeralWorkbook = useEnsureEphemeralWorkbook();
+    const navigate = useRouterNavigate();
     const arrive = React.useEffectEvent(() => {
         if (!opened || navigationType !== NavigationType.Pop) return;
-        if (workbookId == null || runtime.store.get('workbook', workbookId) == null) openGreeter();
+        if (workbookId != null && runtime.store.get('workbook', workbookId) != null) return;
+        // The page of the connections shows without its workbook
+        const greeter = isConnectionsPathname(location.pathname) ? ensureEphemeralWorkbook() : null;
+        if (greeter != null) navigate({ type: KEEP_CONNECTIONS, value: greeter.workbookId });
+        else openGreeter();
     });
     React.useEffect(() => arrive(), [location]);
 }

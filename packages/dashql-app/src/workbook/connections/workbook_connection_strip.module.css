@@ -9,7 +9,7 @@
     list-style: none;
 }
 
-/* A connection: the button with the logo, the name and the health at the right, then its overview. As high as a
+/* A connection: the button with the logo, the name and the health at the right, then the arrow to its page. As high as a
    filter of the parameters. */
 .row {
     display: inline-flex;
@@ -71,7 +71,7 @@
     text-overflow: ellipsis;
 }
 
-.overview {
+.show {
     flex: none;
 }
 

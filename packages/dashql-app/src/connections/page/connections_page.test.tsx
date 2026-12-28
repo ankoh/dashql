@@ -1,0 +1,245 @@
+import * as React from 'react';
+import * as arrow from 'apache-arrow';
+import { MemoryRouter, useLocation, type Location } from 'react-router-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as core from '@akohn/dashql';
+
+import type { Runtime } from '@akohn/dashql/runtime';
+import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
+import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
+import { CONNECTOR_INFOS, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
+import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { useRuntime } from '@akohn/dashql-react/hooks';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
+import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
+import { LoggerProvider } from '../../host/logger_provider.js';
+import { StorageProvider } from '../../storage/storage_provider.js';
+import { addTestConnection } from '../../tests/test_connections.js';
+import { TestRuntime } from '../../tests/test_runtime.js';
+import { connectionsPath, relationSearch, type RouteContext } from '../../app/router.js';
+import { ConnectionsPage } from './connections_page.js';
+
+declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
+beforeAll(async () => { await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
+
+const WORKBOOK = '00000000-0000-4000-8000-000000000101';
+const LOCAL = 'local';
+const EMBEDDED = { hyper: { protocol: 'WASM', endpoint: '' } } as ConnectionParams;
+const trino = (endpoint: string) => ({ trino: { endpoint, auth: { basic: { username: 'ada', secret: '' } } } }) as unknown as ConnectionParams;
+const ORDERS = { database: 'hive', schema: 'sales', table: 'orders' };
+
+describe('ConnectionsPage', () => {
+    let root: ReturnType<typeof createTestRoot>;
+    let runtime: Runtime;
+    let location: Location;
+    const execute = vi.fn<(connectionId: string, args: { query: string }) => [number, Promise<arrow.Table | null>]>();
+    const cancel = vi.fn(async () => {});
+
+    function Capture() {
+        runtime = useRuntime();
+        location = useLocation();
+        return null;
+    }
+
+    /// Show the page at a path, or only the providers
+    function render(shown: boolean, path = '/connections'): void {
+        const state: RouteContext = { workbookId: WORKBOOK, openingWorkbook: false };
+        const [pathname, search = ''] = path.split('?');
+        root.render(
+            <LoggerProvider>
+                <MemoryRouter initialEntries={[{ pathname, search: search && `?${search}`, state }]}>
+                    <StorageProvider backend={new WorkbookTestBackend()}>
+                        <TestRuntime execute={execute as never} cancel={cancel}>
+                            <Capture />
+                            {shown && <div style={{ width: 1200, height: 800 }}><ConnectionsPage workbookId={WORKBOOK} /></div>}
+                        </TestRuntime>
+                    </StorageProvider>
+                </MemoryRouter>
+            </LoggerProvider>,
+        );
+    }
+
+    async function add(connectionId: string, params: ConnectionParams, options: { active?: boolean; health?: ConnectionHealth } = {}): Promise<void> {
+        await act(async () => { await addTestConnection(runtime, { connectionId, params, active: true, ...options }); });
+    }
+
+    /// Declare tables in the catalog of a connection
+    function declare(connectionId: string, text: string): void {
+        act(() => {
+            const catalog = core.DashQL.instantiated()!.runtimeTestCatalog(runtime.module, connectionId)!;
+            const script = core.DashQL.instantiated()!.createScript(catalog);
+            script.replaceText(text);
+            script.analyze();
+            catalog.loadScript(script, core.buffers.catalog.CatalogLayer.CONNECTION);
+            script.destroy();
+        });
+    }
+
+    const byTestId = (testId: string) => root.container.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    const rows = () => [...root.container.querySelectorAll<HTMLButtonElement>('[data-testid="connection-row"]')];
+    const row = (connectionId: string) => root.container.querySelector<HTMLButtonElement>(`[data-connection-id="${connectionId}"] [data-testid="connection-row"]`)!;
+    const settingsConnector = () => document.querySelector('[data-testid="connector-name"]')?.textContent;
+    function menuItem(connectionId: string, action: string): HTMLButtonElement | null {
+        act(() => root.container.querySelector<HTMLButtonElement>(`[data-connection-id="${connectionId}"] [data-testid="connection-row-menu"]`)!.click());
+        return document.querySelector(`[data-testid="connection-menu-item"][data-action="${action}"]`);
+    }
+
+    const closeMenu = () => act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+
+    beforeEach(() => {
+        root = createTestRoot();
+        execute.mockReset();
+        cancel.mockClear();
+        render(false);
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+        root.unmount();
+    });
+
+    it('lists the connections and shows the one that the user picks', async () => {
+        await add(LOCAL, EMBEDDED, { health: ConnectionHealth.ONLINE });
+        await add('lake', trino('http://trino'));
+        await add('unlisted', trino('http://unlisted'), { active: false });
+        render(true);
+        expect(rows()).toHaveLength(2);
+        expect(root.container.textContent).toContain('Select a connection');
+
+        act(() => row('lake').click());
+        await waitForRender(() => expect(location.pathname).toBe(connectionsPath('lake')));
+        expect(row('lake').getAttribute('aria-current')).toBe('page');
+        // The route keeps the workbook that the other pages go back to
+        expect((location.state as RouteContext).workbookId).toBe(WORKBOOK);
+        expect(byTestId('connection-facts')!.textContent).toBe('http://trino · ada');
+        expect(byTestId('connection-catalog')!.textContent).toContain('Connect to read the catalog');
+    });
+
+    it('creates a connection that no workbook uses and opens its settings', async () => {
+        await add(LOCAL, EMBEDDED);
+        render(true);
+        act(() => root.container.querySelector<HTMLButtonElement>('[aria-label="Create connection"]')!.click());
+        act(() => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Connection connector"] button')]
+            .find(item => item.textContent === CONNECTOR_INFOS[ConnectorType.TRINO].names.displayShort)!.click());
+        const created = [...runtime.store.all('connection').values()].find(connection => connection.connectorType === ConnectorType.TRINO)!;
+        expect(created).toMatchObject({ active: true, workbooks: [] });
+        await waitForRender(() => expect(location.pathname).toBe(connectionsPath(created.connectionId)));
+        expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.TRINO].names.displayLong);
+    });
+
+    it('renames a connection in its row', async () => {
+        await add(LOCAL, EMBEDDED);
+        render(true);
+        const input = () => root.container.querySelector<HTMLInputElement>('input[aria-label="Connection name"]');
+        act(() => menuItem(LOCAL, 'rename')!.click());
+        expect(document.activeElement).toBe(input());
+        act(() => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+        expect(input()).toBeNull();
+        act(() => row(LOCAL).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+        input()!.value = 'Scratch';
+        act(() => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+        await waitForRender(() => expect(row(LOCAL).textContent).toContain('Scratch'));
+    });
+
+    it('leaves a connection that is deleted, and deletes none that scripts use', async () => {
+        await add(LOCAL, EMBEDDED);
+        await add('lake', trino('http://trino'));
+        await add('used', trino('http://used'));
+        act(() => {
+            runtime.createWorkbook(LOCAL, 'Workbook', false, undefined, WORKBOOK);
+            // The next script runs on the lake, a script runs on the other one
+            runtime.dispatch({ workbook: WORKBOOK }, { kind: 'createScript', value: { text: 'select 1', base: '1', connectionId: 'used' } });
+            runtime.dispatch({ workbook: WORKBOOK }, { kind: 'setPendingConnection', value: { connectionId: 'lake' } });
+            runtime.flush();
+        });
+        render(true);
+        // The workbooks fall back to the embedded Hyper
+        expect(menuItem(LOCAL, 'delete')).toBeNull();
+        closeMenu();
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        act(() => menuItem('used', 'delete')!.click());
+        expect(confirm).not.toHaveBeenCalled();
+        closeMenu();
+
+        act(() => row('lake').click());
+        await waitForRender(() => expect(location.pathname).toBe(connectionsPath('lake')));
+        const remove = menuItem('lake', 'delete')!;
+        expect(remove.disabled).toBe(false);
+        await act(async () => remove.click());
+        await waitForRender(() => expect(location.pathname).toBe(connectionsPath()));
+        expect(runtime.store.get('connection', 'lake') ?? null).toBeNull();
+        expect(runtime.store.get('workbook', WORKBOOK)!.pendingConnectionId).not.toBe('lake');
+    });
+
+    describe('with a catalog', () => {
+        const tables = () => [...root.container.querySelectorAll<HTMLElement>('[data-testid="catalog-table"]')];
+        const relationPath = `${connectionsPath('lake')}${relationSearch(ORDERS)}`;
+
+        /// Show the page at a path with a lake that holds tables. The router of a render keeps its first path.
+        async function open(path: string, health = ConnectionHealth.ONLINE): Promise<void> {
+            root.unmount();
+            root = createTestRoot();
+            render(false, path);
+            await add('lake', trino('http://trino'), { health });
+            declare('lake', `
+                create table hive.sales.orders(id bigint, "Total" decimal(10,2)); create table hive.sales.customers(name varchar);
+                create table hive.web.clicks(url varchar);
+            `);
+            render(true, path);
+        }
+
+        it('shows a table of the catalog with its columns', async () => {
+            await open(connectionsPath('lake'));
+            await waitForRender(() => expect(root.container.querySelectorAll('[data-testid="catalog-schema"]')).toHaveLength(2));
+            // The schemas are collapsed until the user expands one
+            expect(tables()).toHaveLength(0);
+            act(() => root.container.querySelector<HTMLButtonElement>('[data-testid="catalog-schema"]')!.click());
+            expect(tables().map(table => table.textContent)).toEqual(['customers1 col', 'orders2 cols']);
+            act(() => tables()[1].click());
+            await waitForRender(() => expect(location.search).toBe(relationSearch(ORDERS)));
+            expect(byTestId('connection-relation')!.getAttribute('aria-label')).toBe('hive.sales.orders');
+            expect([...root.container.querySelectorAll('[data-testid="connection-relation-column"]')].map(column => column.textContent))
+                .toEqual(['idbigint', 'Totalnumeric(10,2)']);
+        });
+
+        it('filters the tables', async () => {
+            await open(connectionsPath('lake'));
+            const input = root.container.querySelector<HTMLInputElement>('input[aria-label="Filter the tables"]')!;
+            expect(input.placeholder).toBe('Filter 3 tables');
+            act(() => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'CLICK');
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            await waitForRender(() => expect(tables().map(table => table.textContent)).toEqual(['clicks1 col']));
+        });
+
+        it('names a table that the catalog does not hold', async () => {
+            await open(`${connectionsPath('lake')}${relationSearch({ ...ORDERS, table: 'gone' })}`);
+            expect(root.container.textContent).toContain('The catalog has no table gone');
+        });
+
+        it('reads the rows of a table once the user asks for them', async () => {
+            await open(relationPath);
+            // The table that the URL names shows in the tree
+            await waitForRender(() => expect(tables().find(table => table.getAttribute('aria-current') === 'true')?.textContent).toBe('orders2 cols'));
+            expect(execute).not.toHaveBeenCalled();
+            execute.mockReturnValue([42, new Promise(() => {})]);
+            act(() => byTestId('relation-preview-run')!.click());
+            expect(execute).toHaveBeenCalledOnce();
+            expect(execute.mock.calls[0][0]).toBe('lake');
+            expect(execute.mock.calls[0][1].query).toBe('select * from "hive"."sales"."orders" limit 100');
+            // Another table stops the query and offers its own preview
+            act(() => tables().find(table => table.textContent!.startsWith('customers'))!.click());
+            await waitForRender(() => expect(byTestId('connection-relation')!.getAttribute('aria-label')).toBe('hive.sales.customers'));
+            expect(cancel).toHaveBeenCalledWith(42);
+            expect(byTestId('relation-preview-run')).not.toBeNull();
+            expect(execute).toHaveBeenCalledOnce();
+        });
+
+        it('connects before it reads rows', async () => {
+            await open(relationPath, ConnectionHealth.NOT_STARTED);
+            expect(byTestId('relation-preview-run')).toBeNull();
+            act(() => byTestId('relation-preview-connect')!.click());
+            expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.TRINO].names.displayLong);
+        });
+    });
+});

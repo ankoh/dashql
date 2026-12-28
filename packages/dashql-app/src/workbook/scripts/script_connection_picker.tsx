@@ -13,7 +13,7 @@ import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/work
 import { ConnectionHealthIcon } from '../../connections/connection_status.js';
 import { connectionLabelOf, connectionLabels, type ConnectionLabelParts } from '../../connections/connection_label.js';
 import { ConnectionLabelView } from '../../connections/connection_label_view.js';
-import { listedConnections } from '../../connections/connection_tree.js';
+import { listedConnections } from '../../connections/connection_label.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 

@@ -1,0 +1,62 @@
+.breadcrumbs {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.list {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font_size_body);
+}
+
+/* The top keeps its name, the page right above the shown one is cut first */
+.ancestor {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.ancestor:not(:first-child) {
+    flex-shrink: 1000;
+}
+
+/* As tall as the bar, a finger hits it */
+.link {
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color_fg_muted);
+    font: inherit;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.link:hover,
+.link:focus-visible {
+    color: var(--color_fg);
+}
+
+.separator {
+    flex-shrink: 0;
+    margin: 0 8px;
+    color: var(--color_fg_subtle);
+}
+
+.current {
+    flex-shrink: 1;
+    min-width: 0;
+    color: var(--color_fg);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

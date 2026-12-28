@@ -296,27 +296,32 @@ async function testAppCatalogFollowsStatements(page, navigate) {
         await page.getByTestId('composer-send').click();
         await scriptEditor(page, label).waitFor();
     };
-    // The connections and their catalogs open from the bar of the workbook, the next click into the composer closes them
-    const tree = page.getByLabel('Connections and catalogs');
-    const openSchema = async (schemas = ['hyper', 'public']) => {
-        await page.getByTestId('workbook-connections-button').click();
-        for (const name of schemas) {
-            const expand = tree.getByRole('button', { name: `Expand ${name}`, exact: true });
-            const collapse = tree.getByRole('button', { name: `Collapse ${name}`, exact: true });
-            await expand.or(collapse).first().waitFor({ timeout: 30_000 });
-            if (await expand.isVisible()) await expand.click();
-            await collapse.waitFor({ timeout: 30_000 });
-        }
+    // The page of the connections shows the catalog, the rail leads there and back to the workbook
+    const catalog = page.getByTestId('connection-catalog');
+    const openCatalog = async () => {
+        await page.getByRole('button', { name: 'Connections', exact: true }).click();
+        const connection = page.getByTestId('connection-row').first();
+        await connection.click();
+        await catalog.waitFor({ timeout: 30_000 });
+        // The filter expands the schemas
+        await catalog.getByLabel('Filter the tables').fill('page_catalog_workbook');
     };
-    const table = tree.getByText('page_catalog_workbook');
+    const table = catalog.getByText('page_catalog_workbook', { exact: true });
     await send('create table page_catalog_workbook (page_column int)', 'page_catalog_workbook');
-    await openSchema();
-    await table.first().waitFor({ state: 'attached', timeout: 30_000 });
-    await page.keyboard.press('Escape');
+    await openCatalog();
+    // The table shows its columns, and its rows once the user asks for them
+    await table.click({ timeout: 30_000 });
+    await page.getByTestId('connection-relation').getByText('page_column', { exact: true }).waitFor();
+    await page.getByTestId('relation-preview-run').click();
+    await page.getByText('Preview · first 100 rows').waitFor({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Workspace', exact: true }).click();
+    await waitForComposerSend(page);
     await send('drop table page_catalog_workbook', 'drop table page_catalog_workbook');
-    // The schema leaves the tree with its last table
-    await openSchema(['hyper']);
-    await table.first().waitFor({ state: 'detached', timeout: 30_000 });
+    await openCatalog();
+    await catalog.getByText('No table matches the filter').waitFor({ timeout: 30_000 });
+    // The page stays when it loads again
+    await page.reload();
+    await page.getByTestId('connections-page').waitFor({ timeout: 60_000 });
 }
 
 /// A link that carries a workbook opens a second workbook with its script, without the workbench until it is shown. The

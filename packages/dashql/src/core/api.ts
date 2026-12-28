@@ -1054,6 +1054,12 @@ export class DashQLCatalog {
         this.flatVersion = version;
         return this.flat;
     }
+    /// The catalog like `flatten`, with the relations whose qualified name contains a text, whatever its case. It is not
+    /// cached.
+    public flattenMatching(text: string): DashQLFlatCatalog {
+        const bytes = this.ptr.assertNotNull().flattenMatching(text);
+        return new DashQLFlatCatalog(new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.catalog.FlatCatalog()));
+    }
     /// Add a script to a layer of the catalog (throws exception on error)
     public loadScript(script: DashQLScript, layer: buffers.catalog.CatalogLayer) {
         assertLayer(layer);

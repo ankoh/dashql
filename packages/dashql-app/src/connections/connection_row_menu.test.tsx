@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 
-import { ConnectionRefreshButton, ConnectionRowMenu, type ConnectionTreeActions } from './connection_tree.js';
-import { testConnectionTreeActions } from './connection_tree_test_actions.js';
+import { ConnectionRowMenu, type ConnectionListActions } from './connection_list.js';
+import { testConnectionListActions } from './connection_list_test_actions.js';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
@@ -40,13 +40,13 @@ describe('ConnectionRowMenu', () => {
     });
     let container: HTMLDivElement;
     let root: Root;
-    let actions: ConnectionTreeActions;
+    let actions: ConnectionListActions;
 
     beforeEach(() => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
-        actions = testConnectionTreeActions();
+        actions = testConnectionListActions();
     });
 
     afterEach(() => {
@@ -121,17 +121,5 @@ describe('ConnectionRowMenu', () => {
         renderMenu(vi.fn(), database(), true);
 
         expect(document.querySelector('[data-testid="connection-menu-item"][data-action="delete"]')).toBeNull();
-    });
-
-    it('also exposes the inline catalog refresh action', () => {
-        const onRefresh = vi.fn();
-        act(() => root.render(
-            <FakeRuntime runtime={runtime}><ConnectionRefreshButton database={database()} label="Hyper / WASM" onRefresh={onRefresh} /></FakeRuntime>,
-        ));
-        act(() => {
-            (container.querySelector('[data-testid="connection-refresh"]') as HTMLButtonElement).click();
-        });
-
-        expect(onRefresh).toHaveBeenCalledOnce();
     });
 });

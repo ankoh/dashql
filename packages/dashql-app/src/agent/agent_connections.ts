@@ -1,7 +1,7 @@
 import type * as core from '@akohn/dashql';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 
-import { listedConnections } from '../connections/connection_tree.js';
+import { listedConnections } from '../connections/connection_label.js';
 
 /// A connection that the agent may use, with its name
 export interface AgentConnection {

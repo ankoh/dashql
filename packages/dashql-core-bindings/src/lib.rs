@@ -242,6 +242,12 @@ impl Catalog {
         finish!(self.inner.borrow().flatten())
     }
 
+    /// The `FlatCatalog` with the relations whose qualified name contains a text, whatever its case
+    #[wasm_bindgen(js_name = flattenMatching)]
+    pub fn flatten_matching(&self, text: &str) -> Vec<u8> {
+        finish!(self.inner.borrow().flatten_matching(text))
+    }
+
     /// Load the analysis of a script into a `CatalogLayer`
     #[wasm_bindgen(js_name = loadScript)]
     pub fn load_script(&self, script: &Script, layer: u8) -> Result<(), JsError> {

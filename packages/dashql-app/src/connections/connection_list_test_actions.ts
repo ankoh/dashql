@@ -1,14 +1,13 @@
 import { vi } from 'vitest';
 
-import type { ConnectionTreeActions } from './connection_tree.js';
+import type { ConnectionListActions } from './connection_list.js';
 
-/// The commands on the connections of a test of the connection tree, as spies. No workbook uses a connection, there is
+/// The commands on the connections of a test of the connection list, as spies. No workbook uses a connection, there is
 /// nothing to merge and nothing that replaces a connection, unless the test says otherwise.
-export function testConnectionTreeActions(overrides: Partial<ConnectionTreeActions> = {}): ConnectionTreeActions {
+export function testConnectionListActions(overrides: Partial<ConnectionListActions> = {}): ConnectionListActions {
     return {
         describeUsage: vi.fn(() => ({ workbookCount: 0, blockingWorkbookCount: 0, fallback: false })),
         openSettings: vi.fn(),
-        openOverview: vi.fn(),
         rename: vi.fn(),
         refreshCatalog: vi.fn(),
         delete: vi.fn(),

@@ -11,6 +11,7 @@ import { PROMOTE_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/rou
 import { logWorkbookEvent, type ReportWorkbookEvent, type WorkbookEvent } from './status/workbook_events.js';
 import { WorkbookViewsPage } from './views/workbook_views_page.js';
 import { AgentPage } from '../agent/page/agent_page.js';
+import { ConnectionsPage } from '../connections/page/connections_page.js';
 import { WorkbookViewMode, searchNamesView, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from './workbook_view_mode.js';
 
 const WorkbookShellsPage = React.lazy(() => import('./shell/workbook_shells_page.js'));
@@ -19,11 +20,13 @@ const LOG_CTX = 'workbook_page';
 
 type ViewsProps = React.ComponentProps<typeof WorkbookViewsPage>;
 type AgentProps = React.ComponentProps<typeof AgentPage>;
+type ConnectionsProps = React.ComponentProps<typeof ConnectionsPage>;
 type ShellsProps = React.ComponentProps<typeof WorkbookShellsPage>;
 
 const renderViews = (props: ViewsProps) => <WorkbookViewsPage {...props} />;
 const renderShells = (props: ShellsProps) => <WorkbookShellsPage {...props} />;
 const renderAgent = (props: AgentProps) => <AgentPage {...props} />;
+const renderConnections = (props: ConnectionsProps) => <ConnectionsPage {...props} />;
 
 interface Props {
     /// The views of the workbook, its feed, dashboard and dataflow, the views page by default. A test shows a stand-in,
@@ -33,9 +36,11 @@ interface Props {
     shells?: (props: ShellsProps) => React.ReactNode;
     /// The agent, its page by default
     agent?: (props: AgentProps) => React.ReactNode;
+    /// The connections, their page by default
+    connections?: (props: ConnectionsProps) => React.ReactNode;
 }
 
-export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = renderShells, agent = renderAgent }: Props) => {
+export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = renderShells, agent = renderAgent, connections = renderConnections }: Props) => {
     const route = useRouteContext();
     const logger = useLogger();
     const workbookScripts = useWorkbook(route.workbookId ?? null);
@@ -99,12 +104,13 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
         if (promotedWorkbookId != null) navigate({ type: PROMOTE_WORKBOOK, value: promotedWorkbookId });
     }, [navigate, promotedWorkbookId]);
 
-    // The shell or the agent in place of the views. The views page is memoized, the element changes with what it shows.
+    // The shell, the agent or the connections in place of the views. The views page is memoized, the element changes with what it shows.
     const workbookId = workbookScripts?.workbookId ?? null;
     const shellConnectionShown = shellConnection?.connectionId ?? null;
     const area = React.useMemo(() => {
         if (workbookId == null) return null;
         if (workbookMode === WorkbookViewMode.Agent) return agent({ workbookId });
+        if (workbookMode === WorkbookViewMode.Connections) return connections({ workbookId });
         if (workbookMode !== WorkbookViewMode.Shell) return null;
         return (
             <React.Suspense fallback={<div role="status" style={{ padding: '12px', color: 'var(--shell_fg)' }}><strong>[ RUN ]</strong> Loading shell</div>}>
@@ -117,7 +123,7 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
                 </React.Fragment>
             </React.Suspense>
         );
-    }, [agent, shells, shellConnectionShown, workbookId, workbookMode]);
+    }, [agent, connections, shells, shellConnectionShown, workbookId, workbookMode]);
 
     if (route.workbookId === null || workbookScripts == null) {
         return <div />;

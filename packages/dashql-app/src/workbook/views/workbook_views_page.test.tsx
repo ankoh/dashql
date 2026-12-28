@@ -27,7 +27,6 @@ import { addTestConnection, pendingTestChannel } from '../../tests/test_connecti
 import { WorkbookPromptPlacement } from '../feed/workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 import { scriptSelectionOf } from '../scripts/script_selection.js';
-import { useConnectionOverview, ConnectionOverviewProvider, type ConnectionOverview } from './connection_overview.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -73,8 +72,6 @@ interface Captured {
     reconfigure: ReturnType<typeof useAppReconfigure>;
     pathname: string;
     navigate: NavigateFunction;
-    /// Open an overview like the overlay of the connections in the stripe
-    setOverview: (overview: ConnectionOverview | null) => void;
     /// A state of the test that it changes in a transition
     transitions: number;
     setTransitions: (next: number) => void;
@@ -89,17 +86,16 @@ function Capture(props: { into: Captured }) {
     const reconfigure = useAppReconfigure();
     const { pathname } = useLocation();
     const navigate = useNavigate();
-    const [, setOverview] = useConnectionOverview();
     const [transitions, setTransitions] = React.useState(0);
     const { into } = props;
     React.useEffect(() => {
-        Object.assign(into, { runtime, viewMode, config, reconfigure, pathname, navigate, setOverview, transitions, setTransitions } satisfies Captured);
-    }, [into, runtime, viewMode, config, reconfigure, pathname, navigate, setOverview, transitions]);
+        Object.assign(into, { runtime, viewMode, config, reconfigure, pathname, navigate, transitions, setTransitions } satisfies Captured);
+    }, [into, runtime, viewMode, config, reconfigure, pathname, navigate, transitions]);
     return null;
 }
 
 /// The page in the providers of the app on a runtime of the test: the app config, a router, the storage, a compute
-/// database that is ready at once, the view mode and the open overview
+/// database that is ready at once and the view mode
 function app(into: Captured, children: React.ReactNode) {
     return (
         <LoggerProvider>
@@ -109,10 +105,8 @@ function app(into: Captured, children: React.ReactNode) {
                         <EmbeddedDatabaseProvider setupDatabase={async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase}>
                             <TestRuntime>
                                 <WorkbookViewModeProvider>
-                                    <ConnectionOverviewProvider>
-                                        <Capture into={into} />
-                                        {children}
-                                    </ConnectionOverviewProvider>
+                                    <Capture into={into} />
+                                    {children}
                                 </WorkbookViewModeProvider>
                             </TestRuntime>
                         </EmbeddedDatabaseProvider>
@@ -437,7 +431,7 @@ describe('WorkbookViewsPage', () => {
         expect(header.querySelector('[data-testid="workbook-execution-group"] [data-testid="execute-all"]')).not.toBeNull();
         expect(header.querySelector('[data-testid="workbook-execution-group"] [data-testid="execution-status"]')).not.toBeNull();
         // The groups at the end, separated: the actions, the views with the arrows that step through them. The connections
-        // of the workbook head its views, the connections of the app open from the stripe.
+        // of the workbook head its views, the connections of the app are a page of the rail.
         const end = () => Array.from(header.querySelector('[data-testid="workbook-views-group"]')!
             .parentElement!.children).map(child => child.getAttribute('data-testid'));
         expect(end()).toEqual(['workbook-actions-group', 'workbook-bar-separator', 'workbook-views-group']);
@@ -453,19 +447,20 @@ describe('WorkbookViewsPage', () => {
         expect(end()).toEqual(['workbook-views-group']);
     });
 
-    it('hides the workbook controls while a connection overview is open', async () => {
+    it('shows the connections in place of the workbench and the workbook', async () => {
         await show(<Page workbookScripts={scripts()} connection={connection('main')} />);
-        const header = container.querySelector('header')!;
-        const workbookControls = ['workbook-view-switch', 'execute-all', 'workbook-actions'];
-        for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
-
-        act(() => captured.setOverview({ workbookId: WORKBOOK, connectionId: 'lake' }));
-        expect(container.querySelector('[data-testid="connection-metrics-unavailable"]')).not.toBeNull();
-        for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).toBeNull();
-
-        act(() => slots.workbench!.onCloseOverview!());
-        expect(container.querySelector('[data-testid="connection-metrics-unavailable"]')).toBeNull();
-        for (const testId of workbookControls) expect(header.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
+        expect(slots.prompt?.placement).not.toBe(WorkbookPromptPlacement.Hidden);
+        // The route names the workbook that the connections lead back to
+        act(() => captured.navigate(workbookPath(WORKBOOK), { replace: true, state: { workbookId: WORKBOOK, openingWorkbook: false } }));
+        await settle();
+        await setMode(WorkbookViewMode.Connections);
+        expect(captured.pathname).toBe('/connections');
+        expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Hidden);
+        // The feed stays mounted behind the page
+        expect(slots.feed?.active).toBe(false);
+        await setMode(WorkbookViewMode.Feed);
+        expect(captured.pathname).toBe(workbookPath(WORKBOOK));
+        expect(slots.feed?.active).toBe(true);
     });
 
     it('bookmarks the view that the workbook opens in', async () => {
@@ -536,10 +531,6 @@ describe('WorkbookViewsPage', () => {
         expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Overlay);
         const switchButtons = () => container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(switchButtons()[1]?.getAttribute('aria-current')).toBe('true');
-        // A connection overview hides the bar with the dashboard
-        act(() => captured.setOverview({ workbookId: WORKBOOK, connectionId: 'lake' }));
-        expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Hidden);
-        act(() => slots.workbench!.onCloseOverview!());
         act(() => switchButtons()[0]?.click());
         await expectMode(WorkbookViewMode.Feed);
     });
@@ -797,8 +788,5 @@ describe('WorkbookViewsPage', () => {
         expect(slots.prompt?.placement).toBe(WorkbookPromptPlacement.Overlay);
         const buttons = container.querySelectorAll<HTMLButtonElement>('[data-testid="workbook-view-switch"] button');
         expect(buttons[2]?.getAttribute('aria-current')).toBe('true');
-        // A connection overview covers the dataflow
-        act(() => captured.setOverview({ workbookId: WORKBOOK, connectionId: 'lake' }));
-        expect(container.querySelector('[data-testid="dataflow"]')).toBeNull();
     });
 });

@@ -9,7 +9,7 @@ import { WorkbookViewMode, showsWorkbookView, useWorkbookViewMode } from '../wor
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { useAppConfig, useAppReconfigure } from '../config/app_config.js';
 
-/// Is the pathname a page of the workspace, the workbooks and their connections?
+/// Is the pathname a page of the workspace, the workbooks?
 export function isWorkspacePath(pathname: string): boolean {
     return pathname === '/' || pathname.startsWith('/workbooks/');
 }
@@ -60,7 +60,7 @@ const NavRailIcon = (props: { icon: string }) => (
     </svg>
 );
 
-/// The pages of the rail: the workspace and, while a workbook is open, its shell and its agent
+/// The pages of the rail: the workspace, while a workbook is open its shell and its agent, and the connections of the app
 export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
     const location = useLocation();
     const { workbookId } = useRouteContext();
@@ -69,6 +69,7 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
     const shellActive = onWorkbookPath && mode === WorkbookViewMode.Shell;
     const agentActive = onWorkbookPath && mode === WorkbookViewMode.Agent;
     const workspaceActive = onWorkbookPath && showsWorkbookView(mode);
+    const connectionsActive = mode === WorkbookViewMode.Connections;
     return (
         <>
             <NavRailButton label="Workspace" wide={props.wide} active={workspaceActive} aria-current={workspaceActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Feed)}>
@@ -84,6 +85,9 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
                     </NavRailButton>
                 </>
             )}
+            <NavRailButton label="Connections" wide={props.wide} active={connectionsActive} aria-current={connectionsActive ? 'page' : undefined} onClick={() => setMode(WorkbookViewMode.Connections)}>
+                <NavRailIcon icon="database" />
+            </NavRailButton>
         </>
     );
 };

@@ -11,7 +11,7 @@ import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from '../../connections
 import { ConnectionSettingsOverlay } from '../../connections/connection_settings_overlay.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { StageSection } from '../stage_section.js';
-import { useOpenConnectionOverview } from '../views/connection_overview.js';
+import { useShowConnections } from '../../app/router.js';
 import { useConnectionLabeler } from './connection_labels.js';
 import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
 
@@ -22,8 +22,8 @@ interface RowsProps {
     connections: readonly ConnectionState[];
     /// The workbook asks for attention to its connections, e.g. when a blocked run button is hovered
     attention: boolean;
-    /// Open the overview of a connection, without it the rows have no button for it
-    onOpenOverview?: ((connectionId: string) => void) | null;
+    /// Show a connection on the page of the connections, without it the rows have no button for it
+    onShowConnection?: ((connectionId: string) => void) | null;
 }
 
 /// The connections of a workbook, a small card each: the logo of the connector and the name, the health at the right
@@ -69,14 +69,14 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
                                 <ConnectionHealthIcon health={health} size={14} />
                             </span>
                         </button>
-                        {props.onOpenOverview != null && (
+                        {props.onShowConnection != null && (
                             <IconButton
-                                className={styles.overview}
+                                className={styles.show}
                                 variant={ButtonVariant.Invisible}
                                 size={ButtonSize.Tiny}
-                                aria-label={`Open the overview of ${name}`}
-                                data-testid="workbook-connection-overview"
-                                onClick={() => props.onOpenOverview?.(connection.connectionId)}
+                                aria-label={`Show the connection ${name}`}
+                                data-testid="workbook-connection-show"
+                                onClick={() => props.onShowConnection?.(connection.connectionId)}
                             >
                                 <ChevronRightIcon size={12} />
                             </IconButton>
@@ -111,11 +111,11 @@ export function WorkbookConnectionStrip(props: Props): React.ReactElement | null
     const ids = React.useMemo(() => (workbook != null ? scriptConnectionIds(workbook) : []), [workbook]);
     const connections = useConnectionViews(ids);
     const attention = React.useContext(WorkbookConnectionAttentionContext);
-    const openOverview = useOpenConnectionOverview(props.workbookId);
+    const showConnection = useShowConnections();
     if (connections == null || connections.length === 0) return null;
     return (
         <StageSection label="Connections" className={props.className} testId="workbook-connection-strip">
-            <WorkbookConnectionRows connections={connections} attention={attention?.active === true} onOpenOverview={openOverview} />
+            <WorkbookConnectionRows connections={connections} attention={attention?.active === true} onShowConnection={showConnection} />
         </StageSection>
     );
 }

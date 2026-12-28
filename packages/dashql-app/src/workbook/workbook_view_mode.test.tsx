@@ -12,6 +12,7 @@ import {
     useWorkbookViewMode,
     viewModeOfDefaultView,
     workbookViewModeFromSearch,
+    workbookViewModeOfLocation,
     workbookViewNavigation,
     workbookViewSearch,
     type WorkbookViewModeContextValue,
@@ -69,6 +70,25 @@ describe('workbook view URL state', () => {
             },
             options: { replace: true, state },
         });
+    });
+});
+
+describe('the page of the connections', () => {
+    const state = { workbookId: 'a', openingWorkbook: false };
+    it('leaves the workbook as a step of the history', () => {
+        const { to, options } = workbookViewNavigation({ pathname: '/workbooks/a', search: '?view=dashboard', hash: '', state }, 'a', WorkbookViewMode.Connections);
+        expect(to).toEqual({ pathname: '/connections', search: '', hash: '' });
+        expect(options).toEqual({ replace: false, state });
+    });
+
+    it('goes back to the workbook of the route without the relation', () => {
+        const location = { pathname: '/connections/c', search: '?table=t', hash: '', state };
+        const { to, options } = workbookViewNavigation(location, 'a', WorkbookViewMode.Shell);
+        expect(to).toEqual({ pathname: '/workbooks/a/shell', search: '', hash: '' });
+        expect(options).toEqual({ replace: false, state });
+        expect(workbookViewModeOfLocation(location)).toBe(WorkbookViewMode.Connections);
+        // Without a workbook the root opens the greeter
+        expect(workbookViewNavigation(location, null, WorkbookViewMode.Feed).to.pathname).toBe('/');
     });
 });
 

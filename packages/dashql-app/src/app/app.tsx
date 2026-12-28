@@ -159,6 +159,7 @@ root.render(
                             <Route index Component={WorkbookPage} />
                             <Route path="/workbooks/:workbookId" Component={WorkbookPage} />
                             {WORKBOOK_AREAS.map(area => <Route key={area} path={`/workbooks/:workbookId/${area}`} Component={WorkbookPage} />)}
+                            <Route path="/connections/:connectionId?" Component={WorkbookPage} />
                             <Route path="*" element={<NavigateWithState to="/" />} />
                         </Routes>
                     </NavBarContainer>
