@@ -274,6 +274,14 @@ impl QueryExecutionState {
         }
     }
 
+    /// Set why the query failed or was cancelled, with the stream metrics so far if the connector has them
+    fn fail(&mut self, error: QueryError, metrics: Option<QueryExecutionMetrics>) {
+        self.error = Some(error);
+        if let Some(metrics) = metrics {
+            self.metrics.stream_metrics = metrics;
+        }
+    }
+
     /// The duration until now: from running, else from requested
     fn duration_until(&self, now: Timestamp) -> i64 {
         let since = self.metrics.query_running_started_at.or(self.metrics.query_requested_at).unwrap_or(now);
@@ -281,60 +289,10 @@ impl QueryExecutionState {
     }
 }
 
-/// An action on the query executions. Every action carries the time it happened at, the history reads no clock.
-#[derive(Clone, Debug, PartialEq)]
-pub enum QueryExecutionAction {
-    /// Start tracking a requested query, its id must be new
-    ExecuteQuery { state: Box<QueryExecutionState> },
-    /// The query is sent to the backend
-    QuerySending { query_id: QueryId, now: Timestamp },
-    /// The backend runs the query
-    QueryRunning { query_id: QueryId, now: Timestamp },
-    /// The backend reported progress. A progress without profile progress keeps the one of the previous update. A
-    /// query that is queued while it is sent becomes queued.
-    QueryProgressUpdated { query_id: QueryId, progress: Box<QueryExecutionProgress>, now: Timestamp },
-    /// A batch of the result arrived
-    QueryReceivedBatch { query_id: QueryId, metrics: QueryExecutionMetrics, now: Timestamp },
-    /// All batches arrived, the result is complete
-    QueryReceivedAllBatches {
-        query_id: QueryId,
-        table: QueryResultTable,
-        metrics: QueryExecutionMetrics,
-        now: Timestamp,
-    },
-    /// The query succeeded
-    QuerySucceeded { query_id: QueryId, now: Timestamp },
-    /// The query failed, with the stream metrics so far if the connector has them
-    QueryFailed { query_id: QueryId, error: QueryError, metrics: Option<QueryExecutionMetrics>, now: Timestamp },
-    /// The query was cancelled, with the stream metrics so far if the connector has them
-    QueryCancelled { query_id: QueryId, error: QueryError, metrics: Option<QueryExecutionMetrics>, now: Timestamp },
-    /// The result of an active or a finished query was stored, or read from the stored result of its script
-    /// (`served_from_cache`)
-    QueryCacheRecorded { query_id: QueryId, served_from_cache: bool },
-}
-
-impl QueryExecutionAction {
-    /// The query of the action
-    pub fn query_id(&self) -> QueryId {
-        match self {
-            QueryExecutionAction::ExecuteQuery { state } => state.query_id,
-            QueryExecutionAction::QuerySending { query_id, .. }
-            | QueryExecutionAction::QueryRunning { query_id, .. }
-            | QueryExecutionAction::QueryProgressUpdated { query_id, .. }
-            | QueryExecutionAction::QueryReceivedBatch { query_id, .. }
-            | QueryExecutionAction::QueryReceivedAllBatches { query_id, .. }
-            | QueryExecutionAction::QuerySucceeded { query_id, .. }
-            | QueryExecutionAction::QueryFailed { query_id, .. }
-            | QueryExecutionAction::QueryCancelled { query_id, .. }
-            | QueryExecutionAction::QueryCacheRecorded { query_id, .. } => *query_id,
-        }
-    }
-}
-
-/// The outcome of an action
+/// The outcome of a change of the history
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueryExecutionOutcome {
-    /// Did the action change the history? An action on an unknown query changes nothing.
+    /// Did the history change? A change of an unknown query changes nothing.
     pub changed: bool,
     /// The result tables that nothing shows anymore, the host releases them
     pub effects: Vec<HandleEffect>,
@@ -423,36 +381,142 @@ impl QueryExecutionHistory {
         self.revision
     }
 
-    /// Apply an action. A failed action leaves the history unchanged, an action on an unknown query changes nothing:
-    /// late actions are expected, e.g. a terminal action of a query that finished already.
-    pub fn apply(&mut self, action: QueryExecutionAction) -> Result<QueryExecutionOutcome> {
-        let mut outcome = QueryExecutionOutcome::default();
-        match action {
-            QueryExecutionAction::ExecuteQuery { state } => {
-                let query_id = state.query_id;
-                if self.query(query_id).is_some() {
-                    return Err(Error::invalid_argument(format!("the query {query_id} exists already")));
-                }
-                self.queries_active.insert(query_id, *state);
-                self.queries_active_ordered.push(query_id);
-                self.snapshot_queries_active_finished += 1;
-                outcome.changed = true;
-            }
-            // The record of a stored result can arrive after the query finished: the write of a result runs after
-            // the query
-            QueryExecutionAction::QueryCacheRecorded { query_id, served_from_cache } => {
-                if let Some(query) = self.query_mut(query_id) {
-                    query.served_from_cache = served_from_cache;
-                    query.revision = next_revision();
-                    outcome.changed = true;
-                }
-            }
-            action => self.apply_to_active(action, &mut outcome),
+    /// A query was requested, its id must be new
+    pub fn start(&mut self, state: QueryExecutionState) -> Result<QueryExecutionOutcome> {
+        let query_id = state.query_id;
+        if self.query(query_id).is_some() {
+            return Err(Error::invalid_argument(format!("the query {query_id} exists already")));
         }
-        if outcome.changed {
-            self.revision = next_revision();
-        }
-        Ok(outcome)
+        self.queries_active.insert(query_id, state);
+        self.queries_active_ordered.push(query_id);
+        self.snapshot_queries_active_finished += 1;
+        self.revision = next_revision();
+        Ok(QueryExecutionOutcome { changed: true, ..Default::default() })
+    }
+
+    /// The query is sent to the backend
+    pub fn sending(&mut self, query_id: QueryId, now: Timestamp) -> QueryExecutionOutcome {
+        self.change_active(query_id, now, |query| {
+            query.status = QueryExecutionStatus::Sending;
+            query.metrics.query_sending_started_at = Some(now);
+        })
+    }
+
+    /// The backend runs the query
+    pub fn running(&mut self, query_id: QueryId, now: Timestamp) -> QueryExecutionOutcome {
+        self.change_active(query_id, now, |query| {
+            query.status = QueryExecutionStatus::Running;
+            query.metrics.query_running_started_at = Some(now);
+        })
+    }
+
+    /// The backend reported progress. A progress without profile progress keeps the one of the previous update, e.g.
+    /// while the core loads. A query that is queued while it is sent becomes queued.
+    pub fn progress(
+        &mut self,
+        query_id: QueryId,
+        mut progress: QueryExecutionProgress,
+        now: Timestamp,
+    ) -> QueryExecutionOutcome {
+        self.change_active(query_id, now, |query| {
+            if progress.profile_progress.is_none() {
+                progress.profile_progress =
+                    query.latest_progress_update.take().and_then(|previous| previous.profile_progress);
+            }
+            if progress.is_queued == Some(true) && query.status == QueryExecutionStatus::Sending {
+                query.status = QueryExecutionStatus::Queued;
+                query.metrics.query_queued_started_at = Some(now);
+            }
+            query.latest_progress_update = Some(progress);
+            query.metrics.progress_updates_received = query.metrics.progress_updates_received.saturating_add(1);
+        })
+    }
+
+    /// A batch of the result arrived
+    pub fn received_batch(
+        &mut self,
+        query_id: QueryId,
+        metrics: QueryExecutionMetrics,
+        now: Timestamp,
+    ) -> QueryExecutionOutcome {
+        self.change_active(query_id, now, |query| {
+            query.status = QueryExecutionStatus::ReceivedFirstBatch;
+            query.metrics.received_first_batch_at.get_or_insert(now);
+            query.metrics.received_last_batch_at = Some(now);
+            query.metrics.stream_metrics = metrics;
+        })
+    }
+
+    /// The result is complete. A result that arrives again replaces the earlier one, a result that no active query takes
+    /// is released.
+    pub fn received_result(
+        &mut self,
+        query_id: QueryId,
+        table: QueryResultTable,
+        metrics: QueryExecutionMetrics,
+        now: Timestamp,
+    ) -> QueryExecutionOutcome {
+        let mut unused = Some(table);
+        let mut outcome = self.change_active(query_id, now, |query| {
+            query.status = QueryExecutionStatus::ReceivedAllBatches;
+            query.metrics.received_all_batches_at = Some(now);
+            query.metrics.stream_metrics = metrics;
+            unused = query.result_table.replace(table).filter(|previous| previous.id != table.id);
+        });
+        outcome.effects.extend(unused.map(|table| HandleEffect::Release { handle: table.id }));
+        outcome
+    }
+
+    /// The query succeeded
+    pub fn succeeded(&mut self, query_id: QueryId, now: Timestamp) -> QueryExecutionOutcome {
+        self.end(query_id, now, |query| {
+            query.status = QueryExecutionStatus::Succeeded;
+            query.metrics.query_succeeded_at = Some(now);
+        })
+    }
+
+    /// The query failed, with the stream metrics so far if the connector has them
+    pub fn failed(
+        &mut self,
+        query_id: QueryId,
+        error: QueryError,
+        metrics: Option<QueryExecutionMetrics>,
+        now: Timestamp,
+    ) -> QueryExecutionOutcome {
+        self.end(query_id, now, |query| {
+            query.status = QueryExecutionStatus::Failed;
+            query.metrics.query_failed_at = Some(now);
+            query.fail(error, metrics);
+        })
+    }
+
+    /// The query was cancelled, with the stream metrics so far if the connector has them
+    pub fn cancelled(
+        &mut self,
+        query_id: QueryId,
+        error: QueryError,
+        metrics: Option<QueryExecutionMetrics>,
+        now: Timestamp,
+    ) -> QueryExecutionOutcome {
+        self.end(query_id, now, |query| {
+            query.status = QueryExecutionStatus::Cancelled;
+            query.metrics.query_cancelled_at = Some(now);
+            query.fail(error, metrics);
+        })
+    }
+
+    /// The result of an active or a finished query is the stored result of its script: it was written to its file, which
+    /// ends after the query, or read from it (`served_from_cache`)
+    pub fn stored_result(&mut self, query_id: QueryId, served_from_cache: bool) -> QueryExecutionOutcome {
+        let query = match self.queries_active.get_mut(&query_id) {
+            Some(query) => Some(query),
+            None => self.queries_finished.get_mut(&query_id),
+        };
+        let Some(query) = query else { return QueryExecutionOutcome::default() };
+        query.served_from_cache = served_from_cache;
+        query.revision = next_revision();
+        self.revision = next_revision();
+        QueryExecutionOutcome { changed: true, ..Default::default() }
     }
 
     /// Drop every query, e.g. of a connection that is reset or deleted, and release their result tables. The caller
@@ -473,113 +537,34 @@ impl QueryExecutionHistory {
         outcome
     }
 
-    /// The active or finished query with an id, for a change
-    fn query_mut(&mut self, query_id: QueryId) -> Option<&mut QueryExecutionState> {
-        match self.queries_active.get_mut(&query_id) {
-            Some(query) => Some(query),
-            None => self.queries_finished.get_mut(&query_id),
-        }
+    /// Change an active query. Late changes of a query that finished already are expected, they change nothing.
+    fn change_active(
+        &mut self,
+        query_id: QueryId,
+        now: Timestamp,
+        change: impl FnOnce(&mut QueryExecutionState),
+    ) -> QueryExecutionOutcome {
+        let Some(query) = self.queries_active.get_mut(&query_id) else { return QueryExecutionOutcome::default() };
+        change(query);
+        query.metrics.last_updated_at = Some(now);
+        query.revision = next_revision();
+        self.revision = next_revision();
+        QueryExecutionOutcome { changed: true, ..Default::default() }
     }
 
-    /// Apply an action on an active query
-    fn apply_to_active(&mut self, action: QueryExecutionAction, outcome: &mut QueryExecutionOutcome) {
-        let query_id = match &action {
-            QueryExecutionAction::QuerySending { query_id, .. }
-            | QueryExecutionAction::QueryRunning { query_id, .. }
-            | QueryExecutionAction::QueryProgressUpdated { query_id, .. }
-            | QueryExecutionAction::QueryReceivedBatch { query_id, .. }
-            | QueryExecutionAction::QueryReceivedAllBatches { query_id, .. }
-            | QueryExecutionAction::QuerySucceeded { query_id, .. }
-            | QueryExecutionAction::QueryFailed { query_id, .. }
-            | QueryExecutionAction::QueryCancelled { query_id, .. } => *query_id,
-            QueryExecutionAction::ExecuteQuery { .. } | QueryExecutionAction::QueryCacheRecorded { .. } => return,
-        };
-        let Some(query) = self.queries_active.get_mut(&query_id) else {
-            // A result that no active query takes is released
-            if let QueryExecutionAction::QueryReceivedAllBatches { table, .. } = action {
-                outcome.effects.push(HandleEffect::Release { handle: table.id });
-            }
-            return;
-        };
-        query.revision = next_revision();
-        outcome.changed = true;
-        match action {
-            QueryExecutionAction::QuerySending { now, .. } => {
-                query.status = QueryExecutionStatus::Sending;
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.query_sending_started_at = Some(now);
-            }
-            QueryExecutionAction::QueryRunning { now, .. } => {
-                query.status = QueryExecutionStatus::Running;
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.query_running_started_at = Some(now);
-            }
-            QueryExecutionAction::QueryProgressUpdated { progress, now, .. } => {
-                let mut progress = *progress;
-                // An update without structured progress keeps the last one, e.g. while the core loads
-                if progress.profile_progress.is_none() {
-                    progress.profile_progress =
-                        query.latest_progress_update.take().and_then(|previous| previous.profile_progress);
-                }
-                // Is the query queued for the first time?
-                if progress.is_queued == Some(true) && query.status == QueryExecutionStatus::Sending {
-                    query.status = QueryExecutionStatus::Queued;
-                    query.metrics.query_queued_started_at = Some(now);
-                }
-                query.latest_progress_update = Some(progress);
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.progress_updates_received = query.metrics.progress_updates_received.saturating_add(1);
-            }
-            QueryExecutionAction::QueryReceivedBatch { metrics, now, .. } => {
-                query.status = QueryExecutionStatus::ReceivedFirstBatch;
-                query.metrics.received_first_batch_at.get_or_insert(now);
-                query.metrics.received_last_batch_at = Some(now);
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.stream_metrics = metrics;
-            }
-            QueryExecutionAction::QueryReceivedAllBatches { table, metrics, now, .. } => {
-                query.status = QueryExecutionStatus::ReceivedAllBatches;
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.received_all_batches_at = Some(now);
-                query.metrics.stream_metrics = metrics;
-                // A result that arrives again replaces the earlier one
-                if let Some(previous) = query.result_table.replace(table) {
-                    if previous.id != table.id {
-                        outcome.effects.push(HandleEffect::Release { handle: previous.id });
-                    }
-                }
-            }
-            QueryExecutionAction::QuerySucceeded { now, .. } => {
-                query.status = QueryExecutionStatus::Succeeded;
-                query.metrics.query_duration_ms = Some(query.duration_until(now));
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.query_succeeded_at = Some(now);
-                self.finish_query(query_id, outcome);
-            }
-            QueryExecutionAction::QueryCancelled { error, metrics, now, .. } => {
-                query.status = QueryExecutionStatus::Cancelled;
-                query.error = Some(error);
-                query.metrics.query_duration_ms = Some(query.duration_until(now));
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.query_cancelled_at = Some(now);
-                if let Some(metrics) = metrics {
-                    query.metrics.stream_metrics = metrics;
-                }
-                self.finish_query(query_id, outcome);
-            }
-            QueryExecutionAction::QueryFailed { error, metrics, now, .. } => {
-                query.status = QueryExecutionStatus::Failed;
-                query.error = Some(error);
-                query.metrics.query_duration_ms = Some(query.duration_until(now));
-                query.metrics.last_updated_at = Some(now);
-                query.metrics.query_failed_at = Some(now);
-                if let Some(metrics) = metrics {
-                    query.metrics.stream_metrics = metrics;
-                }
-                self.finish_query(query_id, outcome);
-            }
-            QueryExecutionAction::ExecuteQuery { .. } | QueryExecutionAction::QueryCacheRecorded { .. } => {}
-        }
+    /// End an active query
+    fn end(
+        &mut self,
+        query_id: QueryId,
+        now: Timestamp,
+        change: impl FnOnce(&mut QueryExecutionState),
+    ) -> QueryExecutionOutcome {
+        let mut outcome = self.change_active(query_id, now, |query| {
+            query.metrics.query_duration_ms = Some(query.duration_until(now));
+            change(query);
+        });
+        self.finish_query(query_id, &mut outcome);
+        outcome
     }
 
     /// Move a done query to the finished queries and add it to the metrics of the connection.

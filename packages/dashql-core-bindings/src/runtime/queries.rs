@@ -38,7 +38,7 @@ use dashql_core_runtime::host::signal::{oneshot, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalFuture, LogLevel, OnHost};
 use dashql_core_runtime::http::{Body, CancellationToken, Headers, HttpHost, HttpRequest, HttpResponse};
 use dashql_core_runtime::query::{
-    QueryError, QueryExecutionAction, QueryExecutionProgress, QueryExecutionState, QueryMetadata, QueryResultTable,
+    QueryError, QueryExecutionProgress, QueryExecutionState, QueryMetadata, QueryResultTable,
 };
 use dashql_core_runtime::salesforce::SharedSalesforceChannel;
 use dashql_core_runtime::trino::TimeZoneOffsets;
@@ -458,14 +458,19 @@ impl Connections {
 
     /// Apply an event of the executor to the history of its query. The start and the end of a query are urgent
     /// changes, the rest follows with the next frame.
-    pub(crate) fn report(self: &Rc<Self>, run: &QueryRun, event_: QueryEvent) {
+    pub(crate) fn report(self: &Rc<Self>, run: &QueryRun, event: QueryEvent) {
         let query_id = run.query_id;
         let now = self.now() as i64;
-        let action = match event_ {
-            QueryEvent::Sending => QueryExecutionAction::QuerySending { query_id, now },
-            QueryEvent::Running => QueryExecutionAction::QueryRunning { query_id, now },
-            QueryEvent::Progress(progress) => QueryExecutionAction::QueryProgressUpdated { query_id, progress, now },
-            QueryEvent::ReceivedBatch(metrics) => QueryExecutionAction::QueryReceivedBatch { query_id, metrics, now },
+        let connection_id = run.connection_id.as_str();
+        let changed = match event {
+            QueryEvent::Sending => self.change_query(connection_id, query_id, true, |h| h.sending(query_id, now)),
+            QueryEvent::Running => self.change_query(connection_id, query_id, false, |h| h.running(query_id, now)),
+            QueryEvent::Progress(progress) => {
+                self.change_query(connection_id, query_id, false, |h| h.progress(query_id, *progress, now))
+            }
+            QueryEvent::ReceivedBatch(metrics) => {
+                self.change_query(connection_id, query_id, false, |h| h.received_batch(query_id, metrics, now))
+            }
             QueryEvent::ReceivedAllBatches { rows, metrics } => {
                 // The history takes a handle of its own, the run keeps the result until it ends
                 let result = {
@@ -475,40 +480,22 @@ impl Connections {
                     result
                 };
                 let Some(result) = result else { return };
-                let table = match self.platform.duplicate(result) {
-                    Ok(table) => table,
+                let id = match self.platform.duplicate(result) {
+                    Ok(id) => id,
                     Err(error) => {
                         let details = [("error".into(), error.message().to_string())];
-                        self.log_query(
-                            run,
-                            LogLevel::Warn,
-                            "Failed to keep the result of a query",
-                            &details,
-                            LOG_TARGET,
-                        );
+                        let message = "Failed to keep the result of a query";
+                        self.log_query(run, LogLevel::Warn, message, &details, LOG_TARGET);
                         return;
                     }
                 };
-                let action = QueryExecutionAction::QueryReceivedAllBatches {
-                    query_id,
-                    table: QueryResultTable { id: table, rows },
-                    metrics,
-                    now,
-                };
+                let table = QueryResultTable { id, rows };
+                let received = self
+                    .change_query(connection_id, query_id, false, |h| h.received_result(query_id, table, metrics, now));
                 // A history that refuses the result took no handle, the handle goes again
-                if let Err(error) = self.apply_query(&run.connection_id, action, false) {
-                    self.release_table(table);
-                    self.log_query(
-                        run,
-                        LogLevel::Debug,
-                        "A query event changed nothing",
-                        &[("error".into(), error.what().to_string())],
-                        LOG_TARGET,
-                    );
-                }
-                return;
+                received.inspect_err(|_| self.release_table(id))
             }
-            QueryEvent::Succeeded => QueryExecutionAction::QuerySucceeded { query_id, now },
+            QueryEvent::Succeeded => self.change_query(connection_id, query_id, true, |h| h.succeeded(query_id, now)),
             QueryEvent::Failed { failure, metrics } => {
                 // The preset failure is logged already. The failed run shows the error inline, the log keeps it as a
                 // warning.
@@ -517,59 +504,52 @@ impl Connections {
                     details.push(("queryId".into(), query_id.to_string()));
                     self.log_query(run, LogLevel::Warn, &failure.message, &details, &failure.target);
                 }
-                QueryExecutionAction::QueryFailed { query_id, error: query_error(&failure), metrics, now }
+                let error = query_error(&failure);
+                self.change_query(connection_id, query_id, true, |h| h.failed(query_id, error, metrics, now))
             }
             QueryEvent::Cancelled { failure, metrics } => {
-                QueryExecutionAction::QueryCancelled { query_id, error: query_error(&failure), metrics, now }
+                let error = query_error(&failure);
+                self.change_query(connection_id, query_id, true, |h| h.cancelled(query_id, error, metrics, now))
             }
             QueryEvent::CacheRecorded { served_from_cache } => {
-                QueryExecutionAction::QueryCacheRecorded { query_id, served_from_cache }
+                let recorded =
+                    self.change_query(connection_id, query_id, false, |h| h.stored_result(query_id, served_from_cache));
+                // The scripts of the workbooks on the connection show the stored results of their queries
+                if recorded.is_ok() {
+                    let workbooks = self.registry.borrow().workbooks_of(connection_id).to_vec();
+                    let listener = self.results_listener.borrow().clone();
+                    if let Some(listener) = listener {
+                        listener(&workbooks);
+                    }
+                }
+                recorded
             }
             QueryEvent::TouchRelations => {
                 let touched =
                     dashql_core::touched_relations::touched_relations(&run.text).relations.unwrap_or_default();
                 if !touched.is_empty() {
                     // Following the catalog must not change the outcome of the statement
-                    if let Err(error) =
-                        self.apply(&run.connection_id, ConnectionAction::RelationsTouched(touched), None)
-                    {
+                    if let Err(error) = self.apply(connection_id, ConnectionAction::RelationsTouched(touched), None) {
                         let details =
                             [("query".into(), query_id.to_string()), ("error".into(), error.what().to_string())];
-                        self.log_query(
-                            run,
-                            LogLevel::Warn,
-                            "Failed to read the relations of a statement",
-                            &details,
-                            LOG_TARGET,
-                        );
+                        let message = "Failed to read the relations of a statement";
+                        self.log_query(run, LogLevel::Warn, message, &details, LOG_TARGET);
                     }
                 }
-                return;
+                Ok(())
             }
             QueryEvent::Timing { elapsed_ms } => {
                 run.notify(&QueryCallerEvent::Timing { elapsed_ms });
-                return;
+                Ok(())
             }
             QueryEvent::Log { level, message, details, target } => {
                 self.log_query(run, level, &message, &details, &target);
-                return;
+                Ok(())
             }
         };
-        let urgent = matches!(
-            action,
-            QueryExecutionAction::QuerySending { .. }
-                | QueryExecutionAction::QuerySucceeded { .. }
-                | QueryExecutionAction::QueryFailed { .. }
-                | QueryExecutionAction::QueryCancelled { .. }
-        );
-        if let Err(error) = self.apply_query(&run.connection_id, action, urgent) {
-            self.log_query(
-                run,
-                LogLevel::Debug,
-                "A query event changed nothing",
-                &[("error".into(), error.what().to_string())],
-                LOG_TARGET,
-            );
+        if let Err(error) = changed {
+            let details = [("error".into(), error.what().to_string())];
+            self.log_query(run, LogLevel::Debug, "A query event changed nothing", &details, LOG_TARGET);
         }
     }
 
@@ -835,9 +815,7 @@ impl Connections {
         let state =
             QueryExecutionState::new(query_id, args.trace_id as u64, args.text.clone(), metadata.clone(), now as i64);
         // The query is in the history of the connection from the start
-        if let Err(error) =
-            self.apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true)
-        {
+        if let Err(error) = self.start_query(connection_id, state) {
             let message = format!("Couldn't find a connection with id {connection_id}");
             self.platform.log_on(
                 LogLevel::Error,
@@ -977,11 +955,10 @@ impl Connections {
         let fail = |failure: QueryFailure| {
             let error = query_error(&failure);
             let now = self.now() as i64;
-            let action = match failure.kind {
-                FailureKind::Cancelled => QueryExecutionAction::QueryCancelled { query_id, error, metrics: None, now },
-                _ => QueryExecutionAction::QueryFailed { query_id, error, metrics: None, now },
-            };
-            let _ = self.apply_query(&run.connection_id, action, true);
+            let _ = self.change_query(&run.connection_id, query_id, true, |history| match failure.kind {
+                FailureKind::Cancelled => history.cancelled(query_id, error, None, now),
+                _ => history.failed(query_id, error, None, now),
+            });
             QueryOutcome::Rejected(failure)
         };
         // A query that the caller failed is recorded with its failure, nothing of it runs
@@ -1029,8 +1006,7 @@ impl Connections {
             result: None,
         };
         let state = QueryExecutionState::new(query_id, 0, text.to_string(), metadata, self.now() as i64);
-        if self.apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true).is_err()
-        {
+        if self.start_query(connection_id, state).is_err() {
             let failure =
                 QueryFailure::new(FailureKind::Error, format!("Couldn't find a connection with id {connection_id}"));
             return (query_id, Box::pin(std::future::ready(Err(failure))));
@@ -1084,9 +1060,7 @@ impl Connections {
         }
         let (text, metadata) = (query.text.clone(), query.metadata.clone());
         let state = QueryExecutionState::new(query_id, trace.trace_id, text, metadata, self.now() as i64);
-        if let Err(error) =
-            self.apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true)
-        {
+        if let Err(error) = self.start_query(connection_id, state) {
             let failure = QueryFailure::new(
                 FailureKind::Error,
                 format!("Couldn't find a connection with id {connection_id}: {}", error.what()),

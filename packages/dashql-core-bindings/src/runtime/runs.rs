@@ -29,7 +29,7 @@ use dashql_core_runtime::connections::label::is_hyper_wasm_connection;
 use dashql_core_runtime::connections::{ConnectionHealth, ConnectionState};
 use dashql_core_runtime::executor::{QueryFailure, QueryId, StoredFile};
 use dashql_core_runtime::host::{Host, HostError, LocalFuture, LogLevel, OnHost};
-use dashql_core_runtime::query::{QueryError, QueryExecutionAction, QueryExecutionState, QueryMetadata, QueryType};
+use dashql_core_runtime::query::{QueryError, QueryExecutionState, QueryMetadata, QueryType};
 use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::result_key::stored_result_keys;
 use dashql_core_runtime::workbook_run::{
@@ -622,17 +622,11 @@ impl Runs {
         let query_id = self.connections.registry.borrow_mut().next_query_id();
         let now = self.platform.now() as i64;
         let state = QueryExecutionState::new(query_id, 0, text, metadata, now);
-        let recorded = self
-            .connections
-            .apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true)
-            .and_then(|_| {
-                let error = QueryError { message: message.to_string(), details: None };
-                self.connections.apply_query(
-                    connection_id,
-                    QueryExecutionAction::QueryFailed { query_id, error, metrics: None, now },
-                    true,
-                )
-            });
+        let recorded = self.connections.start_query(connection_id, state).and_then(|()| {
+            let error = QueryError { message: message.to_string(), details: None };
+            self.connections
+                .change_query(connection_id, query_id, true, |history| history.failed(query_id, error, None, now))
+        });
         let registered = recorded.and_then(|_| {
             self.workbooks.change_part(workbook_id, Changed::Scripts { derives: false }, |workbook| {
                 workbook.register_query(script_key, query_id as u32)

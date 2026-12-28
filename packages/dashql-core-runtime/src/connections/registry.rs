@@ -16,7 +16,7 @@ use super::{ConnectionAction, ConnectionState, ConnectorType, Timestamp};
 use crate::catalog_loader::FollowedConnection;
 use crate::handles::HandleEffect;
 use crate::query::{
-    QueryExecutionAction, QueryExecutionHistory, QueryExecutionOutcome, QueryId, INTERNAL_QUERY_HISTORY_LIMIT,
+    QueryExecutionHistory, QueryExecutionOutcome, QueryExecutionState, QueryId, INTERNAL_QUERY_HISTORY_LIMIT,
 };
 
 /// What an action of the registry did
@@ -380,22 +380,38 @@ impl ConnectionRegistry {
         usage
     }
 
-    /// Apply an action to a query of the history of a connection. The id of a new query comes from `next_query_id`.
-    pub fn apply_query(&mut self, connection_id: &str, action: QueryExecutionAction) -> Result<RegistryOutcome> {
-        let history = self
-            .history(connection_id)
-            .ok_or_else(|| Error::invalid_argument(format!("no connection {connection_id}")))?;
-        let outcome =
-            history.try_borrow_mut().map_err(|_| Error::invalid_argument("the queries are in use"))?.apply(action)?;
+    fn queries_of(&self, connection_id: &str) -> Result<Rc<RefCell<QueryExecutionHistory>>> {
+        self.history(connection_id).ok_or_else(|| Error::invalid_argument(format!("no connection {connection_id}")))
+    }
+
+    /// Start a query in the history of a connection, its id comes from `next_query_id`
+    pub fn start_query(&mut self, connection_id: &str, state: QueryExecutionState) -> Result<RegistryOutcome> {
+        let history = self.queries_of(connection_id)?;
+        let outcome = history.try_borrow_mut().map_err(|_| queries_in_use())?.start(state)?;
         Ok(RegistryOutcome::of_queries(outcome))
     }
+
+    /// Change a query of the history of a connection with one of the methods of the history
+    pub fn change_query(
+        &mut self,
+        connection_id: &str,
+        change: impl FnOnce(&mut QueryExecutionHistory) -> QueryExecutionOutcome,
+    ) -> Result<RegistryOutcome> {
+        let history = self.queries_of(connection_id)?;
+        let outcome = change(&mut *history.try_borrow_mut().map_err(|_| queries_in_use())?);
+        Ok(RegistryOutcome::of_queries(outcome))
+    }
+}
+
+fn queries_in_use() -> Error {
+    Error::invalid_argument("the queries are in use")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::connections::{ConnectionDetails, ConnectionParams, ConnectionStateOptions};
-    use crate::query::{QueryExecutionState, QueryMetadata, QueryType};
+    use crate::query::{QueryMetadata, QueryType};
 
     fn connection(id: &str, connector: ConnectorType, active: bool) -> ConnectionState {
         let options = ConnectionStateOptions { active, ..Default::default() };
@@ -503,7 +519,7 @@ mod tests {
         for query_id in [first, second] {
             let state =
                 QueryExecutionState::new(query_id, 1, "select 1", QueryMetadata::new(QueryType::UserProvided), 0);
-            registry.apply_query(owner, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }).unwrap();
+            registry.start_query(owner, state).unwrap();
         }
         assert_eq!(registry.query_history(first).map(|(owner, _)| owner).as_deref(), Some(owner));
         let outcome = registry.apply("t", ConnectionAction::Reset, 0.0).unwrap();
@@ -526,9 +542,9 @@ mod tests {
             ..QueryMetadata::new(QueryType::UserProvided)
         };
         let state = QueryExecutionState::new(query_id, 1, "select 1", metadata, 0);
-        registry.apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }).unwrap();
+        registry.start_query(connection_id, state).unwrap();
         if finished {
-            registry.apply_query(connection_id, QueryExecutionAction::QuerySucceeded { query_id, now: 0 }).unwrap();
+            registry.change_query(connection_id, |history| history.succeeded(query_id, 0)).unwrap();
         }
         query_id
     }

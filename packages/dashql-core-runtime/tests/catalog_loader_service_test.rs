@@ -23,9 +23,7 @@ use dashql_core_runtime::connections::*;
 use dashql_core_runtime::host::signal::{oneshot, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
 use dashql_core_runtime::http::{CancellationToken, HttpHost, HttpRequest, HttpResponse};
-use dashql_core_runtime::query::{
-    QueryExecutionAction, QueryExecutionHistory, QueryExecutionState, QueryMetadata, QueryType,
-};
+use dashql_core_runtime::query::{QueryExecutionHistory, QueryExecutionState, QueryMetadata, QueryType};
 use dashql_core_runtime::salesforce::api::SALESFORCE_METADATA_ENTITY_TYPES;
 use dashql_core_runtime::settings::RuntimeSettings;
 
@@ -589,11 +587,7 @@ fn touch(host: &FakeHost) {
 fn add_query(host: &FakeHost, query_id: u64) {
     let metadata = QueryMetadata::new(QueryType::UserProvided);
     let state = QueryExecutionState::new(query_id, 0, "select 1", metadata, NOW as i64);
-    host.connection("database")
-        .queries
-        .borrow_mut()
-        .apply(QueryExecutionAction::ExecuteQuery { state: Box::new(state) })
-        .unwrap();
+    host.connection("database").queries.borrow_mut().start(state).unwrap();
 }
 
 #[test]

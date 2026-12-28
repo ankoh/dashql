@@ -27,7 +27,7 @@ use dashql_core_runtime::connections::{
 };
 use dashql_core_runtime::executor::QueryExecutor;
 use dashql_core_runtime::host::{Host, LogLevel};
-use dashql_core_runtime::query::{QueryExecutionAction, QueryId};
+use dashql_core_runtime::query::{QueryExecutionHistory, QueryExecutionOutcome, QueryExecutionState, QueryId};
 use dashql_core_runtime::workbook::{next_revision, CatalogHandle};
 use dashql_core_storage::connection_persistence::{
     connection_entry, connection_writes, save_connection, saved_entry, saved_params, schedule_connection_writes,
@@ -385,26 +385,26 @@ impl Connections {
         Ok(outcome)
     }
 
-    /// Apply an action to a query of the history of a connection
-    pub fn apply_query(
+    /// Start a query in the history of a connection
+    pub fn start_query(self: &Rc<Self>, connection_id: &str, state: QueryExecutionState) -> Result<()> {
+        let query_id = state.query_id;
+        let outcome = self.registry.borrow_mut().start_query(connection_id, state)?;
+        self.settle(connection_id, &outcome, true, Some(query_id));
+        Ok(())
+    }
+
+    /// Change a query of the history of a connection with one of the methods of the history. An `urgent` change doesn't
+    /// wait for the next frame.
+    pub fn change_query(
         self: &Rc<Self>,
         connection_id: &str,
-        action: QueryExecutionAction,
+        query_id: QueryId,
         urgent: bool,
-    ) -> Result<RegistryOutcome> {
-        let query_id = action.query_id();
-        let cache = matches!(action, QueryExecutionAction::QueryCacheRecorded { .. });
-        let outcome = self.registry.borrow_mut().apply_query(connection_id, action)?;
+        change: impl FnOnce(&mut QueryExecutionHistory) -> QueryExecutionOutcome,
+    ) -> Result<()> {
+        let outcome = self.registry.borrow_mut().change_query(connection_id, change)?;
         self.settle(connection_id, &outcome, urgent, Some(query_id));
-        // The scripts of the workbooks on the connection show the stored results of their queries
-        if cache && outcome.changed {
-            let workbooks = self.registry.borrow().workbooks_of(connection_id).to_vec();
-            let listener = self.results_listener.borrow().clone();
-            if let Some(listener) = listener {
-                listener(&workbooks);
-            }
-        }
-        Ok(outcome)
+        Ok(())
     }
 
     /// Delete the computation of a result

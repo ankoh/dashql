@@ -14,9 +14,7 @@ use std::rc::{Rc, Weak};
 use dashql_core_runtime::compute::host::{ComputeContext, ComputeHost, KeptTable, RunId};
 use dashql_core_runtime::handles::{Handle, HandleEffect};
 use dashql_core_runtime::host::{HostError, LogLevel, OnHost};
-use dashql_core_runtime::query::{
-    QueryError, QueryExecutionAction, QueryExecutionState, QueryId, QueryMetadata, QueryType,
-};
+use dashql_core_runtime::query::{QueryError, QueryExecutionState, QueryId, QueryMetadata, QueryType};
 
 use super::connections::Connections;
 use crate::host::JsPlatform;
@@ -81,14 +79,9 @@ impl ComputeTracker {
         metadata.title = Some(context.title.to_string());
         metadata.issuer = Some(ISSUER.to_string());
         let state = QueryExecutionState::new(query_id, query_id, sql, metadata, now);
-        connections
-            .apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true)
-            .ok()?;
-        for action in
-            [QueryExecutionAction::QuerySending { query_id, now }, QueryExecutionAction::QueryRunning { query_id, now }]
-        {
-            let _ = connections.apply_query(connection_id, action, false);
-        }
+        connections.start_query(connection_id, state).ok()?;
+        let _ = connections.change_query(connection_id, query_id, false, |history| history.sending(query_id, now));
+        let _ = connections.change_query(connection_id, query_id, false, |history| history.running(query_id, now));
         self.inner.running.borrow_mut().insert(query_id, context.run);
         Some(query_id)
     }
@@ -107,19 +100,14 @@ impl ComputeTracker {
             return;
         }
         let now = connections.now() as i64;
-        let action = match outcome {
-            Ok(()) => QueryExecutionAction::QuerySucceeded { query_id, now },
-            Err(failure) => {
-                let error = QueryError { message: failure.to_string(), details: None };
-                // A cancelled run, e.g. of a stopped query or of a computation that is gone, ends its query cancelled
-                if failure.is_cancelled() {
-                    QueryExecutionAction::QueryCancelled { query_id, error, metrics: None, now }
-                } else {
-                    QueryExecutionAction::QueryFailed { query_id, error, metrics: None, now }
-                }
-            }
-        };
-        if let Err(error) = connections.apply_query(connection_id, action, true) {
+        let error = |failure: &HostError| QueryError { message: failure.to_string(), details: None };
+        let closed = connections.change_query(connection_id, query_id, true, |history| match outcome {
+            Ok(()) => history.succeeded(query_id, now),
+            // A cancelled run, e.g. of a stopped query or of a computation that is gone, ends its query cancelled
+            Err(failure) if failure.is_cancelled() => history.cancelled(query_id, error(failure), None, now),
+            Err(failure) => history.failed(query_id, error(failure), None, now),
+        });
+        if let Err(error) = closed {
             connections.log(LogLevel::Warn, "Failed to close a query of a computation", &[("error", error.what())]);
         }
     }

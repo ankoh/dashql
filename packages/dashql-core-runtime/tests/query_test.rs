@@ -8,13 +8,13 @@ use dashql_core_runtime::query::progress::{
     ProfileRecording, QueryProfileProgress, QueryProgressFollower, QueryProgressModel,
 };
 use dashql_core_runtime::query::{
-    QueryError, QueryExecutionAction, QueryExecutionHistory, QueryExecutionMetrics, QueryExecutionProgress,
+    QueryError, QueryExecutionHistory, QueryExecutionMetrics, QueryExecutionOutcome, QueryExecutionProgress,
     QueryExecutionState, QueryExecutionStatus, QueryId, QueryMetadata, QueryResultTable, QueryType,
     INTERNAL_QUERY_HISTORY_LIMIT,
 };
 use serde_json::{json, Value};
 
-/// The time of the actions of a test
+/// The time of the changes of a test
 const NOW: i64 = 1_000;
 
 fn metadata(query_type: QueryType, result_owner: Option<&str>) -> QueryMetadata {
@@ -23,7 +23,7 @@ fn metadata(query_type: QueryType, result_owner: Option<&str>) -> QueryMetadata 
 
 fn start(history: &mut QueryExecutionHistory, query_id: QueryId, meta: QueryMetadata) {
     let state = QueryExecutionState::new(query_id, 0, "select 1", meta, NOW);
-    history.apply(QueryExecutionAction::ExecuteQuery { state: Box::new(state) }).unwrap();
+    history.start(state).unwrap();
 }
 
 /// The one-row result table of a query, the handle of the table is the query id
@@ -34,11 +34,9 @@ fn table(query_id: QueryId) -> QueryResultTable {
 /// Finish a started query with a one-row table, returns the effects of the success
 fn finish(history: &mut QueryExecutionHistory, query_id: QueryId) -> Vec<HandleEffect> {
     let metrics = QueryExecutionMetrics::default();
-    history.apply(QueryExecutionAction::QueryReceivedBatch { query_id, metrics: metrics.clone(), now: NOW }).unwrap();
-    history
-        .apply(QueryExecutionAction::QueryReceivedAllBatches { query_id, table: table(query_id), metrics, now: NOW })
-        .unwrap();
-    history.apply(QueryExecutionAction::QuerySucceeded { query_id, now: NOW }).unwrap().effects
+    history.received_batch(query_id, metrics.clone(), NOW);
+    history.received_result(query_id, table(query_id), metrics, NOW);
+    history.succeeded(query_id, NOW).effects
 }
 
 fn succeed(history: &mut QueryExecutionHistory, query_id: QueryId, meta: QueryMetadata) -> Vec<HandleEffect> {
@@ -107,8 +105,7 @@ fn finished_queries_keep_the_result_of_an_owner_when_a_later_query_fails() {
     let mut history = QueryExecutionHistory::new();
     succeed(&mut history, 1, metadata(QueryType::UserProvided, Some("s/1")));
     start(&mut history, 2, metadata(QueryType::UserProvided, Some("s/1")));
-    let action = QueryExecutionAction::QueryFailed { query_id: 2, error: error("failed"), metrics: None, now: NOW };
-    let outcome = history.apply(action).unwrap();
+    let outcome = history.failed(2, error("failed"), None, NOW);
     assert!(outcome.effects.is_empty());
     assert!(result_of(&history, 1).is_some());
     let failed = history.finished(2).unwrap();
@@ -120,23 +117,14 @@ fn finished_queries_keep_the_result_of_an_owner_when_a_later_query_fails() {
 fn finished_queries_keep_no_result_of_a_query_that_was_cancelled_or_failed_after_its_result_arrived() {
     let mut history = QueryExecutionHistory::new();
     let metrics = QueryExecutionMetrics::default;
-    for (query_id, end) in [
-        (1, QueryExecutionAction::QueryCancelled { query_id: 1, error: error("cancelled"), metrics: None, now: NOW }),
-        (
-            2,
-            QueryExecutionAction::QueryFailed { query_id: 2, error: error("analysis failed"), metrics: None, now: NOW },
-        ),
-    ] {
+    for query_id in [1, 2] {
         start(&mut history, query_id, metadata(QueryType::UserProvided, Some("s/1")));
-        let received = QueryExecutionAction::QueryReceivedAllBatches {
-            query_id,
-            table: table(query_id),
-            metrics: metrics(),
-            now: NOW,
-        };
-        history.apply(received).unwrap();
+        history.received_result(query_id, table(query_id), metrics(), NOW);
         // The host dropped the computation of the result, the history lets go of the table
-        let outcome = history.apply(end).unwrap();
+        let outcome = match query_id {
+            1 => history.cancelled(1, error("cancelled"), None, NOW),
+            _ => history.failed(2, error("analysis failed"), None, NOW),
+        };
         assert_eq!(outcome.effects, vec![release(query_id)]);
         assert!(outcome.superseded.is_empty());
         assert_eq!(result_of(&history, query_id), None);
@@ -177,15 +165,14 @@ fn a_history_keeps_the_internal_queries_of_its_limit() {
 fn records_the_stored_results_of_active_and_finished_queries() {
     let mut history = QueryExecutionHistory::new();
     start(&mut history, 1, metadata(QueryType::UserProvided, None));
-    let record = |served_from_cache| QueryExecutionAction::QueryCacheRecorded { query_id: 1, served_from_cache };
     let revision = history.active(1).unwrap().revision;
-    assert!(history.apply(record(false)).unwrap().changed);
+    assert!(history.stored_result(1, false).changed);
     let active = history.active(1).unwrap();
     assert!(!active.served_from_cache && active.revision > revision);
 
     // The write of a result ends after its query
     finish(&mut history, 1);
-    history.apply(record(true)).unwrap();
+    history.stored_result(1, true);
     assert!(history.finished(1).unwrap().served_from_cache);
 }
 
@@ -193,11 +180,8 @@ fn records_the_stored_results_of_active_and_finished_queries() {
 fn ignores_the_stored_results_of_unknown_queries() {
     let mut history = QueryExecutionHistory::new();
     let revision = history.revision();
-    let outcome =
-        history.apply(QueryExecutionAction::QueryCacheRecorded { query_id: 9, served_from_cache: true }).unwrap();
-    assert!(!outcome.changed);
-    let outcome = history.apply(QueryExecutionAction::QuerySucceeded { query_id: 9, now: NOW }).unwrap();
-    assert!(!outcome.changed);
+    assert!(!history.stored_result(9, true).changed);
+    assert!(!history.succeeded(9, NOW).changed);
     assert_eq!(history.revision(), revision);
     assert_eq!(history.snapshot_queries_active_finished(), 0);
 }
@@ -208,23 +192,17 @@ fn ignores_the_stored_results_of_unknown_queries() {
 fn active_queries_move_through_the_execution_statuses_and_become_queued_only_while_sending() {
     let mut history = QueryExecutionHistory::new();
     start(&mut history, 1, metadata(QueryType::UserProvided, None));
-    let progress = || Box::new(QueryExecutionProgress { is_queued: Some(true), ..Default::default() });
-    let steps = [
-        (QueryExecutionAction::QuerySending { query_id: 1, now: 1 }, QueryExecutionStatus::Sending),
-        (
-            QueryExecutionAction::QueryProgressUpdated { query_id: 1, progress: progress(), now: 2 },
-            QueryExecutionStatus::Queued,
-        ),
-        (QueryExecutionAction::QueryRunning { query_id: 1, now: 3 }, QueryExecutionStatus::Running),
-        (
-            QueryExecutionAction::QueryProgressUpdated { query_id: 1, progress: progress(), now: 4 },
-            QueryExecutionStatus::Running,
-        ),
+    let progress = || QueryExecutionProgress { is_queued: Some(true), ..Default::default() };
+    type Step = Box<dyn Fn(&mut QueryExecutionHistory) -> QueryExecutionOutcome>;
+    let steps: [(Step, QueryExecutionStatus); 4] = [
+        (Box::new(|history| history.sending(1, 1)), QueryExecutionStatus::Sending),
+        (Box::new(move |history| history.progress(1, progress(), 2)), QueryExecutionStatus::Queued),
+        (Box::new(|history| history.running(1, 3)), QueryExecutionStatus::Running),
+        (Box::new(move |history| history.progress(1, progress(), 4)), QueryExecutionStatus::Running),
     ];
-    for (action, status) in steps {
+    for (step, status) in steps {
         let revision = history.revision();
-        let outcome = history.apply(action).unwrap();
-        assert!(outcome.changed);
+        assert!(step(&mut history).changed);
         assert!(history.revision() > revision);
         assert_eq!(history.active(1).unwrap().status, status);
     }
@@ -244,14 +222,10 @@ fn active_queries_keep_the_profile_progress_of_an_earlier_update() {
     let payload = EngineProgressPayload::TrinoStatementStats { stats: poll("RUNNING", 4), received_at: 1 };
     let profile = model.apply(payload).unwrap().clone();
     let progress = QueryExecutionProgress { profile_progress: Some(profile.clone()), ..Default::default() };
-    history
-        .apply(QueryExecutionAction::QueryProgressUpdated { query_id: 1, progress: Box::new(progress), now: 1 })
-        .unwrap();
+    history.progress(1, progress, 1);
     // An update without structured progress, e.g. while the core loads
     let progress = QueryExecutionProgress { phase: Some("RUNNING".into()), ..Default::default() };
-    history
-        .apply(QueryExecutionAction::QueryProgressUpdated { query_id: 1, progress: Box::new(progress), now: 2 })
-        .unwrap();
+    history.progress(1, progress, 2);
     let latest = history.active(1).unwrap().latest_progress_update.as_ref().unwrap();
     assert_eq!(latest.phase.as_deref(), Some("RUNNING"));
     assert_eq!(latest.profile_progress.as_ref(), Some(&profile));
@@ -262,29 +236,21 @@ fn finished_queries_keep_their_durations_and_stream_metrics() {
     let mut history = QueryExecutionHistory::new();
     let snapshot = history.snapshot_queries_active_finished();
     start(&mut history, 1, metadata(QueryType::UserProvided, None));
-    history.apply(QueryExecutionAction::QueryRunning { query_id: 1, now: NOW + 100 }).unwrap();
+    history.running(1, NOW + 100);
     let metrics = QueryExecutionMetrics {
         total_batches_received: 2,
         total_rows_received: 10,
         duration_until_first_batch_ms: Some(30),
         ..Default::default()
     };
-    history
-        .apply(QueryExecutionAction::QueryReceivedAllBatches { query_id: 1, table: table(1), metrics, now: NOW + 200 })
-        .unwrap();
-    history.apply(QueryExecutionAction::QuerySucceeded { query_id: 1, now: NOW + 300 }).unwrap();
+    history.received_result(1, table(1), metrics, NOW + 200);
+    history.succeeded(1, NOW + 300);
     // The duration counts from running
     assert_eq!(history.finished(1).unwrap().metrics.query_duration_ms, Some(200));
 
     start(&mut history, 2, metadata(QueryType::UserProvided, None));
     let cancelled_metrics = QueryExecutionMetrics { total_batches_received: 1, ..Default::default() };
-    let action = QueryExecutionAction::QueryCancelled {
-        query_id: 2,
-        error: error("cancelled"),
-        metrics: Some(cancelled_metrics.clone()),
-        now: NOW + 50,
-    };
-    history.apply(action).unwrap();
+    history.cancelled(2, error("cancelled"), Some(cancelled_metrics.clone()), NOW + 50);
     // Without running, the duration counts from requested
     let cancelled = history.finished(2).unwrap();
     assert_eq!(cancelled.status, QueryExecutionStatus::Cancelled);
@@ -300,11 +266,11 @@ fn a_query_id_starts_only_once() {
     start(&mut history, 1, metadata(QueryType::UserProvided, None));
     let revision = history.revision();
     let again = QueryExecutionState::new(1, 0, "select 2", metadata(QueryType::UserProvided, None), NOW);
-    assert!(history.apply(QueryExecutionAction::ExecuteQuery { state: Box::new(again.clone()) }).is_err());
+    assert!(history.start(again.clone()).is_err());
     finish(&mut history, 1);
     let revision_finished = history.revision();
     assert!(revision_finished > revision);
-    assert!(history.apply(QueryExecutionAction::ExecuteQuery { state: Box::new(again) }).is_err());
+    assert!(history.start(again).is_err());
     assert_eq!(history.revision(), revision_finished);
     assert_eq!(history.active_ids(), &[] as &[QueryId]);
     assert_eq!(history.finished_ids(), &[1]);
@@ -314,14 +280,10 @@ fn a_query_id_starts_only_once() {
 fn a_result_that_arrives_again_releases_the_earlier_one() {
     let mut history = QueryExecutionHistory::new();
     start(&mut history, 1, metadata(QueryType::UserProvided, None));
-    let all = |id| QueryExecutionAction::QueryReceivedAllBatches {
-        query_id: 1,
-        table: QueryResultTable { id, rows: 1 },
-        metrics: QueryExecutionMetrics::default(),
-        now: NOW,
-    };
-    assert!(history.apply(all(10)).unwrap().effects.is_empty());
-    let effects = history.apply(all(11)).unwrap().effects;
+    let mut receive =
+        |id| history.received_result(1, QueryResultTable { id, rows: 1 }, QueryExecutionMetrics::default(), NOW);
+    assert!(receive(10).effects.is_empty());
+    let effects = receive(11).effects;
     assert_eq!(effects, vec![HandleEffect::Release { handle: 10 }]);
 }
 
@@ -329,13 +291,8 @@ fn a_result_that_arrives_again_releases_the_earlier_one() {
 fn a_result_that_no_active_query_takes_is_released() {
     let mut history = QueryExecutionHistory::new();
     succeed(&mut history, 1, metadata(QueryType::UserProvided, None));
-    let late = QueryExecutionAction::QueryReceivedAllBatches {
-        query_id: 1,
-        table: QueryResultTable { id: 20, rows: 1 },
-        metrics: QueryExecutionMetrics::default(),
-        now: NOW,
-    };
-    let outcome = history.apply(late).unwrap();
+    let late = QueryResultTable { id: 20, rows: 1 };
+    let outcome = history.received_result(1, late, QueryExecutionMetrics::default(), NOW);
     assert!(!outcome.changed);
     assert_eq!(outcome.effects, vec![HandleEffect::Release { handle: 20 }]);
     assert_eq!(result_of(&history, 1), Some(table(1)));
@@ -360,19 +317,19 @@ fn internal_metadata() -> QueryMetadata {
     }
 }
 
-/// The actions of a tracked query that starts right away
+/// Start a tracked query that runs right away
 fn start_tracked(history: &mut QueryExecutionHistory, query_id: QueryId, text: &str) {
     let state = QueryExecutionState::new(query_id, 7, text, internal_metadata(), NOW);
-    history.apply(QueryExecutionAction::ExecuteQuery { state: Box::new(state) }).unwrap();
-    history.apply(QueryExecutionAction::QuerySending { query_id, now: NOW }).unwrap();
-    history.apply(QueryExecutionAction::QueryRunning { query_id, now: NOW }).unwrap();
+    history.start(state).unwrap();
+    history.sending(query_id, NOW);
+    history.running(query_id, NOW);
 }
 
 #[test]
 fn tracked_queries_use_the_shared_query_lifecycle_for_successful_executions() {
     let mut history = QueryExecutionHistory::new();
     start_tracked(&mut history, 1, "SELECT 1");
-    history.apply(QueryExecutionAction::QuerySucceeded { query_id: 1, now: NOW }).unwrap();
+    history.succeeded(1, NOW);
     let query = history.finished(1).unwrap();
     assert_eq!(query.query_text, "SELECT 1");
     assert_eq!(query.query_metadata, internal_metadata());
@@ -383,11 +340,9 @@ fn tracked_queries_use_the_shared_query_lifecycle_for_successful_executions() {
 fn tracked_queries_record_failures_once() {
     let mut history = QueryExecutionHistory::new();
     start_tracked(&mut history, 1, "SELECT bad");
-    let fail = || QueryExecutionAction::QueryFailed { query_id: 1, error: error("boom"), metrics: None, now: NOW };
-    assert!(history.apply(fail()).unwrap().changed);
-    assert!(!history.apply(fail()).unwrap().changed);
-    let cancel = QueryExecutionAction::QueryCancelled { query_id: 1, error: error("late"), metrics: None, now: NOW };
-    assert!(!history.apply(cancel).unwrap().changed);
+    assert!(history.failed(1, error("boom"), None, NOW).changed);
+    assert!(!history.failed(1, error("again"), None, NOW).changed);
+    assert!(!history.cancelled(1, error("late"), None, NOW).changed);
     assert_eq!(history.finished_ids(), &[1]);
     let query = history.finished(1).unwrap();
     assert_eq!(query.status, QueryExecutionStatus::Failed);
