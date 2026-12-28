@@ -18,6 +18,6 @@ export type {
     JsonParams,
 } from '@akohn/dashql-wasm/dashql_core.js';
 /// The views of the saves of connections (`packages/dashql-core-bindings/src/connection_persistence/view.rs`)
-export type { ConnectionCopyOutcome, ConnectionSaveOutcome } from '@akohn/dashql-wasm/dashql_core.js';
+export type { ConnectionSaveOutcome, UnwrittenConnectionCopy } from '@akohn/dashql-wasm/dashql_core.js';
 /// The connector, the status and the health of a connection, numeric enums of the module
 export { ConnectionHealth, ConnectionStatus, ConnectorType } from '@akohn/dashql-wasm/dashql_core.js';

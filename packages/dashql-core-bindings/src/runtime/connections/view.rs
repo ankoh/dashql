@@ -16,13 +16,11 @@ use dashql_core_runtime::connections::{
 };
 use dashql_core_runtime::hyper::link as rt_link;
 use dashql_core_runtime::query::QueryExecutionHistory;
-use dashql_core_storage::storage::WriteOutcome;
 
 use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
 
-use crate::runtime::storage::view::StorageWriteOutcome;
 use crate::views::{app_enum, JsonValue};
 
 app_enum! {
@@ -501,19 +499,16 @@ mod tests {
     }
 }
 
-/// The outcome of writing the copy of a connection into a workbook
+/// A workbook whose copy of a saved connection was not written, the next restore writes it
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null)]
-pub struct ConnectionCopyOutcome {
+pub struct UnwrittenConnectionCopy {
     pub workbook_id: String,
-    pub result: StorageWriteOutcome,
+    pub error: String,
 }
 
-pub(crate) fn copies(copies: Vec<(String, WriteOutcome)>) -> Vec<ConnectionCopyOutcome> {
-    let copy =
-        |(workbook_id, outcome): (String, WriteOutcome)| ConnectionCopyOutcome { workbook_id, result: outcome.into() };
-    copies.into_iter().map(copy).collect()
+pub(crate) fn unwritten_copies(failed: Vec<(String, String)>) -> Vec<UnwrittenConnectionCopy> {
+    failed.into_iter().map(|(workbook_id, error)| UnwrittenConnectionCopy { workbook_id, error }).collect()
 }
 
 /// The outcome of saving a connection
@@ -524,10 +519,10 @@ pub struct ConnectionSaveOutcome {
     /// The saved params
     #[tsify(type = "JsonParams")]
     pub params: JsonValue,
-    /// The outcome of writing the app manifest
-    pub manifest: StorageWriteOutcome,
-    /// The outcomes of writing the copies of the workbooks, none if the manifest wasn't written
-    pub workbooks: Vec<ConnectionCopyOutcome>,
+    /// Why the connection was not saved, null once the app manifest holds it
+    pub error: Option<String>,
+    /// The workbooks whose copies of a saved connection were not written
+    pub failed_workbooks: Vec<UnwrittenConnectionCopy>,
 }
 
 /// The connection that a Hyper link binds to (`hyper::link::HyperLinkBinding`)

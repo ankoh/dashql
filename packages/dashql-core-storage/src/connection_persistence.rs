@@ -7,7 +7,7 @@
 
 use serde_json::{json, Map, Value};
 
-use crate::storage::{StorageHost, StorageWriter, TextSource, WriteOutcome, WriteTask};
+use crate::storage::{StorageHost, StorageWriter, TextSource, WriteTask};
 use crate::workbook_format::data::WorkbookConnection;
 use crate::workbook_format::layout::{STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS, STORAGE_CATALOG_STATE};
 use dashql_core_runtime::catalog_loader::tables::{relations_file_of_entry, CatalogStateFile};
@@ -220,20 +220,22 @@ pub fn saved_entry(connection_id: &str, state: &ConnectionState, params: &Connec
 }
 
 /// The outcome of saving a connection
-pub struct ConnectionSaveOutcome {
-    /// The outcome of writing the app manifest, the connection is saved if it was written
-    pub manifest: WriteOutcome,
-    /// The outcomes of writing the copies of the workbooks, none if the manifest wasn't written
-    pub workbooks: Vec<(String, WriteOutcome)>,
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ConnectionSave {
+    /// Why the app manifest was not written, the connection is saved without one
+    pub error: Option<String>,
+    /// The workbooks whose copies were not written, with the reason
+    pub failed_workbooks: Vec<(String, String)>,
 }
 
-/// Write the copies of the saved params of a connection into workbooks, right away
+/// Write the copies of the saved params of a connection into workbooks, right away. Returns the workbooks whose copies
+/// were not written, with the reason.
 pub async fn write_workbook_copies<W: StorageHost>(
     writer: &StorageWriter<W>,
     connection_id: &str,
     params: &Value,
     workbook_ids: &[String],
-) -> Vec<(String, WriteOutcome)> {
+) -> Vec<(String, String)> {
     let copy = WorkbookConnection::new(connection_id, params.clone());
     let pending: Vec<_> = workbook_ids
         .iter()
@@ -246,11 +248,13 @@ pub async fn write_workbook_copies<W: StorageHost>(
             (workbook_id.clone(), writer.write_durable(task))
         })
         .collect();
-    let mut out = Vec::with_capacity(pending.len());
+    let mut failed = Vec::new();
     for (workbook_id, result) in pending {
-        out.push((workbook_id, result.await));
+        if let Some(error) = result.await.error() {
+            failed.push((workbook_id, error));
+        }
     }
-    out
+    failed
 }
 
 /// Save a connection: write its entry of the app manifest first, the same key replaces pending draft writes, then
@@ -263,12 +267,11 @@ pub async fn save_connection<W: StorageHost>(
     params: &Value,
     workbook_ids: &[String],
     commit: impl FnOnce(),
-) -> ConnectionSaveOutcome {
-    let manifest = writer.write_durable(WriteTask::WriteConnectionEntry { entry }).await;
-    if !matches!(manifest, WriteOutcome::Written) {
-        return ConnectionSaveOutcome { manifest, workbooks: Vec::new() };
+) -> ConnectionSave {
+    let error = writer.write_durable(WriteTask::WriteConnectionEntry { entry }).await.error();
+    if error.is_some() {
+        return ConnectionSave { error, failed_workbooks: Vec::new() };
     }
     commit();
-    let workbooks = write_workbook_copies(writer, connection_id, params, workbook_ids).await;
-    ConnectionSaveOutcome { manifest, workbooks }
+    ConnectionSave { error, failed_workbooks: write_workbook_copies(writer, connection_id, params, workbook_ids).await }
 }

@@ -405,9 +405,9 @@ See [workbook_graph_execution.md](workbook_graph_execution.md).
 - **Failed writes are state.** A task that failed for a moment stays pending and runs again after a backoff (one
   second, doubled, at most a minute). A task whose target is gone (`WriteError::is_permanent`: a workbook file or a
   workbook folder that is not available) stops, a newer task of its key tries again and the app may discard it
-  (`storageDiscardWrites`). The `storage` view lists the blocked workbooks and the failed writes (`permanent` for the stopped ones);
-  an export refuses a workbook whose writes failed or are held. A deleted workbook takes its pending tasks, blocks,
-  failures and stamps along, a task that ran meanwhile is dropped whatever it failed with.
+  (`storageDiscardWrites`). The `storage` view lists the blocked workbooks and the failed writes (`permanent` for the
+  stopped ones); an export refuses a workbook whose writes failed or are held. A deleted workbook takes its pending
+  tasks, blocks, failures and stamps along, a task that ran meanwhile is dropped whatever it failed with.
 - **Stamps.** The writer records the stamps (size and modification time) of the scripts and workbook files it writes
   (`storage/stamps.rs`), the restore acknowledges what it reads of a folder that may change outside the app before it
   reads it, and the checks of `external.rs` compare the listings of the folder with them. A write passes what it expects

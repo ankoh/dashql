@@ -309,6 +309,13 @@ impl From<HostError> for WriteError {
 }
 
 impl WriteError {
+    /// What the host failed with
+    pub fn cause(self) -> HostError {
+        match self {
+            WriteError::Host(cause) | WriteError::WorkbookUnavailable { cause, .. } => cause,
+        }
+    }
+
     fn message(&self) -> String {
         match self {
             WriteError::Host(error) => error.message().to_string(),
@@ -341,6 +348,17 @@ pub enum WriteOutcome {
     Deferred,
     /// The task failed
     Failed(WriteError),
+}
+
+impl WriteOutcome {
+    /// Why the content is not on disk, none once it is
+    pub fn error(&self) -> Option<String> {
+        match self {
+            WriteOutcome::Written => None,
+            WriteOutcome::Failed(error) => Some(error.message()),
+            _ => Some("storage is busy".to_string()),
+        }
+    }
 }
 
 /// The outcome of a write, once it is known
@@ -677,7 +695,8 @@ impl State {
     }
 
     /// Start a pending task: it leaves the pending tasks and waits for the tasks of its chain. A held task stays
-    /// pending. A task that waits for an earlier task of its files becomes due and starts once that one is done. Returns what completes once the task ran.
+    /// pending. A task that waits for an earlier task of its files becomes due and starts once that one is done.
+    /// Returns what completes once the task ran.
     fn process(&mut self, seq: u64) -> Option<Receiver<()>> {
         let pending = self.pending.get(&seq)?;
         if self.is_held(&pending.key) {

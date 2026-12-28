@@ -1,31 +1,8 @@
 import type * as core from '../core/index.js';
 
-import { stringifyError } from '../platform/logger/logger.js';
-
 /// The commands of the storage writer of the runtime (`packages/dashql-core-storage/src/storage`,
 /// docs/design/dashql_runtime.md). The writer decides what to write and when: the keys and their chains, debouncing,
 /// coalescing, blocking, flushing and the statistics. The workbooks and the connections of the runtime write through it.
-
-/// The outcome of a write
-export type StorageWriteResult =
-    /// The task was executed (a task may still skip writing content that is already persisted)
-    | { status: 'written' }
-    /// A newer task with the same key replaced the task before it was executed
-    | { status: 'superseded' }
-    /// The task was discarded before it was executed
-    | { status: 'cancelled' }
-    /// The writer is stopped or the workbook is blocked, the task stays pending and is executed once the block ends
-    | { status: 'deferred' }
-    /// Executing the task failed
-    | { status: 'failed'; error: unknown };
-
-/// The outcome of a write of the runtime as the callers know it. A workbook whose files are not available, e.g. a
-/// native folder that was moved or deleted, is named in the error.
-export function writeResultOf(outcome: core.StorageWriteOutcome): StorageWriteResult {
-    if (outcome.status !== 'failed') return { status: outcome.status };
-    const error = outcome.unavailableWorkbook != null ? new Error(`workbook ${outcome.unavailableWorkbook} is not available: ${stringifyError(outcome.error)}`) : outcome.error;
-    return { status: 'failed', error };
-}
 
 /// The commands of the storage writer of the runtime over the module (`StorageWriter` of
 /// `packages/dashql-core-storage/src/storage`). Once the runtime is destroyed the commands do nothing: a flush has

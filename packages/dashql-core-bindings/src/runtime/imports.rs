@@ -1244,9 +1244,7 @@ impl Writer<'_> {
     /// Patch a registered workbook file. No other write of the workbook runs: the runtime doesn't hold the workbook yet,
     /// or its writes are blocked while the import replaces it.
     async fn patch(&self, task: WriteTask) -> Result<(), HostError> {
-        self.storage.write_as_owner(task).await.map_err(|error| match error {
-            WriteError::Host(error) | WriteError::WorkbookUnavailable { cause: error, .. } => error,
-        })
+        self.storage.write_as_owner(task).await.map_err(WriteError::cause)
     }
 
     /// Copy the files of a workbook of the storage as they are: the workbook file, of any format, the scripts and the

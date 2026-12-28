@@ -1,52 +1,10 @@
-//! The views of the storage writer: the outcomes of the writes, the statistics of a key, the blocked workbooks and the
-//! failed writes, as JS objects (`serde-wasm-bindgen`) with TypeScript declarations in the generated `.d.ts` (`tsify`). See
-//! docs/design/dashql_core.md.
-//!
-//! A failed write hands back the value that the host failed with.
+//! The views of the storage writer: the statistics of a key, the blocked workbooks and the failed writes, as JS objects
+//! (`serde-wasm-bindgen`) with TypeScript declarations in the generated `.d.ts` (`tsify`). See docs/design/dashql_core.md.
 
-use dashql_core_storage::storage::{Blocked, FailedWrite, WriteError, WriteOutcome, WriteStatistics};
+use dashql_core_storage::storage::{Blocked, FailedWrite, WriteStatistics};
 use serde::Serialize;
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
-
-use super::error_value;
-
-/// The outcome of a write. A failed write carries what the host failed with, a patch of a workbook file that is not
-/// available names the workbook.
-#[derive(Clone, Debug, Serialize, Tsify)]
-#[serde(tag = "status", rename_all = "camelCase", rename_all_fields = "camelCase")]
-#[tsify(missing_as_null)]
-pub enum StorageWriteOutcome {
-    Written,
-    Superseded,
-    Cancelled,
-    Deferred,
-    Failed {
-        #[serde(serialize_with = "serde_wasm_bindgen::preserve::serialize")]
-        #[tsify(type = "unknown")]
-        error: JsValue,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        #[tsify(optional)]
-        unavailable_workbook: Option<String>,
-    },
-}
-
-impl From<WriteOutcome> for StorageWriteOutcome {
-    fn from(outcome: WriteOutcome) -> Self {
-        match outcome {
-            WriteOutcome::Written => Self::Written,
-            WriteOutcome::Superseded => Self::Superseded,
-            WriteOutcome::Cancelled => Self::Cancelled,
-            WriteOutcome::Deferred => Self::Deferred,
-            WriteOutcome::Failed(WriteError::Host(error)) => {
-                Self::Failed { error: error_value(&error), unavailable_workbook: None }
-            }
-            WriteOutcome::Failed(WriteError::WorkbookUnavailable { workbook_id, cause }) => {
-                Self::Failed { error: error_value(&cause), unavailable_workbook: Some(workbook_id) }
-            }
-        }
-    }
-}
 
 /// The statistics of a key: the scheduled writes of the key and the writes of its file
 #[derive(Clone, Debug, Serialize, Tsify)]

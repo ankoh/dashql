@@ -14,7 +14,7 @@ use dashql_core_runtime::host::HostError;
 use dashql_core_runtime::http::HostBytes;
 use dashql_core_runtime::names::script_display_name;
 use dashql_core_storage::storage::keys::attachment_key;
-use dashql_core_storage::storage::{WriteError, WriteOutcome, WriteTask};
+use dashql_core_storage::storage::{WriteOutcome, WriteTask};
 use js_sys::{Array, Promise};
 use serde::Serialize;
 use tsify::Tsify;
@@ -200,9 +200,8 @@ impl Runtime {
             let mut deferred = Vec::new();
             for (write, size) in writes.into_iter().zip(sizes) {
                 match write.await {
-                    WriteOutcome::Failed(WriteError::Host(error))
-                    | WriteOutcome::Failed(WriteError::WorkbookUnavailable { cause: error, .. }) => {
-                        failed.get_or_insert(error);
+                    WriteOutcome::Failed(error) => {
+                        failed.get_or_insert(error.cause());
                     }
                     WriteOutcome::Deferred => deferred.push(size),
                     _ => {}
@@ -236,10 +235,8 @@ impl Runtime {
             let Some((new_file_name, write)) = rename else { return Ok(JsValue::NULL) };
             // In memory the file is renamed with the workbook, the next mount of the attachments follows the new name
             if let Some(write) = write {
-                if let WriteOutcome::Failed(WriteError::Host(error))
-                | WriteOutcome::Failed(WriteError::WorkbookUnavailable { cause: error, .. }) = write.await
-                {
-                    return Err(error_value(&error));
+                if let WriteOutcome::Failed(error) = write.await {
+                    return Err(error_value(&error.cause()));
                 }
                 // The mount of the attachments and the attachment list of the workbook file follow the file
                 reconcile_attachments(&platform, &workbooks, &runs, &workbook_id, &[])
@@ -263,10 +260,7 @@ impl Runtime {
             // In memory the file is released with the attachment, the next mount of the attachments goes without it
             let Some(Some(write)) = detached else { return Ok(JsValue::UNDEFINED) };
             match write.await {
-                WriteOutcome::Failed(WriteError::Host(error))
-                | WriteOutcome::Failed(WriteError::WorkbookUnavailable { cause: error, .. }) => {
-                    return Err(error_value(&error));
-                }
+                WriteOutcome::Failed(error) => return Err(error_value(&error.cause())),
                 // The storage still lists the file until the hold ends, the view keeps it detached
                 WriteOutcome::Deferred => return Ok(JsValue::UNDEFINED),
                 _ => {}

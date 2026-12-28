@@ -218,7 +218,7 @@ describe('The workbooks of the runtime', () => {
         // The scripts share the connection of the runtime: new params reach them and the workbook changes, the derived
         // view derives again and keeps its slice, its buffers stay the same
         const saved = await runtime.saveConnection('main', { hyper: { protocol: 'WASM', endpoint: 'moved' } });
-        expect(saved.manifest.status).toBe('written');
+        expect(saved).toMatchObject({ error: null, failedWorkbooks: [] });
         expect(changesOf(runtime, ['workbook', 'workbookDerived'])).toEqual(['workbook:w']);
         expect(viewOf(runtime, 'workbookDerived', 'w')!.dataflow).toEqual(derived.dataflow);
         runtime.free();

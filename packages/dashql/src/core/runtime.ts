@@ -48,7 +48,6 @@ export type {
     ExternalChangeView,
     StorageView,
     StorageCommand,
-    StorageWriteOutcome,
     StorageWriteStatistics,
     StorageBlockReason,
     BlockedWorkbookView,

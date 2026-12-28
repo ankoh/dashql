@@ -883,7 +883,7 @@ mod persistence {
     };
     use dashql_core_storage::restore::catalog::{apply_catalog_files, CatalogFiles};
     use dashql_core_storage::storage::keys as storage_keys;
-    use dashql_core_storage::storage::{WriteOutcome, WriteTask};
+    use dashql_core_storage::storage::WriteTask;
 
     fn state(params: &Value, active: bool) -> ConnectionState {
         let params = ConnectionParams::from_json(&params.to_string()).unwrap();
@@ -1021,14 +1021,10 @@ mod persistence {
             .await
         });
         assert!(committed.get());
-        assert!(matches!(outcome.manifest, WriteOutcome::Written));
-        let results: Vec<(&str, bool)> = outcome
-            .workbooks
-            .iter()
-            .map(|(id, result)| (id.as_str(), matches!(result, WriteOutcome::Written)))
-            .collect();
+        assert_eq!(outcome.error, None);
         // The copy of a workbook that isn't stored fails, the next restore heals it
-        assert_eq!(results, vec![(WORKBOOK, true), (OTHER_WORKBOOK, false)]);
+        let failed: Vec<&str> = outcome.failed_workbooks.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(failed, [OTHER_WORKBOOK]);
         assert_eq!(
             fixture.stored(WORKBOOK)["connections"],
             json!([{ "connectionId": CONNECTION, "params": trino("https://saved") }])

@@ -22,9 +22,7 @@ use dashql_core::catalog::Catalog;
 use dashql_core::error::{Error, Result};
 use serde_json::Value;
 
-use crate::storage::{
-    FolderListing, StorageHost, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult, WriteTask,
-};
+use crate::storage::{FolderListing, StorageHost, StorageWriter, TextSource, WriteOutcome, WriteResult, WriteTask};
 use crate::workbook_format::data::decode_connection;
 use crate::workbook_format::data::{ConnectionEntry, WorkbookConnection};
 use crate::workbook_format::restore::{not_restored_error, RestoreConnection, RestorePlanner, RestoredWorkbookPlan};
@@ -195,11 +193,7 @@ async fn await_writes<H: RestoreHost>(host: &H, writes: Vec<PendingWrite>, messa
             WriteOutcome::Cancelled => all = false,
             WriteOutcome::Failed(error) => {
                 all = false;
-                let error = match &error {
-                    WriteError::Host(error) => error.message().to_string(),
-                    WriteError::WorkbookUnavailable { cause, .. } => cause.message().to_string(),
-                };
-                host.log(LogLevel::Warn, message, &[("write", &write.what), ("error", &error)]);
+                host.log(LogLevel::Warn, message, &[("write", &write.what), ("error", error.cause().message())]);
             }
         }
     }

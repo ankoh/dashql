@@ -3,13 +3,13 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, vi } from 'vitest';
 
-import type { ConnectionSaveResult } from './connection_persistence.js';
+import type { ConnectionSaveOutcome } from '@akohn/dashql';
 import { ConnectionSaveBar, type ConnectionSaveBarProps } from './connection_settings_overlay.js';
 
-const SAVED: ConnectionSaveResult = {
-    params: { trino: {} } as ConnectionSaveResult['params'],
-    manifest: { status: 'written' },
-    workbooks: [],
+const SAVED: ConnectionSaveOutcome = {
+    params: { trino: {} } as ConnectionSaveOutcome['params'],
+    error: null,
+    failedWorkbooks: [],
 };
 
 describe('ConnectionSaveBar', () => {
@@ -102,7 +102,7 @@ describe('ConnectionSaveBar', () => {
     });
 
     it('keeps the draft actions when the manifest could not be written', () => {
-        render({ dirty: true, result: { ...SAVED, manifest: { status: 'failed', error: new Error('disk full') } } });
+        render({ dirty: true, result: { ...SAVED, error: 'disk full' } });
         expect(container.querySelector('[role="alert"]')!.textContent).toContain('disk full');
         expect(button('connection-save')).not.toBeNull();
     });

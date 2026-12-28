@@ -3,14 +3,14 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, vi } from 'vitest';
 
-import type { ConnectionSaveResult } from './connection_persistence.js';
+import type { ConnectionSaveOutcome } from '@akohn/dashql';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectionDeleteBar, useCloseOnConnect, type CloseOnConnectProps } from './connection_settings_overlay.js';
 
-const WORKBOOKS_FAILED: ConnectionSaveResult = {
-    params: { trino: {} } as ConnectionSaveResult['params'],
-    manifest: { status: 'written' },
-    workbooks: [{ workbookId: 's1', result: { status: 'failed', error: new Error('disk full') } }] as ConnectionSaveResult['workbooks'],
+const WORKBOOKS_FAILED: ConnectionSaveOutcome = {
+    params: { trino: {} } as ConnectionSaveOutcome['params'],
+    error: null,
+    failedWorkbooks: [{ workbookId: 's1', error: 'disk full' }],
 };
 
 function Probe(props: CloseOnConnectProps): null {

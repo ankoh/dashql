@@ -3,9 +3,9 @@
 //!
 //! `JsStorage` is the host of the writer and of the restore over the platform object: every storage operation is a call
 //! of `storage` of the platform, the clock, the timers and the log are the ones of the platform. What the writer tells
-//! its host is state of the runtime: the blocked workbooks and the failed writes are the `storage` view, the statistics of the keys
-//! are read from the writer when the app shows them (`storageStatistics`), they change with every write. A rejected
-//! call fails the write with the value the platform rejected with, the outcome of a write hands it back.
+//! its host is state of the runtime: the blocked workbooks and the failed writes are the `storage` view, the statistics
+//! of the keys are read from the writer when the app shows them (`storageStatistics`), they change with every write. A
+//! rejected call fails the write with the value the platform rejected with, the outcome of a write hands it back.
 //!
 //! The stamps of the folders that change outside the app are state of the runtime as well (`FolderStamps`): the writes
 //! of scripts and of workbook files pass what they expect on disk to the platform and record the stamps it returns.

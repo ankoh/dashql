@@ -43,11 +43,10 @@ use super::queries::{QueryHost, QueryRun};
 use super::runs::Runs;
 use super::workbooks::Workbooks;
 use crate::host::JsPlatform;
-use crate::runtime::storage::view::StorageWriteOutcome;
 use crate::runtime::storage::JsStorage;
 use crate::views::JsonValue;
 use dashql_core_runtime::connections::open_setup::OpenSetups;
-use view::{copies, ConnectionSaveOutcome, ConnectionSaveView, ConnectionView};
+use view::{unwritten_copies, ConnectionSaveOutcome, ConnectionSaveView, ConnectionView};
 
 /// The target of the log messages of the connections
 const LOG_TARGET: &str = "connection_registry";
@@ -468,11 +467,10 @@ impl Connections {
                             state.params_draft().unwrap_or(state.params()).to_value()
                         })
                         .unwrap_or(Value::Null);
-                    let error = JsValue::from(JsError::new(error.what()));
                     let outcome = ConnectionSaveOutcome {
                         params: JsonValue(draft),
-                        manifest: StorageWriteOutcome::Failed { error, unavailable_workbook: None },
-                        workbooks: Vec::new(),
+                        error: Some(error.what().to_string()),
+                        failed_workbooks: Vec::new(),
                     };
                     if connections.registry.borrow().get(&connection_id).is_some() {
                         connections.set_save(&connection_id, false, Some(outcome.clone()));
@@ -498,8 +496,8 @@ impl Connections {
             let saved = save_connection(&writer, &connection_id, entry, &params, &workbooks, commit).await;
             let outcome = ConnectionSaveOutcome {
                 params: JsonValue(params),
-                manifest: saved.manifest.into(),
-                workbooks: copies(saved.workbooks),
+                error: saved.error,
+                failed_workbooks: unwritten_copies(saved.failed_workbooks),
             };
             if connections.registry.borrow().get(&connection_id).is_some() {
                 connections.set_save(&connection_id, false, Some(outcome.clone()));
@@ -517,19 +515,16 @@ impl Connections {
     ) -> impl std::future::Future<Output = Option<ConnectionSaveOutcome>> {
         let last =
             self.saves.borrow().iter().find(|(id, _)| *id == connection_id).and_then(|(_, save)| save.outcome.clone());
-        let last = last.filter(|last| matches!(last.manifest, StorageWriteOutcome::Written));
+        let last = last.filter(|last| last.error.is_none());
         let writer = self.writer.borrow().clone();
         let connections = self.clone();
         async move {
             let (Some(last), Some(writer)) = (last, writer) else { return None };
             connections.set_save(&connection_id, true, Some(last.clone()));
-            let retried = copies(write_workbook_copies(&writer, &connection_id, &last.params.0, &workbook_ids).await);
+            let failed = write_workbook_copies(&writer, &connection_id, &last.params.0, &workbook_ids).await;
             let mut outcome = last;
-            for copy in &mut outcome.workbooks {
-                if let Some(retried) = retried.iter().find(|retried| retried.workbook_id == copy.workbook_id) {
-                    copy.result = retried.result.clone();
-                }
-            }
+            outcome.failed_workbooks.retain(|copy| !workbook_ids.contains(&copy.workbook_id));
+            outcome.failed_workbooks.extend(unwritten_copies(failed));
             connections.set_save(&connection_id, false, Some(outcome.clone()));
             Some(outcome)
         }

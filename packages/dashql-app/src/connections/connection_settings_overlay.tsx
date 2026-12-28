@@ -7,12 +7,12 @@ import { OverlaySize } from '@akohn/dashql-react/components/overlay';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 import { SymbolIcon, TrashIcon } from '@akohn/dashql-react/components/symbol_icon';
+import type { ConnectionSaveOutcome } from '@akohn/dashql';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { useConnectionDraft } from './connection_draft.js';
 import { useConfirmedConnectionDeletion } from './connection_deletion.js';
 import { useConnection, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
-import { connectionSaveSucceeded, failedWorkbookCopies, useConnectionSave, type ConnectionSaveResult } from './connection_persistence.js';
-import { stringifyError } from '@akohn/dashql/platform/logger/logger';
+import { connectionSaveSucceeded, useConnectionSave } from './connection_persistence.js';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { HyperConnectorSettings } from './hyper_connection_settings.js';
 import { TrinoConnectorSettings } from './trino_connection_settings.js';
@@ -123,7 +123,7 @@ export interface CloseOnConnectProps {
     /// Is the connection being saved?
     saving: boolean;
     /// The outcome of the last save
-    saveResult: ConnectionSaveResult | null;
+    saveResult: ConnectionSaveOutcome | null;
     /// Close the overlay
     onClose: () => void;
 }
@@ -197,13 +197,13 @@ export interface ConnectionSaveBarProps {
     /// The number of workbooks that use the connection
     workbookCount: number;
     /// The outcome of the last save
-    result: ConnectionSaveResult | null;
+    result: ConnectionSaveOutcome | null;
     /// Save the edits
     save: () => void;
     /// Discard the edits
     discard: () => void;
     /// Write the copies of workbooks again
-    retry: (workbookIds: string[]) => Promise<ConnectionSaveResult | null>;
+    retry: (workbookIds: string[]) => Promise<ConnectionSaveOutcome | null>;
     /// Renders the name of a workbook
     renderWorkbookName?: (workbookId: string) => React.ReactNode;
 }
@@ -215,7 +215,7 @@ export function ConnectionSaveBar(props: ConnectionSaveBarProps): React.ReactEle
 
     // Confirm a save that finished while the bar is shown
     const [prevSaving, setPrevSaving] = React.useState(saving);
-    const [savedResult, setSavedResult] = React.useState<ConnectionSaveResult | null>(null);
+    const [savedResult, setSavedResult] = React.useState<ConnectionSaveOutcome | null>(null);
     if (prevSaving !== saving) {
         setPrevSaving(saving);
         setSavedResult(!saving && result != null && connectionSaveSucceeded(result) ? result : null);
@@ -248,16 +248,15 @@ export function ConnectionSaveBar(props: ConnectionSaveBarProps): React.ReactEle
         </div>
     );
 
-    if (result != null && !saving && result.manifest.status !== 'written') {
-        const reason = result.manifest.status === 'failed' ? stringifyError(result.manifest.error) : 'storage is busy';
+    if (result?.error != null && !saving) {
         return (
             <div className={styles.footer} role="alert" data-testid="connection-save-bar" data-state="save-failed">
-                <div className={styles.footer_error}>The connection could not be saved: {reason}</div>
+                <div className={styles.footer_error}>The connection could not be saved: {result.error}</div>
                 {draftActions}
             </div>
         );
     }
-    const failed = result == null ? [] : failedWorkbookCopies(result);
+    const failed = result?.failedWorkbooks ?? [];
     if (failed.length > 0 && !saving) {
         return (
             <div className={styles.footer} role="alert" data-testid="connection-save-bar" data-state="workbooks-failed">
@@ -267,7 +266,7 @@ export function ConnectionSaveBar(props: ConnectionSaveBarProps): React.ReactEle
                     <ul className={styles.footer_list}>
                         {failed.map(n => (
                             <li key={n.workbookId}>
-                                {label(n.workbookId)}: {n.result.status === 'failed' ? stringifyError(n.result.error) : 'storage is busy'}
+                                {label(n.workbookId)}: {n.error}
                             </li>
                         ))}
                     </ul>
